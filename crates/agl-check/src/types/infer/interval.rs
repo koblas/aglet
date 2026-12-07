@@ -271,13 +271,19 @@ struct Memos {
 const NO_PARENT: u32 = u32::MAX;
 
 /// A call to a function that has a `requires` clause (designs 286, 436):
-/// the call, the callee, and the argument expression of each parameter by
+/// the call, the callee node, whose `Item` or `StdContract` reach the call
+/// records, the callee, and the argument expression of each parameter by
 /// name, `self` for a receiver.
 pub(super) struct ReqSite {
     pub(super) call: u32,
+    pub(super) at: u32,
     pub(super) callee: Callee,
     pub(super) args: Vec<(String, u32)>,
 }
+
+/// A call, and for each `requires` clause of its callee, whether the call
+/// proves it.
+pub(super) type Mask = (u32, Box<[bool]>);
 
 /// The callee of a [`ReqSite`].
 #[derive(Clone, Copy, Debug)]
@@ -1487,12 +1493,15 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// Returns, for each judged call to a package function that proves a
     /// clause ([`decide`]), the call and one entry per `requires` clause
     /// of its callee in declaration order: whether the call proves it, so
-    /// its run-time check is dropped (decisions RQ-6, RQ-7).
+    /// its run-time check is dropped (decisions RQ-6, RQ-7). Apart, the
+    /// callee node and callee of each judged call, std ones included,
+    /// that proves every clause, so it passes on no `Contract` for them
+    /// (decision API-6).
     pub(super) fn requires(
         &mut self,
         sites: &[ReqSite],
         out: &mut Vec<Diagnostic>,
-    ) -> Vec<(u32, Box<[bool]>)> {
+    ) -> (Vec<Mask>, Vec<(u32, Callee)>) {
         let causes: BTreeSet<(u32, u32)> = out
             .iter()
             .chain(self.w.out.iter())
@@ -1505,6 +1514,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             .collect();
         let mut summaries: HashMap<(usize, u32, &str), Option<Summary>> = HashMap::new();
         let mut proofs = Vec::new();
+        let mut all_proved = Vec::new();
         for site in sites {
             let skip = site
                 .args
@@ -1550,13 +1560,16 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     reported = true;
                 }
             }
+            if !proved.is_empty() && !proved.contains(&false) {
+                all_proved.push((site.at, site.callee));
+            }
             // A std call is never elided: the native checks its own
             // condition (decision RQ-8).
             if matches!(site.callee, Callee::Fn(_)) && proved.contains(&true) {
                 proofs.push((site.call, proved.into_boxed_slice()));
             }
         }
-        proofs
+        (proofs, all_proved)
     }
 }
 

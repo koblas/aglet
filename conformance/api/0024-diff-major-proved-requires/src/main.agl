@@ -1,0 +1,12 @@
+module app
+
+// A `Contract` line that goes once a call's `requires` is proved is a
+// `traps` change, which `--diff` calls major (decision API-6).
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+{ n }
+
+pub fn proved() -> Int {
+  needs(5)
+}

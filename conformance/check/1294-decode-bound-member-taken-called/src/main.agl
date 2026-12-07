@@ -1,0 +1,36 @@
+module app
+
+import std.json
+
+// A bound member named as a value reaches the impls it may name through
+// the value-call hub: `hold` calls through a function value, so it may
+// run `Plain.make`, whose decode checks `Capped`, which reads `cap`
+// (decisions TL-6, TL-11j, TL-11k).
+
+interface Maker {
+  fn make() -> Int
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+type Plain = { n: Int }
+
+impl Maker for Plain {
+  fn make() -> Int {
+    match json.decode<Box>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn no_plain() -> Option<Plain> { None }
+
+fn hold<H: Maker>(h: Option<H>) -> Int {
+  let m: fn() -> Int = H.make
+  return m()
+}
+
+let cap: Int = hold(no_plain())

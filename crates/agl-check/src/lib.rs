@@ -442,7 +442,7 @@ mod tests {
     #[test]
     fn only_api_records_api_reach() {
         let manifest = b"[package]\nname = \"app\"\n\n[dependencies]\nplain = { path = \"../plain\" }\n\n[grants]\nforeign = [\"app\"]\n";
-        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering {\n    self.cents.cmp(other.cents)\n  }\n}\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
+        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering {\n    self.cents.cmp(other.cents)\n  }\n}\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn roll_low(r: Rand) -> Int {\n  rand.Secure.from(r).int(low: 1, high: 2)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
         let source = || PackageSource {
             manifest: manifest.to_vec(),
             files: vec![("src/main.agl".to_string(), src.to_vec())],
@@ -468,6 +468,7 @@ mod tests {
                 "Hub",
                 "MaybeForeign",
                 "Open",
+                "Proved",
                 "StdContract",
                 "TakenDependency",
             ]

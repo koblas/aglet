@@ -1,0 +1,31 @@
+module app
+
+import std.json
+
+// A taken instance stays taken when its holder is itself instantiated:
+// `up` calls `hold` at `V`, which only names `dec`, so the decode of
+// `Box` is reached only through a call through a function value, which
+// nothing makes (decisions TL-6, TL-11e, TL-11k).
+fn dec<H: Json>(h: Option<H>) -> Int {
+  match json.decode<H>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+fn hold<U: Json>(u: Option<U>) -> Int {
+  let f: fn(Option<U>) -> Int = dec
+  return [f].len()
+}
+
+fn up<V: Json>(v: Option<V>) -> Int {
+  hold(v)
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = up(no_box())

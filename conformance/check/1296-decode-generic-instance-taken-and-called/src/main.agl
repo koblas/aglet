@@ -1,0 +1,27 @@
+module app
+
+import std.json
+
+// An instance both called and named as a value is reached directly: the
+// call runs `dec` at `Box`, whose decode checks `Capped`, which reads
+// `cap`. Naming it as well does not make the call taken (decisions
+// TL-11e, TL-11k).
+fn dec<H: Json>(h: Option<H>) -> Int {
+  match json.decode<H>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+fn both<U: Json>(u: Option<U>) -> Int {
+  let f: fn(Option<U>) -> Int = dec
+  return dec(u) + [f].len()
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = both(no_box())

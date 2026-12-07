@@ -1,0 +1,25 @@
+module app
+
+// A std higher-order call calls the function value it is given: `map`
+// runs `H.conv`, a bound member named as a value, so `hold` reaches
+// `Crate.conv`, which reads `stacked` (decisions TL-6, TL-11k).
+
+interface Conv {
+  fn conv(n: Int) -> Int
+}
+
+type Crate = { n: Int }
+
+impl Conv for Crate {
+  fn conv(n: Int) -> Int {
+    stacked + n
+  }
+}
+
+fn no() -> Option<Crate> { None }
+
+fn hold<H: Conv>(h: Option<H>) -> Int {
+  [1].map(H.conv).len()
+}
+
+let stacked: Int = hold(no())

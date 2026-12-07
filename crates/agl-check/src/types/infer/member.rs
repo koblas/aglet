@@ -217,6 +217,7 @@ impl Walk<'_, '_> {
             Found::Prelude(sig) => {
                 let at = self.ast.span(n);
                 self.method_site(at, member, bt);
+                self.std_callee(n);
                 // The real `Io` is for integration test files only.
                 if member == "system" && !self.env.pkg.is_integration(self.unit) {
                     self.error(
@@ -405,6 +406,7 @@ impl Walk<'_, '_> {
     fn std_call(&mut self, n: u32, bt: &Ty, member: &str, sig: &Sig, span: Span) -> Ty {
         let at = self.ast.span(n);
         self.method_site(at, member, bt);
+        self.std_callee(n);
         if sig.receiver.is_none() {
             let tn = self.head_name(&self.env.root(bt));
             self.member_error(
@@ -1925,6 +1927,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         let tn = self.head_name(&t);
+        self.std_callee(n);
         if sig.receiver.is_none() {
             self.std_fact(n, owner.name(), member);
             return self.sig_value(n, format!("{tn}.{member}"), &sig, None);
@@ -2093,7 +2096,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         let member = pc.member.as_str();
-        self.reaches_method(call, iface, member);
+        self.calls_method(call, iface, member);
         let iname = self.env.def_name(self.unit, iface);
         // A method's `Self` is its receiver's own type: unifying it with
         // the parameter may have stripped a refinement.

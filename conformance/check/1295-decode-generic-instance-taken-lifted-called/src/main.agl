@@ -1,0 +1,31 @@
+module app
+
+import std.json
+
+// A taken instance lifted through `up` still reaches through the
+// value-call hub: `hold` calls through a function value, so it may run
+// `dec` at `Box`, whose decode checks `Capped`, which reads `cap`
+// (decisions TL-6, TL-11e, TL-11k).
+fn dec<H: Json>(h: Option<H>) -> Int {
+  match json.decode<H>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+fn hold<U: Json>(u: Option<U>) -> Int {
+  let f: fn(Option<U>) -> Int = dec
+  return f(u)
+}
+
+fn up<V: Json>(v: Option<V>) -> Int {
+  hold(v)
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = up(no_box())

@@ -282,7 +282,7 @@ fn edges(
     let mut taken_refines: Vec<usize> = Vec::new();
     // The type parameters each node's own decodes hold, and the generic
     // instances each names (decision TL-11e).
-    let mut decodes: Vec<HashSet<ParamId>> = nodes.iter().map(|_| HashSet::new()).collect();
+    let mut decodes: Vec<Decodes> = nodes.iter().map(|_| HashMap::new()).collect();
     let mut instances: Vec<Instance> = Vec::new();
     // `D(f)`: the bound calls on its type parameters each node's own body
     // makes (decision TL-11j).
@@ -332,15 +332,27 @@ fn edges(
                     }
                     to.into_iter().collect()
                 }
-                Reach::Method(iface, member) => crate::api::graph::methods_of(env, iface, member)
-                    .iter()
-                    .filter_map(|k| index.get(k).copied())
-                    .collect(),
+                // A member named as a value (`H.make`) runs only through a
+                // call through a function value (decision TL-11k).
+                Reach::Method {
+                    iface,
+                    member,
+                    taken: named,
+                } => {
+                    let tos = crate::api::graph::methods_of(env, iface, member)
+                        .into_iter()
+                        .filter_map(|k| index.get(&k).copied());
+                    if *named {
+                        taken.extend(tos);
+                        continue;
+                    }
+                    tos.collect()
+                }
                 Reach::DecodeParam(p) => {
                     if let Some(from) = holder(nodes, u, *span)
                         && let Some(ps) = decodes.get_mut(from)
                     {
-                        ps.insert(p.clone());
+                        ps.insert(p.clone(), false);
                     }
                     continue;
                 }
@@ -559,16 +571,22 @@ fn dispatched(
     fit_params(&e.target, e.node, &base, &mut binds).then_some((k, binds))
 }
 
-/// The edges generic instances add (decision TL-11e). `P(f)`, the type
-/// parameters whose argument `f` decodes, starts at `decodes[f]` and
-/// grows to a fixpoint: an instance of `g` in `f` adds, for each `p` in
-/// `P(g)`, the parameters a decode of `p`'s argument reaches. Then each
-/// instance reaches each refinement a decode of such an argument
-/// reaches; a taken one through the value-call hub (`taken`), as a call
-/// through a function value may run it (TL-6).
+/// `P(f)`: each type parameter whose argument a decode in `f`, or in what
+/// `f` instantiates, reaches, and whether only through a taken instance
+/// on the way: named as a value, so only a call through a function value
+/// runs it (decision TL-11k). A direct entry beats a taken one.
+type Decodes = HashMap<ParamId, bool>;
+
+/// The edges generic instances add (decision TL-11e). `P(f)` starts at
+/// `decodes[f]` and grows to a fixpoint: an instance of `g` in `f` adds,
+/// for each `p ↦ t` in `P(g)`, the parameters a decode of `p`'s argument
+/// reaches, taken when `t` or the instance is. Then each instance
+/// reaches each refinement a decode of such an argument reaches; a taken
+/// one through the value-call hub (`taken`), as a call through a
+/// function value may run it (TL-6, TL-11k).
 fn instance_edges(
     instances: &[Instance],
-    mut decodes: Vec<HashSet<ParamId>>,
+    mut decodes: Vec<Decodes>,
     index: &HashMap<(usize, u32), usize>,
     edges: &mut [Vec<Edge>],
     taken: &mut Vec<usize>,
@@ -581,24 +599,26 @@ fn instance_edges(
         let Some(of_callee) = decodes.get(inst.callee) else {
             continue;
         };
-        let tos = inst
-            .args
-            .iter()
-            .filter(|a| of_callee.contains(&a.param))
-            .flat_map(|a| a.refines.iter().filter_map(|r| index.get(r).copied()));
-        if inst.taken {
-            taken.extend(tos);
-        } else if let Some(es) = edges.get_mut(inst.from) {
-            es.extend(tos.map(|to| (to, inst.span)));
+        for a in &inst.args {
+            let Some(&t) = of_callee.get(&a.param) else {
+                continue;
+            };
+            let tos = a.refines.iter().filter_map(|r| index.get(r).copied());
+            if inst.taken || t {
+                taken.extend(tos);
+            } else if let Some(es) = edges.get_mut(inst.from) {
+                es.extend(tos.map(|to| (to, inst.span)));
+            }
         }
     }
 }
 
 /// Grows each `decodes[f]` to `P(f)` ([`instance_edges`]) with a
-/// worklist: an instance is revisited only when its callee's set grows,
-/// so the work is linear in the instances times the parameters each set
-/// gains, whatever order they come in (#430).
-fn grow_decodes(instances: &[Instance], decodes: &mut [HashSet<ParamId>]) {
+/// worklist: an instance is revisited only when its callee's set gains
+/// an entry or an entry goes from taken to direct, so the work is linear
+/// in the instances times the parameters each set gains, whatever order
+/// they come in (#430).
+fn grow_decodes(instances: &[Instance], decodes: &mut [Decodes]) {
     let mut by_callee: HashMap<usize, Vec<usize>> = HashMap::new();
     for (i, inst) in instances.iter().enumerate() {
         by_callee.entry(inst.callee).or_default().push(i);
@@ -608,23 +628,42 @@ fn grow_decodes(instances: &[Instance], decodes: &mut [HashSet<ParamId>]) {
         let Some(inst) = instances.get(i) else {
             continue;
         };
-        let adds: Vec<ParamId> = match decodes.get(inst.callee) {
+        let adds: Vec<(ParamId, bool)> = match decodes.get(inst.callee) {
             Some(of_callee) => inst
                 .args
                 .iter()
-                .filter(|a| of_callee.contains(&a.param))
-                .flat_map(|a| a.params.iter().cloned())
+                .filter_map(|a| Some((a, *of_callee.get(&a.param)?)))
+                .flat_map(|(a, t)| {
+                    let t = t || inst.taken;
+                    a.params.iter().map(move |q| (q.clone(), t))
+                })
                 .collect(),
             None => continue,
         };
         let mut grown = false;
         if let Some(own) = decodes.get_mut(inst.from) {
-            for p in adds {
-                grown |= own.insert(p);
+            for (q, t) in adds {
+                grown |= join_decode(own, q, t);
             }
         }
         if grown && let Some(users) = by_callee.get(&inst.from) {
             queue.extend(users.iter().copied());
+        }
+    }
+}
+
+/// Adds `q ↦ taken` to `own`; whether it changed: `q` is new, or was
+/// taken and is now reached directly.
+fn join_decode(own: &mut Decodes, q: ParamId, taken: bool) -> bool {
+    match own.get_mut(&q) {
+        Some(t) if *t && !taken => {
+            *t = false;
+            true
+        }
+        Some(_) => false,
+        None => {
+            own.insert(q, taken);
+            true
         }
     }
 }
@@ -1034,18 +1073,18 @@ mod tests {
     }
 
     /// The round-by-round fixpoint the worklist replaces.
-    fn rounds(instances: &[Instance], decodes: &mut [HashSet<ParamId>]) {
+    fn rounds(instances: &[Instance], decodes: &mut [Decodes]) {
         loop {
             let mut grown = false;
             for inst in instances {
-                let adds: Vec<ParamId> = inst
-                    .args
-                    .iter()
-                    .filter(|a| decodes[inst.callee].contains(&a.param))
-                    .flat_map(|a| a.params.iter().cloned())
-                    .collect();
-                for p in adds {
-                    grown |= decodes[inst.from].insert(p);
+                let mut adds: Vec<(ParamId, bool)> = Vec::new();
+                for a in &inst.args {
+                    if let Some(&t) = decodes[inst.callee].get(&a.param) {
+                        adds.extend(a.params.iter().map(|q| (q.clone(), t || inst.taken)));
+                    }
+                }
+                for (q, t) in adds {
+                    grown |= join_decode(&mut decodes[inst.from], q, t);
                 }
             }
             if !grown {
@@ -1073,10 +1112,7 @@ mod tests {
 
     /// Asserts the worklist grows `decodes` as the old loop does, and
     /// returns what it grew.
-    fn same_as_rounds(
-        instances: &[Instance],
-        decodes: &[HashSet<ParamId>],
-    ) -> Vec<HashSet<ParamId>> {
+    fn same_as_rounds(instances: &[Instance], decodes: &[Decodes]) -> Vec<Decodes> {
         let mut oracle = decodes.to_vec();
         rounds(instances, &mut oracle);
         let mut grown = decodes.to_vec();
@@ -1089,10 +1125,10 @@ mod tests {
     fn the_worklist_closes_a_cycle_and_a_diamond_as_the_rounds_did() {
         // 0 -> 1 -> 2 -> 0, and 2 decodes: every member does.
         let cycle = [passes(0, 1), passes(1, 2), passes(2, 0)];
-        let mut decodes = vec![HashSet::new(); 3];
-        decodes[2].insert(param(2));
+        let mut decodes = vec![Decodes::new(); 3];
+        decodes[2].insert(param(2), false);
         let grown = same_as_rounds(&cycle, &decodes);
-        assert!((0..3).all(|i| grown[i].contains(&param(i))));
+        assert!((0..3).all(|i| grown[i].get(&param(i)) == Some(&false)));
         // 0 -> 1 -> 3 and 0 -> 2 -> 3, listed caller-first, 3 decodes;
         // 4 -> 0 is listed before them all.
         let diamond = [
@@ -1102,10 +1138,10 @@ mod tests {
             passes(1, 3),
             passes(2, 3),
         ];
-        let mut decodes = vec![HashSet::new(); 5];
-        decodes[3].insert(param(3));
+        let mut decodes = vec![Decodes::new(); 5];
+        decodes[3].insert(param(3), false);
         let grown = same_as_rounds(&diamond, &decodes);
-        assert!((0..5).all(|i| grown[i].contains(&param(i))));
+        assert!((0..5).all(|i| grown[i].get(&param(i)) == Some(&false)));
     }
 
     #[test]
@@ -1128,8 +1164,8 @@ mod tests {
                 }],
             })
             .collect();
-        let mut decodes: Vec<HashSet<ParamId>> = vec![HashSet::new(); n];
-        decodes[n - 1].insert(param(n - 1));
+        let mut decodes: Vec<Decodes> = vec![Decodes::new(); n];
+        decodes[n - 1].insert(param(n - 1), false);
         same_as_rounds(&instances, &decodes);
         let index: HashMap<(usize, u32), usize> = (0..n)
             .map(|i| ((0, u32::try_from(i).unwrap()), i))
@@ -1141,6 +1177,55 @@ mod tests {
             assert_eq!(es, &vec![(i, Span::default())]);
         }
         assert!(edges[n - 1].is_empty() && taken.is_empty());
+    }
+
+    /// `2` decodes its parameter; `1` names `2` as a value, and, when
+    /// `called`, also calls it, listed so the worklist meets the call
+    /// last; `0` calls `1`, and constant `3` calls `0` at a type whose
+    /// decode checks refinement `4`. Returns `3`'s edges and the hub's.
+    fn taken_link(called: bool) -> (Vec<Decodes>, Vec<Edge>, Vec<usize>) {
+        let named = Instance {
+            taken: true,
+            ..passes(1, 2)
+        };
+        let mut instances = Vec::new();
+        if called {
+            instances.push(passes(1, 2));
+        }
+        instances.extend([named, passes(0, 1)]);
+        instances.push(Instance {
+            args: vec![InstanceArg {
+                param: param(0),
+                refines: vec![(0, 9)],
+                params: Vec::new(),
+                ty: Ty::Unknown,
+            }],
+            ..passes(3, 0)
+        });
+        let mut decodes = vec![Decodes::new(); 5];
+        decodes[2].insert(param(2), false);
+        let grown = same_as_rounds(&instances, &decodes);
+        let index = HashMap::from([((0, 9), 4)]);
+        let mut edges = vec![Vec::new(); 5];
+        let mut taken = Vec::new();
+        instance_edges(&instances, decodes, &index, &mut edges, &mut taken);
+        (grown, edges.swap_remove(3), taken)
+    }
+
+    #[test]
+    fn a_taken_instance_stays_taken_up_the_chain() {
+        let (grown, direct, hub) = taken_link(false);
+        assert!((0..2).all(|i| grown[i].get(&param(i)) == Some(&true)));
+        assert!(direct.is_empty());
+        assert_eq!(hub, vec![4]);
+    }
+
+    #[test]
+    fn a_call_beats_a_taken_instance_of_the_same_function() {
+        let (grown, direct, hub) = taken_link(true);
+        assert!((0..2).all(|i| grown[i].get(&param(i)) == Some(&false)));
+        assert_eq!(direct, vec![(4, Span::default())]);
+        assert!(hub.is_empty());
     }
 
     /// A chain of `n` generic functions, `f_i` passing its own parameter

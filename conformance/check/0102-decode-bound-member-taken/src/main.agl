@@ -1,0 +1,36 @@
+module app
+
+import std.json
+
+// A bound member named as a value (`H.make`) runs nothing until a call
+// through a function value, even when the impl it may name is not
+// generic: `hold` never calls a function value, so `Plain.make`'s decode
+// of `Box` is no cycle (decisions TL-6, TL-11j, TL-11k).
+
+interface Maker {
+  fn make() -> Int
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+type Plain = { n: Int }
+
+impl Maker for Plain {
+  fn make() -> Int {
+    match json.decode<Box>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn no_plain() -> Option<Plain> { None }
+
+fn hold<H: Maker>(h: Option<H>) -> Int {
+  let m: fn() -> Int = H.make
+  return [m].len()
+}
+
+let cap: Int = hold(no_plain())
