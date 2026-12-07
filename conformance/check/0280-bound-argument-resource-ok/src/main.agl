@@ -1,0 +1,50 @@
+module app
+
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+type Coin = { n: Int }
+
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+impl Conv<Coin> for Coin {
+  fn conv(self) -> Coin { self }
+}
+
+type Bill = { n: Int }
+
+impl Conv<Option<Coin>> for Bill {
+  fn conv(self) -> Option<Coin> {
+    Some(Coin(self.n))
+  }
+}
+
+// A plain type argument to a bound's interface, bare or in `Option`.
+fn convert<T: Conv<Coin>>(x: T) -> Int { 0 }
+
+fn maybe<T: Conv<Option<Coin>>>(x: T) -> Int { 0 }
+
+// A resource type's own parameter takes a resource (DOC-SPEC 10, rule 6).
+resource type Cell<T> requires done = { x: T }
+
+impl<T> Cell<T> {
+  fn done(take self) -> T {
+    self.x
+  }
+}
+
+fn kept(c: take Cell<Src>) -> Int {
+  let s = c.done()
+  return s.close()
+}
+
+fn uses() -> Int {
+  convert(Coin(1)) + maybe(Bill(2))
+}

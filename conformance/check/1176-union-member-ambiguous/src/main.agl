@@ -17,3 +17,36 @@ pub fn written() -> Result<Int, Bag<Int> | Bag<String>> {
 pub fn either() -> Result<Int, Bag<Int> | Bag<String>> {
   Err(Bag([]))
 }
+
+pub type Pct = Int in 0..=100
+
+pub type Box<T> = { v: T }
+
+/// A literal argument is open, whatever its value: both members fit.
+pub fn wide() -> Result<Int, Box<Pct> | Box<Int>> {
+  Err(Box(500))
+}
+
+pub fn narrow() -> Result<Int, Box<Pct> | Box<Int>> {
+  Err(Box(50))
+}
+
+/// A refinement argument decides its own member: type arguments are
+/// invariant (decision DI-1).
+pub fn exact(p: Pct) -> Result<Int, Box<Pct> | Box<Int>> {
+  Err(Box(p))
+}
+
+/// A mismatch after an earlier undecided value is still a mismatch.
+pub fn later() -> Result<Int, Bag<Int> | Bag<String>> {
+  let v: Result<Int, Bag<Int> | Bag<String>> = Err(Bag([]))
+  if v.is_ok() {
+    return v
+  }
+  return Err(Bag([false]))
+}
+
+/// Three members that fit.
+pub fn three() -> Result<Int, Bag<Int> | Bag<String> | Bag<Bool>> {
+  Err(Bag([]))
+}

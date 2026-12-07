@@ -1,0 +1,253 @@
+module app
+
+pub type Wrap<T> = { inner: T }
+
+/// Showing a `Wrap<T>` calls `shown` at `Wrap<Wrap<T>>`, whose bound
+/// call shows a `Wrap<Wrap<T>>`: one more `Wrap` each round (#145).
+impl<T: Show> Show for Wrap<T> {
+  fn show(self) -> String {
+    shown(Wrap(self))
+  }
+}
+
+pub fn shown<U: Show>(x: U) -> String {
+  x.show()
+}
+
+pub type Deep<T> = { v: T }
+
+/// The same through an `f` placeholder on a bare parameter.
+impl<T: Show> Show for Deep<T> {
+  fn show(self) -> String {
+    placed(Deep(Deep(self.v)))
+  }
+}
+
+pub fn placed<P: Show>(p: P) -> String { f"{p}" }
+
+pub type Num<T> = { n: T }
+
+impl<T: Ord> Ord for Num<T> {
+  fn cmp(self, other: Num<T>) -> Ordering {
+    if less(Num(self), than: Num(other)) {
+      return Less
+    }
+    return Equal
+  }
+}
+
+/// And through an operator on a bare parameter.
+pub fn less<K: Ord>(a: K; than: K) -> Bool {
+  a < than
+}
+
+/// A ring of 20 types whose methods each wrap the receiver in the next:
+/// longer than the symbolic search follows, so the plain graph's report
+/// stands (design 068).
+pub type R0<T> = { v: T }
+
+pub type R1<T> = { v: T }
+
+pub type R2<T> = { v: T }
+
+pub type R3<T> = { v: T }
+
+pub type R4<T> = { v: T }
+
+pub type R5<T> = { v: T }
+
+pub type R6<T> = { v: T }
+
+pub type R7<T> = { v: T }
+
+pub type R8<T> = { v: T }
+
+pub type R9<T> = { v: T }
+
+pub type R10<T> = { v: T }
+
+pub type R11<T> = { v: T }
+
+pub type R12<T> = { v: T }
+
+pub type R13<T> = { v: T }
+
+pub type R14<T> = { v: T }
+
+pub type R15<T> = { v: T }
+
+pub type R16<T> = { v: T }
+
+pub type R17<T> = { v: T }
+
+pub type R18<T> = { v: T }
+
+pub type R19<T> = { v: T }
+
+impl<T> R0<T> {
+  pub fn go(self) -> Int {
+    R1(self).go()
+  }
+}
+
+impl<T> R1<T> {
+  pub fn go(self) -> Int {
+    R2(self).go()
+  }
+}
+
+impl<T> R2<T> {
+  pub fn go(self) -> Int {
+    R3(self).go()
+  }
+}
+
+impl<T> R3<T> {
+  pub fn go(self) -> Int {
+    R4(self).go()
+  }
+}
+
+impl<T> R4<T> {
+  pub fn go(self) -> Int {
+    R5(self).go()
+  }
+}
+
+impl<T> R5<T> {
+  pub fn go(self) -> Int {
+    R6(self).go()
+  }
+}
+
+impl<T> R6<T> {
+  pub fn go(self) -> Int {
+    R7(self).go()
+  }
+}
+
+impl<T> R7<T> {
+  pub fn go(self) -> Int {
+    R8(self).go()
+  }
+}
+
+impl<T> R8<T> {
+  pub fn go(self) -> Int {
+    R9(self).go()
+  }
+}
+
+impl<T> R9<T> {
+  pub fn go(self) -> Int {
+    R10(self).go()
+  }
+}
+
+impl<T> R10<T> {
+  pub fn go(self) -> Int {
+    R11(self).go()
+  }
+}
+
+impl<T> R11<T> {
+  pub fn go(self) -> Int {
+    R12(self).go()
+  }
+}
+
+impl<T> R12<T> {
+  pub fn go(self) -> Int {
+    R13(self).go()
+  }
+}
+
+impl<T> R13<T> {
+  pub fn go(self) -> Int {
+    R14(self).go()
+  }
+}
+
+impl<T> R14<T> {
+  pub fn go(self) -> Int {
+    R15(self).go()
+  }
+}
+
+impl<T> R15<T> {
+  pub fn go(self) -> Int {
+    R16(self).go()
+  }
+}
+
+impl<T> R16<T> {
+  pub fn go(self) -> Int {
+    R17(self).go()
+  }
+}
+
+impl<T> R17<T> {
+  pub fn go(self) -> Int {
+    R18(self).go()
+  }
+}
+
+impl<T> R18<T> {
+  pub fn go(self) -> Int {
+    R19(self).go()
+  }
+}
+
+impl<T> R19<T> {
+  pub fn go(self) -> Int {
+    R0(self).go()
+  }
+}
+
+pub interface Pick {
+  fn a(self) -> Int
+
+  fn b(self) -> Int
+}
+
+pub fn go<G: Pick>(x: G) -> Int {
+  x.a()
+}
+
+pub type Twin<T> = { inner: T }
+
+/// `b` calling `a` at a larger type is no cycle, but `a` through `go`
+/// is: reported at `go`'s call, where the cycle grows.
+impl<T: Pick> Pick for Twin<T> {
+  fn a(self) -> Int {
+    go(Twin(self))
+  }
+
+  fn b(self) -> Int {
+    Twin(self).a()
+  }
+}
+
+pub type Pod<T> = { inner: T }
+
+/// A set the plain graph joins and refutes leaves another set's cycle
+/// to the search.
+impl<T: Pick> Pick for Pod<T> {
+  fn a(self) -> Int {
+    go(self.inner)
+  }
+
+  fn b(self) -> Int {
+    Pod(self).a()
+  }
+}
+
+pub type Leaf<T> = { inner: T }
+
+impl<T: Pick> Pick for Leaf<T> {
+  fn a(self) -> Int {
+    go(Leaf(self))
+  }
+
+  fn b(self) -> Int { 0 }
+}

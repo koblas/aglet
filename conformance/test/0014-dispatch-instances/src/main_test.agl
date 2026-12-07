@@ -104,6 +104,7 @@ fn test_refinement_arguments_name_their_own_member(t: Test) {
   t.equal(kind(Err(bp)), want: "pct 7")
   let b: Box<Int> = Box(v: 500, w: 0)
   t.equal(kind(Err(b)), want: "int 500")
+  t.equal(kind(from_pct(7)), want: "pct 7")
 }
 
 fn test_question_mark_widens_a_generic_error(t: Test) {

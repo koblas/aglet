@@ -1,0 +1,222 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<Plain>` holds a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Plain>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`(Src, Int)` holds a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`boxed`'s type argument `S` would be `Plain`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Src>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 63
+      }
+    }
+  }
+]

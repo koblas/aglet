@@ -53,8 +53,12 @@ struct Callee {
     name: String,
     params: Vec<Param>,
     result: Ty,
-    /// The instantiated type parameters, for explicit type arguments.
+    /// The instantiated type parameters a call's arguments decide.
     targs: Vec<Ty>,
+    /// The ones a written type argument list gives, in order, when the
+    /// callee is known to declare them: `None` for a function value, an
+    /// interface path or a conversion, whose list is not counted.
+    written: Option<Vec<Ty>>,
     /// The declared types of `params` before instantiation, when the
     /// callee is a signature: where a type parameter's `take` is judged.
     decl: Vec<Ty>,
@@ -207,6 +211,10 @@ pub(crate) struct Walk<'e, 'a> {
     earlier_errs: Vec<Span>,
     /// Variables a call that reported a diagnostic left undecided (SL-12).
     quiet_vars: Vec<u32>,
+    /// The last value that fit two members of one head (decision DI-5):
+    /// its head and the members that fit, for the E0210 that replaces the
+    /// mismatch.
+    ambiguous: Option<(Def, Vec<Ty>)>,
     /// Path calls whose `Self` waits for the end of their statement.
     deferred_paths: Vec<(usize, u32, member::PathCall)>,
     /// Type arguments inferred at a call or constructor, judged against
@@ -412,6 +420,7 @@ pub(crate) fn check_file(
         untyped_params: HashSet::new(),
         earlier_errs: Vec::new(),
         quiet_vars: Vec::new(),
+        ambiguous: None,
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
         self_eq: HashSet::new(),
@@ -709,6 +718,9 @@ impl Walk<'_, '_> {
     }
 
     fn mismatch(&mut self, span: Span, expected: &Ty, found: &Ty) {
+        if self.ambiguous_member(span, expected, found) {
+            return;
+        }
         let (e, f) = (self.name_of(expected), self.name_of(found));
         let found = match self.tab.shallow(found) {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
@@ -720,6 +732,39 @@ impl Walk<'_, '_> {
             _ => format!("`{f}`"),
         };
         self.error("E0200", span, format!("expected `{e}`, found {found}"));
+    }
+
+    /// E0210 in place of a mismatch when `found` fit two members of the
+    /// union `expected` (DOC-SPEC 6 "Type arguments"; decision DI-5):
+    /// neither the value nor a written type decides which it is.
+    fn ambiguous_member(&mut self, span: Span, expected: &Ty, found: &Ty) -> bool {
+        let Some((head, fits)) = self.ambiguous.take() else {
+            return false;
+        };
+        let found = self.tab.resolve(found);
+        let expected = self.tab.resolve(expected);
+        let same_head = matches!(&found, Ty::Named(d, _) if *d == head);
+        let members = expected.members();
+        if !same_head || !fits.iter().all(|f| members.contains(f)) {
+            return false;
+        }
+        let names: Vec<String> = fits.iter().map(|f| self.name_of(f)).collect();
+        let hn = self.env.def_name(self.unit, &head);
+        let first = names.first().cloned().unwrap_or_default();
+        let fit = if names.len() == 2 {
+            "both fit"
+        } else {
+            "all fit"
+        };
+        self.error(
+            "E0210",
+            span,
+            format!(
+                "cannot infer which member this `{hn}` value is: {} {fit}; write its type, as in `let v: {first} = …`",
+                super::ty::join_names(&names)
+            ),
+        );
+        true
     }
 
     /// Whether call `n`, `Pct(3)`, may become `Pct.of(3)` where `t` is
@@ -2642,6 +2687,19 @@ impl Walk<'_, '_> {
             params.iter().map(|p| (p.mode, p.ty.clone())).collect(),
             Box::new(result.clone()),
         );
+        // A method with no parameters of its own takes no written type
+        // arguments: its owner's come from the receiver (decision GN-11).
+        let from_receiver = receiver.is_some()
+            && sig.receiver.as_ref().is_some_and(|(_, rt)| {
+                sig.tparams
+                    .last()
+                    .is_some_and(|l| holds_owner(rt, l.owner, 0))
+            });
+        let written = Some(if from_receiver {
+            Vec::new()
+        } else {
+            own.clone()
+        });
         if self.is_callee(n) {
             self.callees.insert(
                 n,
@@ -2649,6 +2707,7 @@ impl Walk<'_, '_> {
                     name,
                     params,
                     result,
+                    written,
                     targs: own,
                     decl: sig.params.iter().map(|p| p.ty.clone()).collect(),
                 },
@@ -2713,6 +2772,7 @@ impl Walk<'_, '_> {
                     name: name.to_string(),
                     params,
                     result: owner,
+                    written: Some(vars.iter().map(|(_, v)| v.clone()).collect()),
                     targs: vars.into_iter().map(|(_, v)| v).collect(),
                     decl: Vec::new(),
                 },
@@ -3101,6 +3161,7 @@ impl Walk<'_, '_> {
                             .collect(),
                         result: *r,
                         targs: Vec::new(),
+                        written: None,
                         decl: Vec::new(),
                     }),
                     Ty::Unknown | Ty::Var(_) | Ty::Never => None,
@@ -3406,7 +3467,7 @@ impl Walk<'_, '_> {
         let Some(call) = self.frames.last() else {
             return;
         };
-        let Some((callee_node, _)) = call.kids.first().cloned() else {
+        let Some((callee_node, callee_ty)) = call.kids.first().cloned() else {
             return;
         };
         let tys: Vec<Ty> = self
@@ -3415,10 +3476,48 @@ impl Walk<'_, '_> {
             .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
             .map(|c| self.env.lower(&self.scope, c))
             .collect();
-        let Some(targs) = self.callees.get(&callee_node).map(|c| c.targs.clone()) else {
+        let found = match self.callees.get(&callee_node) {
+            Some(c) => c
+                .written
+                .clone()
+                .map(|w| (c.name.clone(), w, c.result.clone())),
+            // A local binding of a function value is never generic.
+            None if self.res.locals.contains_key(&callee_node) => {
+                match self.tab.shallow(&callee_ty) {
+                    Ty::Fn(_, r) => Some((
+                        self.ast.one_line(self.ast.span(callee_node)),
+                        Vec::new(),
+                        *r,
+                    )),
+                    _ => None,
+                }
+            }
+            None => None,
+        };
+        let Some((name, written, result)) = found else {
             return;
         };
-        for (v, t) in targs.iter().zip(&tys) {
+        // No default type arguments (DOC-SPEC 6): a written list gives
+        // every parameter or is E0200, as a written type's is (GN-7). The
+        // call's open variables go quiet: the list is the root cause.
+        if written.len() != tys.len() {
+            let takes = match written.len() {
+                0 => "takes no type arguments".to_string(),
+                1 => "takes 1 type argument".to_string(),
+                k => format!("takes {k} type arguments"),
+            };
+            self.error(
+                "E0200",
+                self.ast.span(n),
+                format!("`{name}` {takes}, and this gives {}", tys.len()),
+            );
+            for v in written.iter().chain(std::iter::once(&result)) {
+                let r = self.tab.resolve(v);
+                self.tab.free_vars(&r, &mut self.quiet_vars);
+            }
+            return;
+        }
+        for (v, t) in written.iter().zip(&tys) {
             self.try_unify(t, v);
         }
     }
@@ -4921,6 +5020,8 @@ impl Walk<'_, '_> {
     /// range is checked after the file, so it does not narrow the choice
     /// (#143).
     fn member_fit(&mut self, m: &Ty, ms: &[Ty]) -> bool {
+        // Only the latest match may stand for the mismatch it causes.
+        self.ambiguous = None;
         let full = self.tab.resolve(m);
         if ms.iter().any(|x| *x == full || matches!(x, Ty::Unknown)) {
             return true;
@@ -4935,7 +5036,12 @@ impl Walk<'_, '_> {
             .collect();
         match fitting.as_slice() {
             [x] => self.unify(m, x, 0),
-            _ => false,
+            [] => false,
+            more => {
+                let more: Vec<Ty> = more.iter().map(|x| (*x).clone()).collect();
+                self.ambiguous = Some((head.clone(), more));
+                false
+            }
         }
     }
 
@@ -5511,5 +5617,23 @@ fn has_param(t: &Ty, depth: usize) -> bool {
         Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_param(x, depth + 1)),
         Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_param(x, depth + 1)) || has_param(r, depth + 1),
         _ => false,
+    }
+}
+
+/// Whether `t` names a type parameter of `owner`.
+fn holds_owner(t: &Ty, owner: u32, depth: usize) -> bool {
+    if depth > 64 {
+        return false;
+    }
+    match t {
+        Ty::Param(p) => p.owner == owner,
+        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
+            xs.iter().any(|x| holds_owner(x, owner, depth + 1))
+        }
+        Ty::Fn(xs, r) => {
+            xs.iter().any(|(_, x)| holds_owner(x, owner, depth + 1))
+                || holds_owner(r, owner, depth + 1)
+        }
+        Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => false,
     }
 }
