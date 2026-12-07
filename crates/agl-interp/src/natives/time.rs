@@ -2,7 +2,7 @@
 //! `Duration` and `Instant` as nanoseconds within `Int`'s range, read
 //! from and slept on the world's virtual clock.
 
-use super::{Entry, arg, int, text};
+use super::{Entry, arg, int_arg, text};
 use crate::eval::{Eval, trap};
 use crate::value::Value;
 use crate::world::{self, NS_PER_SEC};
@@ -45,7 +45,7 @@ fn at(args: &[Value], i: usize) -> Eval<i128> {
 }
 
 fn scaled(args: &[Value], unit: i128, loc: Loc) -> Eval<Value> {
-    let (n, _) = int(args, 0)?;
+    let (n, _) = int_arg(args, 0)?;
     duration(n.checked_mul(unit), loc)
 }
 
@@ -63,7 +63,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         scaled(a, 3_600 * NS_PER_SEC, loc)
     }),
     Entry(&["Duration"], "times", |_, _, a, loc| {
-        let (n, _) = int(a, 1)?;
+        let (n, _) = int_arg(a, 1)?;
         duration(span(a, 0)?.checked_mul(n), loc)
     }),
     Entry(&["Duration"], "to_ms", |_, _, a, _| {

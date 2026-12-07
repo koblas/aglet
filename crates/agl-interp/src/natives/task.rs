@@ -2,7 +2,7 @@
 //! `std.task` and `Clock.after`; design note 045). The scheduler they
 //! block through is in `sched.rs`.
 
-use super::{Entry, arg, int, list, scope};
+use super::{Entry, arg, int_arg, list, scope};
 use crate::eval::{Eval, Flow, Interp, Stop, internal};
 use crate::sched::{CellRec, Chan, End, Ended, GroupRec, TState, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Value};
@@ -230,7 +230,7 @@ fn end(a: &[Value], i: usize) -> Eval<u32> {
 
 /// A `Positive` argument; one below 1 ends the test (decision RC-1).
 fn positive(a: &[Value], i: usize, loc: Loc) -> Eval<usize> {
-    let (n, _) = int(a, i)?;
+    let (n, _) = int_arg(a, i)?;
     if n < 1 {
         return super::unchecked("Positive", n, loc);
     }

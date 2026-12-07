@@ -51,7 +51,8 @@ pub(super) fn sort<T: Clone>(
 }
 
 /// Binary search of `xs`, sorted by `key`, for `k`: its index, or where
-/// it goes.
+/// it goes. `Ok(i)` has `i < xs.len()` and `Err(i)` has `i <= xs.len()`,
+/// so either is safe to `remove` or `insert` at.
 pub(super) fn search<T>(
     i: &mut Interp<'_>,
     xs: &[T],

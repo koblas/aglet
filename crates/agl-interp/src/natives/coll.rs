@@ -1,6 +1,6 @@
 //! `List`, `Map` and `Set` members and `std.list` (DOC-SPEC 13,
 //! "Collections"). A `mut self` member changes `args[0]` through
-//! `Arc::make_mut`: in place when the caller's value has one owner.
+//! [`owned`]: in place when the caller's value has one owner.
 
 use super::order::{dedup, search, sort};
 use super::{Entry, arg, list, natural, receiver, size};
@@ -231,21 +231,14 @@ pub(super) const ORDERED: &[Entry] = &[
     }),
     Entry(&["Map"], "insert", |i, _, a, loc| {
         let (k, v) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
-        let Value::Map(es) = receiver(a)? else {
-            return internal("a `Map` member of a value that is no Map");
-        };
-        map_insert(i, Arc::make_mut(es), k, v, loc)?;
+        map_insert(i, map_mut(a)?, k, v, loc)?;
         Ok(Value::Unit)
     }),
     Entry(&["Map"], "remove", |i, _, a, loc| {
         let k = arg(a, 1)?.clone();
-        let Value::Map(es) = receiver(a)? else {
-            return internal("a `Map` member of a value that is no Map");
-        };
-        let at = search(i, es, by_key, &k, loc)?;
-        let v = match at {
-            Ok(at) if at < es.len() => Some(Arc::make_mut(es).remove(at).1),
-            _ => None,
+        let v = match search(i, entries(a)?, by_key, &k, loc)? {
+            Ok(at) => Some(map_mut(a)?.remove(at).1),
+            Err(_) => None,
         };
         Ok(i.option(v))
     }),
@@ -260,21 +253,13 @@ pub(super) const ORDERED: &[Entry] = &[
     }),
     Entry(&["Set"], "insert", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();
-        let Value::Set(xs) = receiver(a)? else {
-            return internal("a `Set` member of a value that is no Set");
-        };
-        set_insert(i, Arc::make_mut(xs), x, loc)?;
+        set_insert(i, set_mut(a)?, x, loc)?;
         Ok(Value::Unit)
     }),
     Entry(&["Set"], "remove", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();
-        let Value::Set(xs) = receiver(a)? else {
-            return internal("a `Set` member of a value that is no Set");
-        };
-        if let Ok(at) = search(i, xs, itself, &x, loc)?
-            && at < xs.len()
-        {
-            Arc::make_mut(xs).remove(at);
+        if let Ok(at) = search(i, set(a, 0)?, itself, &x, loc)? {
+            set_mut(a)?.remove(at);
         }
         Ok(Value::Unit)
     }),
@@ -311,9 +296,34 @@ fn unpair(p: &Value) -> Eval<(Value, Value)> {
 /// The items of the `List` receiver, to change.
 fn items_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
     match receiver(a)? {
-        Value::List(xs) => Ok(Arc::make_mut(xs)),
+        Value::List(xs) => Ok(owned(xs)),
         _ => internal("a `List` member of a value that is no List"),
     }
+}
+
+/// The entries of the `Map` receiver, to change.
+fn map_mut(a: &mut [Value]) -> Eval<&mut Vec<(Value, Value)>> {
+    match receiver(a)? {
+        Value::Map(es) => Ok(owned(es)),
+        _ => internal("a `Map` member of a value that is no Map"),
+    }
+}
+
+/// The items of the `Set` receiver, to change.
+fn set_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
+    match receiver(a)? {
+        Value::Set(xs) => Ok(owned(xs)),
+        _ => internal("a `Set` member of a value that is no Set"),
+    }
+}
+
+/// The receiver's buffer, to change: in place when the caller's value is
+/// its only owner, else a copy, which the work probe counts.
+fn owned<T: Clone>(buf: &mut Arc<T>) -> &mut T {
+    if Arc::get_mut(buf).is_none() {
+        crate::probe::copied();
+    }
+    Arc::make_mut(buf)
 }
 
 /// The old item, or `None` and no change out of range (SR-13).
@@ -393,14 +403,14 @@ fn map_insert(
                 e.1 = v;
             }
         }
-        Err(at) => es.insert(at.min(es.len()), (k, v)),
+        Err(at) => es.insert(at, (k, v)),
     }
     Ok(())
 }
 
 fn set_insert(i: &mut Interp<'_>, xs: &mut Vec<Value>, x: Value, loc: Loc) -> Eval<()> {
     if let Err(at) = search(i, xs, itself, &x, loc)? {
-        xs.insert(at.min(xs.len()), x);
+        xs.insert(at, x);
     }
     Ok(())
 }

@@ -11,7 +11,7 @@
 //! that ends a connection is seen by its peer (NS-4). A file writer
 //! touches the file system only at `finish` (ST-2).
 
-use super::{Entry, arg, bytes, int, text, unchecked, wrong};
+use super::{Entry, arg, bytes, int_arg, text, unchecked, wrong};
 use crate::eval::{Eval, Interp, internal};
 use crate::value::{ResId, Text, Value};
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
@@ -229,7 +229,7 @@ fn failed(i: &Interp<'_>, reason: &str) -> Eval<Value> {
 
 /// A count argument typed `Positive`.
 fn positive(args: &[Value], at: usize, loc: Loc) -> Eval<usize> {
-    let (n, _) = int(args, at)?;
+    let (n, _) = int_arg(args, at)?;
     if n < 1 {
         return unchecked("Positive", n, loc);
     }
@@ -707,7 +707,7 @@ fn sink(i: &mut Interp<'_>, v: &Value) -> Eval<Snk> {
 
 /// A `Byte` argument.
 fn delimiter(args: &[Value], at: usize, loc: Loc) -> Eval<u8> {
-    let (n, _) = int(args, at)?;
+    let (n, _) = int_arg(args, at)?;
     u8::try_from(n).or_else(|_| unchecked("Byte", n, loc))
 }
 

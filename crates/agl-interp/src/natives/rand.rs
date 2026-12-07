@@ -5,7 +5,7 @@
 //! into the receiver, which the caller stores (`mut self`). Both map
 //! outputs to values the same way (DOC-SPEC 12, decisions SM-4, RN-1..8).
 
-use super::{Entry, arg, cap, int, list, receiver, size, wrong};
+use super::{Entry, arg, cap, int_arg, list, receiver, size, wrong};
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::value::{CapKind, Text, Value};
 use crate::world::SplitMix64;
@@ -57,7 +57,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Seeded"], "from", |_, _, a, _| {
         // The seed's 64-bit two's complement is the state (decision RN-1).
-        let (seed, _) = int(a, 0)?;
+        let (seed, _) = int_arg(a, 0)?;
         Ok(Value::Seeded(two_complement(seed)?))
     }),
     Entry(&["Seeded"], "from_entropy", |i, _, a, _| {
@@ -147,8 +147,8 @@ fn seeded<T>(
 /// `int(low, high)`: `Contract` when `low > high`, the `requires` of
 /// DOC-SPEC 13's listing (decision SM-15).
 fn draw_int(g: &mut SplitMix64, args: &[Value], loc: Loc) -> Eval<Value> {
-    let (low, _) = int(args, 1)?;
-    let (high, _) = int(args, 2)?;
+    let (low, _) = int_arg(args, 1)?;
+    let (high, _) = int_arg(args, 2)?;
     match g.int(low, high) {
         Some(n) => Ok(Value::Int(n, IntTy::Int)),
         None => trap(
@@ -166,7 +166,7 @@ fn float(g: &mut SplitMix64) -> Value {
 /// A `Positive` count of bytes about to be allocated; one below 1 ends
 /// the test (decision RC-1).
 fn positive(i: &Interp<'_>, args: &[Value], at: usize, loc: Loc) -> Eval<usize> {
-    let (n, _) = int(args, at)?;
+    let (n, _) = int_arg(args, at)?;
     if n < 1 {
         return super::unchecked("Positive", n, loc);
     }
