@@ -392,7 +392,10 @@ fn names(
             resolved: &resolved,
             facts: &facts,
             env: &env,
+            tests: want == Want::Lower,
         });
+        #[cfg(test)]
+        tests::LAW_TESTS.with(|c| c.set(program.law_tests.len()));
         let limits = manifest.limits.apply(agl_interp::Limits::COMPILE_TIME);
         consts_eval::check(&program, &decls, units, limits, &mut extra, internal);
         program
@@ -417,6 +420,26 @@ mod tests {
         /// The kinds of api-only reach site the last run's type pass
         /// recorded, sorted.
         pub(super) static API_ONLY: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+        /// How many law tests the last run's lowering made.
+        pub(super) static LAW_TESTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Design 466 (#467): law tests are lowered for `agl test` only, not
+    /// for the constant evaluation of `agl check`.
+    #[test]
+    fn only_a_test_run_lowers_law_tests() {
+        let src = b"module app\n\npub interface Sized {\n  fn size(self) -> Int\n\n  law never_negative(a: Self) {\n    a.size() >= 0\n  }\n}\n\npub type Up = { n: Int }\n\nimpl Sized for Up {\n  fn size(self) -> Int { 0 }\n}\n";
+        let source = || PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.to_vec())],
+        };
+        LAW_TESTS.with(|c| c.set(usize::MAX));
+        let report = check_package(source());
+        assert!(report.files.iter().all(|f| f.diagnostics.is_empty()));
+        assert_eq!(LAW_TESTS.with(std::cell::Cell::get), 0);
+        let (_, program) = lower_package(source());
+        assert_eq!(program.map(|p| p.law_tests.len()), Some(1));
+        assert_eq!(LAW_TESTS.with(std::cell::Cell::get), 1);
     }
 
     /// Design 350: the report hands the `[foreign]` table on for the build.

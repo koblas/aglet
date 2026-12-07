@@ -1,0 +1,76 @@
+module app
+
+// Pins design 466: E0250 once at each law parameter whose type is not `Data`
+// whatever `Self` and the interface's type parameters become, and not at the
+// interface's impls.
+type A = { n: Int }
+
+type B = { n: Bool }
+
+interface Apply {
+  fn apply(self, n: Int) -> Int
+
+  law with_fn(a: Self, g: fn(Int) -> Int) {
+    a.apply(g(1)) == a.apply(g(1))
+  }
+
+  law with_io(a: Self, io: Io) {
+    a.apply(1) == a.apply(1)
+  }
+
+  law with_seq(a: Self, s: Seq<Int>) {
+    a.apply(1) == a.apply(1)
+  }
+}
+
+impl Apply for A {
+  fn apply(self, n: Int) -> Int { n }
+}
+
+impl Apply for B {
+  fn apply(self, n: Int) -> Int { n }
+}
+
+// `T` could be `Int`, but `fn(T) -> T` is never `Data`.
+interface Z<T> {
+  fn z(self) -> T
+
+  law with_fn(a: Self, f: fn(T) -> T) {
+    let _ = f(a.z())
+    true
+  }
+}
+
+impl Z<Int> for A {
+  fn z(self) -> Int { 0 }
+}
+
+impl Z<Bool> for B {
+  fn z(self) -> Bool { true }
+}
+
+// `Test` in a shipped file is E0800, and that is the only diagnostic here.
+interface Quiet {
+  fn quiet(self) -> Int
+
+  law quiet(a: Self, t: Test) {
+    a.quiet() >= 0
+  }
+}
+
+impl Quiet for A {
+  fn quiet(self) -> Int { 0 }
+}
+
+// An unknown type is its own name error, with no E0250 on top.
+interface Lost {
+  fn lost(self) -> Int
+
+  law lost(a: Self, x: Nope) {
+    a.lost() >= 0
+  }
+}
+
+impl Lost for A {
+  fn lost(self) -> Int { 0 }
+}

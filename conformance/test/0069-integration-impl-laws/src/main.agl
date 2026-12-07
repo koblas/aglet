@@ -1,0 +1,55 @@
+module app
+
+// Pins design 466: law tests for impls in integration files run only under
+// `agl test --integration` (0069 without the flag, 1057 with it).
+pub type Small = Int in -1000..=1000
+
+pub interface Counted {
+  fn count(self) -> Int
+
+  law never_negative(a: Self) {
+    a.count() >= 0
+  }
+}
+
+pub interface Weigh {
+  fn weigh(self) -> Int
+}
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self) {
+    a.size() >= 0
+  }
+}
+
+pub type Cell<T> = { item: T }
+
+impl<T: Weigh + Data> Sized for Cell<T> {
+  fn size(self) -> Int {
+    self.item.weigh()
+  }
+}
+
+// False at every instance. Its instances at a tuple, an error union and a
+// function type holding the integration file's `Neg` are integration-only.
+pub interface Odd {
+  fn odd(self) -> Int
+
+  law never_one(a: Self) {
+    a.odd() != 1
+  }
+}
+
+pub type Pair<T> = { item: T }
+
+pub type Gone = { n: Small }
+
+impl<T> Odd for Pair<T> {
+  fn odd(self) -> Int { 1 }
+}
+
+pub fn double(n: Int) -> Int {
+  n * 2
+}

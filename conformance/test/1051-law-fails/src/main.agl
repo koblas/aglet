@@ -58,19 +58,6 @@ impl Scale<Small> for Count {
   }
 }
 
-// A parameter no generator reaches: the law fails as not built (LT-2).
-pub interface Apply {
-  fn apply(self, n: Int) -> Int
-
-  law steady(a: Self, g: fn(Int) -> Int) {
-    a.apply(g(1)) == a.apply(g(1))
-  }
-}
-
-impl Apply for Count {
-  fn apply(self, n: Int) -> Int { n }
-}
-
 // No string matches both the pattern and the length: a generation failure.
 pub type OnlyA = String matching "a"
 

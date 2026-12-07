@@ -390,7 +390,9 @@ pub fn run_tests_in(
     // The contract tests, after the source tests (decision TG-4), then the
     // law tests (design 438).
     for ct in prog.contract_tests.iter().chain(&prog.law_tests) {
-        if opts.filter.is_some_and(|f| !ct.name.contains(f)) {
+        if opts.filter.is_some_and(|f| !ct.name.contains(f))
+            || (ct.integration && !opts.integration)
+        {
             continue;
         }
         let mut seed = opts.seed;

@@ -32,6 +32,8 @@ pub(crate) struct Input<'a> {
     pub(crate) resolved: &'a [Option<Resolved>],
     pub(crate) facts: &'a [Facts],
     pub(crate) env: &'a Env<'a>,
+    /// Lower the package for its test run: its law tests too (LT-7).
+    pub(crate) tests: bool,
 }
 
 /// The ids lowering gives the package's items.
@@ -134,10 +136,8 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
             }
         }
     }
-    // Before the drain: a law's instances are queued like a body's.
-    let law_tests = laws::law_tests(input, &cx_for);
     // Each instance a lowered body reached, until none is new.
-    loop {
+    let drain = || loop {
         let next = mono.borrow_mut().queue.pop();
         let Some(p) = next else {
             break;
@@ -147,7 +147,18 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
         };
         let f = body::function(&cx, p.node, p.name, p.map);
         mono.borrow_mut().set(p.id, f);
-    }
+    };
+    drain();
+    // The generic instances the package uses are known only now, and
+    // what the laws' own bodies reach does not count (LT-1).
+    let law_tests = if input.tests {
+        let used = laws::used_instances(input, &mono.borrow());
+        let law_tests = laws::law_tests(input, &cx_for, &used);
+        drain();
+        law_tests
+    } else {
+        Vec::new()
+    };
     let contract_tests = contracts::contract_tests(input, &ids, &cx_for);
     let mono = mono.into_inner();
     prog.funcs.extend(mono.funcs);
