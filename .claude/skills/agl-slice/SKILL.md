@@ -3,65 +3,83 @@ name: agl-slice
 description: The aglet workflow. Covers how a piece of the AGL bootstrap compiler goes from spec to merged code, through the Direct lane and the Slice lane (orient, design note, design review, conformance cases first, implement, verify, code review, one fix pass, record and commit, open the PR). Invoke before starting any change to the compiler, the conformance suite or the toolchain, and whenever you are unsure how much process a change needs.
 ---
 
-aglet is a **spike**: a Rust bootstrap of AGL that has to reach gate G1 (DOC-SPEC 15, and
-"Agent handoff notes" section 7) quickly. Keep the process light, and keep it honest. Every
-behaviour is pinned by a conformance case, every guess is written down, and every change is
-reviewed by someone other than its author.
+aglet = **spike**: Rust bootstrap of AGL, must reach gate G1 (DOC-SPEC 15, "Agent handoff notes" section 7) fast. Process light, honest. Every behaviour pinned by conformance case, every guess written down, every change reviewed by someone not author.
 
 ## Lanes
 
-Choose the lane yourself, say it in one line, and start.
+Pick lane yourself, state in one line, start.
 
 | Lane | When | Steps |
 | --- | --- | --- |
-| **Direct** | Tooling, devenv, CI, docs, renames, refactors with no behaviour change, a bug with a known fix | Do it → `verify.sh` → `rust-reviewer` if Rust changed → commit → PR (step 10). A bug fix starts with a failing test (`pipeline:tdd` describes the cycle). Put its red output in the commit body: a regression test that was never seen failing may not test the bug |
-| **Slice** | Anything that adds or changes language behaviour: a spec rule, a diagnostic, a CLI command | The ten steps below |
+| **Direct** | Tooling, devenv, CI, docs, renames, no-behaviour-change refactors, bug with known fix | Do it → `verify.sh` → `rust-reviewer` if Rust changed → commit → PR (step 10). Bug fix starts with failing test (`pipeline:tdd` describes cycle). Put red output in commit body: regression test never seen failing may not test bug |
+| **Slice** | Anything adding/changing language behaviour: spec rule, diagnostic, CLI command | Ten steps below |
 
-There are no user pauses in either lane, with two exceptions:
+No user pauses in either lane, two exceptions:
 - **Editing the spec doc.** Ask first.
-- **Breaking an invariant.** If a change would break any of INV-1 to INV-12, stop and ask. A change like that is a redesign, not a fix (handoff notes, section 2).
+- **Breaking an invariant.** Change would break any of INV-1 to INV-12 → stop, ask. That = redesign, not fix (handoff notes, section 2).
 
 ## One session per slice
 
-A session does one slice and ends when its PR is open and green. Context grows with every
-call, and a session that carries one slice's history into the next pays for it on every
-later call. Rulings that come back after the PR opens are applied in the same session only
-when they touch that PR; the next slice starts in a fresh session from the `handoff` prompt.
+Session does one slice, ends when PR open and green. Context grows every call; carrying one slice's history into next costs on every later call. Rulings arriving after PR opens applied same session only if they touch that PR; next slice starts fresh session from `handoff` prompt.
 
 ## The Slice lane
 
-A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 lexer, parser and formatter; 2 names and types; 3 the pure interpreter and `agl test`; and so on). Make it small enough to review in one sitting: about one spec subsection, or one family of error codes.
+Slice = one step, or part of one, of DOC-SPEC 15 build order (1 lexer, parser, formatter; 2 names and types; 3 pure interpreter and `agl test`; etc.). Small enough to review in one sitting: ~one spec subsection or one error-code family.
 
-1. **Orient.** Read the spec sections the slice implements, plus every `IMP-*` pitfall and `W-*` weak point that touches them. How to read the doc is in `agl-spec`. Read the sections of `docs/decisions.md` that touch the slice, not the whole file (it is over 300 KB): `rg -n '^## ' docs/decisions.md` lists them, and `rg -n '<code or id>' docs/decisions.md` finds a row. Read the existing conformance cases nearby. List the rules and error codes the slice owns.
-2. **Design note.** A slice that adds a module, a data structure, a public API between crates, or a choice the spec leaves open gets `docs/design/NNN-<slug>.md`, from the template in `docs/design/README.md`. `NNN` is the number of the GitHub issue the slice starts from (`docs/design/341-<slug>.md` for #341); a slice with no issue opens one first (`--label slice`). Do not take the next number in the directory, and do not write claim files to reserve one: two sessions that start together pick the same next number, and GitHub hands out issue numbers one at a time. Notes 001 to 069 were numbered in sequence and keep their names. Keep it to a page: what is in scope, the data types, how errors recover, the spec gaps and the choice made for each, and the conformance cases planned. A slice with none of these skips the note and says so in one line.
-3. **Design review.** Spawn `spec-reviewer` on the note (`mode: design`). Fix every BLOCKER and MAJOR before you write code. This step is the cheap one. A wrong design found after implementation costs about ten times as much.
-4. **Conformance first.** Write the cases in the layout DOC-SPEC 15 gives (`conformance/<kind>/XNNN-name/`, decision C-4): at least one accepting and one rejecting case per rule and per error code. Take the numbers from `.claude/scripts/next-case.sh <kind> <0|1> [count]`, which prints the lowest numbers no case uses here, on `main` or on any pushed branch. Do not reserve a range and do not write claim files. If a merge from `main` brings a case with a number you used, keep both: the whole name `XNNN-name` names a case (decision C-6), and renaming one churns every file that cites it. Cite a case by its whole name. Do not bless the expected files yet; the slice is red now.
-5. **Implement, in a subagent.** Commit the note and the red cases (`wip: cases`), then spawn `slice-builder` with the brief under *Handing off the build*. It writes the Rust, blesses the expected files, runs the gate and commits. Do not run the edit-and-test loop in this session: each of its calls would re-send the whole design conversation, and it is where most of a slice's calls are. While it runs, do nothing that touches the working tree. Build here only when the change is a few lines in one file. If it reports `blocked`, settle the question (the note, a decision, a ruling issue), then `SendMessage` the same builder; do not spawn a second one.
-6. **Read what was blessed.** The builder blessed with `UPDATE_EXPECT=1 cargo test --test conformance`. Read every new or changed expected file as a reviewer would, from `git diff <base>..HEAD -- conformance`, and check the report's "changed outside the slice" and "departures from the note" lines against the diff. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline: send it back to the builder.
-7. **Verify.** Run `.claude/scripts/verify.sh` once yourself and report its `rc=` lines; the builder's report is a claim, not the gate. Every line must be `rc=0`. The script applies `cargo fmt` itself and names the files it rewrote; commit them, and do not run `cargo fmt` as a step of your own first.
-8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings: `SendMessage` the findings to the same `slice-builder`, which still holds the code in context, then re-run `verify.sh`. A reviewer returns at most three MINOR findings, each with a stated cost. For each, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. At most two rounds: a second runs only if the fix pass changed the design or a ruling changed the code, covers only the fix commits, and reports only BLOCKER and MAJOR. Anything still open after round two is a `deferred` issue, or goes to the user if it is a BLOCKER.
+1. **Orient, through a scout.** Read slice's issues yourself, one call (*Tracking work in issues* has form); ensure spec cache at doc's current rev (`agl-spec`). Spawn `slice-scout` with brief under *Handing off the reading*. It reads spec, `docs/decisions.md`, earlier notes, code, nearby cases; returns pointers + verbatim rule text. Don't do that reading here: every later call would carry it. After report, open only ranges needed to design, per *Reading without filling the context*. Check each relied-on spec quote against cache; scout locates, rule reading is yours. List rules and error codes slice owns. Skip scout when slice = one rule in one module already open.
+2. **Design note.** Slice adding module, data structure, public API between crates, or choice spec leaves open gets `docs/design/NNN-<slug>.md`, from template in `docs/design/README.md`. `NNN` = GitHub issue number slice starts from (`docs/design/341-<slug>.md` for #341); slice without issue opens one first (`--label slice`). Never take next number in directory or reserve one. Max one page: scope, data types, error recovery, spec gaps + choice for each, planned conformance cases. Slice with none of these skips note, says so in one line.
+3. **Design review.** Spawn `spec-reviewer` on note (`mode: design`). Fix every BLOCKER and MAJOR before code. Wrong design cheapest to fix here.
+4. **Conformance first.** Write cases in DOC-SPEC 15 layout (`conformance/<kind>/XNNN-name/`, decision C-4): ≥1 accepting + ≥1 rejecting case per rule and per error code. Get numbers from `.claude/scripts/next-case.sh <kind> <0|1> [count]` — prints lowest numbers unused here, on `main`, or any pushed branch. Never reserve range. Merge from `main` brings case with your number → keep both: whole name `XNNN-name` names case (decision C-6). Cite case by whole name. Don't bless expected files yet; slice red now.
+5. **Implement, in a subagent.** Commit note + red cases (`wip: cases`), spawn `slice-builder` with brief under *Handing off the build*. It writes Rust, blesses expected files, runs gate, commits. No edit-and-test loop in this session. While it runs, touch nothing in working tree. Build here only if change = few lines in one file. Reports `blocked` → settle question (note, decision, ruling issue), then `SendMessage` same builder; no second spawn.
+6. **Read what was blessed.** Builder blessed with `UPDATE_EXPECT=1 cargo test --test conformance`. Read every new/changed expected file as reviewer, from `git diff <base>..HEAD -- conformance`; check report's "changed outside the slice" and "departures from the note" lines against diff. Blessed cascade, wrong span, unfixable fix = bug, not baseline: send back to builder.
+7. **Verify.** Run `.claude/scripts/verify.sh` once yourself, report its `rc=` lines; builder's report = claim, not gate. Every line must be `rc=0`. Script applies `cargo fmt` itself, names rewritten files; commit them. Don't run `cargo fmt` as own step first.
+8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) + `rust-reviewer` in parallel on diff since slice start. One fix pass over BLOCKER/MAJOR findings: `SendMessage` findings to same `slice-builder` (still holds code in context), re-run `verify.sh`. Reviewer returns ≤3 MINOR findings, each with stated cost. Each: fix or defer to `deferred` issue (see *Tracking work in issues*) and list in commit body. Max two rounds: second runs only if fix pass changed design or ruling changed code, covers only fix commits, reports only BLOCKER/MAJOR. Still open after round two → `deferred` issue, or user if BLOCKER.
 9. **Record and commit.**
-   - Record each choice the spec left open in `docs/decisions.md`, with the case that pins it. These are candidates for DOC-SPEC 16; do not write them into the spec doc.
-   - Record each choice by adding rows or a section; do not rewrite or reorder what is there. `.gitattributes` merges the file by union, so two slices that both append never conflict.
-   - Leave the status table in `README.md` alone unless the slice changes the state of a whole build-order area (a row goes from not built to done). Every slice used to add a sentence to the same row, which made the table the main source of merge conflicts. What a slice built is in its design note and its PR.
-   - Commit with a Conventional Commit message, for example `feat(lexer): ...` or `fix(parser): ...`.
-10. **Open the PR.** One PR per slice, based on `main`. Never stack PRs: a squash-merge into a stack branch never reaches `main`. A slice too big for one PR splits into sequential PRs, each opened after the one before it has merged. Squash to one commit whose subject matches the PR title (`.claude/rules/git.md`), put `Fixes #n` lines in the body, then read `gh pr checks <n>` once and report every check. A hook (`.claude/scripts/guard.py`) blocks `gh pr create` unless `verify.sh` passed on exactly the tree being opened, so run the gate after the last change, commit, and open the pull request in a call of its own. It also blocks `gh pr merge` and edits to the release-please files. A check that fails or never starts (`startup_failure`) is reported, not ignored. Never merge.
+   - Record each spec-open choice in `docs/decisions.md` with pinning case. Candidates for DOC-SPEC 16; don't write into spec doc. Add rows or section; don't rewrite/reorder existing (file merges by union).
+   - Edit `README.md` status table only when slice changes state of whole build-order area (row goes not built → done). What slice built lives in design note and PR.
+   - Commit with Conventional Commit message, e.g. `feat(lexer): ...` or `fix(parser): ...`.
+10. **Open the PR.** One PR per slice, based on `main`. Never stack PRs: squash-merge into stack branch never reaches `main`. Slice too big for one PR → sequential PRs, each opened after previous merged. Squash to one commit, subject matches PR title (`.claude/rules/git.md`), `Fixes #n` lines in body, then read `gh pr checks <n>` once, report every check. Hook (`.claude/scripts/guard.py`) blocks `gh pr create` unless `verify.sh` passed on exact tree being opened: run gate after last change, commit, open PR in own call. Also blocks `gh pr merge` and edits to release-please files. Check failing or never starting (`startup_failure`) reported, not ignored. Never merge.
 
 ## Tracking work in issues
 
-Open work lives in GitHub issues on `koblas/aglet`, not in a file. `docs/open-items.md` only says what the labels mean.
+Open work lives in GitHub issues on `koblas/aglet`, not file. `docs/open-items.md` only defines labels.
 
-- **Pick up.** A slice or a fix starts from an issue when there is one: `slice` for planned checker slices, `deferred` for put-off work. Read the issue and the records it links.
-- **Defer.** Work either lane puts off (a MINOR left unfixed, a case that needs a later slice) gets an issue: `gh issue create --title "<ID>: <summary>" --label deferred --label <area> --body-file <file>`. The body has the full summary, when to do it, and links to the record on `main`. A design note also lists it, with its `#n`. The `handoff` skill has the details.
-- **Rulings.** A spec defect or gap the user must rule on gets a row in `docs/decisions.md` and an issue labelled `ruling`.
-- **Finish.** The PR that completes an issue says `Fixes #n` in its body, one line per issue.
-- Check for a duplicate before you open an issue, with one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
-- The labels are fixed, so do not run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
-- Read an issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to the fields only when a ruling was given in a comment.
+- **Pick up.** Slice or fix starts from issue when one exists: `slice` for planned checker slices, `deferred` for put-off work. Read issue + linked records.
+- **Defer.** Work either lane puts off (unfixed MINOR, case needing later slice) gets issue: `gh issue create --title "<ID>: <summary>" --label deferred --label <area> --body-file <file>`. Body: full summary, when to do it, links to record on `main`. Design note also lists it with `#n`. `handoff` skill has details.
+- **Rulings.** Spec defect/gap user must rule on → row in `docs/decisions.md` + issue labelled `ruling`.
+- **Finish.** PR completing issue says `Fixes #n` in body, one line per issue.
+- Check duplicate before opening issue, one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
+- Labels fixed; don't run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
+- Read issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to fields only when ruling given in comment.
+
+## Handing off the reading
+
+Scout knows nothing of this conversation:
+
+```
+Slice: <name>
+Issues: #<n>, #<n>
+Spec: DOC-SPEC <sections>, cache ~/.cache/agl-spec/<tab>@rev<N>.md (notes tab cache: <file or none>)
+Codes and keywords: <E-codes, type and function names, spec terms from the issues>
+Crates likely touched: <from the issues>
+Already known: <what you need no pointer for>
+```
+
+Answers in fixed shape, ≤700 words: `coverage` line, then issues, spec quotes with line numbers, decision rows, earlier notes, code pointers, codes, cases, disagreements, not found. Read `coverage` first. `partial` names what left out and why; before design, `SendMessage` same scout for design-relevant parts (still holds what it read); heading marked `(+N more)` ≠ whole list. Report without `coverage` line incomplete: ask.
+
+## Reading without filling the context
+
+Applies to you, scout, builder.
+
+- **Outline, then a range.** `rg -n '^#' <note or spec>`, `rg -n 'fn |struct |enum ' <file>` or LSP symbols first; then `sed -n 'a,bp'` for needed part, ≤80 lines. Never `cat` design note, source file, or case directory.
+- **Find code with the LSP tool** (definition, references, symbols) before `rg` and `sed -n`.
+- **Cap what a command prints.** `| cut -c1-220` on `rg`, `| head -40` per file in loop, `| tail -40` on build.
+- **Never read a spilled result.** Output cut off or saved to file for size → run narrower command. Reading saved file pays for same text twice.
+- **Several reads in one call.** Each call re-sends whole context.
 
 ## Handing off the build
 
-The builder knows nothing of this conversation. Its brief is the whole hand-off:
+Builder knows nothing of this conversation. Brief = whole hand-off:
 
 ```
 Slice: <name> (#<issue>)
@@ -75,21 +93,18 @@ Decided already: <choices from the note and decisions.md the code must follow>
 Out of scope: <what a later slice does>
 ```
 
-Do not paste the note or the spec into the brief; the builder reads the files. What comes
-back is a report of at most 400 words with a commit to check.
+Don't paste note or spec into brief; builder reads files. Returns report ≤400 words with commit to check.
 
 ## Running reviews
 
-The approach is adapted from heph's `board` skill. A reviewer told only "review this" re-reads
-the whole codebase. One shared brief, pinned to fixed commits, keeps reviews cheap and keeps
-them from tripping over each other.
+Reviewer told only "review this" re-reads whole codebase. One shared brief pinned to fixed commits keeps reviews cheap, stops reviewers tripping over each other.
 
 **Pin the subject.**
-- At design review, the subject is the note.
-- At code review, the subject is `<base-sha>..<head-sha>`, never a branch name and never the live tree. Commit the slice (a WIP commit is fine) before reviewing.
-- Reviewers read code with `git show <head>:<path>` and `git diff <base>..<head> -- <path>`, because the working tree may change under them.
+- Design review: subject = note.
+- Code review: subject = `<base-sha>..<head-sha>`, never branch name, never live tree. Commit slice (WIP fine) before review.
+- Reviewers read code with `git show <head>:<path>` and `git diff <base>..<head> -- <path>`; working tree may change under them.
 
-**One brief.** Paste the same brief into every reviewer at a stage, then add each reviewer's lane and question:
+**One brief.** Paste same brief into every reviewer at a stage, then add each reviewer's lane + question:
 
 ```
 Stage: design | review
@@ -106,48 +121,47 @@ Your question: <the specific thing to judge>
 Answer: verdict, then ranked findings with file:line and a failing input. About 600 words at most.
 ```
 
-Give the diffstat, not the diff: the reviewer reads the lines it needs. Do not pass on your own
-conclusions about the code.
+Give diffstat, not diff: reviewer reads lines it needs. Don't pass own conclusions about code.
 
 **Lanes.**
-- `spec-reviewer` owns fidelity: rules, codes, invariants, recorded choices and suite coverage per rule.
-- `rust-reviewer` owns robustness, simplicity, performance and test quality.
+- `spec-reviewer` owns fidelity: rules, codes, invariants, recorded choices, suite coverage per rule.
+- `rust-reviewer` owns robustness, simplicity, performance, test quality.
 
-A finding raised in both lanes means the lanes in the brief were unclear.
+Finding raised in both lanes = brief lanes unclear.
 
 **Run.**
-- Spawn both reviewers in one message so they run in parallel.
-- For a second round on the same slice, `SendMessage` the reviewer from round one with the delta and the new head. Do not spawn a fresh one. There is no third round (step 8).
+- Spawn both reviewers in one message, parallel.
+- Second round same slice: `SendMessage` round-one reviewer with delta + new head. No fresh spawn. No third round (step 8).
 - While they run, fix only what neither reviewer covers.
 
-**Record.** Append the verdicts to the design note's `## Review` section (create it if missing), one line per reviewer:
+**Record.** Append verdicts to design note's `## Review` section (create if missing), one line per reviewer:
 
 ```
 - spec-reviewer (review, <short sha>): fix-then-ship — 3 MAJOR fixed in <sha>, 1 MINOR deferred (#18)
 - rust-reviewer (review, <short sha>): ship
 ```
 
-`#18` is the GitHub issue the deferred finding went to.
+`#18` = GitHub issue deferred finding went to.
 
-A BLOCKER is fixed before commit, or overruled with a stated reason the user agrees to. A `rethink` verdict goes to the user.
+BLOCKER fixed before commit, or overruled with stated reason user agrees to. `rethink` verdict goes to user.
 
-**Models.** The models are set in the agents' frontmatter:
-- `spec-reviewer` runs on Opus, because tracing rules across a large spec is the deep work.
-- `rust-reviewer` runs on Sonnet.
-- `slice-builder` runs on Opus: a wrong implementation costs a review round, which costs more than the model.
+**Models.** Set in agents' frontmatter:
+- `spec-reviewer` on Opus: tracing rules across large spec = deep work.
+- `rust-reviewer` on Sonnet.
+- `slice-builder` on Opus: wrong implementation costs review round, more than model.
 
-Give any ad-hoc subagent the cheapest model that fits:
-- `model: "haiku"` for locating code, listing callers or summarising a file.
-- `model: "sonnet"` for mechanical edits and well-specified fixes.
+Ad-hoc subagent gets cheapest fitting model:
+- `model: "haiku"` for locating code, listing callers, summarising file.
+- `model: "sonnet"` for mechanical edits, well-specified fixes.
 
-Keep Opus for design and for spec interpretation.
+Opus for design and spec interpretation only.
 
 ## Done means
 
 - `verify.sh` exits 0.
-- Every rule and every code in the slice has an accepting and a rejecting case.
-- No reviewer BLOCKER or MAJOR is open.
-- Each choice the spec left open is recorded.
-- The work is committed, and its PR against `main` is open with its checks reported.
+- Every rule and code in slice has accepting + rejecting case.
+- No reviewer BLOCKER or MAJOR open.
+- Each spec-open choice recorded.
+- Work committed, PR against `main` open, checks reported.
 
-"Tests pass" alone is not done. To end a session at a phase boundary, use `handoff`.
+"Tests pass" alone ≠ done. End session at phase boundary → use `handoff`.

@@ -3,10 +3,10 @@ name: agl-spec
 description: How to read the AGL language specification, which lives in a Claude Docs doc rather than in this repo. Gives the doc and tab ids, explains how to page through a large tab and turn it into markdown with .claude/scripts/spec-md.py, says which tab is authoritative for what, and says how to record a gap or conflict without editing the doc. Invoke before implementing or reviewing anything that a spec rule governs.
 ---
 
-The spec is the Claude Docs doc **"A language for agent-authored code: design brief"**,
-<https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76>. Its doc id is
-`d50f8a85-d032-4a62-9ebb-97393746a0d5`. Only the Claude Docs connector can read it
-(`read`, which you may need to load with ToolSearch). Never fetch it from the web.
+Spec = Claude Docs doc **"A language for agent-authored code: design brief"**,
+<https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76>. Doc id
+`d50f8a85-d032-4a62-9ebb-97393746a0d5`. Only Claude Docs connector can read it
+(`read`, may need loading via ToolSearch). Never fetch from web.
 
 ## Tabs
 
@@ -14,35 +14,32 @@ The spec is the Claude Docs doc **"A language for agent-authored code: design br
 | --- | --- | --- | --- |
 | Language specification (DOC-SPEC) | `5330a2b8-643c` | `b2112b6e-6b22` | Normative: syntax, rules, semantics, error codes, toolchain. Wins every conflict |
 | Agent handoff notes (DOC-NOTES) | `a8f0e93f-b291` | `e3858816-f51e` | Invariants INV-1 to INV-12, decisions D-*, pitfalls IMP-*, weak points W-*, open questions P-* |
-| Design brief (DOC-BRIEF) | `a31e24bd-1930` | `12821857-75cd` | Why a rule exists. Read it only when a rule looks arbitrary |
+| Design brief (DOC-BRIEF) | `a31e24bd-1930` | `12821857-75cd` | Why rule exists. Read only when rule looks arbitrary |
 | Appendices: related work | `52b746d1-a228` | `2d9b40fe-e1cb` | Background. Rarely needed |
 
 ## Reading a tab
 
-**First check for a cached export.** Look for `ls ~/.cache/agl-spec/`. The file name carries the
-doc revision, as in `language-specification@rev2.md`. Use the cache when its rev matches the
-doc's current one; a cheap `read` of the doc ref shows the current rev. Then read only the
-sections you need, by heading: `rg -n '^#' <file>`, then `sed -n '<a>,<b>p' <file>`.
+**Check cached export first.** Look for `ls ~/.cache/agl-spec/`. File name carries doc revision, e.g. `language-specification@rev2.md`. Use cache when rev matches doc's current rev; cheap `read` of doc ref shows current rev. Read only needed sections by heading: `rg -n '^#' <file>`, then `sed -n '<a>,<b>p' <file>`.
 
-**To refresh the cache, export the tab.** One call returns the whole tab, code blocks included:
+**Refresh cache: export tab.** One call returns whole tab, code blocks included:
 
-1. `export( container = {"kind":"project","id":"d50f8a85-d032-4a62-9ebb-97393746a0d5"}, file = "<tab id>", format = "markdown" )`. You may need to load the tool with ToolSearch first. The result is too large to show inline, so the harness saves it to a file.
-2. `python3 .claude/scripts/spec-export.py <saved file>`. It decodes the result into `~/.cache/agl-spec/<tab>@rev<N>.md`. The cache sits outside the scratchpad so the next session can use it.
+1. `export( container = {"kind":"project","id":"d50f8a85-d032-4a62-9ebb-97393746a0d5"}, file = "<tab id>", format = "markdown" )`. May need loading tool via ToolSearch first. Result too large for inline; harness saves to file.
+2. `python3 .claude/scripts/spec-export.py <saved file>`. Decodes result into `~/.cache/agl-spec/<tab>@rev<N>.md`. Cache sits outside scratchpad so next session can use it.
 
-**To read one rule:**
-- `read` the body node with `payload = {"kind":"search","text":"E0310"}`.
-- A partial prose `read` can be converted with `.claude/scripts/spec-md.py`. Prefer export for anything larger than one section: converting the XML by hand is where content gets lost.
+**Read one rule:**
+- `read` body node with `payload = {"kind":"search","text":"E0310"}`.
+- Partial prose `read` convertible with `.claude/scripts/spec-md.py`. Prefer export for anything bigger than one section: hand-converting XML is where content gets lost.
 
-Doc ids, decision ids and section numbers are stable. Cite them as `DOC-SPEC 7`, `IMP-12`, `INV-5`.
-In code, a module doc may name the spec section it implements ("spec section 1"). Other ids
-(`IMP-*`, `D-*`, `L-*`) belong in design notes, decisions, conformance case names and commit
-messages. A code comment states the rule itself.
+Doc ids, decision ids, section numbers stable. Cite as `DOC-SPEC 7`, `IMP-12`, `INV-5`.
+In code, module doc may name spec section it implements ("spec section 1"). Other ids
+(`IMP-*`, `D-*`, `L-*`) belong in design notes, decisions, conformance case names, commit
+messages. Code comment states rule itself.
 
 ## When the spec is silent, ambiguous or wrong
 
-- **Silent or ambiguous.** Pick the reading that keeps every invariant. Pin it with a conformance case, and add a row to `docs/decisions.md` (an `L-`, `P-`, `T-` or similar prefix per area).
-- **Self-contradictory, or an example that does not parse.** Treat it as a spec defect (W-2). Record it in `docs/decisions.md` under the area concerned, open a GitHub issue labelled `ruling` (see `agl-slice` → *Tracking work in issues*), and name it in your report to the user.
-- **Breaks an invariant.** Stop and ask the user.
-- **Never edit the doc** unless the user asks you to. It belongs to the user, and its "Open items" section (DOC-SPEC 16) is theirs to rule.
+- **Silent or ambiguous.** Pick reading that keeps every invariant. Pin with conformance case, add row to `docs/decisions.md` (`L-`, `P-`, `T-` or similar prefix per area).
+- **Self-contradictory, or example doesn't parse.** Spec defect (W-2). Record in `docs/decisions.md` under relevant area, open GitHub issue labelled `ruling` (see `agl-slice` → *Tracking work in issues*), name it in report to user.
+- **Breaks invariant.** Stop, ask user.
+- **Never edit doc** unless user asks. Doc belongs to user; its "Open items" section (DOC-SPEC 16) theirs to rule.
 
-The doc changes. Before relying on a rule you read in an earlier session, check it again: read the tab with `{"kind":"view","sinceRev":<rev>}`, or read it in full.
+Doc changes. Before relying on rule read in earlier session, re-check: read tab with `{"kind":"view","sinceRev":<rev>}`, or read in full.
