@@ -1,0 +1,34 @@
+module app
+
+import std.json
+
+// A method of a bound called as an associated function is E0199, and
+// only that: the dispatch it would make reaches nothing more, so no
+// E0260 follows (one diagnostic per root cause, #442).
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Loader for Holder<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  H.load(h)
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = via(Holder(no_box()))

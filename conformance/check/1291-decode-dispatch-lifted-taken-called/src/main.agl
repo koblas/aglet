@@ -1,0 +1,41 @@
+module app
+
+import std.json
+
+// An instance named as a value at the caller's own parameter lifts the
+// bound call into the caller as taken (decisions TL-6, TL-11j): the
+// caller's instance at `Holder<Box>` reaches `load` only through a call
+// through a function value, which this caller makes. Its own package, as
+// every taken reach meets at one value-call hub.
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Loader for Holder<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  h.load()
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+fn lift_call<U: Loader>(u: U) -> Int {
+  let f: fn(U) -> Int = via
+  return f(u)
+}
+
+let cap: Int = lift_call(Holder(no_box()))

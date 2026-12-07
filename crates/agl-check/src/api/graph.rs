@@ -210,7 +210,10 @@ pub(crate) fn build(
                 }
                 // `R.of` and a decode run no package code; an instance's
                 // call is its `Item` site.
-                Reach::Refine { .. } | Reach::DecodeParam(_) | Reach::Instance { .. } => continue,
+                Reach::Refine { .. }
+                | Reach::DecodeParam(_)
+                | Reach::Instance { .. }
+                | Reach::BoundDispatch { .. } => continue,
             };
             edges.entry(from).or_default().extend(to);
         }
