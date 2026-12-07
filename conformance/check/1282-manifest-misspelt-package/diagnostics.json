@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "agl.toml has no table `pkg`: did you mean `[package]`?",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 2,
+        "line": 1
+      }
+    }
+  }
+]

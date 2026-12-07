@@ -12,7 +12,7 @@ match = { path = "../match" }
 _ = { path = "../under" }
 billing = { path = "../billing2" }
 "acme" = { path = "../acme" }
-utils.path = "../utils"
+utils.git = "https://example.com/utils.git"
 utils.rev = "4f2a9c1"
 
 [dependencies.acme]

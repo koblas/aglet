@@ -96,6 +96,12 @@ An unknown name that comes from another language gets its foreign-idiom code
 instead of E0199: `throw` (E0020), `null` (E0021), `range` (E0023), `this`
 (E0025), `await` (E0027), `print` (E0029), `yield` (E0041).
 
+## Foreign code and packages
+
+| Code | Meaning |
+| --- | --- |
+| E0940 | `agl.toml` has the wrong shape: not TOML, a table or value of the wrong shape, or a top-level table the spec does not define. The message names the closest known table |
+
 ## Provisional codes
 
 Where the specification has not assigned a code for a rule aglet enforces,
@@ -116,7 +122,6 @@ The ones today:
 | E0018 | Unexpected characters, a byte order mark, or single quotes |
 | E0019 | Malformed number |
 | E0049 | Block comment |
-| E0999 | `agl.toml` has no valid `[package] name` |
 
 ## One diagnostic per root cause
 

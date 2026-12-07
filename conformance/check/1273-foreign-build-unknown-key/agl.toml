@@ -1,0 +1,10 @@
+[package]
+name = "zstd"
+version = "0.1.0"
+edition = "2027"
+
+[grants]
+foreign = ["zstd"]
+
+[foreign]
+source = ["c/shim.c"]

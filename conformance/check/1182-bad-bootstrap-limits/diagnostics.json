@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0999",
-    "docs": "agl explain E0999",
+    "code": "E0940",
+    "docs": "agl explain E0940",
     "fixes": [],
     "message": "`[bootstrap.limits] heap_mib` must be a positive integer",
     "related": [],
@@ -9,13 +9,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 1,
-        "line": 1
+        "col": 13,
+        "line": 8
       },
       "file": "agl.toml",
       "start": {
-        "col": 1,
-        "line": 1
+        "col": 12,
+        "line": 8
       }
     }
   }

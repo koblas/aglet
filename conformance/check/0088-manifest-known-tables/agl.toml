@@ -1,0 +1,20 @@
+[package]
+name = "zstd"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+billing = { path = "../billing" }
+
+[grants]
+foreign = ["zstd"]
+
+[protect]
+paths = ["spec/**", "**/api.agli", "agl.toml", "agl.lock"]
+
+[foreign]
+sources = ["c/shim.c"]
+link = ["zstd"]
+
+[bootstrap.limits]
+steps = 1000000

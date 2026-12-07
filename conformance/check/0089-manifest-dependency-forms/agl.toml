@@ -1,0 +1,15 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+billing = { path = "../billing" }
+ledger = { git = "https://example.com/ledger.git", rev = "4f2a9c1" }
+utils.path = "../utils"
+
+[dependencies.acme]
+path = "../acme"
+
+[protect]
+paths = ["spec/**", "**/api.agli", "agl.toml", "agl.lock"]
