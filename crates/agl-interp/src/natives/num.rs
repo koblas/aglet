@@ -1,6 +1,6 @@
 //! Number members (DOC-SPEC 4 and 13, "Numbers and text") and `std.math`.
 
-use super::{Entry, INTS, float, int, natural};
+use super::{Entry, INTS, float, int_arg, natural};
 use crate::eval::{self, Eval, Interp, internal, trap};
 use crate::value::{Value, float_cmp};
 use agl_ir::{FloatTy, IntTy, Loc};
@@ -145,28 +145,28 @@ fn int_ty(owner: &str) -> Option<IntTy> {
 }
 
 fn abs(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let (n, ty) = int(a, 0)?;
-    eval::int(n.checked_abs(), ty, loc)
+    let (n, ty) = int_arg(a, 0)?;
+    eval::fit_int(n.checked_abs(), ty, loc)
 }
 
 fn int_min(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let ((x, ty), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, ty), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     Ok(Value::Int(x.min(y), ty))
 }
 
 fn int_max(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let ((x, ty), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, ty), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     Ok(Value::Int(x.max(y), ty))
 }
 
 /// `max(low, min(self, high))`: total even when `low > high` (SR-8).
 fn clamp(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let ((x, ty), (low, _), (high, _)) = (int(a, 0)?, int(a, 1)?, int(a, 2)?);
+    let ((x, ty), (low, _), (high, _)) = (int_arg(a, 0)?, int_arg(a, 1)?, int_arg(a, 2)?);
     Ok(Value::Int(low.max(x.min(high)), ty))
 }
 
 fn int_pow(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let (x, ty) = int(a, 0)?;
+    let (x, ty) = int_arg(a, 0)?;
     let e = natural(a, 1, loc)?;
     let r = match u32::try_from(e) {
         Ok(e) => x.checked_pow(e),
@@ -177,12 +177,12 @@ fn int_pow(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value
             _ => None,
         },
     };
-    eval::int(r, ty, loc)
+    eval::fit_int(r, ty, loc)
 }
 
 /// `None` for a zero divisor and for `MIN / -1` (DOC-SPEC 13).
 fn checked_div(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let ((x, ty), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, ty), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     let r = x.checked_div(y).filter(|r| in_range(*r, ty));
     Ok(i.option(r.map(|r| Value::Int(r, ty))))
 }
@@ -190,13 +190,13 @@ fn checked_div(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Val
 /// `None` for a zero divisor; `MIN % -1` is 0, as the `%` operator's
 /// (SR-9).
 fn checked_rem(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let ((x, ty), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, ty), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     Ok(i.option(x.checked_rem(y).map(|r| Value::Int(r, ty))))
 }
 
 fn to_float(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
     #[allow(clippy::cast_precision_loss)]
-    let f = int(a, 0)?.0 as f64;
+    let f = int_arg(a, 0)?.0 as f64;
     Ok(fl(f))
 }
 
@@ -214,25 +214,25 @@ fn int_parse(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value
 }
 
 fn checked(i: &mut Interp<'_>, a: &[Value], op: fn(i128, i128) -> Option<i128>) -> Eval<Value> {
-    let ((x, ty), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, ty), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     let r = op(x, y).filter(|r| in_range(*r, ty));
     Ok(i.option(r.map(|r| Value::Int(r, ty))))
 }
 
 fn wrapping(a: &[Value], op: fn(i128, i128) -> i128) -> Eval<Value> {
-    let ((x, ty), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, ty), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     Ok(Value::Int(wrap(op(x, y), ty), ty))
 }
 
 fn bit_not(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let (x, ty) = int(a, 0)?;
+    let (x, ty) = int_arg(a, 0)?;
     Ok(Value::Int(wrap(!x, ty), ty))
 }
 
 /// Bits shifted past the width are dropped; a count at or above the
 /// width gives 0 (DOC-SPEC 4).
 fn shift_left(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let (x, ty) = int(a, 0)?;
+    let (x, ty) = int_arg(a, 0)?;
     let count = natural(a, 1, loc)?;
     let r = match u32::try_from(count) {
         Ok(c) if c < width(ty) => wrap(x.wrapping_shl(c), ty),
@@ -243,7 +243,7 @@ fn shift_left(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Va
 
 /// Arithmetic on signed types, logical on unsigned ones (DOC-SPEC 4).
 fn shift_right(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let (x, ty) = int(a, 0)?;
+    let (x, ty) = int_arg(a, 0)?;
     let count = natural(a, 1, loc)?;
     let r = match u32::try_from(count) {
         Ok(c) if c < width(ty) => x >> c,
@@ -254,7 +254,7 @@ fn shift_right(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<V
 }
 
 fn to_int(i: &mut Interp<'_>, owner: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let (x, _) = int(a, 0)?;
+    let (x, _) = int_arg(a, 0)?;
     let v = Value::Int(x, IntTy::Int);
     // Only `UInt64` has values `Int` cannot hold.
     if owner == "UInt64" {
@@ -267,7 +267,7 @@ fn int_of(i: &mut Interp<'_>, owner: &str, a: &mut [Value], _: Loc) -> Eval<Valu
     let Some(ty) = int_ty(owner) else {
         return internal("an integer member of a type that is no integer");
     };
-    let (x, _) = int(a, 0)?;
+    let (x, _) = int_arg(a, 0)?;
     Ok(i.option(in_range(x, ty).then_some(Value::Int(x, ty))))
 }
 
@@ -275,7 +275,7 @@ fn truncate(_: &mut Interp<'_>, owner: &str, a: &mut [Value], _: Loc) -> Eval<Va
     let Some(ty) = int_ty(owner) else {
         return internal("an integer member of a type that is no integer");
     };
-    let (x, _) = int(a, 0)?;
+    let (x, _) = int_arg(a, 0)?;
     Ok(Value::Int(wrap(x, ty), ty))
 }
 
@@ -375,13 +375,13 @@ fn gcd_of(a: i128, b: i128) -> i128 {
 
 /// `gcd(0, 0)` is 0; a result `Int` cannot hold traps (SR-10).
 fn gcd(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let ((x, _), (y, _)) = (int(a, 0)?, int(a, 1)?);
-    eval::int(Some(gcd_of(x, y)), IntTy::Int, loc)
+    let ((x, _), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
+    eval::fit_int(Some(gcd_of(x, y)), IntTy::Int, loc)
 }
 
 /// Traps on overflow (DOC-SPEC 13); 0 when either is 0.
 fn lcm(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let ((x, _), (y, _)) = (int(a, 0)?, int(a, 1)?);
+    let ((x, _), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     let g = gcd_of(x, y);
     let r = if g == 0 {
         Some(0)

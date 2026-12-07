@@ -10,7 +10,7 @@
 //! `World::listeners` by host and port.
 
 use super::stream::{Got, Res, alloc, cancelled, error, handle, index, take};
-use super::{Entry, arg, cap, int, list, scope, text};
+use super::{Entry, arg, cap, int_arg, list, scope, text};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
 use crate::sched::{Chan, End, NetWait, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Text, Value, field_index};
@@ -82,7 +82,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Net"], "connect", |i, _, a, loc| {
         let c = cap(a, 0)?.clone();
         let host = text(a, 1)?.str().to_string();
-        let (port, _) = int(a, 2)?;
+        let (port, _) = int_arg(a, 2)?;
         if !(0..=65535).contains(&port) {
             return super::unchecked("net.Port", port, loc);
         }
@@ -230,7 +230,7 @@ pub(super) const ENTRIES: &[Entry] = &[
 /// A `net.Port` argument; one outside `0..=65535` ends the test
 /// (decision RC-1).
 fn port(a: &[Value], at: usize, loc: Loc) -> Eval<u16> {
-    let (n, _) = int(a, at)?;
+    let (n, _) = int_arg(a, at)?;
     match u16::try_from(n) {
         Ok(p) => Ok(p),
         Err(_) => super::unchecked("net.Port", n, loc),
@@ -694,7 +694,7 @@ impl Interp<'_> {
 /// A `Status` argument; one outside `100..=599` ends the test (decision
 /// RC-1).
 fn status(a: &[Value], at: usize, loc: Loc) -> Eval<()> {
-    let (n, _) = int(a, at)?;
+    let (n, _) = int_arg(a, at)?;
     if (100..=599).contains(&n) {
         Ok(())
     } else {

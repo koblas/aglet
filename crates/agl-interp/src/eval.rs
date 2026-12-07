@@ -1502,12 +1502,23 @@ impl<'p> Interp<'p> {
         // The collection as it was when the loop began; a `Map`
         // gives `(key, value)` in key order (DOC-SPEC 4).
         let collection = self.eval(items)?;
-        let items: Vec<Value> = match &collection {
-            Value::List(xs) | Value::Set(xs) => xs.to_vec(),
-            Value::Map(es) => es
-                .iter()
-                .map(|(k, v)| Value::Tuple(Arc::new(vec![k.clone(), v.clone()])))
-                .collect(),
+        match &collection {
+            Value::List(xs) | Value::Set(xs) => {
+                let xs = Arc::clone(xs);
+                drop(collection);
+                self.for_items(pat, body, xs, |x| x, || Value::Unit)
+            }
+            Value::Map(es) => {
+                let es = Arc::clone(es);
+                drop(collection);
+                self.for_items(
+                    pat,
+                    body,
+                    es,
+                    |(k, v)| Value::Tuple(Arc::new(vec![k, v])),
+                    || (Value::Unit, Value::Unit),
+                )
+            }
             // One item per pass, so a loop that breaks ends on an
             // unbounded sequence.
             Value::Seq(_) => {
@@ -1520,15 +1531,46 @@ impl<'p> Interp<'p> {
                         break;
                     }
                 }
-                return Ok(());
+                Ok(())
             }
-            _ => return internal("`for` over a value that is no collection"),
-        };
-        // Only the pattern holds an item while the body runs (NS-9).
-        drop(collection);
-        for item in items {
-            self.bind(pat, &item)?;
-            drop(item);
+            _ => internal("`for` over a value that is no collection"),
+        }
+    }
+
+    /// The passes of a `for` over a collection's buffer, read in place
+    /// rather than copied first, so a loop that breaks early pays only for
+    /// the passes it ran (#123). Only the pattern holds an item while the
+    /// body runs (NS-9): while the loop owns the buffer alone, each item is
+    /// taken out of it, and those already passed are cleared the first
+    /// time it does; while another value shares it, an item is cloned,
+    /// and that value keeps the items alive in any case.
+    fn for_items<T: Clone>(
+        &mut self,
+        pat: &Pat,
+        body: &Expr,
+        mut buf: Arc<Vec<T>>,
+        item: impl Fn(T) -> Value,
+        blank: impl Fn() -> T,
+    ) -> Eval<()> {
+        let (mut next, mut cleared) = (0, 0);
+        while next < buf.len() {
+            let taken = match Arc::get_mut(&mut buf) {
+                Some(xs) => {
+                    for x in xs.get_mut(cleared..next).unwrap_or_default() {
+                        *x = blank();
+                    }
+                    cleared = next + 1;
+                    xs.get_mut(next).map(|x| std::mem::replace(x, blank()))
+                }
+                None => buf.get(next).cloned(),
+            };
+            next += 1;
+            let Some(taken) = taken else {
+                break;
+            };
+            let v = item(taken);
+            self.bind(pat, &v)?;
+            drop(v);
             if !self.pass(pat, body)? {
                 break;
             }
@@ -2396,7 +2438,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
 // ---- operators ----
 
 /// An integer result, trapped with `Overflow` outside its type's range.
-pub(crate) fn int(n: Option<i128>, ty: IntTy, loc: Loc) -> Eval<Value> {
+pub(crate) fn fit_int(n: Option<i128>, ty: IntTy, loc: Loc) -> Eval<Value> {
     let (lo, hi) = ty.range();
     match n {
         Some(n) if lo <= n && n <= hi => Ok(Value::Int(n, ty)),
@@ -2420,7 +2462,7 @@ pub(crate) fn float(f: f64, ty: FloatTy) -> Value {
 
 fn unary(op: UnOp, v: Value, loc: Loc) -> Eval<Value> {
     match (op, v) {
-        (UnOp::Neg, Value::Int(n, ty)) => int(n.checked_neg(), ty, loc),
+        (UnOp::Neg, Value::Int(n, ty)) => fit_int(n.checked_neg(), ty, loc),
         (UnOp::Neg, Value::Float(f, ty)) => Ok(float(-f, ty)),
         (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
         _ => internal("an operator on a value of the wrong type"),
@@ -2476,7 +2518,7 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
                 BinOp::Rem => x.checked_rem(y),
                 _ => None,
             };
-            int(r, ty, loc)
+            fit_int(r, ty, loc)
         }
         (Value::Float(x, ty), Value::Float(y, _)) => {
             let r = match op {

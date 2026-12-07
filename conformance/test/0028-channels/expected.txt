@@ -19,5 +19,8 @@ ok    app.test_a_guard_binding_is_released
 ok    app.test_recv_in_a_cancelled_scope_is_cancelled_first
 ok    app.test_an_unjoined_result_is_released_after_a_trap
 ok    app.test_a_deadline_beats_a_timer_at_the_same_instant
+ok    app.test_a_while_let_sender_closes_after_its_pass
+ok    app.test_a_for_sender_closes_after_its_pass
+ok    app.test_a_for_sender_closes_once_the_loop_holds_the_list
 
-21 tests: 21 passed, 0 failed
+24 tests: 24 passed, 0 failed

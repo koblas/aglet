@@ -13,6 +13,7 @@ mod eval;
 mod jsontext;
 mod limits;
 mod natives;
+mod probe;
 mod sched;
 mod select;
 mod seq;
@@ -77,6 +78,15 @@ impl FailureKind {
 #[doc(hidden)]
 pub fn trace_probe() -> (usize, usize) {
     (trace::COST, trace::live_bytes())
+}
+
+/// The copies of a shared collection buffer a `mut self` member made, and
+/// the sequence pulls, counted so far in this process: for the tests that
+/// pin in-place update and linear `chain` (`crates/agl/tests/work.rs`), not
+/// for callers.
+#[doc(hidden)]
+pub fn work_probe() -> (usize, usize) {
+    probe::counts()
 }
 
 /// A source position: a package-relative path, and a line and column

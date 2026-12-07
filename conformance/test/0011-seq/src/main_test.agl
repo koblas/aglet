@@ -204,3 +204,12 @@ fn test_a_list_changed_later_does_not_change_its_seq(t: Test) {
   xs.push(3)
   t.equal(s.to_list(), want: [1, 2])
 }
+
+// Chains of chains, nested either way, keep their order (IN-G1).
+fn test_chains_of_chains_keep_their_order(t: Test) {
+  let (a, b, c) = ([1].seq(), [2].seq(), [3].seq())
+  t.equal(a.chain(b).chain(c).to_list(), want: [1, 2, 3])
+  t.equal(a.chain(b.chain(c)).to_list(), want: [1, 2, 3])
+  t.equal(a.chain(b).chain(c.chain(a).chain(b)).to_list(), want: [1, 2, 3, 1, 2])
+  t.equal(a.chain(b.chain(c.chain(a))).chain(b).to_list(), want: [1, 2, 3, 1, 2])
+}

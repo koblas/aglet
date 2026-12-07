@@ -13,6 +13,7 @@
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::value::Value;
 use agl_ir::{IntTy, Loc};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 /// A node of a sequence's tree. Each `src`, `more` and `other` is a
@@ -173,10 +174,12 @@ pub(crate) enum Cursor {
         f: Value,
         skipping: bool,
     },
-    /// `more` is built into a cursor only once `src` ends.
+    /// The sequences still to come, each built into a cursor only once
+    /// `src` ends. A chain of chains is one cursor with a longer queue, so
+    /// a pull costs the same however deep the chains nest (IN-G1).
     Chain {
         src: Box<Cursor>,
-        more: Option<Value>,
+        more: VecDeque<Value>,
     },
     Zip {
         src: Box<Cursor>,
@@ -307,10 +310,22 @@ impl Interp<'_> {
                 f: f.clone(),
                 skipping: true,
             },
-            SeqNode::Chain { src, more } => Cursor::Chain {
-                src: sub(self, src)?,
-                more: Some(more.clone()),
-            },
+            SeqNode::Chain { src, more } => {
+                // Down the left spine without recursion: `a.chain(b).chain(c)`
+                // is one cursor over `a` with `[b, c]` to come.
+                let mut queue = VecDeque::from([more.clone()]);
+                let mut first = src;
+                while let Value::Seq(n) = first
+                    && let SeqNode::Chain { src, more } = &**n
+                {
+                    queue.push_front(more.clone());
+                    first = src;
+                }
+                Cursor::Chain {
+                    src: sub(self, first)?,
+                    more: queue,
+                }
+            }
             SeqNode::Zip { src, other } => Cursor::Zip {
                 src: sub(self, src)?,
                 other: sub(self, other)?,
@@ -334,6 +349,7 @@ impl Interp<'_> {
     /// then `other`.
     pub(crate) fn next(&mut self, c: &mut Cursor, loc: Loc) -> Eval<Option<Value>> {
         self.enter(loc)?;
+        crate::probe::pulled();
         let r = self.step(c, loc);
         if r.is_err() {
             *c = Cursor::Done;
@@ -469,10 +485,23 @@ impl Interp<'_> {
                 if let Some(x) = self.next(src, loc)? {
                     return Ok(Some(x));
                 }
-                let Some(m) = more.take() else {
+                let Some(m) = more.pop_front() else {
                     return Ok(None);
                 };
-                **src = self.cursor(&m, loc)?;
+                // A chain that comes next joins this one's queue, so a
+                // right-nested chain does not nest its cursors either.
+                match self.cursor(&m, loc)? {
+                    Cursor::Chain {
+                        src: next,
+                        more: rest,
+                    } => {
+                        *src = next;
+                        for v in rest.into_iter().rev() {
+                            more.push_front(v);
+                        }
+                    }
+                    next => **src = next,
+                }
             },
             Cursor::Zip { src, other } => {
                 let Some(x) = self.next(src, loc)? else {
@@ -563,7 +592,7 @@ mod tests {
         for _ in 0..1_000_000 {
             let c = Cursor::Chain {
                 src: Box::new(Cursor::Done),
-                more: Some(v),
+                more: VecDeque::from([v]),
             };
             v = seq(SeqNode::Resume(Box::new(c)));
         }

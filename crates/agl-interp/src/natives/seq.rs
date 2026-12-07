@@ -3,7 +3,7 @@
 //! a cursor and pulls only what it needs, so a bounded consumer ends on
 //! an unbounded source.
 
-use super::{Entry, arg, int, natural};
+use super::{Entry, arg, int_arg, natural};
 use crate::eval::{Eval, Interp};
 use crate::seq::{Cursor, SeqNode, seq};
 use crate::value::Value;
@@ -17,11 +17,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Seq"], "empty", |_, _, _, _| Ok(seq(SeqNode::Empty))),
     Entry(&["Seq"], "range", |_, _, a, _| {
-        let (from, to) = (int(a, 0)?.0, int(a, 1)?.0);
+        let (from, to) = (int_arg(a, 0)?.0, int_arg(a, 1)?.0);
         Ok(seq(SeqNode::Range { from, to }))
     }),
     Entry(&["Seq"], "count_from", |_, _, a, _| {
-        Ok(seq(SeqNode::CountFrom(int(a, 0)?.0)))
+        Ok(seq(SeqNode::CountFrom(int_arg(a, 0)?.0)))
     }),
     Entry(&["Seq"], "repeat", |_, _, a, _| {
         Ok(seq(SeqNode::Repeat(arg(a, 0)?.clone())))

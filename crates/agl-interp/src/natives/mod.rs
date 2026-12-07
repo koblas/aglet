@@ -116,7 +116,7 @@ pub(crate) fn arg(args: &[Value], i: usize) -> Eval<&Value> {
     }
 }
 
-pub(crate) fn int(args: &[Value], i: usize) -> Eval<(i128, IntTy)> {
+pub(crate) fn int_arg(args: &[Value], i: usize) -> Eval<(i128, IntTy)> {
     match arg(args, i)? {
         Value::Int(n, ty) => Ok((*n, *ty)),
         _ => wrong(),
@@ -153,7 +153,7 @@ pub(crate) fn list(args: &[Value], i: usize) -> Eval<&Arc<Vec<Value>>> {
 
 /// A `Natural` argument; one below zero ends the test (decision RC-1).
 pub(crate) fn natural(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
-    let (n, _) = int(args, i)?;
+    let (n, _) = int_arg(args, i)?;
     if n < 0 {
         return unchecked("Natural", n, loc);
     }

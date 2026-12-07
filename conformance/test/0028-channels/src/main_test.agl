@@ -337,3 +337,86 @@ fn test_a_deadline_beats_a_timer_at_the_same_instant(t: Test) {
   t.equal(r, want: TimedOut)
   t.equal(messages(t.io), want: [info("cancelled")])
 }
+
+// A `Sender` a `while let` binds last is released after its own pass, not
+// when the loop ends (decision SH-12). Its condition runs between passes:
+// it drains the channel of the pass before, which waits for ever while
+// that pass's `Sender` is still held.
+fn test_a_while_let_sender_closes_after_its_pass(t: Test) -> Result<(), Cancelled> {
+  var inboxes: List<Receiver<Int>> = []
+  var got: List<List<Int>> = []
+  while let Some(s) = opened(t.io, mut inboxes, mut got)? {
+    t.equal(sent(s.send(t.io, inboxes.len())), want: "ok")
+  }
+  t.equal(got, want: [[1], [2], [3]])
+  return Ok(())
+}
+
+// Drains the newest channel in `inboxes` into `got`, then makes a channel,
+// keeps its `Receiver` and gives its only `Sender`; `None` once there are
+// three.
+fn opened(io: Io, inboxes: mut List<Receiver<Int>>, got: mut List<List<Int>>)
+  -> Result<Option<Sender<Int>>, Cancelled>
+{
+  match inboxes.last() {
+    Some(rx) => got.push(drain(io, rx)?),
+    None => {},
+  }
+  if inboxes.len() == 3 {
+    return Ok(None)
+  }
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  inboxes.push(rx)
+  return Ok(Some(tx))
+}
+
+// A `for` over a list only the loop holds releases each `Sender` after its
+// own pass (SH-12): the next pass drains that pass's channel to its end.
+fn test_a_for_sender_closes_after_its_pass(t: Test) -> Result<(), Cancelled> {
+  var inboxes: List<Receiver<Int>> = []
+  var got: List<List<Int>> = []
+  for s in three_senders(t.io, mut inboxes) {
+    t.equal(sent(s.send(t.io, got.len() + 1)), want: "ok")
+    got.push(drained_before(t.io, inboxes, got.len())?)
+  }
+  t.equal(got, want: [[], [1], [2]])
+  t.equal(drained_before(t.io, inboxes, 3)?, want: [3])
+  return Ok(())
+}
+
+// The same once the body drops the variable that shared the list: the
+// passes run before it are released then too.
+fn test_a_for_sender_closes_once_the_loop_holds_the_list(t: Test) -> Result<(), Cancelled> {
+  var inboxes: List<Receiver<Int>> = []
+  var got: List<List<Int>> = []
+  var senders = three_senders(t.io, mut inboxes)
+  for s in senders {
+    senders = []
+    t.equal(sent(s.send(t.io, got.len() + 1)), want: "ok")
+    got.push(drained_before(t.io, inboxes, got.len())?)
+  }
+  t.equal(got, want: [[], [1], [2]])
+  t.equal(drained_before(t.io, inboxes, 3)?, want: [3])
+  return Ok(())
+}
+
+fn three_senders(io: Io, inboxes: mut List<Receiver<Int>>) -> List<Sender<Int>> {
+  var out: List<Sender<Int>> = []
+  for _ in 0..3 {
+    let (tx, rx) = task.channel<Int>(io, capacity: 1)
+    inboxes.push(rx)
+    out.push(tx)
+  }
+  return out
+}
+
+// What the channel before `at` held, once it is closed; nothing at 0.
+fn drained_before(io: Io, inboxes: List<Receiver<Int>>, at: Int) -> Result<List<Int>, Cancelled> {
+  if at == 0 {
+    return Ok([])
+  }
+  return match inboxes.get((at - 1).max(0)) {
+    Some(rx) => drain(io, rx),
+    None => Ok([]),
+  }
+}
