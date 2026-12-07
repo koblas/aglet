@@ -1,0 +1,5 @@
+# docs/decisions.md only grows: each slice appends rows and sections. Two
+# branches that both append keep both sides instead of conflicting. Read the
+# merged file once after a merge: union never reports a conflict, even when two
+# branches edit the same row.
+docs/decisions.md merge=union
