@@ -1342,8 +1342,7 @@ impl<'p> Interp<'p> {
                 overflow,
             } => {
                 let v = self.eval(expr)?;
-                self.count_check(*overflow);
-                unary(*op, v, *loc, *overflow)
+                unary(*op, v, *loc, *overflow, &mut self.overflow_checked)
             }
             Expr::Binary {
                 op,
@@ -1355,8 +1354,7 @@ impl<'p> Interp<'p> {
             } => {
                 let a = self.eval(lhs)?;
                 let b = self.eval(rhs)?;
-                self.count_check(*overflow);
-                binary(*op, a, b, *loc, *overflow)
+                binary(*op, a, b, *loc, *overflow, &mut self.overflow_checked)
             }
             Expr::And(a, b) => {
                 if self.truth(a)? {
@@ -1899,17 +1897,9 @@ impl<'p> Interp<'p> {
 
     /// A std call: the receiver and arguments left to right, a `mut self`
     /// receiver taken out of its place so the native updates it in place
-    /// when it is its only owner (DOC-SPEC 15), and put back after.
-    /// Counts the range check an operation with `overflow` runs.
-    fn count_check(&mut self, overflow: Overflow) {
-        if overflow == Overflow::Checked {
-            self.overflow_checked = self.overflow_checked.saturating_add(1);
-        }
-    }
-
-    /// Runs std member `op` on `args`. A proved `abs` (design 437), the one
-    /// member that can be, builds its receiver's magnitude with no range
-    /// check; every other runs its native.
+    /// when it is its only owner (DOC-SPEC 15), and put back after. A
+    /// proved `abs` (design 437), the one member that can be, builds its
+    /// receiver's magnitude with no range check.
     fn std_call(&mut self, op: u32, args: &[Arg], loc: Loc, overflow: Overflow) -> Eval<Value> {
         if overflow == Overflow::Proved
             && let [Arg::Value(x)] = args
@@ -1919,7 +1909,7 @@ impl<'p> Interp<'p> {
                 _ => internal("a proved `abs` of a value that is not an integer"),
             };
         }
-        self.count_check(overflow);
+        count(overflow, &mut self.overflow_checked);
         let mut values = Vec::with_capacity(args.len());
         let mut back = Vec::new();
         for (i, a) in args.iter().enumerate() {
@@ -2691,6 +2681,13 @@ pub(crate) fn float(f: f64, ty: FloatTy) -> Value {
     Value::Float(f, ty)
 }
 
+/// Counts the range check an operation with `overflow` runs.
+fn count(overflow: Overflow, checked: &mut u64) {
+    if overflow == Overflow::Checked {
+        *checked = checked.saturating_add(1);
+    }
+}
+
 /// Integer result `n` of an operation with `overflow`: a proved one is
 /// built as it is, any other is checked against `ty`'s range.
 fn int_result(n: Option<i128>, ty: IntTy, loc: Loc, overflow: Overflow) -> Eval<Value> {
@@ -2710,7 +2707,11 @@ fn int_result(n: Option<i128>, ty: IntTy, loc: Loc, overflow: Overflow) -> Eval<
     }
 }
 
-fn unary(op: UnOp, v: Value, loc: Loc, overflow: Overflow) -> Eval<Value> {
+/// `op` on `v`; `checked` counts the range checks run (design 437). Not a
+/// method: a call through `self` here grows the frame of [`Interp::eval`],
+/// which every level of recursion pays (test/1019's deep tasks).
+fn unary(op: UnOp, v: Value, loc: Loc, overflow: Overflow, checked: &mut u64) -> Eval<Value> {
+    count(overflow, checked);
     match (op, v) {
         (UnOp::Neg, Value::Int(n, ty)) => int_result(n.checked_neg(), ty, loc, overflow),
         (UnOp::Neg, Value::Float(f, ty)) => Ok(float(-f, ty)),
@@ -2729,7 +2730,16 @@ fn holds(op: BinOp, o: Ordering) -> bool {
     }
 }
 
-fn binary(op: BinOp, a: Value, b: Value, loc: Loc, overflow: Overflow) -> Eval<Value> {
+/// `a op b`; `checked` counts the range checks run, as in [`unary`].
+fn binary(
+    op: BinOp,
+    a: Value,
+    b: Value,
+    loc: Loc,
+    overflow: Overflow,
+    checked: &mut u64,
+) -> Eval<Value> {
+    count(overflow, checked);
     match op {
         BinOp::Eq => return Ok(Value::Bool(equal(&a, &b))),
         BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b))),
