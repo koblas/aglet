@@ -1,0 +1,107 @@
+module app
+
+import std.rand
+
+// `traps` lists a contract not proved statically (DOC-SPEC 14). A call
+// whose callee's `requires` clauses are all proved true there passes on
+// no `Contract` for them; the callee keeps its own, as other callers may
+// break it. A partial proof, an unknown argument or an `ensures` keeps
+// the line (decision API-6).
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+{ n }
+
+pub fn both(n: Int) -> Int
+  requires n > 0
+  requires n < 100
+{ n }
+
+pub fn promises(n: Int) -> Int
+  requires n > 0
+  ensures result == n
+{ n }
+
+pub fn proved() -> Int {
+  needs(5)
+}
+
+pub fn proved_both() -> Int {
+  both(50)
+}
+
+pub type Pos = Int in 1..=1000
+
+// `n > 0` is proved at this call, `n < 100` is not.
+pub fn partial(n: Pos) -> Int {
+  both(n)
+}
+
+pub fn unknown(n: Int) -> Int {
+  needs(n)
+}
+
+pub fn proved_once_unknown_once(n: Int) -> Int {
+  needs(1) + needs(n)
+}
+
+pub fn proved_with_ensures() -> Int {
+  promises(5)
+}
+
+pub fn std_proved(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: 1, high: 10)
+}
+
+pub fn std_unknown(seed: Int; low: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: low, high: 10)
+}
+
+pub fn std_secure_proved(r: Rand) -> Int {
+  rand.Secure.from(r).int(low: 1, high: 10)
+}
+
+// `relay`'s own `requires` is proved at `c`'s call, but `relay` passes
+// on `needs`'s, which its call does not prove.
+pub fn relay(n: Int) -> Int
+  requires n > 0
+{
+  needs(n - 5)
+}
+
+pub fn relayed() -> Int {
+  relay(5)
+}
+
+pub type Meter = { n: Int }
+
+impl Meter {
+  pub fn of(n: Int) -> Meter
+    requires n > 0
+  {
+    Meter(n)
+  }
+
+  pub fn add(self, k: Int) -> Int
+    requires k > 0
+  {
+    self.n + k
+  }
+}
+
+pub fn proved_assoc() -> Meter {
+  Meter.of(5)
+}
+
+pub fn proved_method(m: Meter) -> Int {
+  m.add(5)
+}
+
+// The proved call passes on nothing, but naming `needs` as a value and
+// calling through a function value may run it with any argument.
+pub fn proved_and_named(n: Int) -> Int {
+  let f: fn(Int) -> Int = needs
+  return needs(5) + f(n)
+}

@@ -290,6 +290,9 @@ pub(crate) struct Walk<'e, 'a> {
     api_sites: Vec<(Span, reach::Site)>,
     /// Callee nodes that name a package function or constant.
     item_reached: HashSet<u32>,
+    /// Callee nodes that name a std or prelude function or method, until
+    /// an argument gives one a function value (decision TL-11k).
+    std_callees: HashSet<u32>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -301,6 +304,12 @@ pub(crate) struct Walk<'e, 'a> {
     /// member (decision TL-11j). Settled once the walk knows which nodes
     /// are called.
     dispatch_sites: Vec<(u32, ParamId, Def, String)>,
+    /// Every member access that reaches `member` of every package impl
+    /// of an interface: the access node, the interface, the member, and
+    /// whether the node is a call by construction. Settled, like
+    /// `dispatch_sites`, once the walk knows which nodes are called
+    /// (decision TL-11k).
+    method_sites: Vec<(u32, Def, String, bool)>,
     /// What lowering reads (design 028).
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
@@ -399,7 +408,14 @@ pub(crate) struct Walk<'e, 'a> {
 pub(crate) enum Reach {
     /// A function or constant of the package.
     Item(crate::items::Item),
-    Method(Def, String),
+    /// `member` of every package impl of `iface`; `taken` when named as a
+    /// value rather than called (`H.make`): only a call through a
+    /// function value may run it (decisions TL-6, TL-11k).
+    Method {
+        iface: Def,
+        member: String,
+        taken: bool,
+    },
     /// A member of a dependency: unchecked, so anything.
     Dependency,
     /// A std function whose DOC-SPEC 13 signature has a contract.
@@ -431,11 +447,7 @@ pub(crate) enum Reach {
     /// `R.of` of package refinement `R`, by its declaration's unit and
     /// node: it reads the constants in `R`'s bounds (decision TL-11).
     /// `taken` when named as a value rather than called.
-    Refine {
-        unit: usize,
-        decl: u32,
-        taken: bool,
-    },
+    Refine { unit: usize, decl: u32, taken: bool },
     /// A `json.decode` whose type holds type parameter `p` of the holder:
     /// each instance decodes `p`'s argument (decision TL-11e).
     DecodeParam(ParamId),
@@ -458,6 +470,11 @@ pub(crate) enum Reach {
         member: String,
         taken: bool,
     },
+    /// A call that proves every `requires` clause of its callee, package
+    /// function `Some(it)` or a std function, at its callee's `Item` or
+    /// `StdContract` span: it passes on no `Contract` for them (decision
+    /// API-6).
+    Proved(Option<crate::items::Item>),
 }
 
 impl Reach {
@@ -468,7 +485,7 @@ impl Reach {
         !matches!(
             self,
             Reach::Item(_)
-                | Reach::Method(..)
+                | Reach::Method { .. }
                 | Reach::Taken(_)
                 | Reach::ValueCall
                 | Reach::DecodeParam(_)
@@ -613,9 +630,11 @@ impl<'e, 'a> Walk<'e, 'a> {
             reach: Vec::new(),
             api_sites: Vec::new(),
             item_reached: HashSet::new(),
+            std_callees: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
+            method_sites: Vec::new(),
             called: HashSet::new(),
             facts: Facts::default(),
             placeholders: Vec::new(),
@@ -2714,6 +2733,14 @@ impl Walk<'_, '_> {
             };
             self.push_reach(self.ast.span(n), site);
         }
+        for (n, iface, member, call) in std::mem::take(&mut self.method_sites) {
+            let site = Reach::Method {
+                iface,
+                member,
+                taken: !call && !self.called.contains(&n),
+            };
+            self.push_reach(self.ast.span(n), site);
+        }
         self.decode_reach();
         self.instance_reach();
     }
@@ -2805,7 +2832,9 @@ impl Walk<'_, '_> {
     }
 
     /// An argument of a call whose callee has no signature may reach any
-    /// package impl of the prelude interfaces.
+    /// package impl of the prelude interfaces. A std callee calls a
+    /// function value it is given; a lambda's body already counts for the
+    /// holder (decision TL-11k).
     fn arg_reach(&mut self, n: u32, t: &Ty) {
         let call = self
             .frames
@@ -2815,14 +2844,35 @@ impl Walk<'_, '_> {
         let Some(call) = call.filter(|f| f.kind == Some(SyntaxKind::CallExpr)) else {
             return;
         };
+        let call_node = call.node;
+        let callee = call.kids.first().cloned();
         // A callee with a signature calls package code only through its
         // bounds (recorded with them) or a function value; one with no
         // signature may call anything.
-        let untyped = call.kids.first().is_some_and(|(c, ct)| {
+        let untyped = callee.as_ref().is_some_and(|(c, ct)| {
             !self.item_reached.contains(c) && matches!(self.tab.shallow(ct), Ty::Unknown)
         });
         if untyped {
             self.open_site(self.ast.span(n), t);
+        }
+        let std_callee = callee.map(|(c, _)| c);
+        let mut e = self.ast.nodes(n).next();
+        while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
+            e = self.ast.nodes(p).next();
+        }
+        let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
+        if !lambda
+            && matches!(self.tab.shallow(t), Ty::Fn(..))
+            && std_callee.is_some_and(|c| self.std_callees.remove(&c))
+        {
+            self.push_reach(self.ast.span(call_node), Reach::ValueCall);
+        }
+    }
+
+    /// Marks member or path `n` as a std or prelude callee when it is one.
+    pub(super) fn std_callee(&mut self, n: u32) {
+        if self.is_callee(n) {
+            self.std_callees.insert(n);
         }
     }
 
@@ -2845,11 +2895,21 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Records that the body holding node `n` reaches `member` of every
-    /// package impl of `iface`.
+    /// Records that the body holding member access `n` reaches `member`
+    /// of every package impl of `iface`: by a call, or, named as a value,
+    /// through a call through a function value. Whether `n` is called is
+    /// known only at the end of the walk ([`Self::taken_functions`]).
     fn reaches_method(&mut self, n: u32, iface: &Def, member: &str) {
-        let span = self.ast.span(n);
-        self.push_reach(span, Reach::Method(iface.clone(), member.to_string()));
+        let site = (n, iface.clone(), member.to_string(), false);
+        self.method_sites.push(site);
+    }
+
+    /// Records that the body holding call `call` (`I.m(…)`) calls `member`
+    /// of every package impl of `iface`: the call node, never named as a
+    /// value.
+    fn calls_method(&mut self, call: u32, iface: &Def, member: &str) {
+        let site = (call, iface.clone(), member.to_string(), true);
+        self.method_sites.push(site);
     }
 
     /// Settles the types of design 034's facts once the file is walked.
@@ -3280,6 +3340,7 @@ impl Walk<'_, '_> {
                         && let Some(sig) = self.env.std.function(sm.name, &member).map(Rc::clone)
                     {
                         self.std_fact(n, sm.name, &member);
+                        self.std_callee(n);
                         return self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
                     }
                     if !upper && let Some(t) = self.env.std.constant(sm.name, &member) {
@@ -3521,6 +3582,7 @@ impl Walk<'_, '_> {
                     .map(|r| ("self".to_string(), r));
                 interval::ReqSite {
                     call: call_node,
+                    at: callee_node,
                     callee,
                     args: receiver.into_iter().collect(),
                 }
@@ -5854,8 +5916,17 @@ impl Walk<'_, '_> {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
-            let proved = prover.requires(&self.req_sites, &mut found);
+            let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
             self.facts.proved.extend(proved);
+            if self.env.api {
+                for (at, callee) in all_proved {
+                    let item = match callee {
+                        interval::Callee::Fn(it) => Some(it),
+                        interval::Callee::Std(_) => None,
+                    };
+                    self.push_reach(self.ast.span(at), Reach::Proved(item));
+                }
+            }
         }
         self.out.append(&mut found);
         self.opaque_mut_args();

@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "change": "changed",
+      "item": "proved",
+      "module": "app"
+    }
+  ],
+  "label": "major"
+}

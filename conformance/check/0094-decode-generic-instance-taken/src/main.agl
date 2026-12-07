@@ -1,0 +1,28 @@
+module app
+
+import std.json
+
+// A generic instance named as a value runs nothing until a call through
+// a function value, so the decodes it makes reach only through such a
+// call. `hold` names `dec` at `U` and never calls a function value: no
+// cycle (decisions TL-6, TL-11e, TL-11k).
+
+fn dec<H: Json>(h: Option<H>) -> Int {
+  match json.decode<H>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+fn hold<U: Json>(u: Option<U>) -> Int {
+  let f: fn(Option<U>) -> Int = dec
+  return [f].len()
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = hold(no_box())

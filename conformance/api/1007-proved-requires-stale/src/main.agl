@@ -1,0 +1,12 @@
+module app
+
+// An `api.agli` that still lists `Contract` for a call whose callee's
+// `requires` are proved there is stale (decision API-6).
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+{ n }
+
+pub fn proved() -> Int {
+  needs(5)
+}

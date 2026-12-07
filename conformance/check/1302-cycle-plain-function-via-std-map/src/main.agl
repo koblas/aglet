@@ -1,0 +1,26 @@
+module app
+
+import std.json
+
+// A std higher-order call calls the function value it is given: `map`
+// runs `d`, whose decode of `Box` checks `Capped`, which reads `cap`
+// (decisions TL-6, TL-11k).
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn d(h: Option<Box>) -> Int {
+  match json.decode<Box>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+fn hold(u: Option<Box>) -> Int {
+  [u].map(d).len()
+}
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = hold(no_box())

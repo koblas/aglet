@@ -1,0 +1,65 @@
+module app
+
+pub type Meter = { n: Int }
+
+fn add(self, k: Int) -> Int
+  requires k > 0
+  traps Contract
+
+Meter.of(n: Int) -> Meter
+  requires n > 0
+  traps Contract
+
+pub type Pos = Int in 1..=1000
+
+pub fn both(n: Int) -> Int
+  requires n > 0
+  requires n < 100
+  traps Contract
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+  traps Contract
+
+pub fn partial(n: Pos) -> Int
+  traps Contract
+
+pub fn promises(n: Int) -> Int
+  requires n > 0
+  ensures result == n
+  traps Contract
+
+pub fn proved() -> Int
+
+pub fn proved_and_named(n: Int) -> Int
+  traps Contract
+
+pub fn proved_assoc() -> Meter
+
+pub fn proved_both() -> Int
+
+pub fn proved_method(m: Meter) -> Int
+
+pub fn proved_once_unknown_once(n: Int) -> Int
+  traps Contract
+
+pub fn proved_with_ensures() -> Int
+  traps Contract
+
+pub fn relay(n: Int) -> Int
+  requires n > 0
+  traps Contract
+
+pub fn relayed() -> Int
+  traps Contract
+
+pub fn std_proved(seed: Int) -> Int
+
+pub fn std_secure_proved(r: Rand) -> Int
+  reaches Rand
+
+pub fn std_unknown(seed: Int; low: Int) -> Int
+  traps Contract
+
+pub fn unknown(n: Int) -> Int
+  traps Contract
