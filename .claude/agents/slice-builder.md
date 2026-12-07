@@ -21,7 +21,7 @@ design note and the cases your brief names. Read the spec only where the note po
 | --- | --- |
 | Rust under `crates/`, unit tests beside it | The design note, `docs/decisions.md`, `README.md` |
 | Blessed files of the slice's cases (`expected.txt`, `diagnostics.json`, `tree.json`, …) | A case's input (`*.agl`, `agl.toml`): if one looks wrong, say why and leave it |
-| A new conformance case for a branch the planned cases miss | A choice the spec leaves open that the note does not settle |
+| A new conformance case for a branch the planned cases miss, numbered by `.claude/scripts/next-case.sh` | A choice the spec leaves open that the note does not settle |
 | A WIP commit on the current branch | Issues, the PR, pushing, spawning agents |
 
 Stop and report, without working round it, when the note is wrong or silent on something the

@@ -54,7 +54,7 @@ The dependency rule is that the arrows point toward syntax:
 | Conformance | `conformance/<kind>/XNNN-name/` (decision C-4), run by `crates/*/tests/conformance.rs` | Every observable rule and every error code: one accepting case and one rejecting case each |
 | Spec examples | `agl check` over the code fences in DOC-SPEC (`agl-spec`) | Catching drift between the spec and the implementation |
 
-- **Case names.** `0NNN` cases are accepting and `1NNN` cases are rejecting (decision C-4). A case name describes the rule, not the bug that motivated it.
+- **Case names.** `0NNN` cases are accepting and `1NNN` cases are rejecting (decision C-4). A case name describes the rule, not the bug that motivated it. `.claude/scripts/next-case.sh <kind> <0|1> [count]` prints free numbers; two cases may share a number, so the whole name is the case's name (decision C-6).
 - **Blessing.** `UPDATE_EXPECT=1 cargo test --test conformance` rewrites the expected files. Then read every changed file: blessing records whatever the code does, bugs included. Check that diagnostics are not cascades, that spans sit on the offending text, and that a fix applied by hand really clears its diagnostic.
 - **Test-first** for bug fixes: write the case that reproduces the bug, watch it fail, then fix it.
 - **Narrow loop while working**, for example `cargo nextest run -p agl-syntax lexer::` (or `cargo test`). Run the full `.claude/scripts/verify.sh` once, at the end.

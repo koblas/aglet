@@ -26,6 +26,10 @@ kind, so each kind has room for 1000 cases. DOC-SPEC 15 writes `NNN-name`;
 aglet widens it because three digits left room for only 99 rejecting cases
 (decision C-4).
 
+The number orders the cases and says which kind a case is; it does not have to
+be unique. Two cases written at the same time may share one, so a case is
+named, and cited, by its whole directory name (decision C-6).
+
 - A case whose number starts with `0` **accepts**: it must produce no
   diagnostics.
 - A case whose number starts with `1` **rejects**: it must produce at least
