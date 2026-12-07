@@ -400,8 +400,8 @@ fn find_target(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
 }
 
 /// The instance of an impl's method for `t`: the impl's parameters bound
-/// by matching its target against `t`, or against `t`'s base when the
-/// impl is the base's.
+/// by matching its target against `t`, or against the nearest level of
+/// `t`'s refinement chain it fits when the impl is that level's.
 fn through_impl(
     cx: &Cx<'_>,
     unit: usize,
@@ -413,14 +413,13 @@ fn through_impl(
     let Some(it) = method else {
         return Target::Fail("internal error: an impl that lacks the method".into());
     };
-    let mut binds = Vec::new();
-    if !fit(target, imp, t, 0, &mut binds) {
-        binds.clear();
-        let base = cx.env.root(t);
-        if !fit(target, imp, &base, 0, &mut binds) {
-            return Target::Fail("internal error: an impl that does not fit".into());
-        }
-    }
+    let fitted = cx.env.levels(t).find_map(|level| {
+        let mut binds = Vec::new();
+        fit(target, imp, &level, 0, &mut binds).then_some(binds)
+    });
+    let Some(binds) = fitted else {
+        return Target::Fail("internal error: an impl that does not fit".into());
+    };
     let sig = cx.env.item_sig(it);
     let mut pairs = Vec::new();
     for p in &sig.tparams {

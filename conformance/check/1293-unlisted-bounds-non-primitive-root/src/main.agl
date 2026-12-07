@@ -1,0 +1,30 @@
+module app
+
+// An `in` bound of a form DOC-SPEC 12 does not list is a value of the
+// base's root, whatever the root: E0200 at a bound of another type.
+type L1 = List<Int> in [1]..=["a"]
+
+type O1 = Option<Int> in None..=Some("b")
+
+// Through a chain, the bound is typed at the root, `List<Int>`.
+type Short = List<Int> len 0..=3
+
+type L2 = Short in [1]..="z"
+
+// A declaration made bad by its E0200: its use is silent.
+fn l() -> L1 {
+  [1]
+}
+
+// A cyclic chain has no root: its bounds stay unread, only E0254.
+type C1 = C2 in [1]..=[2]
+
+type C2 = C1 in "a"..=5
+
+// An `Int` bound of an `Option<Int>` base: E0200 at each bound.
+type Q = Option<Int> in 1..=2
+
+// A newtype root: a bound is an `N`, so E0200 at `"a"`.
+type N = new Int
+
+type R5 = N in N(1)..="a"

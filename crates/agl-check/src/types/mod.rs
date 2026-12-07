@@ -61,7 +61,7 @@ pub(crate) fn type_bounds(
     let mut by_unit: Vec<Vec<refine_decl::Untyped>> = vec![Vec::new(); env.units.len()];
     for b in untyped {
         if let Some(v) = by_unit.get_mut(b.unit) {
-            v.push(*b);
+            v.push(b.clone());
         }
     }
     for phase in [infer::Phase::Type, infer::Phase::Judge] {

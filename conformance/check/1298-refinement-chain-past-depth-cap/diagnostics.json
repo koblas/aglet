@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T128` does not implement `Named`, which `g`'s parameter `T` needs: pass a type that implements `Named`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 277
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 277
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T128` does not implement `Named`, so `Named.name` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 281
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 281
+      }
+    }
+  }
+]

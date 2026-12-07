@@ -1,0 +1,58 @@
+module app
+
+// A refinement on a cycle of bases has no root: its E0254 is the one
+// diagnostic. An impl for it is not over a base, and a call through it
+// meets no unmet bound.
+interface Named {
+  fn name(self) -> String
+}
+
+fn g<T: Named>(x: T) -> String {
+  x.name()
+}
+
+type C1 = C2 len 1..=3
+
+type C2 = C1 len 1..=4
+
+impl Named for C1 {
+  fn name(self) -> String { "c" }
+}
+
+fn u(w: C2) -> String {
+  g(w)
+}
+
+type A = B in 1..=2
+
+type B = A in 1..=2
+
+impl Named for A {
+  fn name(self) -> String { "a" }
+}
+
+fn p(w: B) -> String {
+  Named.name(w)
+}
+
+fn q(w: B) -> String {
+  g(w)
+}
+
+fn r(w: A) -> String {
+  g(w)
+}
+
+// A refinement that is its own base: its E0254 alone, and an impl for a
+// refinement of it is not over a base.
+type S = S in 1..=2
+
+type X = S len 1..=2
+
+impl Named for S {
+  fn name(self) -> String { "s" }
+}
+
+impl Named for X {
+  fn name(self) -> String { "x" }
+}

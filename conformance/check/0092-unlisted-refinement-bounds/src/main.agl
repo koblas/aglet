@@ -10,9 +10,6 @@ type Called = String in "a"..=k()
 
 type Digits = Int len 1..=3
 
-// A root that is not a primitive leaves the bounds unread (#456).
-type Q = Option<Int> in 1..=2
-
 // An unlisted form over a refinement root, typed at its `String` root.
 type W = String matching "[a-z]+"
 
