@@ -80,7 +80,7 @@ impl<T: Add> Add for Sum<T> {
 
 /// A ring of 20 impls that each show the next type around their own:
 /// a real cycle, but past the search's term depth of 16. `check` accepts
-/// it and lowering's limits stop it (decision DI-3, #324).
+/// it and lowering's limits stop it (decision DI-3, #348).
 pub fn far<F: Show>(x: F) -> String {
   x.show()
 }

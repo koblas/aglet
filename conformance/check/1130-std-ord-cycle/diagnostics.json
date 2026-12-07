@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `W<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `K<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `E<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `B<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `M<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `S<S<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 78
+      }
+    }
+  }
+]

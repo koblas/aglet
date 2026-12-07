@@ -29,6 +29,9 @@ pub(in crate::types) struct PathCall {
     /// Resolved at the end of its statement, where a later argument of an
     /// enclosing call may have decided `Self` (decision IP-1).
     deferred: bool,
+    /// The type argument list written at an interface path, and how many
+    /// it gives: judged once the path resolves (decision GN-11b).
+    list: Option<(Span, usize)>,
     kind: PathKind,
 }
 
@@ -1180,6 +1183,7 @@ impl Walk<'_, '_> {
                     args: Vec::new(),
                     shape_ok: true,
                     deferred: false,
+                    list: None,
                     kind: PathKind::Type { t, item: it },
                 },
             );
@@ -1536,6 +1540,7 @@ impl Walk<'_, '_> {
                 args: Vec::new(),
                 shape_ok: true,
                 deferred: false,
+                list: None,
                 kind: PathKind::Iface {
                     iface: d.clone(),
                     self_ty,
@@ -1546,6 +1551,18 @@ impl Walk<'_, '_> {
             },
         );
         ty
+    }
+
+    /// Keeps type argument list `at`, of `given` types, written at pending
+    /// interface path call `call`; false when `call` is not one.
+    pub(super) fn iface_path_list(&mut self, call: u32, at: Span, given: usize) -> bool {
+        match self.path_calls.get_mut(&call) {
+            Some(pc) if matches!(pc.kind, PathKind::Iface { .. }) => {
+                pc.list = Some((at, given));
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Keeps the typed arguments of a pending path call; `kids` are the
@@ -1696,6 +1713,7 @@ impl Walk<'_, '_> {
                     args: Vec::new(),
                     shape_ok: true,
                     deferred: false,
+                    list: None,
                     kind: PathKind::Std { t, sig },
                 },
             );
@@ -1791,8 +1809,51 @@ impl Walk<'_, '_> {
             .cloned()
     }
 
-    /// Design 015's resolution table for `I.m(…)`.
+    /// [`Self::resolve_iface_route`], then E0200 for a type argument list
+    /// written at the path: an interface member has no type parameters of
+    /// its own, and `Self` decides the interface's (decision GN-11b). A
+    /// path that is E0199 is the root: its fix drops the list too.
     fn resolve_iface(&mut self, call: u32, pc: PathCall) -> Ty {
+        let Some((at, given)) = pc.list else {
+            return self.resolve_iface_route(call, pc);
+        };
+        let PathKind::Iface { iface, result, .. } = &pc.kind else {
+            return Ty::Unknown;
+        };
+        let name = format!("{}.{}", self.env.def_name(self.unit, iface), pc.member);
+        let result = result.clone();
+        let (before, waiting) = (self.out.len(), self.deferred_paths.len());
+        let t = self.resolve_iface_route(call, pc);
+        if self.deferred_paths.len() > waiting {
+            return t;
+        }
+        let spelled = self
+            .out
+            .get_mut(before..)
+            .into_iter()
+            .flatten()
+            .find(|d| d.code == "E0199");
+        if let Some(d) = spelled {
+            for f in &mut d.fixes {
+                f.edits.push(Edit {
+                    span: at,
+                    replace: String::new(),
+                });
+            }
+            return t;
+        }
+        self.error(
+            "E0200",
+            at,
+            format!("`{name}` takes no type arguments, and this gives {given}"),
+        );
+        let r = self.tab.resolve(&result);
+        self.tab.free_vars(&r, &mut self.quiet_vars);
+        t
+    }
+
+    /// Design 015's resolution table for `I.m(…)`.
+    fn resolve_iface_route(&mut self, call: u32, pc: PathCall) -> Ty {
         let PathKind::Iface {
             iface,
             self_ty,
@@ -1920,6 +1981,10 @@ impl Walk<'_, '_> {
                     ));
                     return t;
                 }
+                // A written list is the root (decision GN-11b).
+                if pc.list.is_some() {
+                    return Ty::Unknown;
+                }
                 let msg = if receiver.is_some() {
                     format!(
                         "cannot infer which type's `{member}` this calls: the receiver's type is undecided"
@@ -2020,6 +2085,7 @@ impl Walk<'_, '_> {
             self.error("E0240", at, msg);
             return Ty::Unknown;
         }
+        self.iface_path_resource(&r, iface, self.ast.span(pc.callee));
         // A std type and a std interface (`stream.Source.fill(mut r, …)`):
         // its impl lines are its whole list (SL-21, SL-28), so the path is
         // a second spelling of `r.fill(…)` or names a type that is not one.
@@ -2111,6 +2177,41 @@ impl Walk<'_, '_> {
             // path is its one spelling (DOC-SPEC 5).
             Found::Own(_) => self.forced(call, &pc, &r, iface, params, result),
             _ => open(self),
+        }
+    }
+
+    /// E0422 at `I.m(…)` when the package `impl` of `iface` it runs at `r`
+    /// gives one of its parameters to an interface and `r` gives that
+    /// parameter a resource (decision GN-27b).
+    fn iface_path_resource(&mut self, r: &Ty, iface: &Def, span: Span) {
+        let Some(e) = self.env.impl_for(r, iface) else {
+            return;
+        };
+        let (unit, owner) = (e.unit, e.node);
+        let mut binds = Vec::new();
+        if !crate::types::env::fit(&e.target, owner, r, 0, &mut binds) {
+            return;
+        }
+        let params: Vec<ParamId> = self
+            .env
+            .ast(unit)
+            .map(|a| crate::types::env::Env::tparam_names(&a, owner))
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+            .map(|(index, name)| ParamId {
+                unit,
+                owner,
+                index,
+                name: Rc::from(name),
+            })
+            .collect();
+        for (i, t) in binds {
+            if let Some(p) = params.get(i)
+                && self.impl_param_resource(p, &t, &params, span).is_some()
+            {
+                return;
+            }
         }
     }
 

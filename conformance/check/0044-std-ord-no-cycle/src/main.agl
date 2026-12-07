@@ -1,0 +1,61 @@
+module app
+
+// A std member's `Ord` at a type no larger than the impl's own is no
+// cycle: sorting `W<T>`s inside `W`'s `cmp` asks for the same copy
+// (decision DI-3c).
+pub type W<T> = { v: T }
+
+impl<T: Ord> Ord for W<T> {
+  fn cmp(self, other: W<T>) -> Ordering {
+    let xs: List<W<T>> = [self, other]
+    let m: Map<W<T>, Int> = Map.from([(self, 1)])
+    let ys: List<T> = [self.v, other.v]
+    if xs.sort().len() + ys.sort().len() + m.len() > 9 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+// A generic function whose `sort` is on a bare parameter, called at a
+// type that does not grow.
+pub fn srt<T: Ord>(xs: List<T>) -> List<T> {
+  xs.sort()
+}
+
+pub type S<T> = { v: T }
+
+impl<T: Ord> Ord for S<T> {
+  fn cmp(self, other: S<T>) -> Ordering {
+    let ys = srt([self.v, other.v])
+    if ys.len() > 2 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+// Two impls that sort each other's type at the same size: no growth.
+pub type A<T> = { v: T }
+
+pub type B<T> = { v: T }
+
+impl<T: Ord> Ord for A<T> {
+  fn cmp(self, other: A<T>) -> Ordering {
+    let xs: List<B<T>> = [B(self.v), B(other.v)]
+    if xs.sort().len() > 2 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+impl<T: Ord> Ord for B<T> {
+  fn cmp(self, other: B<T>) -> Ordering {
+    let xs: List<A<T>> = [A(self.v), A(other.v)]
+    if xs.sort().len() > 2 {
+      return Less
+    }
+    return Equal
+  }
+}

@@ -1,0 +1,146 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "a.cmp",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 14
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 14
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "call `cmp` on its receiver"
+      }
+    ],
+    "message": "`cmp` is a method of `Coin`: call it on its receiver, `x.cmp(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.conv",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 43
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "call `conv` on its receiver"
+      }
+    ],
+    "message": "`conv` is a method of `Wrap`: call it on its receiver, `x.conv(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 43
+      }
+    }
+  }
+]

@@ -1,0 +1,76 @@
+module app
+
+// An interface member has no type parameters of its own, and the
+// interface's are decided by the receiver's impl: a list written at an
+// interface path takes none (E0200, decision GN-11b).
+type Grade = { n: Int }
+
+impl Grade {
+  fn cmp(self, other: Grade) -> Int { 0 }
+}
+
+impl Ord for Grade {
+  fn cmp(self, other: Grade) -> Ordering { Equal }
+}
+
+interface Conv<A> {
+  fn conv(self) -> A
+}
+
+interface Turn {
+  fn conv(self) -> Int
+}
+
+type Box = { size: Int }
+
+impl Conv<Int> for Box {
+  fn conv(self) -> Int {
+    self.size
+  }
+}
+
+impl Turn for Box {
+  fn conv(self) -> Int { 0 }
+}
+
+fn graded(a: Grade; b: Grade) -> Ordering {
+  let x = Ord.cmp<Grade>(a, b)
+  let y = Ord.cmp<Grade, Grade>(a, b)
+  return match y {
+    Equal => x,
+    other => other,
+  }
+}
+
+fn sized(b: Box) -> Int {
+  Conv.conv<Int>(b) + Turn.conv(b)
+}
+
+// An associated function reached through its interface, its `Self` the
+// expected type's (decision IP-6): the interface's parameters are not
+// written either.
+type Pack<T> = { t: T }
+
+interface Labeled {
+  fn labeled(name: String) -> Self
+}
+
+impl Labeled for Pack<Int> {
+  fn labeled(name: String) -> Pack<Int> {
+    Pack(1)
+  }
+}
+
+fn named() -> Int {
+  let q: Pack<Int> = Labeled.labeled<Pack<Int>>("b")
+  return q.t
+}
+
+// A path that is E0199 first gives no second report for its list.
+interface Make {
+  fn make() -> Self
+}
+
+fn made<T: Make>() -> T {
+  Make.make<Int>()
+}

@@ -12,8 +12,9 @@
 //!
 //! The uses are what the type pass recorded: a call or a value of a
 //! generic item (`Facts::targs`), and a call through an interface, an
-//! operator or an `f` placeholder at a type that is not a bare parameter,
-//! through the package `impl` that covers it.
+//! operator, an `f` placeholder or a std member's bound (`List.sort`'s
+//! `T: Ord`) at a type that is not a bare parameter, through the package
+//! `impl` that covers it.
 //!
 //! A call through a bound on a bare parameter adds no edge: which impl
 //! runs is not known until the parameter is, and its arguments are parts
@@ -22,6 +23,9 @@
 //! its bound calls reach (design 068, decision DI-3).
 
 use super::consts::components;
+use super::env::PRELUDE_IFACE_METHODS;
+use super::std_sigs::is_std_param;
+use super::ty::any_sub;
 use super::{Def, Env, Facts, Ty, fit};
 use crate::Unit;
 use agl_syntax::{Diagnostic, Span, SyntaxKind};
@@ -348,47 +352,12 @@ impl Graph {
         seen.insert((start, root.clone(), ctx));
         let mut next = 0;
         let mut cut = false;
-        while let Some((node, term, here_ctx)) =
-            states.get(next).map(|(n, t, c, _)| (*n, t.clone(), *c))
-        {
+        while let Some((node, term, here_ctx, _)) = states.get(next) {
             let here = next;
             next += 1;
-            let in_ctx = |body: Option<Body>| here_ctx.is_none() || body == here_ctx;
-            let mut out: Vec<(usize, Ty, Option<Body>, Step)> = Vec::new();
-            for (i, e) in self.edges.get(node).into_iter().flatten().enumerate() {
-                if !in_ctx(e.ctx.body) {
-                    continue;
-                }
-                let key = self.keys.get(node).copied();
-                let t = key.map_or(Ty::Unknown, |k| put(&e.ty, k, &term, 0));
-                let to_ctx = e
-                    .ctx
-                    .into
-                    .filter(|_| imp.get(e.to).copied().unwrap_or(false));
-                out.push((e.to, t, to_ctx, Some((node, i))));
-            }
-            let concrete = !matches!(term, Ty::Param(_) | Ty::Unknown | Ty::Var(_));
-            let calls = self.bound.get(node).into_iter().flatten();
-            for c in calls.filter(|c| concrete && in_ctx(c.body)) {
-                for e in env
-                    .impls
-                    .iter()
-                    .filter(|e| e.iface.as_ref() == Some(&c.iface) && e.over_base.is_none())
-                {
-                    let mut binds = Vec::new();
-                    if !fit(&e.target, e.node, &term, 0, &mut binds) {
-                        continue;
-                    }
-                    let into = e.methods.get(&c.member).map(|it| (e.unit, it.node));
-                    for (i, b) in binds {
-                        if let Some(&to) = self.ids.get(&(e.unit, e.node, i)) {
-                            out.push((to, b, into, None));
-                        }
-                    }
-                }
-            }
+            let out = self.moves(env, imp, *node, term, *here_ctx);
             for (to, t, to_ctx, step) in out {
-                if to == start && to_ctx == ctx && t != root && holds(&t, &root, 0) {
+                if to == start && to_ctx == ctx && t != root && any_sub(&t, 0, &|s, _| *s == root) {
                     let mut path: Vec<(usize, usize)> = step.into_iter().collect();
                     let mut at = Some(here);
                     while let Some(i) = at {
@@ -402,7 +371,7 @@ impl Graph {
                     }
                     return Outcome::Found(path);
                 }
-                if depth(&t, 0) > TERM_DEPTH || states.len() >= STATES {
+                if any_sub(&t, 0, &|_, d| d > TERM_DEPTH) || states.len() >= STATES {
                     cut = true;
                     continue;
                 }
@@ -416,6 +385,55 @@ impl Graph {
         } else {
             Outcome::Exhausted
         }
+    }
+
+    /// The states one step of the search reaches from `node` at `term`,
+    /// in method `ctx`: each with its node, term, method and step.
+    fn moves(
+        &self,
+        env: &Env<'_>,
+        imp: &[bool],
+        node: usize,
+        term: &Ty,
+        ctx: Option<Body>,
+    ) -> Vec<(usize, Ty, Option<Body>, Step)> {
+        let in_ctx = |body: Option<Body>| ctx.is_none() || body == ctx;
+        let mut out: Vec<(usize, Ty, Option<Body>, Step)> = Vec::new();
+        for (i, e) in self.edges.get(node).into_iter().flatten().enumerate() {
+            if !in_ctx(e.ctx.body) {
+                continue;
+            }
+            let key = self.keys.get(node).copied();
+            let t = key.map_or(Ty::Unknown, |k| put(&e.ty, k, term, 0));
+            let to_ctx = e
+                .ctx
+                .into
+                .filter(|_| imp.get(e.to).copied().unwrap_or(false));
+            out.push((e.to, t, to_ctx, Some((node, i))));
+        }
+        if matches!(term, Ty::Param(_) | Ty::Unknown | Ty::Var(_)) {
+            return out;
+        }
+        let calls = self.bound.get(node).into_iter().flatten();
+        for c in calls.filter(|c| in_ctx(c.body)) {
+            for e in env
+                .impls
+                .iter()
+                .filter(|e| e.iface.as_ref() == Some(&c.iface) && e.over_base.is_none())
+            {
+                let mut binds = Vec::new();
+                if !fit(&e.target, e.node, term, 0, &mut binds) {
+                    continue;
+                }
+                let into = e.methods.get(&c.member).map(|it| (e.unit, it.node));
+                for (i, b) in binds {
+                    if let Some(&to) = self.ids.get(&(e.unit, e.node, i)) {
+                        out.push((to, b, into, None));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Which nodes are an `impl`'s parameters.
@@ -515,42 +533,6 @@ fn put(t: &Ty, k: Key, term: &Ty, depth: usize) -> Ty {
             Box::new(put(r, k, term, depth + 1)),
         ),
         Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => t.clone(),
-    }
-}
-
-/// Whether `t` holds `x`.
-fn holds(t: &Ty, x: &Ty, depth: usize) -> bool {
-    if t == x {
-        return true;
-    }
-    if depth > 64 {
-        return false;
-    }
-    match t {
-        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
-            xs.iter().any(|y| holds(y, x, depth + 1))
-        }
-        Ty::Fn(xs, r) => xs.iter().any(|(_, y)| holds(y, x, depth + 1)) || holds(r, x, depth + 1),
-        _ => false,
-    }
-}
-
-/// How deeply `t` nests.
-fn depth(t: &Ty, d: usize) -> usize {
-    if d > 64 {
-        return d;
-    }
-    match t {
-        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
-            xs.iter().map(|y| depth(y, d + 1)).max().unwrap_or(d)
-        }
-        Ty::Fn(xs, r) => xs
-            .iter()
-            .map(|(_, y)| depth(y, d + 1))
-            .chain(std::iter::once(depth(r, d + 1)))
-            .max()
-            .unwrap_or(d),
-        _ => d,
     }
 }
 
@@ -765,6 +747,18 @@ fn outside_grown(
     }
 }
 
+/// The one method of prelude interface `iface`; `None` for one with none
+/// (`Data`, `Json`) or a package interface.
+fn prelude_member(iface: &Def) -> Option<&'static str> {
+    let Def::Prelude(name) = iface else {
+        return None;
+    };
+    match PRELUDE_IFACE_METHODS.iter().find(|(i, _)| i == name) {
+        Some((_, [m])) => Some(m),
+        _ => None,
+    }
+}
+
 /// The interface and member an operator goes through, by its token.
 fn operator(ast: &crate::syntax::Ast<'_>, n: u32) -> Option<(&'static str, &'static str)> {
     use agl_syntax::{Punct, TokenKind};
@@ -783,9 +777,10 @@ fn operator(ast: &crate::syntax::Ast<'_>, n: u32) -> Option<(&'static str, &'sta
     }
 }
 
-/// The innermost function or method body around each node of `ast`.
-fn bodies(ast: &crate::syntax::Ast<'_>) -> HashMap<u32, u32> {
-    let mut out = HashMap::new();
+/// The innermost function or method body around each node of `ast`,
+/// indexed by node.
+fn bodies(ast: &crate::syntax::Ast<'_>) -> Vec<Option<u32>> {
+    let mut out = vec![None; ast.tree().len()];
     let mut open: Vec<u32> = Vec::new();
     for ev in ast.tree().preorder() {
         match ev {
@@ -793,8 +788,8 @@ fn bodies(ast: &crate::syntax::Ast<'_>) -> HashMap<u32, u32> {
                 if ast.kind(n) == Some(SyntaxKind::FnDecl) {
                     open.push(n);
                 }
-                if let Some(&b) = open.last() {
-                    out.insert(n, b);
+                if let Some(slot) = out.get_mut(n as usize) {
+                    *slot = open.last().copied();
                 }
             }
             agl_syntax::WalkEvent::Leave(n) => {
@@ -824,7 +819,7 @@ pub(crate) fn check(
     for (u, (unit, f)) in units.iter().zip(facts).enumerate() {
         let Some(ast) = unit.ast() else { continue };
         let within = bodies(&ast);
-        let body = |n: &u32| within.get(n).map(|b| (u, *b));
+        let body = |n: &u32| within.get(*n as usize).copied().flatten().map(|b| (u, b));
         let site = |n: &u32| Site {
             unit: u,
             at: ast.span(*n),
@@ -836,6 +831,18 @@ pub(crate) fn check(
         let mut uses: Vec<&u32> = f.targs.keys().collect();
         uses.sort();
         for n in uses {
+            // A std member's bounded parameter calls its bound's member at
+            // the type it is given (`List.sort`'s `T: Ord`, decision DI-3c).
+            for (q, a) in f.targs.get(n).into_iter().flatten() {
+                if !is_std_param(q) {
+                    continue;
+                }
+                for b in env.bounds(q) {
+                    if let Some(m) = prelude_member(&b.iface) {
+                        g.through(env, site(n), &b.iface, m, a);
+                    }
+                }
+            }
             // Only a package function or method has a body to copy.
             let Some(it) = f.items.get(n) else {
                 continue;

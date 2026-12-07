@@ -1,0 +1,182 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`A` may stand for a resource (it is a resource type's parameter), and this `impl` gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Conv<A>`, which `m`'s parameter `K` needs: it implements `Conv<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`A` may stand for a resource (it is a resource type's parameter), and this `impl` gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Make` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Make` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 111
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`S` may stand for a resource (its signature uses it only inside resource types), and this `impl` gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 119
+      }
+    }
+  }
+]
