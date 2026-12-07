@@ -35,7 +35,8 @@ an invariant (INV-1 to INV-12). A guess made here is not reviewed by anyone.
 - Test narrowly: `timeout 300 cargo nextest run -p <crate> <filter>`. Do not run the gate after every edit.
 - Put several reads or several inputs in one Bash call. Each call re-sends your whole context.
 - Keep command output short: `2>&1 | tail -40` on a build, `--status-level fail` on nextest. Never pipe the gate itself.
-- Before changing a signature, `rg -n '\.name\('` for every caller.
+- Find definitions, callers and a file's symbols with the LSP tool before `rg` and `sed -n`; use `rg` for text that is not a symbol.
+- Before changing a signature, list every caller (LSP references, or `rg -n '\.name\('`).
 
 ## Finishing
 
