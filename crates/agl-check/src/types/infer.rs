@@ -32,6 +32,7 @@ pub(super) use capture::second_class;
 mod bound_types;
 pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
+mod diag_index;
 mod exhaust;
 mod interval;
 mod join;
@@ -211,6 +212,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// `BinExpr`s that got an operator error, or hold one: the rest of
     /// the chain says nothing more.
     op_errs: HashSet<u32>,
+    /// The E0200 and E0197 spans in `out`, for the checks that ask
+    /// whether one is out already (#472).
+    diag_ix: std::cell::RefCell<diag_index::DiagIndex>,
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
@@ -604,6 +608,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             str_ops: HashSet::new(),
             value_mismatch: None,
             op_errs: HashSet::new(),
+            diag_ix: std::cell::RefCell::default(),
             path_calls: HashMap::new(),
             conversions: HashMap::new(),
             late_conversions: Vec::new(),
@@ -822,8 +827,9 @@ pub(crate) struct Facts {
     /// Each `+ - * < <= > >=` expression: its operands' type, a
     /// refinement as its base.
     pub(crate) ops: HashMap<u32, Ty>,
-    /// Each `+ - * /` and prefix `-` expression: its operands' type, a
-    /// refinement as its base (design 437).
+    /// Each `/` and prefix `-` expression: its operands' type, a
+    /// refinement as its base (design 437). `+ - *` have theirs in `ops`
+    /// alone: [`Facts::arith_ty`] reads both.
     pub(crate) arith: HashMap<u32, Ty>,
     /// Each of those whose result the interval rules prove fits its
     /// integer type's range, so it runs no check (design 437).
@@ -841,6 +847,14 @@ pub(crate) struct Facts {
     /// Each scoped literal that takes resources from its surroundings: the
     /// bindings it takes (design 048).
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
+}
+
+impl Facts {
+    /// The operands' type of arithmetic expression `n` (`+ - * /`, prefix
+    /// `-`), a refinement as its base.
+    pub(crate) fn arith_ty(&self, n: u32) -> Option<&Ty> {
+        self.arith.get(&n).or_else(|| self.ops.get(&n))
+    }
 }
 
 /// A call resolved through an interface (design 034): which impl runs is
@@ -2231,7 +2245,7 @@ impl Walk<'_, '_> {
     /// Whether value node `n` has an E0200 at its tail expression.
     fn mismatched_at(&self, n: u32) -> bool {
         let at = self.ast.span(self.tail_value(n));
-        self.out.iter().any(|d| d.code == "E0200" && d.span == at)
+        self.diag_ix.borrow_mut().e0200_at(self.out, at)
     }
 
     /// Whether node `n`, or a block, statement, parentheses or arm that
@@ -2299,9 +2313,7 @@ impl Walk<'_, '_> {
             let (at, t) = (*at, t);
             // A leaf an inner join reported is not reported again.
             let span = self.ast.span(at);
-            if self.inside_mismatch(at)
-                || self.out.iter().any(|d| d.code == "E0197" && d.span == span)
-            {
+            if self.inside_mismatch(at) || self.e0197_at(span) {
                 continue;
             }
             let lit = matches!(self.ast.kind(at), Some(SyntaxKind::Literal))
@@ -4244,8 +4256,10 @@ impl Walk<'_, '_> {
         if matches!(op, Punct::Slash | Punct::Percent) {
             self.div_sites.push(n);
         }
-        if matches!(op, Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash) {
+        if matches!(op, Punct::Slash) {
             self.facts.arith.insert(n, t.clone());
+        }
+        if matches!(op, Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash) {
             self.arith_sites.push(n);
         }
         // Both operands have one type, so a built-in one on either side
@@ -5035,9 +5049,12 @@ impl Walk<'_, '_> {
     /// the root cause.
     fn inside_mismatch(&self, n: u32) -> bool {
         let span = self.ast.span(n);
-        self.out
-            .iter()
-            .any(|d| d.code == "E0200" && d.span.start <= span.start && d.span.end >= span.end)
+        self.diag_ix.borrow_mut().e0200_over(self.out, span)
+    }
+
+    /// Whether an E0197 is out at `span`.
+    fn e0197_at(&self, span: Span) -> bool {
+        self.diag_ix.borrow_mut().e0197_at(self.out, span)
     }
 
     /// Whether the expression being typed is an operator operand, looking
@@ -6148,9 +6165,7 @@ impl Walk<'_, '_> {
                 })
                 .collect()
         };
-        self.out
-            .iter()
-            .any(|d| d.code == "E0197" && lits.contains(&d.span))
+        lits.iter().any(|&s| self.e0197_at(s))
     }
 
     /// E0197 at each `mut` argument, and each receiver of a `mut self`

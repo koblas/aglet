@@ -1747,8 +1747,7 @@ impl<'c, 'a> Body<'c, 'a> {
             return Overflow::None;
         };
         let int = f
-            .arith
-            .get(&n)
+            .arith_ty(n)
             .is_some_and(|t| matches!(self.cx.env.root(&self.ty(t)), Ty::Prim(p) if p.is_int()));
         match (int, f.fits.contains(&n)) {
             (false, _) => Overflow::None,
