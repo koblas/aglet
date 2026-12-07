@@ -69,6 +69,8 @@ impl Walk<'_, '_> {
                 }],
                 result: result.clone(),
                 targs: Vec::new(),
+                // A conversion by type name takes no type arguments.
+                written: Some(Vec::new()),
                 decl: Vec::new(),
             },
         );

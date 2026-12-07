@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `U` the type `Wrap<Wrap<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `P` the type `Deep<Deep<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `K` the type `Num<Num<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `R0<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `G` the type `Twin<Twin<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 223
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 223
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `G` the type `Leaf<Leaf<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 249
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 249
+      }
+    }
+  }
+]

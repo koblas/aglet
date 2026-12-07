@@ -1,0 +1,91 @@
+module app
+
+import std.json
+
+type Box<T> = { item: T }
+
+impl<T> Box<T> {
+  fn get(self) -> T {
+    self.item
+  }
+
+  fn pick<U>(self, u: U) -> U { u }
+
+  fn make(t: T) -> Box<T> {
+    Box(t)
+  }
+}
+
+fn id<T>(x: T) -> T { x }
+
+fn two<A, B>(a: A, b: B) -> A { a }
+
+fn none(x: Int) -> Int { x }
+
+// Too many and too few, at each kind of callee: E0200 at the list, and
+// nothing more from the call (decision GN-11).
+fn uses(xs: List<Int>) -> Int {
+  let a = id<Int, Int>(1)
+  let b = two<Int>(1, "s")
+  let c = two<String>(1, 2)
+  let d = none<Int>(1)
+  let e = Box<Int, Int>(1)
+  let f = Box(1).get<Int>()
+  let g = Box(1).pick<String, Int>("x")
+  let h = Box.make<Int, Int>(2)
+  let i = xs.first<String>()
+  let j = Seq.empty<Int, Int>()
+  let k = match i {
+    Some(x) => x,
+    None => 0,
+  }
+  return a + b + c + d + e.get() + f + g.len() + h.get() + j.count() + k
+}
+
+// A written argument still meets its bound (E0240) and is no
+// second-class type (E0440); a mismatch is the argument's.
+fn big<T: Ord>(x: T) -> T { x }
+
+fn judged(io: Io) -> Io {
+  let a = big<Box<Int>>(Box(1))
+  let b = id<Io>(io)
+  let c = id<String>(1)
+  let d = id<Int | String>(1)
+  assert f"{a.item}{c}{d}" != "", "used"
+  return b
+}
+
+// A function value and a conversion by type name take none; a list of
+// the wrong length is not judged against the bound, and leaves nothing
+// to infer.
+fn values(x: Int32) -> Int {
+  let g = fn(y: Int) -> Int { y }
+  let a = g<String, Bool>(1)
+  let b = Int<String>(x)
+  let c = big<Int, Int>(3)
+  let d = big<Box<Int>, Int>(4)
+  let e = two<Int>(1, 2)
+  return a + b + c + d + e
+}
+
+type Maybe<T> =
+  | Has(v: T)
+  | Nil
+
+interface Named {
+  fn name(self) -> String
+}
+
+// Prelude and sum constructors, a std module function and a bound's
+// method count theirs too.
+fn others<N: Named>(n: N) -> Int {
+  let a = Some<Int, Int>(1)
+  let b: Result<Int, String> = Ok<Int>(1)
+  let c = Has<Int, Int>(1)
+  let d = json.decode<Int, Int>("1")
+  let e = n.name<Int>()
+  assert f"{e}" != "", "used"
+  return match (a, b, c, d) {
+    _ => 0,
+  }
+}

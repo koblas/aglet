@@ -193,6 +193,11 @@ pub fn kind(r: Result<Int, Box<Pct> | Box<Int>>) -> String {
   }
 }
 
+/// A `Pct` argument takes the `Box<Pct>` member, not its base's.
+pub fn from_pct(p: Pct) -> Result<Int, Box<Pct> | Box<Int>> {
+  Err(Box(v: p, w: 0))
+}
+
 pub fn boxed<T>(x: T; fail: Bool) -> Result<Int, Box<T>> {
   if fail {
     return Err(Box(v: x, w: 0))

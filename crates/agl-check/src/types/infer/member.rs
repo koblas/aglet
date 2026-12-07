@@ -1499,6 +1499,7 @@ impl Walk<'_, '_> {
                 params,
                 result: result.clone(),
                 targs: Vec::new(),
+                written: None,
                 decl: Vec::new(),
             },
         );
@@ -1727,6 +1728,7 @@ impl Walk<'_, '_> {
             params,
             result: Ty::Unknown,
             targs: Vec::new(),
+            written: None,
             decl: Vec::new(),
         };
         let nodes: Vec<u32> = args.iter().map(|(a, _)| *a).collect();

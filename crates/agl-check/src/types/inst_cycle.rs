@@ -13,36 +13,73 @@
 //! The uses are what the type pass recorded: a call or a value of a
 //! generic item (`Facts::targs`), and a call through an interface, an
 //! operator or an `f` placeholder at a type that is not a bare parameter,
-//! through the package `impl` that covers it. A call through a bound on a
-//! bare parameter adds no edge: which impl runs is not known until the
-//! parameter is, and its arguments are parts of that type (decision
-//! DI-3's gap, #145).
+//! through the package `impl` that covers it.
+//!
+//! A call through a bound on a bare parameter adds no edge: which impl
+//! runs is not known until the parameter is, and its arguments are parts
+//! of that type. Such cycles are found by [`Graph::symbolic`], which
+//! follows the type a parameter is given through the graph and the impls
+//! its bound calls reach (design 068, decision DI-3).
 
 use super::consts::components;
 use super::{Def, Env, Facts, Ty, fit};
 use crate::Unit;
 use agl_syntax::{Diagnostic, Span, SyntaxKind};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A type parameter: its unit, owner and index.
 type Key = (usize, u32, usize);
+
+/// A function or method body: its unit and `FnDecl`.
+type Body = (usize, u32);
+
+/// Where a use sits and what it runs: the body it is in, and the method
+/// whose copy it asks for when it gives an `impl`'s parameter a type. An
+/// `impl`'s parameter is shared by its methods, but a copy of one method
+/// runs only that method's uses (design 068).
+#[derive(Clone, Copy, Default)]
+struct Ctx {
+    body: Option<Body>,
+    into: Option<Body>,
+}
+
+/// Where a use is reported, and its context.
+#[derive(Clone, Copy)]
+struct Site {
+    unit: usize,
+    at: Span,
+    ctx: Ctx,
+}
+
+/// A call through a bound on a bare parameter.
+struct BoundCall {
+    iface: Def,
+    member: String,
+    body: Option<Body>,
+}
 
 /// One use that gives a type parameter a type.
 struct Edge {
     to: usize,
     grows: bool,
+    /// The type given, with the parameter it comes from free.
+    ty: Ty,
     unit: usize,
     at: Span,
     /// The type given, as the message shows it.
     given: String,
     /// The parameter it is given for.
     param: String,
+    ctx: Ctx,
 }
 
 #[derive(Default)]
 struct Graph {
     ids: HashMap<Key, usize>,
+    keys: Vec<Key>,
     edges: Vec<Vec<Edge>>,
+    /// Each node's calls through a bound on it, bare.
+    bound: Vec<Vec<BoundCall>>,
 }
 
 impl Graph {
@@ -51,12 +88,15 @@ impl Graph {
         let id = *self.ids.entry(k).or_insert(n);
         if self.edges.len() <= id {
             self.edges.resize_with(id + 1, Vec::new);
+            self.bound.resize_with(id + 1, Vec::new);
+            self.keys.resize(id + 1, k);
         }
         id
     }
 
     /// The edges of one use: parameter `q` given type `a`.
-    fn give(&mut self, env: &Env<'_>, unit: usize, at: Span, q: Key, q_name: &str, a: &Ty) {
+    fn give(&mut self, env: &Env<'_>, site: Site, q: Key, q_name: &str, a: &Ty) {
+        let Site { unit, at, ctx } = site;
         let mut ps = Vec::new();
         params(a, &mut ps, 0);
         if ps.is_empty() {
@@ -70,20 +110,32 @@ impl Graph {
                 es.push(Edge {
                     to,
                     grows,
+                    ty: a.clone(),
                     unit,
                     at,
                     given: env.show_ty(unit, a),
                     param: q_name.to_string(),
+                    ctx,
                 });
             }
         }
     }
 
-    /// The edges of a call through interface `iface` at type `t`: the
-    /// package `impl` that covers `t`, its parameters given the parts of
-    /// `t` they match. A bare parameter adds none.
-    fn through(&mut self, env: &Env<'_>, unit: usize, at: Span, iface: &Def, t: &Ty) {
-        if matches!(t, Ty::Param(_)) {
+    /// The edges of a call to `member` through interface `iface` at type
+    /// `t`: the package `impl` that covers `t`, its parameters given the
+    /// parts of `t` they match. A bare parameter adds no edge; its call is
+    /// kept for the symbolic search.
+    fn through(&mut self, env: &Env<'_>, site: Site, iface: &Def, member: &str, t: &Ty) {
+        let body = site.ctx.body;
+        if let Ty::Param(p) = t {
+            let id = self.node((p.unit, p.owner, p.index));
+            if let Some(b) = self.bound.get_mut(id) {
+                b.push(BoundCall {
+                    iface: iface.clone(),
+                    member: member.to_string(),
+                    body,
+                });
+            }
             return;
         }
         let mut ps = Vec::new();
@@ -107,23 +159,31 @@ impl Graph {
                     .find(|(j, _)| *j == i)
                     .map(|(_, n)| n.as_str())
                     .unwrap_or("T");
-                self.give(env, unit, at, (e.unit, e.node, i), name, &b);
+                let into = e.methods.get(member).map(|it| (e.unit, it.node));
+                let site = Site {
+                    ctx: Ctx { body, into },
+                    ..site
+                };
+                self.give(env, site, (e.unit, e.node, i), name, &b);
             }
         }
     }
 }
 
 impl Graph {
-    /// The first growing edge of each cyclic set, in unit and source order,
-    /// once per span: two sets closed by one use or field are one cause.
-    fn cycles(&self) -> Vec<&Edge> {
-        let shape: Vec<Vec<(usize, ())>> = self
-            .edges
+    /// The graph's edges, as [`components`] takes them.
+    fn shape(&self) -> Vec<Vec<(usize, ())>> {
+        self.edges
             .iter()
             .map(|es| es.iter().map(|e| (e.to, ())).collect())
-            .collect();
-        let comp = components(&shape);
-        let mut first: HashMap<usize, &Edge> = HashMap::new();
+            .collect()
+    }
+
+    /// The first growing edge of each cyclic set of `comp`, the plain
+    /// graph's sets, in unit and source order, once per span: two sets
+    /// closed by one use or field are one cause.
+    fn cycles(&self, comp: &[usize]) -> Vec<(usize, &Edge)> {
+        let mut first: HashMap<usize, (usize, &Edge)> = HashMap::new();
         for (from, es) in self.edges.iter().enumerate() {
             for e in es.iter().filter(|e| e.grows) {
                 let c = comp.get(from).copied();
@@ -131,15 +191,15 @@ impl Graph {
                     continue;
                 }
                 let Some(c) = c else { continue };
-                let slot = first.entry(c).or_insert(e);
-                if order(e) < order(slot) {
-                    *slot = e;
+                let slot = first.entry(c).or_insert((from, e));
+                if order(e) < order(slot.1) {
+                    *slot = (from, e);
                 }
             }
         }
-        let mut found: Vec<&Edge> = first.into_values().collect();
-        found.sort_by(|a, b| order(a).cmp(&order(b)));
-        found.dedup_by_key(|e| (e.unit, e.at.start, e.at.end));
+        let mut found: Vec<(usize, &Edge)> = first.into_values().collect();
+        found.sort_by(|a, b| order(a.1).cmp(&order(b.1)));
+        found.dedup_by_key(|(_, e)| (e.unit, e.at.start, e.at.end));
         found
     }
 }
@@ -147,13 +207,7 @@ impl Graph {
 impl Graph {
     /// The nodes of every strongly connected set that holds a growing
     /// edge.
-    fn growing_nodes(&self) -> Vec<Key> {
-        let shape: Vec<Vec<(usize, ())>> = self
-            .edges
-            .iter()
-            .map(|es| es.iter().map(|e| (e.to, ())).collect())
-            .collect();
-        let comp = components(&shape);
+    fn growing_nodes(&self, comp: &[usize]) -> Vec<Key> {
         let mut grown: Vec<usize> = Vec::new();
         for (from, es) in self.edges.iter().enumerate() {
             for e in es.iter().filter(|e| e.grows) {
@@ -170,6 +224,333 @@ impl Graph {
             .filter(|(_, id)| comp.get(**id).is_some_and(|c| grown.contains(c)))
             .map(|(k, _)| *k)
             .collect()
+    }
+}
+
+/// What a symbolic search found.
+enum Outcome {
+    /// A cycle: the `give` edges of its path, as (node, index).
+    Found(Vec<(usize, usize)>),
+    /// Every state within the limits was visited, and none closes one.
+    Exhausted,
+    /// A limit cut the search short: it proves nothing either way.
+    Truncated,
+}
+
+/// A step of the symbolic search: a `give` edge (node, index), or a
+/// bound call into an impl (no edge).
+type Step = Option<(usize, usize)>;
+
+/// How deep a term of the symbolic search may nest, and how many states
+/// one start node may visit; past either the search gives up, and
+/// lowering's instance limits stay the backstop (decision DI-3).
+const TERM_DEPTH: usize = 16;
+const STATES: usize = 4096;
+
+impl Graph {
+    /// The extended graph's edges: the `give` edges, and from each node
+    /// with a bound call, one to every parameter of each package `impl`
+    /// of that interface (which impl runs is not known here).
+    fn extended(&mut self, env: &Env<'_>) -> Vec<Vec<(usize, ())>> {
+        let mut extra: Vec<(usize, Key)> = Vec::new();
+        for (from, calls) in self.bound.iter().enumerate() {
+            for c in calls {
+                for e in env
+                    .impls
+                    .iter()
+                    .filter(|e| e.iface.as_ref() == Some(&c.iface) && e.over_base.is_none())
+                {
+                    let mut names = Vec::new();
+                    impl_params(&e.target, e.node, &mut names, 0);
+                    extra.extend(names.iter().map(|(i, _)| (from, (e.unit, e.node, *i))));
+                }
+            }
+        }
+        let extra: Vec<(usize, usize)> = extra
+            .into_iter()
+            .map(|(from, k)| (from, self.node(k)))
+            .collect();
+        let mut shape = self.shape();
+        for (from, to) in extra {
+            if let Some(v) = shape.get_mut(from) {
+                v.push((to, ()));
+            }
+        }
+        shape
+    }
+
+    /// Cycles that close through a bound call on a bare parameter (#145):
+    /// for each strongly connected set of the extended graph that holds a
+    /// bound call, a symbolic search from each of its nodes outside
+    /// `done`, the sets already reported. Each cycle found gives one E0251, at its first growing
+    /// edge; cycles that share it are one cause.
+    fn symbolic(&mut self, env: &Env<'_>, done: &HashSet<usize>) -> Vec<&Edge> {
+        let shape = self.extended(env);
+        let comp = components(&shape);
+        let imp = self.impl_nodes(env);
+        let mut sets: Vec<Vec<usize>> = Vec::new();
+        let mut index: HashMap<usize, usize> = HashMap::new();
+        for (n, c) in comp.iter().enumerate() {
+            let i = *index.entry(*c).or_insert_with(|| {
+                sets.push(Vec::new());
+                sets.len() - 1
+            });
+            if let Some(v) = sets.get_mut(i) {
+                v.push(n);
+            }
+        }
+        let mut found: Vec<(usize, usize)> = Vec::new();
+        for set in sets {
+            if !set
+                .iter()
+                .any(|n| self.bound.get(*n).is_some_and(|b| !b.is_empty()))
+            {
+                continue;
+            }
+            // A node of a set already reported starts no search; a path
+            // may still pass through it.
+            let mut starts: Vec<usize> = set.into_iter().filter(|n| !done.contains(n)).collect();
+            starts.sort_by_key(|n| self.keys.get(*n).copied());
+            let mut paths = Vec::new();
+            for &n in &starts {
+                for c in self.starts(&imp, n) {
+                    if let Outcome::Found(p) = self.search(env, &imp, n, c) {
+                        paths.push(p);
+                    }
+                }
+            }
+            found.extend(paths.iter().filter_map(|p| self.first_growing(p)));
+        }
+        let mut out: Vec<&Edge> = found
+            .into_iter()
+            .filter_map(|(f, i)| self.edges.get(f)?.get(i))
+            .collect();
+        out.sort_by(|a, b| order(a).cmp(&order(b)));
+        out.dedup_by_key(|e| (e.unit, e.at.start, e.at.end));
+        out
+    }
+
+    /// Follows the type node `start` is given, as a term over a root `X`,
+    /// through `give` edges and bound calls whose type's head is known.
+    /// An `impl`'s parameter follows only the uses of the method whose
+    /// copy is asked for, `ctx`; `None` where that is not known. Returns
+    /// the `give` edges of a path back to `start`, in the same method, at
+    /// a term that holds `X` and is not `X`: every step depends only on
+    /// the term's structure, so the path repeats at a larger type each
+    /// round.
+    fn search(&self, env: &Env<'_>, imp: &[bool], start: usize, ctx: Option<Body>) -> Outcome {
+        let root = root_ty();
+        let mut seen: HashSet<(usize, Ty, Option<Body>)> = HashSet::new();
+        // Each state: node, term, method, and the state it came from with
+        // its step.
+        type State = (usize, Ty, Option<Body>, Option<(usize, Step)>);
+        let mut states: Vec<State> = vec![(start, root.clone(), ctx, None)];
+        seen.insert((start, root.clone(), ctx));
+        let mut next = 0;
+        let mut cut = false;
+        while let Some((node, term, here_ctx)) =
+            states.get(next).map(|(n, t, c, _)| (*n, t.clone(), *c))
+        {
+            let here = next;
+            next += 1;
+            let in_ctx = |body: Option<Body>| here_ctx.is_none() || body == here_ctx;
+            let mut out: Vec<(usize, Ty, Option<Body>, Step)> = Vec::new();
+            for (i, e) in self.edges.get(node).into_iter().flatten().enumerate() {
+                if !in_ctx(e.ctx.body) {
+                    continue;
+                }
+                let key = self.keys.get(node).copied();
+                let t = key.map_or(Ty::Unknown, |k| put(&e.ty, k, &term, 0));
+                let to_ctx = e
+                    .ctx
+                    .into
+                    .filter(|_| imp.get(e.to).copied().unwrap_or(false));
+                out.push((e.to, t, to_ctx, Some((node, i))));
+            }
+            let concrete = !matches!(term, Ty::Param(_) | Ty::Unknown | Ty::Var(_));
+            let calls = self.bound.get(node).into_iter().flatten();
+            for c in calls.filter(|c| concrete && in_ctx(c.body)) {
+                for e in env
+                    .impls
+                    .iter()
+                    .filter(|e| e.iface.as_ref() == Some(&c.iface) && e.over_base.is_none())
+                {
+                    let mut binds = Vec::new();
+                    if !fit(&e.target, e.node, &term, 0, &mut binds) {
+                        continue;
+                    }
+                    let into = e.methods.get(&c.member).map(|it| (e.unit, it.node));
+                    for (i, b) in binds {
+                        if let Some(&to) = self.ids.get(&(e.unit, e.node, i)) {
+                            out.push((to, b, into, None));
+                        }
+                    }
+                }
+            }
+            for (to, t, to_ctx, step) in out {
+                if to == start && to_ctx == ctx && t != root && holds(&t, &root, 0) {
+                    let mut path: Vec<(usize, usize)> = step.into_iter().collect();
+                    let mut at = Some(here);
+                    while let Some(i) = at {
+                        let Some((_, _, _, from)) = states.get(i) else {
+                            break;
+                        };
+                        if let Some((_, Some(edge))) = from {
+                            path.push(*edge);
+                        }
+                        at = from.map(|(j, _)| j);
+                    }
+                    return Outcome::Found(path);
+                }
+                if depth(&t, 0) > TERM_DEPTH || states.len() >= STATES {
+                    cut = true;
+                    continue;
+                }
+                if seen.insert((to, t.clone(), to_ctx)) {
+                    states.push((to, t, to_ctx, Some((here, step))));
+                }
+            }
+        }
+        if cut {
+            Outcome::Truncated
+        } else {
+            Outcome::Exhausted
+        }
+    }
+
+    /// Which nodes are an `impl`'s parameters.
+    fn impl_nodes(&self, env: &Env<'_>) -> Vec<bool> {
+        self.keys
+            .iter()
+            .map(|&(u, owner, _)| {
+                env.ast(u)
+                    .is_some_and(|a| a.kind(owner) == Some(SyntaxKind::ImplDecl))
+            })
+            .collect()
+    }
+
+    /// The plain graph's set of node `from`, judged one method at a time.
+    /// The plain graph joins an `impl`'s methods at its parameters, so a
+    /// set that holds one is checked by the search (design 068: `b` at
+    /// `Wrap<T>` calling `a` at `Wrap<Wrap<T>>`, which calls nothing, is no
+    /// cycle). `None`: refuted, every state visited and none closes one.
+    /// `Some(Some(edge))`: the search found one, reported at the first
+    /// growing use on its path. `Some(None)`: kept at the plain graph's
+    /// edge, a set with no `impl` parameter or a search a limit cut short.
+    fn judged(&self, env: &Env<'_>, imp: &[bool], set: &[usize]) -> Option<Option<(usize, usize)>> {
+        if !set.iter().any(|&n| imp.get(n).copied().unwrap_or(false)) {
+            return Some(None);
+        }
+        let mut cut = false;
+        for &n in set {
+            for ctx in self.starts(imp, n) {
+                match self.search(env, imp, n, ctx) {
+                    Outcome::Found(path) => return Some(self.first_growing(&path)),
+                    Outcome::Truncated => cut = true,
+                    Outcome::Exhausted => {}
+                }
+            }
+        }
+        cut.then_some(None)
+    }
+
+    /// The first growing `give` edge of `path`, in report order.
+    fn first_growing(&self, path: &[(usize, usize)]) -> Option<(usize, usize)> {
+        path.iter()
+            .filter_map(|&(f, i)| Some((f, i, self.edges.get(f)?.get(i)?)))
+            .filter(|(_, _, e)| e.grows)
+            .min_by(|a, b| order(a.2).cmp(&order(b.2)))
+            .map(|(f, i, _)| (f, i))
+    }
+
+    /// The methods a search from `node` starts in: each body whose uses
+    /// leave an `impl`'s parameter, else none.
+    fn starts(&self, imp: &[bool], node: usize) -> Vec<Option<Body>> {
+        if !imp.get(node).copied().unwrap_or(false) {
+            return vec![None];
+        }
+        let mut out: Vec<Option<Body>> = self
+            .edges
+            .get(node)
+            .into_iter()
+            .flatten()
+            .map(|e| e.ctx.body)
+            .chain(self.bound.get(node).into_iter().flatten().map(|c| c.body))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
+/// The root of the symbolic search: a parameter no package declares.
+fn root_ty() -> Ty {
+    Ty::Param(super::ParamId {
+        unit: usize::MAX,
+        owner: u32::MAX,
+        index: 0,
+        name: "X".into(),
+    })
+}
+
+/// `t` with parameter `k` replaced by `term`, and every other parameter by
+/// `Unknown`: a type no impl head is known to match.
+fn put(t: &Ty, k: Key, term: &Ty, depth: usize) -> Ty {
+    if depth > 64 {
+        return Ty::Unknown;
+    }
+    match t {
+        Ty::Param(p) if (p.unit, p.owner, p.index) == k => term.clone(),
+        Ty::Param(_) => Ty::Unknown,
+        Ty::Named(d, xs) => Ty::Named(
+            d.clone(),
+            xs.iter().map(|x| put(x, k, term, depth + 1)).collect(),
+        ),
+        Ty::Tuple(xs) => Ty::Tuple(xs.iter().map(|x| put(x, k, term, depth + 1)).collect()),
+        Ty::Union(xs) => Ty::Union(xs.iter().map(|x| put(x, k, term, depth + 1)).collect()),
+        Ty::Fn(xs, r) => Ty::Fn(
+            xs.iter()
+                .map(|(m, x)| (*m, put(x, k, term, depth + 1)))
+                .collect(),
+            Box::new(put(r, k, term, depth + 1)),
+        ),
+        Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => t.clone(),
+    }
+}
+
+/// Whether `t` holds `x`.
+fn holds(t: &Ty, x: &Ty, depth: usize) -> bool {
+    if t == x {
+        return true;
+    }
+    if depth > 64 {
+        return false;
+    }
+    match t {
+        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
+            xs.iter().any(|y| holds(y, x, depth + 1))
+        }
+        Ty::Fn(xs, r) => xs.iter().any(|(_, y)| holds(y, x, depth + 1)) || holds(r, x, depth + 1),
+        _ => false,
+    }
+}
+
+/// How deeply `t` nests.
+fn depth(t: &Ty, d: usize) -> usize {
+    if d > 64 {
+        return d;
+    }
+    match t {
+        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
+            xs.iter().map(|y| depth(y, d + 1)).max().unwrap_or(d)
+        }
+        Ty::Fn(xs, r) => xs
+            .iter()
+            .map(|(_, y)| depth(y, d + 1))
+            .chain(std::iter::once(depth(r, d + 1)))
+            .max()
+            .unwrap_or(d),
+        _ => d,
     }
 }
 
@@ -321,12 +702,18 @@ pub(crate) fn check_types(
                 for (i, a) in args.iter().enumerate() {
                     let q = names.get(i).map(String::as_str).unwrap_or("T");
                     let q = format!("{q}` of `{name}");
-                    g.give(env, unit, ast.span(at), (u2, d2, i), &q, a);
+                    let site = Site {
+                        unit,
+                        at: ast.span(at),
+                        ctx: Ctx::default(),
+                    };
+                    g.give(env, site, (u2, d2, i), &q, a);
                 }
             }
         }
     }
-    for e in g.cycles() {
+    let comp = components(&g.shape());
+    for (_, e) in g.cycles(&comp) {
         let message = format!(
             "instantiation cycle: this field gives `{}` the type `{}`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
             e.param, e.given
@@ -336,7 +723,7 @@ pub(crate) fn check_types(
         }
     }
     let mut grown: Vec<(usize, u32)> = g
-        .growing_nodes()
+        .growing_nodes(&comp)
         .into_iter()
         .map(|(u, d, _)| (u, d))
         .collect();
@@ -378,8 +765,48 @@ fn outside_grown(
     }
 }
 
-/// The interfaces an operator may go through.
-const OPERATORS: &[&str] = &["Ord", "Add", "Sub", "Mul"];
+/// The interface and member an operator goes through, by its token.
+fn operator(ast: &crate::syntax::Ast<'_>, n: u32) -> Option<(&'static str, &'static str)> {
+    use agl_syntax::{Punct, TokenKind};
+    let p = ast
+        .tokens(n)
+        .find_map(|t| match ast.token(t).map(|k| k.kind) {
+            Some(TokenKind::Punct(p)) => Some(p),
+            _ => None,
+        })?;
+    match p {
+        Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => Some(("Ord", "cmp")),
+        Punct::Plus => Some(("Add", "add")),
+        Punct::Minus => Some(("Sub", "sub")),
+        Punct::Star => Some(("Mul", "mul")),
+        _ => None,
+    }
+}
+
+/// The innermost function or method body around each node of `ast`.
+fn bodies(ast: &crate::syntax::Ast<'_>) -> HashMap<u32, u32> {
+    let mut out = HashMap::new();
+    let mut open: Vec<u32> = Vec::new();
+    for ev in ast.tree().preorder() {
+        match ev {
+            agl_syntax::WalkEvent::Enter(n) => {
+                if ast.kind(n) == Some(SyntaxKind::FnDecl) {
+                    open.push(n);
+                }
+                if let Some(&b) = open.last() {
+                    out.insert(n, b);
+                }
+            }
+            agl_syntax::WalkEvent::Leave(n) => {
+                if open.last() == Some(&n) {
+                    open.pop();
+                }
+            }
+            agl_syntax::WalkEvent::Token(_) => {}
+        }
+    }
+    out
+}
 
 /// Finds the cycles and pushes one E0251 per cyclic set into `out[unit]`.
 /// A use gives no edge to a parameter that the callee's signature holds
@@ -396,6 +823,16 @@ pub(crate) fn check(
     let mut g = Graph::default();
     for (u, (unit, f)) in units.iter().zip(facts).enumerate() {
         let Some(ast) = unit.ast() else { continue };
+        let within = bodies(&ast);
+        let body = |n: &u32| within.get(n).map(|b| (u, *b));
+        let site = |n: &u32| Site {
+            unit: u,
+            at: ast.span(*n),
+            ctx: Ctx {
+                body: body(n),
+                into: None,
+            },
+        };
         let mut uses: Vec<&u32> = f.targs.keys().collect();
         uses.sort();
         for n in uses {
@@ -419,34 +856,72 @@ pub(crate) fn check(
                         continue;
                     }
                 }
-                g.give(env, u, ast.span(*n), (q.unit, q.owner, q.index), &q.name, a);
+                let site = Site {
+                    unit: u,
+                    at: ast.span(*n),
+                    ctx: Ctx {
+                        body: body(n),
+                        into: Some((it.unit, it.node)),
+                    },
+                };
+                g.give(env, site, (q.unit, q.owner, q.index), &q.name, a);
             }
         }
         let mut calls: Vec<(&u32, &super::Dispatch)> = f.dispatch.iter().collect();
         calls.sort_by_key(|(n, _)| **n);
         for (n, d) in calls {
-            g.through(env, u, ast.span(*n), &d.iface, &d.self_ty);
+            g.through(env, site(n), &d.iface, &d.member, &d.self_ty);
         }
         let mut shows: Vec<(&u32, &Ty)> = f.show_tys.iter().collect();
         shows.sort_by_key(|(n, _)| **n);
         for (n, t) in shows {
-            g.through(env, u, ast.span(*n), &Def::Prelude("Show"), t);
+            g.through(env, site(n), &Def::Prelude("Show"), "show", t);
         }
         let mut ops: Vec<(&u32, &Ty)> = f.ops.iter().collect();
         ops.sort_by_key(|(n, _)| **n);
         for (n, t) in ops {
-            for i in OPERATORS {
-                g.through(env, u, ast.span(*n), &Def::Prelude(i), t);
+            if let Some((i, m)) = operator(&ast, *n) {
+                g.through(env, site(n), &Def::Prelude(i), m, t);
             }
         }
     }
-    for e in g.cycles() {
+    let comp = components(&g.shape());
+    let imp = g.impl_nodes(env);
+    // Each set the plain graph reports, judged; one it reports is not
+    // searched again.
+    let mut grown: HashSet<usize> = HashSet::new();
+    let mut at: Vec<(usize, usize)> = Vec::new();
+    let mut plain: Vec<&Edge> = Vec::new();
+    for (from, e) in g.cycles(&comp) {
+        let Some(&c) = comp.get(from) else { continue };
+        let set: Vec<usize> = (0..comp.len())
+            .filter(|n| comp.get(*n) == Some(&c))
+            .collect();
+        match g.judged(env, &imp, &set) {
+            None => continue,
+            Some(Some(edge)) => at.push(edge),
+            Some(None) => plain.push(e),
+        }
+        grown.extend(set);
+    }
+    let mut report: Vec<(usize, Span, String, String)> = plain
+        .into_iter()
+        .chain(at.iter().filter_map(|&(f, i)| g.edges.get(f)?.get(i)))
+        .map(|e| (e.unit, e.at, e.param.clone(), e.given.clone()))
+        .collect();
+    report.extend(
+        g.symbolic(env, &grown)
+            .into_iter()
+            .map(|e| (e.unit, e.at, e.param.clone(), e.given.clone())),
+    );
+    report.sort_by_key(|(u, at, _, _)| (*u, at.start, at.end));
+    report.dedup_by_key(|(u, at, _, _)| (*u, at.start, at.end));
+    for (unit, at, param, given) in report {
         let message = format!(
-            "instantiation cycle: this call gives `{}` the type `{}`, and the generic calls lead back to it, so each round needs a copy for a larger type",
-            e.param, e.given
+            "instantiation cycle: this call gives `{param}` the type `{given}`, and the generic calls lead back to it, so each round needs a copy for a larger type"
         );
-        if let Some(v) = out.get_mut(e.unit) {
-            v.push(Diagnostic::error("E0251", e.at, message));
+        if let Some(v) = out.get_mut(unit) {
+            v.push(Diagnostic::error("E0251", at, message));
         }
     }
 }

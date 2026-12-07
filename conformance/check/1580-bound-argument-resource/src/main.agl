@@ -1,0 +1,63 @@
+module app
+
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+resource type Plain = { n: Int }
+
+type Coin = { n: Int }
+
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+// An interface's type argument is neither `Option`, `Result`, a resource
+// type nor a function: it takes no resource (E0422, decision GN-27), at
+// a bound of every owner and at an `impl` header.
+fn convert<T: Conv<Src>>(x: T) -> Int { 0 }
+
+fn maybe<T: Conv<Option<Plain>>>(x: T) -> Int { 0 }
+
+type Holder<T: Conv<Plain>> = { t: T }
+
+interface Again<T: Conv<Plain>> {
+  fn again(self) -> Int
+}
+
+impl Coin {
+  fn m<T: Conv<Plain>>(self, x: T) -> Int { 0 }
+}
+
+impl<T: Conv<Plain>> Holder<T> {
+  fn h(self) -> Int { 0 }
+}
+
+impl Conv<Plain> for Coin {
+  fn conv(self) -> Plain {
+    Plain(1)
+  }
+}
+
+// A collection of resources is its own E0422, once.
+fn listed<T: Conv<List<Plain>>>(x: T) -> Int { 0 }
+
+// A tuple that holds one is no different.
+fn paired<T: Conv<(Src, Int)>>(x: T) -> Int { 0 }
+
+// A type parameter named in a bound's type argument is used outside a
+// resource type's arguments, so it takes no resource at a call (E0422).
+resource type Box<S> = { s: S }
+
+fn boxed<S, K: Conv<S>>(b: Box<S>, k: K) -> Int { 0 }
+
+fn uses(b: Box<Plain>, c: Coin) -> Int {
+  boxed(b, c)
+}
+
+// A collection inside `Option` is still reported where it is written.
+fn nested<T: Conv<Option<List<Src>>>>(x: T) -> Int { 0 }

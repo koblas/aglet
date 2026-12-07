@@ -284,8 +284,16 @@ pub(super) fn only_in_resources(env: &Env, sig: &Sig, p: &ParamId) -> bool {
             _ => true,
         }
     }
+    // A bound's type argument is a use outside a resource type's
+    // arguments too: `K: Conv<S>` with a resource for `S` would give an
+    // interface a resource (decision GN-27).
     sig.params.iter().all(|x| walk(env, &x.ty, p, false, 0))
         && walk(env, &sig.result, p, false, 0)
+        && sig
+            .tparams
+            .iter()
+            .flat_map(|q| env.bounds(q))
+            .all(|b| b.args.iter().all(|a| walk(env, a, p, false, 0)))
         && sig
             .receiver
             .as_ref()
@@ -365,7 +373,18 @@ impl Walk<'_, '_> {
                             stored_resource = Some(ty);
                         }
                     }
-                    if self.ast.kind(n) == Some(SyntaxKind::PathType) {
+                    // A bound's interface, or an `impl` header's.
+                    let iface_args = self.ast.kind(n) == Some(SyntaxKind::Bound)
+                        || (self.ast.kind(n) == Some(SyntaxKind::PathType)
+                            && parent.is_some_and(|p| self.impl_header_iface(p, n)));
+                    if stored_resource.is_none() && iface_args {
+                        let owner = tparams.last().map_or(n, |(o, _)| *o);
+                        let sc = self.env.param_scope(self.unit, owner);
+                        if self.iface_arg_resource(n, &sc) {
+                            stored_resource = Some(n);
+                        }
+                    }
+                    if self.ast.kind(n) == Some(SyntaxKind::PathType) && !iface_args {
                         let Some(t) = self.ast.upper(n) else { continue };
                         let name = self.ast.text(t);
                         let wraps = self.ast.qualifier(n).is_none()
@@ -534,6 +553,64 @@ impl Walk<'_, '_> {
             ),
         );
         true
+    }
+
+    /// Whether `n` is the interface `impl` header `imp` implements.
+    fn impl_header_iface(&self, imp: u32, n: u32) -> bool {
+        self.ast.kind(imp) == Some(SyntaxKind::ImplDecl)
+            && self.ast.has_keyword(imp, Keyword::For)
+            && self
+                .ast
+                .nodes(imp)
+                .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                == Some(n)
+    }
+
+    /// E0422 at a resource written as an interface's type argument, in a
+    /// bound or an `impl` header (DOC-SPEC 6 "Type arguments", 10 rule 6;
+    /// decision GN-27): an interface is not `Option`, `Result`, a resource
+    /// type or a function, so it takes none. An argument that is itself a
+    /// collection of resources is reported where it is written.
+    fn iface_arg_resource(&mut self, n: u32, sc: &Scope) -> bool {
+        let Some(args) = self.ast.node_of(n, SyntaxKind::TypeArgs) else {
+            return false;
+        };
+        let kids: Vec<u32> = self
+            .ast
+            .nodes(args)
+            .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .collect();
+        for k in kids {
+            let a = self.env.lower(sc, k);
+            let wraps = match &a {
+                Ty::Named(d, _) if resource_head(self.env, d) => true,
+                Ty::Named(Def::Prelude(c), _) => HOLDS_RESOURCE.contains(c),
+                Ty::Tuple(_) => true,
+                _ => false,
+            };
+            if !wraps
+                || holds_second_class(&a, 0)
+                || self.env.holds_resource(&a) != Tri::Yes
+                || resource_collection(self.env, &a, 0)
+            {
+                continue;
+            }
+            let tn = self.env.show_ty(self.unit, &a);
+            let what = if matches!(&a, Ty::Named(d, _) if resource_head(self.env, d)) {
+                "is a resource"
+            } else {
+                "holds a resource"
+            };
+            self.error(
+                "E0422",
+                self.ast.span(k),
+                format!(
+                    "`{tn}` {what}, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument"
+                ),
+            );
+            return true;
+        }
+        false
     }
 
     /// E0422 when written generic type `n`, read in scope `sc`, gives a
@@ -1711,6 +1788,22 @@ fn given_place(ast: crate::syntax::Ast<'_>, e: u32) -> u32 {
 pub(super) enum Root {
     Local(usize),
     SelfValue,
+}
+
+/// Whether `t` holds a collection of resources, which is reported where
+/// it is written (E0422), not again at the interface around it.
+fn resource_collection(env: &Env, t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Named(Def::Prelude(c), a) if COLLECTIONS.contains(c) => {
+            a.iter().any(|x| env.holds_resource(x) == Tri::Yes)
+                || a.iter().any(|x| resource_collection(env, x, depth + 1))
+        }
+        Ty::Named(_, a) | Ty::Tuple(a) => a.iter().any(|x| resource_collection(env, x, depth + 1)),
+        _ => false,
+    }
 }
 
 #[cfg(test)]

@@ -1,11 +1,11 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "E0210",
+    "docs": "agl explain E0210",
     "fixes": [],
-    "message": "expected `Bag<Int> | Bag<String>`, found `Bag<_>`",
+    "message": "cannot infer which member this `Bag` value is: `Bag<Int>` and `Bag<String>` both fit; write its type, as in `let v: Bag<Int> = …`",
     "related": [],
-    "rule": "type-mismatch",
+    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -16,6 +16,106 @@
       "start": {
         "col": 7,
         "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which member this `Box` value is: `Box<Int>` and `Box<Pct>` both fit; write its type, as in `let v: Box<Int> = …`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which member this `Box` value is: `Box<Int>` and `Box<Pct>` both fit; write its type, as in `let v: Box<Int> = …`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which member this `Bag` value is: `Bag<Int>` and `Bag<String>` both fit; write its type, as in `let v: Bag<Int> = …`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 59,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 52,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bag<Int> | Bag<String>`, found `Bag<Bool>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which member this `Bag` value is: `Bag<Bool>`, `Bag<Int>` and `Bag<String>` all fit; write its type, as in `let v: Bag<Bool> = …`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 51
       }
     }
   }

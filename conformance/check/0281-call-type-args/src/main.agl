@@ -1,0 +1,44 @@
+module app
+
+type Box<T> = { item: T }
+
+impl<T> Box<T> {
+  fn get(self) -> T {
+    self.item
+  }
+
+  fn pick<U>(self, u: U) -> U { u }
+
+  fn make(t: T) -> Box<T> {
+    Box(t)
+  }
+}
+
+fn id<T>(x: T) -> T { x }
+
+fn two<A, B>(a: A, b: B) -> A { a }
+
+fn big<T: Ord>(x: T) -> T { x }
+
+// Each written list gives every parameter the callee declares: a
+// function's, a method's own, an associated function's owner's when it
+// has none, a constructor's type's (decision GN-11).
+fn uses(xs: List<Int>) -> Int {
+  let a = id<Int>(1)
+  let b = two<Int, String>(1, "s")
+  let c = Box<Int>(1)
+  let d = c.pick<String>("x")
+  let e = Box.make<Int>(2)
+  let f = big<Int>(3)
+  let g = xs.map<String>(fn(x) { "s" })
+  let h = Seq.empty<Int>()
+  return a + b + c.get() + d.len() + e.get() + f + g.len() + h.count()
+}
+
+type Bag<T> = { items: List<T> }
+
+// A constructor's written type argument decides an error union's member
+// that nothing else does (decision DI-5).
+fn empty() -> Result<Int, Bag<Int> | Bag<String>> {
+  Err(Bag<Int>([]))
+}
