@@ -1,0 +1,4 @@
+module app
+
+// No space between `..=` and a parenthesised high end.
+type T = (Int, Int) in (0, 0)..= (1, 1)
