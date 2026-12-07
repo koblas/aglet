@@ -20,6 +20,7 @@ invoke `agl-slice`.
 | `spec-reviewer` agent (Opus) | Design review of `docs/design/*.md`, then the diff checked against the spec, the invariants and conformance coverage |
 | `rust-reviewer` agent (Sonnet) | Implementation quality: panics, recovery, boundaries, simplicity, tests |
 | `slice-builder` agent (Opus) | Implements a slice from its reviewed note and red cases in its own context, blesses, runs the gate, commits; also applies the fix pass |
+| `agl-efficiency` skill | Reviews token use, gate failures, conflicts, CI and issue traffic with `.claude/scripts/session-stats.py`, comparing two periods |
 | `.claude/scripts/verify.sh` | The gate: fmt (applied, so commit what it rewrites), clippy with `-D warnings`, tests. Prints `rc=` per step |
 | `docs/decisions.md` | Choices the spec left open, each pinned by a case. These are candidates for DOC-SPEC 16 |
 | GitHub issues | Every open item, labelled `deferred` (put-off work), `ruling` (a spec question for the user) or `slice` (a planned slice), plus an area. A phase that defers work opens an issue; a PR that finishes one says `Fixes #n` in its body. `docs/open-items.md` only points there |
