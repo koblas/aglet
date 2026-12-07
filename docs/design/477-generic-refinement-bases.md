@@ -81,5 +81,5 @@ Out of scope, deferred:
   argument deferred (#498), `for` over a refinement deferred (#499).
 - spec-reviewer (review, 1efdeeca): fix-then-ship — 1 BLOCKER, 4 MAJOR fixed in 87c52c28; 2 MINOR fixed (cases, SR-G2e text)
 - rust-reviewer (review, 1efdeeca): fix-then-ship — 1 BLOCKER (exponential substituted base, now capped at 1024 nodes; over-cap root noted on #498), 2 MAJOR fixed in 87c52c28; 2 MINOR fixed (`root` is now the applied one)
-- spec-reviewer (review round 2, 87c52c28): fix-then-ship — 1 BLOCKER (a base past the node cap was silent) fixed in e055b21e as E0254 (decision IV-22e, ruling #514)
+- spec-reviewer (review round 2, 87c52c28): fix-then-ship — 1 BLOCKER (a base past the node cap was silent) fixed in e055b21e as E0254 (decision IV-22j, ruling #514 approved, DOC-SPEC 12 rev 528)
 - rust-reviewer (review round 2, 87c52c28): ship

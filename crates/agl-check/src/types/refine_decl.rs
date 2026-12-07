@@ -248,7 +248,7 @@ fn too_large_base(env: &Env<'_>, (u, decl): (usize, u32)) -> Option<Diagnostic> 
         "E0254",
         span,
         format!(
-            "`{name}` refines `{written}`, so `{name}`'s base type, with each level's type arguments put in, is larger than {MAX_BASE_NODES} nodes: a refinement's base type may be at most {MAX_BASE_NODES} nodes"
+            "`{name}` refines `{written}`, so `{name}`'s base type, with each level's type arguments put in, holds more than {MAX_BASE_NODES} types: a refinement's base type may hold at most {MAX_BASE_NODES}, counting each occurrence"
         ),
     ))
 }

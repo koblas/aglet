@@ -3,7 +3,7 @@
     "code": "E0254",
     "docs": "agl explain E0254",
     "fixes": [],
-    "message": "`D10` refines `D9<(T, T)>`, so `D10`'s base type, with each level's type arguments put in, is larger than 1024 nodes: a refinement's base type may be at most 1024 nodes",
+    "message": "`D10` refines `D9<(T, T)>`, so `D10`'s base type, with each level's type arguments put in, holds more than 1024 types: a refinement's base type may hold at most 1024, counting each occurrence",
     "related": [],
     "rule": "refinement-base-cycle",
     "severity": "error",
