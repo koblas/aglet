@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`-200` lies outside `Int8`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is -1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  }
+]

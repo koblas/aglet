@@ -1,0 +1,623 @@
+[
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is -3 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is -5..=-1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is ..=0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n % 2 == 0` of `halve` false: `n` is 3 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n >= 0 && n <= 9` of `digit` false: `n` is 12 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n < 0 || n > 100` of `outside` false: `n` is 0..=100 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires !(n == 0)` of `not_zero` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires lo <= hi` of `between` false: `lo` is 50..=60 and `hi` is 0..=10 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 10` of `both` false: `n` is 5 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires by >= 0` of `advance` false: `by` is -1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 109
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 109
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n >= 1` of `at_least_one` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 150
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 150
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 160
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 160
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n.abs() < 10` of `small_abs` false: `n` is -50 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 164
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 164
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n.min(3) > 5` of `low_min` false: `n` is 9 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 164
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 164
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n.max(20) < 10` of `high_max` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 164
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 164
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n.clamp(low: 0, high: 5) > 7` of `clamped` false: `n` is 1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 164
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 47,
+        "line": 164
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n < Int.max_value` of `below_top` false: `n` is 9223372036854775807 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 84,
+        "line": 164
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 60,
+        "line": 164
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n == 5` of `same` false: `n` is 51..=100 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 170
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 170
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n != 5` of `differs` false: `n` is 5 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 170
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 170
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `picked` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 177
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 177
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pos.of(x)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 183
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 183
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pos.of`, which returns an `Option<Pos>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "x.max(1)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 183
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 183
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pos`"
+      }
+    ],
+    "message": "`Pos` takes 1.., but this value is 0",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 183
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 183
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 193
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 193
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "`requires false` of `never` reads no parameter and is false at every call, this one included; fix the clause, or remove the call",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 202
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 202
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires self > 50` of `big` false: `self` is 10 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 214
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 214
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`size` adds a `requires` clause that `Sized.size` does not have, and a caller through `Sized` cannot see it: check the condition in the body",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 225
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 225
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0 && xs.len() > 0` of `both_parts` false: `n` is -1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 239
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 239
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 4
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 11,
+        "line": 4
+      }
+    }
+  }
+]

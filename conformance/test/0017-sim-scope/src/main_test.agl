@@ -123,7 +123,7 @@ fn test_cancelled_shows(t: Test) {
 
 fn test_isolate_catches_contract_and_todo(t: Test) {
   t.equal(
-    t.io.isolate(fn(inner) { halve(3) })
+    t.io.isolate(fn(inner) { halve(odd()) })
       .map_err(fn(e) { e.kind }),
     want: Err(Contract),
   )
@@ -173,3 +173,7 @@ fn test_a_trap_trace_is_the_call_stack(t: Test) {
     ),
   }
 }
+
+// A call result has its type's range, so `halve(odd())` traps `Contract`
+// at run time where `halve(3)` would be E0701.
+fn odd() -> Int { 3 }

@@ -937,6 +937,7 @@ impl Walk<'_, '_> {
             }
             self.take_receiver(n, &sig);
             self.deprecated_method(bt, it, member, span);
+            self.note_requires(n, it, true);
             return self.sig_value(n, member.to_string(), &sig, Some(bt));
         }
         let tn = self.head_name(bt);
@@ -1170,6 +1171,7 @@ impl Walk<'_, '_> {
         self.record_reach(n, &it);
         let sig = self.env.item_sig(&it);
         if sig.receiver.is_none() {
+            self.note_requires(n, &it, false);
             return self.sig_value(n, format!("{ty}.{member}"), &sig, None);
         }
         // One spelling for a method call (decision MB-8). Called, the

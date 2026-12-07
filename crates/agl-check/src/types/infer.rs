@@ -337,6 +337,12 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
+    /// The package functions with a `requires` clause found as callees,
+    /// by callee node, and whether the call passes a receiver (design 286).
+    req_callees: HashMap<u32, (crate::items::Item, bool)>,
+    /// Each call to one: its `requires` clauses are judged after the file
+    /// (E0701).
+    req_sites: Vec<interval::ReqSite>,
     /// The std method calls on an `Option` or `Result` (STB-3).
     wrapped_calls: Vec<wrapped::WrappedCall>,
     /// The callee nodes of calls whose type argument was reported, each
@@ -540,6 +546,8 @@ pub(crate) fn check_file(
         lit_args: HashMap::new(),
         node_tys: Vec::new(),
         div_sites: Vec::new(),
+        req_callees: HashMap::new(),
+        req_sites: Vec::new(),
         wrapped_calls: Vec::new(),
         targ_reported: HashMap::new(),
         may_resource: std::cell::RefCell::default(),
@@ -2596,6 +2604,7 @@ impl Walk<'_, '_> {
         match it.kind {
             ItemKind::Fn | ItemKind::Foreign => {
                 self.record_reach(n, it);
+                self.note_requires(n, it, false);
                 let sig = self.env.item_sig(it);
                 self.sig_value(n, name.to_string(), &sig, None)
             }
@@ -3379,7 +3388,19 @@ impl Walk<'_, '_> {
         // A conversion's argument expects nothing: its own type is judged
         // against the target once typed (design 050).
         let conversion = self.conversions.contains_key(&call_node);
+        let req_callee = self.req_callees.remove(&callee_node);
         if self.shape_fits(&callee, &args) {
+            let mut req = req_callee.map(|(item, recv)| {
+                let receiver = recv
+                    .then(|| self.ast.nodes(callee_node).next())
+                    .flatten()
+                    .map(|r| ("self".to_string(), r));
+                interval::ReqSite {
+                    call: call_node,
+                    item,
+                    args: receiver.into_iter().collect(),
+                }
+            });
             let mut positional = callee.params.iter().filter(|p| !p.labeled);
             let mut labeled = callee.params.iter().filter(|p| p.labeled);
             for &a in &args {
@@ -3389,6 +3410,9 @@ impl Walk<'_, '_> {
                     positional.next()
                 };
                 let Some(p) = p else { continue };
+                if let (Some(r), Some(x)) = (req.as_mut(), self.ast.nodes(a).last()) {
+                    r.args.push((p.name.clone(), x));
+                }
                 let mode = super::env::param_mode(&self.ast, a);
                 if mode == Mode::Mut
                     && p.mode == Mode::Mut
@@ -3446,6 +3470,7 @@ impl Walk<'_, '_> {
                     expects.insert(a, p.ty.clone());
                 }
             }
+            self.req_sites.extend(req);
         } else {
             if let Some(pc) = self.path_calls.get_mut(&call_node) {
                 pc.shape_ok = false;
@@ -5561,7 +5586,8 @@ impl Walk<'_, '_> {
     /// module's opaque refinement takes no base value (E0197); any other
     /// value must be proved to lie in the refinement by the interval rules
     /// (E0700). Then the `mut` write-backs, generic arithmetic at a
-    /// refinement and the integer divisors (E0710).
+    /// refinement, the integer divisors (E0710) and the calls whose
+    /// `requires` the arguments make false (E0701).
     fn settle_refine_sites(&mut self) {
         let mut reported: Vec<Span> = Vec::new();
         let mut proofs: Vec<(u32, Vec<Ty>)> = Vec::new();
@@ -5607,10 +5633,11 @@ impl Walk<'_, '_> {
         }
         let mut found = Vec::new();
         // A file with nothing to prove builds no prover.
-        if !proofs.is_empty() || !self.div_sites.is_empty() {
+        if !proofs.is_empty() || !self.div_sites.is_empty() || !self.req_sites.is_empty() {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
+            prover.requires(&self.req_sites, &mut found);
         }
         self.out.append(&mut found);
         self.opaque_mut_args();
