@@ -35,6 +35,32 @@ fn lookup_work(n: usize) {
     let _ = n;
 }
 
+/// The most nodes a refinement's substituted base may have
+/// in its declaration's own parameters ([`Env::base_too_large`]).
+pub(crate) const MAX_BASE_NODES: usize = 1024;
+
+/// How many nodes `t` has.
+fn nodes(t: &Ty) -> usize {
+    1 + match t {
+        Ty::Named(_, ts) | Ty::Tuple(ts) | Ty::Union(ts) => ts.iter().map(nodes).sum(),
+        Ty::Fn(ps, r) => ps.iter().map(|(_, p)| nodes(p)).sum::<usize>() + nodes(r),
+        _ => 0,
+    }
+}
+
+/// Whether `t` has more nodes than `left`, which it counts down.
+fn over_nodes(t: &Ty, left: &mut usize) -> bool {
+    let Some(rest) = left.checked_sub(1) else {
+        return true;
+    };
+    *left = rest;
+    match t {
+        Ty::Named(_, ts) | Ty::Tuple(ts) | Ty::Union(ts) => ts.iter().any(|x| over_nodes(x, left)),
+        Ty::Fn(ps, r) => ps.iter().any(|(_, p)| over_nodes(p, left)) || over_nodes(r, left),
+        _ => false,
+    }
+}
+
 /// The package-wide facts the type pass reads.
 pub(crate) struct Env<'a> {
     pub(crate) pkg: &'a Package,
@@ -92,6 +118,10 @@ pub(crate) struct Env<'a> {
     /// Each refinement `TypeDecl` on a cycle of bases (E0254): its chain
     /// has no root.
     pub(crate) cyclic: std::collections::HashSet<(usize, u32)>,
+    /// Each refinement `TypeDecl` whose chain of bases, its own
+    /// parameters put in, passes [`MAX_BASE_NODES`] nodes (E0254), or is
+    /// built on one: its base is `Unknown`.
+    pub(crate) too_large: std::collections::HashSet<(usize, u32)>,
     /// The member mistakes already reported in each unit's refinement
     /// bounds, so its body does not report one again (N-17).
     pub(crate) bound_members: std::cell::RefCell<std::collections::HashMap<usize, MemberSeen>>,
@@ -1469,8 +1499,9 @@ impl<'a> Env<'a> {
         )
     }
 
-    /// The base of a refinement type, if `t` is one.
-    pub(crate) fn refinement_base(&self, t: &Ty) -> Option<Ty> {
+    /// The base of a refinement type as its declaration writes it, in the
+    /// declaration's own parameters, if `t` is one.
+    fn declared_base(&self, t: &Ty) -> Option<Ty> {
         match t {
             Ty::Named(Def::Prelude(n), _) if std_lib::PRELUDE_REFINEMENTS.contains(n) => {
                 Some(Ty::Prim(Prim::Int))
@@ -1489,46 +1520,91 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// `t` with refinements stripped down to their base; `Unknown` for a
-    /// chain that meets a cycle of bases.
+    /// `t` with refinements stripped down to their base, each with its
+    /// type arguments put in ([`Env::refinement_base`]): `Few<Int>`'s
+    /// root is `List<Int>` where `Few<T>` is `List<T>` refined. `Unknown`
+    /// for a chain that meets a cycle of bases, or grows too large.
     pub(crate) fn root(&self, t: &Ty) -> Ty {
-        self.root_by(t, |t| self.refinement_base(t))
-    }
-
-    /// [`Env::root`] with each refinement's type arguments put in for its
-    /// own parameters: `Few<Int>`'s root is `List<Int>` where `Few<T>` is
-    /// `List<T>` refined.
-    pub(crate) fn root_applied(&self, t: &Ty) -> Ty {
-        self.root_by(t, |t| {
-            let base = self.refinement_base(t)?;
-            let Ty::Named(Def::Pkg { module, name }, args) = t else {
-                return Some(base);
-            };
-            let Some((unit, decl)) = self.type_decl(*module, name) else {
-                return Some(base);
-            };
-            let arg = |p: &ParamId| {
-                (args
-                    .get(p.index)
-                    .filter(|_| p.unit == unit && p.owner == decl))
-                .cloned()
-            };
-            Some(super::ty::subst(&base, &arg, 0))
-        })
-    }
-
-    fn root_by(&self, t: &Ty, base: impl Fn(&Ty) -> Option<Ty>) -> Ty {
         let mut t = t.clone();
         for _ in 0..MAX_DEPTH {
             if self.in_cycle(&t) {
                 return Ty::Unknown;
             }
-            match base(&t) {
+            match self.refinement_base(&t) {
                 Some(b) => t = b,
                 None => return t,
             }
         }
         Ty::Unknown
+    }
+
+    /// The base of a refinement type, if `t` is one, with `t`'s type
+    /// arguments put in for the refinement's own parameters: `Few<Int>`'s
+    /// base is `List<Int>` where `Few<T>` is `List<T>` refined. `Unknown`
+    /// for a declaration whose base is too large (E0254): a chain whose
+    /// base uses its parameter twice doubles at each level. Every other
+    /// rooted declaration's base is at most [`MAX_BASE_NODES`] nodes in
+    /// its own parameters, so with `t`'s arguments put in it is at most
+    /// that many times its largest argument; past that it is `Unknown`
+    /// too. A rootless one's is past [`MAX_BASE_NODES`] nodes.
+    pub(crate) fn refinement_base(&self, t: &Ty) -> Option<Ty> {
+        let decl = match t {
+            Ty::Named(Def::Pkg { module, name }, _) => self.type_decl(*module, name),
+            _ => None,
+        };
+        if decl.is_some_and(|k| self.too_large.contains(&k)) {
+            return self.declared_base(t).map(|_| Ty::Unknown);
+        }
+        let widest = match t {
+            Ty::Named(_, args) if !decl.is_some_and(|k| self.cyclic.contains(&k)) => {
+                args.iter().map(nodes).max().unwrap_or_default()
+            }
+            _ => 0,
+        };
+        let cap = MAX_BASE_NODES.saturating_mul(widest.max(1));
+        Some(self.applied_base(t, cap)?.unwrap_or(Ty::Unknown))
+    }
+
+    /// The base of refinement `t` with `t`'s arguments put in, as
+    /// [`Env::refinement_base`] gives it, or `None` inside when it has
+    /// more than `cap` nodes.
+    fn applied_base(&self, t: &Ty, cap: usize) -> Option<Option<Ty>> {
+        let base = self.declared_base(t)?;
+        let Ty::Named(Def::Pkg { module, name }, args) = t else {
+            return Some(Some(base));
+        };
+        let Some((unit, decl)) = self.type_decl(*module, name) else {
+            return Some(Some(base));
+        };
+        let arg = |p: &ParamId| {
+            (args
+                .get(p.index)
+                .filter(|_| p.unit == unit && p.owner == decl))
+            .cloned()
+        };
+        let applied = super::ty::subst(&base, &arg, 0);
+        let mut left = cap;
+        Some((!over_nodes(&applied, &mut left)).then_some(applied))
+    }
+
+    /// Whether `base`, a refinement's base in its declaration's own
+    /// parameters, or a level of its chain with the arguments of the
+    /// level above put in, has more than [`MAX_BASE_NODES`] nodes. The
+    /// chain must not meet a cycle; at most [`MAX_DEPTH`] levels are seen.
+    pub(crate) fn base_too_large(&self, base: &Ty) -> bool {
+        let mut left = MAX_BASE_NODES;
+        if over_nodes(base, &mut left) {
+            return true;
+        }
+        let mut t = base.clone();
+        for _ in 0..MAX_DEPTH {
+            match self.applied_base(&t, MAX_BASE_NODES) {
+                None => return false,
+                Some(None) => return true,
+                Some(Some(b)) => t = b,
+            }
+        }
+        false
     }
 
     /// Whether `t` is a package type on a cycle of refinement bases.
@@ -2867,5 +2943,23 @@ fn fn_holds(t: &Ty, me: &super::ty::ParamId, depth: usize) -> bool {
             a.iter().any(|x| fn_holds(x, me, depth + 1))
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tuple that doubles `n` times: `2^(n+1) - 1` nodes.
+    fn doubled(n: u32) -> Ty {
+        (0..n).fold(Ty::Prim(Prim::Int), |t, _| Ty::Tuple(vec![t.clone(), t]))
+    }
+
+    #[test]
+    fn over_nodes_counts_every_node_up_to_the_cap() {
+        // 1023 nodes fit; 2047 do not.
+        assert!(!over_nodes(&doubled(9), &mut { MAX_BASE_NODES }));
+        assert!(over_nodes(&doubled(10), &mut { MAX_BASE_NODES }));
+        assert!(over_nodes(&doubled(12), &mut 3));
     }
 }

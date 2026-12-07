@@ -1,7 +1,9 @@
 //! A refinement's base chain and literal bounds (spec section 12). A
 //! cycle of bases is E0254, once per cycle (decision SR-G3b), and so is a
 //! chain deeper than [`MAX_LEVELS`], once at each declaration past the
-//! limit whose base is within it. Each bound
+//! limit whose base is within it, and a base larger than
+//! [`MAX_BASE_NODES`] in the declaration's own parameters, once at each
+//! declaration whose base's declaration is within that. Each bound
 //! is a value of the refinement's base type, so a literal of another type
 //! is E0200 and one outside the base's values is E0201 (decision SR-G2).
 //! A `matching` pattern outside the subset is E0702 (design 278). Runs
@@ -9,6 +11,7 @@
 //! whose range or pattern holds an error or whose chain has no root, so a
 //! use of one reports nothing more (decisions IV-19, SR-G4).
 
+use super::env::MAX_BASE_NODES;
 use super::ty::any_sub;
 use super::{Def, Env, Prim, Ty};
 use crate::lower::{
@@ -23,8 +26,12 @@ use std::collections::{HashMap, HashSet};
 pub(crate) struct Checked {
     /// Those whose range holds an error, or whose base chain has no root.
     pub(crate) bad: HashSet<(usize, u32)>,
-    /// Those on a cycle of bases, or deeper than [`MAX_LEVELS`].
+    /// Those on a cycle of bases, deeper than [`MAX_LEVELS`], or too
+    /// large.
     pub(crate) cyclic: HashSet<(usize, u32)>,
+    /// Those whose base is too large ([`Env::base_too_large`]), or built
+    /// on one.
+    pub(crate) too_large: HashSet<(usize, u32)>,
     /// The bounds neither a literal nor folded, left for the type pass
     /// (decision SR-G2b).
     pub(crate) untyped: Vec<Untyped>,
@@ -76,10 +83,14 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
     let (cycles, on_cycle) = cycles(&next);
     let depth = depths(&next, &below, &on_cycle);
     let deep = |i: usize| depth.get(i).is_some_and(|&d| d > MAX_LEVELS);
+    let large = sizes(env, &nodes, |i| {
+        on_cycle.get(i).copied().unwrap_or_default() || deep(i)
+    });
+    let big = |i: usize| large.get(i).copied().unwrap_or_default();
     let rootless: HashSet<(usize, u32)> = nodes
         .iter()
         .enumerate()
-        .filter(|&(i, _)| on_cycle.get(i).copied().unwrap_or_default() || deep(i))
+        .filter(|&(i, _)| on_cycle.get(i).copied().unwrap_or_default() || deep(i) || big(i))
         .map(|(_, &k)| k)
         .collect();
     let mut bad = rootless.clone();
@@ -182,11 +193,64 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             out.push(d);
         }
     }
+    let mut too_large = HashSet::new();
+    for (i, &(u, decl)) in nodes.iter().enumerate() {
+        if !big(i) {
+            continue;
+        }
+        cyclic.insert((u, decl));
+        too_large.insert((u, decl));
+        if next.get(i).copied().flatten().is_some_and(big) {
+            continue;
+        }
+        if let Some(d) = too_large_base(env, (u, decl))
+            && let Some(out) = extra.get_mut(u)
+        {
+            out.push(d);
+        }
+    }
     Checked {
         bad,
         cyclic,
+        too_large,
         untyped,
     }
+}
+
+/// Whether each of `nodes` has a base too large ([`Env::base_too_large`]),
+/// in its own parameters. Those `skip` names have no root, and are not.
+fn sizes(env: &Env<'_>, nodes: &[(usize, u32)], skip: impl Fn(usize) -> bool) -> Vec<bool> {
+    nodes
+        .iter()
+        .enumerate()
+        .map(|(i, &(u, decl))| {
+            !skip(i)
+                && env.ast(u).is_some_and(|ast| {
+                    ast.node_of(decl, SyntaxKind::RefineDef)
+                        .and_then(|def| refine_base(&ast, def))
+                        .is_some_and(|base| {
+                            env.base_too_large(&env.lower(&env.decl_scope(u, decl), base))
+                        })
+                })
+        })
+        .collect()
+}
+
+/// E0254 for refinement `decl`, whose base is too large while its base's
+/// declaration's is not: at its base type.
+fn too_large_base(env: &Env<'_>, (u, decl): (usize, u32)) -> Option<Diagnostic> {
+    let ast = env.ast(u)?;
+    let name = ast.text(ast.upper(decl)?);
+    let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
+    let span = ast.span(base);
+    let written = ast.one_line(span);
+    Some(Diagnostic::error(
+        "E0254",
+        span,
+        format!(
+            "`{name}` refines `{written}`, so `{name}`'s base type, with each level's type arguments put in, is larger than {MAX_BASE_NODES} nodes: a refinement's base type may be at most {MAX_BASE_NODES} nodes"
+        ),
+    ))
 }
 
 /// Checks the pattern of `matching` refinement `def`: `Err` when the
@@ -531,6 +595,8 @@ fn bounds(
         return false;
     };
     let base = env.lower(&env.decl_scope(unit, decl), base_node);
+    // A level over a generic refinement has its root in this
+    // declaration's own parameters, or the instance's arguments.
     let root = env.root(&base);
     let len = ast.tokens(def).any(|t| ast.text(t) == "len");
     let Some(want) = bound_root(&root, len) else {
@@ -602,9 +668,9 @@ fn bounds(
 /// root for `in` and at `Int` for `len` (decision SR-G2c). A literal
 /// `len` bound that is no length is E0201 into `out` instead, as is a
 /// pair of literal lengths that holds none. The root is taken whatever
-/// its kind (decision SR-G2d); one that holds an `Unknown` (no root, or
-/// a part that did not resolve) or a type parameter leaves the bounds
-/// unread (#477).
+/// its kind (decision SR-G2d), the declaration's type parameters rigid
+/// in it (SR-G2e); one that holds an `Unknown` (no root, or a part that
+/// did not resolve) leaves the bounds unread.
 fn unlisted_bounds(
     ast: &crate::syntax::Ast<'_>,
     Decl { unit, decl }: Decl,
@@ -614,7 +680,7 @@ fn unlisted_bounds(
     out: &mut Vec<Diagnostic>,
     untyped: &mut Vec<Untyped>,
 ) {
-    if any_sub(root, 0, &|t, _| matches!(t, Ty::Unknown | Ty::Param(_))) {
+    if any_sub(root, 0, &|t, _| matches!(t, Ty::Unknown)) {
         return;
     }
     let want = if len {

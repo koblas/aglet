@@ -1258,11 +1258,12 @@ pub(crate) fn is_matching(ast: &Ast<'_>, def: u32) -> bool {
 /// The root type the bounds of a range refinement over root `root` fold
 /// at: `Int` for a `len` bound (over `String`, `Bytes` or a collection),
 /// the root itself for an `in` bound over a number. `None` for a form
-/// DOC-SPEC 12 does not list (`len` on a number, `in` on a `String`),
-/// whose bounds are not read (IV-9).
+/// DOC-SPEC 12 does not list (`len` on a number or a type parameter, `in`
+/// on a `String`), whose bounds are not read (IV-9, SR-G2e).
 pub(crate) fn bound_root(root: &Ty, len: bool) -> Option<Prim> {
     match root {
         Ty::Prim(p) if len => matches!(p, Prim::String | Prim::Bytes).then_some(Prim::Int),
+        Ty::Param(_) => None,
         _ if len => Some(Prim::Int),
         Ty::Prim(p) if p.is_int() || p.is_float() => Some(*p),
         _ => None,

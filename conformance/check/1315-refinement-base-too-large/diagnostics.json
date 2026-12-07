@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`D10` refines `D9<(T, T)>`, so `D10`'s base type, with each level's type arguments put in, is larger than 1024 nodes: a refinement's base type may be at most 1024 nodes",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `D3<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `D9<(Int, Int)>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `D3<D3<D3<Int>>>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 43
+      }
+    }
+  }
+]

@@ -1494,9 +1494,7 @@ impl Walk<'_, '_> {
             SyntaxKind::PrefixExpr => match p_op {
                 Some(Punct::Bang) => Expect::Ty(Ty::Prim(Prim::Bool)),
                 _ => match pexpect {
-                    Expect::Ty(t) if self.is_numeric(&self.env.root(&t)) => {
-                        Expect::Ty(self.env.root(&t))
-                    }
+                    Expect::Ty(t) => self.numeric_root(&t),
                     _ => Expect::None,
                 },
             },
@@ -1773,9 +1771,7 @@ impl Walk<'_, '_> {
             Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash | Punct::Percent => {
                 if index == 0 {
                     match pexpect {
-                        Expect::Ty(t) if self.is_numeric(&self.env.root(t)) => {
-                            Expect::Ty(self.env.root(t))
-                        }
+                        Expect::Ty(t) => self.numeric_root(t),
                         _ => Expect::None,
                     }
                 } else if matches!(op, Punct::Plus | Punct::Percent) {
@@ -1823,6 +1819,17 @@ impl Walk<'_, '_> {
             Ty::Prim(p) => p.is_int() || p.is_float(),
             Ty::Var(v) => self.tab.is_literal(v),
             _ => false,
+        }
+    }
+
+    /// `t`'s root as the expected type of an arithmetic operand, when that
+    /// root is numeric.
+    fn numeric_root(&self, t: &Ty) -> Expect {
+        let root = self.env.root(t);
+        if self.is_numeric(&root) {
+            Expect::Ty(root)
+        } else {
+            Expect::None
         }
     }
 
@@ -3059,7 +3066,7 @@ impl Walk<'_, '_> {
             // A refinement's base decides a method of the base it reaches
             // (decision T-9d).
             if !self.try_unify(recv, &rt) {
-                let base = self.env.root_applied(&self.tab.resolve(recv));
+                let base = self.env.root(&self.tab.resolve(recv));
                 self.try_unify(&base, &rt);
             }
         }

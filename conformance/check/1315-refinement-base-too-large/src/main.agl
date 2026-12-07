@@ -1,0 +1,43 @@
+module app
+
+// Each level's base uses its parameter twice, so the base type, each
+// level's type arguments put in, doubles at each level. `D10`'s is the
+// first past 1024 nodes: one E0254 at its base, and nothing on those
+// built on it or their uses.
+type D0<T> = List<T> in ..
+
+type D1<T> = D0<(T, T)> in ..
+
+type D2<T> = D1<(T, T)> in ..
+
+type D3<T> = D2<(T, T)> in ..
+
+type D4<T> = D3<(T, T)> in ..
+
+type D5<T> = D4<(T, T)> in ..
+
+type D6<T> = D5<(T, T)> in ..
+
+type D7<T> = D6<(T, T)> in ..
+
+type D8<T> = D7<(T, T)> in ..
+
+type D9<T> = D8<(T, T)> in ..
+
+type D10<T> = D9<(T, T)> in ..
+
+type D11<T> = D10<(T, T)> in ..
+
+type D12<T> = D11<(T, T)> in ..
+
+fn bad(x: D12<Int>) -> String { x }
+
+// A level within the limit is checked as ever: its own E0200.
+fn ok(x: D3<Int>) -> String { x }
+
+// So is one whose argument takes its root past 1024 nodes: its own
+// E0200.
+fn wide(x: D9<(Int, Int)>) -> String { x }
+
+// And one nested in its own argument: its own E0200.
+fn nest(x: D3<D3<D3<Int>>>) -> String { x }

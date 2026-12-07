@@ -315,12 +315,14 @@ fn names(
         std: types::std_sigs::StdSigs::load(),
         bad_bounds: Default::default(),
         cyclic: Default::default(),
+        too_large: Default::default(),
         bound_members: Default::default(),
     };
     env.index_impls();
     let refined = types::refine_decl::check(&env, &mut extra);
     env.bad_bounds = refined.bad;
     env.cyclic = refined.cyclic;
+    env.too_large = refined.too_large;
     env.mismatched = types::mismatched(&env);
     types::type_bounds(&mut env, &resolved, &refined.untyped, &mut extra);
     foreign::check(&env, manifest, &mut extra);

@@ -1332,7 +1332,7 @@ impl Walk<'_, '_> {
     }
 
     /// A type's name without its arguments.
-    fn head_name(&self, t: &Ty) -> String {
+    pub(super) fn head_name(&self, t: &Ty) -> String {
         match t {
             Ty::Named(d, _) => self.env.def_name(self.unit, d),
             other => self.name_of(other),

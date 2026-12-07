@@ -1,0 +1,37 @@
+module app
+
+// The base is substituted, not erased: a refined value of another base
+// is still E0200.
+pub type Few<T> = List<T> len 1..=3
+
+type R<A, B> = Result<A, B> in ..
+
+type S<A, B> = R<B, A> in ..
+
+fn swapped(s: S<Int, String>) -> Result<Int, String> { s }
+
+fn strings(xs: Few<Int>) -> List<String> { xs }
+
+// A member of an error union is read at its substituted root.
+type Missing = | Missing
+
+type Late = | Late
+
+type X<T> = T in ..
+
+fn a() -> Result<(), X<Missing> | Late> {
+  Err(5)
+}
+
+// One E0200 each, and no E0250.
+fn eq(xs: Few<Int>) -> Bool {
+  xs == ["a"]
+}
+
+fn pick(xs: Few<Int>; c: Bool) -> List<Int> {
+  if c {
+    xs
+  } else {
+    ["a"]
+  }
+}
