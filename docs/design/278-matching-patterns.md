@@ -15,7 +15,7 @@
   that mix `matching` with `len` or with another `matching` (`type Short = Sku len 5..=5`). JSON
   decoding of a `matching` refinement follows, since it reads the same `ir::Refine` (test/1009).
 
-Left open: ruling #375 (quantifier spellings against INV-8; the size limit).
+Ruling #375 (DOC-SPEC rev 505) settles quantifier spellings and the size rule (IV-8e).
 
 ## Design
 
@@ -130,3 +130,4 @@ each with one spelling per pattern (INV-8):
   the repeat), 1 MINOR pre-existing deferred (#388)
 - rust-reviewer (review, 345e3db1): fix-then-ship — BLOCKER (class ranges cloned per repeat) and 2 MAJOR fixed in
   9f56e625; 2 MINOR fixed (dead fields, per-call re-parse); 1 MINOR deferred (#387)
+- ruling #375 applied after review: `{0,1}`, `{1,1}`, `{m,m}` are E0702; size is a 10 000-atom spec rule counted before compiling (IV-8e)

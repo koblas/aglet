@@ -763,7 +763,7 @@
     "code": "E0702",
     "docs": "agl explain E0702",
     "fixes": [],
-    "message": "`{99999999999}` is outside the `matching` subset: it makes the pattern compile to more than 10000 steps, the interim limit (#375)",
+    "message": "`{99999999999}` is outside the `matching` subset: it makes the pattern too large, over 10000 atoms with each repetition counted at its upper bound",
     "related": [],
     "rule": "matching-pattern-outside-subset",
     "severity": "error",
@@ -863,19 +863,119 @@
     "code": "E0702",
     "docs": "agl explain E0702",
     "fixes": [],
-    "message": "`{1000}` is outside the `matching` subset: it makes the pattern compile to more than 10000 steps, the interim limit (#375)",
+    "message": "`{1000}` is outside the `matching` subset: it makes the pattern too large, over 10000 atoms with each repetition counted at its upper bound",
     "related": [],
     "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
-        "col": 49,
+        "col": 46,
         "line": 101
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
         "line": 101
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "this pattern is too large: it holds more than 10000 atoms, counting each repetition at its upper bound",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "this pattern is too large: it holds more than 10000 atoms, counting each repetition at its upper bound",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{0,1}` is outside the `matching` subset: each repetition has one spelling; write `?`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{1,1}` is outside the `matching` subset: each repetition has one spelling; write the atom itself",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 110
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{3,3}` is outside the `matching` subset: each repetition has one spelling; write `{3}`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 112
       }
     }
   },
@@ -890,12 +990,12 @@
     "span": {
       "end": {
         "col": 34,
-        "line": 104
+        "line": 115
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 104
+        "line": 115
       }
     }
   }

@@ -40,9 +40,11 @@ type Two = String matching "[a-c][x-z]"
 
 type Zero = String matching "ba{0}"
 
-type ZeroOrOne = String matching "a{0,1}"
+type TwoThree = String matching "a{2,3}"
 
-type ThreeThree = String matching "a{3,3}"
+// Exactly 10 000 atoms: `?` counts its operand once, `{10000}` ten
+// thousand times (DOC-SPEC 12).
+type Full = String matching "(a?){10000}"
 
 // A range between two escaped characters: `[` to `]` holds `\`.
 type Brackets = String matching "[\\[-\\]]"
@@ -87,8 +89,8 @@ fn all() -> Int {
   let _: DashLast = "a-a"
   let _: Two = "by"
   let _: Zero = "b"
-  let _: ZeroOrOne = ""
-  let _: ThreeThree = "aaa"
+  let _: TwoThree = "aaa"
+  let _: Full = "aa"
   let _: Brackets = "\\"
   let _: Block = "abc"
   let _: Word = """

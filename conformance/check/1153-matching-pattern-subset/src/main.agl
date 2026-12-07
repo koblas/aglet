@@ -97,8 +97,19 @@ type Caret = String matching "^abc"
 
 type Dollar = String matching "abc$"
 
-// Size: an interim limit (#375).
-type Huge = String matching "(abcdefghij){1000}"
+// Size: over 10 000 atoms, each repetition counted at its upper bound.
+type Huge = String matching "(a{1000}){1000}"
+
+type TotalAlt = String matching "a{6000}|b{6000}"
+
+type TotalConcat = String matching "a{5000}b{5001}"
+
+// One spelling per repetition.
+type CountOpt = String matching "a{0,1}"
+
+type CountOne = String matching "a{1,1}"
+
+type CountSame = String matching "a{3,3}"
 
 // Two constructs outside the subset: one E0702, for the first.
 type Two = String matching "^\\d"

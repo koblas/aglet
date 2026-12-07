@@ -11,9 +11,15 @@
 
 use std::mem;
 
-/// The most instructions a compiled pattern may hold, its final `Match`
-/// included: an interim limit, not part of the subset (ruling #375).
-pub const MAX_INSTRUCTIONS: usize = 10_000;
+/// The most atoms a pattern may hold (DOC-SPEC 12): an atom is a literal
+/// scalar, a class or `.`, and a repetition counts as many copies of its
+/// operand as its upper bound, one for `*` and `+`.
+///
+/// Compiled, a pattern of `a` atoms holds at most `7a + 1` instructions:
+/// the compiler drops operands with no atom, keeps `{1}` as its operand,
+/// and folds `?`, `*` and `+` of one another into one, so every `Split`
+/// and `Jmp` is paid for by atoms beside or under it.
+pub const MAX_ATOMS: u64 = 10_000;
 
 /// The characters written `\` + the character outside a class.
 const META: [char; 14] = [
@@ -238,10 +244,10 @@ fn fail(construct: &str, why: &str) -> PatternError {
     }
 }
 
-/// Why a construct makes the pattern too large.
+/// Why a repetition makes the pattern too large.
 fn too_large() -> String {
     format!(
-        "it makes the pattern compile to more than {MAX_INSTRUCTIONS} steps, the interim limit (#375)"
+        "it makes the pattern too large, over {MAX_ATOMS} atoms with each repetition counted at its upper bound"
     )
 }
 
@@ -573,10 +579,9 @@ impl Parser<'_> {
             if s.len() > 1 && s.starts_with('0') {
                 return Err(fail(&written, "a count is written without leading zeros"));
             }
-            match s.parse::<u32>() {
-                Ok(v) if usize::try_from(v).is_ok_and(|v| v <= MAX_INSTRUCTIONS) => Ok(Some(v)),
-                _ => Err(fail(&written, &too_large())),
-            }
+            // A count past `u32` is past the atom limit too, unless its
+            // operand has no atom.
+            Ok(Some(s.parse::<u32>().unwrap_or(u32::MAX)))
         };
         let not_count = || {
             fail(
@@ -589,8 +594,21 @@ impl Parser<'_> {
                 let m = number(&inner)?.ok_or_else(not_count)?;
                 Ok((m, Some(m)))
             }
+            // One spelling per repetition (DOC-SPEC 12).
             Some((a, b)) => match (number(a)?, number(b)?) {
-                (Some(m), Some(n)) if m <= n => Ok((m, Some(n))),
+                (Some(0), Some(1)) => Err(fail(
+                    &written,
+                    "each repetition has one spelling; write `?`",
+                )),
+                (Some(1), Some(1)) => Err(fail(
+                    &written,
+                    "each repetition has one spelling; write the atom itself",
+                )),
+                (Some(m), Some(n)) if m == n => Err(fail(
+                    &written,
+                    &format!("each repetition has one spelling; write `{{{m}}}`"),
+                )),
+                (Some(m), Some(n)) if m < n => Ok((m, Some(n))),
                 (Some(_), Some(_)) => Err(fail(
                     &written,
                     "the count runs backwards; write the smaller number first",
@@ -637,9 +655,10 @@ fn lone_backslash() -> PatternError {
 }
 
 /// The program for node `root` of `nodes`, ending in `Match`, and its
-/// classes. Sizes are computed before any repeat is expanded, and a node
-/// under a `{0}` is not compiled. The error names the counted repeat that
-/// first takes the program past [`MAX_INSTRUCTIONS`], or the pattern.
+/// classes. Atoms are counted before any repeat is expanded, and a node
+/// under a `{0}` is neither counted nor compiled. The error names the
+/// repetition that first takes the count past [`MAX_ATOMS`], or the
+/// pattern when only a sum of parts does.
 fn compile(nodes: &mut [Node], root: usize) -> Result<(Vec<Inst>, Vec<Class>), PatternError> {
     // A parent's index is above its children's: a backward pass reaches
     // each parent first, a forward pass each child first.
@@ -656,66 +675,174 @@ fn compile(nodes: &mut [Node], root: usize) -> Result<(Vec<Inst>, Vec<Class>), P
             }
         }
     }
-    let mut size = vec![0usize; nodes.len()];
+    let mut atoms = vec![0u64; nodes.len()];
     for i in 0..nodes.len() {
         if dead.get(i).copied().unwrap_or(true) {
             continue;
         }
-        let of = |c: &usize| size.get(*c).copied().unwrap_or(0);
-        let s = match nodes.get(i) {
+        let of = |c: &usize| atoms.get(*c).copied().unwrap_or(0);
+        let a = match nodes.get(i) {
             Some(Node::Lit(_) | Node::Any | Node::Class { .. }) => 1,
-            Some(Node::Concat(xs)) => xs.iter().map(of).fold(0, usize::saturating_add),
-            Some(Node::Alt(xs)) => xs
-                .iter()
-                .map(of)
-                .fold(0, usize::saturating_add)
-                .saturating_add(2usize.saturating_mul(xs.len().saturating_sub(1))),
-            Some(Node::Repeat { node, min, max, .. }) => repeat_size(of(node), *min, *max),
+            Some(Node::Concat(xs) | Node::Alt(xs)) => {
+                xs.iter().map(of).fold(0, u64::saturating_add)
+            }
+            Some(Node::Repeat { node, max, .. }) => {
+                of(node).saturating_mul(max.map_or(1, u64::from))
+            }
             None => 0,
         };
-        if s >= MAX_INSTRUCTIONS {
+        if a > MAX_ATOMS {
             return Err(match nodes.get(i) {
                 Some(Node::Repeat { written, .. }) => fail(written, &too_large()),
                 _ => PatternError {
                     message: format!(
-                        "this pattern compiles to more than {MAX_INSTRUCTIONS} steps, the interim limit (#375); write it shorter"
+                        "this pattern is too large: it holds more than {MAX_ATOMS} atoms, counting each repetition at its upper bound"
                     ),
                 },
             });
         }
-        if let Some(slot) = size.get_mut(i) {
-            *slot = s;
+        if let Some(slot) = atoms.get_mut(i) {
+            *slot = a;
         }
     }
     let mut classes = Vec::new();
-    let mut frags: Vec<Vec<Inst>> = (0..nodes.len()).map(|_| Vec::new()).collect();
+    let mut frags: Vec<Frag> = (0..nodes.len()).map(|_| Frag::empty()).collect();
     for i in 0..nodes.len() {
-        if dead.get(i).copied().unwrap_or(true) {
+        // A node with no atom matches only the empty text: it compiles to
+        // nothing.
+        if dead.get(i).copied().unwrap_or(true) || atoms.get(i).is_none_or(|&a| a == 0) {
             continue;
         }
-        let mut take = |c: usize| frags.get_mut(c).map(mem::take).unwrap_or_default();
+        let mut take = |c: usize| {
+            frags
+                .get_mut(c)
+                .map(|f| mem::replace(f, Frag::empty()))
+                .unwrap_or_else(Frag::empty)
+        };
         let frag = match nodes.get_mut(i) {
-            Some(Node::Lit(c)) => vec![Inst::Char(*c)],
-            Some(Node::Any) => vec![Inst::Any],
+            Some(Node::Lit(c)) => Frag::Plain(vec![Inst::Char(*c)]),
+            Some(Node::Any) => Frag::Plain(vec![Inst::Any]),
             Some(Node::Class { negated, ranges }) => {
                 classes.push(Class::new(*negated, mem::take(ranges)));
-                vec![Inst::Class(classes.len() - 1)]
+                Frag::Plain(vec![Inst::Class(classes.len() - 1)])
             }
-            Some(Node::Concat(xs)) => xs.iter().flat_map(|&c| take(c)).collect(),
+            Some(Node::Concat(xs)) => {
+                let mut parts: Vec<Frag> = xs
+                    .iter()
+                    .map(|&c| take(c))
+                    .filter(|f| !f.is_empty())
+                    .collect();
+                match (parts.pop(), parts.is_empty()) {
+                    (Some(only), true) => only,
+                    (Some(last), false) => {
+                        parts.push(last);
+                        Frag::Plain(parts.into_iter().flat_map(Frag::into_insts).collect())
+                    }
+                    (None, _) => Frag::empty(),
+                }
+            }
             Some(Node::Alt(xs)) => {
-                let parts: Vec<Vec<Inst>> = xs.iter().map(|&c| take(c)).collect();
-                alternation(parts)
+                let all = xs.len();
+                let mut parts: Vec<Frag> = xs
+                    .iter()
+                    .map(|&c| take(c))
+                    .filter(|f| !f.is_empty())
+                    .collect();
+                // A side with no atom matches only the empty text, so the
+                // others are optional.
+                let optional = parts.len() < all;
+                let alt = match (parts.pop(), parts.is_empty()) {
+                    (Some(only), true) => only,
+                    (Some(last), false) => {
+                        parts.push(last);
+                        Frag::Plain(alternation(
+                            parts.into_iter().map(Frag::into_insts).collect(),
+                        ))
+                    }
+                    (None, _) => Frag::empty(),
+                };
+                if optional && !alt.is_empty() {
+                    alt.wrap(Unary::Opt)
+                } else {
+                    alt
+                }
             }
-            Some(Node::Repeat { node, min, max, .. }) => repeat(&take(*node), *min, *max),
-            None => Vec::new(),
+            Some(Node::Repeat { node, min, max, .. }) => {
+                let body = take(*node);
+                match (Unary::of(*min, *max), (*min, *max)) {
+                    _ if body.is_empty() => body,
+                    (Some(u), _) => body.wrap(u),
+                    (None, (1, Some(1))) => body,
+                    (None, (min, max)) => Frag::Plain(repeat(&body.into_insts(), min, max)),
+                }
+            }
+            None => Frag::empty(),
         };
         if let Some(slot) = frags.get_mut(i) {
             *slot = frag;
         }
     }
-    let mut prog = frags.get_mut(root).map(mem::take).unwrap_or_default();
+    let mut prog = frags
+        .get_mut(root)
+        .map(|f| mem::replace(f, Frag::empty()).into_insts())
+        .unwrap_or_default();
     prog.push(Inst::Match);
     Ok((prog, classes))
+}
+
+/// `?`, `*` or `+`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Unary {
+    Opt,
+    Star,
+    Plus,
+}
+
+impl Unary {
+    fn of(min: u32, max: Option<u32>) -> Option<Unary> {
+        match (min, max) {
+            (0, Some(1)) => Some(Unary::Opt),
+            (0, None) => Some(Unary::Star),
+            (1, None) => Some(Unary::Plus),
+            _ => None,
+        }
+    }
+}
+
+/// A compiled node. A `?`, `*` or `+` keeps its operand apart, so one of
+/// them over another folds into one (`(x?)+` is `x*`) instead of nesting.
+enum Frag {
+    Plain(Vec<Inst>),
+    /// A unary repetition of a non-empty core.
+    Unary(Unary, Vec<Inst>),
+}
+
+impl Frag {
+    fn empty() -> Frag {
+        Frag::Plain(Vec::new())
+    }
+
+    fn is_empty(&self) -> bool {
+        matches!(self, Frag::Plain(v) if v.is_empty())
+    }
+
+    /// `self` repeated by `outer`; `self` must not be empty.
+    fn wrap(self, outer: Unary) -> Frag {
+        match self {
+            Frag::Unary(inner, core) if inner == outer => Frag::Unary(inner, core),
+            Frag::Unary(_, core) => Frag::Unary(Unary::Star, core),
+            Frag::Plain(core) => Frag::Unary(outer, core),
+        }
+    }
+
+    fn into_insts(self) -> Vec<Inst> {
+        match self {
+            Frag::Plain(v) => v,
+            Frag::Unary(Unary::Opt, core) => repeat(&core, 0, Some(1)),
+            Frag::Unary(Unary::Star, core) => repeat(&core, 0, None),
+            Frag::Unary(Unary::Plus, core) => repeat(&core, 1, None),
+        }
+    }
 }
 
 fn children(n: Option<&Node>) -> Vec<usize> {
@@ -723,25 +850,6 @@ fn children(n: Option<&Node>) -> Vec<usize> {
         Some(Node::Concat(xs) | Node::Alt(xs)) => xs.clone(),
         Some(Node::Repeat { node, .. }) => vec![*node],
         _ => Vec::new(),
-    }
-}
-
-/// The instructions [`repeat`] emits for a body of `n`.
-fn repeat_size(n: usize, min: u32, max: Option<u32>) -> usize {
-    if n == 0 {
-        return 0;
-    }
-    let min = usize::try_from(min).unwrap_or(usize::MAX);
-    let copies = n.saturating_mul(min);
-    match max {
-        None if min == 0 => n.saturating_add(2),
-        None => copies.saturating_add(1),
-        Some(max) => {
-            let extra = usize::try_from(max)
-                .unwrap_or(usize::MAX)
-                .saturating_sub(min);
-            copies.saturating_add(extra.saturating_mul(n.saturating_add(1)))
-        }
     }
 }
 
@@ -837,7 +945,7 @@ mod tests {
         assert!(matches("a{2,4}", "aaaa") && !matches("a{2,4}", "a"));
         assert!(!matches("a{2,4}", "aaaaa"));
         assert!(matches("z{3}", "zzz") && !matches("z{3}", "zz"));
-        assert!(matches("a{0}b", "b") && matches("(a|b){0,1}", ""));
+        assert!(matches("a{0}b", "b") && matches("(a|b)?", ""));
         assert!(matches("[^0-9]+", "a b\n") && !matches("[^0-9]+", "ab1"));
         assert!(matches("a.c", "a\nc") && matches("a.c", "aλc"));
         assert!(matches("a|b|c", "c") && !matches("a|b|c", "d"));
@@ -982,9 +1090,36 @@ mod tests {
         assert_eq!(construct("a{"), "{");
         assert_eq!(construct("a{01}"), "{01}");
         assert_eq!(construct("a{0,05}"), "{0,05}");
-        assert!(matches("a{0}", "") && matches("a{0,0}", "") && matches("a{10}", &"a".repeat(10)));
+        assert!(matches("a{0}", "") && matches("a{1}", "a") && matches("a{10}", &"a".repeat(10)));
+        assert!(matches("a{2,3}", "aaa") && !matches("a{2,3}", "a"));
         assert_eq!(construct("a}"), "}");
         assert_eq!(construct("a]"), "]");
+    }
+
+    #[test]
+    fn one_spelling_per_repetition() {
+        let why = |p: &str| Pattern::parse(p).expect_err("rejected").message;
+        assert_eq!(construct("a{0,1}"), "{0,1}");
+        assert!(why("a{0,1}").ends_with("write `?`"));
+        assert_eq!(construct("a{1,1}"), "{1,1}");
+        assert!(why("a{1,1}").ends_with("write the atom itself"));
+        assert_eq!(construct("a{3,3}"), "{3,3}");
+        assert!(why("a{3,3}").ends_with("write `{3}`"));
+        assert_eq!(construct("a{0,0}"), "{0,0}");
+        assert!(why("a{0,0}").ends_with("write `{0}`"));
+    }
+
+    #[test]
+    fn folded_repetitions_keep_their_meaning() {
+        assert!(matches("(a?)+", "") && matches("(a?)+", "aaa"));
+        assert!(matches("(a+)?", "") && matches("(a+)?", "aa"));
+        assert!(matches("(a+)+", "aa") && !matches("(a+)+", ""));
+        assert!(matches("(a?)?", "a") && !matches("(a?)?", "aa"));
+        assert!(matches("((a?){1})+", "aa"));
+        assert!(matches("(a|b{0})", "") && matches("(a|b{0})", "a"));
+        assert!(matches("(a|b{0}){2}", "aa") && matches("(a|b{0}){2}", "a"));
+        assert!(!matches("(a|b{0}){2}", "aaa"));
+        assert!(matches("x(a{0}b{0})y", "xy"));
     }
 
     #[test]
@@ -995,19 +1130,44 @@ mod tests {
     }
 
     #[test]
-    fn the_size_limit() {
-        assert!(Pattern::parse("a{1000}").is_ok());
-        // 9 999 copies and `Match` fit; one more copy is over.
-        assert!(matches("a{9999}", &"a".repeat(9999)));
-        assert_eq!(construct("a{10000}"), "{10000}");
-        // Ten scalars a thousand times, then `Match`: one over.
-        assert_eq!(construct("(abcdefghij){1000}"), "{1000}");
+    fn the_atom_limit() {
+        // Exactly 10 000 atoms fit; one more is over.
+        assert!(matches("a{10000}", &"a".repeat(10_000)));
+        assert!(matches("(abcdefghij){1000}", &"abcdefghij".repeat(1000)));
+        assert!(matches("(a?){10000}", ""));
+        assert_eq!(construct("a{10001}"), "{10001}");
+        // The repetition that takes the count over is named.
+        assert_eq!(construct("(a{1000}){1000}"), "{1000}");
         assert_eq!(construct("((a{1000}){1000}){1000}"), "{1000}");
         assert_eq!(construct("a{99999999999}"), "{99999999999}");
-        assert!(construct("a{5000}b{5000}").starts_with("this pattern compiles"));
-        // A body repeated zero times is not compiled.
-        assert!(Pattern::parse("((a{1000}){1000}){0}b").is_ok());
+        // `*` and `+` count their operand once.
+        assert!(Pattern::parse("(a{10000})*").is_ok());
+        // Over only in total: the pattern is named.
+        assert!(construct("a{5000}b{5001}").starts_with("this pattern is too large"));
+        assert!(construct("a{6000}|b{6000}").starts_with("this pattern is too large"));
+        // A body repeated zero times is neither counted nor compiled.
         assert!(matches("((a{1000}){1000}){0}b", "b"));
+        assert!(matches("(a{0}|b{0}){99999999999}c", "c"));
+    }
+
+    #[test]
+    fn instructions_stay_within_seven_per_atom() {
+        let deep_opt = format!("{}a{}", "(".repeat(2000), ")?".repeat(2000));
+        let deep_alt = format!("{}a{}", "(".repeat(2000), "|b{0})".repeat(2000));
+        let star_alt = format!("{}a{}", "(".repeat(500), "*|b*)".repeat(500));
+        for (p, atoms) in [
+            (format!("({deep_opt}){{10000}}"), 10_000),
+            (format!("({deep_alt}){{10000}}"), 10_000),
+            (format!("({star_alt}){{19}}"), 501 * 19),
+            ("(a{0}|b{0}){10000}".to_string(), 0),
+            ("((a?)+(b*)?){5000}".to_string(), 10_000),
+        ] {
+            let prog = Pattern::parse(&p).expect("parses").prog.len();
+            assert!(
+                prog <= 7 * atoms + 1,
+                "{prog} instructions for {atoms} atoms"
+            );
+        }
     }
 
     #[test]
