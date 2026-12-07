@@ -1,0 +1,144 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(big())",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "big().clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(big())",
+            "span": {
+              "end": {
+                "col": 52,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "big().clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 52,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 47,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Int) -> Int`, found `fn(Int) -> Pct`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 22
+      }
+    }
+  }
+]

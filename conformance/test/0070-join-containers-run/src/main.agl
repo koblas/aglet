@@ -1,0 +1,99 @@
+module app
+
+type Pct = Int in 0..=100
+
+pub type Box<T> = { v: T, w: Int }
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn pick<T>(x: T; other: T) -> T { x }
+
+fn pick_last<T>(x: T; other: T) -> T { other }
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+fn spread_last<T>(xs: List<T>, x: T) -> List<T> { xs }
+
+fn wrap<T>(x: T) -> Box<T> {
+  Box(v: x, w: 0)
+}
+
+// A container built from a `Pct` beside a `Box<Int>`, with no expected
+// type, is a `Box<Int>` value, whichever join builds it and in either
+// order (decision RC-8f).
+fn in_if(b: Box<Int>; first: Bool) -> Box<Int> {
+  if first {
+    let x = if b.w == 0 { Box(v: fifty(), w: 0) } else { b }
+    return x
+  }
+  let y = if b.w != 0 { b } else { Box(v: fifty(), w: 0) }
+  return y
+}
+
+fn in_list(b: Box<Int>) -> List<Box<Int>> {
+  let xs = [Box(v: fifty(), w: 0), b]
+  return xs
+}
+
+fn in_list_last(b: Box<Int>) -> List<Box<Int>> {
+  let xs = [b, Box(v: fifty(), w: 0)]
+  return xs
+}
+
+fn in_call(b: Box<Int>) -> Box<Int> {
+  let x = pick(Box(v: fifty(), w: 0), other: b)
+  return x
+}
+
+fn in_call_last(b: Box<Int>) -> Box<Int> {
+  let x = pick(b, other: Box(v: fifty(), w: 0))
+  return x
+}
+
+fn in_call_built_last(b: Box<Int>) -> Box<Int> {
+  let x = pick_last(b, other: Box(v: fifty(), w: 0))
+  return x
+}
+
+fn in_nested(b: Box<Int>) -> List<Box<Int>> {
+  let xs = spread_last([Box(v: fifty(), w: 0)], b)
+  return xs
+}
+
+fn in_nested_last(b: Box<Int>) -> List<Box<Int>> {
+  let xs = spread(b, [Box(v: fifty(), w: 0)])
+  return xs
+}
+
+// A user generic function whose result is its own container is built at
+// the join too, in either order.
+fn in_wrap(b: Box<Int>) -> Box<Int> {
+  let x = pick(wrap(fifty()), other: b)
+  return x
+}
+
+fn in_wrap_last(b: Box<Int>) -> Box<Int> {
+  let x = pick_last(b, other: wrap(fifty()))
+  return x
+}
+
+fn which(r: Result<(), Box<Int>>) -> Int {
+  match r {
+    Ok(_) => 0,
+    Err(e is Box<Int>) => e.v,
+  }
+}
+
+fn opts() -> List<Option<Int>> {
+  let xs = [Some(fifty()), Some(big())]
+  return xs
+}
+
+fn at(xs: List<Box<Int>>, i: Natural) -> Box<Int> {
+  match xs.get(i) {
+    Some(x) => x,
+    None => Box(v: 0, w: 0),
+  }
+}

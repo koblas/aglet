@@ -1,0 +1,169 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn stop() -> Never { todo }
+
+fn int(n: Int) -> Int { n }
+
+fn ints(xs: List<Int>) -> Int {
+  xs.len()
+}
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+fn spread_last<T>(xs: List<T>, x: T) -> List<T> { xs }
+
+fn spread_opt<T>(x: T, o: Option<T>) -> T { x }
+
+fn two<U>(a: List<U>; b: List<U>) -> List<U> { a }
+
+fn ot<U>(a: Option<U>; b: Option<U>) -> Option<U> { a }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn twice<T>(x: T, xs: List<T>) -> T { x }
+
+fn apply<T>(x: T; f: fn(T) -> T, other: T) -> T {
+  f(other)
+}
+
+fn tot<T: Add>(xs: List<T>; z: T) -> T { z }
+
+fn first_plus<T: Add>(x: Option<T>; y: T) -> T { y }
+
+fn so<T>(x: T, xs: List<Option<T>>) -> T { x }
+
+fn so_last<T>(xs: List<Option<T>>, x: T) -> T { x }
+
+fn deep<T>(x: T, xss: List<List<Option<T>>>) -> T { x }
+
+fn pair2<T>(x: (T, T); y: T) -> T { y }
+
+fn tri<T>(xs: List<T>, a: T; b: T) -> T { a }
+
+// A list built at the call adds its elements to the join of `T`, in
+// either order: `T` is `Int` and nothing is out of range (decision RC-8h).
+fn built_nested() -> Int {
+  let a = spread(big(), [fifty()])
+  let b = spread_last([fifty()], big())
+  let c = spread(fifty(), [big()])
+  let d = spread_last([big()], fifty())
+  let e = spread_opt(big(), Some(fifty()))
+  let f = spread_opt(fifty(), Some(big()))
+  return ints(a) + ints(b) + ints(c) + ints(d) + int(e) + int(f)
+}
+
+// Nested on every parameter: the leaves join as `[[fifty()], [big()]]`
+// does (decisions RC-8c, RC-8h).
+fn nested_only() -> Int {
+  let a = two([fifty()], b: [big()])
+  let b = two([big()], b: [fifty()])
+  let c = ot(Some(fifty()), b: Some(big()))
+  let d = ot(Some(big()), b: Some(fifty()))
+  let _ = (c, d)
+  return ints(a) + ints(b)
+}
+
+// An open position adds no value; it takes the join (decision RC-8g).
+fn open_nested() -> Int {
+  let a = spread(Some(big()), [None, Some(fifty())])
+  let b = spread_opt(big(), None)
+  let c = spread_last([None], Some(big()))
+  let _ = (a, b, c)
+  return 0
+}
+
+// A `Never` value adds none, nested or bare, first or later (decisions
+// RC-8, RC-8i).
+fn never_values(n: Int) -> Int {
+  if n > 0 {
+    let a = same(stop(), other: fifty())
+    let b = apply(stop(), f: fn(x) { x }, other: fifty())
+    let c = spread(stop(), [fifty(), big()])
+    let d = same(stop(), other: big())
+    return int(a) + int(b) + ints(c) + int(d)
+  }
+  return 0
+}
+
+// An unannotated lambda, bare or nested, is typed after the join
+// settles, in either order (decision RC-8h).
+fn lambdas(fs: List<fn(Int) -> Int>, f: fn(Int) -> Int) -> Int {
+  let a = twice(fn(x) { x + 1 }, fs)
+  let b = same(fn(x) { x }, other: f)
+  let c = same(f, other: fn(x) { x })
+  return a(1) + b(1) + c(1)
+}
+
+// An annotated lambda is a fixed value: it decides `T` in either order.
+fn annotated(f: fn(Int) -> Int) -> Int {
+  let a = twice(f, [fn(x: Int) -> Int { x }])
+  let b = same(fn(x: Int) -> Int { x }, other: f)
+  return a(1) + b(1)
+}
+
+// Bounded by `Add`, the join settles at the base of its values, nested
+// ones included, in either order (decision IV-14).
+fn arithmetic() -> Int {
+  let a = tot([fifty(), big()], z: fifty())
+  let b = tot([fifty()], z: big())
+  let c = first_plus(Some(big()), y: fifty())
+  let d = first_plus(Some(fifty()), y: big())
+  return a + b + c + d
+}
+
+// An open leaf of a built nested argument stays open, though the nested
+// list's own join has typed it: `T` is `Int` (decisions RC-8g, RC-8h).
+fn open_leaves(n: Int) -> Int {
+  let a = so(big(), [Some(fifty()), None])
+  let b = so(big(), [None, Some(fifty())])
+  let d = deep(big(), [[None], [Some(fifty())]])
+  let e = so_last([Some(fifty()), None], big())
+  let f = so(big(), if n > 0 { [Some(fifty())] } else { [None] })
+  let g = [[Some(fifty()), None], [Some(big())]]
+  return a + b + d + e + f + opts(g)
+}
+
+fn opts(xss: List<List<Option<Int>>>) -> Int {
+  xss.len()
+}
+
+// An unannotated lambda that is a leaf of a built nested argument is
+// typed after the join, against `T` (decision RC-8h).
+fn lambda_leaves(g: fn(Int) -> Int) -> Int {
+  let a = spread(g, [fn(x) { x }])
+  let b = spread_last([fn(x) { x }], g)
+  let c = ot(Some(g), b: Some(fn(x) { x }))
+  let _ = c
+  return a.len() + b.len()
+}
+
+// A tuple built at the call adds its elements, in either order.
+fn built_tuple() -> Int {
+  let a = pair2((fifty(), big()), y: fifty())
+  let b = pair2((big(), fifty()), y: fifty())
+  let c = pair2((fifty(), fifty()), y: big())
+  return a + b + c
+}
+
+// Several bare values after a nested head join as a list's elements do.
+fn several_bare() -> Int {
+  let a = tri([fifty()], big(), b: fifty())
+  let b = tri([big()], fifty(), b: fifty())
+  return a + b
+}
+
+fn pk<T>(x: T; other: T) -> T { x }
+
+// An unannotated lambda in a tuple argument is typed after the join.
+fn tuple_lambda() -> Int {
+  let a = pk((fn(x) { x }, 1), other: (fn(y: Int) -> Int { y }, 2))
+  let b = pk((fn(y: Int) -> Int { y }, 2), other: (fn(x) { x }, 1))
+  let _ = (a, b)
+  return 0
+}

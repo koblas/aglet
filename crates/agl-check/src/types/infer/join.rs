@@ -9,8 +9,8 @@
 //! each position the first fills down to a leaf ([`Walk::join_expect`]);
 //! the join's type is then [`Walk::join_at`] over the values.
 
-use super::{Callee, Expect, Frame, Param, Walk};
-use crate::types::ty::{Def, MAX_DEPTH, Origin, Ty, any_sub};
+use super::{ArgJoin, Callee, Expect, Frame, Param, Walk, occurs};
+use crate::types::ty::{Def, MAX_DEPTH, Origin, ParamId, Ty, any_sub};
 use agl_syntax::SyntaxKind;
 use std::collections::HashMap;
 
@@ -18,8 +18,18 @@ use std::collections::HashMap;
 pub(super) enum Site {
     /// The values filling each type-argument position of its type.
     Slots(Vec<Vec<(u32, Ty)>>),
+    /// A container call's: the values filling each position, its callee
+    /// node, and the type parameter at each position.
+    Call(Vec<Vec<(u32, Ty)>>, u32, Vec<ParamId>),
     /// An `if`'s or `match`'s branches: a container when each live one is.
     Branches(Vec<(u32, Ty)>),
+}
+
+/// How a container call's arguments fill its result: its callee node, and
+/// for each position the type parameter there and the arguments at it.
+pub(super) struct CallPlan {
+    callee: u32,
+    slots: Vec<(ParamId, Vec<u32>)>,
 }
 
 /// One value at a position of a join.
@@ -27,14 +37,24 @@ pub(super) enum Site {
 enum Val {
     /// An expression at the position, and its type.
     Expr(u32, Ty),
-    /// The type argument `index` of value `origin`, of type `whole`, that
-    /// is not built at the join: the position's type is fixed to `ty`.
+    /// A position of value `origin`, of type `whole`, that is not built at
+    /// the join: the position's type is fixed to `ty`. `want` says what
+    /// `origin` should have been when another fixed type is the join's.
     Fixed {
         ty: Ty,
         origin: u32,
         whole: Ty,
-        index: usize,
+        want: Want,
     },
+}
+
+/// Where a fixed value's position sits in what it was typed against.
+#[derive(Clone)]
+enum Want {
+    /// Type argument `i` of the value's own type.
+    Index(usize),
+    /// Each occurrence of variable `var` in parameter type `param`.
+    Param(Ty, u32),
 }
 
 impl Walk<'_, '_> {
@@ -81,24 +101,35 @@ impl Walk<'_, '_> {
         let Some(targs) = self.facts.targs.get(&callee_node) else {
             return;
         };
-        let mut plan = Vec::new();
+        let mut plan = CallPlan {
+            callee: callee_node,
+            slots: Vec::new(),
+        };
         for slot in slots {
             let Ty::Var(var) = slot else {
                 return;
             };
-            let bounded = match targs.iter().find(|(_, t)| *t == Ty::Var(*var)) {
-                Some((p, _)) => !self.env.bounds(p).is_empty(),
-                None => true,
-            };
-            if bounded || !Self::held_bare(&callee.params, *var) {
+            // A position a receiver already decided, as `xs.slice(…)`'s,
+            // is not filled by the arguments; one a join's template holds
+            // open still is.
+            let decided = self.tab.resolve(slot);
+            let mut open = Vec::new();
+            self.tab.free_vars(&decided, &mut open);
+            if !matches!(decided, Ty::Var(_)) && !open.iter().any(|v| self.join_vars.contains(v)) {
                 return;
             }
-            plan.push(
-                args.iter()
-                    .copied()
-                    .filter(|a| matches!(expects.get(a), Some(Ty::Var(x)) if x == var))
-                    .collect(),
-            );
+            let Some((p, _)) = targs.iter().find(|(_, t)| *t == Ty::Var(*var)) else {
+                return;
+            };
+            if !self.env.bounds(p).is_empty() || !Self::held_bare(&callee.params, *var) {
+                return;
+            }
+            let at = args
+                .iter()
+                .copied()
+                .filter(|a| matches!(expects.get(a), Some(Ty::Var(x)) if x == var))
+                .collect();
+            plan.slots.push((p.clone(), at));
         }
         self.call_plans.insert(list, plan);
     }
@@ -121,16 +152,71 @@ impl Walk<'_, '_> {
         let Some(call) = self.frames.last().map(|f| f.node) else {
             return;
         };
-        let slots = plan
+        let (params, slots) = plan
+            .slots
             .into_iter()
-            .map(|args| {
-                kids.iter()
+            .map(|(p, args)| {
+                let at = kids
+                    .iter()
                     .filter(|(n, _)| args.contains(n))
                     .cloned()
-                    .collect()
+                    .collect();
+                (p, at)
             })
-            .collect();
-        self.sites.insert(call, Site::Slots(slots));
+            .unzip();
+        self.sites
+            .insert(call, Site::Call(slots, plan.callee, params));
+    }
+
+    /// Re-records the value `n` of a join, built at it, at the join's type
+    /// `t` (decision RC-8f): a container call's type arguments at its
+    /// result's positions become `t`'s, and its children are re-recorded at
+    /// them; an `if`'s or `match`'s live branches at `t`. A leaf keeps its
+    /// own type.
+    pub(super) fn rerecord(&mut self, n: u32, t: &Ty, depth: usize) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        let t = self.tab.resolve(t);
+        let (Ty::Named(_, args) | Ty::Tuple(args)) = &t else {
+            return;
+        };
+        let (slots, call) = match self.sites.get(&self.tail_value(n)) {
+            Some(Site::Slots(s)) => (s.clone(), None),
+            Some(Site::Call(s, callee, params)) => (s.clone(), Some((*callee, params.clone()))),
+            Some(Site::Branches(bs)) => {
+                let bs = bs.clone();
+                for (b, bt) in bs {
+                    if !matches!(self.tab.resolve(&bt), Ty::Never) {
+                        self.rerecord(b, &t, depth + 1);
+                    }
+                }
+                return;
+            }
+            None => return,
+        };
+        // A value that does not fit its join, as a triple where a pair is
+        // meant (E0200 at it), keeps its own type.
+        if slots.len() != args.len() {
+            return;
+        }
+        if let Some((callee, params)) = call {
+            if let Some(targs) = self.facts.targs.get_mut(&callee) {
+                for (p, a) in params.iter().zip(args) {
+                    if let Some(entry) = targs.iter_mut().find(|(q, _)| q == p) {
+                        entry.1 = a.clone();
+                    }
+                }
+            }
+            if let Some(owner) = self.facts.ctors.get_mut(&callee) {
+                *owner = t.clone();
+            }
+        }
+        for (kids, a) in slots.into_iter().zip(args) {
+            for (k, _) in kids {
+                self.rerecord(k, a, depth + 1);
+            }
+        }
     }
 
     /// The children filling each position of container `n`'s type, looking
@@ -142,7 +228,7 @@ impl Walk<'_, '_> {
             return None;
         }
         match self.sites.get(&self.tail_value(n))? {
-            Site::Slots(s) => Some(s.clone()),
+            Site::Slots(s) | Site::Call(s, ..) => Some(s.clone()),
             Site::Branches(bs) => {
                 let mut out = None;
                 for (b, t) in bs {
@@ -297,8 +383,9 @@ impl Walk<'_, '_> {
 
     /// `t` with a fresh variable, added to `made`, at each position under
     /// the top that the first value leaves open: an unbound variable that
-    /// is neither a join's nor a literal's, as `None`'s (decision RC-8g).
-    /// A function type is a leaf.
+    /// is not a literal's, as `None`'s (decision RC-8g), a held join's
+    /// included, so no later value binds the first's. A function type is a
+    /// leaf.
     fn open_positions(&mut self, t: &Ty, depth: usize, made: &mut Vec<u32>) -> Ty {
         if depth > MAX_DEPTH {
             return t.clone();
@@ -310,8 +397,7 @@ impl Walk<'_, '_> {
         };
         let mut out = Vec::new();
         for a in &args {
-            let open = matches!(self.tab.shallow(a), Ty::Var(v)
-                if !self.join_vars.contains(&v) && !self.tab.is_literal(v));
+            let open = matches!(self.tab.shallow(a), Ty::Var(v) if !self.tab.is_literal(v));
             out.push(if open {
                 self.join_var(made)
             } else {
@@ -410,14 +496,14 @@ impl Walk<'_, '_> {
                     ty,
                     origin,
                     whole,
-                    index,
+                    want,
                 } => {
                     let ty = self.tab.resolve(&ty);
                     (!matches!(ty, Ty::Never | Ty::Unknown)).then_some(Val::Fixed {
                         ty,
                         origin,
                         whole,
-                        index,
+                        want,
                     })
                 }
             })
@@ -459,45 +545,49 @@ impl Walk<'_, '_> {
     /// at its own top; another fixed type that differs is E0200 at its
     /// value, and the join `Unknown` (#264).
     fn join_fixed(&mut self, vals: &[Val], depth: usize) -> Ty {
-        let Some((fixed, fixed_at)) = vals.iter().find_map(|v| match v {
-            Val::Fixed { ty, origin, .. } => Some((ty.clone(), *origin)),
+        let Some((first, fixed, fixed_at)) = vals.iter().enumerate().find_map(|(i, v)| match v {
+            Val::Fixed { ty, origin, .. } => Some((i, ty.clone(), *origin)),
             Val::Expr(..) => None,
         }) else {
             return Ty::Unknown;
         };
         let mut ok = true;
-        for v in vals {
+        for (i, v) in vals.iter().enumerate() {
             match v {
                 Val::Fixed {
                     ty,
                     origin,
                     whole,
-                    index,
+                    want,
                 } => {
-                    if *origin == fixed_at || self.trial(|w| w.unify(ty, &fixed, 0)) {
+                    if i == first || self.trial(|w| w.unify(ty, &fixed, 0)) {
                         continue;
                     }
                     ok = false;
-                    if self.mismatched_at(*origin) || self.inside_mismatch(*origin) {
+                    let at = self.tail_value(*origin);
+                    if self.mismatched_at(*origin)
+                        || self.inside_mismatch(*origin)
+                        || self.inside_mismatch(at)
+                    {
                         continue;
                     }
-                    let expected = match self.tab.resolve(whole) {
-                        Ty::Named(d, mut a) => {
-                            if let Some(x) = a.get_mut(*index) {
+                    let expected = match (want, self.tab.resolve(whole)) {
+                        (Want::Param(param, var), _) => put_var(param, *var, &fixed, 0),
+                        (Want::Index(i), Ty::Named(d, mut a)) => {
+                            if let Some(x) = a.get_mut(*i) {
                                 *x = fixed.clone();
                             }
                             Ty::Named(d, a)
                         }
-                        Ty::Tuple(mut a) => {
-                            if let Some(x) = a.get_mut(*index) {
+                        (Want::Index(i), Ty::Tuple(mut a)) => {
+                            if let Some(x) = a.get_mut(*i) {
                                 *x = fixed.clone();
                             }
                             Ty::Tuple(a)
                         }
-                        other => other,
+                        (Want::Index(_), other) => other,
                     };
-                    let at = self.ast.span(self.tail_value(*origin));
-                    self.mismatch(at, &expected, whole);
+                    self.mismatch(self.ast.span(at), &expected, whole);
                 }
                 Val::Expr(n, t) => ok &= self.enter_fixed(*n, t, &fixed, fixed_at, depth),
             }
@@ -704,15 +794,19 @@ impl Walk<'_, '_> {
                     at.extend(kids.into_iter().map(|(k, kt)| Val::Expr(k, kt)));
                 }
                 // A value whose type there is still open, as `None`'s
-                // beside `Some(n)`, takes no part either.
-                None if matches!(self.tab.resolve(&arg), Ty::Var(v) if !self.tab.is_literal(v)) => {
+                // beside `Some(n)`, takes no part either, nor does one an
+                // inner join found open and bound.
+                None if self.open_slots.contains(&(*n, i))
+                    || matches!(self.tab.resolve(&arg), Ty::Var(v) if !self.tab.is_literal(v)) =>
+                {
+                    self.open_slots.insert((*n, i));
                     open.push(arg);
                 }
                 None => at.push(Val::Fixed {
                     ty: arg,
                     origin: *n,
                     whole: t.clone(),
-                    index: i,
+                    want: Want::Index(i),
                 }),
             }
         }
@@ -770,6 +864,431 @@ impl Walk<'_, '_> {
         }
         self.join_level(&vals, &head)
             .unwrap_or_else(|| self.env.root(&head))
+    }
+}
+
+impl Walk<'_, '_> {
+    /// The join of call variable `var` over arguments `pairs` (each with
+    /// its parameter's type), `None` when no argument mentions it but
+    /// deferred lambdas (decision RC-8h): the first bare argument and each
+    /// nested one is typed against private variables in `expects`, so no
+    /// argument settles `var` before the join closes.
+    pub(super) fn open_arg_join(
+        &mut self,
+        var: u32,
+        pairs: &[(u32, Ty)],
+        expects: &mut HashMap<u32, Ty>,
+    ) -> Option<ArgJoin> {
+        let mut j = ArgJoin {
+            var,
+            args: Vec::new(),
+            nested: Vec::new(),
+            privs: Vec::new(),
+        };
+        for (a, p) in pairs {
+            let p = self.tab.resolve(p);
+            if !occurs(&self.tab, var, &p, 0) || self.deferred_arg(*a) {
+                continue;
+            }
+            if matches!(p, Ty::Var(x) if x == var) {
+                j.args.push(*a);
+            } else {
+                j.nested.push((*a, p));
+            }
+        }
+        if j.args.is_empty() && j.nested.is_empty() {
+            return None;
+        }
+        let mut made = Vec::new();
+        if let Some(&head) = j.args.first() {
+            let v = self.join_var(&mut made);
+            expects.insert(head, v);
+        }
+        for (a, _) in &j.nested {
+            if let Some(e) = expects.get(a) {
+                let e = self.privatize(e, var, &mut j.privs);
+                expects.insert(*a, e);
+            }
+        }
+        Some(j)
+    }
+
+    /// Whether argument `a` is typed after its call's joins settle, adding
+    /// no value to them (decisions RC-8e, RC-8h): a lambda with a parameter
+    /// written without a type, or a list, tuple or constructor call built
+    /// around one, in parentheses or not.
+    pub(super) fn deferred_arg(&self, a: u32) -> bool {
+        let mut stack: Vec<u32> = self.ast.nodes(a).last().into_iter().collect();
+        while let Some(x) = stack.pop() {
+            match self.ast.kind(x) {
+                Some(SyntaxKind::Lambda) if self.unannotated(x) => return true,
+                Some(SyntaxKind::ParenExpr | SyntaxKind::ListExpr | SyntaxKind::TupleExpr) => {
+                    stack.extend(self.ast.nodes(x));
+                }
+                Some(SyntaxKind::CallExpr) => {
+                    let ctor = self.ast.nodes(x).next().is_some_and(|c| {
+                        self.ast.kind(c) == Some(SyntaxKind::NameExpr)
+                            && self.ast.upper(c).is_some()
+                    });
+                    if let Some(l) = self.ast.node_of(x, SyntaxKind::ArgList)
+                        && ctor
+                    {
+                        stack.extend(self.ast.nodes(l).filter_map(|g| self.ast.nodes(g).last()));
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether lambda `x` has a parameter written without a type.
+    fn unannotated(&self, x: u32) -> bool {
+        self.ast
+            .node_of(x, SyntaxKind::LamParamList)
+            .is_some_and(|l| {
+                self.ast.nodes(l).any(|p| {
+                    !self
+                        .ast
+                        .nodes(p)
+                        .any(|c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                })
+            })
+    }
+
+    /// `t` with each occurrence of variable `var` a fresh join variable,
+    /// added to `made`.
+    fn privatize(&mut self, t: &Ty, var: u32, made: &mut Vec<u32>) -> Ty {
+        let t = self.tab.resolve(t);
+        map_var(&t, var, &mut || self.join_var(made), 0)
+    }
+
+    /// The arguments of join `j` in source order, each with its parameter
+    /// type when it holds the variable nested.
+    fn arg_order(j: &ArgJoin) -> Vec<(u32, Option<&Ty>)> {
+        let mut order: Vec<(u32, Option<&Ty>)> = j
+            .args
+            .iter()
+            .map(|a| (*a, None))
+            .chain(j.nested.iter().map(|(a, p)| (*a, Some(p))))
+            .collect();
+        order.sort_by_key(|(a, _)| *a);
+        order
+    }
+
+    /// The values at the variable of join `j` of its argument `a`, of type
+    /// `t`, added to `at`; `a`'s expression is returned.
+    fn arg_values(
+        &mut self,
+        j: &ArgJoin,
+        (a, p): (u32, Option<&Ty>),
+        t: &Ty,
+        at: &mut Vec<Val>,
+    ) -> u32 {
+        // The argument's expression, where a refinement site is read.
+        let e = self.ast.nodes(a).last().unwrap_or(a);
+        match p {
+            None => at.push(Val::Expr(e, t.clone())),
+            Some(p) => self.values_at(j.var, p, (e, t), at, 0),
+        }
+        e
+    }
+
+    /// The head of join `j` for its argument `arg`: the first value at its
+    /// variable, in source order, of the arguments typed in `kids` before
+    /// `arg` that is not `Never` or `Unknown` (decisions RC-8h, RC-8i).
+    /// Its node, `None` for a fixed value, and its type.
+    pub(super) fn arg_head(
+        &mut self,
+        j: &ArgJoin,
+        kids: &[(u32, Ty)],
+        arg: u32,
+    ) -> Option<(Option<u32>, Ty)> {
+        for (a, p) in Self::arg_order(j) {
+            if a >= arg {
+                break;
+            }
+            let Some((_, t)) = kids.iter().find(|(k, _)| *k == a) else {
+                continue;
+            };
+            let mut at = Vec::new();
+            self.arg_values(j, (a, p), t, &mut at);
+            let head = at.into_iter().find_map(|v| {
+                let (n, t) = match v {
+                    Val::Expr(n, t) => (Some(n), t),
+                    Val::Fixed { ty, .. } => (None, ty),
+                };
+                let t = self.tab.resolve(&t);
+                (!matches!(t, Ty::Never | Ty::Unknown)).then_some((n, t))
+            });
+            if head.is_some() {
+                return head;
+            }
+        }
+        None
+    }
+
+    /// Settles argument join `j` from the call's typed arguments `kids`
+    /// (decisions RC-8b, RC-8h, IV-14): its variable becomes the join of
+    /// its values, each private variable still open takes it, and each
+    /// value built at the call is re-recorded at it (decision RC-8f).
+    pub(super) fn close_arg_join(&mut self, j: &ArgJoin, kids: &[(u32, Ty)]) {
+        let mut at = Vec::new();
+        let mut built = Vec::new();
+        for (a, p) in Self::arg_order(j) {
+            let Some((_, t)) = kids.iter().find(|(k, _)| *k == a) else {
+                continue;
+            };
+            let e = self.arg_values(j, (a, p), t, &mut at);
+            built.push((e, p));
+        }
+        if !self.env.inert_ops.is_empty() {
+            let met = at.iter().map(|v| match v {
+                Val::Expr(_, t) | Val::Fixed { ty: t, .. } => t.clone(),
+            });
+            self.var_args.entry(j.var).or_default().extend(met);
+        }
+        // A value that leaves a position open, as `None`, takes the join
+        // there (decision RC-8g).
+        let open: Vec<Ty> = at
+            .iter()
+            .filter_map(|v| match v {
+                Val::Expr(_, t) => {
+                    let mut vars = Vec::new();
+                    self.tab.free_vars(t, &mut vars);
+                    vars.iter()
+                        .any(|v| !self.tab.is_literal(*v))
+                        .then(|| t.clone())
+                }
+                Val::Fixed { .. } => None,
+            })
+            .collect();
+        let joined = self.join_arg_values(j.var, at);
+        let var = Ty::Var(j.var);
+        if let Some(t) = &joined {
+            self.try_unify(&var, t);
+            for o in &open {
+                self.try_unify(o, t);
+            }
+            for (e, p) in built {
+                let at = match p {
+                    None => t.clone(),
+                    Some(p) => put_var(p, j.var, t, 0),
+                };
+                self.rerecord(e, &at, 0);
+            }
+        }
+        let to = joined.unwrap_or(var);
+        for p in &j.privs {
+            if matches!(self.tab.shallow(&Ty::Var(*p)), Ty::Var(_)) {
+                self.try_unify(&Ty::Var(*p), &to);
+            }
+        }
+    }
+
+    /// The values at variable `var` of node `n` of type `t`, typed against
+    /// parameter type `p`, added to `at`: `n` itself where `p` is `var`; a
+    /// container built at the call, its children at each position of `p`;
+    /// any other value, its type at each of `var`'s positions in `p`, as a
+    /// fixed value. An open position adds none, nor does a position a
+    /// join found open (decision RC-8g).
+    fn values_at(&mut self, var: u32, p: &Ty, (n, t): (u32, &Ty), at: &mut Vec<Val>, depth: usize) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        let p = self.tab.resolve(p);
+        if matches!(p, Ty::Var(x) if x == var) {
+            at.push(Val::Expr(n, t.clone()));
+            return;
+        }
+        if !occurs(&self.tab, var, &p, 0) {
+            return;
+        }
+        if let Some(slots) = self.parts(n, 0)
+            && let Ty::Named(_, pa) | Ty::Tuple(pa) = &p
+            && pa.len() == slots.len()
+        {
+            for (q, kids) in pa.iter().zip(slots) {
+                for (k, kt) in kids {
+                    self.values_at(var, q, (k, &kt), at, depth + 1);
+                }
+            }
+            return;
+        }
+        let whole = self.tab.resolve(t);
+        let (Ty::Named(_, pa) | Ty::Tuple(pa), Ty::Named(_, ta) | Ty::Tuple(ta)) = (&p, &whole)
+        else {
+            return self.fixed_at(var, (&p, &whole), (n, &p, &whole), at, depth);
+        };
+        if !(0..ta.len()).any(|i| self.open_slots.contains(&(n, i))) {
+            return self.fixed_at(var, (&p, &whole), (n, &p, &whole), at, depth);
+        }
+        for (i, (q, u)) in pa.iter().zip(ta).enumerate() {
+            if !self.open_slots.contains(&(n, i)) {
+                self.fixed_at(var, (q, u), (n, &p, &whole), at, depth + 1);
+            }
+        }
+    }
+
+    /// The fixed values of node `n` (typed against `param`, of type
+    /// `whole`) at `var`'s positions in `p`, walked alongside its type
+    /// there `t`.
+    fn fixed_at(
+        &mut self,
+        var: u32,
+        (p, t): (&Ty, &Ty),
+        (n, param, whole): (u32, &Ty, &Ty),
+        at: &mut Vec<Val>,
+        depth: usize,
+    ) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        let t = self.tab.resolve(t);
+        match (p, &t) {
+            (Ty::Var(x), _) if *x == var => {
+                let open = matches!(t, Ty::Var(v) if !self.tab.is_literal(v));
+                if open || matches!(t, Ty::Never | Ty::Unknown) {
+                    return;
+                }
+                at.push(Val::Fixed {
+                    ty: t,
+                    origin: n,
+                    whole: whole.clone(),
+                    want: Want::Param(param.clone(), var),
+                });
+            }
+            (Ty::Named(d, pa), Ty::Named(e, ta)) if d == e && pa.len() == ta.len() => {
+                for (q, u) in pa.iter().zip(ta) {
+                    self.fixed_at(var, (q, u), (n, param, whole), at, depth + 1);
+                }
+            }
+            (Ty::Tuple(pa), Ty::Tuple(ta)) if pa.len() == ta.len() => {
+                for (q, u) in pa.iter().zip(ta) {
+                    self.fixed_at(var, (q, u), (n, param, whole), at, depth + 1);
+                }
+            }
+            (Ty::Fn(pp, pr), Ty::Fn(tp, tr)) if pp.len() == tp.len() => {
+                for ((_, q), (_, u)) in pp.iter().zip(tp) {
+                    self.fixed_at(var, (q, u), (n, param, whole), at, depth + 1);
+                }
+                self.fixed_at(var, (pr, tr), (n, param, whole), at, depth + 1);
+            }
+            _ => {}
+        }
+    }
+
+    /// The type of variable `var` from its values `at`, `None` when it has
+    /// none: `Unknown` after a value's E0200, or two fixed values that
+    /// differ (E0200 at the later), or a value whose base is not the
+    /// first's (E0200 at it). Bounded by `Add`, `Sub` or `Mul`, the fixed
+    /// type, else the base of the first value; otherwise their join.
+    fn join_arg_values(&mut self, var: u32, at: Vec<Val>) -> Option<Ty> {
+        let vals: Vec<Val> = at
+            .into_iter()
+            .filter(|v| match v {
+                Val::Expr(_, t) | Val::Fixed { ty: t, .. } => {
+                    !matches!(self.tab.resolve(t), Ty::Never | Ty::Unknown)
+                }
+            })
+            .collect();
+        if vals.is_empty() {
+            return None;
+        }
+        let exprs: Vec<(u32, Ty)> = vals
+            .iter()
+            .filter_map(|v| match v {
+                Val::Expr(n, t) => Some((*n, self.tab.resolve(t))),
+                Val::Fixed { .. } => None,
+            })
+            .collect();
+        if exprs.iter().any(|(n, _)| self.mismatched_at(*n)) {
+            return Some(Ty::Unknown);
+        }
+        let fixed: Vec<Val> = vals
+            .iter()
+            .filter(|v| matches!(v, Val::Fixed { .. }))
+            .cloned()
+            .collect();
+        // Two fixed values that differ: E0200 at the later, and no other
+        // fit check at the call.
+        if fixed.len() > 1 && matches!(self.join_fixed(&fixed, 0), Ty::Unknown) {
+            return Some(Ty::Unknown);
+        }
+        let fixed = fixed.first().and_then(|v| match v {
+            Val::Fixed { ty, .. } => Some(ty.clone()),
+            Val::Expr(..) => None,
+        });
+        let arith = self.arith_vars.contains(&var);
+        // Bounded, the values meet the fixed type at its base only.
+        let head = match (&fixed, arith) {
+            (Some(f), true) => Some(self.env.root(f)),
+            (None, _) => exprs.first().map(|(_, t)| t.clone()),
+            (Some(_), false) => None,
+        };
+        if let Some(head) = head {
+            let want = self.top_shape(&self.root_top(&head));
+            let skip = usize::from(fixed.is_none());
+            for (n, t) in exprs.iter().skip(skip) {
+                let have = self.top_shape(t);
+                if self.trial(|w| w.unify_top(&have, &want)) {
+                    continue;
+                }
+                let at = self.tail_value(*n);
+                if !self.inside_mismatch(at) {
+                    self.mismatch(self.ast.span(at), &self.root_top(&head), t);
+                }
+                return Some(Ty::Unknown);
+            }
+        }
+        if arith {
+            return Some(match (fixed, exprs.first()) {
+                (Some(f), _) => f,
+                (None, Some((_, h))) => self.env.root(h),
+                (None, None) => return None,
+            });
+        }
+        self.join_at(vals, 0)
+    }
+
+    /// `t` at its base with a fresh variable at each type argument of a
+    /// named type or tuple, so only its top level is compared.
+    fn top_shape(&mut self, t: &Ty) -> Ty {
+        match self.tab.resolve(t) {
+            Ty::Named(d, a) => {
+                Ty::Named(d, a.iter().map(|_| self.tab.fresh(Origin::Param)).collect())
+            }
+            Ty::Tuple(a) => Ty::Tuple(a.iter().map(|_| self.tab.fresh(Origin::Param)).collect()),
+            r => self.root_top(&r),
+        }
+    }
+}
+
+/// `t` with variable `var` replaced by `with`.
+fn put_var(t: &Ty, var: u32, with: &Ty, depth: usize) -> Ty {
+    map_var(t, var, &mut || with.clone(), depth)
+}
+
+/// `t` with each occurrence of variable `var` replaced by a call of
+/// `with`, in order.
+fn map_var(t: &Ty, var: u32, with: &mut impl FnMut() -> Ty, depth: usize) -> Ty {
+    if depth > MAX_DEPTH {
+        return t.clone();
+    }
+    match t {
+        Ty::Var(x) if *x == var => with(),
+        Ty::Named(d, a) => Ty::Named(
+            d.clone(),
+            a.iter().map(|x| map_var(x, var, with, depth + 1)).collect(),
+        ),
+        Ty::Tuple(a) => Ty::Tuple(a.iter().map(|x| map_var(x, var, with, depth + 1)).collect()),
+        Ty::Fn(ps, r) => Ty::Fn(
+            ps.iter()
+                .map(|(m, x)| (*m, map_var(x, var, with, depth + 1)))
+                .collect(),
+            Box::new(map_var(r, var, with, depth + 1)),
+        ),
+        _ => t.clone(),
     }
 }
 

@@ -1,0 +1,144 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn stop() -> Never { todo }
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+fn spread_last<T>(xs: List<T>, x: T) -> List<T> { xs }
+
+fn two<T>(x: T, a: List<T>; b: List<T>) -> T { x }
+
+fn add<T: Add>(x: T; xs: List<T>) -> T { x }
+
+fn add_last<T: Add>(xs: List<T>; x: T) -> T { x }
+
+fn twice<T>(x: T, xs: List<T>) -> T { x }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn same3<T>(a: T; b: T, c: T) -> T { a }
+
+fn tri<T>(xs: List<T>, a: T; b: T) -> T { a }
+
+fn pair2<T>(x: (T, T); y: T) -> T { y }
+
+// A nested value not built at the call fixes `T`: the bare `big()` is out
+// of `Pct`'s range, E0700 at it in either order (decisions RC-8c, RC-8h).
+fn fixed_nested(ps: List<Pct>) -> Int {
+  let a = spread(big(), ps)
+  let b = spread_last(ps, big())
+  return a.len() + b.len()
+}
+
+// A nested leaf that misses the first value's base: one E0200, at the
+// later of the two in source order.
+fn leaf_mismatch() -> Int {
+  let a = spread(big(), ["s"])
+  let b = spread_last(["s"], big())
+  return a.len() + b.len()
+}
+
+// The same under an `Add` bound.
+fn arith_leaf_mismatch() -> Int {
+  let _ = add(big(), xs: ["s"])
+  let _ = add_last(["s"], x: big())
+  return 0
+}
+
+// Two fixed values that disagree: one E0200, at the later one, and no
+// report at the bare value.
+fn disagree(ps: List<Pct>, ns: List<Int>) -> Int {
+  let _ = two(big(), ps, b: ns)
+  let _ = two(big(), ns, b: ps)
+  return 0
+}
+
+// Bounded by `Add`, a fixed refinement is `T`: one E0240, no E0700 at
+// the bare value, in either order.
+fn arith_fixed(ps: List<Pct>) -> Int {
+  let _ = add(big(), xs: ps)
+  let _ = add_last(ps, x: big())
+  return 0
+}
+
+// Function values at `T`, a named one bare and one in a built list: the
+// later one that misses the first's type is one E0200, in either order
+// (decision RC-8h).
+fn annotated_fixed(f: fn(Int) -> Int) -> Int {
+  let g = fn(x: Pct) -> Pct { x }
+  let _ = twice(f, [g])
+  let _ = same(g, other: f)
+  return 0
+}
+
+// Only unannotated lambdas: nothing decides `T`, E0210 in either order.
+fn lambdas_only(n: Int) -> Int {
+  let _ = same(fn(x) { x }, other: fn(y) { y })
+  let _ = twice(fn(x) { x }, [fn(y) { y }])
+  return 0
+}
+
+// A `Never` head adds no value: `"s"` misses `fifty()`'s base, one E0200
+// at it (decision RC-8i).
+fn never_head(n: Int) -> Int {
+  if n > 0 {
+    let _ = same3(stop(), b: fifty(), c: "s")
+    return 0
+  }
+  return 0
+}
+
+// A call whose result a receiver decides is not built at the join: it
+// fixes its position, as a name does (decision RC-8c).
+fn receiver_decided(ps: List<Pct>, ns: List<Int>) -> Int {
+  let xs = [ps.slice(from: 0, to: 1), ns]
+  let ys = [ns, ps.slice(from: 0, to: 1)]
+  return xs.len() + ys.len()
+}
+
+// The head is the first value at `T` in source order, a nested leaf or a
+// fixed value's type included: a later value that misses its base is one
+// E0200, and a literal out of its range one E0201, as in a list.
+fn head_in_order(ps: List<Pct>, x8: Int8) -> Int {
+  let _ = tri(["s"], 1, b: "t")
+  let _ = tri(ps, "s", b: fifty())
+  let _ = tri([x8], 300, b: 1)
+  return 0
+}
+
+// A tuple not built at the call fixes both of its positions.
+fn fixed_tuple(p: (Pct, Pct)) -> Int {
+  let _ = pair2(p, y: big())
+  return 0
+}
+
+// A built tuple of the wrong arity is one E0200 at it; the join settles
+// from the other values.
+fn tuple_arity() -> Int {
+  let _ = pair2((fifty(), big(), 1), y: 2)
+  return 0
+}
+
+// An unknown name reports once; the join adds nothing for it.
+fn unknown_value() -> Int {
+  let _ = spread(nope, [fifty(), big()])
+  let _ = spread_last([gone], big())
+  let _ = tri([fifty()], lost, b: "s")
+  return 0
+}
+
+fn app<T>(p: (T, fn(T) -> T); y: T) -> T { y }
+
+// A nested argument holding an unannotated lambda is deferred whole, so
+// its other leaves add no value: `T` is `Pct`, E0700 at `big()`. Today's
+// behaviour, #518 revisits it (decision RC-8h).
+fn lambda_leaf_deferred_whole() -> Int {
+  let _ = app((big(), fn(x) { x }), y: fifty())
+  return 0
+}
