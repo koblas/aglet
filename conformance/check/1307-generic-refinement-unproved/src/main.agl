@@ -1,0 +1,52 @@
+module app
+
+// A value the form does not prove is E0700, with a `.of` fix that names
+// the refinement without its type arguments.
+pub type Few<T> = List<T> len 1..=3
+
+fn long() -> Few<Int> {
+  [1, 2, 3, 4]
+}
+
+fn from(ys: List<Int>) -> Few<Int> { ys }
+
+// An unlisted form proves nothing (IV-9).
+type E<T> = List<T> in []..=[]
+
+fn k() -> E<Int> {
+  [1]
+}
+
+// A level over an instance of `E` is unlisted too.
+type B2 = E<Int> in [1]..=[2]
+
+fn lit() -> B2 {
+  [1]
+}
+
+// The form is the declaration's: `len` over `T` is unlisted, so
+// `L<String>` proves nothing though `String len` is listed (SR-G2e).
+type L<T> = T len 1..=3
+
+fn short() -> L<String> { "ab" }
+
+// The form of a level over an instance is read at its substituted root.
+type P<T> = T in ..
+
+type Q = P<Int> in 0..=10
+
+fn q2() -> Q { 50 }
+
+type W<T> = T in ..
+
+fn div(a: Int; b: W<Int>) -> Int {
+  a / b
+}
+
+fn f(x: W<Int>) -> Int
+  requires x > 0
+{ x }
+
+fn g() -> Int {
+  f(-1)
+}

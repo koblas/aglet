@@ -1451,11 +1451,13 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         };
         let mut fixes = Vec::new();
         if crate::lower::of_built(w.env, expected) {
-            let of = w.name_of(expected);
+            // The call names the type without its arguments, which a
+            // path does not take: `Few.of(ys)`.
+            let (of, path) = (w.name_of(expected), w.head_name(expected));
             fixes.push(fix(
-                format!("check it with `{of}.of`, which returns an `Option<{of}>`"),
+                format!("check it with `{path}.of`, which returns an `Option<{of}>`"),
                 span,
-                format!("{of}.of({text})"),
+                format!("{path}.of({text})"),
             ));
         }
         let message = match fail {

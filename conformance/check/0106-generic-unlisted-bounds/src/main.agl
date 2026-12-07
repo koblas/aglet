@@ -1,0 +1,44 @@
+module app
+
+// Bounds that hold for every type argument: no diagnostic (SR-G2e).
+type A<T> = List<T> in []..=[]
+
+type O<T> = Option<T> in None..=None
+
+// Through a chain, the root is in `B`'s own parameter.
+type B<T> = A<T> in []..=[]
+
+// Over an instance, the root is `List<Int>`.
+type B2 = A<Int> in [1]..=[2]
+
+fn of(xs: List<Int>) -> Option<B2> {
+  B2.of(xs)
+}
+
+// Each level's base uses its parameter twice, so the root doubles at
+// each level. `D8`'s, 1023 nodes in its own parameter, is within the
+// limit of 1024, so each level is checked as any other.
+type D0<T> = (T, T) in ..
+
+type D1<T> = D0<(T, T)> in ..
+
+type D2<T> = D1<(T, T)> in ..
+
+type D3<T> = D2<(T, T)> in ..
+
+type D4<T> = D3<(T, T)> in ..
+
+type D5<T> = D4<(T, T)> in ..
+
+type D6<T> = D5<(T, T)> in ..
+
+type D7<T> = D6<(T, T)> in ..
+
+type D8<T> = D7<(T, T)> in ..
+
+fn same(x: D8<Int>) -> D8<Int> { x }
+
+fn root(x: D1<Int>) -> ((Int, Int), (Int, Int)) { x }
+
+// An argument wider than one node may take the root past 1024 nodes.
+fn wide(x: D8<(Int, Int)>) -> D8<(Int, Int)> { x }

@@ -1,0 +1,88 @@
+module app
+
+// A refined value is accepted wherever its base is expected (DOC-SPEC 12),
+// with the refinement's type arguments put in for its own parameters.
+pub type Few<T> = List<T> len 1..=3
+
+type Fewer<U> = Few<U> len 1..=2
+
+type R<A, B> = Result<A, B> in ..
+
+// Parameters swapped at the second level: `S<Int, String>` is a
+// `Result<String, Int>`.
+type S<A, B> = R<B, A> in ..
+
+fn total(xs: List<Int>) -> Int {
+  xs.len()
+}
+
+fn args(xs: Few<Int>, ys: Fewer<Int>) -> Int {
+  total(xs) + total(ys)
+}
+
+fn bound(xs: Few<Int>) -> Int {
+  let l: List<Int> = xs
+  return l.len()
+}
+
+fn back(xs: Fewer<Int>) -> List<Int> { xs }
+
+fn joined(xs: Few<Int>, ys: List<Int>; c: Bool) -> Int {
+  let z = if c { xs } else { ys }
+  return z.len()
+}
+
+fn same(xs: Few<Int>) -> Bool {
+  xs == [1]
+}
+
+fn made() -> Few<Int> {
+  [1, 2]
+}
+
+fn gen<U>(xs: Few<U>) -> List<U> { xs }
+
+fn swapped(s: S<Int, String>) -> Result<String, Int> { s }
+
+// A level over an instance reads its form at the substituted root of its
+// own declared base: `Q`'s root is `Int`, so the literal is proved.
+type P<T> = T in ..
+
+type Q = P<Int> in 0..=10
+
+fn q() -> Q { 5 }
+
+type W<T> = T in ..
+
+type X = W<Int> in 0..=5
+
+fn of(n: Int) -> Option<X> {
+  X.of(n)
+}
+
+// Interfaces and `Data` are read at the substituted root.
+fn sh(a: W<Int>) -> String { f"{a}" }
+
+fn big<T: Ord>(a: T; b: T) -> T {
+  if a > b {
+    a
+  } else {
+    b
+  }
+}
+
+fn o(a: W<Int>) -> W<Int> {
+  big(a, b: a)
+}
+
+fn h<T: Data>(x: T) -> Bool { true }
+
+fn d(a: Few<Int>) -> Bool {
+  h(a)
+}
+
+// Two levels of one chain join at the wider one.
+fn mixed(xs: Few<Int>, ys: Fewer<Int>; c: Bool) -> Int {
+  let z = if c { xs } else { ys }
+  return z.len()
+}

@@ -1,0 +1,21 @@
+module app
+
+// A bound over a generic root is typed once, with the parameters rigid
+// (SR-G2e): `1` is not a `T`, so E0200, and the declaration is bad.
+type S<T> = List<T> in [1]..=["a"]
+
+type O<T> = Option<T> in Some(1)..=None
+
+type W<T> = T in 0..=10
+
+type A<T> = List<T> in []..=[]
+
+// Over an instance, the root is `List<Int>`: E0200 at `"a"`.
+type B = A<Int> in [1]..=["a"]
+
+// A bad declaration's uses are silent (IV-19).
+fn s() -> S<Int> {
+  [1]
+}
+
+fn w() -> W<Int> { 3 }

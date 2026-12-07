@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Result<Int, String>`, found `S<Int, String>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 56,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<String>`, found `Few<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Late | X<Missing>`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 35
+      }
+    }
+  }
+]

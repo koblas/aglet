@@ -1,0 +1,225 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Few.of([1, 2, 3, 4])",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "check it with `Few.of`, which returns an `Option<Few<Int>>`"
+      }
+    ],
+    "message": "this literal does not fit `Few<Int>`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Few.of(ys)",
+            "span": {
+              "end": {
+                "col": 40,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 38,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "check it with `Few.of`, which returns an `Option<Few<Int>>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Few<Int>`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`E<Int>` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`B2` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`L<String>` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "50.clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 38
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Q`"
+      }
+    ],
+    "message": "`Q` takes 0..=10, but this value is 50",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires x > 0` of `f` false: `x` is -1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 51
+      }
+    }
+  }
+]
