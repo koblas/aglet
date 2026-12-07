@@ -1,0 +1,7 @@
+module app.spec
+
+import app
+
+fn test_nested(t: Test) {
+  t.equal(app.nested(), want: 2)
+}

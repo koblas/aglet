@@ -1,0 +1,19 @@
+module app
+
+// Twelve nested receiver fixes: each overlaps the one around it, so one
+// level lands a pass, and `agl fix` keeps going until none is left.
+interface Walk {
+  fn bump(self) -> Self
+}
+
+pub type Box = { size: Int }
+
+impl Walk for Box {
+  fn bump(self) -> Box {
+    Box(self.size + 1)
+  }
+}
+
+pub fn deep(b: Box) -> Box {
+  b.bump().bump().bump().bump().bump().bump().bump().bump().bump().bump().bump().bump()
+}

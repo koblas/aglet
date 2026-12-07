@@ -1,0 +1,25 @@
+module app
+
+interface Walk {
+  fn walk(self) -> Int
+
+  fn named(n: Int) -> Self
+}
+
+type Box = { size: Int }
+
+impl Walk for Box {
+  fn walk(self) -> Int {
+    self.size
+  }
+
+  fn named(n: Int) -> Box {
+    Box(n)
+  }
+}
+
+fn id(b: Box) -> Box { b }
+
+pub fn nested() -> Int {
+  id(Box.named(2)).walk()
+}

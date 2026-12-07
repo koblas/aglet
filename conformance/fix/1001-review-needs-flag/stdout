@@ -1,0 +1,5 @@
+fixed src/main.agl
+src/main.agl:10:5-10:6: error[E0108] this arm is never reached: the arms above it match every value it matches (unreachable-arm)
+  fix (review): remove the arm
+    10:1-11:1 -> ""
+  docs: agl explain E0108
