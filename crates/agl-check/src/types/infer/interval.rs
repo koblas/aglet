@@ -197,16 +197,34 @@ enum Fail {
     Matching,
 }
 
+/// An interval, and whether it is tainted: computed from a value whose
+/// type chain holds a bound with an error, which is then the root cause
+/// of anything it fails to prove (decision IV-19b).
+type Tiv = (Iv, bool);
+
+/// [`Tiv`] for a node that may have no interval (a type with no range,
+/// such as a refinement whose chain meets a cycle) but is still tainted.
+type Val = (Option<Iv>, bool);
+
+/// The value a node of a type with no range computes with: it is only
+/// read for its taint.
+const ALL: Iv = Iv {
+    lo: i128::MIN,
+    hi: i128::MAX,
+};
+
 /// What the prover reads: the walker, and the facts it settles once.
 pub(super) struct Prover<'w, 'e, 'a> {
     w: &'w Walk<'e, 'a>,
     parents: Vec<u32>,
     binds: HashMap<usize, u32>,
     tys: HashMap<u32, Ty>,
-    memo: HashMap<u32, Option<Iv>>,
-    bind_memo: HashMap<usize, Option<Iv>>,
+    memo: HashMap<u32, Val>,
+    bind_memo: HashMap<usize, Val>,
     /// `arm_interval` per arm.
-    arm_memo: HashMap<u32, Option<Iv>>,
+    arm_memo: HashMap<u32, Val>,
+    /// [`Prover::bad_chain`] per type.
+    bad_memo: HashMap<Ty, bool>,
     depth: usize,
 }
 
@@ -244,6 +262,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             memo: HashMap::new(),
             bind_memo: HashMap::new(),
             arm_memo: HashMap::new(),
+            bad_memo: HashMap::new(),
             depth: 0,
         }
     }
@@ -344,6 +363,32 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         }
     }
 
+    /// Whether `t` or a refinement it refines has a bound with an error.
+    fn bad_chain(&mut self, t: &Ty) -> bool {
+        if self.w.env.bad_bounds.is_empty() {
+            return false;
+        }
+        if let Some(&b) = self.bad_memo.get(t) {
+            return b;
+        }
+        let b = self.bad_level(t) || self.w.refinement_chain(t).iter().any(|l| self.bad_level(l));
+        self.bad_memo.insert(t.clone(), b);
+        b
+    }
+
+    /// Whether node `n`'s type chain holds a bad level.
+    fn bad_node(&mut self, n: u32) -> bool {
+        match self.ty(n).cloned() {
+            Some(t) => self.bad_chain(&t),
+            None => false,
+        }
+    }
+
+    /// The range of node `n`'s root integer type.
+    fn node_root(&self, n: u32) -> Option<Iv> {
+        self.ty(n).and_then(|t| self.w.root_range(t))
+    }
+
     /// Whether package refinement `t`'s bound has an error.
     fn bad_level(&self, t: &Ty) -> bool {
         let Ty::Named(Def::Pkg { module, name }, _) = t else {
@@ -363,55 +408,86 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
 
     /// The interval of integer expression `n`; `None` for any other.
     pub(super) fn iv(&mut self, n: u32) -> Option<Iv> {
+        self.ivt(n).0
+    }
+
+    /// Whether node `n` is tainted, an interval or not.
+    fn tainted(&mut self, n: u32) -> bool {
+        self.ivt(n).1
+    }
+
+    /// [`Prover::iv`], and whether it is tainted: `n`'s type chain holds a
+    /// bad level, or its value is computed from a tainted operand. A node
+    /// whose type has no range (a refinement whose chain meets a cycle,
+    /// or what is computed from one) has no interval, but may be tainted.
+    fn ivt(&mut self, n: u32) -> Val {
         if let Some(v) = self.memo.get(&n) {
             return *v;
         }
-        let range = self.node_range(n)?;
+        let range = self.node_range(n);
+        // With no bad level in the package nothing is tainted, so a node
+        // with no range has nothing to compute.
+        if range.is_none() && self.w.env.bad_bounds.is_empty() {
+            return (None, false);
+        }
+        let own = self.bad_node(n);
         if self.depth > MAX_NEST {
-            return Some(range);
+            return (range, own);
         }
         // A cycle, which the tree should not hold, gets the type's range.
-        self.memo.insert(n, Some(range));
+        self.memo.insert(n, (range, own));
         self.depth += 1;
-        let v = self.compute(n, range).map(|v| v.meet(range));
+        let v = self.compute(n, range.unwrap_or(ALL));
         self.depth -= 1;
-        let v = v.or(Some(range));
+        let v = match (range, v) {
+            (Some(range), Some((v, t))) => (Some(fit(v, range, self.node_root(n))), t || own),
+            (range, v) => (range, own || v.is_some_and(|(_, t)| t)),
+        };
         self.memo.insert(n, v);
         v
     }
 
-    fn compute(&mut self, n: u32, range: Iv) -> Option<Iv> {
+    fn compute(&mut self, n: u32, range: Iv) -> Option<Tiv> {
         let w = self.w;
         match self.kind(n)? {
-            SyntaxKind::Literal => w.const_int(&w.ast, n).map(Iv::point),
-            SyntaxKind::ParenExpr => self.iv(w.ast.nodes(n).next()?),
+            SyntaxKind::Literal => w.const_int(&w.ast, n).map(|v| (Iv::point(v), false)),
+            SyntaxKind::ParenExpr => {
+                let (v, t) = self.ivt(w.ast.nodes(n).next()?);
+                Some((v.unwrap_or(range), t))
+            }
             SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Minus) => {
                 let inner = w.ast.nodes(n).next()?;
                 // A negated literal is one value: its magnitude may lie
                 // outside the type (`-128` at `Int8`), so it is not met
                 // with the type's range first.
                 if let Some(v) = w.const_int(&w.ast, inner) {
-                    return Some(Iv::point(v).neg());
+                    return Some((Iv::point(v).neg(), false));
                 }
-                Some(self.iv(inner)?.neg())
+                let (v, t) = self.ivt(inner);
+                Some((v.map_or(range, Iv::neg), t))
             }
             SyntaxKind::BinExpr => self.chain(n),
             SyntaxKind::NameExpr => self.name(n),
-            SyntaxKind::CallExpr => self.call(n),
+            SyntaxKind::CallExpr => self.call(n, range),
             // `T.min_value` and `T.max_value` are known points (IV-18).
-            SyntaxKind::FieldExpr => w.facts.int_consts.get(&n).map(|&(v, _)| Iv::point(v)),
+            SyntaxKind::FieldExpr => w
+                .facts
+                .int_consts
+                .get(&n)
+                .map(|&(v, _)| (Iv::point(v), false)),
             SyntaxKind::Block => {
-                let tail = self.tail(n)?;
-                self.iv(tail)
+                let (v, t) = self.ivt(self.tail(n)?);
+                Some((v.unwrap_or(range), t))
             }
             SyntaxKind::IfExpr | SyntaxKind::MatchExpr => {
-                let mut out: Option<Iv> = None;
+                let mut out: Option<Tiv> = None;
                 for b in self.branches(n) {
                     if self.is_never(b) {
                         continue;
                     }
-                    let v = self.iv(b).unwrap_or(range);
-                    out = Some(out.map_or(v, |o| o.hull(v)));
+                    let (v, t) = self.ivt(b);
+                    let v = v.unwrap_or(range);
+                    out = Some(out.map_or((v, t), |(o, ot)| (o.hull(v), ot || t)));
                 }
                 out
             }
@@ -421,7 +497,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
 
     /// An arithmetic operator chain, along its left spine without
     /// recursion, so its length is unbounded.
-    fn chain(&mut self, n: u32) -> Option<Iv> {
+    fn chain(&mut self, n: u32) -> Option<Tiv> {
         let w = self.w;
         let mut spine = Vec::new();
         let mut cur = n;
@@ -438,10 +514,14 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         if spine.is_empty() {
             return None;
         }
-        let mut acc = self.iv(cur);
+        let (mut acc, mut taint) = self.ivt(cur);
         while let Some(b) = spine.pop() {
             let range = self.node_range(b);
-            let right = w.ast.nodes(b).nth(1).and_then(|r| self.iv(r));
+            let (right, rt) = match w.ast.nodes(b).nth(1) {
+                Some(r) => self.ivt(r),
+                None => (None, false),
+            };
+            taint = taint || rt || self.bad_node(b);
             let v = match (acc, right, self.op(b)) {
                 (Some(a), Some(r), Some(op)) => match op {
                     Punct::Plus => Some(a.add(r)),
@@ -456,20 +536,21 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 _ => None,
             };
             let v = match (v, range) {
-                (Some(v), Some(r)) => Some(v.meet(r)),
+                (Some(v), Some(r)) => Some(fit(v, r, self.node_root(b))),
                 (_, r) => r,
             };
             if b != n {
-                self.memo.insert(b, v);
+                self.memo.insert(b, (v, taint));
             }
             acc = v;
         }
-        acc
+        Some((acc.unwrap_or(ALL), taint))
     }
 
     /// `min`, `max`, `abs` and `clamp` on an integer, and a lossless
-    /// conversion `T(x)`, which keeps its operand's interval (IV-5).
-    fn call(&mut self, n: u32) -> Option<Iv> {
+    /// conversion `T(x)`, which keeps its operand's interval (IV-5); the
+    /// call's `range` when an operand has none.
+    fn call(&mut self, n: u32, range: Iv) -> Option<Tiv> {
         let w = self.w;
         let callee = w.ast.nodes(n).next()?;
         let args: Vec<u32> = w
@@ -486,7 +567,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             && w.res.conversions.contains_key(&callee)
         {
             return match args.as_slice() {
-                [x] => self.iv(*x),
+                [x] => {
+                    let (v, t) = self.ivt(*x);
+                    Some((v.unwrap_or(range), t))
+                }
                 _ => None,
             };
         }
@@ -494,34 +578,48 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             return None;
         }
         let member = w.ast.lower(callee).map(|t| w.ast.text(t))?;
-        let recv = self.iv(w.ast.nodes(callee).next()?)?;
-        let arg = |p: &mut Self, i: usize| args.get(i).and_then(|&a| p.iv(a));
-        match (member, args.len()) {
-            ("min", 1) => Some(recv.min(arg(self, 0)?)),
-            ("max", 1) => Some(recv.max(arg(self, 0)?)),
-            ("abs", 0) => Some(recv.abs()),
-            // `max(low, min(x, high))`, as the native computes it, so
-            // `low > high` stays sound.
-            ("clamp", 2) => {
-                let low = arg(self, 0)?;
-                let high = arg(self, 1)?;
-                Some(low.max(recv.min(high)))
-            }
-            _ => None,
+        if !matches!(
+            (member, args.len()),
+            ("min" | "max", 1) | ("abs", 0) | ("clamp", 2)
+        ) {
+            return None;
         }
+        let (recv, mut taint) = self.ivt(w.ast.nodes(callee).next()?);
+        let mut vals = Vec::with_capacity(args.len());
+        for &a in &args {
+            let (v, t) = self.ivt(a);
+            taint |= t;
+            vals.push(v);
+        }
+        let arg = |i: usize| vals.get(i).copied().flatten();
+        let v = (|| {
+            let recv = recv?;
+            Some(match member {
+                "min" => recv.min(arg(0)?),
+                "max" => recv.max(arg(0)?),
+                // `max(low, min(x, high))`, as the native computes it, so
+                // `low > high` stays sound.
+                "clamp" => arg(0)?.max(recv.min(arg(1)?)),
+                _ => recv.abs(),
+            })
+        })();
+        Some((v.unwrap_or(range), taint))
     }
 
     /// A name: a local's interval, narrowed where it is read, or a
     /// constant's (IV-3).
-    fn name(&mut self, n: u32) -> Option<Iv> {
+    fn name(&mut self, n: u32) -> Option<Tiv> {
         let w = self.w;
         if let Some(&id) = w.res.locals.get(&n) {
-            let (base, immutable) = self.binding(id);
-            let base = base?;
+            let ((base, taint), immutable) = self.binding(id);
+            let Some(base) = base else {
+                return Some((ALL, taint));
+            };
             if !immutable {
-                return Some(base);
+                return Some((base, taint));
             }
-            return Some(self.narrow(n, id, base));
+            let (v, narrowed) = self.narrow(n, id, base);
+            return Some((v, taint || narrowed));
         }
         let it = w.facts.items.get(&n)?;
         if it.kind != ItemKind::Const {
@@ -529,19 +627,20 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         }
         let init = |ast: &crate::syntax::Ast<'_>| ast.nodes(it.node).last();
         if it.unit == w.unit {
-            let i = init(&w.ast)?;
-            return self.iv(i);
+            let (v, t) = self.ivt(init(&w.ast)?);
+            return v.map(|v| (v, t));
         }
         let ast = w.env.ast(it.unit)?;
         let i = init(&ast)?;
-        w.const_int(&ast, i).map(Iv::point)
+        w.const_int(&ast, i).map(|v| (Iv::point(v), false))
     }
 
-    /// The interval a local starts with, and whether it is immutable.
-    fn binding(&mut self, id: usize) -> (Option<Iv>, bool) {
+    /// The interval a local starts with, tainted when its initializer or
+    /// `match` scrutinee is, and whether it is immutable.
+    fn binding(&mut self, id: usize) -> (Val, bool) {
         let w = self.w;
         let Some(&bn) = self.binds.get(&id) else {
-            return (None, false);
+            return ((None, false), false);
         };
         let ty = w.bindings.get(&id).map(|t| w.tab.settle(t));
         let range = ty.as_ref().and_then(|t| self.type_range(t));
@@ -551,18 +650,18 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             _ => true,
         };
         if !immutable {
-            return (range, false);
+            return ((range, false), false);
         }
         if let Some(v) = self.bind_memo.get(&id) {
             return (*v, true);
         }
-        self.bind_memo.insert(id, range);
+        self.bind_memo.insert(id, (range, false));
         let parent = self.parent(bn);
-        let v = match parent.and_then(|p| self.kind(p).map(|k| (p, k))) {
+        let (v, taint) = match parent.and_then(|p| self.kind(p).map(|k| (p, k))) {
             Some((p, SyntaxKind::LetStmt)) if self.kind(bn) == Some(SyntaxKind::BindPat) => {
                 match w.ast.nodes(p).last().filter(|&i| i != bn) {
-                    Some(init) => self.iv(init),
-                    None => range,
+                    Some(init) => self.ivt(init),
+                    None => (None, false),
                 }
             }
             // A bare binding pattern of a `match` arm gets what the arm
@@ -570,11 +669,17 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             Some((arm, SyntaxKind::MatchArm)) if w.ast.nodes(arm).next() == Some(bn) => {
                 self.arm_interval(arm)
             }
-            _ => range,
+            _ => (None, false),
         };
+        // A value at a refined binding type was judged against it where
+        // it was bound (IV-21): only a root type keeps one outside it.
+        let root = ty
+            .as_ref()
+            .filter(|t| w.env.refinement_base(t).is_none())
+            .and_then(|t| w.root_range(t));
         let v = match (v, range) {
-            (Some(v), Some(r)) => Some(v.meet(r)),
-            (v, r) => v.or(r),
+            (Some(v), Some(r)) => (Some(fit(v, r, root)), taint),
+            (v, r) => (v.or(r), taint),
         };
         self.bind_memo.insert(id, v);
         (v, true)
@@ -582,21 +687,26 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
 
     /// What arm `arm` leaves of its `match`'s integer scrutinee: a literal
     /// or range pattern's values, or for any other pattern the scrutinee
-    /// with earlier literal and range arms trimmed off its ends (IV-4).
-    fn arm_interval(&mut self, arm: u32) -> Option<Iv> {
+    /// with earlier literal and range arms trimmed off its ends (IV-4);
+    /// tainted when the scrutinee is.
+    fn arm_interval(&mut self, arm: u32) -> Val {
         if let Some(v) = self.arm_memo.get(&arm) {
             return *v;
         }
-        let v = self.arm_interval_uncached(arm);
+        let scrutinee = self.parent(arm).and_then(|m| self.w.ast.nodes(m).next());
+        let (s, taint) = match scrutinee {
+            Some(s) => self.ivt(s),
+            None => (None, false),
+        };
+        let v = (s.and_then(|s| self.arm_trim(arm, s)), taint);
         self.arm_memo.insert(arm, v);
         v
     }
 
-    fn arm_interval_uncached(&mut self, arm: u32) -> Option<Iv> {
+    /// What arm `arm` leaves of scrutinee interval `s`.
+    fn arm_trim(&self, arm: u32, s: Iv) -> Option<Iv> {
         let w = self.w;
         let m = self.parent(arm)?;
-        let scrutinee = w.ast.nodes(m).next()?;
-        let s = self.iv(scrutinee)?;
         let pat = w.ast.nodes(arm).next()?;
         if let Some(p) = self.pattern_iv(pat) {
             return Some(p.meet(s));
@@ -640,10 +750,12 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// `base` narrowed by what the code around use `n` of local `id` has
     /// tested. The walk looks at no more than `MAX_LOOK` ancestors and
     /// earlier statements: a fact it does not reach only leaves the
-    /// interval wider, which stays sound (decision IV-12).
-    fn narrow(&mut self, n: u32, id: usize, base: Iv) -> Iv {
+    /// interval wider, which stays sound (decision IV-12). Tainted when a
+    /// fact comes from a tainted operand (`if n < r`).
+    fn narrow(&mut self, n: u32, id: usize, base: Iv) -> (Iv, bool) {
         let w = self.w;
         let mut facts: Vec<Fact> = Vec::new();
+        let mut taint = false;
         let mut child = n;
         let mut look = 0usize;
         while let Some(p) = self.parent(child) {
@@ -656,9 +768,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     let mut kids = w.ast.nodes(p);
                     if let (Some(cond), Some(then)) = (kids.next(), kids.next()) {
                         if child == then {
-                            self.cond(cond, true, id, &mut facts);
+                            self.cond(cond, true, id, &mut facts, &mut taint);
                         } else if kids.next() == Some(child) {
-                            self.cond(cond, false, id, &mut facts);
+                            self.cond(cond, false, id, &mut facts, &mut taint);
                         }
                     }
                 }
@@ -673,7 +785,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         if let (Some(left), Some(right)) = (kids.next(), kids.next())
                             && child == right
                         {
-                            self.cond(left, side, id, &mut facts);
+                            self.cond(left, side, id, &mut facts, &mut taint);
                         }
                     }
                 }
@@ -682,9 +794,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         && let Some(s) = w.ast.nodes(m).next()
                         && self.names(s) == Some(id)
                         && w.ast.nodes(p).next() != Some(child)
-                        && let Some(v) = self.arm_interval(p)
+                        && let (Some(v), t) = self.arm_interval(p)
                     {
                         facts.push(Fact::In(v));
+                        taint |= t;
                     }
                 }
                 Some(SyntaxKind::Block) => {
@@ -694,7 +807,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                             break;
                         }
                         if let Some(cond) = self.never_guard(s) {
-                            self.cond(cond, false, id, &mut facts);
+                            self.cond(cond, false, id, &mut facts, &mut taint);
                         }
                     }
                 }
@@ -702,7 +815,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             }
             child = p;
         }
-        apply(base, &facts)
+        (apply(base, &facts), taint)
     }
 
     /// The condition of statement `s` when it is an `if` whose block has
@@ -733,8 +846,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         self.w.res.locals.get(&e).copied()
     }
 
-    /// The facts condition `c` gives about local `id` when it is `truth`.
-    fn cond(&mut self, c: u32, truth: bool, id: usize, out: &mut Vec<Fact>) {
+    /// The facts condition `c` gives about local `id` when it is `truth`;
+    /// sets `taint` when one comes from a tainted operand.
+    fn cond(&mut self, c: u32, truth: bool, id: usize, out: &mut Vec<Fact>, taint: &mut bool) {
         let w = self.w;
         let mut work = vec![(c, truth)];
         while let Some((c, truth)) = work.pop() {
@@ -766,7 +880,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                                     continue;
                                 };
                             let op = if truth { op } else { negate(op) };
-                            if let Some(o) = self.iv(other)
+                            let (o, t) = self.ivt(other);
+                            *taint |= t;
+                            if let Some(o) = o
                                 && !o.is_empty()
                             {
                                 out.push(compare(op, o));
@@ -836,15 +952,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         }
         // A level whose bound has an error makes that error the root
         // cause of every value at the type, and of every value of such a
-        // type, whose range is not known either (IV-19).
-        if chain.iter().any(|t| self.bad_level(t))
-            || self.bad_level(&a)
-            || self
-                .w
-                .refinement_chain(&a)
-                .iter()
-                .any(|t| self.bad_level(t))
-        {
+        // type, whose range is not known either (IV-19), or computed from
+        // one (IV-19b).
+        if chain.iter().any(|t| self.bad_level(t)) || self.bad_chain(&a) || self.tainted(leaf) {
             return None;
         }
         for level in chain {
@@ -1074,7 +1184,8 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         d
     }
 
-    /// E0710 at each integer divisor whose interval holds zero.
+    /// E0710 at each integer divisor whose interval holds zero and is not
+    /// tainted.
     pub(super) fn divisors(&mut self, ops: &[u32], out: &mut Vec<Diagnostic>) {
         let w = self.w;
         for &n in ops {
@@ -1086,8 +1197,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             if !int {
                 continue;
             }
-            let Some(d) = self.iv(*r) else { continue };
-            if !d.holds(0) {
+            let (Some(d), taint) = self.ivt(*r) else {
+                continue;
+            };
+            if taint || !d.holds(0) {
                 continue;
             }
             let root = self.ty(*r).and_then(|t| w.root_range(t)).unwrap_or(d);
@@ -1106,6 +1219,18 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 ),
             ));
         }
+    }
+}
+
+/// Result `v` at a type whose range is `range` and whose root integer
+/// type's is `root`: met with `range`, as an operation that overflows
+/// traps, unless `v` lies wholly outside `root`, where it keeps its
+/// interval over the mathematical integers so it is not proved by an
+/// empty one (decision IV-21).
+fn fit(v: Iv, range: Iv, root: Option<Iv>) -> Iv {
+    match root {
+        Some(r) if !v.is_empty() && (v.hi < r.lo || v.lo > r.hi) => v,
+        _ => v.meet(range),
     }
 }
 
@@ -1280,7 +1405,17 @@ impl Walk<'_, '_> {
 
 #[cfg(test)]
 mod tests {
-    use super::Iv;
+    use super::{Iv, fit};
+
+    #[test]
+    fn fit_keeps_only_a_value_wholly_outside_the_root() {
+        let int8 = Some(iv(-128, 127));
+        assert_eq!(fit(iv(200, 200), iv(0, 10), int8), iv(200, 200));
+        assert_eq!(fit(iv(100, 200), iv(0, 10), int8), iv(100, 10));
+        assert_eq!(fit(iv(-50, 50), iv(0, 10), int8), iv(0, 10));
+        assert_eq!(fit(iv(1, 0), iv(0, 10), int8), iv(1, 0));
+        assert_eq!(fit(iv(200, 200), iv(0, 10), None), iv(200, 10));
+    }
 
     fn iv(lo: i128, hi: i128) -> Iv {
         Iv::new(lo, hi)

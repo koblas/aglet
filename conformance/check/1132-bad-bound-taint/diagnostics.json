@@ -1,0 +1,123 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Other`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Absent`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(widen(r))",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "widen(r).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 78
+      }
+    }
+  }
+]

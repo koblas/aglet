@@ -1,14 +1,24 @@
-//! A refinement's literal bounds (spec section 12): each is a value of
-//! the refinement's base type, so a literal of another type is E0200 and
-//! one outside the base's values is E0201 (decision SR-G2). Runs for
-//! every file before the type pass, and returns the declarations whose
-//! range holds an error, so a use of one reports nothing more (decision
-//! IV-19).
+//! A refinement's base chain and literal bounds (spec section 12). A
+//! cycle of bases is E0254, once per cycle (decision SR-G3b). Each bound
+//! is a value of the refinement's base type, so a literal of another type
+//! is E0200 and one outside the base's values is E0201 (decision SR-G2).
+//! Runs for every file before the type pass, and returns the declarations
+//! whose range holds an error or whose chain has no root, so a use of one
+//! reports nothing more (decisions IV-19, SR-G4).
 
-use super::{Env, Prim, Ty};
+use super::{Def, Env, Prim, Ty};
 use crate::lower::{BoundLit, bound_literal, range_ends, refine_base, refinement_of_type};
+use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+/// What [`check`] finds, each refinement `TypeDecl` by unit and node.
+pub(crate) struct Checked {
+    /// Those whose range holds an error, or whose base chain has no root.
+    pub(crate) bad: HashSet<(usize, u32)>,
+    /// Those on a cycle of bases.
+    pub(crate) cyclic: HashSet<(usize, u32)>,
+}
 
 /// What a level's bounds measure.
 #[derive(Clone, Copy)]
@@ -18,12 +28,22 @@ enum Kind {
     Len,
 }
 
-/// Checks every refinement's literal bounds into `extra`, and returns
-/// each refinement `TypeDecl`, by unit and node, whose range holds an
-/// error: one found here, or one an earlier pass reported for its file
-/// (an unknown name in a bound).
-pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> HashSet<(usize, u32)> {
-    let mut bad = HashSet::new();
+/// Checks every refinement's base chain and literal bounds into `extra`.
+/// A declaration is bad when its range holds an error, one found here or
+/// one an earlier pass reported for its file (an unknown name in a
+/// bound), or when its base chain meets a cycle. Only the checks that
+/// need no base run for the latter: there is no root to judge against.
+pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
+    let nodes = refinements(env);
+    let next = bases(env, &nodes);
+    let (cycles, rootless) = cycles(&next);
+    let rootless: HashSet<(usize, u32)> = nodes
+        .iter()
+        .zip(&rootless)
+        .filter(|&(_, &r)| r)
+        .map(|(&k, _)| k)
+        .collect();
+    let mut bad = rootless.clone();
     for (u, unit) in env.units.iter().enumerate() {
         let Some(ast) = unit.ast() else { continue };
         let Some(root) = ast.tree().root() else {
@@ -62,6 +82,10 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> HashSet<(us
                 bad.insert((u, decl));
                 continue;
             }
+            if rootless.contains(&(u, decl)) {
+                rootless_bounds(&ast, def, range, &mut found);
+                continue;
+            }
             let before = found.len();
             bounds(env, &ast, u, decl, def, range, &mut found);
             if found.len() > before {
@@ -72,7 +96,244 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> HashSet<(us
             out.extend(found);
         }
     }
-    bad
+    let mut cyclic = HashSet::new();
+    for cycle in &cycles {
+        let members: Vec<(usize, u32)> = cycle
+            .iter()
+            .filter_map(|&i| nodes.get(i).copied())
+            .collect();
+        cyclic.extend(members.iter().copied());
+        if let Some(d) = base_cycle(env, &members)
+            && let Some((u, _)) = members.first()
+            && let Some(out) = extra.get_mut(*u)
+        {
+            out.push(d);
+        }
+    }
+    Checked { bad, cyclic }
+}
+
+/// Every refinement `TypeDecl` of the package, by unit and node, in unit
+/// order (files sorted by path) and source order.
+fn refinements(env: &Env<'_>) -> Vec<(usize, u32)> {
+    let mut out = Vec::new();
+    for (u, unit) in env.units.iter().enumerate() {
+        let Some(ast) = unit.ast() else { continue };
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        out.extend(
+            ast.nodes(root)
+                .filter(|&d| {
+                    ast.kind(d) == Some(SyntaxKind::TypeDecl)
+                        && ast.node_of(d, SyntaxKind::RefineDef).is_some()
+                })
+                .map(|d| (u, d)),
+        );
+    }
+    out
+}
+
+/// The index in `nodes` of each refinement's base, when that is one of
+/// `nodes`.
+fn bases(env: &Env<'_>, nodes: &[(usize, u32)]) -> Vec<Option<usize>> {
+    let index: HashMap<(usize, u32), usize> =
+        nodes.iter().enumerate().map(|(i, &k)| (k, i)).collect();
+    nodes
+        .iter()
+        .map(|&(u, decl)| {
+            let ast = env.ast(u)?;
+            let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
+            let base = env.lower(&env.decl_scope(u, decl), refine_base(&ast, def)?);
+            let Ty::Named(Def::Pkg { module, name }, _) = base else {
+                return None;
+            };
+            index.get(&env.type_decl(module, &name)?).copied()
+        })
+        .collect()
+}
+
+/// The cycles of graph `next`, where each node has at most one successor,
+/// each listed along its edges from its last node in index order (the one
+/// that closes it, wherever a search starts); and whether each node's
+/// path of successors meets a cycle.
+fn cycles(next: &[Option<usize>]) -> (Vec<Vec<usize>>, Vec<bool>) {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Mark {
+        New,
+        OnPath,
+        Rooted,
+        Rootless,
+    }
+    let mut mark = vec![Mark::New; next.len()];
+    let mut pos = vec![0usize; next.len()];
+    let mut out = Vec::new();
+    for start in 0..next.len() {
+        let mut path = Vec::new();
+        let mut cur = Some(start);
+        let end = loop {
+            let Some(c) = cur else { break Mark::Rooted };
+            match mark.get(c).copied() {
+                Some(Mark::New) => {
+                    if let (Some(m), Some(p)) = (mark.get_mut(c), pos.get_mut(c)) {
+                        *m = Mark::OnPath;
+                        *p = path.len();
+                    }
+                    path.push(c);
+                    cur = next.get(c).copied().flatten();
+                }
+                Some(Mark::OnPath) => {
+                    let from = pos.get(c).copied().unwrap_or_default();
+                    let mut cycle = path.get(from..).unwrap_or_default().to_vec();
+                    let last = cycle
+                        .iter()
+                        .enumerate()
+                        .max_by_key(|&(_, &n)| n)
+                        .map_or(0, |(i, _)| i);
+                    cycle.rotate_left(last);
+                    out.push(cycle);
+                    break Mark::Rootless;
+                }
+                Some(done) => break done,
+                None => break Mark::Rooted,
+            }
+        };
+        for p in path {
+            if let Some(m) = mark.get_mut(p) {
+                *m = end;
+            }
+        }
+    }
+    let rootless = mark.into_iter().map(|m| m == Mark::Rootless).collect();
+    (out, rootless)
+}
+
+/// E0254 for the cycle `members`, listed along its edges from the one
+/// that closes it, at that one's base type, with each other member in its
+/// file as a related span.
+fn base_cycle(env: &Env<'_>, members: &[(usize, u32)]) -> Option<Diagnostic> {
+    let &(unit, _) = members.first()?;
+    let at = |(u, decl): (usize, u32)| {
+        let ast = env.ast(u)?;
+        let name = ast.text(ast.upper(decl)?).to_string();
+        let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
+        Some((name, ast.span(base)))
+    };
+    let named: Vec<(usize, String, Span)> = members
+        .iter()
+        .map(|&m| at(m).map(|(n, s)| (m.0, n, s)))
+        .collect::<Option<_>>()?;
+    let (_, closer, span) = named.first()?;
+    let message = if let [_] = named.as_slice() {
+        format!(
+            "`{closer}` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement"
+        )
+    } else {
+        let file = |u: usize| {
+            if u == unit {
+                String::new()
+            } else {
+                env.units
+                    .get(u)
+                    .map_or(String::new(), |f| format!(" in {}", f.file.name()))
+            }
+        };
+        let rest: Vec<String> = named
+            .iter()
+            .skip(1)
+            .map(|(u, n, _)| format!("`{n}`{}", file(*u)))
+            .collect();
+        format!(
+            "the bases of `{closer}` lead back to it, so it has no root: it refines {}, which refines `{closer}`; a chain of refinement bases must end at a type that is not a refinement",
+            rest.join(", which refines ")
+        )
+    };
+    let mut d = Diagnostic::error("E0254", *span, message);
+    let len = named.len();
+    for (i, (u, n, s)) in named.iter().enumerate().skip(1) {
+        if *u != unit {
+            continue;
+        }
+        let base = named.get((i + 1) % len).map_or("", |(_, b, _)| b.as_str());
+        d.related.push(Related {
+            span: *s,
+            message: format!("`{n}` refines `{base}` here"),
+        });
+    }
+    Some(d)
+}
+
+/// The checks of `RefineDef` `def`'s `Range` `range` that need no base: a
+/// negative `len` bound, a literal too large for any integer type, and
+/// bounds that hold no value between them.
+fn rootless_bounds(ast: &crate::syntax::Ast<'_>, def: u32, range: u32, out: &mut Vec<Diagnostic>) {
+    let len = ast.tokens(def).any(|t| ast.text(t) == "len");
+    let (low, high, inclusive) = range_ends(ast, range);
+    let before = out.len();
+    let mut ends: [Option<BoundLit>; 2] = [None, None];
+    for (i, node) in [low, high].into_iter().enumerate() {
+        let Some(n) = node else { continue };
+        let Some(lit) = bound_literal(ast, n) else {
+            continue;
+        };
+        let problem = match lit {
+            _ if len => len_fault(&lit),
+            BoundLit::Huge(_) => Some("this literal is not a value of any integer type"),
+            _ => None,
+        };
+        match problem {
+            Some(m) => out.push(Diagnostic::error("E0201", ast.span(n), m.to_string())),
+            None => {
+                if let Some(slot) = ends.get_mut(i) {
+                    *slot = Some(lit);
+                }
+            }
+        }
+    }
+    if out.len() == before && holds_none(&ends, inclusive) {
+        out.push(empty_range(ast, range));
+    }
+}
+
+/// Why integer literal `lit` is no length, whatever the base: it is
+/// negative, or larger than any value can have.
+fn len_fault(lit: &BoundLit) -> Option<&'static str> {
+    match lit {
+        BoundLit::Int(v) if *v < 0 => Some("a length is never negative"),
+        BoundLit::Huge(true) => Some("a length is never negative"),
+        BoundLit::Huge(false) => Some("this length is larger than any value can have"),
+        _ => None,
+    }
+}
+
+/// Whether bounds `ends`, each a value of the base, hold no value between
+/// them (decision SR-G2).
+fn holds_none(ends: &[Option<BoundLit>; 2], inclusive: bool) -> bool {
+    match ends {
+        [Some(BoundLit::Int(lo)), Some(BoundLit::Int(hi))] => {
+            if inclusive {
+                lo > hi
+            } else {
+                lo >= hi
+            }
+        }
+        [Some(BoundLit::Float(lo)), Some(BoundLit::Float(hi))] => {
+            if inclusive {
+                lo > hi
+            } else {
+                lo >= hi
+            }
+        }
+        _ => false,
+    }
+}
+
+fn empty_range(ast: &crate::syntax::Ast<'_>, range: u32) -> Diagnostic {
+    Diagnostic::error(
+        "E0201",
+        ast.span(range),
+        "this range holds no value, so no value has this type".to_string(),
+    )
 }
 
 /// Checks the bounds of `RefineDef` `def`, whose `Range` is `range`,
@@ -127,31 +388,8 @@ fn bounds(
     }
     // Bounds that are each a value of the base, but hold none between
     // them: the type has no value (decision SR-G2).
-    if out.len() == before {
-        let empty = match ends {
-            [Some(BoundLit::Int(lo)), Some(BoundLit::Int(hi))] => {
-                if inclusive {
-                    lo > hi
-                } else {
-                    lo >= hi
-                }
-            }
-            [Some(BoundLit::Float(lo)), Some(BoundLit::Float(hi))] => {
-                if inclusive {
-                    lo > hi
-                } else {
-                    lo >= hi
-                }
-            }
-            _ => false,
-        };
-        if empty {
-            out.push(Diagnostic::error(
-                "E0201",
-                ast.span(range),
-                "this range holds no value, so no value has this type".to_string(),
-            ));
-        }
+    if out.len() == before && holds_none(&ends, inclusive) {
+        out.push(empty_range(ast, range));
     }
 }
 
@@ -241,24 +479,15 @@ fn judge(
             }
             int_within(v, exclusive_high, below, base)
         }
-        (Kind::Len, &BoundLit::Int(v)) => {
-            if v < 0 {
-                return Some(("E0201", "a length is never negative".to_string()));
-            }
-            int_within(v, exclusive_high, below, base)
-        }
+        (Kind::Len, &BoundLit::Int(v)) => match len_fault(lit) {
+            Some(m) => Some(("E0201", m.to_string())),
+            None => int_within(v, exclusive_high, below, base),
+        },
         (Kind::Int(p), BoundLit::Huge(_)) => Some((
             "E0201",
             format!("this literal is not a value of `{}`", p.name()),
         )),
-        (Kind::Len, &BoundLit::Huge(negative)) => Some((
-            "E0201",
-            if negative {
-                "a length is never negative".to_string()
-            } else {
-                "this length is larger than any value can have".to_string()
-            },
-        )),
+        (Kind::Len, BoundLit::Huge(_)) => len_fault(lit).map(|m| ("E0201", m.to_string())),
         (Kind::Float, BoundLit::Huge(_)) => wrong("Int", "a `Float`", String::new()),
         (Kind::Int(_) | Kind::Len, BoundLit::Float(_)) => {
             wrong("Float", "an integer", String::new())
@@ -337,4 +566,27 @@ fn int_within(
             ),
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cycles;
+
+    #[test]
+    fn each_cycle_is_closed_by_its_last_node() {
+        // 0 leads into the cycle 1 -> 2 -> 1; 3 is its own base; 4 -> 5 is rooted.
+        let next = [Some(1), Some(2), Some(1), Some(3), Some(5), None];
+        let (found, rootless) = cycles(&next);
+        assert_eq!(found, vec![vec![2, 1], vec![3]]);
+        assert_eq!(rootless, vec![true, true, true, true, false, false]);
+    }
+
+    #[test]
+    fn the_closer_does_not_depend_on_where_the_search_starts() {
+        // A three-cycle met first from node 0 and from node 2.
+        let (a, _) = cycles(&[Some(1), Some(2), Some(0)]);
+        let (b, _) = cycles(&[Some(2), Some(0), Some(1)]);
+        assert_eq!(a, vec![vec![2, 0, 1]]);
+        assert_eq!(b, vec![vec![2, 1, 0]]);
+    }
 }

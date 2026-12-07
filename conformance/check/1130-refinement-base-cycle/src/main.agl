@@ -1,0 +1,111 @@
+module app
+
+// SR-G3: refinements whose bases form a cycle have no root. One E0254
+// per cycle, at the declaration last in the package that closes it.
+
+// A refinement that leads into a cycle is not on it: no E0254 of its own,
+// and declaring it first does not move the cycle's E0254 (SR-G4).
+type C = A in 0..=1
+
+type A = B in 0..=1
+
+type B = A in 0..=1
+
+// A refinement that is its own base.
+type Own = Own in 0..=1
+
+// A three-cycle with a member in another file of the module.
+type P = Q in 0..=5
+
+type Q = R in 0..=5
+
+// A cycle of `len` refinements.
+type Short = Brief len 0..=3
+
+type Brief = Short len 0..=3
+
+// A bound with no root to judge it against: no E0201 beside the E0254.
+type M = N in 0..=300
+
+type N = M in 0..=1
+
+// A lead-in whose range holds no value keeps its E0201: that needs no base.
+type Gap = A in 5..=3
+
+// Uses of a cyclic refinement report nothing more.
+fn f() -> A { 0 }
+
+fn g(n: B) -> Option<A> {
+  A.of(n)
+}
+
+fn h() -> C { 9 }
+
+fn k() -> Own { 5 }
+
+fn p(x: P) -> Int {
+  100 / x
+}
+
+fn text(x: A) -> String { x }
+
+fn brief() -> Brief { "toolong" }
+
+// A value computed from one has no range either: nothing more.
+type Pct = Int in 0..=100
+
+fn sum(a: A) -> Pct {
+  1 + a
+}
+
+fn split(n: Int, a: A) -> Int {
+  n / (1 + a)
+}
+
+fn scaled(a: A) -> Pct {
+  a * 1000
+}
+
+fn negated(a: A) -> Pct {
+  -a
+}
+
+fn converted(a: A) -> Pct {
+  Int(a)
+}
+
+fn bound(a: A) -> Pct {
+  let x = a * 2
+  return x
+}
+
+fn split_scaled(n: Int, a: A) -> Int {
+  n / (a * 1000)
+}
+
+fn lead_sum(c: C) -> Pct {
+  1 + c
+}
+
+fn lead_split(n: Int, c: C) -> Int {
+  n / (1 + c)
+}
+
+type Z = Z in 0..=5
+
+fn narrowed(z: Z) -> Int {
+  let w = (z + 1) * 2
+  if w < 3 {
+    return 100 / w
+  }
+  return 100 / (w - 1)
+}
+
+// The checks a bound needs no base for stay, each on its literal.
+type LenA = LenB len -1..=3
+
+type LenB = LenA len 0..=99999999999999999999999
+
+type HugeC = HugeD in 0..=99999999999999999999999
+
+type HugeD = HugeC in 0..=1

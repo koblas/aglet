@@ -1,0 +1,70 @@
+module app
+
+// IV-19b: 1132's bodies with the bound fixed are each proved, so each
+// diagnostic 1132 leaves out would only have repeated the bad bound.
+type Pct = Int in 0..=100
+
+type Rec = Int in 0..50
+
+type Pos = Int in 1..50
+
+type Low = Int in 0..=10
+
+fn add(r: Rec) -> Pct {
+  r + 1
+}
+
+fn least(r: Rec) -> Pct {
+  r.min(5)
+}
+
+fn magnitude(r: Rec) -> Pct {
+  (-r).abs()
+}
+
+fn clamped(r: Rec) -> Pct {
+  r.clamp(low: 0, high: 50)
+}
+
+fn converted(r: Rec) -> Pct {
+  Int(r)
+}
+
+fn branch(r: Rec, n: Natural) -> Pct {
+  if n > 3 { r } else { 1 } + 0
+}
+
+fn scrutinee(r: Rec) -> Pct {
+  match r + 1 {
+    0 => 0,
+    x => x,
+  }
+}
+
+fn remainder(n: Natural, r: Pos) -> Pct {
+  n % r
+}
+
+fn quotient(p: Pos) -> Int {
+  100 / p
+}
+
+fn twice(r: Rec) -> (Pct, Pct) {
+  let x = r + 1
+  return (x, x)
+}
+
+fn narrowed(n: Natural, r: Rec) -> Pct {
+  if n < r {
+    n
+  } else {
+    0
+  }
+}
+
+fn narrowed_divisor(p: Natural, r: Low) -> Int {
+  if p > r {
+    return 100 / p
+  }
+  return 0
+}

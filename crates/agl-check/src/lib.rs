@@ -266,9 +266,12 @@ fn names(
         api,
         std: types::std_sigs::StdSigs::load(),
         bad_bounds: Default::default(),
+        cyclic: Default::default(),
     };
     env.index_impls();
-    env.bad_bounds = types::refine_decl::check(&env, &mut extra);
+    let refined = types::refine_decl::check(&env, &mut extra);
+    env.bad_bounds = refined.bad;
+    env.cyclic = refined.cyclic;
     env.mismatched = types::mismatched(&env);
     foreign::check(&env, manifest, &mut extra);
     // Only written `law` blocks ask for `Data`: the operator table's prose
