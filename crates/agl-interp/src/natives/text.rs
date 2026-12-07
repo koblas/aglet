@@ -112,24 +112,19 @@ pub(super) const ENTRIES: &[Entry] = &[
 /// Scalar values in a `String`, bytes in `Bytes`.
 fn len(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
     Ok(Value::int(match arg(a, 0)? {
-        Value::Str(t) if t.is_ascii() => t.bytes().len(),
-        Value::Str(t) => t.str().chars().count(),
+        Value::Str(t) => t.scalar_len(),
         Value::Bytes(t) => t.bytes().len(),
         _ => return internal("`len` of a value that is no String or Bytes"),
     }))
 }
 
-/// The byte offset of scalar `n` of `s`, or its length past the end.
-fn byte_at(s: &str, n: usize) -> usize {
-    s.char_indices().nth(n).map_or(s.len(), |(i, _)| i)
-}
-
 /// The scalar index of the first occurrence of `part`.
 fn find(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
-    let s = text(a, 0)?.str();
-    let at = s
+    let t = text(a, 0)?;
+    let at = t
+        .str()
         .find(text(a, 1)?.str())
-        .map(|b| Value::int(s.get(..b).map_or(0, |p| p.chars().count())));
+        .map(|b| Value::int(t.byte_scalar(b)));
     Ok(i.option(at))
 }
 
@@ -138,11 +133,9 @@ fn find(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
 fn slice(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
     let (from, to) = (natural(a, 1, loc)?, natural(a, 2, loc)?);
     match arg(a, 0)? {
-        Value::Str(t) if t.is_ascii() => Ok(Value::Str(t.view(from, to))),
         Value::Str(t) => {
-            let s = t.str();
-            let start = byte_at(s, from);
-            let end = byte_at(s, to.max(from));
+            let start = t.scalar_byte(from);
+            let end = t.scalar_byte(to.max(from));
             Ok(Value::Str(t.view(start, end)))
         }
         Value::Bytes(t) => Ok(Value::Bytes(t.view(from, to))),
