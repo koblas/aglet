@@ -1,0 +1,6 @@
+module m
+
+fn f(x: Int) -> Int {
+  match x {
+    _ => 1
+}

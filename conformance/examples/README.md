@@ -3,8 +3,9 @@
 Fifty small AGL programs, each a port of one page from
 [Go by Example](https://gobyexample.com/) (30) or
 [Rust by Example](https://doc.rust-lang.org/rust-by-example/) (20). They are test
-cases for core functionality: today the parser must accept every one
-(`crates/agl-syntax/tests/examples.rs`); later slices will check, run and format them.
+cases for core functionality: the parser must accept every one, in canonical form
+(`crates/agl-syntax/tests/examples.rs`, which also pins the count), and the checker
+must find nothing wrong with any (`crates/agl-check/tests/examples.rs`).
 
 ## Provenance
 
@@ -47,15 +48,13 @@ scheduling is collected and printed afterwards, so `stdout` does not depend on t
 
 ## Open items
 
-Deferred from the code review of the corpus (rust-reviewer and spec-reviewer, PR #4).
-Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8); all are written into DOC-SPEC as of rev 238. All open items,
-across the repo, are indexed in `docs/open-items.md`.
-
-| ID | Item | Why deferred |
-| --- | --- | --- |
-| EXO-1 | `tests/examples.rs` duplicates `dir`, `read_json` and the known-defects reconciliation in `tests/spec_examples.rs` | Worth a shared `tests/common` module only when a third corpus arrives |
-| EXO-2 | Nothing pins the count of 50 or rejects a duplicate key in `manifest.json` (a duplicate silently wins) | Low risk; add if the count becomes a contract |
-| EXO-3 | The two reply literals in `049-rbe-hashmap.agl` exceed the formatter's 100 columns | One-line string literals cannot break; resolve when the formatter slice decides how long literals are handled (a `"""` block is the multi-line form) |
+Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8); all
+are written into DOC-SPEC as of rev 238. The items deferred from the corpus review
+(EXO-1 to EXO-3, #34, #39, #40) are done: the two harnesses share
+`crates/agl-syntax/tests/corpus/`, the parse harness pins the count of 50 and refuses a
+key given twice in a manifest or defect list, and the long replies in
+`049-rbe-hashmap.agl` are `"""` blocks. Open items across the repo are GitHub issues
+(`docs/open-items.md`).
 
 ## Index
 

@@ -1,0 +1,9 @@
+module m
+
+fn f(x: Int) -> Int {
+  let k = match x {
+    _ => 1,
+
+  let j = 3
+  k + j
+}

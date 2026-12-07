@@ -1,0 +1,15 @@
+module m
+
+impl P {
+  fn get(self) -> Int {
+    let k = match self.a {
+      0 => 0,
+    let z = 1
+      _ => 1,
+  }
+    k
+  }
+
+fn h() -> Int {
+  1
+}

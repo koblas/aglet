@@ -1,0 +1,12 @@
+module m
+
+type P = { a: Int }
+
+impl P {
+    fn get(self) -> Int {
+      self.a
+
+  fn twice(self) -> Int {
+    self.a * 2
+  }
+}

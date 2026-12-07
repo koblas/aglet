@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `}`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0053",
+    "docs": "agl explain E0053",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "add `,`"
+      }
+    ],
+    "message": "every match arm ends with `,`, the last one included",
+    "related": [],
+    "rule": "match-arm-comma",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 5
+      }
+    }
+  }
+]

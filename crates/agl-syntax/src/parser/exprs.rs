@@ -745,6 +745,11 @@ fn missing_comma(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool
     } else {
         p.current()
     };
+    // An arm the indentation puts outside the body whose `}` is missing
+    // is not an arm: that body's E0051 is the cause (note 067).
+    if next == TokenKind::Punct(Punct::RBrace) && p.stmt_outside_body() {
+        return;
+    }
     let fixable = p.at_any_closer() || arms.starts_arm(next);
     let edit = Edit {
         span: Span::new(end, end),

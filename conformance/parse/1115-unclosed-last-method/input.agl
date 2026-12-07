@@ -1,0 +1,11 @@
+module m
+
+type P = { a: Int }
+
+impl P {
+  fn one(self) -> Int { 1 }
+  fn get(self) -> Int {
+    self.a
+}
+
+type Q = { b: Int }

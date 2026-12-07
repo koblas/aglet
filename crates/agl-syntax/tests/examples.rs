@@ -14,19 +14,26 @@
 // reason: a test harness; a failed read should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
+mod corpus;
+
 use agl_syntax::fmt::format;
 use agl_syntax::{SourceFile, parse_file};
+use corpus::Listing;
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+/// How many programs the corpus holds. The README promises fifty, and a
+/// lost file or manifest entry should fail here rather than shrink the
+/// corpus unnoticed.
+const EXAMPLES: usize = 50;
 
 fn dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/examples")
+    corpus::dir("examples")
 }
 
 fn read_json(name: &str) -> BTreeMap<String, Value> {
-    let text = std::fs::read_to_string(dir().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"))
+    corpus::read_json(&dir(), name)
 }
 
 /// The text after `prefix` on `line`, when there is some.
@@ -105,14 +112,13 @@ fn companion_problems(name: &str) -> Vec<String> {
 fn examples_parse_and_cite_their_origin() {
     let manifest = read_json("manifest.json");
     let defects = read_json("known-defects.json");
-    assert!(!manifest.is_empty(), "no examples");
-    let mut failures = Vec::new();
+    assert_eq!(
+        manifest.len(),
+        EXAMPLES,
+        "manifest.json should list {EXAMPLES} programs; update EXAMPLES and the README together"
+    );
+    let mut failures = corpus::stale_keys(&manifest, &defects, "known-defects.json");
 
-    for key in defects.keys() {
-        if !manifest.contains_key(key) {
-            failures.push(format!("{key}: in known-defects.json but not in manifest"));
-        }
-    }
     let entries = std::fs::read_dir(dir()).expect("examples directory");
     for entry in entries {
         let path = entry.expect("directory entry").path();
@@ -134,20 +140,17 @@ fn examples_parse_and_cite_their_origin() {
         failures.extend(provenance_problems(name, &text, info));
         let file = SourceFile::new(format!("{name}.agl"), text);
         let parsed = parse_file(file.text());
-        let listed = defects.contains_key(name);
-        match (parsed.diagnostics.is_empty(), listed) {
-            (true, false) => match format(file.text()) {
+        match Listing::of(parsed.diagnostics.is_empty(), defects.contains_key(name)) {
+            Listing::Clean => match format(file.text()) {
                 Ok(out) if out == file.text() => {}
                 Ok(_) => failures.push(format!(
                     "{name}: not in canonical form; run `agl fmt conformance/examples`"
                 )),
                 Err(e) => failures.push(format!("{name}: formatter failed: {e:?}")),
             },
-            (false, true) => {}
-            (true, true) => failures.push(format!(
-                "{name}: parses cleanly but is listed in known-defects.json; remove it"
-            )),
-            (false, false) => {
+            Listing::Excused => {}
+            Listing::Stale => failures.push(corpus::stale_listing(name)),
+            Listing::Failed => {
                 let msgs: Vec<_> = parsed.diagnostics.iter().map(|d| d.render(&file)).collect();
                 failures.push(format!("{name}:\n{}", msgs.join("")));
             }
@@ -161,4 +164,28 @@ fn examples_parse_and_cite_their_origin() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+#[test]
+fn a_manifest_key_given_twice_is_refused() {
+    let err = corpus::parse_object(r#"{"a": 1, "b": 2, "a": 3}"#).expect_err("duplicate key");
+    assert!(err.to_string().contains("duplicate key \"a\""), "{err}");
+    assert_eq!(
+        corpus::parse_object(r#"{"a": 1}"#).map(|m| m.len()).ok(),
+        Some(1)
+    );
+}
+
+#[test]
+fn a_stale_defect_entry_is_reported() {
+    let manifest = corpus::parse_object(r#"{"a": {}}"#).expect("manifest");
+    let defects = corpus::parse_object(r#"{"a": "why", "gone": "why"}"#).expect("defects");
+    assert_eq!(
+        corpus::stale_keys(&manifest, &defects, "known-defects.json"),
+        ["gone: in known-defects.json but not in manifest"]
+    );
+    assert!(matches!(Listing::of(true, true), Listing::Stale));
+    assert!(matches!(Listing::of(false, false), Listing::Failed));
+    assert!(matches!(Listing::of(false, true), Listing::Excused));
+    assert!(matches!(Listing::of(true, false), Listing::Clean));
 }

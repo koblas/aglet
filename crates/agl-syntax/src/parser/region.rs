@@ -46,7 +46,9 @@ pub(crate) enum RegionKind {
     /// Brackets, `< >`, interpolation, a `fn` header, the root, and a
     /// closed match, record, impl or interface body.
     Plain,
-    /// A `Block`: a line starting at column 1 with an item keyword (R3).
+    /// A `Block`: a line starting at column 1 with an item keyword (R3);
+    /// when its `{` is unclosed, also one starting at or left of the
+    /// opener line's indentation (note 067).
     Block,
     /// An unclosed match body: a line starting with an item keyword or
     /// `let`, at any column.

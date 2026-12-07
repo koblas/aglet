@@ -1,0 +1,25 @@
+module m
+
+type P = { a: Int }
+
+impl P {
+  fn get(self) -> Int {
+    self.a
+}
+
+  fn twice(self) -> Int {
+    let k = match self.a {
+      0 => 0,
+      _ => self.a * 2,
+  }
+    k
+      }
+}
+
+fn f(x: Int) -> Int {
+  let k = match x { _ => 1, }
+  if x > 0 {
+    return k
+}
+  k
+}

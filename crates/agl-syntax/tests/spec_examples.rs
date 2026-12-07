@@ -17,21 +17,22 @@
 #![allow(clippy::panic, clippy::expect_used)]
 
 mod common;
+mod corpus;
 
 use agl_syntax::fmt::{FmtError, format_parsed};
 use agl_syntax::{Parsed, Root, SourceFile, parse_file, parse_items, parse_root, parse_stmts};
 use common::first_diff;
+use corpus::Listing;
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/spec-examples")
+    corpus::dir("spec-examples")
 }
 
 fn read_json(name: &str) -> BTreeMap<String, Value> {
-    let text = std::fs::read_to_string(dir().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"))
+    corpus::read_json(&dir(), name)
 }
 
 fn parse(entry: &str, src: &str) -> Parsed {
@@ -48,24 +49,16 @@ fn spec_examples_parse() {
     let manifest = read_json("manifest.json");
     let defects = read_json("known-defects.json");
     assert!(!manifest.is_empty(), "no spec examples");
-    let mut failures = Vec::new();
-    for key in defects.keys() {
-        if !manifest.contains_key(key) {
-            failures.push(format!("{key}: in known-defects.json but not in manifest"));
-        }
-    }
+    let mut failures = corpus::stale_keys(&manifest, &defects, "known-defects.json");
     for (n, info) in &manifest {
         let entry = info.get("entry").and_then(Value::as_str).unwrap_or("");
         let text = std::fs::read_to_string(dir().join(format!("{n}.agl"))).expect("example file");
         let file = SourceFile::new(format!("{n}.agl"), text);
         let parsed = parse(entry, file.text());
-        let listed = defects.contains_key(n);
-        match (parsed.diagnostics.is_empty(), listed) {
-            (true, false) | (false, true) => {}
-            (true, true) => failures.push(format!(
-                "{n}: parses cleanly but is listed in known-defects.json; remove it"
-            )),
-            (false, false) => {
+        match Listing::of(parsed.diagnostics.is_empty(), defects.contains_key(n)) {
+            Listing::Clean | Listing::Excused => {}
+            Listing::Stale => failures.push(corpus::stale_listing(n)),
+            Listing::Failed => {
                 let at = info.get("section").and_then(Value::as_str).unwrap_or("?");
                 let msgs: Vec<_> = parsed.diagnostics.iter().map(|d| d.render(&file)).collect();
                 failures.push(format!("{n} ({at}, entry {entry}):\n{}", msgs.join("")));
@@ -94,13 +87,8 @@ fn spec_examples_format() {
     let manifest = read_json("manifest.json");
     let unparsed = read_json("known-defects.json");
     let defects = read_json("fmt-defects.json");
-    let mut failures = Vec::new();
+    let mut failures = corpus::stale_keys(&manifest, &defects, "fmt-defects.json");
     let mut fixed = Vec::new();
-    for key in defects.keys() {
-        if !manifest.contains_key(key) {
-            failures.push(format!("{key}: in fmt-defects.json but not in manifest"));
-        }
-    }
     for (n, info) in &manifest {
         let entry = info.get("entry").and_then(Value::as_str).unwrap_or("");
         let text = std::fs::read_to_string(dir().join(format!("{n}.agl"))).expect("example file");

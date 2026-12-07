@@ -1014,8 +1014,10 @@
     ],
     "exit": 0,
     "stdout": [
-      "Calling Daniel: We're sorry, the call cannot be completed as dialed. Please hang up and try again.",
-      "Calling Ashley: Hello, this is Mr. Awesome's Pizza. My name is Fred. What can I get for you today?",
+      "Calling Daniel: We're sorry, the call cannot be completed as dialed.",
+      "Please hang up and try again.",
+      "Calling Ashley: Hello, this is Mr. Awesome's Pizza. My name is Fred.",
+      "What can I get for you today?",
       "Calling Daniel: Hi! Who is this again?",
       "Calling Katie: Hi! Who is this again?",
       "Calling Robert: Hi! Who is this again?"
