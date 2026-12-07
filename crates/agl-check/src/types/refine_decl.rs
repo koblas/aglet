@@ -1,5 +1,7 @@
 //! A refinement's base chain and literal bounds (spec section 12). A
-//! cycle of bases is E0254, once per cycle (decision SR-G3b). Each bound
+//! cycle of bases is E0254, once per cycle (decision SR-G3b), and so is a
+//! chain deeper than [`MAX_LEVELS`], once at each declaration past the
+//! limit whose base is within it. Each bound
 //! is a value of the refinement's base type, so a literal of another type
 //! is E0200 and one outside the base's values is E0201 (decision SR-G2).
 //! A `matching` pattern outside the subset is E0702 (design 278). Runs
@@ -21,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 pub(crate) struct Checked {
     /// Those whose range holds an error, or whose base chain has no root.
     pub(crate) bad: HashSet<(usize, u32)>,
-    /// Those on a cycle of bases.
+    /// Those on a cycle of bases, or deeper than [`MAX_LEVELS`].
     pub(crate) cyclic: HashSet<(usize, u32)>,
     /// The bounds neither a literal nor folded, left for the type pass
     /// (decision SR-G2b).
@@ -42,6 +44,11 @@ pub(crate) struct Untyped {
     pub(crate) root: Ty,
 }
 
+/// How many levels deep a chain of refinement bases may be (DOC-SPEC
+/// 12): the depth at which [`Env::levels`] stops, so [`Env::meets_cycle`]
+/// sees a deeper chain as cut.
+pub(crate) const MAX_LEVELS: usize = super::MAX_DEPTH;
+
 /// A refinement `TypeDecl` by unit and node.
 #[derive(Clone, Copy)]
 struct Decl {
@@ -60,17 +67,20 @@ enum Kind {
 /// Checks every refinement's base chain and literal bounds into `extra`.
 /// A declaration is bad when its range holds an error, one found here or
 /// one an earlier pass reported for its file (an unknown name in a
-/// bound), or when its base chain meets a cycle. Only the checks that
-/// need no base run for the latter: there is no root to judge against.
+/// bound), or when its base chain meets a cycle or is deeper than
+/// [`MAX_LEVELS`]. Only the checks that need no base run for the latter:
+/// there is no root to judge against.
 pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
     let nodes = refinements(env);
-    let next = bases(env, &nodes);
-    let (cycles, rootless) = cycles(&next);
+    let (next, below) = bases(env, &nodes);
+    let (cycles, on_cycle) = cycles(&next);
+    let depth = depths(&next, &below, &on_cycle);
+    let deep = |i: usize| depth.get(i).is_some_and(|&d| d > MAX_LEVELS);
     let rootless: HashSet<(usize, u32)> = nodes
         .iter()
-        .zip(&rootless)
-        .filter(|&(_, &r)| r)
-        .map(|(&k, _)| k)
+        .enumerate()
+        .filter(|&(i, _)| on_cycle.get(i).copied().unwrap_or_default() || deep(i))
+        .map(|(_, &k)| k)
         .collect();
     let mut bad = rootless.clone();
     let mut untyped = Vec::new();
@@ -156,6 +166,22 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             out.push(d);
         }
     }
+    for (i, &(u, decl)) in nodes.iter().enumerate() {
+        if !deep(i) {
+            continue;
+        }
+        cyclic.insert((u, decl));
+        // Those built on a declaration past the limit are its cause's.
+        if next.get(i).copied().flatten().is_some_and(deep) {
+            continue;
+        }
+        let levels = depth.get(i).copied().unwrap_or_default();
+        if let Some(d) = too_deep(env, (u, decl), levels)
+            && let Some(out) = extra.get_mut(u)
+        {
+            out.push(d);
+        }
+    }
     Checked {
         bad,
         cyclic,
@@ -227,22 +253,81 @@ fn refinements(env: &Env<'_>) -> Vec<(usize, u32)> {
 }
 
 /// The index in `nodes` of each refinement's base, when that is one of
-/// `nodes`.
-fn bases(env: &Env<'_>, nodes: &[(usize, u32)]) -> Vec<Option<usize>> {
+/// `nodes`; and, when it is not, how many levels of refinement the base
+/// has (a std one's).
+fn bases(env: &Env<'_>, nodes: &[(usize, u32)]) -> (Vec<Option<usize>>, Vec<usize>) {
     let index: HashMap<(usize, u32), usize> =
         nodes.iter().enumerate().map(|(i, &k)| (k, i)).collect();
     nodes
         .iter()
         .map(|&(u, decl)| {
-            let ast = env.ast(u)?;
-            let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
-            let base = env.lower(&env.decl_scope(u, decl), refine_base(&ast, def)?);
-            let Ty::Named(Def::Pkg { module, name }, _) = base else {
-                return None;
+            let Some(base) = env.ast(u).and_then(|ast| {
+                let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
+                Some(env.lower(&env.decl_scope(u, decl), refine_base(&ast, def)?))
+            }) else {
+                return (None, 0);
             };
-            index.get(&env.type_decl(module, &name)?).copied()
+            if let Ty::Named(Def::Pkg { module, name }, _) = &base
+                && let Some(i) = env
+                    .type_decl(*module, name)
+                    .and_then(|k| index.get(&k).copied())
+            {
+                return (Some(i), 0);
+            }
+            (None, env.levels(&base).count().saturating_sub(1))
         })
-        .collect()
+        .unzip()
+}
+
+/// How many levels deep each node's chain of refinement bases is, the
+/// node included: one more than its base's, or than `below` at a node
+/// whose base is not a node. A node `on_cycle` has none (0).
+fn depths(next: &[Option<usize>], below: &[usize], on_cycle: &[bool]) -> Vec<usize> {
+    let mut depth: Vec<Option<usize>> = vec![None; next.len()];
+    for start in 0..next.len() {
+        let mut path = Vec::new();
+        let mut cur = Some(start);
+        // The depth below the last node of `path`.
+        let mut at = loop {
+            let Some(c) = cur else {
+                break path.last().and_then(|&l| below.get(l)).copied();
+            };
+            if on_cycle.get(c).copied().unwrap_or(true) {
+                break None;
+            }
+            if let Some(d) = depth.get(c).copied().flatten() {
+                break Some(d);
+            }
+            path.push(c);
+            cur = next.get(c).copied().flatten();
+        }
+        .unwrap_or_default();
+        for &p in path.iter().rev() {
+            at += 1;
+            if let Some(d) = depth.get_mut(p) {
+                *d = Some(at);
+            }
+        }
+    }
+    depth.into_iter().map(Option::unwrap_or_default).collect()
+}
+
+/// E0254 for refinement `decl`, `levels` deep, past [`MAX_LEVELS`] while
+/// its base is within it: at its base type.
+fn too_deep(env: &Env<'_>, (u, decl): (usize, u32), levels: usize) -> Option<Diagnostic> {
+    let ast = env.ast(u)?;
+    let name = ast.text(ast.upper(decl)?);
+    let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
+    let span = ast.span(base);
+    let written = ast.one_line(span);
+    Some(Diagnostic::error(
+        "E0254",
+        span,
+        format!(
+            "`{name}` refines `{written}`, which is {} levels deep, so `{name}` is {levels}: a chain of refinement bases may be at most {MAX_LEVELS} levels deep",
+            levels.saturating_sub(1)
+        ),
+    ))
 }
 
 /// The cycles of graph `next`, where each node has at most one successor,
@@ -765,7 +850,27 @@ fn int_within(
 
 #[cfg(test)]
 mod tests {
-    use super::cycles;
+    use super::{MAX_LEVELS, cycles, depths};
+
+    #[test]
+    fn a_chain_counts_its_levels_from_the_root() {
+        // 2 -> 1 -> 0 on a base one level deep; 3 is on a cycle; 4 -> 2.
+        let next = [None, Some(0), Some(1), Some(3), Some(2)];
+        let depth = depths(&next, &[1, 0, 0, 0, 0], &[false, false, false, true, false]);
+        assert_eq!(depth, vec![2, 3, 4, 0, 5]);
+    }
+
+    #[test]
+    fn a_chain_past_the_limit_is_deeper_than_it() {
+        // Node `i` refines node `i - 1`, met top first.
+        let n = MAX_LEVELS + 2;
+        let next: Vec<_> = (0..n).map(|i| i.checked_sub(1)).collect();
+        let rev: Vec<_> = next.iter().rev().map(|b| b.map(|b| n - 1 - b)).collect();
+        let depth = depths(&rev, &vec![0; n], &vec![false; n]);
+        assert_eq!(depth.first(), Some(&(MAX_LEVELS + 2)));
+        assert_eq!(depth.get(1), Some(&(MAX_LEVELS + 1)));
+        assert_eq!(depth.last(), Some(&1));
+    }
 
     #[test]
     fn each_cycle_is_closed_by_its_last_node() {

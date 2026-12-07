@@ -1,8 +1,8 @@
 module app
 
-// A chain of 129 refinements is deeper than the checker follows: the
-// impl of `T0` is not found from `T128`, so each use is E0240, as
-// dispatch would find none.
+// A chain of refinement bases is at most 128 levels deep: `T128` is the
+// 129th level, so its base `T127` is E0254. That is the one report: no
+// use of `T128`, or of `T129` built on it, is checked further.
 interface Named {
   fn name(self) -> String
 }
@@ -265,6 +265,8 @@ type T127 = T126 in 0..=1000
 
 type T128 = T127 in 0..=1000
 
+type T129 = T128 in 0..=1000
+
 impl Named for T0 {
   fn name(self) -> String { "t" }
 }
@@ -281,7 +283,15 @@ fn s(w: T128) -> String {
   Named.name(w)
 }
 
-// One level less is within reach.
+fn t(w: T128) -> String {
+  w.name()
+}
+
+fn v(w: T129) -> String {
+  g(w)
+}
+
+// One level less is within the limit.
 fn u(w: T127) -> String {
   g(w)
 }
