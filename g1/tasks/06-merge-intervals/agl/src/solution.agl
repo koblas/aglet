@@ -1,0 +1,27 @@
+module app
+
+type Interval = { low: Int, high: Int }
+
+fn merge(intervals: List<Interval>) -> List<Interval> {
+  let sorted = intervals.filter(fn(iv) { iv.low <= iv.high })
+    .sort_by(fn(iv) { iv.low })
+  var out: List<Interval> = []
+  for iv in sorted {
+    match out.pop() {
+      Some(last) => {
+        if iv.low <= last.high {
+          out.push(Interval(low: last.low, high: last.high.max(iv.high)))
+        } else {
+          out.push(last)
+          out.push(iv)
+        }
+      },
+      None => out.push(iv),
+    }
+  }
+  return out
+}
+
+fn covered(intervals: List<Interval>) -> Int {
+  merge(intervals).fold(0, fn(total, iv) { total + iv.high - iv.low + 1 })
+}

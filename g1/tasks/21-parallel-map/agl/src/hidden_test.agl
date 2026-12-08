@@ -1,0 +1,43 @@
+module app
+
+fn hidden_double(n: Int) -> Result<Int, String> {
+  if n < 0 {
+    return Err(f"negative {n}")
+  }
+  return Ok(n * 2)
+}
+
+fn hidden_square(n: Int) -> Result<Int, String> {
+  Ok(n * n)
+}
+
+fn test_keeps_input_order(t: Test) {
+  t.equal(
+    parallel_map(t.io, [1, 2, 3, 4, 5], hidden_square, workers: 2),
+    want: Ok([1, 4, 9, 16, 25]),
+  )
+}
+
+fn test_more_workers_than_items(t: Test) {
+  t.equal(parallel_map(t.io, [3, 1, 2], hidden_double, workers: 10), want: Ok([6, 2, 4]))
+}
+
+fn test_one_worker(t: Test) {
+  t.equal(parallel_map(t.io, [5, 0, 7], hidden_double, workers: 1), want: Ok([10, 0, 14]))
+}
+
+fn test_empty_list(t: Test) {
+  t.equal(parallel_map(t.io, [], hidden_double, workers: 3), want: Ok([]))
+}
+
+fn test_first_error_in_input_order(t: Test) {
+  t.equal(parallel_map(t.io, [1, -2, 3, -4], hidden_double, workers: 4), want: Err("negative -2"))
+  t.equal(parallel_map(t.io, [1, 2, 3, -4], hidden_double, workers: 2), want: Err("negative -4"))
+  t.equal(parallel_map(t.io, [-9], hidden_double, workers: 1), want: Err("negative -9"))
+}
+
+fn test_many_items(t: Test) {
+  let hidden_items = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  let want = [81, 64, 49, 36, 25, 16, 9, 4, 1, 0, 100, 121, 144, 169, 196, 225, 256, 289, 324, 361]
+  t.equal(parallel_map(t.io, hidden_items, hidden_square, workers: 3), want: Ok(want))
+}

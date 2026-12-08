@@ -1,0 +1,59 @@
+module app
+
+import std.fs
+import std.testing
+
+fn hidden_names(files: Fs, dir: String) -> Result<List<String>, fs.Error | Cancelled> {
+  let hidden_entries = files.list(dir)?
+  return Ok(hidden_entries.map(fn(e) { e.name }))
+}
+
+fn test_copies_text_files(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "docs/a.txt", content: "A")
+  testing.file(t.io, "docs/b.md", content: "B")
+  testing.file(t.io, "docs/c.txt", content: "C")
+  testing.file(t.io, "docs/Z.TXT", content: "Z")
+  testing.file(t.io, "docs/old.txt/inner.txt", content: "I")
+  t.equal(backup(t.io.fs, from: "docs", to: "docs-backup"), want: Ok(["a.txt", "c.txt"]))
+  t.equal(hidden_names(t.io.fs, "docs-backup")?, want: ["a.txt", "c.txt"])
+  t.equal(t.io.fs.read_string("docs-backup/a.txt")?, want: "A")
+  t.equal(t.io.fs.read_string("docs-backup/c.txt")?, want: "C")
+  return Ok(())
+}
+
+fn test_uses_an_existing_backup(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "src/a.txt", content: "new")
+  testing.file(t.io, "bak/a.txt", content: "old")
+  testing.file(t.io, "bak/keep.log", content: "kept")
+  t.equal(backup(t.io.fs, from: "src", to: "bak"), want: Ok(["a.txt"]))
+  t.equal(t.io.fs.read_string("bak/a.txt")?, want: "new")
+  t.equal(t.io.fs.read_string("bak/keep.log")?, want: "kept")
+  return Ok(())
+}
+
+fn test_nested_paths(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "data/in/x.txt", content: "x")
+  testing.file(t.io, "data/in/y.txt", content: "")
+  testing.file(t.io, "data/in/y.txt.bak", content: "old y")
+  t.equal(backup(t.io.fs, from: "data/in", to: "data/out"), want: Ok(["x.txt", "y.txt"]))
+  t.equal(t.io.fs.read_string("data/out/x.txt")?, want: "x")
+  t.equal(t.io.fs.read_string("data/out/y.txt")?, want: "")
+  return Ok(())
+}
+
+fn test_nothing_to_copy_still_creates_the_backup(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "src/notes.md", content: "n")
+  t.equal(backup(t.io.fs, from: "src", to: "bak"), want: Ok([]))
+  t.equal(t.io.fs.stat("bak")?.is_dir, want: true)
+  return Ok(())
+}
+
+fn test_missing_source(t: Test) {
+  t.equal(backup(t.io.fs, from: "nope", to: "bak"), want: Err(fs.NotFound("nope")))
+  t.equal(t.io.fs.stat("bak").is_ok(), want: false)
+}
+
+fn test_backup_parent_missing(t: Test) {
+  testing.file(t.io, "src/a.txt", content: "A")
+  t.equal(backup(t.io.fs, from: "src", to: "missing/bak"), want: Err(fs.NotFound("missing/bak")))
+}

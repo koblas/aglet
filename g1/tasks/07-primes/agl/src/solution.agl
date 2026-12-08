@@ -1,0 +1,42 @@
+module app
+
+import std.list
+
+// The sieve of Eratosthenes: each prime crosses out its multiples from its
+// square on.
+fn primes_below(n: Natural) -> List<Int> {
+  var crossed = list.repeat(false, count: n)
+  var primes: List<Int> = []
+  var p: Natural = 2
+  while p < n {
+    if crossed.get(p) == Some(false) {
+      primes.push(p)
+      var multiple: Natural = p * p
+      while multiple < n {
+        let _ = crossed.replace(multiple, true)
+        multiple = multiple + p
+      }
+    }
+    p = p + 1
+  }
+  return primes
+}
+
+// Trial division: once `divisor` squared passes what is left, what is left
+// is 1 or a prime.
+fn prime_factors(n: Positive) -> List<Int> {
+  var factors: List<Int> = []
+  var rest: Int = n
+  var divisor: Positive = 2
+  while divisor * divisor <= rest {
+    while rest % divisor == 0 {
+      factors.push(divisor)
+      rest = rest / divisor
+    }
+    divisor = divisor + 1
+  }
+  if rest > 1 {
+    factors.push(rest)
+  }
+  return factors
+}

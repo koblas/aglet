@@ -1242,3 +1242,12 @@ Part 1 of #159: `testing.host`, `http.get`, `http.send`, `http.text`, `Net.only`
 | AR-15 | A foreign function under `agl run` | **Not built** (DOC-SPEC 8: the interpreter cannot call C until Phase 2): stops with "not built yet … foreign fn `<name>` under the real `Io`", exit 2. Never the test runner's stand-in advice, since `testing` is test-only | `agl-run/1015-foreign-not-built` |
 | AR-16 | `Env.platform` on a host outside `Os`/`Arch` | **Not built**: stops naming the host's os and arch, exit 2 | unit test in `natives::sys` |
 | AR-17 | The trap report `main` writes (DOC-SPEC 9) | `path:line:col: trap <Kind>: <what>`, then `Trap.trace` as DOC-SPEC 9 defines it (the call stack at the trap, innermost first, as `agl test`'s `Trap.trace` records it, TR-6), one `path:line:col` a line, indented two spaces | `agl-run/1002-main-traps`, `1003-requires-violated` |
+
+## G1 task set (#588)
+
+Spec gaps the G1 reference solutions ran into. Each one waits on a ruling; the tasks work today without one.
+
+| ID | Gap | Interim | Pinned by |
+| --- | --- | --- | --- |
+| G1T-1 | A `for i in a..b` binding has no row in the interval table, so `i` is any `Int` and cannot index a `List` (ruling #601) | The checker follows the letter; references use `enumerate` or a `var i: Natural` | `g1/tasks/03-roman-numerals`, `05-balanced-brackets`, `07-primes` |
+| G1T-2 | `List.sort_by` stability is unstated; `sort` is stable (ruling #602) | The interpreter's `sort_by` is stable, and multi-key sorts chain it | `g1/tasks/01-word-frequency`, `08-anagram-groups`, `16-library-loans` |

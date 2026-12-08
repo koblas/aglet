@@ -1,0 +1,44 @@
+module app
+
+// The closing bracket for an opening one.
+fn closer_of(c: String) -> Option<String> {
+  match c {
+    "(" => Some(")"),
+    "[" => Some("]"),
+    "{" => Some("}"),
+    _ => None,
+  }
+}
+
+fn is_closer(c: String) -> Bool {
+  c == ")" || c == "]" || c == "}"
+}
+
+fn first_error(text: String) -> Option<Natural> {
+  // Each open bracket's index and the closer it waits for, innermost last.
+  var open: List<(Natural, String)> = []
+  for (i, _) in text.scalars().enumerate() {
+    let c = text.slice(from: i, to: i + 1)
+    match closer_of(c) {
+      Some(closer) => open.push((i, closer)),
+      None => {
+        if is_closer(c) {
+          match open.pop() {
+            Some((_, wanted)) => {
+              if wanted != c {
+                return Some(i)
+              }
+            },
+            None => return Some(i),
+          }
+        }
+      },
+    }
+  }
+  return open.first()
+    .map(fn((i, _)) { i })
+}
+
+fn is_balanced(text: String) -> Bool {
+  !first_error(text).is_some()
+}
