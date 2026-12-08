@@ -1,9 +1,10 @@
 //! A build: the package being checked and the packages its manifests name
 //! (DOC-SPEC 3, "Where an import comes from", "Handles", "Pinned
-//! packages"; design 62, decisions LK-7 to LK-12, LK-23 to LK-27, LK-34).
-//! The caller reads the file system through a `read` callback; this module
-//! walks the graph, finds what cannot load, checks each dependency and
-//! reports E0923 and E0924 at the root's `[dependencies]` entries.
+//! packages"; design 62, decisions LK-7 to LK-12, LK-22 to LK-27, LK-34,
+//! LK-50 to LK-52). The caller reads the file system through a `read`
+//! callback; this module walks the graph, finds what cannot load, checks
+//! each dependency, reports E0921, E0923, E0924 and a dependency's E0900 at
+//! the root's `[dependencies]` entries, and lowers the build for a run.
 
 use crate::manifest::{self, DependencySource};
 use crate::{PackageSource, Report};
@@ -53,15 +54,18 @@ pub struct Loaded {
 /// The requirements of the manifest `manifest` of the package at `at`, in
 /// manifest order. An entry whose shape or value is wrong (E0940) or whose
 /// handle is invalid (E0157) names nothing; so does a path dependency of a
-/// git package, which only step 3 can judge (decision LK-25).
-pub fn requirements(manifest: &[u8], at: &Source, root_abs: &str) -> Vec<Requirement> {
+/// git package, which only step 3 can judge (decision LK-25). The flag
+/// says whether every `[dependencies]` entry names a package: false for an
+/// unreadable manifest.
+pub fn requirements(manifest: &[u8], at: &Source, root_abs: &str) -> (Vec<Requirement>, bool) {
     let Ok(text) = std::str::from_utf8(manifest) else {
-        return Vec::new();
+        return (Vec::new(), false);
     };
     let (Some(m), _) = manifest::read(&SourceFile::new("agl.toml", text)) else {
-        return Vec::new();
+        return (Vec::new(), false);
     };
-    m.dependencies
+    let reqs = m
+        .dependencies
         .into_iter()
         .filter_map(|d| {
             let (source, rev) = match (d.source?, at) {
@@ -79,7 +83,8 @@ pub fn requirements(manifest: &[u8], at: &Source, root_abs: &str) -> Vec<Require
                 span: d.span,
             })
         })
-        .collect()
+        .collect();
+    (reqs, m.dependencies_whole)
 }
 
 /// The directory `path`, written in the package at `dir` (relative to the
@@ -133,6 +138,10 @@ struct Node {
 pub struct Build {
     root: PackageSource,
     nodes: Vec<Node>,
+    /// Every root `[dependencies]` entry names a package. When one names
+    /// nothing it is the cause of all the build then lacks, so neither
+    /// E0921 nor a dependency's E0900 is reported (design 62, 2b).
+    whole: bool,
 }
 
 /// Reads the build of `root`, whose directory is `root_abs`. `read` is
@@ -154,6 +163,7 @@ pub fn load_build(
     let mut by_identity: HashMap<String, usize> = HashMap::new();
     by_identity.insert(Source::Path(".".to_string()).identity(), 0);
     let mut queue = std::collections::VecDeque::from([0usize]);
+    let mut whole = false;
     while let Some(n) = queue.pop_front() {
         let Some(node) = nodes.get(n) else {
             continue;
@@ -163,7 +173,10 @@ pub fn load_build(
             (_, Some(p)) => &p.manifest,
             (_, None) => continue,
         };
-        let reqs = requirements(manifest, &node.source, root_abs);
+        let (reqs, all_named) = requirements(manifest, &node.source, root_abs);
+        if n == 0 {
+            whole = all_named;
+        }
         let mut edges = Vec::with_capacity(reqs.len());
         for req in reqs {
             let id = req.source.identity();
@@ -190,7 +203,7 @@ pub fn load_build(
             node.edges = edges;
         }
     }
-    Build { root, nodes }
+    Build { root, nodes, whole }
 }
 
 /// The identity, relative directory and its display form of node `n`.
@@ -210,11 +223,16 @@ fn identity_of(nodes: &[Node], n: usize) -> String {
 }
 
 /// Checks a build: each dependency that loads, leaves first, then the
-/// root. The root's report holds E0923 and E0924 in its `agl.toml`, each
-/// at the root entry through which the package is reached (decision
-/// LK-27).
+/// root. The root's report holds E0921, E0923, E0924 and a dependency's
+/// E0900 in its `agl.toml`, each at the root entry through which the
+/// package is reached (decision LK-27).
 pub fn check_build(b: Build) -> Report {
-    let Build { root, nodes } = b;
+    run_build(b, crate::Want::Check).0
+}
+
+/// [`check_build`], with the root's program when `want` asks for it.
+fn run_build(b: Build, want: crate::Want) -> (Report, Option<agl_ir::Program>) {
+    let Build { root, nodes, whole } = b;
     let root_edges: &[(Requirement, usize)] = nodes.first().map_or(&[], |n| &n.edges);
     let via = entries(&nodes);
     let span_of = |n: usize| -> Option<Span> {
@@ -267,6 +285,9 @@ pub fn check_build(b: Build) -> Report {
             ),
         ));
     }
+    if whole {
+        diags.extend(revisions(&nodes, &span_of));
+    }
     // Leaves first, so each package's dependencies are judged before it.
     let mut ok = vec![false; nodes.len()];
     for &n in &order {
@@ -276,8 +297,8 @@ pub fn check_build(b: Build) -> Report {
         let Some(package) = nodes.get(n).and_then(|node| node.package.clone()) else {
             continue;
         };
-        let (handles, deps) = program(&nodes, &ok, n);
-        let (report, _, _) = crate::run_program(package, handles, deps, crate::Want::Check, false);
+        let (handles, deps, _) = program(&nodes, &ok, n);
+        let (report, _, _) = crate::run_program(package, handles, deps, crate::Want::Check, None);
         match own_failure(
             &report,
             span_of(n),
@@ -292,13 +313,138 @@ pub fn check_build(b: Build) -> Report {
             }
         }
     }
-    let (handles, deps) = program(&nodes, &ok, 0);
-    let (mut report, _, _) = crate::run_program(root, handles, deps, crate::Want::Check, true);
+    // The root judges each loaded dependency's foreign items (decision
+    // LK-51): granted by a root handle whose entry names it.
+    let (handles, deps, members) = program(&nodes, &ok, 0);
+    let mut grants = Vec::new();
+    let mut internal = Vec::new();
+    for (i, &m) in members.iter().enumerate().filter(|_| whole) {
+        let Some(at) = span_of(m) else {
+            internal.push(format!(
+                "dependency `{}` is in the root's program but reached by no root entry",
+                identity_of(&nodes, m)
+            ));
+            continue;
+        };
+        grants.push(crate::Grant {
+            package: i + 1,
+            identity: identity_of(&nodes, m),
+            at,
+            handles: root_edges
+                .iter()
+                .filter(|(_, t)| *t == m)
+                .map(|(r, _)| r.handle.clone())
+                .collect(),
+        });
+    }
+    let (mut report, _, lowered) = crate::run_program(root, handles, deps, want, Some(grants));
+    report.internal.extend(internal);
     if let Some(manifest) = report.files.first_mut() {
         manifest.diagnostics.extend(diags);
         diag::sort(&mut manifest.diagnostics);
     }
-    report
+    (report, lowered)
+}
+
+/// Checks a build as [`check_build`] does and lowers the root's program
+/// (decision LK-52): every loaded package's code, dependency files named
+/// `dir/file`, and the root's tests only. The program is `None` when the
+/// report holds any diagnostic, the build's included, or an internal
+/// error. Lowering recurses over the syntax, so call this on a large stack
+/// (`agl-interp`'s `STACK_SIZE`).
+pub fn lower_build(b: Build) -> (Report, Option<agl_ir::Program>) {
+    let (report, program) = run_build(b, crate::Want::Lower);
+    let clean = report.is_clean();
+    (report, program.filter(|_| clean))
+}
+
+/// Whether two `rev`s agree: one is a prefix of the other (decision
+/// LK-22).
+fn agree(a: &str, b: &str) -> bool {
+    a.starts_with(b) || b.starts_with(a)
+}
+
+/// The `agl.toml` of node `n`, named by its directory.
+fn manifest_of(nodes: &[Node], n: usize) -> String {
+    match dir_of(nodes, n).as_str() {
+        "." => "agl.toml".to_string(),
+        dir => format!("{dir}/agl.toml"),
+    }
+}
+
+/// One E0921 per git package two manifests ask for at revisions that
+/// disagree (decisions LK-22, LK-50). The requirements are taken in walk
+/// order (root, then breadth first, each manifest in order), a package
+/// that fails its check included. When the root names the package, only
+/// its entries count: the second that disagrees with an earlier one is
+/// reported at itself. Otherwise the first requirement that disagrees
+/// with an earlier one is reported at the root entry through which its
+/// manifest is reached (decision LK-27), `span_of`.
+fn revisions(nodes: &[Node], span_of: &dyn Fn(usize) -> Option<Span>) -> Vec<Diagnostic> {
+    let mut index: HashMap<String, usize> = HashMap::new();
+    // Each requirement: the node whose manifest writes it, and its `rev`.
+    type Asks<'a> = Vec<(usize, &'a Requirement, &'a str)>;
+    let mut packages: Vec<(String, Asks<'_>)> = Vec::new();
+    for (n, node) in nodes.iter().enumerate() {
+        for (r, _) in &node.edges {
+            let (Source::Git { .. }, Some(rev)) = (&r.source, r.rev.as_deref()) else {
+                continue;
+            };
+            let id = r.source.identity();
+            let i = *index.entry(id.clone()).or_insert_with(|| {
+                packages.push((id, Vec::new()));
+                packages.len() - 1
+            });
+            if let Some((_, reqs)) = packages.get_mut(i) {
+                reqs.push((n, r, rev));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (id, mut reqs) in packages {
+        if reqs.iter().any(|&(n, _, _)| n == 0) {
+            reqs.retain(|&(n, _, _)| n == 0);
+        }
+        // Revs that agree with each other are prefixes of the longest, so
+        // a new one agrees with all of them iff it agrees with that one.
+        let mut longest = "";
+        let mut found = None;
+        for (i, &(n, r, rev)) in reqs.iter().enumerate() {
+            if agree(longest, rev) {
+                if rev.len() > longest.len() {
+                    longest = rev;
+                }
+                continue;
+            }
+            let earlier = reqs.iter().take(i).find(|e| !agree(e.2, rev));
+            found = earlier.map(|&e| ((n, r, rev), e));
+            break;
+        }
+        let Some(((n, r, rev), (m, e, erev))) = found else {
+            continue;
+        };
+        let message = if n == 0 {
+            format!(
+                "handle `{}` asks for `{id}` at rev `{rev}`, but handle `{}` asks for it at rev \
+                 `{erev}`: a build holds one revision of a package, and neither rev is a prefix \
+                 of the other; give both entries the same `rev`",
+                r.handle, e.handle
+            )
+        } else {
+            format!(
+                "`{}` asks for `{id}` at rev `{rev}`, but `{}` asks for it at rev `{erev}`: a \
+                 build holds one revision of a package, and neither rev is a prefix of the \
+                 other; an entry for it under `[dependencies]` here decides which",
+                manifest_of(nodes, n),
+                manifest_of(nodes, m)
+            )
+        };
+        let at = if n == 0 { Some(r.span) } else { span_of(n) };
+        if let Some(at) = at {
+            out.push(Diagnostic::error("package-revision-duplicate", at, message));
+        }
+    }
+    out
 }
 
 /// Whether `code` is one [`check_build`] adds to the root's `agl.toml`:
@@ -307,7 +453,10 @@ pub fn check_build(b: Build) -> Report {
 pub fn is_build_diagnostic(code: &str) -> bool {
     matches!(
         code,
-        "package-dependency-invalid" | "package-manifest-missing" | "package-cycle-forbidden"
+        "package-dependency-invalid"
+            | "package-manifest-missing"
+            | "package-cycle-forbidden"
+            | "package-revision-duplicate"
     )
 }
 
@@ -437,8 +586,13 @@ fn walk(nodes: &[Node]) -> (Vec<bool>, Vec<Vec<usize>>, Vec<usize>) {
 /// The program that checks node `n` (design 62, "One program per check"):
 /// its handles whose package checked clean, each with that package's index
 /// in the program, and those packages, each with its own handles. A
-/// package that did not load is a handle with no package (N-11).
-fn program(nodes: &[Node], ok: &[bool], n: usize) -> (HashMap<String, usize>, Vec<crate::Dep>) {
+/// package that did not load is a handle with no package (N-11). Last,
+/// the node of each of those packages.
+fn program(
+    nodes: &[Node],
+    ok: &[bool],
+    n: usize,
+) -> (HashMap<String, usize>, Vec<crate::Dep>, Vec<usize>) {
     let loaded = |t: usize| ok.get(t).copied().unwrap_or(false);
     // Program index of each node in it, breadth first from `n`.
     let mut index: HashMap<usize, usize> = HashMap::from([(n, 0)]);
@@ -470,18 +624,19 @@ fn program(nodes: &[Node], ok: &[bool], n: usize) -> (HashMap<String, usize>, Ve
         .into_iter()
         .filter_map(|(h, i)| Some((h, i?)))
         .collect();
-    let deps = members
+    let (deps, of) = members
         .iter()
         .skip(1)
         .filter_map(|&m| {
-            Some(crate::Dep {
+            let dep = crate::Dep {
                 source: nodes.get(m)?.package.clone()?,
                 handles: handles_of(m),
                 dir: dir_of(nodes, m),
-            })
+            };
+            Some((dep, m))
         })
-        .collect();
-    (own, deps)
+        .unzip();
+    (own, deps, of)
 }
 
 /// The E0923 for a dependency whose own files have a diagnostic (decision

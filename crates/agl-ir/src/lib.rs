@@ -688,6 +688,9 @@ pub enum Expr {
     /// stand-in the test registered for it (DOC-SPEC 8, rule 5).
     Foreign {
         func: FuncId,
+        /// Not `pub`, in a dependency: no test can name it to stand in
+        /// for it (decision LK-53).
+        private: bool,
         loc: Loc,
     },
     /// A trap of `kind` (a `TrapKind` variant) with `message`, raised when

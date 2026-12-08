@@ -1,0 +1,4 @@
+FAIL  app.test_private_foreign
+      deps/ledger/src/main.agl:12:3: no stand-in for foreign function `ledger.tock`: it is private to its package, and only a `pub` foreign function can be stood in for
+
+1 test: 0 passed, 1 failed

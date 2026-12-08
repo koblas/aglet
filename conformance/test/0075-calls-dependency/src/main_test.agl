@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+fn test_root_helper(t: Test) {
+  t.equal(helper(), want: 1)
+}
+
+fn test_dependency_helper(t: Test) {
+  t.equal(billing.helper(), want: 2)
+  t.equal(billing.fee(10), want: 12)
+}

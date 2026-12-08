@@ -1,0 +1,9 @@
+module app
+
+import b
+
+// `a` does not check (E0923), but its manifest still asks for `x`@1111111;
+// `b` asks for 2222222: E0921 at `b`'s entry too (LK-50).
+pub fn total() -> Int {
+  b.one()
+}

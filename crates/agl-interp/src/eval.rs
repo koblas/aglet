@@ -552,9 +552,10 @@ impl<'p> Interp<'p> {
     /// the stand-in the test registered with the frame's parameters, and
     /// puts each `mut` parameter's final value back for the caller. With
     /// none registered the test fails at the call, not as a trap
-    /// (decision SI-1).
+    /// (decision SI-1); for a `private` one, saying no test can register
+    /// one (decision LK-53).
     #[inline(never)]
-    fn foreign(&mut self, func: FuncId) -> Eval<Value> {
+    fn foreign(&mut self, func: FuncId, private: bool) -> Eval<Value> {
         let Some(f) = self.prog.funcs.get(func as usize) else {
             return internal("an unknown function");
         };
@@ -599,9 +600,15 @@ impl<'p> Interp<'p> {
         let found = self.world.stand_ins.get(&func).cloned();
         self.world.switch(was);
         let Some(stand_in) = found else {
+            let how = if private {
+                "it is private to its package, and only a `pub` foreign function can be stood \
+                 in for"
+            } else {
+                "register one with `testing.stand_in`"
+            };
             return fail(
                 Stop::NoStandIn(format!(
-                    "no stand-in for foreign function `{}`: register one with `testing.stand_in`",
+                    "no stand-in for foreign function `{}`: {how}",
                     f.name
                 )),
                 at,
@@ -1506,7 +1513,7 @@ impl<'p> Interp<'p> {
             }
             Expr::Unsupported { what, loc } => fail(Stop::Unsupported(what.clone()), *loc),
             Expr::Trap { kind, message, loc } => trap(kind, message.clone(), *loc),
-            Expr::Foreign { func, .. } => self.foreign(*func),
+            Expr::Foreign { func, private, .. } => self.foreign(*func, *private),
         }
     }
 

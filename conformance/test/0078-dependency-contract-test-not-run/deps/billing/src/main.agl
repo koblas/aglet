@@ -1,0 +1,9 @@
+module billing
+
+pub fn one() -> Int { 1 }
+
+// A broken contract: its generated test fails if it runs, and it must not
+// run in the root's `agl test` (LK-52).
+pub fn same(n: Int) -> Int
+  ensures result == n + 1
+{ n }

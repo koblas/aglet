@@ -14,6 +14,11 @@ use toml::de::{DeTable, DeValue};
 pub(crate) struct Manifest {
     pub(crate) name: String,
     pub(crate) dependencies: Vec<Dependency>,
+    /// Whether every `[dependencies]` entry names a package: false when
+    /// the table, a handle (E0157) or a value (E0940) is wrong. Such an
+    /// entry is the root cause of what the build then lacks, so no E0921
+    /// and no dependency's E0900 is reported (design 62, 2b).
+    pub(crate) dependencies_whole: bool,
     /// The handles `[grants] foreign` lists: packages that may declare
     /// foreign items (spec section 8). `None` when `[grants]` or `foreign`
     /// has the wrong shape, which is its own E0940 (decision SI-16).
@@ -196,7 +201,8 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
     };
     let name = read_package(package_key, package, &mut diags);
     let limits = read_bootstrap(doc, &mut diags);
-    let dependencies = read_dependencies(doc, name.as_deref(), repeated, &mut diags);
+    let (dependencies, dependencies_whole) =
+        read_dependencies(doc, name.as_deref(), repeated, &mut diags);
     let foreign = read_grants(doc).map_err(|d| diags.extend(d)).ok();
     let foreign_build = read_foreign_build(doc).unwrap_or_else(|d| {
         diags.extend(d);
@@ -209,6 +215,7 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
     let manifest = Manifest {
         name,
         dependencies,
+        dependencies_whole,
         foreign,
         foreign_build,
         limits,
@@ -367,13 +374,13 @@ fn read_package(
 /// handle is E0157 at it and is dropped. A value of the wrong shape is
 /// E0940 at it, and its handle is kept: the handle is still declared, so
 /// its imports give no second diagnostic. `name` is the package's, when it
-/// is valid.
+/// is valid. The flag says whether every entry names a package.
 fn read_dependencies(
     doc: &DeTable<'_>,
     name: Option<&str>,
     repeated: Vec<(Span, String)>,
     diags: &mut Vec<Diagnostic>,
-) -> Vec<Dependency> {
+) -> (Vec<Dependency>, bool) {
     diags.extend(repeated.into_iter().map(|(span, handle)| {
         Diagnostic::error(
             "package-handle-duplicate",
@@ -386,13 +393,14 @@ fn read_dependencies(
     }));
     let mut dependencies = Vec::new();
     let Some(value) = field(doc, "dependencies") else {
-        return dependencies;
+        return (dependencies, true);
     };
     let shape = "`dependencies` must be a table: `[dependencies]` then \
                  `billing = { path = \"../billing\" }`";
     let Some(table) = as_table(value, shape, diags) else {
-        return dependencies;
+        return (dependencies, false);
     };
+    let mut whole = true;
     for (key, value) in table {
         let handle = key.get_ref().as_ref();
         let why = if handle == "std" {
@@ -411,6 +419,7 @@ fn read_dependencies(
         let source = dependency_shape(handle, value)
             .map_err(|d| diags.push(d))
             .ok();
+        whole &= why.is_none() && source.is_some();
         match why {
             Some(why) => {
                 let r = key.span();
@@ -435,7 +444,7 @@ fn read_dependencies(
     // The table iterates by key; a build walks entries in manifest order
     // (decision LK-27).
     dependencies.sort_by_key(|d| d.span.start);
-    dependencies
+    (dependencies, whole)
 }
 
 /// Where a dependency is, when its value has one of its two shapes,

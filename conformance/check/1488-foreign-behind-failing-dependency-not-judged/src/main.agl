@@ -1,0 +1,10 @@
+module app
+
+import a
+
+// `c`, reached only through `a`, declares a foreign function with no
+// grant; `a` does not check, so nothing behind it loads and only its
+// E0923 is reported (LK-51).
+pub fn total() -> Int {
+  a.one()
+}

@@ -448,13 +448,17 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
 
 /// Fills each foreign resource type's destructor (decision SH-2): the
 /// first declared `foreign fn` bound to its symbol whose one parameter has
-/// that type. Lowering is per package, so it is the type's package's.
+/// that type, among those of the type's own package (DOC-SPEC 8, rule 5):
+/// another package binding the same symbol does not make it.
 fn destructors(input: &Input<'_>, prog: &mut Program, ids: &Ids, decls: &[Decl]) {
     for d in decls {
         let DeclKind::Fn(func) = d.kind else {
             continue;
         };
-        let Some(ast) = input.units.get(d.unit).and_then(Unit::ast) else {
+        let Some(unit) = input.units.get(d.unit) else {
+            continue;
+        };
+        let Some(ast) = unit.ast() else {
             continue;
         };
         if ast.kind(d.node) != Some(SyntaxKind::ForeignDecl) {
@@ -470,6 +474,9 @@ fn destructors(input: &Input<'_>, prog: &mut Program, ids: &Ids, decls: &[Decl])
         let Ty::Named(Def::Pkg { module, name }, _) = &param.ty else {
             continue;
         };
+        if input.pkg.modules.get(*module).map(|m| m.package) != Some(unit.package) {
+            continue;
+        }
         let Some(&ty) = ids.types.get(&(*module, name.to_string())) else {
             continue;
         };

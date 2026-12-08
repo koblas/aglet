@@ -1,0 +1,12 @@
+module app
+
+import a
+import b
+
+// `a` and `b` ask for different revisions of the one git package `x`,
+// and the root has no entry for it: one E0921 at `b`'s entry, through
+// which the second requirement is reached (DOC-SPEC 3; LK-22, LK-50).
+
+pub fn total() -> Int {
+  a.one() + b.one()
+}

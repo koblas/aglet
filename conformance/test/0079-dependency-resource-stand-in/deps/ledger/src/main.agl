@@ -1,0 +1,5 @@
+module ledger
+
+pub foreign resource type Stream = "free_stream"
+
+pub foreign fn close(s: Stream) = "free_stream"

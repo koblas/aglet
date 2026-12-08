@@ -1,0 +1,10 @@
+module app
+
+import b
+
+// `c`, reached through `b`, declares a foreign function. Granting `b`
+// does not grant `c`: one E0900 at the `b` entry (LK-24, LK-27, LK-51).
+
+pub fn total() -> Int {
+  b.one()
+}

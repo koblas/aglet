@@ -1,0 +1,11 @@
+module app
+
+import std.testing
+import ledger
+
+fn seven() -> Int { 7 }
+
+fn test_stood_in(t: Test) {
+  testing.stand_in(t.io, ledger.tick, with: seven)
+  t.equal(total(), want: 8)
+}

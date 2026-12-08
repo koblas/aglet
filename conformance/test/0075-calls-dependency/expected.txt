@@ -1,0 +1,5 @@
+ok    app.test_root_helper
+ok    app.test_dependency_helper
+ok    app.Size.Rank.antisymmetric.law
+
+3 tests: 3 passed, 0 failed

@@ -1,0 +1,12 @@
+module app
+
+import a
+import b
+import c
+
+// Three disagreeing revisions of `x`: one E0921 for the package, at
+// `b`'s entry (LK-50).
+
+pub fn total() -> Int {
+  a.one() + b.one() + c.one()
+}

@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// `ledger.tocked` calls the private foreign `tock`, which the root cannot
+// name as a stand-in target: the test fails `no-stand-in` (LK-53).
+pub fn total() -> Int {
+  ledger.tocked()
+}

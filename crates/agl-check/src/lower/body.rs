@@ -123,7 +123,16 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
         .flatten();
     let body = match (cx.ast.node_of(f, SyntaxKind::Block), foreign) {
         (Some(blk), _) => b.expr(blk),
-        (None, Some(func)) => Expr::Foreign { func, loc },
+        (None, Some(func)) => Expr::Foreign {
+            func,
+            private: !cx.ast.has_keyword(f, Keyword::Pub)
+                && cx
+                    .env
+                    .units
+                    .get(cx.file as usize)
+                    .is_some_and(|u| u.package != 0),
+            loc,
+        },
         (None, None) => Expr::Unsupported {
             what: not_built("a function with no body", "foreign code"),
             loc,

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`[grants] foreign` must be a list of package names, as `foreign = [\"app\"]`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 10
+      }
+    }
+  }
+]

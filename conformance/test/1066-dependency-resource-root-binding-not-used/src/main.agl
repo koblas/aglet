@@ -1,0 +1,7 @@
+module app
+
+import ledger
+
+foreign fn release(s: ledger.Stream) = "free_stream"
+
+pub fn zero() -> Int { 0 }

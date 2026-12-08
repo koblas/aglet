@@ -1,0 +1,21 @@
+[
+  {
+    "code": "foreign-grant-missing",
+    "docs": "agl explain foreign-grant-missing",
+    "fixes": [],
+    "message": "foreign function `tick` is declared in dependency `path+deps/c` (`deps/c/src/main.agl`), which no handle in `[grants] foreign` names: foreign code is off until a human grants it; to grant it, declare it under `[dependencies]` and list that handle in `[grants] foreign`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

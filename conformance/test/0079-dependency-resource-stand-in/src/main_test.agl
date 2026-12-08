@@ -1,0 +1,16 @@
+module app
+
+import std.testing
+import ledger
+
+fn closed(s: ledger.Stream) {}
+
+fn consume(s: ledger.Stream) {}
+
+// A stand-in for the dependency's `close` covers the abandon action of its
+// `Stream`, which `close` binds (SH-2).
+fn test_abandon(t: Test) {
+  testing.stand_in(t.io, ledger.close, with: closed)
+  consume(testing.handle<ledger.Stream>(t.io))
+  t.equal(zero(), want: 0)
+}

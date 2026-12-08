@@ -1,0 +1,13 @@
+module app
+
+import a
+import b
+import ledger
+
+// The root's handle `std` is invalid (E0157), so its entry names nothing:
+// the root's dependency table is the cause, so neither `a` and `b`
+// disagreeing on `x` (E0921) nor `ledger`'s ungranted foreign function
+// (E0900) is reported (one root cause; design 62, 2b).
+pub fn total() -> Int {
+  a.one() + b.one() + ledger.one()
+}

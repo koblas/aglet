@@ -1,0 +1,2 @@
+agl.toml:7:1-7:8: error[package-dependency-invalid] dependency `path+deps/billing` does not check: 1 diagnostic, the first `type-value-mismatch` at `deps/billing/src/main.agl:3:23`; run `agl check` in it
+  docs: agl explain package-dependency-invalid

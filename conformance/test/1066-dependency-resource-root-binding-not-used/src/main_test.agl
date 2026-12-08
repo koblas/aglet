@@ -1,0 +1,17 @@
+module app
+
+import std.testing
+import ledger
+
+fn released(s: ledger.Stream) {}
+
+fn consume(s: ledger.Stream) {}
+
+// `Stream`'s abandon action is the first binding of `free_stream` in its
+// own package, `ledger.close`, not the root's `release` (SH-2): standing in
+// for `release` alone leaves it with no stand-in.
+fn test_abandon(t: Test) {
+  testing.stand_in(t.io, release, with: released)
+  consume(testing.handle<ledger.Stream>(t.io))
+  t.equal(zero(), want: 0)
+}

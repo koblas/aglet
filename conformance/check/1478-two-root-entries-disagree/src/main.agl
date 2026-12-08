@@ -1,0 +1,5 @@
+module app
+
+// Two root handles for one git location (LK-26) that ask for different
+// revisions: no entry decides, one E0921 at the second (LK-50).
+pub fn zero() -> Int { 0 }

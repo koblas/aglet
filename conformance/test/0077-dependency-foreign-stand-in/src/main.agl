@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// A test stands in for a dependency's `pub` foreign function by its
+// qualified name (DOC-SPEC 8 rule 5; LK-53).
+pub fn total() -> Int {
+  ledger.ticked()
+}

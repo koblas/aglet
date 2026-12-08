@@ -1,0 +1,7 @@
+module c
+
+foreign fn tick() -> Int = "tick"
+
+pub fn ticked() -> Int {
+  tick() + 1
+}

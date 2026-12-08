@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// `ledger` declares a foreign function the root does not grant: `agl test`
+// reports E0900 at its entry and runs nothing (LK-52).
+pub fn total() -> Int {
+  ledger.one()
+}

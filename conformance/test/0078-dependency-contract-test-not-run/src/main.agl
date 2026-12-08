@@ -1,0 +1,9 @@
+module app
+
+import billing
+
+// The dependency's contract tests are its own `agl test`'s: the root's run
+// collects only the root's (design 62, LK-52).
+pub fn total() -> Int {
+  billing.one() + 1
+}

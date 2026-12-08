@@ -1,0 +1,11 @@
+module app
+
+import ledger
+
+// `ledger` declares a foreign function and the root's `[grants] foreign`
+// does not list it: one E0900 at the `ledger` entry (DOC-SPEC 8; LK-24,
+// LK-51).
+
+pub fn total() -> Int {
+  ledger.one()
+}

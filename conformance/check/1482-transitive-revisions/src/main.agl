@@ -1,0 +1,10 @@
+module app
+
+import a
+import b
+
+// `c`, reached through `b`, asks for a revision of `x` that `a` does not:
+// one E0921 at `b`'s entry (LK-27, LK-50).
+pub fn total() -> Int {
+  a.one() + b.one()
+}

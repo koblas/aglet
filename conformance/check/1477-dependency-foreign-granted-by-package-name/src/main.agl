@@ -1,0 +1,11 @@
+module app
+
+import books
+
+// `[grants] foreign` names root handles: the dependency's package name
+// `ledger` grants nothing, since the root calls it `books`. One E0900 at
+// the `books` entry (LK-24, LK-51).
+
+pub fn total() -> Int {
+  books.one()
+}

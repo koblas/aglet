@@ -251,14 +251,15 @@ pub(super) fn law_tests<'c>(
 }
 
 /// Whether `impl` entry `e` gets law tests (LT-1): declared in a package
-/// file, not a doc example's, and taking part in lookup. A generic one
-/// is tested at the instances the package uses.
+/// file of the checked package, not a doc example's nor a dependency's
+/// (whose tests are its own, decision LK-52), and taking part in lookup.
+/// A generic one is tested at the instances the package uses.
 fn tested(input: &Input<'_>, e: &ImplEntry<'_>) -> bool {
     input.pkg.kind.get(e.unit).is_some()
         && input
             .units
             .get(e.unit)
-            .is_some_and(|u| u.synthetic.is_none())
+            .is_some_and(|u| u.synthetic.is_none() && u.package == 0)
         && e.over_base.is_none()
         && !e.inert_op
 }

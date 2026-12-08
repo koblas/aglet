@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`rev` of dependency `x` must name an exact revision: 7 to 40 lowercase hex digits of a commit, not a branch or tag",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 9
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 48,
+        "line": 9
+      }
+    }
+  }
+]

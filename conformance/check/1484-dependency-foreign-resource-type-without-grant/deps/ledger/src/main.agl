@@ -1,0 +1,5 @@
+module ledger
+
+pub foreign resource type Stream = "free_stream"
+
+pub fn one() -> Int { 1 }
