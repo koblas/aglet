@@ -144,7 +144,19 @@ These are the ones where keeping to the shape cost clarity.
   (`crates/agl/src/main.rs`, through `errln!`) as plain text with no code. The spec's naming rule
   does not seem to cover them, so they have no rows.
 - **New diagnostics** get a name, not a number: add the registry entry and a row here. Wave 18's
-  E0923 and E0924 (ruling #554) need names before they land.
+  E0923 and E0924 (ruling #554) are not built yet. Their proposed names are below; the builder
+  registers them and adds their rows to the table when the code lands.
+
+## Proposed names for codes not yet built
+
+Ruling #554 (decisions LK-23, LK-25). E0924 covers three causes, so it takes three names.
+
+| Old code | Cause | Proposed name |
+| --- | --- | --- |
+| E0923 | a dependency has diagnostics in its own files | `package-dependency-invalid` |
+| E0924 | no `agl.toml` at a dependency's `path` | `package-manifest-missing` |
+| E0924 | a package cycle, the root included | `package-cycle-forbidden` |
+| E0924 | a path dependency inside a git package (not in 0.1) | `package-path-dependency-forbidden` |
 
 ## Sites that match on a code
 
