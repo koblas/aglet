@@ -1,0 +1,113 @@
+module app
+
+import app.lib
+
+// A refinement's type path to an item of a generic deeper level: the safe
+// fix writes the interface path, the one spelling there (decisions IP-6,
+// IV-22m), when the arguments settle `Self` (a plain `Self` parameter).
+// Otherwise there is no fix.
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Make {
+  fn make(n: Int) -> Option<Self>
+}
+
+interface Mk {
+  fn mk() -> Int
+}
+
+type Few<T> = List<T> len 1..=9
+
+type Two<T> = Few<T> len 2..=2
+
+impl<T> Tag for Few<T> {
+  fn tag(x: Few<T>) -> Int { 0 }
+}
+
+impl<T> Tag for lib.Few<T> {
+  fn tag(x: lib.Few<T>) -> Int { 0 }
+}
+
+impl<T> Many for Few<T> {
+  fn many(xs: List<Few<T>>) -> Int { 0 }
+}
+
+impl<T> Make for Few<T> {
+  fn make(n: Int) -> Option<Few<T>> { None }
+}
+
+impl<T> Mk for Few<T> {
+  fn mk() -> Int { 0 }
+}
+
+fn plain(w: Two<Int>, lw: lib.Two<Int>) -> Int {
+  Two.tag(w) + lib.Two.tag(lw)
+}
+
+// `Self` only in the result: nothing settles it.
+fn result_only() -> Option<Few<Int>> {
+  Two.make(1)
+}
+
+// No `Self` at all.
+fn no_self() -> Int {
+  Two.mk()
+}
+
+// An argument that does not lie at or below `Few` gets no fix: `Tag.tag`
+// would not take it either. The literal's E0199 repeats the first one's
+// message, so it is not reported again; a fix would report it.
+fn off_level(xs: List<Int>) -> Int {
+  Two.tag(xs)
+}
+
+fn literal_off_level() -> Int {
+  Two.tag(5)
+}
+
+// A refinement does not take `Tg`, whose `other` returns `Self` (DOC-SPEC
+// 12): `Tg.tg(w)` would not check, so neither fix nor advice names it.
+interface Tg {
+  fn tg(x: Self) -> Int
+
+  fn other() -> Self
+}
+
+impl<T> Tg for Few<T> {
+  fn tg(x: Few<T>) -> Int { 0 }
+
+  fn other() -> Few<T> { todo }
+}
+
+fn not_taken(w: Two<Int>) -> Int {
+  Two.tg(w)
+}
+
+// A non-generic deeper level likewise: the fix writes `Word.tag` only for
+// an argument at or below `Word` (the literal's repeat is not reported).
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Tag for Word {
+  fn tag(x: Word) -> Int { 0 }
+}
+
+fn word_fits(lw: LongWord) -> Int {
+  LongWord.tag(lw)
+}
+
+fn word_off_level(s: String) -> Int {
+  LongWord.tag(s)
+}
+
+fn word_literal() -> Int {
+  LongWord.tag(5)
+}

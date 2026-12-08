@@ -9,7 +9,9 @@ use crate::items::{Item, ItemKind};
 use crate::types::env::param_mode;
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::std_sigs::Owner;
-use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Prim, Tri, Ty, args_match, subst};
+use crate::types::ty::{
+    Bound, Def, Mode, Origin, ParamId, Prim, Tri, Ty, args_match, has_unknown, subst,
+};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -32,6 +34,9 @@ pub(in crate::types) struct PathCall {
     /// The type argument list written at an interface path, and how many
     /// it gives: judged once the path resolves (decision GN-11b).
     list: Option<(Span, usize)>,
+    /// How many refinement sites there were before its arguments were
+    /// typed: those after are theirs.
+    sites_from: usize,
     kind: PathKind,
 }
 
@@ -46,11 +51,28 @@ enum PathKind {
         params: Vec<Ty>,
         result: Ty,
     },
-    /// `T.m(…)` for a method `item` of type `t`: always a second spelling.
-    Type { t: Ty, item: Item },
+    /// `T.m(…)` for a method `item` of type `t`, of interface `iface`'s
+    /// impl when it is one: always a second spelling.
+    Type {
+        t: Ty,
+        item: Item,
+        iface: Option<Def>,
+    },
     /// `T.m(…)` for a std method `sig` of prelude type `t` (design 027):
     /// a second spelling too.
     Std { t: Ty, sig: Sig },
+    /// `R.f(…)` for a function of a deeper level of refinement `R`
+    /// (decisions SB-6b, IV-22m): E0199, its fix waiting for the arguments.
+    Deeper(Deeper),
+}
+
+/// A refinement `r`'s type path to item `item` of its deeper level
+/// `level`, of interface `iface`'s impl when it is one.
+struct Deeper {
+    r: Ty,
+    level: Ty,
+    item: Item,
+    iface: Option<Def>,
 }
 
 /// Where a `Self`-bearing argument of an interface path with no receiver
@@ -74,6 +96,30 @@ struct SelfArg {
     ty: Ty,
     from: SelfFrom,
     param: Ty,
+}
+
+/// What a method call's short form `x.m(…)` reaches, against the item a
+/// type path `T.m(x, …)` names (DOC-SPEC 5, decision SB-6c).
+#[derive(Clone, Copy)]
+enum Reach {
+    /// That item.
+    Same,
+    /// Another item.
+    Other,
+    /// Two interfaces' methods (E0220).
+    Ambiguous,
+}
+
+/// `Self` of an interface path with no receiver, settled over all its
+/// arguments (decision IV-22n).
+enum Settled {
+    /// This type; whether a component a value carries pinned it.
+    At(Ty, bool),
+    /// No argument holds it.
+    None,
+    /// A report elsewhere, or one made here, is the call's one: it settles
+    /// nothing.
+    Quiet,
 }
 
 /// What a nested `Self` parameter makes of its argument (decision IV-22k).
@@ -1275,11 +1321,11 @@ impl Walk<'_, '_> {
         } else {
             self.env.member(&t, member, true)
         };
-        let it = match found {
+        let (it, iface) = match found {
             Found::Own(it) => {
                 self.private_member(&t, member, &it, span);
                 self.test_method(&it, member, span);
-                it
+                (it, None)
             }
             Found::Iface {
                 item,
@@ -1288,7 +1334,7 @@ impl Walk<'_, '_> {
             } => {
                 self.iface_private(&t, member, iface.as_ref(), module, span);
                 let Some(it) = item else { return Ty::Unknown };
-                it
+                (it, iface)
             }
             Found::Ambiguous(ifaces) => {
                 // Two associated functions of one name are the second
@@ -1351,7 +1397,8 @@ impl Walk<'_, '_> {
                     shape_ok: true,
                     deferred: false,
                     list: None,
-                    kind: PathKind::Type { t, item: it },
+                    sites_from: self.refine_sites.len(),
+                    kind: PathKind::Type { t, item: it, iface },
                 },
             );
             return Ty::Unknown;
@@ -1881,6 +1928,7 @@ impl Walk<'_, '_> {
                 shape_ok: true,
                 deferred: false,
                 list: None,
+                sites_from: self.refine_sites.len(),
                 kind: PathKind::Iface {
                     iface: d.clone(),
                     self_ty,
@@ -1917,22 +1965,65 @@ impl Walk<'_, '_> {
     /// The type of a path call `call` now that its arguments are typed.
     pub(super) fn resolve_path(&mut self, call: u32, pc: PathCall) -> Ty {
         match pc.kind {
-            PathKind::Type { ref t, item } => {
-                let fix = self.positional_first(&pc.args).and_then(|(a, at)| {
-                    let at = self.tab.resolve(&at);
-                    let same = same_item(&self.env.member(&at, &pc.member, true), &item)
-                        && !self.deprecated(&item)
-                        && self.args_fit(&item, &at, &pc.args);
-                    same.then(|| self.receiver_fix(call, pc.callee, a, &pc.member, &pc.args))
-                        .flatten()
-                });
+            PathKind::Type {
+                ref t,
+                item,
+                ref iface,
+            } => {
+                let m = pc.member.as_str();
                 let tn = self.head_name(t);
-                let msg = format!(
-                    "`{}` is a method of `{tn}`: call it on its receiver, `x.{}(…)`",
-                    pc.member, pc.member
-                );
-                let label = format!("call `{}` on its receiver", pc.member);
-                self.path_error(t, &pc.member, pc.span, msg, fix.map(|e| (label, e)));
+                let first = self
+                    .positional_first(&pc.args)
+                    .map(|(a, at)| (a, self.tab.resolve(&at)));
+                let reach = first
+                    .as_ref()
+                    .and_then(|(_, at)| self.short_form_reaches(at, m, &item));
+                let fits = first.as_ref().is_some_and(|(_, at)| {
+                    !self.deprecated(&item) && self.args_fit(&item, at, &pc.args)
+                });
+                // The short form reaches another method, or none for sure:
+                // the interface path is the call's spelling (SB-6c).
+                if let (Some(Reach::Other | Reach::Ambiguous), Some(d)) = (reach, iface) {
+                    let iname = self.env.def_name(self.unit, d);
+                    // `I.m(x)` takes a receiver below `T` as `T`'s impl.
+                    let level = match (t, &first) {
+                        (Ty::Named(h, _), Some((_, at))) => self.env.level_at(at, h),
+                        _ => None,
+                    };
+                    let fits = level.is_some_and(|l| {
+                        !self.deprecated(&item) && self.args_fit(&item, &l, &pc.args)
+                    });
+                    // `I.m(x)` settles `Self` at `x`'s type, which must
+                    // take the interface (DOC-SPEC 12).
+                    let takes = first.as_ref().is_none_or(|(_, at)| self.takes_iface(at, d));
+                    let fix = (fits && takes)
+                        .then(|| self.iface_fix(pc.callee, d, m))
+                        .flatten();
+                    let msg = if takes {
+                        format!(
+                            "`{m}` is a method of `{tn}` from `{iname}`, and `x.{m}(…)` does not reach it: call it as `{iname}.{m}(x)`"
+                        )
+                    } else {
+                        format!(
+                            "`{m}` is a method of `{tn}` from `{iname}`, and `x.{m}(…)` does not reach it"
+                        )
+                    };
+                    self.path_error(t, m, pc.span, msg, fix);
+                    return Ty::Unknown;
+                }
+                let fix = match (reach, first) {
+                    (Some(Reach::Same), Some((a, _))) if fits => self
+                        .receiver_fix(call, pc.callee, a, m, &pc.args)
+                        .map(|e| (format!("call `{m}` on its receiver"), e)),
+                    _ => None,
+                };
+                let msg =
+                    format!("`{m}` is a method of `{tn}`: call it on its receiver, `x.{m}(…)`");
+                self.path_error(t, m, pc.span, msg, fix);
+                Ty::Unknown
+            }
+            PathKind::Deeper(ref d) => {
+                self.deeper_report(pc.callee, d, &pc.member, pc.span, Some(&pc.args));
                 Ty::Unknown
             }
             PathKind::Std { ref t, ref sig } => {
@@ -2014,7 +2105,9 @@ impl Walk<'_, '_> {
     /// refinement `r` (decision SB-6b); whether it reported. The safe fix
     /// writes that level's type path where it takes the same arguments: a
     /// package type this file names, not generic, whose function has
-    /// `Self` only as a plain parameter's type.
+    /// `Self` only as a plain parameter's type. On a generic level, whose
+    /// type path does not reach its interface impls (IP-6), the same
+    /// condition gives the interface path instead (IV-22m).
     fn deeper_path_member(
         &mut self,
         n: u32,
@@ -2043,17 +2136,68 @@ impl Walk<'_, '_> {
         else {
             return false;
         };
-        let decl = iface
-            .as_ref()
-            .and_then(|d| match self.env.iface_member(d, member) {
-                IfaceMember::Fn(s) => Some(s),
-                _ => None,
-            });
+        let deeper = Deeper {
+            r: r.clone(),
+            level,
+            item: it,
+            iface,
+        };
+        // Called, the fix waits for the arguments' types.
+        if it.kind != ItemKind::Const
+            && self.is_callee(n)
+            && let Some(call) = self.frames.last().map(|f| f.node)
+        {
+            self.path_calls.insert(
+                call,
+                PathCall {
+                    member: member.to_string(),
+                    span,
+                    callee: n,
+                    args: Vec::new(),
+                    shape_ok: true,
+                    deferred: false,
+                    list: None,
+                    sites_from: self.refine_sites.len(),
+                    kind: PathKind::Deeper(deeper),
+                },
+            );
+            return true;
+        }
+        self.deeper_report(n, &deeper, member, span, None);
+        true
+    }
+
+    /// [`Self::deeper_path_member`]'s E0199 at path `n`, once the call's
+    /// typed `args` are known (none for a path that is not called). A call
+    /// gets the fix only when its arguments fit the deeper level's function,
+    /// each `Self` argument lying at or below that level; the interface path
+    /// is fix or advice only when the type it settles at takes the interface
+    /// (DOC-SPEC 12).
+    fn deeper_report(
+        &mut self,
+        n: u32,
+        d: &Deeper,
+        member: &str,
+        span: Span,
+        args: Option<&[(u32, Ty)]>,
+    ) {
+        let (r, level, it, iface) = (&d.r, &d.level, d.item, d.iface.as_ref());
+        let decl = iface.and_then(|d| match self.env.iface_member(d, member) {
+            IfaceMember::Fn(s) => Some(s),
+            _ => None,
+        });
         let uses = decl.as_ref().map(self_use).unwrap_or_default();
         let plain = !uses.nested_param && !uses.in_result;
+        let fits = args.is_none_or(|args| self.deeper_fits(&it, level, decl.as_ref(), args));
+        // `I.f(x)` settles `Self` at the first argument's type.
+        let settles = args
+            .and_then(|a| self.positional_first(a))
+            .map_or_else(|| r.clone(), |(_, t)| self.tab.resolve(&t));
+        let takes = iface.is_some_and(|d| self.takes_iface(&settles, d));
         // A private item of another module gets no fix: its path there is
         // E0197 (the E0199 stays the one report).
-        let fix = match &level {
+        let fix = match level {
+            _ if !fits => None,
             Ty::Named(Def::Pkg { module, name }, args)
                 if args.is_empty() && plain && self.visible(&it) =>
             {
@@ -2074,21 +2218,127 @@ impl Walk<'_, '_> {
                     )
                 })
             }
+            // A generic level's type path does not reach its interface
+            // impl (IP-6): the interface path is the one spelling there
+            // (IV-22m).
+            Ty::Named(Def::Pkg { .. }, args)
+                if !args.is_empty() && plain && uses.in_params && takes && self.visible(&it) =>
+            {
+                iface.and_then(|d| self.iface_fix(n, d, member))
+            }
             _ => None,
         };
-        let (rn, ln) = (self.head_name(r), self.head_name(&level));
+        let (rn, ln) = (self.head_name(r), self.head_name(level));
         let mut msg = format!(
             "type `{rn}` has no associated function or constant `{member}`: a refinement's type path reaches only `of` and its own items, and `{member}` is `{ln}`'s"
         );
-        if fix.is_none()
+        let generic = matches!(level, Ty::Named(_, args) if !args.is_empty());
+        // The advice names `I.f` only where it would take the arguments:
+        // the type the first plain `Self` argument settles at implements
+        // `I` (an argument off the level does not).
+        let advise = match (args, decl.as_ref(), iface) {
+            (Some(args), Some(sig), Some(d)) => match self.plain_self_arg(sig, args) {
+                Some(t) => {
+                    self.env.implements(&t, &self.env.any_args(d)) != Tri::No
+                        && self.takes_iface(&t, d)
+                }
+                None => takes,
+            },
+            _ => takes,
+        };
+        if (fix.is_none() || generic)
             && uses.in_params
-            && let Some(d) = &iface
+            && advise
+            && let Some(d) = iface
         {
             let iname = self.env.def_name(self.unit, d);
             msg.push_str(&format!("; call it as `{iname}.{member}`"));
         }
         self.path_error_as("name-member-unknown", r, member, span, msg, fix);
-        true
+    }
+
+    /// Whether a call of `it`, the function of refinement level `level`,
+    /// with typed `args` would type-check: shape, modes and types, each
+    /// argument at a plain `Self` parameter of interface signature `decl`
+    /// lying at or below `level`. Binds nothing.
+    fn deeper_fits(
+        &mut self,
+        it: &Item,
+        level: &Ty,
+        decl: Option<&Sig>,
+        args: &[(u32, Ty)],
+    ) -> bool {
+        let Ty::Named(head, _) = level else {
+            return false;
+        };
+        let sig = self.env.item_sig(it);
+        let id = decl.and_then(|d| d.tparams.last());
+        let mark = self.tab.mark();
+        let errs = self.lit_errs.len();
+        let vars: Vec<(ParamId, Ty)> = sig
+            .tparams
+            .iter()
+            .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
+            .collect();
+        let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
+        let params: Vec<Param> = sig
+            .params
+            .iter()
+            .map(|p| Param {
+                ty: subst(&p.ty, &map, 0),
+                ..p.clone()
+            })
+            .collect();
+        let callee = Callee {
+            name: String::new(),
+            params,
+            result: Ty::Unknown,
+            targs: Vec::new(),
+            written: None,
+            decl: Vec::new(),
+        };
+        let nodes: Vec<u32> = args.iter().map(|(a, _)| *a).collect();
+        let mut ok = self.shape_fits(&callee, &nodes);
+        for (i, ((a, at), p)) in args.iter().zip(&callee.params).enumerate() {
+            let at_self = decl
+                .and_then(|d| d.params.get(i))
+                .is_some_and(|q| matches!(&q.ty, Ty::Param(x) if Some(x) == id));
+            let at = self.tab.resolve(at);
+            ok = ok
+                && param_mode(&self.ast, *a) == p.mode
+                && if at_self {
+                    let l = self.env.level_at(&at, head);
+                    l.is_some_and(|l| self.unify(&l, &p.ty, 0))
+                } else {
+                    self.unify_top(&at, &p.ty)
+                };
+        }
+        self.tab.rollback(mark);
+        self.lit_errs.truncate(errs);
+        ok
+    }
+
+    /// The resolved type of the argument at the first plain `Self`
+    /// parameter of interface signature `sig`, matched by position as
+    /// [`Self::deeper_fits`] does; `None` when `Self` sits only inside
+    /// parameter types or no argument is there. An undecided literal is
+    /// its default type.
+    fn plain_self_arg(&self, sig: &Sig, args: &[(u32, Ty)]) -> Option<Ty> {
+        let id = sig.tparams.last()?;
+        let i = sig
+            .params
+            .iter()
+            .position(|p| matches!(&p.ty, Ty::Param(x) if x == id))?;
+        args.get(i)
+            .map(|(_, t)| self.literal_type(self.tab.resolve(t)))
+    }
+
+    /// Whether `I.f(…)` whose `Self` settles at `t` can take it: an
+    /// interface a refinement does not take from its base needs `t`'s own
+    /// impl (DOC-SPEC 12).
+    fn takes_iface(&self, t: &Ty, iface: &Def) -> bool {
+        self.env.refinement_lack(iface).is_none()
+            || self.env.implements(t, &self.env.any_args(iface)) == Tri::Yes
     }
 
     pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
@@ -2152,6 +2402,7 @@ impl Walk<'_, '_> {
                     shape_ok: true,
                     deferred: false,
                     list: None,
+                    sites_from: self.refine_sites.len(),
                     kind: PathKind::Std { t, sig },
                 },
             );
@@ -2392,6 +2643,189 @@ impl Walk<'_, '_> {
         Settle::Open
     }
 
+    /// `Self` of an interface path with no receiver, settled over the
+    /// arguments `selves` that hold it, of the call's `args` (decision
+    /// IV-22n). An argument with its own E0200 or E0197 (the argument join
+    /// reports first), or one whose chain meets a cycle (E0254), is the
+    /// one report. A component a value carries pins `Self`: the first, in
+    /// source order; a later one that differs is E0200 at it. With no pin,
+    /// `Self` is the first level of the first non-literal plain or built
+    /// argument's chain that every other lies at or below; literals settle
+    /// it only alone. Another module's opaque refinement beside its base
+    /// is E0197 at the base value (RC-12); no common level is E0200 at the
+    /// first argument whose root differs.
+    fn settle_self(&mut self, selves: &[SelfArg], self_ty: &Ty, args: &[(u32, Ty)]) -> Settled {
+        let Some(first) = selves.first() else {
+            return Settled::None;
+        };
+        let reported = selves.iter().any(|s| {
+            let tail = self.ast.span(self.tail_value(s.arg));
+            self.mismatched_at(s.arg) || self.inside_mismatch(s.arg) || self.e0197_at(tail) || {
+                // A built component's own E0200 or E0197.
+                let span = self.ast.span(s.arg);
+                s.from == SelfFrom::Built
+                    && self.out.iter().any(|d| {
+                        (agl_syntax::codes::TYPE_MISMATCH.contains(&d.code)
+                            || d.code == "type-opaque-construction-forbidden")
+                            && span.start <= d.span.start
+                            && d.span.end <= span.end
+                    })
+            }
+        });
+        let tys: Vec<Ty> = selves.iter().map(|s| self.tab.resolve(&s.ty)).collect();
+        // An argument of unknown type has its own report.
+        if reported
+            || tys
+                .iter()
+                .any(|t| has_unknown(t, 0) || self.env.meets_cycle(t))
+        {
+            return Settled::Quiet;
+        }
+        let mut values = selves
+            .iter()
+            .zip(&tys)
+            .filter(|(s, _)| s.from == SelfFrom::Value);
+        if let Some((_, pin)) = values.next() {
+            let pin = pin.clone();
+            for (s, t) in values {
+                if *t == pin {
+                    continue;
+                }
+                let want = self.tab.resolve(&put_self(&s.param, self_ty, &pin, 0));
+                let have = args
+                    .iter()
+                    .find(|(a, _)| *a == s.arg)
+                    .map_or(Ty::Unknown, |(_, t)| self.tab.resolve(t));
+                let at = self.ast.span(self.tail_value(s.arg));
+                self.mismatch(at, &want, &have);
+                return Settled::Quiet;
+            }
+            return Settled::At(pin, true);
+        }
+        let joined: Vec<(u32, Ty)> = selves
+            .iter()
+            .zip(&tys)
+            .filter(|(s, t)| self.joins(s, t))
+            .map(|(s, t)| (s.arg, t.clone()))
+            .collect();
+        let Some((_, head)) = joined.first().cloned() else {
+            let alone = tys.iter().find(|t| **t != Ty::Never).or(tys.first());
+            return Settled::At(alone.cloned().unwrap_or_else(|| first.ty.clone()), false);
+        };
+        if let Some(o) = self.join_opaque(&joined)
+            && !joined.iter().all(|(_, t)| self.refinement_chain_has(t, &o))
+        {
+            return Settled::Quiet;
+        }
+        let levels: Vec<Vec<Ty>> = joined
+            .iter()
+            .map(|(_, t)| self.env.levels(t).collect())
+            .collect();
+        if let Some(s) = self
+            .env
+            .levels(&head)
+            .find(|l| levels.iter().all(|ls| ls.contains(l)))
+        {
+            return Settled::At(s, false);
+        }
+        let root = self.env.root(&head);
+        if let Some((a, t)) = joined.iter().find(|(_, t)| self.env.root(t) != root) {
+            let at = self.ast.span(self.tail_value(*a));
+            self.mismatch(at, &root, t);
+        }
+        Settled::Quiet
+    }
+
+    /// Moves to level `to` each refinement site inside a plain or built
+    /// `Self` argument of `selves` whose expected type is one of `from`:
+    /// such an argument is checked at the level whose impl runs (IV-22n).
+    /// With no `to` the sites go: the call settled nothing. Whether a
+    /// site was found, per argument. Only the sites from index `start` on,
+    /// those the call's arguments made, are scanned.
+    fn self_sites(
+        &mut self,
+        selves: &[SelfArg],
+        from: &[Ty],
+        to: Option<&Ty>,
+        start: usize,
+    ) -> Vec<bool> {
+        let mut found = vec![false; selves.len()];
+        if selves.iter().all(|s| s.from == SelfFrom::Value) {
+            return found;
+        }
+        let spans: Vec<Option<Span>> = selves
+            .iter()
+            .map(|s| (s.from != SelfFrom::Value).then(|| self.ast.span(s.arg)))
+            .collect();
+        let tail = self
+            .refine_sites
+            .split_off(start.min(self.refine_sites.len()));
+        let mut keep = std::mem::take(&mut self.refine_sites);
+        for mut site in tail {
+            let at = self.ast.span(site.0);
+            let e = self.tab.resolve(&site.1);
+            let mine = spans.iter().position(|s| {
+                s.is_some_and(|s| s.start <= at.start && at.end <= s.end) && from.contains(&e)
+            });
+            match (mine, to) {
+                (Some(i), Some(l)) => {
+                    if let Some(f) = found.get_mut(i) {
+                        *f = true;
+                    }
+                    site.1 = l.clone();
+                    keep.push(site);
+                }
+                (Some(_), None) => {}
+                (None, _) => keep.push(site),
+            }
+        }
+        self.refine_sites = keep;
+        found
+    }
+
+    /// Where E0240 goes when no level of the settled `Self` implements
+    /// `iface` (IV-22n): the first argument of `selves`, in source order,
+    /// that does not lie at or below the level of the first one's chain
+    /// that does; the first itself when none of its levels does.
+    fn no_impl_site(&self, selves: &[SelfArg], iface: &Def) -> u32 {
+        let all: Vec<(&SelfArg, Ty)> = selves
+            .iter()
+            .map(|s| (s, self.tab.resolve(&s.ty)))
+            .collect();
+        // A literal or a `Never` value takes no part beside another.
+        let joining: Vec<&(&SelfArg, Ty)> = all.iter().filter(|(s, t)| self.joins(s, t)).collect();
+        let tys: Vec<&(&SelfArg, Ty)> = if joining.is_empty() {
+            all.iter().collect()
+        } else {
+            joining
+        };
+        let first = tys.first().map_or(0, |(s, _)| s.arg);
+        let Some(level) = tys.first().and_then(|(_, t)| {
+            self.env
+                .levels(t)
+                .find(|l| self.env.impl_here(l, iface).is_some())
+        }) else {
+            return first;
+        };
+        tys.iter()
+            .find(|(_, t)| !self.env.levels(t).any(|l| l == level))
+            .map_or(first, |(s, _)| s.arg)
+    }
+
+    /// Whether `Self` argument `s`, of resolved type `t`, takes part in the
+    /// join that settles `Self` beside others (IV-22n): not a literal,
+    /// numeric or string, which is checked at the settled level, and not a
+    /// `Never` value, which lies below every type (DOC-SPEC 4).
+    fn joins(&self, s: &SelfArg, t: &Ty) -> bool {
+        let lit = matches!(s.ty, Ty::Var(v) if self.tab.is_literal(v))
+            || (s.from == SelfFrom::Plain
+                && matches!(
+                    self.ast.kind(self.tail_value(s.arg)),
+                    Some(SyntaxKind::Literal | SyntaxKind::StringLit)
+                ));
+        !lit && *t != Ty::Never
+    }
+
     /// Design 015's resolution table for `I.m(…)`.
     fn resolve_iface_route(&mut self, call: u32, pc: PathCall) -> Ty {
         let PathKind::Iface {
@@ -2405,6 +2839,9 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         let member = pc.member.as_str();
+        // A path resolved at the end of its statement may follow an
+        // enclosing call that dropped earlier sites: it scans them all.
+        let sites_from = if pc.deferred { 0 } else { pc.sites_from };
         self.calls_method(call, iface, member);
         // With no receiver, a call of the wrong shape settles nothing: its
         // E0200 is the one report (decision IP-6c).
@@ -2418,11 +2855,11 @@ impl Walk<'_, '_> {
         let iname = self.env.def_name(self.unit, iface);
         // A method's `Self` is its receiver's own type: unifying it with
         // the parameter may have stripped a refinement. With no receiver,
-        // the first argument that settles it does: one at a plain `Self`
-        // parameter (decision IV-22h), or the matching component of one
-        // whose parameter type holds `Self` (IV-22k). An argument whose
-        // shape differs from such a parameter settles nothing: its E0200
-        // is the one report.
+        // the arguments that hold it settle it together (IV-22n): each at
+        // a plain `Self` parameter (decision IV-22h), or the matching
+        // component of one whose parameter type holds `Self` (IV-22k). An
+        // argument whose shape differs from such a parameter settles
+        // nothing: its E0200 is the one report.
         let mut selves: Vec<SelfArg> = Vec::new();
         if receiver.is_none() {
             for (p, (a, t)) in params.iter().zip(&pc.args) {
@@ -2459,10 +2896,31 @@ impl Walk<'_, '_> {
                 }
             }
         }
-        let by_value = selves.first().is_some_and(|s| s.from == SelfFrom::Value);
-        let first = match receiver {
-            Some(_) => pc.args.first().cloned(),
-            None => selves.first().map(|s| (s.arg, s.ty.clone())),
+        let (settled, by_value) = match self.settle_self(&selves, self_ty, &pc.args) {
+            Settled::At(s, pinned) => (Some(s), pinned),
+            Settled::None => (None, false),
+            Settled::Quiet => {
+                let from = [self.tab.resolve(self_ty)];
+                self.self_sites(&selves, &from, None, sites_from);
+                for t in [self_ty, result] {
+                    let t = self.tab.resolve(t);
+                    self.tab.free_vars(&t, &mut self.quiet_vars);
+                }
+                return Ty::Unknown;
+            }
+        };
+        // The site of a report about `Self` is the first argument whose
+        // type is the settled one, else the first.
+        let first = match (receiver, settled) {
+            (Some(_), _) => pc.args.first().cloned(),
+            (None, s) => s.map(|s| {
+                let arg = selves
+                    .iter()
+                    .find(|x| self.tab.resolve(&x.ty) == s)
+                    .or(selves.first())
+                    .map_or(pc.callee, |x| x.arg);
+                (arg, s)
+            }),
         };
         // A type that cannot be `Self` is reported at the value that
         // settled it, or at the path when none did.
@@ -2646,7 +3104,7 @@ impl Walk<'_, '_> {
         // writes back `Self`; only its base does (DOC-SPEC 12, IV-14). `Add`,
         // `Sub` and `Mul` settle `Self` at the base instead.
         if self.env.refinement_base(&r).is_some()
-            && self.env.refinement_lacks(iface)
+            && let Some((m, why)) = self.env.refinement_lack(iface)
             && !super::super::bounds::is_arithmetic(iface)
             && self.env.implements(&r, &self.env.any_args(iface)) != Tri::Yes
         {
@@ -2655,7 +3113,7 @@ impl Walk<'_, '_> {
                 "type-bound-not-satisfied",
                 at,
                 format!(
-                    "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: a refinement does not take `{iname}` from its base, as its members can hand back or write back `Self`"
+                    "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: a refinement does not take `{iname}` from its base, as its member `{m}` {why}"
                 ),
             );
             return Ty::Unknown;
@@ -2664,6 +3122,9 @@ impl Walk<'_, '_> {
         let pkg = |t: &Ty, w: &Self| matches!(t, Ty::Named(Def::Pkg { .. }, _)) && w.env.closed(t);
         let complete = matches!(iface, Def::Pkg { .. }) || pkg(&base, self);
         // A chain on a cycle has its own E0254.
+        // The `Self` sites, which the argument join typed at the settled
+        // type or at the call's variable.
+        let self_from = [r.clone(), self.tab.resolve(self_ty)];
         if complete && self.env.impl_for(&r, iface).is_none() && !self.env.meets_cycle(&r) {
             let rn = self.name_of(&r);
             let msg = if first.is_some() {
@@ -2673,6 +3134,13 @@ impl Walk<'_, '_> {
                     "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot make one"
                 )
             };
+            let at = match receiver {
+                None if !selves.is_empty() => self
+                    .ast
+                    .span(self.tail_value(self.no_impl_site(&selves, iface))),
+                _ => at,
+            };
+            self.self_sites(&selves, &self_from, None, sites_from);
             self.error("type-bound-not-satisfied", at, msg);
             return Ty::Unknown;
         }
@@ -2693,39 +3161,23 @@ impl Walk<'_, '_> {
             .env
             .levels(&r)
             .find(|l| self.env.impl_here(l, iface).is_some());
-        // The other `Self` arguments, plain or nested, enter that level, as
-        // a receiver's do, whatever their order (E0700, IV-22k). Typing a
-        // plain one against the call's `Self` held it to the settling
-        // value's level; the impl that takes it is `l`'s.
+        // The plain and built `Self` arguments enter that level, as a
+        // receiver's do, whatever their order (E0700, IV-22n): the argument
+        // join typed them at the settled type, but the impl that takes them
+        // is `l`'s. A value component is the settled type itself.
         if let Some(l) = &runs
             && !super::super::bounds::is_arithmetic(iface)
         {
             let refined = self.env.refinement_base(l).is_some();
-            for (i, s) in selves.iter().enumerate() {
+            let found = self.self_sites(&selves, &self_from, Some(l), sites_from);
+            for (s, had) in selves.iter().zip(found) {
+                if had || !refined || s.from == SelfFrom::Value {
+                    continue;
+                }
                 let Some(x) = self.ast.nodes(s.arg).next() else {
                     continue;
                 };
-                if s.from == SelfFrom::Plain {
-                    for site in self.refine_sites.iter_mut().filter(|site| site.0 == x) {
-                        site.1 = l.clone();
-                    }
-                }
-                if i == 0 || !refined {
-                    continue;
-                }
-                // A type argument does not widen: a later value nearer than
-                // `l` is not what `l`'s impl takes (IV-22k).
-                if s.from == SelfFrom::Value && self.tab.resolve(&s.ty) != *l {
-                    let want = self.tab.resolve(&put_self(&s.param, self_ty, l, 0));
-                    let have = pc
-                        .args
-                        .iter()
-                        .find(|(a, _)| *a == s.arg)
-                        .map_or(Ty::Unknown, |(_, t)| self.tab.resolve(t));
-                    self.mismatch(self.ast.span(s.arg), &want, &have);
-                    return Ty::Unknown;
-                }
-                let lit = matches!(self.tab.shallow(&s.ty), Ty::Var(v) if self.tab.is_literal(v));
+                let lit = matches!(s.ty, Ty::Var(v) if self.tab.is_literal(v));
                 self.refine_sites
                     .push((x, l.clone(), s.ty.clone(), lit, false));
             }
@@ -3044,6 +3496,18 @@ impl Walk<'_, '_> {
         ])
     }
 
+    /// What `x.member(…)` reaches for a receiver of type `at`, against
+    /// `item` (ordinary method lookup, IV-22f order); `None` when it
+    /// reaches no method.
+    fn short_form_reaches(&self, at: &Ty, member: &str, item: &Item) -> Option<Reach> {
+        match self.env.member(at, member, true) {
+            f if same_item(&f, item) => Some(Reach::Same),
+            Found::Ambiguous(_) => Some(Reach::Ambiguous),
+            Found::Own(_) | Found::Iface { item: Some(_), .. } => Some(Reach::Other),
+            _ => None,
+        }
+    }
+
     /// Whether method `it` has a `deprecated use` clause.
     fn deprecated(&self, it: &Item) -> bool {
         self.env.deps.by_decl.contains_key(&(it.unit, it.node))
@@ -3065,6 +3529,30 @@ impl Walk<'_, '_> {
                 self.env.member(&head, member, true),
                 Found::Iface { iface: Some(e), .. } if e == *iface
             )
+    }
+
+    /// The fix rewriting callee path `callee` to interface path `I.f`, when
+    /// interface `iface` is visible here and this file can name it
+    /// (decisions SB-6c, IV-22m).
+    fn iface_fix(&self, callee: u32, iface: &Def, member: &str) -> Option<(String, Vec<Edit>)> {
+        if !self.env.iface_visible(iface, self.module) {
+            return None;
+        }
+        let shown = match iface {
+            Def::Prelude(n) => (*n).to_string(),
+            Def::Std(m, n) => format!("{}.{n}", self.env.std_qualifier_in(self.unit, m)?),
+            Def::Pkg { module, name } if *module == self.module => name.to_string(),
+            Def::Pkg { module, name } => {
+                format!("{}.{name}", self.env.qualifier_in(self.unit, *module)?)
+            }
+        };
+        Some((
+            format!("write `{shown}.{member}`"),
+            vec![Edit {
+                span: self.ast.span(callee),
+                replace: format!("{shown}.{member}"),
+            }],
+        ))
     }
 
     /// The fix of `I.f(…)` → `R.f(…)`, when this file can name `R`.

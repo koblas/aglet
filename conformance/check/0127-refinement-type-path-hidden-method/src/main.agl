@@ -1,0 +1,87 @@
+module app
+
+// An interface method that an inherent method of a deeper level hides is
+// called by its interface path (DOC-SPEC 5, decision SB-6c).
+interface M {
+  fn m(self) -> Int
+}
+
+interface N {
+  fn n(self) -> Int
+}
+
+interface Each {
+  fn each(f: fn(Self) -> Int) -> Int
+}
+
+interface A {
+  fn a(self) -> Int
+}
+
+interface A2 {
+  fn a(self) -> Int
+}
+
+interface A3 {
+  fn a(self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Longest = LongWord len 6..=8
+
+type Code = String matching "[A-Z]+"
+
+type LongCode = Code len 3..=8
+
+impl Word {
+  fn m(self) -> Int { 1 }
+
+  fn n(self) -> Int { 1 }
+}
+
+impl A for Code {
+  fn a(self) -> Int { 1 }
+}
+
+impl A2 for LongCode {
+  fn a(self) -> Int { 2 }
+}
+
+impl A3 for LongCode {
+  fn a(self) -> Int { 3 }
+}
+
+impl M for LongWord {
+  fn m(self) -> Int { 2 }
+}
+
+impl N for Longest {
+  fn n(self) -> Int { 3 }
+}
+
+impl Each for Word {
+  fn each(f: fn(Word) -> Int) -> Int { 0 }
+}
+
+fn hidden(w: LongWord) -> Int {
+  M.m(w) + w.m()
+}
+
+// Hidden by an inherent method two levels down.
+fn two_down(x: Longest) -> Int {
+  N.n(x) + x.n()
+}
+
+// `Self` inside a function type at the base itself (decision IV-22m).
+fn base_each() -> Int {
+  Word.each(fn(x: Word) -> Int { 1 })
+}
+
+// `lc.a()` is ambiguous between `A2` and `A3`, so `A`'s `a` is reached
+// by its interface path.
+fn ambiguous(lc: LongCode) -> Int {
+  A.a(lc)
+}

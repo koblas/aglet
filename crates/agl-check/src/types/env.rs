@@ -127,7 +127,8 @@ pub(crate) struct Env<'a> {
     /// about, so each answer is found once per package (#170).
     pub(crate) holds_memo: std::cell::RefCell<std::collections::HashMap<(Leaf, Ty), Tri>>,
     /// [`Env::refinement_lacks`]'s answers.
-    pub(crate) lacks_memo: std::cell::RefCell<std::collections::HashMap<Def, bool>>,
+    pub(crate) lacks_memo:
+        std::cell::RefCell<std::collections::HashMap<Def, Option<(String, &'static str)>>>,
     /// [`crate::lower::refinement`]'s answers by unit and `TypeDecl`, so
     /// a `matching` pattern is parsed and compiled once per package.
     pub(crate) refine_memo:
@@ -853,15 +854,24 @@ impl<'a> Env<'a> {
     /// decision IV-14). `Add`, `Sub` and `Mul` are such interfaces; `Data`,
     /// `Json`, `Show` and `Ord` are not.
     pub(crate) fn refinement_lacks(&self, iface: &Def) -> bool {
+        self.refinement_lack(iface).is_some()
+    }
+
+    /// Why a refinement does not implement `iface` ([`Env::refinement_lacks`]):
+    /// the first member that disqualifies it, and how, worded to follow "its
+    /// member `m`" (decision IV-22m).
+    pub(crate) fn refinement_lack(&self, iface: &Def) -> Option<(String, &'static str)> {
         if let Some(r) = self.lacks_memo.borrow().get(iface) {
-            return *r;
+            return r.clone();
         }
         let r = self.yields_self(iface);
-        self.lacks_memo.borrow_mut().insert(iface.clone(), r);
+        self.lacks_memo
+            .borrow_mut()
+            .insert(iface.clone(), r.clone());
         r
     }
 
-    fn yields_self(&self, iface: &Def) -> bool {
+    fn yields_self(&self, iface: &Def) -> Option<(String, &'static str)> {
         let names: Vec<String> = match iface {
             Def::Prelude(n) => PRELUDE_IFACE_METHODS
                 .iter()
@@ -871,20 +881,28 @@ impl<'a> Env<'a> {
             Def::Pkg { module, name } => self.iface_methods(*module, name).unwrap_or_default(),
             Def::Std(m, n) => self.std_iface_methods(m, n),
         };
-        names.iter().any(|m| {
-            let IfaceMember::Fn(sig) = self.iface_member(iface, m) else {
-                return false;
+        names.into_iter().find_map(|m| {
+            let IfaceMember::Fn(sig) = self.iface_member(iface, &m) else {
+                return None;
             };
-            let Some(me) = sig.tparams.last() else {
-                return false;
-            };
+            let me = sig.tparams.last()?;
             let holds = |t: &Ty| super::ty::find_param(t, 0, &|p| p == me).is_some();
-            holds(&sig.result)
-                || matches!(sig.receiver, Some((Mode::Mut, _)))
-                || sig
-                    .params
-                    .iter()
-                    .any(|p| (p.mode == Mode::Mut && holds(&p.ty)) || fn_holds(&p.ty, me, 0))
+            let why = if holds(&sig.result) {
+                "returns `Self`"
+            } else if matches!(sig.receiver, Some((Mode::Mut, _))) {
+                "takes `mut self`"
+            } else if sig
+                .params
+                .iter()
+                .any(|p| p.mode == Mode::Mut && holds(&p.ty))
+            {
+                "takes `Self` as `mut`"
+            } else if sig.params.iter().any(|p| fn_holds(&p.ty, me, 0)) {
+                "takes `Self` inside a function type"
+            } else {
+                return None;
+            };
+            Some((m, why))
         })
     }
 

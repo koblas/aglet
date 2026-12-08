@@ -1,0 +1,153 @@
+module app
+
+import app.lib
+
+// `Self` on an interface path is settled over all its positions before any
+// is judged (decision IV-22n). Two components that values carry pin it
+// exactly, so two that differ are one `type-value-mismatch`, at the second
+// in source order. With no pin, plain arguments join: one below the only
+// impl is `type-bound-not-satisfied` at the first argument off the impl
+// level of the first argument's chain, in either order. Plain arguments are
+// checked at the level whose impl runs. A literal or a `Never` value takes
+// no part in the join beside another argument, and an argument of unknown
+// type or on a refinement cycle settles nothing: its own report is the one.
+interface Pair {
+  fn pair(a: List<Self>; b: List<Self>) -> Int
+}
+
+interface Two {
+  fn two(a: Self, b: Self) -> Int
+}
+
+interface Low {
+  fn low(a: Self, b: Self) -> Int
+}
+
+interface Lt {
+  fn lt(a: Self, b: Self) -> Int
+}
+
+interface Sx {
+  fn sx(a: Self, b: Self) -> Int
+}
+
+interface Mix {
+  fn mix(x: Self, xs: List<Self>) -> Int
+}
+
+interface Mx {
+  fn mx(x: Self, xs: List<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type ShortWord = Word len 1..=2
+
+type Tiny = Int in 0..=10
+
+impl Pair for Word {
+  fn pair(a: List<Word>; b: List<Word>) -> Int { 0 }
+}
+
+impl Two for Word {
+  fn two(a: Word, b: Word) -> Int { 0 }
+}
+
+impl Low for LongWord {
+  fn low(a: LongWord, b: LongWord) -> Int { 0 }
+}
+
+impl Lt for Tiny {
+  fn lt(a: Tiny, b: Tiny) -> Int { 0 }
+}
+
+impl Sx for String {
+  fn sx(a: String, b: String) -> Int { 0 }
+}
+
+impl Mix for Word {
+  fn mix(x: Word, xs: List<Word>) -> Int { 0 }
+}
+
+impl Mx for LongWord {
+  fn mx(x: LongWord, xs: List<LongWord>) -> Int { 0 }
+}
+
+fn pins_differ(ys: List<LongWord>, zs: List<Word>) -> Int {
+  Pair.pair(ys, b: zs) + Pair.pair(zs, b: ys)
+}
+
+// The join is `Word`, whose impl runs: `Word.two` is the call's spelling.
+fn siblings(lw: LongWord, sw: ShortWord) -> Int {
+  Two.two(lw, sw) + Two.two(sw, lw)
+}
+
+// The join is `Word`, which has no `Low`: reported at the argument off
+// `LongWord`'s impl, in either order.
+fn below_the_impl(lw: LongWord, w: Word, sw: ShortWord) -> Int {
+  Low.low(lw, w) + Low.low(w, lw) + Low.low(lw, sw) + Low.low(sw, lw)
+}
+
+// A literal does not settle `Self` beside a value: `Tiny`'s impl runs, so
+// `Tiny.lt` is the call's spelling, in either order.
+fn literal(t: Tiny) -> Int {
+  Lt.lt(t, 5) + Lt.lt(5, t)
+}
+
+// No common level.
+fn no_common_root(t: Tiny, ys: List<LongWord>) -> Int {
+  Lt.lt(t, "a") + Mix.mix(5, ys)
+}
+
+// No common level between two values: at the second, in either order.
+fn no_common_root_values(t: Tiny, s: String) -> Int {
+  Lt.lt(t, s) + Lt.lt(s, t)
+}
+
+// A `Never` value lies below every type: `Tiny`'s impl runs, so `Tiny.lt`
+// is the call's spelling, in either order.
+fn never(t: Tiny) -> Int {
+  Lt.lt(t, todo) + Lt.lt(todo, t)
+}
+
+// A string literal does not settle `Self` beside a value either: the join
+// is `LongWord`, whose impl runs, in either order; beside `w` it is `Word`,
+// which has no `Low`, reported at `w` in either order.
+fn string_literal(lw: LongWord, w: Word) -> Int {
+  Low.low(lw, "abc") + Low.low("abc", lw) + Low.low(w, "abc") + Low.low("abc", w)
+}
+
+// An argument of unknown type has its own report, and settles nothing.
+fn unknown_first(w: Word) -> Int {
+  Two.two(nope, w)
+}
+
+fn unknown_second(w: Word) -> Int {
+  Two.two(w, missing)
+}
+
+fn unknown_element(lw: LongWord) -> Int {
+  Mx.mx(lw, [Bogus(1)])
+}
+
+type CyA = CyB len 1..=2
+
+type CyB = CyA len 1..=3
+
+// An argument on a refinement cycle: its `type-refinement-cycle-forbidden`
+// is the one report.
+fn on_a_cycle(w: Word, a: CyA) -> Int {
+  Two.two(w, a)
+}
+
+// Another module's opaque refinement beside its base (RC-12).
+fn opaque_beside_base(c: lib.Code, s: String) -> Int {
+  Sx.sx(c, s) + Sx.sx(s, c)
+}
+
+// `ys` pins `LongWord`, whose impl takes `w` only once proved.
+fn plain_at_the_impl(w: Word, ys: List<LongWord>) -> Int {
+  Mx.mx(w, ys)
+}

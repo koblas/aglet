@@ -1,0 +1,42 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(w)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `LongWord`, and this value is not one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 24
+      }
+    }
+  }
+]

@@ -1,8 +1,9 @@
 module app
 
-// The interface path to a function an inherent one hides checks its
-// remaining `Self` arguments at the level of the impl that runs,
-// `LongWord`: a `Word` is not proved to fit it, E0700 (decision IV-22h).
+// The interface path to a function an inherent one hides settles `Self`
+// over all its arguments: `Short` and `Word` join at `Word`, which does not
+// implement `Mk`, so it is E0240 at `b` (decision IV-22n; the E0700 at the
+// impl's level is check/1429).
 interface Mk {
   fn mk(x: Self; y: Self) -> Int
 }

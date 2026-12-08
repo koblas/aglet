@@ -358,24 +358,5 @@
         "line": 84
       }
     }
-  },
-  {
-    "code": "type-value-mismatch",
-    "docs": "agl explain type-value-mismatch",
-    "fixes": [],
-    "message": "expected `List<Word>`, found `List<LongWord>`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 16,
-        "line": 90
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 14,
-        "line": 90
-      }
-    }
   }
 ]

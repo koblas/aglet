@@ -84,8 +84,9 @@ fn value_then_plain(xs: List<Word>, lw: LongWord) -> Int {
   Xim.xim(xs, lw)
 }
 
-// A later value nearer than that level is not what its impl takes: a
-// type argument does not widen. E0200 alone, at the value.
+// `ys` pins `Self` at `LongWord` wherever it stands, and `Word`'s impl
+// takes the plain `w`: accepted, the interface path the one spelling
+// (decision IV-22n).
 fn plain_then_nearer_value(w: Word, ys: List<LongWord>) -> Int {
   Mix.mix(w, ys)
 }

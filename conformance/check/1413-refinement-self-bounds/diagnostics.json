@@ -3,7 +3,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its member `twice` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -22,7 +22,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Bump`, which `bumped`'s parameter `T` needs: a refinement does not take `Bump` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Bump`, which `bumped`'s parameter `T` needs: a refinement does not take `Bump` from its base, as its member `bump` takes `mut self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -41,7 +41,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Again`, which `agained`'s parameter `T` needs: a refinement does not take `Again` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Again`, which `agained`'s parameter `T` needs: a refinement does not take `Again` from its base, as its member `again` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -60,7 +60,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Twice`, so `Twice.twice` cannot take it: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Twice`, so `Twice.twice` cannot take it: a refinement does not take `Twice` from its base, as its member `twice` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -79,7 +79,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Twice`, so `Twice.twice` cannot take it: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Twice`, so `Twice.twice` cannot take it: a refinement does not take `Twice` from its base, as its member `twice` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -98,7 +98,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Swap`, which `swapped`'s parameter `T` needs: a refinement does not take `Swap` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Swap`, which `swapped`'s parameter `T` needs: a refinement does not take `Swap` from its base, as its member `swap` takes `Self` as `mut`",
     "related": [],
     "severity": "error",
     "span": {
@@ -117,7 +117,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Visit`, which `go`'s parameter `T` needs: a refinement does not take `Visit` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Visit`, which `go`'s parameter `T` needs: a refinement does not take `Visit` from its base, as its member `visit` takes `Self` inside a function type",
     "related": [],
     "severity": "error",
     "span": {
@@ -136,7 +136,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Make`, which `made`'s parameter `T` needs: a refinement does not take `Make` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Make`, which `made`'s parameter `T` needs: a refinement does not take `Make` from its base, as its member `make` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -155,7 +155,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Twice`, which `all_twice`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "message": "`Pct` does not implement `Twice`, which `all_twice`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its member `twice` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -174,7 +174,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Code` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "message": "`Code` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its member `twice` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
@@ -193,7 +193,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Zero` does not implement `Halve`, which `halved`'s parameter `T` needs: a refinement does not take `Halve` from its base, as its members can hand back or write back `Self`",
+    "message": "`Zero` does not implement `Halve`, which `halved`'s parameter `T` needs: a refinement does not take `Halve` from its base, as its member `halve` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,73 @@
+module app
+
+// The safe fixes of decisions SB-6c and IV-22m apply, and the result checks
+// clean: a refinement's type path to an interface method its short form
+// does not reach, and a refinement's type path to a generic deeper level,
+// each become the interface path.
+interface M {
+  fn m(self) -> Int
+}
+
+interface A {
+  fn a(self) -> Int
+}
+
+interface A2 {
+  fn a(self) -> Int
+}
+
+interface A3 {
+  fn a(self) -> Int
+}
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Code = String matching "[A-Z]+"
+
+type LongCode = Code len 3..=8
+
+type Few<T> = List<T> len 1..=9
+
+type Two<T> = Few<T> len 2..=2
+
+impl Word {
+  fn m(self) -> Int { 1 }
+}
+
+impl M for LongWord {
+  fn m(self) -> Int { 2 }
+}
+
+impl A for Code {
+  fn a(self) -> Int { 1 }
+}
+
+impl A2 for LongCode {
+  fn a(self) -> Int { 2 }
+}
+
+impl A3 for LongCode {
+  fn a(self) -> Int { 3 }
+}
+
+impl<T> Tag for Few<T> {
+  fn tag(x: Few<T>) -> Int { 0 }
+}
+
+fn hidden(w: LongWord) -> Int {
+  M.m(w)
+}
+
+fn ambiguous(lc: LongCode) -> Int {
+  A.a(lc)
+}
+
+fn generic(w: Two<Int>) -> Int {
+  Tag.tag(w)
+}

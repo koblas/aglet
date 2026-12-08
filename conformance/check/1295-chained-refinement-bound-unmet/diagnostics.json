@@ -22,7 +22,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`L3` does not implement `Mk`, which `h`'s parameter `T` needs: a refinement does not take `Mk` from its base, as its members can hand back or write back `Self`",
+    "message": "`L3` does not implement `Mk`, which `h`'s parameter `T` needs: a refinement does not take `Mk` from its base, as its member `dup` returns `Self`",
     "related": [],
     "severity": "error",
     "span": {
