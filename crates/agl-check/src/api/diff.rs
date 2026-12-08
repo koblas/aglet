@@ -73,12 +73,16 @@ pub struct Entry {
 /// The module path and entries of one interface file. A file that does not
 /// start with a `module` line has an empty module path. An entry's `///`
 /// lines are part of its text; its key comes from its first other line.
+/// A line `wire` is the `wire` block's heading, not an entry: each entry
+/// after it is keyed `wire <Name>`.
 pub fn entries(text: &str) -> (String, Vec<Entry>) {
     let mut module = String::new();
     let mut out: Vec<Entry> = Vec::new();
     let mut owner = String::new();
     let mut blank = true;
     let mut docs: Vec<&str> = Vec::new();
+    // Past the `wire` heading (design 167).
+    let mut wire = false;
     for line in text.lines() {
         if line.trim().is_empty() {
             blank = true;
@@ -102,7 +106,16 @@ pub fn entries(text: &str) -> (String, Vec<Entry>) {
                 docs.clear();
                 continue;
             }
-            let (key, ty) = key_of(line, &owner);
+            if line == "wire" {
+                wire = true;
+                docs.clear();
+                continue;
+            }
+            let (key, ty) = if wire {
+                (format!("wire {}", wire_name(line)), None)
+            } else {
+                key_of(line, &owner)
+            };
             if let Some(ty) = ty {
                 owner = ty;
             }
@@ -158,6 +171,18 @@ fn key_of(line: &str, owner: &str) -> (String, Option<String>) {
     }
     // `Money.usd(…)` or `Money.zero: Money`.
     (ident_path(line), None)
+}
+
+/// The type a `wire` entry's first line declares: `Secret` in
+/// `type Secret = …` and in `pub opaque type Secret = …`.
+fn wire_name(line: &str) -> String {
+    let mut words = line.split_whitespace();
+    words
+        .by_ref()
+        .find(|w| *w == "type")
+        .and(words.next())
+        .map(ident)
+        .unwrap_or_else(|| ident_path(line))
 }
 
 /// The leading identifier of `w`.
@@ -256,6 +281,21 @@ mod tests {
     }
 
     const BASE: &str = "module app\n\npub type Money = { cents: Int }\n\nMoney.usd(cents: Int) -> Money\n\nfn percent(self, pct: Int) -> Money\n\nimpl Show for Money\n\npub interface Shape {\n  fn area(self) -> Int\n\n  law pos(s: Self)\n}\n\npub fn price(sku: String)\n  -> Money\n  traps Todo\n";
+
+    /// Design 167: the `wire` heading is no entry, and a wire entry never
+    /// pairs with the opaque type's header of the same name.
+    #[test]
+    fn wire_entries_are_keyed_apart() {
+        let text = "module app\n\npub opaque type Token\n\nwire\n\ntype Alpha =\n  | First\n\n/// Doc.\npub opaque type Token = {\n  /// Field.\n  secret: String,\n}\n";
+        let (_, es) = entries(text);
+        let keys: Vec<_> = es.iter().map(|e| e.key.as_str()).collect();
+        assert_eq!(keys, ["Token", "wire Alpha", "wire Token"]);
+        let token = es.last().map(|e| e.text.as_str());
+        assert_eq!(
+            token,
+            Some("/// Doc.\npub opaque type Token = {\n  /// Field.\n  secret: String,\n}")
+        );
+    }
 
     #[test]
     fn entries_are_keyed_by_item() {

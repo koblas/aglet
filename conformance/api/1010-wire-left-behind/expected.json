@@ -1,0 +1,42 @@
+[
+  {
+    "code": "package-interface-stale",
+    "docs": "agl explain package-interface-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app\n\npub fn save(n: Int) -> String\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 9
+              },
+              "file": "src/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/api.agli` is stale: it no longer matches the module's public interface",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 4
+      },
+      "file": "src/api.agli",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  }
+]

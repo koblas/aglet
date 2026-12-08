@@ -1,0 +1,31 @@
+module app
+
+pub fn boxes() -> String
+
+pub fn events(text: String) -> Bool
+
+pub fn load(text: String) -> Bool
+
+wire
+
+type Box<T> = { v: T }
+
+type Event =
+  | Opened(at: Int)
+  | Held(box: Box<Secret>)
+
+type Id = new Int
+
+type Inbox = { items: List<Item>, note: Option<Note>, tags: Map<String, Tag>, pair: (Pct, Int) }
+
+type Item = { id: Id, price: billing.Money }
+
+type Note = { text: String }
+
+type Pct = Score in 0..=100
+
+type Score = Int in 0..=1000
+
+type Secret = { k: Int }
+
+type Tag = { name: String }

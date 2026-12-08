@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "change": "changed",
+      "item": "wire Secret",
+      "module": "app"
+    }
+  ],
+  "label": "major"
+}

@@ -1,0 +1,15 @@
+module app
+
+import std.json
+
+type Extra = { e: Bool }
+
+type Secret = { k: Int }
+
+pub fn save(n: Int) -> String {
+  json.encode(Secret(n))
+}
+
+pub fn extra() -> String {
+  json.encode(Extra(true))
+}

@@ -1,0 +1,38 @@
+module app
+
+/// Printed in full above, so not listed in the wire block, though its
+/// `Stamp` field is.
+pub type Order = { id: Int, stamp: Stamp }
+
+pub opaque type Stamp
+
+/// A session token; callers see only its name.
+pub opaque type Token
+
+pub fn first() -> String
+
+pub fn order(id: Int) -> String
+
+pub fn save(t: Token) -> String
+
+pub fn token(s: String) -> Token
+
+pub fn zeta() -> String
+
+pub fn zz() -> String
+
+wire
+
+type Alpha =
+  | First
+  | Second(n: Int)
+
+pub opaque type Stamp = { at: Int }
+
+/// A session token; callers see only its name.
+pub opaque type Token = { secret: String, issued: Int }
+
+type ZZ = { z: Int }
+
+/// Listed after `ZZ`: wire entries are in byte order.
+type Zeta = { e: Int }

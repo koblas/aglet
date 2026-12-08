@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "change": "added",
+      "item": "wire Extra",
+      "module": "app"
+    }
+  ],
+  "label": "minor"
+}

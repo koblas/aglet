@@ -9,6 +9,7 @@
 
 pub mod diff;
 pub(crate) mod graph;
+pub(crate) mod wire;
 
 use crate::Unit;
 use crate::imports::FileImports;
@@ -22,7 +23,7 @@ use agl_syntax::{
 };
 use graph::Graph;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// One interface file: its package-relative path and its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,11 +48,13 @@ struct Entry {
 }
 
 /// The interface file of every module under `src/`, in module order.
+/// `wire` is [`wire::reached`]'s: each module's types on the wire.
 pub(crate) fn render(
     pkg: &Package,
     units: &[Unit],
     imports: &[FileImports],
     graph: &Graph,
+    wire: &BTreeMap<usize, BTreeSet<String>>,
     internal: &mut Vec<String>,
 ) -> Vec<ApiFile> {
     // A module's canonical qualifier: its package-wide alias, which E0159
@@ -64,7 +67,7 @@ pub(crate) fn render(
     }
     let resources = package_resources(pkg, units);
     let mut out = Vec::new();
-    for module in &pkg.modules {
+    for (m, module) in pkg.modules.iter().enumerate() {
         let Some(dir) = module
             .files
             .iter()
@@ -76,6 +79,7 @@ pub(crate) fn render(
             continue;
         };
         let mut entries = Vec::new();
+        let mut wire_entries = Vec::new();
         for &f in &module.files {
             if pkg.is_test(f) {
                 continue;
@@ -106,14 +110,26 @@ pub(crate) fn render(
                 faults: RefCell::new(Vec::new()),
             };
             r.items(&mut entries);
+            if let Some(w) = wire.get(&m) {
+                r.wire_items(w, &mut wire_entries);
+            }
             let file = units.get(f).map(|u| u.file.name()).unwrap_or_default();
             for m in r.faults.into_inner() {
                 internal.push(format!("{file}: api: {m}"));
             }
         }
         entries.sort_by(|a, b| (&a.group, a.rank, &a.name).cmp(&(&b.group, b.rank, &b.name)));
+        wire_entries.sort_by(|a, b| a.group.cmp(&b.group));
         let mut text = format!("module {}\n", module.path);
         for e in entries {
+            text.push('\n');
+            text.push_str(&e.text);
+            text.push('\n');
+        }
+        if !wire_entries.is_empty() {
+            text.push_str("\nwire\n");
+        }
+        for e in wire_entries {
             text.push('\n');
             text.push_str(&e.text);
             text.push('\n');
@@ -271,6 +287,30 @@ impl Renderer<'_, '_> {
                 Some(SyntaxKind::ImplDecl) => self.impl_entries(n, out),
                 _ => {}
             }
+        }
+    }
+
+    /// The `wire` block's entries of this file (design 167): each type
+    /// named in `wire` that the entries do not print in full, private or
+    /// `pub opaque`, as its whole declaration printed as a `pub type`
+    /// entry is: its leading `///` lines kept, its fields' and variants'
+    /// dropped, so a doc edit leaves the layout as it was.
+    fn wire_items(&self, wire: &BTreeSet<String>, out: &mut Vec<Entry>) {
+        let ast = self.ast;
+        let Some(root) = ast.tree().root() else {
+            return;
+        };
+        for n in ast.nodes(root) {
+            if ast.kind(n) != Some(SyntaxKind::TypeDecl) {
+                continue;
+            }
+            let name = self.upper_name(n);
+            let shown = ast.has_keyword(n, Keyword::Pub) && !ast.has_keyword(n, Keyword::Opaque);
+            if shown || !wire.contains(&name) {
+                continue;
+            }
+            let text = self.layout(&join(&self.pieces(n, &[])), "");
+            out.push(self.documented(n, entry(&name, 0, "", text)));
         }
     }
 

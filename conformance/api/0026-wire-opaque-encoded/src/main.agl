@@ -1,0 +1,49 @@
+module app
+
+import std.json
+
+/// A session token; callers see only its name.
+pub opaque type Token = {
+  /// The raw secret.
+  secret: String,
+  issued: Int,
+}
+
+pub opaque type Stamp = { at: Int }
+
+/// Printed in full above, so not listed in the wire block, though its
+/// `Stamp` field is.
+pub type Order = { id: Int, stamp: Stamp }
+
+type Alpha =
+  | First
+  | Second(n: Int)
+
+pub fn token(s: String) -> Token {
+  Token(secret: s, issued: 0)
+}
+
+pub fn save(t: Token) -> String {
+  json.encode(t)
+}
+
+pub fn order(id: Int) -> String {
+  json.encode(Order(id: id, stamp: Stamp(1)))
+}
+
+pub fn first() -> String {
+  json.encode(Second(1))
+}
+
+/// Listed after `ZZ`: wire entries are in byte order.
+type Zeta = { e: Int }
+
+type ZZ = { z: Int }
+
+pub fn zeta() -> String {
+  json.encode(Zeta(1))
+}
+
+pub fn zz() -> String {
+  json.encode(ZZ(2))
+}

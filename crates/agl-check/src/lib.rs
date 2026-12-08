@@ -416,11 +416,26 @@ fn names(
         program
     });
     let program = program.filter(|_| want == Want::Lower);
+    // The `wire` block's types (design 167): from a second lowering, of
+    // shipped code only.
+    let wire = if api && clean {
+        let roots = lower::json_roots(&lower::Input {
+            pkg: &pkg,
+            units,
+            resolved: &resolved,
+            facts: &facts,
+            env: &env,
+            tests: false,
+        });
+        api::wire::reached(&env, &roots)
+    } else {
+        std::collections::BTreeMap::new()
+    };
     for (u, d) in units.iter_mut().zip(extra) {
         u.diagnostics.extend(d);
     }
     let files = graph
-        .map(|g| api::render(&pkg, units, &file_imports, &g, internal))
+        .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, internal))
         .unwrap_or_default();
     (files, program)
 }
@@ -437,6 +452,30 @@ mod tests {
         pub(super) static API_ONLY: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
         /// How many law tests the last run's lowering made.
         pub(super) static LAW_TESTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Design 167: a codec root whose codec is not built (`Small`'s check
+    /// does not run, its bound being no constant lowering folds) still
+    /// puts every part on the wire.
+    #[test]
+    fn an_unbuilt_codec_still_lists_its_parts() {
+        let src = b"module app\n\nimport std.json\n\nfn lim() -> Int { 10 }\n\nlet top: Int = lim()\n\ntype Small = Int in 0..=top\n\ntype Secret = { k: Int }\n\ntype Rec = { s: Small, x: Secret }\n\npub fn load(text: String) -> Bool {\n  json.decode<Rec>(text).is_ok()\n}\n";
+        let (report, files) = api_package(PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.to_vec())],
+        });
+        assert!(report.internal.is_empty(), "{:?}", report.internal);
+        let text = files.and_then(|f| f.into_iter().next()).map(|f| f.text);
+        let wire = text
+            .as_deref()
+            .and_then(|t| t.split_once("\nwire\n"))
+            .map(|(_, w)| w);
+        assert_eq!(
+            wire,
+            Some(
+                "\ntype Rec = { s: Small, x: Secret }\n\ntype Secret = { k: Int }\n\ntype Small = Int in 0..=top\n"
+            )
+        );
     }
 
     /// Design 466 (#467): law tests are lowered for `agl test` only, not

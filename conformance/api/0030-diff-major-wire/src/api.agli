@@ -1,0 +1,8 @@
+module app
+
+pub fn save(n: Int) -> String
+
+wire
+
+/// The wire name of `k` changed: callers reading the old JSON break.
+type Secret = { key: Int }

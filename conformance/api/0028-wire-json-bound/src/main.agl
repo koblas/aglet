@@ -1,0 +1,75 @@
+module app
+
+import std.http
+import std.json
+import app.codec
+
+pub opaque type Token = { id: Int }
+
+type Wrapper<T> = { v: T }
+
+type ViaBound = { n: Int }
+
+type Holder<T> = { v: T }
+
+type Shown = { s: String }
+
+type Pack<T> = { v: T }
+
+type Dumped = { d: Int }
+
+type Mapped = { m: Int }
+
+type Reply = { ok: Bool }
+
+fn wrapped<T: Json>(x: T) -> String {
+  json.encode(Wrapper(x))
+}
+
+fn save<T: Json>(x: T) -> String {
+  json.encode(x)
+}
+
+impl<T: Json> Show for Holder<T> {
+  fn show(self) -> String {
+    json.encode(self.v)
+  }
+}
+
+impl<T: Json> Pack<T> {
+  fn dump(self) -> String {
+    json.encode(self.v)
+  }
+}
+
+pub fn run() -> List<String> {
+  let h = Holder(Shown("x"))
+  return [wrapped(1), save(ViaBound(2)), f"{h}", Pack(Dumped(3)).dump(), codec.enc(Token(4))]
+}
+
+pub fn mapped() -> List<String> {
+  [Mapped(5)].map(json.encode)
+}
+
+pub fn reply() -> http.Response {
+  http.json(200, Reply(true))
+}
+
+/// Listed though nothing here instantiates `wrap`: its codec writes
+/// `Envelope` whatever `T` a caller picks.
+type Envelope<T> = { v: T, ver: Int }
+
+pub fn wrap<T: Json>(x: T) -> String {
+  json.encode(Envelope(v: x, ver: 1))
+}
+
+/// Written in a law body of a shipped file: a codec use, so listed.
+type Lawful = { k: Int }
+
+pub interface Size {
+  fn size(self) -> Int
+
+  law encodes(s: Self) {
+    json.encode(Lawful(s.size())) != ""
+  }
+}

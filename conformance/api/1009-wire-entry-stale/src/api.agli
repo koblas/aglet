@@ -1,0 +1,7 @@
+module app
+
+pub fn save(n: Int) -> String
+
+wire
+
+type Secret = { k: Int }

@@ -1,0 +1,9 @@
+module app
+
+pub fn save() -> String
+
+wire
+
+/// Gained this line and the field's since `before`: a doc edit, so a
+/// patch.
+type Rec = { a: Int, b: Int }

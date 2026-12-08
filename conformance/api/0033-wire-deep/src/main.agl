@@ -1,0 +1,297 @@
+module app
+
+import std.json
+
+/// Every type `R`'s codec reaches is listed, however deep: the chain
+/// `T000` to `T139` is longer than any nesting limit, and `Shared`, first
+/// reached at its foot, still lists its `Secret` when it is reached again
+/// near the root.
+type R = { b: Shared, a: T000 }
+
+type Shared = { s: Secret }
+
+type Secret = { k: Int }
+
+type T000 = { x: T001 }
+
+type T001 = { x: T002 }
+
+type T002 = { x: T003 }
+
+type T003 = { x: T004 }
+
+type T004 = { x: T005 }
+
+type T005 = { x: T006 }
+
+type T006 = { x: T007 }
+
+type T007 = { x: T008 }
+
+type T008 = { x: T009 }
+
+type T009 = { x: T010 }
+
+type T010 = { x: T011 }
+
+type T011 = { x: T012 }
+
+type T012 = { x: T013 }
+
+type T013 = { x: T014 }
+
+type T014 = { x: T015 }
+
+type T015 = { x: T016 }
+
+type T016 = { x: T017 }
+
+type T017 = { x: T018 }
+
+type T018 = { x: T019 }
+
+type T019 = { x: T020 }
+
+type T020 = { x: T021 }
+
+type T021 = { x: T022 }
+
+type T022 = { x: T023 }
+
+type T023 = { x: T024 }
+
+type T024 = { x: T025 }
+
+type T025 = { x: T026 }
+
+type T026 = { x: T027 }
+
+type T027 = { x: T028 }
+
+type T028 = { x: T029 }
+
+type T029 = { x: T030 }
+
+type T030 = { x: T031 }
+
+type T031 = { x: T032 }
+
+type T032 = { x: T033 }
+
+type T033 = { x: T034 }
+
+type T034 = { x: T035 }
+
+type T035 = { x: T036 }
+
+type T036 = { x: T037 }
+
+type T037 = { x: T038 }
+
+type T038 = { x: T039 }
+
+type T039 = { x: T040 }
+
+type T040 = { x: T041 }
+
+type T041 = { x: T042 }
+
+type T042 = { x: T043 }
+
+type T043 = { x: T044 }
+
+type T044 = { x: T045 }
+
+type T045 = { x: T046 }
+
+type T046 = { x: T047 }
+
+type T047 = { x: T048 }
+
+type T048 = { x: T049 }
+
+type T049 = { x: T050 }
+
+type T050 = { x: T051 }
+
+type T051 = { x: T052 }
+
+type T052 = { x: T053 }
+
+type T053 = { x: T054 }
+
+type T054 = { x: T055 }
+
+type T055 = { x: T056 }
+
+type T056 = { x: T057 }
+
+type T057 = { x: T058 }
+
+type T058 = { x: T059 }
+
+type T059 = { x: T060 }
+
+type T060 = { x: T061 }
+
+type T061 = { x: T062 }
+
+type T062 = { x: T063 }
+
+type T063 = { x: T064 }
+
+type T064 = { x: T065 }
+
+type T065 = { x: T066 }
+
+type T066 = { x: T067 }
+
+type T067 = { x: T068 }
+
+type T068 = { x: T069 }
+
+type T069 = { x: T070 }
+
+type T070 = { x: T071 }
+
+type T071 = { x: T072 }
+
+type T072 = { x: T073 }
+
+type T073 = { x: T074 }
+
+type T074 = { x: T075 }
+
+type T075 = { x: T076 }
+
+type T076 = { x: T077 }
+
+type T077 = { x: T078 }
+
+type T078 = { x: T079 }
+
+type T079 = { x: T080 }
+
+type T080 = { x: T081 }
+
+type T081 = { x: T082 }
+
+type T082 = { x: T083 }
+
+type T083 = { x: T084 }
+
+type T084 = { x: T085 }
+
+type T085 = { x: T086 }
+
+type T086 = { x: T087 }
+
+type T087 = { x: T088 }
+
+type T088 = { x: T089 }
+
+type T089 = { x: T090 }
+
+type T090 = { x: T091 }
+
+type T091 = { x: T092 }
+
+type T092 = { x: T093 }
+
+type T093 = { x: T094 }
+
+type T094 = { x: T095 }
+
+type T095 = { x: T096 }
+
+type T096 = { x: T097 }
+
+type T097 = { x: T098 }
+
+type T098 = { x: T099 }
+
+type T099 = { x: T100 }
+
+type T100 = { x: T101 }
+
+type T101 = { x: T102 }
+
+type T102 = { x: T103 }
+
+type T103 = { x: T104 }
+
+type T104 = { x: T105 }
+
+type T105 = { x: T106 }
+
+type T106 = { x: T107 }
+
+type T107 = { x: T108 }
+
+type T108 = { x: T109 }
+
+type T109 = { x: T110 }
+
+type T110 = { x: T111 }
+
+type T111 = { x: T112 }
+
+type T112 = { x: T113 }
+
+type T113 = { x: T114 }
+
+type T114 = { x: T115 }
+
+type T115 = { x: T116 }
+
+type T116 = { x: T117 }
+
+type T117 = { x: T118 }
+
+type T118 = { x: T119 }
+
+type T119 = { x: T120 }
+
+type T120 = { x: T121 }
+
+type T121 = { x: T122 }
+
+type T122 = { x: T123 }
+
+type T123 = { x: T124 }
+
+type T124 = { x: T125 }
+
+type T125 = { x: T126 }
+
+type T126 = { x: T127, s: Shared }
+
+type T127 = { x: T128 }
+
+type T128 = { x: T129 }
+
+type T129 = { x: T130 }
+
+type T130 = { x: T131 }
+
+type T131 = { x: T132 }
+
+type T132 = { x: T133 }
+
+type T133 = { x: T134 }
+
+type T134 = { x: T135 }
+
+type T135 = { x: T136 }
+
+type T136 = { x: T137 }
+
+type T137 = { x: T138 }
+
+type T138 = { x: T139 }
+
+type T139 = { x: Int }
+
+pub fn load(text: String) -> Bool {
+  json.decode<R>(text).is_ok()
+}
