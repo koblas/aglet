@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-revision-duplicate",
+    "docs": "agl explain package-revision-duplicate",
+    "fixes": [],
+    "message": "handle `y` asks for `git+https://example.com/x.git` at rev `9e8d7c6`, but handle `x` asks for it at rev `4f2a9c1`: a build holds one revision of a package, and neither rev is a prefix of the other; give both entries the same `rev`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  }
+]

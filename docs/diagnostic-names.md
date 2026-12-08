@@ -42,12 +42,12 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 
 | | |
 | --- | --- |
-| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 145 (E0923 and E0924 are not in the spec yet, ruling #554) |
-| Codes in the spec but not implemented | 6 (E0340, E0720, E0730, E0920, E0921, E0922) |
+| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 146 (E0923 and E0924 are not in the spec yet, ruling #554) |
+| Codes in the spec but not implemented | 5 (E0340, E0720, E0730, E0920, E0922) |
 | Codes mapped | 151 |
 | Rows (causes) | 256 |
 | Distinct names | 255 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 248 (the 7 for the six unimplemented codes are not registered) |
+| Names in the registry | 249 (the 6 for the five unimplemented codes are not registered) |
 | Codes split | 42, into 146 names |
 | Codes kept whole | 107 |
 
@@ -135,8 +135,8 @@ These are the ones where keeping to the shape cost clarity.
   E0016, E0017, E0018, E0019, E0049, E0050, E0051, E0052, E0053, E0054, E0056, E0057, E0058, E0059,
   E0060.
 - **In the spec, not implemented**: E0340 (`todo` in a release build), E0720 (impure contract),
-  E0730 (`noalloc` violated), E0920 (lock file missing or out of date), E0921 (two revisions of one
-  package), E0922 (package does not match its hash). They have rows with no emission site.
+  E0730 (`noalloc` violated), E0920 (lock file missing or out of date), E0922 (package does not
+  match its hash). They have rows with no emission site.
 - **E0830 is not a checker diagnostic.** `agl-interp/src/forall.rs:contract` writes its name into
   the text of a failing test's report.
 - **CLI errors have no code.** `agl` prints errors such as `agl: … not a package (no agl.toml)`,
@@ -425,18 +425,18 @@ matches the `format-` prefix.
 | E0821 | integration test item or impl reached from another file | `test-integration-item-forbidden` | `agl-check/src/scope.rs:test_use_message`, `agl-check/src/modules.rs:test_use`, `agl-check/src/types/test_impls.rs:check_file` | yes |
 | E0821 | `t.system()` outside an integration test | `test-system-io-forbidden` | `agl-check/src/types/infer/member.rs:value_member` | yes |
 | E0830 | generated inputs almost all fail `requires` | `test-inputs-unsatisfiable` | `agl-interp/src/forall.rs:contract` | yes |
-| E0900 | foreign item in a package the manifest does not grant | `foreign-grant-missing` | `agl-check/src/foreign.rs:grant` | yes |
+| E0900 | foreign item in a package the manifest does not grant | `foreign-grant-missing` | `agl-check/src/foreign.rs:grant`, `agl-check/src/foreign.rs:dependency_grant` | yes |
 | E0901 | foreign function takes `self` | `foreign-receiver-forbidden` | `agl-check/src/foreign.rs:signature` | yes |
 | E0901 | parameter or result type that cannot cross to C | `foreign-signature-type-invalid` | `agl-check/src/foreign.rs:signature` | yes |
 | E0902 | foreign symbol is not a C identifier | `foreign-symbol-invalid` | `agl-check/src/foreign.rs:symbol` | yes |
 | E0910 | SQL statement is not a plain literal | `type-sql-statement-invalid` | `agl-check/src/types/infer.rs:unknown_statement`, `agl-check/src/types/infer.rs:sql_mismatch` | yes |
 | E0920 | `agl.lock` missing | `package-lock-missing` | (not implemented) | yes |
 | E0920 | `agl.lock` out of date | `package-lock-stale` | (not implemented) | yes |
-| E0921 | two revisions of one package | `package-revision-duplicate` | (not implemented) | yes |
+| E0921 | two revisions of one package | `package-revision-duplicate` | `agl-check/src/build.rs:revisions` | yes |
 | E0922 | package does not match its hash | `package-hash-mismatch` | (not implemented) | yes |
 | E0923 | a dependency has diagnostics in its own files | `package-dependency-invalid` | `agl-check/src/build.rs:own_failure` | no |
-| E0924 | no `agl.toml` at a dependency's `path` | `package-manifest-missing` | `agl-check/src/build.rs:check_build` | no |
-| E0924 | a package cycle, the root included | `package-cycle-forbidden` | `agl-check/src/build.rs:check_build` | no |
+| E0924 | no `agl.toml` at a dependency's `path` | `package-manifest-missing` | `agl-check/src/build.rs:run_build` | no |
+| E0924 | a package cycle, the root included | `package-cycle-forbidden` | `agl-check/src/build.rs:run_build` | no |
 | E0930 | `api.agli` stale | `package-interface-stale` | `agl-check/src/api/mod.rs:check` | yes |
 | E0930 | `api.agli` missing | `package-interface-missing` | `agl-check/src/api/mod.rs:check` | yes |
 | E0930 | `api.agli` in a directory with no module | `package-interface-misplaced` | `agl-check/src/api/mod.rs:check` | yes |

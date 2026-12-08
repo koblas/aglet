@@ -1,0 +1,11 @@
+module app
+
+import a
+import b
+
+// `a` and `b` disagree on `x`, but the root has an entry for it, which
+// decides: no E0921 (DOC-SPEC 3; LK-22, LK-50).
+
+pub fn total() -> Int {
+  a.one() + b.one()
+}

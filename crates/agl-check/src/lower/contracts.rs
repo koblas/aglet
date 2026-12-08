@@ -13,7 +13,8 @@ use crate::types::{Tri, Ty};
 use agl_ir as ir;
 use agl_syntax::{Keyword, SyntaxKind};
 
-/// The package's contract tests, by unit and then source order.
+/// The package's contract tests, by unit and then source order; a
+/// dependency's are its own (decision LK-52).
 pub(super) fn contract_tests<'c>(
     input: &Input<'_>,
     ids: &Ids,
@@ -21,7 +22,10 @@ pub(super) fn contract_tests<'c>(
 ) -> Vec<ir::ContractTest> {
     let mut out = Vec::new();
     for (unit, u) in input.units.iter().enumerate() {
-        if input.pkg.kind.get(unit) != Some(&FileKind::Shipped) || u.synthetic.is_some() {
+        if input.pkg.kind.get(unit) != Some(&FileKind::Shipped)
+            || u.synthetic.is_some()
+            || u.package != 0
+        {
             continue;
         }
         let (Some(ast), Some(&module)) = (u.ast(), input.pkg.module_of.get(unit)) else {

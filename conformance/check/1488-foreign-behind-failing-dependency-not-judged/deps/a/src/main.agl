@@ -1,0 +1,9 @@
+module a
+
+import c
+
+pub fn one() -> Int {
+  c.ticked()
+}
+
+pub fn two() -> Int { "two" }

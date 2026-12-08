@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// `ledger` declares a foreign function with no grant, and does not check:
+// it does not load, so only its E0923 is reported (LK-51).
+pub fn total() -> Int {
+  ledger.one()
+}

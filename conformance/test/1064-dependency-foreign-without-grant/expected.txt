@@ -1,0 +1,2 @@
+agl.toml:7:1-7:7: error[foreign-grant-missing] foreign function `tick` is declared in dependency `path+deps/ledger` (`deps/ledger/src/main.agl`), which no handle in `[grants] foreign` names: foreign code is off until a human grants it; list `ledger` in `[grants] foreign` to grant it
+  docs: agl explain foreign-grant-missing

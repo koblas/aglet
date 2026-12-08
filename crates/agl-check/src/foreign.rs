@@ -2,6 +2,7 @@
 //! grant a package needs to declare them (E0900), the types a foreign
 //! signature may hold (E0901), and the C symbol each one names (E0902).
 
+use crate::Grant;
 use crate::api::CAPABILITIES;
 use crate::manifest::Manifest;
 use crate::syntax::Ast;
@@ -10,15 +11,28 @@ use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
 
 /// Reports E0900, E0901 and E0902 for every unit of the package into `out`,
-/// indexed like `env.units`.
-pub(crate) fn check(env: &Env<'_>, manifest: &Manifest, grants: bool, out: &mut [Vec<Diagnostic>]) {
+/// indexed like `env.units`. `grants`, when the package's `[grants]` are
+/// judged, holds the grant facts of each dependency they judge; a
+/// dependency's E0900 goes into `manifest_out`, at the root's entry.
+pub(crate) fn check(
+    env: &Env<'_>,
+    manifest: &Manifest,
+    grants: Option<&[Grant]>,
+    out: &mut [Vec<Diagnostic>],
+    manifest_out: &mut Vec<Diagnostic>,
+) {
     // A malformed `foreign` is its own E0940 (decision SI-16). A
     // dependency's grants are not judged in its own run (decision SI-10).
-    if grants
-        && let Some(granted) = &manifest.foreign
-        && !granted.contains(&manifest.name)
-    {
-        grant(env, &manifest.name, out);
+    if let (Some(deps), Some(granted)) = (grants, &manifest.foreign) {
+        if !granted.contains(&manifest.name) {
+            grant(env, &manifest.name, out);
+        }
+        for g in deps {
+            if g.handles.iter().any(|h| granted.contains(h)) {
+                continue;
+            }
+            manifest_out.extend(dependency_grant(env, g));
+        }
     }
     for unit in 0..env.units.len() {
         let (Some(ast), Some(o)) = (env.ast(unit), out.get_mut(unit)) else {
@@ -155,6 +169,64 @@ fn grant(env: &Env<'_>, package: &str, out: &mut [Vec<Diagnostic>]) {
     if let Some(o) = out.get_mut(unit) {
         o.push(d);
     }
+}
+
+/// One E0900 for dependency `g.package` of the program, which the root's
+/// `[grants] foreign` does not grant, when it declares foreign items
+/// (decisions LK-24, LK-51): at the root entry `g.at`, naming the first
+/// item and its file (path, then source order) and the others in words,
+/// since a label in a dependency's file would leave the root's
+/// (decision N-12).
+fn dependency_grant(env: &Env<'_>, g: &Grant) -> Option<Diagnostic> {
+    let package = g.package;
+    let dir = env.pkg.members.get(package).map_or("", |m| m.dir.as_str());
+    // Each foreign item's file, noun and name.
+    let mut items: Vec<(String, &'static str, String)> = Vec::new();
+    for (unit, u) in env.units.iter().enumerate() {
+        // A doc example's items are not the package's.
+        if u.package != package || u.synthetic.is_some() {
+            continue;
+        }
+        let Some(ast) = env.ast(unit) else { continue };
+        let file = format!("{dir}/{}", u.file.name());
+        for n in foreign_items(&ast) {
+            if let Some((noun, name, _)) = named(&ast, n) {
+                items.push((file.clone(), noun, name));
+            }
+        }
+    }
+    let ((file, noun, name), rest) = items.split_first()?;
+    let mut also: Vec<(&str, Vec<String>)> = Vec::new();
+    for (f, _, n) in rest {
+        match also.last_mut() {
+            Some((last, names)) if *last == f.as_str() => names.push(format!("`{n}`")),
+            _ => also.push((f, vec![format!("`{n}`")])),
+        }
+    }
+    let also = if also.is_empty() {
+        String::new()
+    } else {
+        let files: Vec<String> = also
+            .iter()
+            .map(|(f, names)| format!("{} in `{f}`", names.join(", ")))
+            .collect();
+        format!("; also foreign: {}", files.join("; "))
+    };
+    let how = match g.handles.first() {
+        Some(h) => format!("list `{h}` in `[grants] foreign` to grant it"),
+        None => "to grant it, declare it under `[dependencies]` and list that handle in \
+                 `[grants] foreign`"
+            .to_string(),
+    };
+    Some(Diagnostic::error(
+        "foreign-grant-missing",
+        g.at,
+        format!(
+            "{noun} `{name}` is declared in dependency `{}` (`{file}`), which no handle in \
+             `[grants] foreign` names: foreign code is off until a human grants it{also}; {how}",
+            g.identity
+        ),
+    ))
 }
 
 /// E0901 for each parameter and the result of `foreign fn` `f` outside

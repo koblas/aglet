@@ -14,7 +14,7 @@ are LK-1 to LK-6.
 | --- | --- | --- | --- |
 | 1 | #62 | This note, the LK rows, ruling #554 | none |
 | 2a | #556 | Load **path** dependencies, check them, resolve `handle.module.item` to real items; E0260/E0263 walk a loaded package's bodies (LK-32); migrate the 93 `check/` cases | E0923, E0924 (not found, cycle), E0940 (`rev`, `path` shape) |
-| 2b | #556 (second PR) | E0921 among manifests reachable by path; E0900 for a dependency; lowering, so `agl test` and `agl run` call dependency code | E0921, E0900 |
+| 2b | #556 (second PR) | E0921 among manifests reachable by path; E0900 for a dependency; lowering, so `agl test` calls dependency code (`agl run` is not built yet) | E0921, E0900 |
 | 3 | #557 | The lock model (parse, serialize, hash), `agl lock` **without git**, lock checks in `check`/`test`/`run`; git packages read from the cache | E0920, E0922, E0921 through cached packages |
 | 4 | #558 | `agl lock` fetches git packages and resolves `rev`; `agl query package <handle>` | E0921 by resolved hash, E0922 on refetch |
 
@@ -130,6 +130,59 @@ pub fn check_build(b: Build, lock: Option<Vec<u8>>) -> Report;  // check_package
   `agl.toml` at the path) and `package-cycle-forbidden`. `package-path-dependency-forbidden` stays
   proposed until step 3 (no git loading yet). The rows move to the built table of
   `docs/diagnostic-names.md` with their emission sites (`check-diag-names.py` passes).
+
+### How 2b builds it (amendment, #556)
+
+- **E0921 (LK-22, LK-50).** After the walk, `check_build` groups the `rev`s of every requirement
+  that names a git identity, taken from every manifest the walk read (root first, then breadth
+  first, each in manifest order: the walk order), a package that then fails its check (E0923)
+  included: its manifest still asks. Path requirements carry no `rev` and never conflict. When
+  the root has entries for the identity (LK-26 allows two handles), they decide: no E0921 among
+  the others; two root entries that disagree are one E0921 at the second, in manifest order.
+  Two root entries that agree decide with the longer `rev` (built in step 3, whose lock reads it). LK-50 refines LK-22's "second
+  requirement": the first requirement, in walk order, that disagrees with an earlier one (so for
+  `4f2a9c1`, `4f2a9c1e6d`, `9999999` the third). **One root cause:** when a root `[dependencies]`
+  entry names nothing because its own value is wrong (E0940, E0157), the root's dependency table
+  is the cause, and neither E0921 nor a dependency's E0900 is reported for the build.
+  Otherwise the first requirement
+  whose `rev` disagrees (neither is a prefix of the other) with an earlier one gives one
+  `package-revision-duplicate` for the package, at the root entry through which that requirement's
+  manifest is reached (LK-27; the root entry itself when the manifest is a direct dependency's).
+  The message names both manifests (by directory) and both `rev`s and says that a root entry
+  decides. Explain-only: `agl.toml` is protected (INV-12). Git packages do not load before step 3,
+  so nothing else changes; from step 3 a package with E0921 does not load.
+- **E0900 for a loaded package (LK-24, LK-51).** The root's run (`grants` true) judges every
+  loaded package `p > 0` that declares a `foreign fn` or `foreign resource type`: granted iff the
+  root's `[grants] foreign` lists a root handle whose entry names `p`'s identity. The root's own
+  package name grants only the root (LK-41); a dependency's package name grants nothing. Otherwise
+  one `foreign-grant-missing` for `p`, at the root entry through which `p` is reached (LK-27); the
+  message names `p`'s identity, the file and item of its first foreign item (path then source
+  order, SI-11) and its other foreign items, in words: **no related label**, since a span in a
+  dependency's file would break N-12. When the root's `[grants]` is malformed (E0940, SI-16), no
+  dependency's E0900 is reported. E0900 is explain-only (SI-14), so `agl fix` offers nothing for
+  it; `package-revision-duplicate` joins `build::is_build_diagnostic`. `foreign.rs` gets the per-package entry spans and the root's granted packages from
+  `run_program` (built in `build::program`); a check without a build (`check_package`) has none
+  and is unchanged. An ungranted package still loads: E0900 is the root's permission, not the
+  package's failure, so the root's uses of it are still checked (one root cause, one diagnostic).
+  A package that did not load (E0923, E0924) is not judged, nor one reached only through it (it is
+  outside the root's program; the failing package is the one cause).
+- **Lowering (LK-52).** `build::lower_build(b) -> (Report, Option<Program>)` runs `check_build`'s
+  walk with the root's run asking for `Want::Lower`; the program is `None` when the report holds
+  any diagnostic, build diagnostics included, as `lower_package`. The program is the one the root
+  checks with: every loaded package's units, dependency files named `dir/file`. `agl test` reads
+  the build (`check_with_dependencies`'s loader) and lowers through it, so a test calls dependency
+  code; two packages with one name (LK-12) run apart. `agl query overflow` keeps `lower_package`
+  (matching by name across packages needs its own rule; #84's area). **Only the root's tests run**: test functions, `*_test.agl` files,
+  law tests and contract tests of a unit with `package != 0` are not collected (a dependency's tests
+  are its own `agl test`'s). A law test belongs to the `impl` that owes it, not to the interface
+  that declares the law: a root `impl` of a dependency's lawful interface is the root's test. No
+  test cache exists yet (step 8), so no cache key changes. **Stand-ins (LK-53):** a dependency's
+  foreign call under simulation needs a stand-in as a root one does (DOC-SPEC 8 rule 5); the root
+  names the target by its qualified name, so only a `pub` foreign function can be stood in for. A
+  test reaching a private one fails `no-stand-in`, saying it is private (ruling #584, built to its
+  recommendation). A dependency's foreign resource type is abandoned through its own package's
+  binding, never a root binding to the same symbol (rule 5); destructors are chosen per package. `agl run` is not built in the bootstrap compiler yet; it takes the
+  same `lower_build` when it is.
 
 ### The lock (step 3; LK-1 to LK-3, LK-13 to LK-16)
 
@@ -312,10 +365,29 @@ Numbers from `next-case.sh` at build time.
 | 2a | `check/0137-loaded-dependency-pure-reach` | A | Loaded body never calls a handed foreign-reaching function: no E0263 (LK-36) |
 | 2a | `check/1460-loaded-dependency-constant-traps` | R | E0261 from a loaded body run by the constant evaluator (LK-36) |
 | 2a | `check/0XXX-two-handles-one-location` | A | LK-26 |
-| 2b | `check/1XXX-two-revisions` / `0XXX-two-revisions-root-decides` / `0XXX-prefix-revisions-agree` | R / A / A | E0921, LK-22 |
-| 2b | `check/1XXX-dependency-foreign-without-grant` / `0XXX-dependency-foreign-granted` | R / A | E0900 at the entry |
-| 2b | `check/1XXX-transitive-foreign-without-grant` / `0XXX-transitive-foreign-granted-directly` | R / A | LK-24 |
-| 2b | `test/0XXX-calls-dependency` | A | Lowered dependency code runs |
+| 2b | `check/1473-two-revisions` / `0117-two-revisions-root-decides` / `0118-prefix-revisions-agree` | R / A / A | E0921 at the second requirement's entry; a root entry decides; a prefix agrees (LK-22, LK-50) |
+| 2b | `check/1474-three-revisions-one-diagnostic` | R | Three disagreeing `rev`s: one E0921 for the package (LK-50) |
+| 2b | `check/1475-dependency-foreign-without-grant` / `0119-dependency-foreign-granted` | R / A | E0900 at the entry; the handle grants it (LK-51) |
+| 2b | `check/1476-transitive-foreign-without-grant` / `0123-transitive-foreign-granted-directly` | R / A | LK-24 |
+| 2b | `check/1477-dependency-foreign-granted-by-package-name` | R | A dependency's package name in `[grants] foreign` grants nothing (LK-51) |
+| 2b | `check/1478-two-root-entries-disagree` | R | Two root handles for one git location with disagreeing `rev`s: E0921 at the second (LK-50) |
+| 2b | `check/0124-two-root-entries-agree` | A | Two root entries whose `rev`s agree: no E0921 (LK-50) |
+| 2b | `check/1485-prefix-then-disagree` | R | `4f2a9c1`, `4f2a9c1e6d`, `9999999`: E0921 at the third's entry (LK-50) |
+| 2b | `check/1482-transitive-revisions` | R | root → a (x@1), root → b → c (x@2): E0921 at `b`'s entry (LK-27, LK-50) |
+| 2b | `check/1481-failing-dependency-revision-counts` | R | `a` fails its check and asks x@1, `b` asks x@2: E0923 at `a`, E0921 at `b` (LK-50) |
+| 2b | `check/1479-root-entry-invalid-no-revision-duplicate` | R | Root entry for x with `rev = "main"`: E0940 alone (one root cause) |
+| 2b | `check/1480-grants-malformed-no-dependency-foreign` | R | `foreign = "ledger"`: E0940 alone (SI-16) |
+| 2b | `check/1483-failing-dependency-foreign-not-judged` | R | A dependency with foreign items and a type error: E0923 alone (LK-51) |
+| 2b | `check/1484-dependency-foreign-resource-type-without-grant` | R | Only a `foreign resource type`: E0900 (SI-9, LK-51) |
+| 2b | `check/1486-dependency-foreign-items-named-in-message` | R | Two foreign items in the dependency: one E0900, no related label (N-12, LK-51) |
+| 2b | `test/0076-same-package-name` | A | Root and dependency both named `utils`, both with `helper`: each call runs its own (LK-12, LK-52) |
+| 2b | `test/0077-dependency-foreign-stand-in` | A | A root test stands in for a dependency's `pub` foreign function (LK-53) |
+| 2b | `test/1064-dependency-foreign-without-grant` | R | `agl test` reports the dependency's E0900 and runs nothing (LK-52) |
+| 2b | `test/1065-dependency-private-foreign-no-stand-in` | R | A test reaching a dependency's private foreign function fails `no-stand-in` (LK-53) |
+| 2b | `check/1488-foreign-behind-failing-dependency-not-judged` | R | root → a (E0923) → c (foreign, no grant): E0923 alone (LK-51) |
+| 2b | `test/0079-dependency-resource-stand-in` / `1066-dependency-resource-root-binding-not-used` | A / R | Abandoning a dependency's resource runs the stand-in for its own package's binding; a root binding to the same symbol is not used (LK-53) |
+| 2b | `test/0075-calls-dependency` | A | Lowered dependency code runs; root and dependency both have `src/main.agl` with a `fn helper` returning different values; the dependency's own failing test does not run; a root `impl` of a dependency's lawful interface runs its law test (LK-52) |
+| 2b | `test/1063-dependency-fails-check` | R | `agl test` reports a dependency's E0923 and runs nothing (LK-52) |
 | 3 | `check/1XXX-lock-missing`, `-lock-missing-entry`, `-lock-stale-entry`, `-lock-rev-differs`, `-lock-malformed` | R | Each E0920 form, one per cause |
 | 3 | `check/1XXX-lock-missing-with-missing-package` | R | E0924 alone, no header E0920 |
 | 3 | `check/0XXX-lock-current` | A | Path and cached git entries, abbreviated manifest `rev` |
@@ -341,3 +413,7 @@ in 2a). For a dependency that did not load, all hold as written.
 - spec-reviewer (review, bf3451d9): fix-then-ship — 5 MAJOR, 3 MINOR fixed in 3f541e6a..8c19195e (LK-37 to LK-49)
 - rust-reviewer (review, bf3451d9): fix-then-ship — 3 MAJOR, 2 MINOR fixed in the same pass; 1 MINOR deferred (#574, symlink identity)
 - spec-reviewer (review round 2, a2b93b23): fix-then-ship — 1 MAJOR (an accepting case blessed ungranted foreign code in a loaded package) fixed by dropping it; E0900 at the entry stays 2b (LK-41 gap)
+- spec-reviewer (design, 2b amendment 11ae92d4): fix-then-ship — 6 MAJOR, 3 MINOR fixed in the next commit (one-root-cause rules for E0921/E0900, no related label in a dependency file, LK-12 at run time, LK-53 stand-ins with ruling #584, missing cases, LK-50 refines LK-22); `agl query overflow` left on single-package lowering
+- spec-reviewer (review, e4961088): fix-then-ship — 2 MAJOR (dependency resource destructor chosen across the build; unrecorded choice for a package behind a failing one), 3 MINOR fixed in the fix pass
+- rust-reviewer (review, e4961088): ship — 3 MINOR (root-manifest wholeness parsed twice, grant switches, clean check duplicated) fixed in the fix pass
+- fix pass (ceec73f9): all findings fixed; no second round (the fix pass applied recorded decisions, changed no design). Deferred: #593 (E0901 for a dependency's resource type in a root foreign signature, found in the fix pass)

@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// Two foreign items in `ledger`: one E0900 at its entry; the second is
+// named in the message, with no label in a dependency's file (N-12, LK-51).
+pub fn total() -> Int {
+  ledger.one()
+}

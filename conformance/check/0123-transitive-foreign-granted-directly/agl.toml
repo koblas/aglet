@@ -1,0 +1,11 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+b = { path = "deps/b" }
+c = { path = "deps/c" }
+
+[grants]
+foreign = ["c"]

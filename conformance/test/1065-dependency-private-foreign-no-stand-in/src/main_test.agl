@@ -1,0 +1,5 @@
+module app
+
+fn test_private_foreign(t: Test) {
+  t.equal(total(), want: 8)
+}

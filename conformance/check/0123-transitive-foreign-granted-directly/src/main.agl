@@ -1,0 +1,10 @@
+module app
+
+import b
+
+// The root grants `c`, reached through `b`, by declaring it directly at
+// the same location and listing that handle (LK-24, LK-51).
+
+pub fn total() -> Int {
+  b.one()
+}

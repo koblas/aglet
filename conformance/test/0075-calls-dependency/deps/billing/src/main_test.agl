@@ -1,0 +1,6 @@
+module billing
+
+// The dependency's own test fails; the root's `agl test` does not run it.
+fn test_dependency_own(t: Test) {
+  t.equal(helper(), want: 3)
+}

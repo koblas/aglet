@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// `ledger` declares only a foreign resource type, which needs the grant too:
+// one E0900 at its entry (SI-9, LK-51).
+pub fn total() -> Int {
+  ledger.one()
+}

@@ -340,6 +340,16 @@ fn check_with_dependencies(
     root: &Path,
     src: agl_check::PackageSource,
 ) -> Result<agl_check::Report, u8> {
+    load_with_dependencies(root, src).map(agl_check::build::check_build)
+}
+
+/// The build of the package at `root`: it and the path dependencies its
+/// manifests reach (design 62). `Err` is the exit status after a
+/// dependency file that exists could not be read, which is reported.
+fn load_with_dependencies(
+    root: &Path,
+    src: agl_check::PackageSource,
+) -> Result<agl_check::build::Build, u8> {
     let root_abs = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
     let mut failed = Vec::new();
     let build = agl_check::build::load_build(src, &root_abs.to_string_lossy(), &mut |s, _| {
@@ -354,7 +364,7 @@ fn check_with_dependencies(
         }
         return Err(USAGE);
     }
-    Ok(agl_check::build::check_build(build))
+    Ok(build)
 }
 
 /// The check `agl fix` repairs: `agl check`'s, without the diagnostics
@@ -649,7 +659,13 @@ fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
         Ok(src) => src,
         Err(status) => return status,
     };
-    let (report, program) = agl_check::lower_package(src);
+    // The root's tests run against the lowered build, dependency code
+    // included (decision LK-52).
+    let build = match load_with_dependencies(root, src) {
+        Ok(build) => build,
+        Err(status) => return status,
+    };
+    let (report, program) = agl_check::build::lower_build(build);
     let Some(program) = program else {
         let status = print_report(&report, json);
         return if status == OK { REPORTED } else { status };

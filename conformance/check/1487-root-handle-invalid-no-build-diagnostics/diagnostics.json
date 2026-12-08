@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-handle-invalid",
+    "docs": "agl explain package-handle-invalid",
+    "fixes": [],
+    "message": "`std` cannot be a dependency handle: `std` is the standard library; choose another handle",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 10
+      }
+    }
+  }
+]

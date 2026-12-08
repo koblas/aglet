@@ -1,0 +1,9 @@
+module app
+
+import billing
+
+// The dependency does not check: `agl test` reports E0923 at its entry and
+// runs nothing (LK-52).
+pub fn total() -> Int {
+  billing.one()
+}

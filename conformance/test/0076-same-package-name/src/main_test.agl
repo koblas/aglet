@@ -1,0 +1,9 @@
+module utils
+
+import beta
+
+fn test_each_helper(t: Test) {
+  t.equal(helper(), want: 1)
+  t.equal(beta.helper(), want: 2)
+  t.equal(both(), want: 12)
+}

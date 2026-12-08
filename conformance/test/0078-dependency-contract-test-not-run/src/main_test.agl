@@ -1,0 +1,5 @@
+module app
+
+fn test_total(t: Test) {
+  t.equal(total(), want: 2)
+}

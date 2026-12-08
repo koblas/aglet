@@ -1,0 +1,5 @@
+module app
+
+// Two root handles for one git location whose `rev`s agree: no E0921;
+// the longer decides from step 3 (LK-26, LK-50).
+pub fn zero() -> Int { 0 }

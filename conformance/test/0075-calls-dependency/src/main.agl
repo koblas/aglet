@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// The root and its dependency both have `src/main.agl` with a `helper`;
+// `agl test` runs the root's tests against the lowered build, which calls
+// the dependency's code (design 62, LK-52).
+pub fn helper() -> Int { 1 }
+
+pub type Small = Int in 0..=1000
+
+pub type Size = { n: Small }
+
+// The root's impl of the dependency's interface owes its law test, which
+// runs; the dependency's own impl owes one too, which does not.
+impl billing.Rank for Size {
+  fn rank(self, other: Size) -> Ordering {
+    self.n.cmp(other.n)
+  }
+}

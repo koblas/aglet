@@ -1,0 +1,7 @@
+module ledger
+
+foreign fn tick() -> Int = "tick"
+
+foreign fn tock() -> Int = "tock"
+
+pub fn one() -> Int { 1 }

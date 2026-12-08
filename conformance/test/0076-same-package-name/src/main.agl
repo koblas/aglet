@@ -1,0 +1,11 @@
+module utils
+
+import beta
+
+// The root and its dependency are both packages named `utils`, each with a
+// `helper` (DOC-SPEC 3 Handles; LK-12): each call runs its own (LK-52).
+pub fn helper() -> Int { 1 }
+
+pub fn both() -> Int {
+  helper() * 10 + beta.helper()
+}

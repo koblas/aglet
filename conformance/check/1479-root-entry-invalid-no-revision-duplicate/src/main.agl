@@ -1,0 +1,11 @@
+module app
+
+import a
+import b
+
+// The root's entry for `x` has a `rev` that is not hex (E0940): the root's
+// dependency table is the cause, so `a` and `b` disagreeing on `x` is not
+// also an E0921 (one root cause; LK-50).
+pub fn total() -> Int {
+  a.one() + b.one()
+}

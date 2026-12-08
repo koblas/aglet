@@ -24,7 +24,7 @@ mod syntax;
 mod test_fns;
 mod types;
 
-use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_file};
+use agl_syntax::{Diagnostic, Parsed, SourceFile, Span, diag, fmt, load_source, parse_file};
 use std::collections::HashMap;
 
 pub use modules::is_source_path;
@@ -73,6 +73,13 @@ pub struct Report {
     pub foreign_build: ForeignBuild,
 }
 
+impl Report {
+    /// No diagnostic in any file and no internal error.
+    pub fn is_clean(&self) -> bool {
+        self.internal.is_empty() && self.files.iter().all(|f| f.diagnostics.is_empty())
+    }
+}
+
 /// A package's `[foreign]` table: the C sources to compile and the
 /// libraries to link, each in written order (design 350). Every source is
 /// a package-relative path of plain-name segments joined by `/`, and every
@@ -113,6 +120,20 @@ pub(crate) struct Dep {
     pub(crate) dir: String,
 }
 
+/// A dependency as the root's `[grants] foreign` judges it (design 62,
+/// decisions LK-24, LK-27, LK-51).
+pub(crate) struct Grant {
+    /// Its index in the program.
+    pub(crate) package: usize,
+    /// Its identity, `path+…` or `git+…`.
+    pub(crate) identity: String,
+    /// The root's `[dependencies]` entry through which it is reached.
+    pub(crate) at: Span,
+    /// The root's handles whose entry names it; none when it is only
+    /// reached through another package.
+    pub(crate) handles: Vec<String>,
+}
+
 impl Unit {
     /// What kind of file the unit is: its path's, or the kind of the test
     /// file a synthetic unit stands for.
@@ -151,7 +172,7 @@ pub fn check_package(src: PackageSource) -> Report {
 /// `STACK_SIZE`).
 pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
     let (report, _, program) = run(src, Want::Lower);
-    let clean = report.internal.is_empty() && report.files.iter().all(|f| f.diagnostics.is_empty());
+    let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }
 
@@ -160,14 +181,14 @@ pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
 /// error: an interface of code that does not check is no oracle.
 pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
     let (report, files, _) = run(src, Want::Api);
-    let clean = report.internal.is_empty() && report.files.iter().all(|f| f.diagnostics.is_empty());
+    let clean = report.is_clean();
     (report, clean.then_some(files))
 }
 
 /// The check, and the interface files or the program when `want` asks
 /// for them and the names pass ran.
 fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
-    run_program(src, HashMap::new(), Vec::new(), want, true)
+    run_program(src, HashMap::new(), Vec::new(), want, Some(Vec::new()))
 }
 
 /// The check of `src` as one program with the dependencies in `deps`
@@ -176,14 +197,15 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
 /// relative to the root, are not format-checked;
 /// one of its files is reported only
 /// when the program places a diagnostic in it, which is a compiler bug
-/// (decision LK-33). `grants` says whether to judge the `[grants]` of
-/// `src`: a dependency's own are not (decision SI-10).
+/// (decision LK-33). `grants`, `None` in a dependency's own check, whose
+/// `[grants]` are not judged (decision SI-10), else the dependencies those
+/// `[grants]` judge besides `src` (decision LK-51).
 pub(crate) fn run_program(
     src: PackageSource,
     handles: HashMap<String, usize>,
     deps: Vec<Dep>,
     want: Want,
-    grants: bool,
+    grants: Option<Vec<Grant>>,
 ) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
@@ -318,15 +340,17 @@ pub(crate) fn run_program(
         report.foreign_build = manifest.foreign_build.clone();
     }
     if let (Some(manifest), false) = (&manifest, broken) {
-        (files, program) = names(
+        let foreign;
+        (files, program, foreign) = names(
             manifest,
             members,
-            grants,
+            grants.as_deref(),
             &mut units,
             want,
             &mut rewrites,
             &mut report.internal,
         );
+        manifest_diags.extend(foreign);
     }
 
     let dep_units = units.split_off(own.min(units.len()));
@@ -375,16 +399,18 @@ fn dependency_name(manifest: &[u8]) -> String {
 
 /// The names and type passes over a package whose files all parse. With
 /// `Want::Api`, also the interface files; with `Want::Lower`, the program
-/// when nothing was reported.
+/// when nothing was reported. `grants`, when the `[grants]` are judged,
+/// holds the grant facts of each dependency they judge; the diagnostics
+/// returned last belong to the manifest.
 fn names(
     manifest: &manifest::Manifest,
     members: Vec<modules::Member>,
-    grants: bool,
+    grants: Option<&[Grant]>,
     units: &mut [Unit],
     want: Want,
     rewrites: &mut [Vec<Vec<diag::Edit>>],
     internal: &mut Vec<String>,
-) -> (Vec<api::ApiFile>, Option<agl_ir::Program>) {
+) -> (Vec<api::ApiFile>, Option<agl_ir::Program>, Vec<Diagnostic>) {
     let api = want == Want::Api;
     let mut pkg = modules::build(members, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
@@ -460,7 +486,8 @@ fn names(
     }
     env.mismatched = types::mismatched(&env);
     types::type_bounds(&mut env, &resolved, &refined.untyped, &mut extra);
-    foreign::check(&env, manifest, grants, &mut extra);
+    let mut manifest_diags = Vec::new();
+    foreign::check(&env, manifest, grants, &mut extra, &mut manifest_diags);
     // Only written `law` blocks ask for `Data`: the operator table's prose
     // laws put no bound on an implementing type (decision GN-18).
     let mut laws = Vec::new();
@@ -567,7 +594,7 @@ fn names(
     let files = graph
         .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, internal))
         .unwrap_or_default();
-    (files, program)
+    (files, program, manifest_diags)
 }
 
 #[cfg(test)]

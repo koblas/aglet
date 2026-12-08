@@ -1,0 +1,10 @@
+module app
+
+import a
+import b
+
+// One `rev` is a prefix of the other: they agree (LK-22).
+
+pub fn total() -> Int {
+  a.one() + b.one()
+}

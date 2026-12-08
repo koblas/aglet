@@ -1,0 +1,11 @@
+module app
+
+import a
+import b
+import c
+
+// `a` and `b` agree on `x` (a prefix), `c` disagrees: one E0921 at `c`'s
+// entry, the first requirement that disagrees with an earlier one (LK-50).
+pub fn total() -> Int {
+  a.one() + b.one() + c.one()
+}

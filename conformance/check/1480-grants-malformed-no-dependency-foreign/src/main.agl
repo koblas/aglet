@@ -1,0 +1,9 @@
+module app
+
+import ledger
+
+// `[grants] foreign` is not a list (E0940): no dependency's E0900 follows
+// (SI-16, LK-51).
+pub fn total() -> Int {
+  ledger.one()
+}

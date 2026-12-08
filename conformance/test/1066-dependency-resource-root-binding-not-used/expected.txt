@@ -1,0 +1,4 @@
+FAIL  app.test_abandon
+      src/main_test.agl:15:11: no stand-in for `free_stream`, the abandon action of `Stream`: bind it with a `foreign fn` and register one with `testing.stand_in`
+
+1 test: 0 passed, 1 failed

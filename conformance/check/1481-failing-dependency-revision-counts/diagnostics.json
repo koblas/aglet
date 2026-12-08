@@ -1,0 +1,40 @@
+[
+  {
+    "code": "package-dependency-invalid",
+    "docs": "agl explain package-dependency-invalid",
+    "fixes": [],
+    "message": "dependency `path+deps/a` does not check: 1 diagnostic, the first `type-value-mismatch` at `deps/a/src/main.agl:3:23`; run `agl check` in it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "package-revision-duplicate",
+    "docs": "agl explain package-revision-duplicate",
+    "fixes": [],
+    "message": "`deps/b/agl.toml` asks for `git+https://example.com/x.git` at rev `2222222`, but `deps/a/agl.toml` asks for it at rev `1111111`: a build holds one revision of a package, and neither rev is a prefix of the other; an entry for it under `[dependencies]` here decides which",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  }
+]

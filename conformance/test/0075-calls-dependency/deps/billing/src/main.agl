@@ -1,0 +1,31 @@
+module billing
+
+/// A wrong example: it fails if it runs, and it must not run in the root's
+/// `agl test`.
+///
+/// ```
+/// t.equal(helper(), want: 3)
+/// ```
+pub fn helper() -> Int { 2 }
+
+pub fn fee(amount: Int) -> Int {
+  amount + helper()
+}
+
+pub interface Rank {
+  fn rank(self, other: Self) -> Ordering
+
+  law antisymmetric(a: Self, b: Self) {
+    a.rank(b) == b.rank(a).reverse()
+  }
+}
+
+pub type Small = Int in 0..=1000
+
+pub type Fee = { n: Small }
+
+// A broken impl: its law test fails if it runs, and it must not run in
+// the root's `agl test`.
+impl Rank for Fee {
+  fn rank(self, other: Fee) -> Ordering { Less }
+}

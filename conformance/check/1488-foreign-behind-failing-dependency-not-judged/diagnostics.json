@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-dependency-invalid",
+    "docs": "agl explain package-dependency-invalid",
+    "fixes": [],
+    "message": "dependency `path+deps/a` does not check: 1 diagnostic, the first `type-value-mismatch` at `deps/a/src/main.agl:9:23`; run `agl check` in it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

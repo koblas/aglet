@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+a = { path = "deps/a" }
+b = { path = "deps/b" }
+x = { git = "https://example.com/x.git", rev = "4f2a9c1" }

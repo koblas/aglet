@@ -1,0 +1,3 @@
+module utils
+
+pub fn helper() -> Int { 2 }

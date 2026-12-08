@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+x = { git = "https://example.com/x.git", rev = "4f2a9c1" }
+y = { git = "https://example.com/x.git", rev = "9e8d7c6" }
