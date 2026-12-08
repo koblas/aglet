@@ -1542,6 +1542,19 @@ impl<'a> Env<'a> {
 
     /// The base of a refinement type as its declaration writes it, in the
     /// declaration's own parameters, if `t` is one.
+    /// Whether `t` names a refinement: [`Env::declared_base`] is `Some`,
+    /// without lowering the base.
+    fn names_refinement(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Named(Def::Prelude(n), _) => std_lib::PRELUDE_REFINEMENTS.contains(n),
+            Ty::Named(Def::Pkg { module, name }, _) => self
+                .type_decl(*module, name)
+                .and_then(|(unit, decl)| self.ast(unit)?.node_of(decl, SyntaxKind::RefineDef))
+                .is_some(),
+            _ => false,
+        }
+    }
+
     fn declared_base(&self, t: &Ty) -> Option<Ty> {
         match t {
             Ty::Named(Def::Prelude(n), _) if std_lib::PRELUDE_REFINEMENTS.contains(n) => {
@@ -2524,8 +2537,30 @@ impl<'a> Env<'a> {
         t: &Ty,
         rooted: &mut std::collections::HashMap<Ty, usize>,
     ) -> bool {
+        self.too_deep_by(t, rooted, |t| t)
+    }
+
+    /// [`Env::too_deep`] on a type whose levels may be inference
+    /// variables: `step` gives each level's form with the variables at
+    /// its top followed; `t`'s own head is taken as it is. A chain that
+    /// ends at an unbound variable may grow once the variable is decided,
+    /// so it is not kept in `rooted`.
+    pub(crate) fn too_deep_by(
+        &self,
+        t: &Ty,
+        rooted: &mut std::collections::HashMap<Ty, usize>,
+        step: impl Fn(Ty) -> Ty,
+    ) -> bool {
+        // A type that is no refinement is its own root: answered before
+        // `rooted`, whose lookup hashes all of `t`.
+        if !self.names_refinement(t) {
+            return false;
+        }
+        if let Some(&r) = rooted.get(t) {
+            return r > MAX_REFINEMENT_LEVELS;
+        }
         let mut path: Vec<Ty> = Vec::new();
-        let mut l = t.clone();
+        let mut l = step(t.clone());
         let above = loop {
             if let Some(&r) = rooted.get(&l) {
                 break r;
@@ -2546,9 +2581,12 @@ impl<'a> Env<'a> {
             // `in_cycle` answers first, and `path`'s length bounds the
             // walk besides.
             path.push(l);
-            l = b;
+            l = step(b);
         };
         let total = path.len().saturating_add(above);
+        if matches!(l, Ty::Var(_)) {
+            return total > MAX_REFINEMENT_LEVELS;
+        }
         for (i, p) in path.into_iter().enumerate() {
             rooted.insert(p, total.saturating_sub(i));
         }

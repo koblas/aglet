@@ -12,7 +12,7 @@ use crate::syntax::Ast;
 use agl_syntax::{Diagnostic, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
-const MESSAGE: &str = "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep";
+pub(crate) const MESSAGE: &str = "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep";
 
 /// Reports each too-deep written type of every unit into `extra`, by
 /// unit, and records it in [`Env::deep_uses`]. Runs after
