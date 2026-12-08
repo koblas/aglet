@@ -1,0 +1,759 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `List<LongWord>`, found `List<Word>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `List<Word>`, found `List<LongWord>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.two",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "write `Word.two`"
+      }
+    ],
+    "message": "`Two.two` here is `Word.two`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.two",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "write `Word.two`"
+      }
+    ],
+    "message": "`Two.two` here is `Word.two`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Low`, so `Low.low` cannot take it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Low`, so `Low.low` cannot take it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Low`, so `Low.low` cannot take it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 49,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Low`, so `Low.low` cannot take it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 65,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 63,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Tiny.lt",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 96
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 96
+              }
+            }
+          }
+        ],
+        "title": "write `Tiny.lt`"
+      }
+    ],
+    "message": "`Lt.lt` here is `Tiny.lt`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Tiny.lt",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 96
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 96
+              }
+            }
+          }
+        ],
+        "title": "write `Tiny.lt`"
+      }
+    ],
+    "message": "`Lt.lt` here is `Tiny.lt`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `LongWord`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Tiny`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Tiny.lt",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 112
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 112
+              }
+            }
+          }
+        ],
+        "title": "write `Tiny.lt`"
+      }
+    ],
+    "message": "`Lt.lt` here is `Tiny.lt`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Tiny.lt",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 112
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 112
+              }
+            }
+          }
+        ],
+        "title": "write `Tiny.lt`"
+      }
+    ],
+    "message": "`Lt.lt` here is `Tiny.lt`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "LongWord.low",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 119
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 119
+              }
+            }
+          }
+        ],
+        "title": "write `LongWord.low`"
+      }
+    ],
+    "message": "`Low.low` here is `LongWord.low`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "LongWord.low",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 119
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 119
+              }
+            }
+          }
+        ],
+        "title": "write `LongWord.low`"
+      }
+    ],
+    "message": "`Low.low` here is `LongWord.low`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Low`, so `Low.low` cannot take it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 53,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Low`, so `Low.low` cannot take it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 81,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 80,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Bogus`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 132
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 132
+      }
+    }
+  },
+  {
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
+    "fixes": [],
+    "message": "the bases of `CyB` lead back to it, so it has no root: it refines `CyA`, which refines `CyB`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`CyA` refines `CyB` here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 135
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 135
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 137
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
+    "fixes": [],
+    "message": "`lib.Code` is `pub opaque`: only its own module makes its values, so this `String` cannot be one here, even one that fits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
+    "fixes": [],
+    "message": "`lib.Code` is `pub opaque`: only its own module makes its values, so this `String` cannot be one here, even one that fits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "LongWord.mx",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 152
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 152
+              }
+            }
+          }
+        ],
+        "title": "write `LongWord.mx`"
+      }
+    ],
+    "message": "`Mx.mx` here is `LongWord.mx`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(w)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 152
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 152
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `LongWord`, and this value is not one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 152
+      }
+    }
+  }
+]

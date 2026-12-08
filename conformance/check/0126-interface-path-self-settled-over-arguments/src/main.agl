@@ -1,0 +1,111 @@
+module app
+
+// `Self` on an interface path is settled over all its positions before any
+// is judged (decision IV-22n). A component a value carries pins it exactly;
+// plain arguments and components built at the argument are checked at the
+// level whose impl runs. So the order of the arguments does not matter.
+interface Mix {
+  fn mix(x: Self, xs: List<Self>) -> Int
+}
+
+interface Xim {
+  fn xim(xs: List<Self>, x: Self) -> Int
+}
+
+// The six orders of a plain `Self`, a value-carried `List<Self>` and a
+// built `Option<Self>`.
+interface Pvb {
+  fn f1(x: Self, xs: List<Self>, o: Option<Self>) -> Int
+}
+
+interface Pbv {
+  fn f2(x: Self, o: Option<Self>, xs: List<Self>) -> Int
+}
+
+interface Vpb {
+  fn f3(xs: List<Self>, x: Self, o: Option<Self>) -> Int
+}
+
+interface Vbp {
+  fn f4(xs: List<Self>, o: Option<Self>, x: Self) -> Int
+}
+
+interface Bpv {
+  fn f5(o: Option<Self>, x: Self, xs: List<Self>) -> Int
+}
+
+interface Bvp {
+  fn f6(o: Option<Self>, xs: List<Self>, x: Self) -> Int
+}
+
+// Two plain `Self` arguments with no pin join at the first level they
+// share. On an open level (`Int`) the interface path is the spelling (IP-4).
+interface Two {
+  fn two(a: Self, b: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type ShortWord = Word len 1..=2
+
+type Tiny = Int in 0..=10
+
+type Small = Int in 0..=99
+
+impl Mix for Word {
+  fn mix(x: Word, xs: List<Word>) -> Int { 0 }
+}
+
+impl Xim for Word {
+  fn xim(xs: List<Word>, x: Word) -> Int { 0 }
+}
+
+impl Pvb for Word {
+  fn f1(x: Word, xs: List<Word>, o: Option<Word>) -> Int { 0 }
+}
+
+impl Pbv for Word {
+  fn f2(x: Word, o: Option<Word>, xs: List<Word>) -> Int { 0 }
+}
+
+impl Vpb for Word {
+  fn f3(xs: List<Word>, x: Word, o: Option<Word>) -> Int { 0 }
+}
+
+impl Vbp for Word {
+  fn f4(xs: List<Word>, o: Option<Word>, x: Word) -> Int { 0 }
+}
+
+impl Bpv for Word {
+  fn f5(o: Option<Word>, x: Word, xs: List<Word>) -> Int { 0 }
+}
+
+impl Bvp for Word {
+  fn f6(o: Option<Word>, xs: List<Word>, x: Word) -> Int { 0 }
+}
+
+impl Two for Int {
+  fn two(a: Int, b: Int) -> Int { 0 }
+}
+
+// `ys` pins `Self` at `LongWord`; `Word`'s impl runs and takes `w`, and a
+// sibling `sw` too: plain arguments are checked at the impl's level.
+fn both_orders(w: Word, sw: ShortWord, ys: List<LongWord>) -> Int {
+  Mix.mix(w, ys) + Xim.xim(ys, w) + Mix.mix(sw, ys)
+}
+
+fn six_orders(w: Word, ys: List<LongWord>) -> Int {
+  Pvb.f1(w, ys, Some(w)) +
+    Pbv.f2(w, Some(w), ys) +
+    Vpb.f3(ys, w, Some(w)) +
+    Vbp.f4(ys, Some(w), w) +
+    Bpv.f5(Some(w), w, ys) +
+    Bvp.f6(Some(w), ys, w)
+}
+
+// Siblings join at `Int` in either order.
+fn siblings(t: Tiny, s: Small) -> Int {
+  Two.two(t, s) + Two.two(s, t)
+}

@@ -1,0 +1,56 @@
+module app
+
+import app.lib
+
+// A type path naming a generic type without its arguments does not reach
+// its interface impl (decision IP-6), so on a refinement whose impl is on a
+// generic level the interface path is the one spelling (decision IV-22m),
+// for a plain, built or carried `Self`, here or in another module.
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Make {
+  fn make(n: Int) -> Option<Self>
+}
+
+interface Mk {
+  fn mk() -> Int
+}
+
+type Few<T> = List<T> len 1..=9
+
+type Two<T> = Few<T> len 2..=2
+
+impl<T> Tag for Few<T> {
+  fn tag(x: Few<T>) -> Int { 0 }
+}
+
+impl<T> Tag for lib.Few<T> {
+  fn tag(x: lib.Few<T>) -> Int { 0 }
+}
+
+impl<T> Many for Few<T> {
+  fn many(xs: List<Few<T>>) -> Int { 0 }
+}
+
+impl<T> Make for Few<T> {
+  fn make(n: Int) -> Option<Few<T>> { None }
+}
+
+impl<T> Mk for Few<T> {
+  fn mk() -> Int { 0 }
+}
+
+fn plain(w: Two<Int>, lw: lib.Two<Int>) -> Int {
+  Tag.tag(w) + Tag.tag(lw)
+}
+
+fn nested(w: Two<Int>, ws: List<Two<Int>>) -> Int {
+  Many.many([w]) + Many.many(ws)
+}

@@ -1,0 +1,25 @@
+module app
+
+// An inherent `mk` of `LongWord` hides the interface's, so `Mk.mk` is the
+// call's one spelling (DOC-SPEC 5). `ys` pins `Self` at `LongWord`, whose
+// impl runs, and the plain argument is checked at that level: a `Word` is
+// not proved to fit it, E0700 alone (decision IV-22n).
+interface Mk {
+  fn mk(x: Self, ys: List<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl LongWord {
+  fn mk(x: LongWord, ys: List<LongWord>) -> Int { 0 }
+}
+
+impl Mk for LongWord {
+  fn mk(x: LongWord, ys: List<LongWord>) -> Int { 1 }
+}
+
+fn plain_below(w: Word, ys: List<LongWord>) -> Int {
+  Mk.mk(w, ys)
+}

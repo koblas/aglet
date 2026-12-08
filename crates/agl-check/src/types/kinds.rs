@@ -666,7 +666,9 @@ pub(crate) fn unmet(
         }
         // A refinement does not implement an interface that hands back
         // `Self`; its base does (DOC-SPEC 12).
-        _ if env.refinement_lacks(&b.iface) && env.refinement_base(arg).is_some() => {
+        _ if env.refinement_base(arg).is_some()
+            && let Some((m, why)) = env.refinement_lack(&b.iface) =>
+        {
             let root = env.show_ty(unit, &env.root(arg));
             if super::bounds::is_arithmetic(&b.iface) {
                 format!(
@@ -674,7 +676,7 @@ pub(crate) fn unmet(
                 )
             } else {
                 format!(
-                    "a refinement does not take `{bn}` from its base, as its members can hand back or write back `Self`"
+                    "a refinement does not take `{bn}` from its base, as its member `{m}` {why}"
                 )
             }
         }

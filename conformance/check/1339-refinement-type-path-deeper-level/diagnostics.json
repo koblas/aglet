@@ -11,12 +11,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 48
+                "line": 49
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 48
+                "line": 49
               }
             }
           }
@@ -30,12 +30,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 48
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 48
+        "line": 49
       }
     }
   },
@@ -49,12 +49,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 52
+        "line": 53
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 52
+        "line": 53
       }
     }
   },
@@ -70,12 +70,12 @@
             "span": {
               "end": {
                 "col": 15,
-                "line": 56
+                "line": 57
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 56
+                "line": 57
               }
             }
           }
@@ -89,12 +89,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 56
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 56
+        "line": 57
       }
     }
   },
@@ -110,12 +110,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 60
+                "line": 61
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 60
+                "line": 61
               }
             }
           }
@@ -129,12 +129,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 60
+        "line": 61
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 60
+        "line": 61
       }
     }
   },
@@ -148,31 +148,52 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 64
+        "line": 65
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 64
+        "line": 65
       }
     }
   },
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Count.count",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 83
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 83
+              }
+            }
+          }
+        ],
+        "title": "write `Count.count`"
+      }
+    ],
     "message": "type `Fewer` has no associated function or constant `count`: a refinement's type path reaches only `of` and its own items, and `count` is `Few`'s; call it as `Count.count`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 14,
-        "line": 82
+        "line": 83
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 82
+        "line": 83
       }
     }
   },
@@ -188,12 +209,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 90
+                "line": 91
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 90
+                "line": 91
               }
             }
           }
@@ -207,12 +228,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 90
+        "line": 91
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 90
+        "line": 91
       }
     }
   },
@@ -226,12 +247,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 96
+        "line": 97
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 96
+        "line": 97
       }
     }
   },
@@ -245,12 +266,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 100
+        "line": 101
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 100
+        "line": 101
       }
     }
   },
@@ -264,12 +285,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 105
+        "line": 106
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 105
+        "line": 106
       }
     }
   }

@@ -1,0 +1,126 @@
+module app
+
+// A refinement's type path to a method its short form does not reach: an
+// inherent method of a deeper level hides it. The advice and its safe fix name the interface path
+// (DOC-SPEC 5, decision SB-6c); where the short form reaches the same
+// method, the advice stays the receiver's.
+interface M {
+  fn m(self) -> Int
+}
+
+interface N {
+  fn n(self) -> Int
+}
+
+interface P {
+  fn p(self) -> Int
+}
+
+// A refinement does not take an interface with a member that takes `Self`
+// inside a function type (DOC-SPEC 12, decision IV-22m).
+interface Each {
+  fn each(f: fn(Self) -> Int) -> Int
+}
+
+interface A {
+  fn a(self) -> Int
+}
+
+interface A2 {
+  fn a(self) -> Int
+}
+
+interface A3 {
+  fn a(self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Longest = LongWord len 6..=8
+
+type Code = String matching "[A-Z]+"
+
+type LongCode = Code len 3..=8
+
+impl Word {
+  fn m(self) -> Int { 1 }
+
+  fn n(self) -> Int { 1 }
+}
+
+impl A for Code {
+  fn a(self) -> Int { 1 }
+}
+
+impl A2 for LongCode {
+  fn a(self) -> Int { 2 }
+}
+
+impl A3 for LongCode {
+  fn a(self) -> Int { 3 }
+}
+
+impl M for LongWord {
+  fn m(self) -> Int { 2 }
+}
+
+impl N for Longest {
+  fn n(self) -> Int { 3 }
+}
+
+impl P for LongWord {
+  fn p(self) -> Int { 4 }
+}
+
+impl Each for Word {
+  fn each(f: fn(Word) -> Int) -> Int { 0 }
+}
+
+fn hidden(w: LongWord) -> Int {
+  LongWord.m(w)
+}
+
+fn two_down(x: Longest) -> Int {
+  Longest.n(x)
+}
+
+fn unhidden(w: LongWord) -> Int {
+  LongWord.p(w)
+}
+
+fn each_at_refinement() -> Int {
+  Each.each(fn(x: LongWord) -> Int { 1 })
+}
+
+// `lc.a()` is ambiguous between `A2` and `A3`: the advice names `A.a`.
+fn ambiguous(lc: LongCode) -> Int {
+  Code.a(lc)
+}
+
+// A refinement does not take `B`, whose `fresh` returns `Self` (DOC-SPEC
+// 12): `B.b(lc)` would not check, so neither fix nor advice names it.
+interface B {
+  fn b(self) -> Int
+
+  fn fresh() -> Self
+}
+
+interface B2 {
+  fn b(self) -> Int
+}
+
+impl B for Code {
+  fn b(self) -> Int { 1 }
+
+  fn fresh() -> Code { "ABC" }
+}
+
+impl B2 for LongCode {
+  fn b(self) -> Int { 2 }
+}
+
+fn not_taken(lc: LongCode) -> Int {
+  Code.b(lc)
+}

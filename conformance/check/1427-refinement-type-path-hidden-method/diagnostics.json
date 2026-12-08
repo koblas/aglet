@@ -1,0 +1,214 @@
+[
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "M.m",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 82
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 82
+              }
+            }
+          }
+        ],
+        "title": "write `M.m`"
+      }
+    ],
+    "message": "`m` is a method of `LongWord` from `M`, and `x.m(…)` does not reach it: call it as `M.m(x)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "N.n",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 86
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 86
+              }
+            }
+          }
+        ],
+        "title": "write `N.n`"
+      }
+    ],
+    "message": "`n` is a method of `Longest` from `N`, and `x.n(…)` does not reach it: call it as `N.n(x)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.p",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 90
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 90
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 90
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 90
+              }
+            }
+          }
+        ],
+        "title": "call `p` on its receiver"
+      }
+    ],
+    "message": "`p` is a method of `LongWord`: call it on its receiver, `x.p(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`LongWord` does not implement `Each`, so `Each.each` cannot take it: a refinement does not take `Each` from its base, as its member `each` takes `Self` inside a function type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "A.a",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 99
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 99
+              }
+            }
+          }
+        ],
+        "title": "write `A.a`"
+      }
+    ],
+    "message": "`a` is a method of `Code` from `A`, and `x.a(…)` does not reach it: call it as `A.a(x)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`b` is a method of `Code` from `B`, and `x.b(…)` does not reach it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 125
+      }
+    }
+  }
+]

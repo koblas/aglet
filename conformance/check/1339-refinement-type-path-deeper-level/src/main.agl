@@ -8,8 +8,9 @@ import app.more
 // writes the deeper level's type path where that path takes the same
 // arguments: `Word.tag`, `Word.make`. None through an open root
 // (`Tiny.tag`: `Tag.tag` is the call's spelling), none where `Self` sits
-// inside a parameter type (`Word.many(xs)` cannot take a `List<LongWord>`),
-// none through a generic level (#539).
+// inside a parameter type (`Word.many(xs)` cannot take a `List<LongWord>`).
+// Through a generic level the fix writes the interface path, the one
+// spelling there (decisions IP-6, IV-22m).
 interface Tag {
   fn tag(x: Self) -> Int
 }

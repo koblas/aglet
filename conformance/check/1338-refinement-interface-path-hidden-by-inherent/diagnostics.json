@@ -1,41 +1,20 @@
 [
   {
-    "code": "contract-refinement-not-proved",
-    "docs": "agl explain contract-refinement-not-proved",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "LongWord.of(b)",
-            "span": {
-              "end": {
-                "col": 16,
-                "line": 25
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 15,
-                "line": 25
-              }
-            }
-          }
-        ],
-        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
-      }
-    ],
-    "message": "only a literal is proved to fit `LongWord`, and this value is not one",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Word` does not implement `Mk`, so `Mk.mk` cannot take it",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 25
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 25
+        "line": 26
       }
     }
   }
