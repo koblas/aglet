@@ -1,0 +1,78 @@
+[
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "this literal is out of range for `UInt8`, which holds 0 to 255",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "this literal is out of range for `UInt8`, which holds 0 to 255",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "this literal is out of range for `UInt8`, which holds 0 to 255",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`256` lies outside `UInt8`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 28
+      }
+    }
+  }
+]

@@ -4,9 +4,9 @@ module app
 // diagnostic 1132 leaves out would only have repeated the bad bound.
 type Pct = Int in 0..=100
 
-type Rec = Int in 0..50
+type Rec = Int in 0..<50
 
-type Pos = Int in 1..50
+type Pos = Int in 1..<50
 
 type Low = Int in 0..=10
 

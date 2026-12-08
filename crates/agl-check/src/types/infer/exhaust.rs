@@ -332,10 +332,12 @@ impl Walk<'_, '_> {
 
     /// The inclusive bounds of a range pattern.
     pub(super) fn range_bounds(&self, p: u32) -> Option<(i128, i128)> {
-        let exclusive = self
-            .ast
-            .tokens(p)
-            .any(|t| self.ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::DotDot)));
+        let exclusive = self.ast.tokens(p).any(|t| {
+            matches!(
+                self.ast.token(t).map(|k| k.kind),
+                Some(TokenKind::Punct(op)) if op.is_range_op() && !op.range_is_inclusive()
+            )
+        });
         match self.int_values(p).as_slice() {
             [lo, hi] => Some((*lo, if exclusive { *hi - 1 } else { *hi })),
             _ => None,

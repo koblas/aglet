@@ -76,7 +76,7 @@ fn outside(n: Small, m: Natural, k: Int8) -> Int {
     _ => 1,
   }
   let c = match k {
-    5..5 => 1,
+    5..<5 => 1,
     _ => 0,
   }
   return a + b + c

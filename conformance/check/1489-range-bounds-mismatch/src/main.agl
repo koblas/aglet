@@ -1,0 +1,72 @@
+module app
+
+// Two bounds of different integer types: type-range-bounds-mismatch. When
+// one bound converts to the other's type losslessly, the fix (review)
+// wraps it as `T(value)`; `Int` and `UInt64` have no lossless direction,
+// so that range gets no fix.
+pub fn widen(a: UInt8, b: Int32) -> Int {
+  var n = 0
+  for _ in a..<b {
+    n = n + 1
+  }
+  return n
+}
+
+pub fn widen_end(a: Int, b: Int16) -> Int {
+  var n = 0
+  for _ in a..=b {
+    n = n + 1
+  }
+  return n
+}
+
+pub fn no_fix(a: Int, b: UInt64) -> Int {
+  var n = 0
+  for _ in a..<b {
+    n = n + 1
+  }
+  return n
+}
+
+// A refinement counts by its range: every `Channel` fits an `Int8`, though
+// not every `UInt8` does, so the fix converts `c`.
+pub type Channel = UInt8 in 1..=16
+
+pub fn by_range(c: Channel, b: Int8) -> Int {
+  var n = 0
+  for _ in c..<b {
+    n = n + 1
+  }
+  return n
+}
+
+// A refinement whose range does not fold still converts by its base type:
+// every `Int32` fits an `Int`.
+fn cap() -> Int32 { 50 }
+
+pub type Capped = Int32 in 0..=cap()
+
+pub fn by_base(c: Capped, n: Int) -> Int {
+  var k = 0
+  for _ in c..<n {
+    k = k + 1
+  }
+  return k
+}
+
+// A refinement's bounds are read at its base type, as before: a constant
+// bound of another integer type is type-value-mismatch, not this name, and
+// gets no fix.
+let limit: Int32 = 100
+
+type Score = Int in 0..=limit
+
+// A bound that is not an integer is type-value-mismatch once, at that
+// bound: the literal start is not checked against it.
+pub fn text_end(s: String) -> Int {
+  var n = 0
+  for _ in 0..<s {
+    n = n + 1
+  }
+  return n
+}

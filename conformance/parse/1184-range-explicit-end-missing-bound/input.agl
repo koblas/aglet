@@ -1,0 +1,17 @@
+module m
+
+// `..<` and `..=` name an end, so they need one. A refinement with no
+// upper bound writes a bare `..`, as in `Int in 0..` (or `T in ..` with
+// neither bound, decision SR-G2f).
+type A = Int in 0..<
+
+type B = Int in 0..=
+
+// In a `for` header both bounds are required: a missing start is
+// syntax-range-bound-missing alone, with no second report for the bare
+// `..`.
+fn f(n: Int) {
+  for i in ..n {
+    g(i)
+  }
+}

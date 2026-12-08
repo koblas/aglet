@@ -1,0 +1,42 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "..<true\n\ntype Name = String len ..<64\n\ntype Small = Int in 0..<10\n\nfn f(n: Int) {\n  for i in 0..<n {\n    g(i)\n  }\n  match n {\n    0..<10 => g(0),\n    _ => g(1),\n  }\n}\n\nfn g(n: Int) {",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 22
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 23,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 23,
+        "line": 5
+      }
+    }
+  }
+]

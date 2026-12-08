@@ -4,7 +4,7 @@ module app
 // full chunks (design 377, decision SR-F2): both directions fit the same
 // heap.
 
-/// A set of `0 .. n - 1`, inserted from 0 up.
+/// A set of `0..=n - 1`, inserted from 0 up.
 pub fn set_up(n: Int) -> Set<Int> {
   var s: Set<Int> = Set.from([])
   for i in Seq.range(from: 0, to: n) {
@@ -13,7 +13,7 @@ pub fn set_up(n: Int) -> Set<Int> {
   return s
 }
 
-/// A set of `0 .. n - 1`, inserted from `n - 1` down.
+/// A set of `0..=n - 1`, inserted from `n - 1` down.
 pub fn set_down(n: Int) -> Set<Int> {
   var s: Set<Int> = Set.from([])
   for i in Seq.range(from: 0, to: n) {
@@ -22,7 +22,7 @@ pub fn set_down(n: Int) -> Set<Int> {
   return s
 }
 
-/// A map from each of `0 .. n - 1` to itself, inserted from 0 up.
+/// A map from each of `0..=n - 1` to itself, inserted from 0 up.
 pub fn map_up(n: Int) -> Map<Int, Int> {
   var m: Map<Int, Int> = Map.from([])
   for i in Seq.range(from: 0, to: n) {
@@ -31,7 +31,7 @@ pub fn map_up(n: Int) -> Map<Int, Int> {
   return m
 }
 
-/// A map from each of `0 .. n - 1` to itself, inserted from `n - 1` down.
+/// A map from each of `0..=n - 1` to itself, inserted from `n - 1` down.
 pub fn map_down(n: Int) -> Map<Int, Int> {
   var m: Map<Int, Int> = Map.from([])
   for i in Seq.range(from: 0, to: n) {

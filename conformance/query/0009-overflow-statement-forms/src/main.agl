@@ -24,7 +24,7 @@ fn forms(k: Int, xs: List<Int>, log: Log, io: Io) -> Result<Int, String> {
   while t > k + 1 {
     break
   }
-  for i in 0..k + 2 {
+  for i in 0..<k + 2 {
     t = i
   }
   for x in xs {

@@ -18,13 +18,13 @@ type Few = Positive in ..=5
 // and an exclusive end may sit one past it.
 type Wide = Pct in 50..
 
-type Upper = Pct in 50..101
+type Upper = Pct in 50..<101
 
 type Ratio = Float in 0.0..=1.0
 
 type Lowish = Ratio in 0.0..=0.5
 
-type Below = Ratio in 0.0..1.0
+type Below = Ratio in 0.0..<1.0
 
 // A constant in a bound, with no cycle through it (TL-11).
 let cap: Int = 7
@@ -83,7 +83,7 @@ fn limit(l: Limits) -> Int {
 }
 
 // An exclusive end counts by its last value at a root too (SR-G2).
-type Octet = UInt8 in 0..256
+type Octet = UInt8 in 0..<256
 
 fn octet() -> Octet { 255 }
 

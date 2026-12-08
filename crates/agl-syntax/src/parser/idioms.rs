@@ -24,7 +24,7 @@ fn advice(code: &str) -> &'static str {
              propagate errors with `?`"
         }
         "foreign-c-for-loop" => {
-            "there is no C-style `for`: loop over a range, `for i in 0..n { … }`"
+            "there is no C-style `for`: loop over a range, `for i in 0..<n { … }`"
         }
         "foreign-let-mut" => "`let` bindings never change: a mutable variable is `var x = …`",
         "foreign-class-inheritance" => {

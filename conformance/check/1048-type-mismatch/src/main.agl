@@ -127,7 +127,7 @@ fn contract(n: Int) -> Int
 { n }
 
 fn float_range() {
-  for f in 0.0..1.0 {
+  for f in 0.0..<1.0 {
     let _ = f
   }
 }

@@ -277,7 +277,7 @@ pub(crate) fn at_expr_start(p: &Parser<'_>) -> bool {
 }
 
 /// Whether a token of this kind can start an expression.
-fn starts_expr(k: TokenKind) -> bool {
+pub(crate) fn starts_expr(k: TokenKind) -> bool {
     match k {
         TokenKind::Int
         | TokenKind::Float

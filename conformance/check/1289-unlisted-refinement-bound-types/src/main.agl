@@ -36,4 +36,4 @@ type WB = W in "a"..=5
 type U1 = Int len 1.5..=0.5
 
 // An exclusive range from 2 to 2 holds no length.
-type E2 = Int len 2..2
+type E2 = Int len 2..<2

@@ -1,0 +1,302 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(i)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "i.max(0)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "message": "`Natural` takes 0.., but this value is only known to lie in -1..=9223372036854775806",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(i)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "i.max(0)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "message": "`Natural` takes 0.., but this value is only known to lie in ..=9223372036854775806",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Positive.of(i)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "check it with `Positive.of`, which returns an `Option<Positive>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "i.max(1)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Positive`"
+      }
+    ],
+    "message": "`Positive` takes 1.., but this value is only known to lie in 0..=9",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Below.of(i)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "check it with `Below.of`, which returns an `Option<Below>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "i.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Below`"
+      }
+    ],
+    "message": "`Below` takes 0..=9, but this value is only known to lie in 0..=10",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(i)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 51
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "i.max(0)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 51
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 51
+      }
+    }
+  }
+]

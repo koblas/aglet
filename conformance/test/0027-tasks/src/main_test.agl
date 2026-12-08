@@ -80,7 +80,7 @@ fn test_checkpoint_ends_a_spin(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) { spin(io) })
-      for _ in 0..3 {
+      for _ in 0..<3 {
         g.io.log.info(outcome(g.io.checkpoint()))
       }
       job.cancel()

@@ -43,10 +43,23 @@ word_enum! {
         Plus = "+", Minus = "-", Star = "*", Slash = "/", Percent = "%",
         EqEq = "==", NotEq = "!=", Lt = "<", Le = "<=", Gt = ">", Ge = ">=",
         AndAnd = "&&", OrOr = "||", Bang = "!", Question = "?", Eq = "=",
-        DotDot = "..", DotDotEq = "..=", Arrow = "->", FatArrow = "=>", Pipe = "|",
+        DotDot = "..", DotDotLt = "..<", DotDotEq = "..=", Arrow = "->", FatArrow = "=>", Pipe = "|",
         Dot = ".", Comma = ",", Colon = ":", Semi = ";",
         LParen = "(", RParen = ")", LBracket = "[", RBracket = "]",
         LBrace = "{", RBrace = "}",
+    }
+}
+
+impl Punct {
+    /// Whether this is a range operator: `..`, `..<` or `..=`.
+    pub fn is_range_op(self) -> bool {
+        matches!(self, Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq)
+    }
+
+    /// Whether this range operator includes its end: only `..=`. A bare
+    /// `..` reads as `..<` (D-47).
+    pub fn range_is_inclusive(self) -> bool {
+        self == Punct::DotDotEq
     }
 }
 

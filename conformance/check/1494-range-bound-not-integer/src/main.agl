@@ -1,0 +1,50 @@
+module app
+
+// A `for` bound that is not an integer is type-value-mismatch once, at
+// that bound. Two such bounds are two causes: one diagnostic each.
+pub fn both_text(s: String; t: String) -> Int {
+  var n = 0
+  for _ in s..<t {
+    n = n + 1
+  }
+  return n
+}
+
+// A start that is not an integer, then an integer end: one diagnostic, at
+// the start, which names the end's type.
+pub fn text_start(s: String, e: Int16) -> Int {
+  var n = 0
+  for _ in s..<e {
+    n = n + 1
+  }
+  return n
+}
+
+// A bound with an error of its own adds nothing: the unknown name alone.
+pub fn unknown_start() -> Int {
+  var n = 0
+  for _ in nope..<5 {
+    n = n + 1
+  }
+  return n
+}
+
+// A float literal is not an integer bound: it does not take the other
+// bound's type.
+pub fn float_start(n: Int) -> Int {
+  var k = 0
+  for _ in 0.5..<n {
+    k = k + 1
+  }
+  return k
+}
+
+// Beside a bound with an error, a bound that is not an integer is still
+// reported, against `Int`: the other bound's type is not known.
+pub fn unknown_beside_text(s: String) -> Int {
+  var n = 0
+  for _ in missing..<s {
+    n = n + 1
+  }
+  return n
+}

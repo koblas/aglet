@@ -352,27 +352,53 @@ fn refine_def(p: &mut Parser<'_>) {
     m.complete(p, SyntaxKind::RefineDef);
 }
 
-/// `Range = [ Expr ] ( ".." | ".." "=" ) [ Expr ]`. A `..` at the end of a
-/// line has no upper bound, so it does not continue the line.
+/// `Range = [ Expr ] ( "..<" | "..=" ) Expr | Expr ".."`. A bare `..` at
+/// the end of a line has no upper bound, so it does not continue the
+/// line; `..<` and `..=` need one and do (RG-13), unless the next line
+/// starts no bound (a new item): the bound is then missing, and the line
+/// ends so the item parses on its own. A bare `..` with an upper bound is
+/// `syntax-range-end-ambiguous` and reads as `..<`; a missing bound the
+/// grammar needs is E0058.
 fn range(p: &mut Parser<'_>) {
     let m = p.start();
-    if !p.at_p(Punct::DotDot) && !p.at_p(Punct::DotDotEq) {
+    let lower = !stmts::at_range_op(p);
+    if lower {
         exprs::expr(p);
     }
-    if p.at_p(Punct::DotDot) || p.at_p(Punct::DotDotEq) {
-        let next = p.cur.raw_kind(p.cur.current_index() + 1);
-        let at_end = matches!(
+    if stmts::at_range_op(p) {
+        let op = p.cur.current_index();
+        let next = p.cur.raw_kind(op + 1);
+        let line_end = matches!(
             next,
             TokenKind::Newline | TokenKind::Comment | TokenKind::Eof
         );
+        let at_end = line_end
+            && (p.cur.raw_kind(op) == TokenKind::Punct(Punct::DotDot) || !bound_follows(p, op));
         p.bump_as(!at_end);
         if !at_end && exprs::at_expr_start(p) {
             exprs::expr(p);
+            stmts::end_ambiguous(p, op);
+        } else if p.cur.raw_kind(op) != TokenKind::Punct(Punct::DotDot) {
+            stmts::refinement_bound_missing(p, op);
         }
     } else {
-        p.error("expected `..` or `..=`");
+        p.error("expected `..<`, `..=` or `..`");
     }
     m.complete(p, SyntaxKind::Range);
+}
+
+/// Whether the first token after the range operator at raw index `op`,
+/// past line ends and comments, can start a refinement bound. A keyword
+/// cannot: `fn` or `type` there starts the next item.
+fn bound_follows(p: &Parser<'_>, op: usize) -> bool {
+    let mut i = op + 1;
+    loop {
+        match p.cur.raw_kind(i) {
+            TokenKind::Newline | TokenKind::Comment => i += 1,
+            TokenKind::Keyword(_) => return false,
+            k => return exprs::starts_expr(k),
+        }
+    }
 }
 
 /// `[ "pub" ] "interface" Upper [ TypeParams ] "{" { ( FnSig | LawDecl ) NL } "}"`.

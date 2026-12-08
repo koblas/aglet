@@ -142,7 +142,7 @@ pub fn consume(r: stream.Reader<stream.Boxed>) -> Result<Option<Bytes>, stream.E
 }
 
 // A refinement's own impl stands where its base has none.
-pub type Short = List<Int> len 0..3
+pub type Short = List<Int> len 0..<3
 
 impl Show for Short {
   fn show(self) -> String { todo }

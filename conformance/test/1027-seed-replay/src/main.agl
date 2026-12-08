@@ -2,7 +2,7 @@ module app
 
 // Prints `name i` for each i, a switch point at each print.
 pub fn chatter(io: Io, name: String, count: Int) -> Result<Int, Cancelled> {
-  for i in 0..count {
+  for i in 0..<count {
     io.console.print(f"{name} {i}")?
   }
   return Ok(count)

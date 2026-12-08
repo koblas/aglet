@@ -3,7 +3,7 @@
     "code": "foreign-c-for-loop",
     "docs": "agl explain foreign-c-for-loop",
     "fixes": [],
-    "message": "there is no C-style `for`: loop over a range, `for i in 0..n { … }`",
+    "message": "there is no C-style `for`: loop over a range, `for i in 0..<n { … }`",
     "related": [],
     "severity": "error",
     "span": {

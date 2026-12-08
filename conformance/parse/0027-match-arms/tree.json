@@ -85,7 +85,7 @@
               ],
               "newline \n",
               ["MatchArm",
-                ["RangePat", "punct -", "int 5", "punct ..", "int 0"],
+                ["RangePat", "punct -", "int 5", "punct ..<", "int 0"],
                 "punct =>",
                 ["Literal", "int 2"],
                 "punct ,"

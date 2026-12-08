@@ -14,7 +14,7 @@ import std.task
 fn bump(io: Io, counters: task.Locked<Map<String, Int>>; name: String, times: Natural)
   -> Result<(), task.Poisoned | Cancelled>
 {
-  for _ in 0..times {
+  for _ in 0..<times {
     counters.with(io, fn(mut state) {
       let current = state.get(name).or(0)
       state.insert(name, current + 1)

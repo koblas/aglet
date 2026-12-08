@@ -582,6 +582,7 @@ impl<'a> Lexer<'a> {
             ('|', Some('|')) => (2, OrOr),
             ('|', _) => (1, Pipe),
             ('.', Some('.')) if after == Some('=') => (3, DotDotEq),
+            ('.', Some('.')) if after == Some('<') => (3, DotDotLt),
             ('.', Some('.')) => (2, DotDot),
             ('.', _) => (1, Dot),
             ('?', _) => (1, Question),
@@ -1506,10 +1507,11 @@ mod tests {
 
     #[test]
     fn ranges_do_not_become_floats() {
-        let k = kinds("1..10 0..=9");
+        let k = kinds("1..10 0..=9 2..<5");
         assert_eq!(k[0], TokenKind::Int);
         assert_eq!(k[1], TokenKind::Punct(Punct::DotDot));
         assert_eq!(k[4], TokenKind::Punct(Punct::DotDotEq));
+        assert_eq!(k[7], TokenKind::Punct(Punct::DotDotLt));
     }
 
     #[test]

@@ -348,10 +348,10 @@ fn half_guarded(x: Int) -> Bool {
   x > 0 && takes_small(x)
 }
 
-// A `for` binder has its type's range (IV-11).
+// The loop name's interval, 0 to 4, proves `Small` (RG-10).
 fn looped() -> Int {
   var total = 0
-  for i in 0..5 {
+  for i in 0..<5 {
     if takes_small(i) {
       total = total + 1
     }

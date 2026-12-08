@@ -82,7 +82,7 @@ fn test_a_cancelled_select_is_no_arm(t: Test) -> Result<(), task.Closed | Cancel
 fn test_more_than_1024_readers(t: Test) {
   t.io
     .group(fn(g) {
-      for _ in 0..1025 {
+      for _ in 0..<1025 {
         let _ = g.lines(take memory(""))
       }
     })

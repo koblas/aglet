@@ -6,11 +6,11 @@ type Pct = Int in 0..=100
 
 // E0199 is reported once per unknown name per file; a bound that reuses
 // the name is bad all the same (#361).
-type Rec = Int in 0..Other
+type Rec = Int in 0..<Other
 
-type Again = Int in 1..Other
+type Again = Int in 1..<Other
 
-type Pos = Int in 1..Missing
+type Pos = Int in 1..<Missing
 
 type Low = Int in Absent..=10
 

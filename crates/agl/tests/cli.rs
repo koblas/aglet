@@ -820,7 +820,7 @@ fn test_json_reports_dropped_positions() {
 /// the test pins seed 0's interleaving, which seed 1 does not give.
 #[test]
 fn test_json_reports_the_explored_seed() {
-    let src = "module app\n\npub fn chatter(io: Io, name: String) -> Result<Int, Cancelled> {\n  for i in 0..2 {\n    io.console.print(f\"{name} {i}\")?\n  }\n  return Ok(2)\n}\n";
+    let src = "module app\n\npub fn chatter(io: Io, name: String) -> Result<Int, Cancelled> {\n  for i in 0..<2 {\n    io.console.print(f\"{name} {i}\")?\n  }\n  return Ok(2)\n}\n";
     let tests = "module app\n\nimport std.testing\n\nfn test_order(t: Test) -> Result<(), Cancelled> {\n  let n = t.io\n    .group(fn(g) -> Result<Int, Cancelled> {\n      let a = g.spawn(fn(io) { chatter(io, \"a\") })\n      let b = g.spawn(fn(io) { chatter(io, \"b\") })\n      return Ok(a.join()? + b.join()?)\n    })?\n  t.equal(n, want: 4)\n  t.equal(testing.printed(t.io), want: [\"a 0\", \"b 0\", \"a 1\", \"b 1\"])\n  return Ok(())\n}\n";
     let d = package(
         "test-json-explore",

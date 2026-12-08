@@ -97,7 +97,7 @@ type Small = Pct in 0..=10
 
 type Raw = Bytes len 1..=2
 
-type Unit = Float in 0.0..1.0
+type Unit = Float in 0.0..<1.0
 
 fn to_small(x: Int) -> Small {
   x.clamp(low: 0, high: 10)

@@ -1,0 +1,20 @@
+module app
+
+// `agl fix` rewrites each bare two-bound `..` as `..<`: the safe fix of
+// syntax-range-end-ambiguous assumes the end was meant to be left out.
+type Small = Int in 0..10
+
+pub fn count(n: Int) -> Int {
+  var total = 0
+  for _ in 0..n {
+    total = total + 1
+  }
+  return total
+}
+
+pub fn bucket(n: Int) -> Int {
+  match n {
+    0..10 => 0,
+    _ => 1,
+  }
+}

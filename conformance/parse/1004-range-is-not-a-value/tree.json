@@ -18,7 +18,7 @@
         "punct =",
         ["Literal", "int 0"]
       ],
-      ["Error", "punct ..", "int 10"],
+      ["Error", "punct ..<", "int 10"],
       "newline \n",
       "punct }"
     ]

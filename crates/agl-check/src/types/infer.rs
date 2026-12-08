@@ -1543,9 +1543,9 @@ impl Walk<'_, '_> {
                         }
                     }
                     Expect::Discard
-                } else if p_range {
-                    Expect::Ty(Ty::Prim(Prim::Int))
                 } else {
+                    // Range bounds are typed together once both are known
+                    // ([`Infer::range_bounds_ty`]).
                     Expect::None
                 }
             }
@@ -1831,7 +1831,7 @@ impl Walk<'_, '_> {
                 f.range = self.ast.tokens(n).any(|t| {
                     matches!(
                         self.ast.token(t).map(|k| k.kind),
-                        Some(TokenKind::Punct(Punct::DotDot | Punct::DotDotEq))
+                        Some(TokenKind::Punct(op)) if op.is_range_op()
                     )
                 });
             }
@@ -6141,12 +6141,166 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// The type of the two bounds of the `for` range in the innermost
+    /// frame, both typed by now, and so of its loop name (DOC-SPEC 7,
+    /// "Integer types in ranges"). A refinement is read at its base type;
+    /// an integer literal, or a bound whose type is still open (`make()`
+    /// with `fn make<T>() -> T`), takes the other bound's type (E0201 when
+    /// a literal does not fit), and two of them give `Int` (RG-14). A
+    /// bound that is not an integer is E0200 once, at that bound; bounds of
+    /// two integer types are `type-range-bounds-mismatch`, and the loop
+    /// name takes the first's.
+    fn range_bounds_ty(&mut self) -> Ty {
+        /// How a bound takes part in typing the range.
+        enum Bound {
+            /// A literal or an open type: it takes the other bound's.
+            Free,
+            /// An integer type, read at its base; `Unknown` when an error
+            /// already stands for the bound.
+            Int(Ty),
+            /// Any other type.
+            Other,
+        }
+        let Some(f) = self.frames.last() else {
+            return Ty::Unknown;
+        };
+        let (Some((n0, t0)), Some((n1, t1))) = (f.kids.first().cloned(), f.kids.get(1).cloned())
+        else {
+            return Ty::Unknown;
+        };
+        let int = Ty::Prim(Prim::Int);
+        let kind = |me: &Self, t: &Ty| -> Bound {
+            let t = me.tab.resolve(t);
+            if let Ty::Var(v) = me.tab.shallow(&t)
+                && !matches!(
+                    me.tab.origin(v),
+                    Some(Origin::FloatLit | Origin::EmptyList | Origin::NoneValue)
+                )
+            {
+                return Bound::Free;
+            }
+            match me.env.root(&t) {
+                Ty::Prim(p) if p.is_int() => Bound::Int(Ty::Prim(p)),
+                Ty::Unknown => Bound::Int(Ty::Unknown),
+                _ => Bound::Other,
+            }
+        };
+        // What a bound of another type is reported against: the other
+        // bound's base, or `Int` when that says nothing.
+        let want = |b: &Bound| match b {
+            Bound::Int(t) if *t != Ty::Unknown => t.clone(),
+            _ => int.clone(),
+        };
+        let (k0, k1) = (kind(self, &t0), kind(self, &t1));
+        match (k0, k1) {
+            (Bound::Free, Bound::Free) => {
+                self.try_unify(&t0, &int);
+                self.try_unify(&t1, &int);
+                int
+            }
+            (Bound::Free, Bound::Int(b)) => {
+                self.try_unify(&t0, if b == Ty::Unknown { &int } else { &b });
+                b
+            }
+            (Bound::Int(b), Bound::Free) => {
+                self.try_unify(&t1, if b == Ty::Unknown { &int } else { &b });
+                b
+            }
+            (Bound::Free, Bound::Other) => {
+                self.try_unify(&t0, &int);
+                self.mismatch(self.ast.span(n1), &int, &t1);
+                Ty::Unknown
+            }
+            (Bound::Other, Bound::Free) => {
+                self.try_unify(&t1, &int);
+                self.mismatch(self.ast.span(n0), &int, &t0);
+                Ty::Unknown
+            }
+            (Bound::Int(a), Bound::Int(b)) => {
+                if a == b || b == Ty::Unknown {
+                    a
+                } else if a == Ty::Unknown {
+                    b
+                } else {
+                    let (w0, w1) = (self.tab.resolve(&t0), self.tab.resolve(&t1));
+                    self.bounds_mismatch((n0, &a, &w0), (n1, &b, &w1));
+                    a
+                }
+            }
+            (k0, k1) => {
+                if matches!(k0, Bound::Other) {
+                    self.mismatch(self.ast.span(n0), &want(&k1), &t0);
+                }
+                if matches!(k1, Bound::Other) {
+                    self.mismatch(self.ast.span(n1), &want(&k0), &t1);
+                }
+                Ty::Unknown
+            }
+        }
+    }
+
+    /// `type-range-bounds-mismatch` at the second bound, whose base type
+    /// `b` differs from the first's `a`; `w0` and `w1` are the bounds'
+    /// types as written. The fix (review) converts the narrower bound when
+    /// that is lossless (DOC-SPEC 4), a refinement counting by its range;
+    /// none otherwise.
+    fn bounds_mismatch(&mut self, (n0, a, w0): (u32, &Ty, &Ty), (n1, b, w1): (u32, &Ty, &Ty)) {
+        let (an, bn) = (self.name_of(a), self.name_of(b));
+        let (s0, s1) = (self.ast.span(n0), self.ast.span(n1));
+        let mut d = Diagnostic::error(
+            "type-range-bounds-mismatch",
+            s1,
+            format!(
+                "the bounds of this range have two integer types, `{an}` and `{bn}`: both \
+                 bounds have one type, which the loop name takes"
+            ),
+        );
+        d.related.push(agl_syntax::diag::Related {
+            span: s0,
+            message: format!("the first bound is `{an}`"),
+        });
+        let fits = |w: &Ty, from: &Ty, to: &Ty| {
+            let (Ty::Prim(from), Ty::Prim(to)) = (from, to) else {
+                return false;
+            };
+            from.lossless_to(*to)
+                || matches!(
+                    (self.refined_range(w, 0), to.int_range()),
+                    (Some((lo, hi)), Some((min, max))) if min <= lo && hi <= max
+                )
+        };
+        let narrower = if fits(w0, a, b) {
+            Some((s0, bn))
+        } else if fits(w1, b, a) {
+            Some((s1, an))
+        } else {
+            None
+        };
+        if let Some((s, to)) = narrower {
+            d = d.with_fix(
+                format!("convert the narrower bound with `{to}(…)`"),
+                Applicability::Review,
+                vec![
+                    Edit {
+                        span: Span::new(s.start as usize, s.start as usize),
+                        replace: format!("{to}("),
+                    },
+                    Edit {
+                        span: Span::new(s.end as usize, s.end as usize),
+                        replace: ")".into(),
+                    },
+                ],
+            );
+        }
+        self.out.push(d);
+    }
+
     fn loop_element(&mut self) -> Ty {
         let Some(f) = self.frames.last() else {
             return Ty::Unknown;
         };
         if f.range {
-            return Ty::Prim(Prim::Int);
+            return self.range_bounds_ty();
         }
         let Some((iter, t)) = f.kids.first().cloned() else {
             return Ty::Unknown;

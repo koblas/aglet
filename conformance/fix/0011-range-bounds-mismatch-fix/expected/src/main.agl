@@ -1,0 +1,11 @@
+module app
+
+// Bounds of two integer types: the review fix converts the narrower bound,
+// and the range then checks.
+pub fn widen(a: UInt8, b: Int32) -> Int {
+  var n = 0
+  for _ in Int32(a)..<b {
+    n = n + 1
+  }
+  return n
+}

@@ -1071,7 +1071,11 @@ impl<'t> Parser<'t> {
         let span = self.span_at(i);
         let d = match idioms::idiom_at(self, i) {
             Some(d) => d,
-            None if matches!(k, TokenKind::Punct(Punct::DotDot | Punct::DotDotEq)) => {
+            None if matches!(
+                k,
+                TokenKind::Punct(Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq)
+            ) =>
+            {
                 Diagnostic::error(
                     "syntax-range-value-forbidden",
                     span,

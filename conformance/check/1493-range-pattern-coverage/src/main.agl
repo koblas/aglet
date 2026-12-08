@@ -1,0 +1,20 @@
+module app
+
+// `..<` in a pattern leaves its end out: 128 is not covered.
+pub fn gap(x: UInt8) -> Int {
+  match x {
+    0..<128 => 0,
+    129..=255 => 1,
+  }
+}
+
+// With no upper bound, a range type ends at its base type's `max_value`:
+// 255 is a `Nonzero`, and this match leaves it out.
+pub type Nonzero = UInt8 in 1..
+
+pub fn missing_top(n: Nonzero) -> Int {
+  match n {
+    1..<128 => 0,
+    128..<255 => 1,
+  }
+}

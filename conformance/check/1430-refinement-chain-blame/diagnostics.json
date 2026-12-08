@@ -67,12 +67,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
+        "col": 28,
         "line": 24
       },
       "file": "src/main.agl",
       "start": {
-        "col": 22,
+        "col": 23,
         "line": 24
       }
     }
@@ -165,12 +165,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 26,
+        "col": 27,
         "line": 44
       },
       "file": "src/main.agl",
       "start": {
-        "col": 23,
+        "col": 24,
         "line": 44
       }
     }
@@ -393,12 +393,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 53,
+        "col": 54,
         "line": 91
       },
       "file": "src/main.agl",
       "start": {
-        "col": 30,
+        "col": 31,
         "line": 91
       }
     }
@@ -449,10 +449,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "..",
+            "replace": "..<",
             "span": {
               "end": {
-                "col": 29,
+                "col": 30,
                 "line": 108
               },
               "file": "src/main.agl",
@@ -471,7 +471,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
+        "col": 33,
         "line": 108
       },
       "file": "src/main.agl",
@@ -485,17 +485,17 @@
     "code": "type-literal-unrepresentable",
     "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
-    "message": "`..300` lies outside `Int8`",
+    "message": "`..<300` lies outside `Int8`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
+        "col": 33,
         "line": 108
       },
       "file": "src/main.agl",
       "start": {
-        "col": 29,
+        "col": 30,
         "line": 108
       }
     }
@@ -528,7 +528,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
+        "col": 31,
         "line": 113
       },
       "file": "src/main.agl",
@@ -542,17 +542,17 @@
     "code": "type-literal-unrepresentable",
     "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
-    "message": "`Pct` takes 0..=100, so `..102` lies outside it",
+    "message": "`Pct` takes 0..=100, so `..<102` lies outside it",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
+        "col": 28,
         "line": 116
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 25,
         "line": 116
       }
     }
@@ -683,12 +683,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
+        "col": 31,
         "line": 3
       },
       "file": "src/zz.agl",
       "start": {
-        "col": 23,
+        "col": 24,
         "line": 3
       }
     }

@@ -1,0 +1,170 @@
+module app
+
+// Ranges work on every integer type, and the name a `for` loop binds has
+// an interval (DOC-SPEC 7, 12; ruling #601).
+
+// The index loop of #601: `i` runs over 0 to `xs.len() - 1`, so it is
+// proved `Natural` and indexes the list with no conversion.
+pub fn evens(xs: List<Int>) -> List<Int> {
+  var out: List<Int> = []
+  for i in 0..<xs.len() {
+    if i % 2 == 0 {
+      out.push(xs.get(i).or(0))
+    }
+  }
+  return out
+}
+
+// Under `..=` the interval ends at the end itself: `i` is at least 1.
+pub fn product(n: Natural) -> Int {
+  var p = 1
+  for i in 1..=n {
+    let k: Positive = i
+    p = p * k
+  }
+  return p
+}
+
+// Under `..<` the interval ends one below the end: `i` is at most 9.
+type Below = Int in 0..<10
+
+pub fn below() -> Int {
+  var total = 0
+  for i in 0..<10 {
+    let b: Below = i
+    total = total + b
+  }
+  return total
+}
+
+// Both bounds `UInt8`: the loop name is a `UInt8`, and an inclusive loop
+// to `max_value` is legal.
+pub fn bytes() -> List<UInt8> {
+  var out: List<UInt8> = []
+  for b in UInt8.min_value..=UInt8.max_value {
+    out.push(b)
+  }
+  return out
+}
+
+// A literal bound takes the type of the other bound.
+pub fn shorts(n: Int16) -> Int16 {
+  var total: Int16 = 0
+  for s in -3..<n {
+    total = total.max(s)
+  }
+  return total
+}
+
+pub fn wides(n: UInt64) -> UInt64 {
+  var last: UInt64 = 0
+  for w in 0..=n {
+    last = w
+  }
+  return last
+}
+
+// A refinement is read at its base type: a `Byte` bound and an `Int` bound
+// agree, and the loop name is an `Int`.
+pub fn mixed(b: Byte, n: Int) -> Int {
+  var total = 0
+  for i in b..<n {
+    total = total + i
+  }
+  return total
+}
+
+// Two `Byte` bounds: the loop name is an `Int`, not a `Byte`, so a `var`
+// initialized from it takes any `Int`.
+pub fn both_bytes(a: Byte; b: Byte) -> Int {
+  var last = 0
+  for i in a..=b {
+    var v = i
+    v = 1000
+    last = v
+  }
+  return last
+}
+
+// A bound whose type is open until the range fixes it takes the other
+// bound's type, or `Int` when the other is a literal (RG-14).
+fn make<T>() -> T { todo }
+
+pub fn open_end() -> Int {
+  var total = 0
+  for i in 0..<make() {
+    total = total + i
+  }
+  return total
+}
+
+pub fn open_start() -> Int {
+  var total = 0
+  for i in make()..<5 {
+    total = total + i
+  }
+  return total
+}
+
+pub fn open_typed(n: Int16) -> Int16 {
+  var total: Int16 = 0
+  for s in make()..<n {
+    total = total.max(s)
+  }
+  return total
+}
+
+// The interval runs from the start's lowest value to one below the end's
+// highest: a start in 0 to 100 and an end in 0 to 5 give `i` 0 to 4.
+type UpToFour = Int in 0..<5
+
+pub fn wide_start(a: Int; b: Int) -> Int {
+  let s = a.clamp(low: 0, high: 100)
+  let e = b.clamp(low: 0, high: 5)
+  var total = 0
+  for i in s..<e {
+    let k: UpToFour = i
+    total = total + k
+  }
+  return total
+}
+
+// A start narrowed by a condition: `n > 0` makes every `i` positive.
+pub fn from_positive(n: Int) -> Int {
+  var total = 0
+  if n > 0 {
+    for i in n..<10 {
+      let k: Positive = i
+      total = total + k
+    }
+  }
+  return total
+}
+
+// A range type over a sized integer type, and a range pattern on one.
+pub type Channel = UInt8 in 1..=16
+
+pub fn channel_band(c: Channel) -> Int {
+  match c {
+    1..=8 => 0,
+    _ => 1,
+  }
+}
+
+pub fn small(x: Int16) -> Bool {
+  match x {
+    -10..<10 => true,
+    _ => false,
+  }
+}
+
+// With no upper bound, a range type ends at its base type's `max_value`:
+// `1..=255` covers every `Nonzero`, so the match needs no `_` arm.
+pub type Nonzero = UInt8 in 1..
+
+pub fn band(n: Nonzero) -> Int {
+  match n {
+    1..<128 => 0,
+    128..=255 => 1,
+  }
+}

@@ -6,7 +6,7 @@ module app
 // heap, the errors themselves well inside it.
 fn test_held_traces_do_not_count_against_the_heap(t: Test) {
   var held: List<Result<Int, String>> = []
-  for _ in 0..12000 {
+  for _ in 0..<12000 {
     held.push(deep(20))
   }
   t.equal(held.len(), want: 12000)

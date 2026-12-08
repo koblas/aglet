@@ -2151,8 +2151,14 @@ impl<'c, 'a> Body<'c, 'a> {
         let Some(p) = pat else {
             return Stmt::Expr(self.unsupported(n, "internal error: a `for`".into()));
         };
-        let range = self.has_punct(n, Punct::DotDot) || self.has_punct(n, Punct::DotDotEq);
-        if range {
+        let op = self
+            .ast()
+            .tokens(n)
+            .find_map(|t| match self.ast().token(t)?.kind {
+                TokenKind::Punct(op) if op.is_range_op() => Some(op),
+                _ => None,
+            });
+        if let Some(op) = op {
             let (Some(&lo), Some(&hi), Some(&b)) = (kids.first(), kids.get(1), kids.get(2)) else {
                 return Stmt::Expr(self.unsupported(n, "internal error: a `for` range".into()));
             };
@@ -2162,7 +2168,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 pat,
                 low,
                 high,
-                inclusive: self.has_punct(n, Punct::DotDotEq),
+                inclusive: op.range_is_inclusive(),
                 body: self.expr(b),
             };
         }

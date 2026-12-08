@@ -45,7 +45,7 @@ const IDIOMS: &[(&str, &str, &str)] = &[
     (
         "range",
         "foreign-c-for-loop",
-        "there is no `range`: loop over a range, `for i in 0..n { … }`",
+        "there is no `range`: loop over a range, `for i in 0..<n { … }`",
     ),
     (
         "this",

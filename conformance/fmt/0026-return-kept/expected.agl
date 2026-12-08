@@ -23,7 +23,7 @@ fn guarded(o: Option<Int>) -> Int {
   guard let Some(v) = o else {
     return 0
   }
-  for i in 0..v {
+  for i in 0..<v {
     return i
   }
   let f = fn(x: Int) -> Int {

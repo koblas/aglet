@@ -217,7 +217,7 @@ module app
 
 fn sum_below(limit: Int) -> Int {
   var total = 0
-  for i in 0..limit {
+  for i in 0..<limit {
     total = total + i
   }
   return total
@@ -256,8 +256,12 @@ fn countdown(from: Int) -> List<Int> {
 }
 ```
 
-`for x in xs` walks a `List`, `Set`, `Seq` or `Map` (as `(key, value)`); `for i in a..b` counts
-with `b` excluded, `a..=b` included. `while c { }`, the endless `for { }` with `break`, and
+`for x in xs` walks a `List`, `Set`, `Seq` or `Map` (as `(key, value)`); `for i in a..<b` counts
+with `b` excluded, `a..=b` included. A range between two bounds always says which, in a `for`, a
+pattern or a refinement: a bare `a..b` is `syntax-range-end-ambiguous`, and `..` alone is left for a
+refinement with no upper bound, `Int in 0..`. The bounds share one integer type, any of them (a
+refinement counts as its base, a literal takes the other bound's type; `UInt8` against `Int32` is
+`type-range-bounds-mismatch`), and the loop name has it. `while c { }`, the endless `for { }` with `break`, and
 `while let Some(x) = e { }` are the other loops; `continue` skips to the next pass. `while let`
 runs while `e`, an `Option`, is `Some` (no other pattern), which is how input is read:
 
@@ -764,7 +768,7 @@ fn square() -> Shape {
 | `try`/`catch`, `throw` | Return a `Result`, pass it on with `?` | `foreign-try-catch` |
 | `null`, `nil`, `undefined` | `Option`: `Some(x)`, `None` | `foreign-null-value` |
 | `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
-| `for (i = 0; …)`, `range(n)` | `for i in 0..n` | `foreign-c-for-loop` |
+| `for (i = 0; …)`, `range(n)` | `for i in 0..<n` | `foreign-c-for-loop` |
 | `let mut x` | `var x` | `foreign-let-mut` |
 | `class`, `this`, `extends` | `type`, `impl` and `self`; no inheritance | `foreign-class-inheritance` |
 | `c ? a : b` | `if c { a } else { b }` | `foreign-ternary-operator` |
@@ -1460,8 +1464,10 @@ A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a 
 loop all go in key order. `Int.parse` takes digits with an optional leading `-` and nothing
 else. `sort` and `sort_by` are stable: equal items or keys keep their order. Tuples have no `Ord`,
 so to sort on several keys implement `Ord` for the item type and call `sort`, as `schedule`
-does, or chain `sort_by` calls, minor key first. The variable of `for i in a..b` is an `Int`; where a
-`Natural` is needed, as by `xs.get`, loop over `xs.enumerate()`.
+does, or chain `sort_by` calls, minor key first. The variable of `for i in a..<b` runs from `a`
+to the last value it takes, and the checker knows it: in `for i in 0..<xs.len() { xs.get(i) }`,
+`i` is a `Natural` and indexes the list with no conversion. A start that may be negative proves
+nothing.
 
 <!--
 ```agl reject=type-bound-not-satisfied
@@ -1477,12 +1483,40 @@ fn by_pair(pairs: List<(Int, Int)>) -> List<(Int, Int)> {
 ```agl reject=contract-refinement-not-proved
 module app
 
+fn total(xs: List<Int>, start: Int) -> Int {
+  var sum = 0
+  for i in start..<xs.len() {
+    sum = sum + xs.get(i).or(0)
+  }
+  return sum
+}
+```
+-->
+
+<!--
+```agl reject=syntax-range-end-ambiguous unformatted
+module app
+
 fn total(xs: List<Int>) -> Int {
   var sum = 0
   for i in 0..xs.len() {
     sum = sum + xs.get(i).or(0)
   }
   return sum
+}
+```
+-->
+
+<!--
+```agl reject=type-range-bounds-mismatch
+module app
+
+fn count(a: UInt8, b: Int32) -> Int {
+  var n = 0
+  for _ in a..<b {
+    n = n + 1
+  }
+  return n
 }
 ```
 -->

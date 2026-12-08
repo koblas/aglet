@@ -129,7 +129,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "There is no compound assignment and no `++` or `--`.\n\nExample: `x += 1` is written `x = x + 1`.";
     "foreign-c-for-loop", false,
         "C-style loop",
-        "There is no C-style `for` and no `range(n)`.\n\nExample: `for (i = 0; i < n; i = i + 1) { … }`.\n\nFix: `for i in 0..n { … }`.";
+        "There is no C-style `for` and no `range(n)`.\n\nExample: `for (i = 0; i < n; i = i + 1) { … }`.\n\nFix: `for i in 0..<n { … }`.";
     "foreign-let-mut", false,
         "`let mut`",
         "`let` bindings never change; a variable that changes is declared with `var`.\n\nExample: `let mut x = 0`.\n\nFix: `var x = 0`.";
@@ -216,7 +216,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "The lexer reads the longest operator, so `>` followed directly by `=` after type arguments is read as `>=`. A `>` that closes type arguments or parameters needs a space before the `=`.\n\nExample: `let x: List<Int>= xs`.\n\nFix: write a space between `>` and `=`, `let x: List<Int> = xs`. The safe fix does so.";
     "syntax-range-value-forbidden", true,
         "range used as a value",
-        "A range is not a value. Ranges appear only in `for` headers, patterns and refinements.\n\nExample: `let r = 0..10`.\n\nFix: use the range where one is allowed, as in `for i in 0..10 { ... }`, or build the values you need.";
+        "A range is not a value. Ranges appear only in `for` headers, patterns and refinements.\n\nExample: `let r = 0..<10`.\n\nFix: use the range where one is allowed, as in `for i in 0..<10 { ... }`, or build the values you need.";
     "syntax-literal-not-plain", true,
         "literal that must be plain embeds values",
         "Some strings are constants: a foreign symbol, a test or bench name, a literal pattern. They must be plain string literals and cannot embed values with an `f` literal placeholder.\n\nExample: `test f\"case {n}\" { ... }`.\n\nFix: write a plain string, `test \"case\" { ... }`.";
@@ -252,7 +252,10 @@ Fix: join the delimiter onto the last content line (safe).";
         "The left side of `=` is a place: a variable or `self`, followed by any number of `.field`.\n\nExample: `f(x) = 1`, or `xs.get(0) = 1`.\n\nFix: assign to a variable or a field, or build a new value with a method.";
     "syntax-range-bound-missing", true,
         "range without both bounds",
-        "Ranges in `for` headers and in patterns have both bounds. Only a refinement may leave one out, as in `Int in 0..`.\n\nExample: `for i in 0.. { … }`.\n\nFix: give the missing bound: `for i in 0..n { … }`.";
+        "Ranges in `for` headers and in patterns have both bounds. Only a refinement may leave one out: a lower bound before `..<` or `..=`, as in `Int in ..=100`, or an upper bound after a bare `..`, as in `Int in 0..`. `..<` and `..=` name an end, so they always have an upper bound.\n\nExample: `for i in 0.. { … }`, or `type A = Int in 0..<`.\n\nFix: give the missing bound: `for i in 0..<n { … }`; for a refinement with no upper bound, write `Int in 0..`.";
+    "syntax-range-end-ambiguous", false,
+        "bare `..` between two bounds",
+        "A range between two bounds says whether it includes its end: `a..<b` stops before `b`, and `a..=b` includes it. This holds in a `for` header, a pattern and a refinement. A bare `..` is legal only where there is no upper bound, as in `Int in 0..`. The reason is that `..` leaves the end out in some languages and includes it in others, and the wrong guess is an off-by-one error that compiles.\n\nExample: `for i in 0..n { … }`, or `type Small = Int in 0..10`.\n\nFix: write `..<` to leave the end out, or `..=` to include it. The safe fix writes `..<`.";
     "syntax-nesting-excessive", true,
         "nesting deeper than 256 levels",
         "Brackets, blocks and type arguments may nest at most 256 levels deep. The parser stops at the first level past the limit and reports it once.\n\nFix: name an inner part with `let`, or split it into a function.";
@@ -496,6 +499,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "type-value-not-iterable", false,
         "`for` over a value that is not a collection",
         "A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any other type has no elements to take one at a time.\n\nExample: `for x in 5 { … }`, or `for c in \"text\" { … }`.\n\nFix: loop over a collection, or build one from the value first, as with a range or a method that returns a `List`.";
+    "type-range-bounds-mismatch", false,
+        "`for` range bounds of two integer types",
+        "The two bounds of a range in a `for` header have one integer type, and the loop name has that type. A refinement is read at its base type, so a `Byte` bound and an `Int` bound agree. A literal bound takes the type of the other bound.\n\nExample: `for i in a..<b { … }` with `a: UInt8` and `b: Int32`.\n\nFix: convert one bound to the other's type, as in `Int32(a)..<b`. The fix (review) does so when the narrower bound converts without loss; `Int` and `UInt64` have no such direction, so there is no fix for them.";
     "type-literal-unrepresentable", false,
         "literal outside the range of its type",
         "A number literal takes its type from context, and its value must fit that type. A `-` written directly on the literal counts; `0xFF` is 255 whatever the type. The bounds of a refinement are held to the same rule: each lies within its base type, and a bound too large for any integer type is rejected.\n\nExample: `let b: Int8 = 128`, `let u: UInt8 = -1`, or `type Small = Int8 in 0..=200`.\n\nFix: use a wider type, or a value in range.";
@@ -821,6 +827,7 @@ pub const TYPE_MISMATCH: &[&str] = &[
     "type-union-misplaced",
     "type-union-member-invalid",
     "type-value-not-iterable",
+    "type-range-bounds-mismatch",
 ];
 
 /// The names of a use that the visibility rules forbid: a private member, constructor or
@@ -859,6 +866,7 @@ pub const UNEXPECTED_TOKEN: &[&str] = &[
     "syntax-deprecated-clause-duplicate",
     "syntax-closing-angle-ambiguous",
     "syntax-range-value-forbidden",
+    "syntax-range-end-ambiguous",
     "syntax-literal-not-plain",
     "syntax-select-else-misplaced",
     "syntax-string-prefix-detached",
@@ -952,6 +960,7 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "type-union-misplaced",
     "type-union-member-invalid",
     "type-value-not-iterable",
+    "type-range-bounds-mismatch",
     "type-literal-unrepresentable",
     "type-refinement-range-empty",
     "type-conversion-lossy",
