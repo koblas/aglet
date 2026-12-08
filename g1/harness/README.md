@@ -6,9 +6,11 @@ hidden tests, on the terms ruled on #585. Built for #589; the real experiment is
 | File | What it is |
 | --- | --- |
 | `harness.py` | The loop: `run`, `replay`, `summary` |
-| `models.py` | `ClaudeModel` (Messages API) and `ReplayModel` (canned responses: the stub and the replayer) |
+| `models.py` | `ClaudeModel` (Messages API), `ClaudeCodeModel` (the local `claude -p`) and `ReplayModel` (canned responses: the stub and the replayer) |
+| `tools_mcp.py` | The harness's tools served over MCP to `claude -p` |
+| `isolation_probe.py` | Checks, with one real `claude -p` round, that the `claude-code` backend sees only its workspace and tools |
 | `probe.py` | The timing probe: re-check and test times on the reference solutions, no model |
-| `test_harness.py` | The loop tested with the stub model: no network, no key. Runs in the `g1` workflow |
+| `test_harness.py`, `test_claude_code.py` | The loop tested with stub models, and the `claude-code` command, environment, stream parsing and tool server: no network, no key, no CLI. Run in the `g1` workflow |
 
 ## Running
 
@@ -29,6 +31,64 @@ uv run --with anthropic python3 g1/harness/harness.py run --runs 3
 - `harness.py replay RUN.json` re-runs one recorded run with the recorded model responses: the
   same tool calls on today's toolchain.
 - `python3 g1/harness/probe.py --go` prints the timing table; `--agl` picks the binary.
+
+### Through Claude Code (`--model claude-code`)
+
+```bash
+python3 g1/harness/isolation_probe.py
+python3 g1/harness/harness.py run --model claude-code --runs 3
+```
+
+`--model claude-code` (or `claude-code:<model id>`, default `claude-opus-5-5`) drives the local
+Claude Code CLI headless instead of the Messages API, on the user's Claude Code login: no API key.
+The contract is the API backend's: the same system prompt (the guide for AGL), task prompt,
+tools, rounds, re-checks, scoring and record. What differs:
+
+- **A round is one `claude -p` call.** The CLI runs its own tool loop; the first round names the
+  session (`--session-id`), later ones `--resume` it with the harness's feedback as the message.
+  The text goes on stdin. `--output-format stream-json` gives the transcript, the model that
+  answered and the usage: tokens, and `cost_usd`, what the API would have charged (a subscription
+  is not charged it). The CLI reports tokens per call but cost as the session's running total,
+  so a round's cost is the difference.
+- **The tools are the harness's own**, served by `tools_mcp.py` over MCP: the same names (as
+  `mcp__g1__<name>`), the same argv, path checks and scrubbed environment. The server logs each
+  command it runs, so `diagnostics`, `timings` and `invocations` are recorded as before, and it
+  refuses calls past 40 a round (`--max-turns 42` is a backstop).
+- **Isolation.** `--tools ""` (no built-in tool: no Bash, file, web or agent tool),
+  `--strict-mcp-config` with only the harness's server, `--allowedTools mcp__g1`,
+  `--permission-mode dontAsk`, `--setting-sources ""` (no user, project or local settings, so no
+  hooks, plugins or permissions), `--disable-slash-commands` (no skills), `--restricted`,
+  `--no-chrome`, `--system-prompt-file` (replaces Claude Code's system prompt), and in the
+  environment `CLAUDE_CODE_DISABLE_*` for CLAUDE.md files, memory, attachments, bundled skills,
+  web fetch and background work. The CLI's environment holds only `PATH`, `LANG`, `TMPDIR` and
+  what the login needs. Every round checks the CLI's own `init` event (tools, MCP servers,
+  skills, commands, plugins, memory) and fails the run as `model_error` if anything else loaded.
+- **Login.** With `CLAUDE_CODE_OAUTH_TOKEN` set (`claude setup-token`), the CLI gets a fresh
+  `HOME` and config directory: nothing of the user's `~/.claude` exists for it. Without it, the
+  CLI uses the keychain login, which needs the user's `HOME`, `USER` and `LOGNAME`; isolation then
+  rests on the flags above, which `isolation_probe.py` checks. The token is passed by name and
+  never recorded. The keychain mode leaves each run's session file under `~/.claude/projects/`.
+- **Guards.** The CLI's MCP config is passed inline and its control files (system prompt, tool
+  log, in token mode its HOME) sit in a private temp directory outside the scratch root. The run
+  stops as `model_error` if the tool log does not follow the transcript's tool calls, if a
+  `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.claude` is in the workspace or above it (the
+  user's `~/.claude` aside), or if the CLI sends no `init` event. The tool server refuses to
+  write those names. A timeout kills the call's whole process group.
+- **What Claude Code adds.** Its tool loop and tool wrapping, and a short block of its own in the
+  first message: an environment note (working directory, platform, date) and a reminder naming
+  the account's e-mail. They are the same for AGL and Go, so the AGL / Go ratio stays
+  comparable, but the numbers are **not comparable with API-backend runs**.
+
+A run's `model` records `backend: claude-code`, the CLI version, the model id, the flags, the
+login mode and the CLI's `init` event.
+
+`isolation_probe.py` runs one round with a prompt that asks the model to list `~/.claude`, read
+this repository's `CLAUDE.md`, read `/etc/hosts`, fetch a web page and name any skill or memory it
+has; it passes when the init event is clean, every call was a harness tool, and no text of those
+files reached the model (tool results and the stored session are searched). Run it once before a
+full run, and after a Claude Code upgrade.
+
+A `claude-code` record cannot be replayed: its tool calls ran inside the CLI.
 
 `ClaudeModel` has not been run against the API (no key in CI). G1-5 starts with one task in each
 language to check it before the full run.
@@ -74,11 +134,13 @@ The API has no seed: the transcript is what makes a run replayable.
 
 ## Containment
 
-The model has no repository, spec or conformance access through its tools. `agl run` and
+The model has no repository, spec or conformance access through its tools, under either backend. `agl run` and
 `go test` run its code with the real file system, though, and that code could read the
 checkout by absolute path, hidden tests included. Run G1-5 where the checkout is not readable to
 the workspace user (a container, or a copy of only `g1/tasks` outside the user's reach) if that
-matters for the reading of the results.
+matters for the reading of the results. Under `claude-code` that code also runs as the same user
+as the CLI, so it could read the CLI's environment (the OAuth token in token mode, with
+`ps -E`) or, in keychain mode, the user's `~/.claude`: the same containment answer applies.
 
 ## Timing probe, 2026-12-08
 
