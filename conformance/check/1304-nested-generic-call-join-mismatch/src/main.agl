@@ -135,10 +135,10 @@ fn unknown_value() -> Int {
 
 fn app<T>(p: (T, fn(T) -> T); y: T) -> T { y }
 
-// A nested argument holding an unannotated lambda is deferred whole, so
-// its other leaves add no value: `T` is `Pct`, E0700 at `big()`. Today's
-// behaviour, #518 revisits it (decision RC-8h).
-fn lambda_leaf_deferred_whole() -> Int {
+// Only the unannotated lambda leaf of a nested argument is typed after
+// the join: its other leaves add their values, so `T` is `Int` and the
+// call is clean (decision RC-8l).
+fn lambda_leaf_adds_rest() -> Int {
   let _ = app((big(), fn(x) { x }), y: fifty())
   return 0
 }

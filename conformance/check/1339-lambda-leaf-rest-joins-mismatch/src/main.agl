@@ -1,0 +1,91 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn app<T>(p: (T, fn(T) -> T); y: T) -> T { y }
+
+fn appr<T>(p: (fn(T) -> T, T); y: T) -> T { y }
+
+fn appl<T>(p: (List<T>, fn(T) -> T); y: T) -> T { y }
+
+fn appo<T>(p: (T, Option<fn(T) -> T>); y: T) -> T { y }
+
+fn fns<T>(p: (fn(T) -> T, fn(T) -> T)) -> Int { 0 }
+
+fn mk<A, B>(a: A, b: B) -> (A, B) {
+  (a, b)
+}
+
+fn chain2<T, U>(g: fn(T) -> U; p: (T, fn(U) -> Int), y: T) -> Int { 0 }
+
+// A lambda leaf's sibling is the join's head: `fifty()` misses its base,
+// one E0200 at it, the later value (decision RC-8l).
+fn sibling_heads() -> Int {
+  let _ = app(("s", fn(x) { x }), y: fifty())
+  return 0
+}
+
+// The leaf is typed after the join, against `Int`: one diagnostic in its
+// body, nothing at the call.
+fn body_error() -> Int {
+  let _ = app((big(), fn(x) { x.nope }), y: fifty())
+  return 0
+}
+
+// Only lambda leaves: nothing decides `T`, one E0210.
+fn leaves_only() -> Int {
+  let _ = fns((fn(x) { x }, fn(y) { y }))
+  return 0
+}
+
+// A lambda leaf adds no value: its result is fitted to the join, one
+// E0200 at `"s"`, not at `big()`.
+fn leaf_is_not_head() -> Int {
+  let _ = appr((fn(x) { "s" }, big()), y: fifty())
+  return 0
+}
+
+// The join is `Pct`: the leaf's `big()` is one E0700 (decision RC-8e).
+fn leaf_result_out_of_range() -> Int {
+  let _ = app((fifty(), fn(x) { big() }), y: fifty())
+  return 0
+}
+
+// A name beside the leaf fixes `T` to `Pct`: one E0700 at `big()`.
+fn fixed_beside_leaf(ys: List<Pct>) -> Int {
+  let _ = appl((ys, fn(x) { x }), y: big())
+  return 0
+}
+
+// A leaf of the wrong arity: one E0200.
+fn leaf_arity() -> Int {
+  let _ = app((big(), fn(x, z) { x }), y: fifty())
+  return 0
+}
+
+// A built value of the wrong shape around a leaf: the shape's E0200 and
+// nothing at the leaf.
+fn wrong_shape() -> Int {
+  let _ = appo((big(), Some(fn(x) { x }, 1)), y: fifty())
+  let _ = app((big(), fn(x) { x }, 3), y: fifty())
+  return 0
+}
+
+// A container call's other argument is the join's head: one E0200 at
+// `fifty()`; the join is `Pct`, so the leaf's `big()` is one E0700
+// (decision RC-8l).
+fn container_call_rest() -> Int {
+  let _ = app(mk("s", fn(x) { x }), y: fifty())
+  let _ = app(mk(fifty(), fn(x) { big() }), y: fifty())
+  return 0
+}
+
+// A bare lambda before the leaf is typed first: `U` is `String`, one
+// E0199 in the leaf's body (decisions RC-8e, RC-8l).
+fn source_order_bare_first() -> Int {
+  chain2(fn(a) { "s" }, p: (fifty(), fn(b) { b.nope }), y: fifty())
+}

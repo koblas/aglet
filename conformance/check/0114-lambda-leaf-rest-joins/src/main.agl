@@ -1,0 +1,129 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn app<T>(p: (T, fn(T) -> T); y: T) -> T { y }
+
+fn app2<T>(p: (fn(T) -> T, T); y: T) -> T { y }
+
+fn appl<T>(p: (List<T>, List<fn(T) -> T>); y: T) -> T { y }
+
+fn appo<T>(p: (T, Option<fn(T) -> T>); y: T) -> T { y }
+
+fn both<T>(a: (T, fn(T) -> T); b: (T, fn(T) -> T)) -> T {
+  let (v, _) = a
+  return v
+}
+
+fn chain<T, U>(p: (T, fn(T) -> U); g: fn(U) -> Int, y: T) -> Int { 0 }
+
+fn rows<T>(ps: List<(T, fn(T) -> T)>; y: T) -> T { y }
+
+fn mk<A, B>(a: A, b: B) -> (A, B) {
+  (a, b)
+}
+
+fn chain2<T, U>(g: fn(T) -> U; p: (T, fn(U) -> Int), y: T) -> Int { 0 }
+
+// Only an unannotated lambda leaf of a nested argument is typed after the
+// join: the argument's other leaves add their values, so `T` is `Int`, as
+// in the list `[(big(), g), (fifty(), fn(x) { x })]` (decision RC-8l).
+fn rest_joins() -> Int {
+  let _ = app((big(), fn(x) { x }), y: fifty())
+  return 0
+}
+
+// The lambda leaf first in the argument.
+fn leaf_first() -> Int {
+  let _ = app2((fn(x) { x }, big()), y: fifty())
+  return 0
+}
+
+// Leaves in lists, two lambda leaves in one list.
+fn in_lists() -> Int {
+  let _ = appl(([big()], [fn(x) { x }]), y: fifty())
+  let _ = appl(([big()], [fn(x) { x }, fn(z) { z + 1 }]), y: fifty())
+  return 0
+}
+
+// A lambda leaf inside a container call beside a value leaf.
+fn in_container_call() -> Int {
+  let _ = appo((big(), Some(fn(x) { x })), y: fifty())
+  return 0
+}
+
+// The argument a list of tuples.
+fn in_list_of_tuples() -> Int {
+  let _ = rows([(big(), fn(x) { x })], y: fifty())
+  return 0
+}
+
+// A built `if` whose branches hold lambda leaves.
+fn in_if(; c: Bool) -> Int {
+  let _ = app(
+    if c {
+      (big(), fn(x) { x })
+    } else {
+      (fifty(), fn(y) { y })
+    },
+    y: fifty(),
+  )
+  return 0
+}
+
+// Two arguments that each hold a lambda leaf.
+fn two_arguments() -> Int {
+  let _ = both((fifty(), fn(x) { x }), b: (big(), fn(y) { y }))
+  return 0
+}
+
+// The lambda leaf in the first element of a list argument.
+fn leaf_in_first_row(g: fn(Int) -> Int) -> Int {
+  let _ = rows([(fifty(), fn(x) { x }), (big(), g)], y: fifty())
+  return 0
+}
+
+// Leaves in `if` and `match` branches use the branch's locals and the
+// arm's bindings.
+fn branch_locals(o: Option<Int>; c: Bool) -> Int {
+  let _ = app(
+    if c {
+      let k = 1
+      (big(), fn(x) { x + k })
+    } else {
+      (fifty(), fn(y) { y })
+    },
+    y: fifty(),
+  )
+  let _ = app(
+    match o {
+      Some(v) => (v, fn(x) { x + v }),
+      None => (big(), fn(x) { x }),
+    },
+    y: fifty(),
+  )
+  return 0
+}
+
+// Deferred lambdas, bare and leaves, are typed in source order after the
+// join (decision RC-8e): the leaf decides `U` before `g` is typed.
+fn source_order() -> Int {
+  chain((fifty(), fn(a) { "s" }), g: fn(b) { b.len() }, y: fifty())
+}
+
+// A container call's other arguments add their values: `T` is `Int`
+// (decision RC-8l).
+fn container_call_rest() -> Int {
+  let _ = app(mk(big(), fn(x) { x - 200 }), y: fifty())
+  return 0
+}
+
+// A bare lambda before the leaf is typed first: `g` decides `U` as
+// `String` before the leaf is typed (decisions RC-8e, RC-8l).
+fn source_order_bare_first() -> Int {
+  chain2(fn(a) { "s" }, p: (fifty(), fn(b) { b.len() }), y: fifty())
+}
