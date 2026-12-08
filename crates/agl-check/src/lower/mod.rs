@@ -217,6 +217,10 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
         let f = body::function(&cx, p.node, p.name, p.map);
         mono.borrow_mut().set(p.id, f);
     };
+    // Before the drain: showing `main`'s error may reach instances.
+    let main = (!shipped_only)
+        .then(|| entry(input, &cx_for, &ids))
+        .flatten();
     drain();
     if shipped_only {
         let roots = mono.into_inner().json_roots.unwrap_or_default();
@@ -235,6 +239,11 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
     let contract_tests = contracts::contract_tests(input, &ids, &cx_for);
     let mono = mono.into_inner();
     prog.funcs.extend(mono.funcs);
+    prog.main = main.map(|(func, show)| {
+        let show_err = u32::try_from(prog.funcs.len()).unwrap_or(u32::MAX);
+        prog.funcs.push(show);
+        ir::Main { func, show_err }
+    });
     prog.type_args = mono.type_args;
     prog.codecs = mono.codecs;
     prog.tests = tests(input, &ids);
@@ -243,6 +252,24 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
     (prog, ids.const_decls, Vec::new())
+}
+
+/// The root package's entry point (DOC-SPEC 3): the root module's `pub fn
+/// main` in a shipped file, and the function that shows its error.
+fn entry<'a>(
+    input: &Input<'_>,
+    cx_for: &dyn Fn(usize) -> Option<body::Cx<'a>>,
+    ids: &Ids,
+) -> Option<(FuncId, ir::Func)> {
+    (0..input.units.len()).find_map(|unit| {
+        let root = input.units.get(unit).is_some_and(|u| u.package == 0);
+        if !root || !shipped(input, unit) {
+            return None;
+        }
+        let (f, err) = crate::types::main_entry(input.env, unit)?;
+        let func = *ids.funcs.get(&(unit, f))?;
+        Some((func, body::show_err(&cx_for(unit)?, f, &err)))
+    })
 }
 
 /// `Option`, `Result` and `Ordering`, which the interpreter builds itself.

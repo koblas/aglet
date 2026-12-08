@@ -1,0 +1,1 @@
+src/main.agl:9:3: not built yet in the bootstrap interpreter: `Net.connect` under the real `Io` (decision AR-6)

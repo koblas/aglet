@@ -378,9 +378,11 @@ impl World {
     /// One scheduling decision (DOC-SPEC 11, "Scheduling"; IMP-16): wakes
     /// what can go on, moves the clock to the earliest timer while no task
     /// is ready, then picks among the ready tasks, with one draw when there
-    /// are two or more (decision TK-2).
+    /// are two or more (decision TK-2). Under the real `Io` the clock
+    /// follows the host's, and moving it to a timer takes that long.
     fn decide(&mut self) -> Decision {
         loop {
+            self.sync();
             self.sweep();
             self.fire_timers();
             self.refresh();
@@ -405,7 +407,7 @@ impl World {
                 return Decision::Run(t);
             }
             match self.next_timer() {
-                Some(t) => self.now = t,
+                Some(t) => self.wait_until(t),
                 None => return Decision::Deadlock,
             }
         }
@@ -719,9 +721,11 @@ impl<'p> Interp<'p> {
     }
 
     /// A blocking call's switch point: after it, whether `scope` is
-    /// cancelled, which gives the call `Err(Cancelled)`.
+    /// cancelled, which gives the call `Err(Cancelled)`. Under the real
+    /// `Io` a deadline is checked against the host's clock (IMP-18).
     pub(crate) fn io_point(&mut self, scope: u32, loc: Loc) -> Eval<bool> {
         self.yield_point(scope, loc)?;
+        self.world.sync();
         Ok(self.world.blocked(scope))
     }
 
@@ -885,6 +889,8 @@ impl<'p> Interp<'p> {
             };
             let who = match t.spawned {
                 Some(at) => format!("task {i} (spawned at {})", place(at)),
+                // Under `agl run` the first task is `main` (design 586).
+                None if self.world.real.is_some() => "`main`".to_string(),
                 None => "the test".to_string(),
             };
             let what = match wait {

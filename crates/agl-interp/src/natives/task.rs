@@ -71,6 +71,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Clock"], "after", |i, _, a, loc| {
         let span = super::time::span(a, 1)?;
+        i.world.sync();
         let Some(at) = i
             .world
             .now

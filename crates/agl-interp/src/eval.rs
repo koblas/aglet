@@ -62,6 +62,10 @@ pub(crate) enum Stop {
     /// No generated value met a refinement (design 427, TG-5): the text
     /// of the failure.
     Generation(String),
+    /// Under the real `Io` of `agl run`: the process's own input or output
+    /// failed, as a closed standard output (design 586). Not a trap, not
+    /// the program's error.
+    Host(String),
 }
 
 #[derive(Clone, Debug)]
@@ -488,6 +492,61 @@ impl<'p> Interp<'p> {
         }
     }
 
+    /// Runs the program's `main` with a fresh stack in the real world
+    /// (design 586), given the root `Io` and `args`: its result and, when
+    /// that is an `Err`, the error's `Show` text; or why it stopped.
+    pub(crate) fn run_main(
+        &mut self,
+        main: agl_ir::Main,
+        args: Vec<Value>,
+    ) -> Result<(Value, Option<String>), Failure> {
+        self.frames.clear();
+        self.calls.clear();
+        self.world = World::real();
+        self.scope = 0;
+        self.budget = Budget::start(self.budget.limits);
+        self.reports.clear();
+        let loc = self
+            .prog
+            .funcs
+            .get(main.func as usize)
+            .map(|f| f.loc)
+            .unwrap_or_default();
+        let result = self.prog.prelude.result;
+        let landed = |r: Eval<Value>| match r {
+            Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
+            other => other,
+        };
+        let r = crate::sched::run_as_test(self, |i| {
+            let io = Cap::of(CapKind::Io, 0);
+            let v = landed(i.call(main.func, vec![io, Value::list(args)], &[], loc, &[]))?;
+            let err = match &v {
+                Value::Data(d) if d.ty == result && d.variant == Some(1) => d.fields.first(),
+                _ => None,
+            };
+            let Some(e) = err.cloned() else {
+                return Ok((v, None));
+            };
+            let shown = landed(i.call(main.show_err, vec![e], &[], loc, &[]))?;
+            match &shown {
+                Value::Str(t) => {
+                    let text = t.str().to_string();
+                    Ok((v, Some(text)))
+                }
+                _ => internal("the `Show` text of `main`'s error is not a `String`"),
+            }
+        });
+        match r {
+            Ok(v) => Ok(v),
+            Err(Flow::Fail(f)) => Err(f),
+            Err(_) => Err(Failure {
+                stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
+                loc: None,
+                stack: None,
+            }),
+        }
+    }
+
     /// Runs contract test `ct` with a fresh stack, its generator stream
     /// seeded from `seed` as a test's is (design 427): how it ended, or
     /// why it stopped.
@@ -564,6 +623,17 @@ impl<'p> Interp<'p> {
         // runs (E0263, decision SI-6).
         if self.in_const > 0 && self.checking {
             return fail(Stop::ForeignConst(f.name.clone()), at);
+        }
+        // The interpreter cannot call C (DOC-SPEC 8), and stand-ins are
+        // the test runner's (decision AR-15).
+        if self.world.real.is_some() {
+            return fail(
+                Stop::Unsupported(format!(
+                    "not built yet in the bootstrap interpreter: foreign fn `{}` under the real `Io` (decision AR-15)",
+                    f.name
+                )),
+                at,
+            );
         }
         // Only a test's simulation runs stand-ins: a constant is a
         // compile-time value with no test world (decision SI-6), and an
@@ -1985,6 +2055,12 @@ impl<'p> Interp<'p> {
         let Some(f) = self.natives.get(op as usize).copied().flatten() else {
             return internal("a std member with no native");
         };
+        if self.world.real.is_some() {
+            let name = prog.std.get(op as usize).map_or("", |r| r.name.as_str());
+            if let Some(what) = not_built_real(owner, name, values) {
+                return fail(Stop::Unsupported(what), loc);
+            }
+        }
         let site = Site {
             loc,
             what: SiteKind::Std(op),
@@ -2382,11 +2458,9 @@ impl<'p> Interp<'p> {
         let Some(k) = names.iter().position(|v| v.name == kind) else {
             return internal("a trap of an unknown kind");
         };
-        // The trace is the call stack, innermost first: where the trap
-        // was raised, then the call site of each frame out to the test.
-        let trace = std::iter::once(loc)
-            .chain(stack.iter().rev().copied())
-            .map(|l| Value::string(&crate::position_text(self.prog, l)))
+        let trace = crate::trap_trace(self.prog, loc, stack)
+            .iter()
+            .map(|p| Value::string(p))
             .collect();
         // DOC-SPEC 9's order, which lowering's `Trap` shape also follows
         // (agl-check `trap_fields`; pinned by `test/0056-hand-built-trap`).
@@ -2476,6 +2550,30 @@ const SPAWNS: &[(&str, &str)] = &[
     ("net", "serve"),
     ("http", "serve"),
 ];
+
+/// Under the real `Io` of `agl run`, the report of std member
+/// `owner.name` called with `values` when it is not built yet (design
+/// 586): each member that acts through an `Fs`, `Net`, `Proc` or `Rand`
+/// capability, `http.serve`, and `Console.read_line` (decisions AR-6,
+/// AR-8). Their simulated forms would be silent stand-ins (INV-11).
+fn not_built_real(owner: &str, name: &str, values: &[Value]) -> Option<String> {
+    let decision = match (owner, name, values.first()) {
+        ("Console", "read_line", _) => "AR-8",
+        ("http", "serve", _) => "AR-6",
+        (_, _, Some(Value::Cap(c)))
+            if matches!(
+                c.kind,
+                CapKind::Fs | CapKind::Net | CapKind::Proc | CapKind::Rand
+            ) =>
+        {
+            "AR-6"
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "not built yet in the bootstrap interpreter: `{owner}.{name}` under the real `Io` (decision {decision})"
+    ))
+}
 
 /// The `mut` arguments of a call: each one's position and place.
 type MutPlaces<'a> = Vec<(usize, &'a Place)>;

@@ -1,0 +1,15 @@
+module app
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+// `agl run` checks every remaining contract clause (DOC-SPEC 12): the
+// argument count is odd here, so the `requires` clause fails and traps.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("halving")?
+  io.console.print(f"{halve(args.len())}")?
+  return Ok(())
+}

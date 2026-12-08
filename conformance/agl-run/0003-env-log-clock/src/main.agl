@@ -1,0 +1,22 @@
+module app
+
+import std.time
+
+// The real `Io`: the environment the process was started with, `Log` on
+// standard error, and a clock whose `sleep` takes real time.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.env.get("AGL_RUN_GREETING") {
+    Some(g) => io.console.print(f"greeting: {g}")?,
+    None => io.console.print("greeting: unset")?,
+  }
+  match io.env.get("AGL_RUN_NOT_SET") {
+    Some(_) => io.console.print("not set: set")?,
+    None => io.console.print("not set: unset")?,
+  }
+  io.log.info("to standard error")
+  let start = io.clock.now()
+  io.clock.sleep(time.ms(20))?
+  let waited = io.clock.now().since(start).to_ms()
+  io.console.print(f"slept at least 20 ms: {waited >= 20}")?
+  return Ok(())
+}

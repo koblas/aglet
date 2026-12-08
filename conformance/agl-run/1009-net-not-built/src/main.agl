@@ -1,0 +1,12 @@
+module app
+
+import std.net
+
+// Not built under the real `Io` yet: the run stops with a report
+// instead of using a simulated stand-in.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  io.console.print("before")?
+  io.net.connect(host: "localhost", port: 8080)?.reader().close()
+  io.console.print("after")?
+  return Ok(())
+}

@@ -1,0 +1,16 @@
+module app
+
+import std.http
+
+fn answer(io: Io, request: http.Request) -> http.Response {
+  http.text(200, "ok")
+}
+
+// Serving HTTP under the real `Io` is not built yet: the run stops with
+// a report rather than serving simulated requests.
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  io.console.print("before")?
+  http.serve(io, host: "localhost", port: 8080, handler: answer)?
+  io.console.print("after")?
+  return Ok(())
+}

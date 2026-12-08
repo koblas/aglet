@@ -1,0 +1,1 @@
+src/main.agl:10:15: not built yet in the bootstrap interpreter: `Secure.from` under the real `Io` (decision AR-6)

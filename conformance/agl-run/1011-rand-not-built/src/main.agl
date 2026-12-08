@@ -1,0 +1,10 @@
+module app
+
+// Not built under the real `Io` yet: the run stops with a report
+// instead of using a simulated stand-in.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  let n = io.rand.bytes(6).len()
+  io.console.print(f"{n} bytes")?
+  return Ok(())
+}

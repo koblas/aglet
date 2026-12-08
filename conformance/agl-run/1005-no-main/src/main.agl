@@ -1,0 +1,6 @@
+module app
+
+// A library with no `main` checks clean, but there is nothing to run.
+pub fn double(n: Int) -> Int {
+  n * 2
+}

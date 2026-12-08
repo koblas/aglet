@@ -1,0 +1,12 @@
+module app
+
+import std.fs
+
+// Files under the real `Io` are not built yet: the run stops with a
+// "not built" report rather than reading a simulated file system.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.console.print("reading")?
+  let text = io.fs.read_string("data.txt")?
+  io.console.print(text)?
+  return Ok(())
+}

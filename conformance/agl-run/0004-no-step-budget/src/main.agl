@@ -1,0 +1,20 @@
+module app
+
+fn total(n: Int) -> Int
+  ensures result >= 0
+{
+  var sum = 0
+  var i = 0
+  while i < n {
+    sum = sum + i
+    i = i + 1
+  }
+  return sum
+}
+
+// The package's test step budget does not bound `agl run`: this loop takes
+// far more than 16000 steps and still finishes. Its `ensures` clause holds.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"total: {total(100000)}")?
+  return Ok(())
+}

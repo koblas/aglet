@@ -1,0 +1,20 @@
+module app
+
+fn chatter(io: Io, name: String) -> Result<(), Cancelled> {
+  io.console.print(f"{name} one")?
+  io.console.print(f"{name} two")?
+  return Ok(())
+}
+
+// `agl run` seeds the scheduler with 0 (decision AR-11): the two tasks'
+// lines interleave the same way on every run.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    a.join()?
+    b.join()?
+    return Ok(())
+  })?
+  return Ok(())
+}

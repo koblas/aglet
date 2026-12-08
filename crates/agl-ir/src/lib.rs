@@ -68,6 +68,18 @@ pub struct Program {
     /// and `http.json` are called with; [`CodecId`] indexes them (design
     /// 038).
     pub codecs: Vec<Codec>,
+    /// The entry point `agl run` calls, when the root module has one
+    /// (DOC-SPEC 3).
+    pub main: Option<Main>,
+}
+
+/// The root module's `pub fn main` (DOC-SPEC 3), and the function of one
+/// parameter that gives the `Show` text of an error it returns: what
+/// `agl run` reports (decision AR-2).
+#[derive(Clone, Copy, Debug)]
+pub struct Main {
+    pub func: FuncId,
+    pub show_err: FuncId,
 }
 
 impl Program {

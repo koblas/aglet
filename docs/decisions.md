@@ -1206,3 +1206,27 @@ Part 1 of #159: `testing.host`, `http.get`, `http.send`, `http.text`, `Net.only`
 | Id | Question | Choice | Pinned by |
 | --- | --- | --- | --- |
 | DN-1 | Names with no input that reaches them | `lex-source-oversized` needs a source over 4 GiB (L-2) and `syntax-parser-stalled` fires only when the parser makes no progress, an internal fault. Neither gets a conformance case; each is pinned by a unit test | `lexer.rs` `oversized_source_is_refused`; `parser/tests.rs` `out_of_fuel_reports_the_internal_message` |
+
+## `agl run` and the real `Io` (design 586; #586, DOC-SPEC rev 541)
+
+`agl run [-- args]` runs the root `main` in the interpreter with a real `Io`. The rows below are the choices DOC-SPEC 3, 8, 9, 12 and 14 leave open, and one row for each real-`Io` capability left unbuilt.
+
+| Id | Question | Decision | Pinned by |
+| --- | --- | --- | --- |
+| AR-1 | `agl run` on a package with no root `main` | Usage error: ``agl: no `pub fn main` in the root module`` on stderr, exit 2. A library with no `main` still checks clean | `agl-run/1005-no-main` |
+| AR-2 | Exit status and form when `main` returns `Err` | DOC-SPEC 9 gives the text: `error: <e shown with Show>`, then `  return trace:` and its lines (in `agl test`'s position form), on stderr; DOC-SPEC 14 gives exit 1 | `agl-run/1001-main-returns-err` |
+| AR-3 | Step budget under `agl run` | Off: `[bootstrap.limits] steps` bounds tests only. Call depth, host stack and heap limits stay | `agl-run/0004-no-step-budget` |
+| AR-4 | Where the real `Log` goes | stderr, one JSON object a line (the format DOC-SPEC 13 gives for log output). `Console` is stdout only | `agl-run/0003-env-log-clock` |
+| AR-5 | A deadlock under `agl run` | Report on stderr, exit 101. A compiled build would hang instead; the two differ here until DOC-SPEC 15 says otherwise | `agl-run/1008-deadlock` |
+| AR-6 | Real `Fs`, `Net`, `Proc`, `Rand` (and `http`, `Secure`, `Seeded.from_entropy` built on them) | **Not built.** Any call stops with "not built yet in the bootstrap interpreter: `<Cap>.<method>` under the real `Io`", exit 2; never a simulated stand-in (INV-11) | `agl-run/1006-fs-not-built`, `1009-net-not-built`, `1010-proc-not-built`, `1011-rand-not-built`, `1013-http-serve-not-built`, `1014-secure-rand-not-built` |
+| AR-7 | Where real-`Io` run cases live | `conformance/agl-run/`, apart from DOC-SPEC 15's seeded, simulated `run/` (EX-5) | `crates/agl/tests/run_suite.rs` |
+| AR-8 | Real `Console.read_line` | **Not built**, as AR-6: a blocking host read would ignore deadlines and starve other tasks in the one-thread interpreter | `agl-run/1012-stdin-not-built` |
+| AR-9 | A non-UTF-8 environment value or argument | Env value: stop, stderr names the variable, exit 2 (never `None` for a set variable). Argument: usage error from the argument parser, exit 2 | `cli.rs` (non-UTF-8 env, `run_rejects_an_argument_that_is_not_utf8`) |
+| AR-10 | `print` to a closed stdout | Stop, `agl: standard output closed` on stderr, exit 2 | `cli.rs` (closed stdout) |
+| AR-11 | Scheduler seed under `agl run` | 0 | `agl-run/0005-tasks-seed-zero` |
+| AR-12 | `agl --json run` | A package that fails to check prints DOC-SPEC 14 JSON diagnostics; run-time reports stay plain text on stderr | `cli.rs` (`--json` on 1004) |
+| AR-13 | LK-52 says `agl run` is not built | Superseded for `run` by this slice: `run` lowers as `test` does, dependency code included | `agl-run/0001-main-ok` |
+| AR-14 | The real clock and deadlines | Wall time is read at every I/O point, at `Clock.now`/`elapsed`, and when a `within` body returns (IMP-18); waiting for a timer sleeps the host thread. Pure code with no I/O point is not interrupted | `agl-run/0003-env-log-clock`, `cli.rs` (busy `within`) |
+| AR-15 | A foreign function under `agl run` | **Not built** (DOC-SPEC 8: the interpreter cannot call C until Phase 2): stops with "not built yet … foreign fn `<name>` under the real `Io`", exit 2. Never the test runner's stand-in advice, since `testing` is test-only | `agl-run/1015-foreign-not-built` |
+| AR-16 | `Env.platform` on a host outside `Os`/`Arch` | **Not built**: stops naming the host's os and arch, exit 2 | unit test in `natives::sys` |
+| AR-17 | The trap report `main` writes (DOC-SPEC 9) | `path:line:col: trap <Kind>: <what>`, then `Trap.trace` as DOC-SPEC 9 defines it (the call stack at the trap, innermost first, as `agl test`'s `Trap.trace` records it, TR-6), one `path:line:col` a line, indented two spaces | `agl-run/1002-main-traps`, `1003-requires-violated` |

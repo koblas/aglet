@@ -1,0 +1,1 @@
+src/main.agl:9:14: not built yet in the bootstrap interpreter: `Fs.read_string` under the real `Io` (decision AR-6)

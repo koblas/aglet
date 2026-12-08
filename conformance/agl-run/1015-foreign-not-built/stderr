@@ -1,0 +1,1 @@
+src/main.agl:10:23: not built yet in the bootstrap interpreter: foreign fn `app.bound` under the real `Io` (decision AR-15)

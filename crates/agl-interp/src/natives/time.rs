@@ -91,9 +91,11 @@ pub(super) const ENTRIES: &[Entry] = &[
         Ok(Value::string(&world::to_rfc3339(at(a, 0)?)))
     }),
     Entry(&["Clock", "Io"], "now", |i, _, _, _| {
+        i.world.sync();
         Ok(Value::Instant(i.world.now))
     }),
     Entry(&["Io"], "elapsed", |i, _, _, _| {
+        i.world.sync();
         Ok(Value::Duration(i.world.now - i.world.start))
     }),
     Entry(&["Clock"], "sleep", |i, _, a, loc| {
@@ -109,6 +111,7 @@ impl crate::eval::Interp<'_> {
     /// wins, and then the clock stops at it. A wake time past `Instant`'s
     /// range traps, unless a deadline comes first.
     fn sleep(&mut self, scope: u32, span: i128, loc: Loc) -> Eval<Value> {
+        self.world.sync();
         let wake = self.world.now.saturating_add(span.max(0));
         let past = i64::try_from(wake).is_err();
         if past && !self.world.blocked(scope) && self.world.deadline(scope).is_none_or(|d| d > wake)

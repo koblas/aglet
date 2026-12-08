@@ -1,0 +1,4 @@
+error: missing config
+  return trace:
+    src/main.agl:15:3   Err(…)
+    src/main.agl:22:25  ?

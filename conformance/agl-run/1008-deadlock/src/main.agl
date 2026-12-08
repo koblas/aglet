@@ -1,0 +1,16 @@
+module app
+
+import std.task
+
+// The only sender is kept but never used, so no task can ever send: the
+// run reports the deadlock on standard error and exits 101.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("waiting")?
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  match rx.recv(io)? {
+    Some(n) => io.console.print(f"got {n}")?,
+    None => io.console.print("closed")?,
+  }
+  tx.close(io)
+  return Ok(())
+}

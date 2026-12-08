@@ -31,7 +31,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Console"], "print", |i, _, a, loc| {
         let line = text(a, 1)?.str().to_string();
         let live = !i.io_point(scope(a, 0)?, loc)?;
-        if live {
+        if live && i.world.real.is_some() {
+            print_line(&line, loc)?;
+        } else if live {
             i.world.printed.push(line);
         }
         Ok(i.unit_or_cancelled(live))
@@ -44,11 +46,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         let v = i.option(line);
         Ok(i.result(Ok(v)))
     }),
-    Entry(&["Env"], "get", |i, _, a, _| {
-        let v = i.world.env.get(text(a, 1)?.str()).map(|s| Value::string(s));
+    Entry(&["Env"], "get", |i, _, a, loc| {
+        let name = text(a, 1)?.str();
+        let v = if i.world.real.is_some() {
+            host_env(name, loc)?.map(|s| Value::string(&s))
+        } else {
+            i.world.env.get(name).map(|s| Value::string(s))
+        };
         Ok(i.option(v))
     }),
-    Entry(&["Env"], "platform", |i, _, _, _| i.platform()),
+    Entry(&["Env"], "platform", |i, _, _, loc| i.platform(loc)),
     Entry(&["Rand"], "bytes", |i, _, a, loc| {
         super::rand::secure_bytes(i, a, loc)
     }),
@@ -213,8 +220,59 @@ fn log(i: &mut Interp<'_>, level: &str, a: &[Value], fields: bool) -> Eval<Value
         }
     }
     out.push('}');
-    i.world.log.push(out);
+    if i.world.real.is_some() {
+        // Standard error, one object a line (decision AR-4).
+        crate::host::log_line(&out);
+    } else {
+        i.world.log.push(out);
+    }
     Ok(Value::Unit)
+}
+
+/// `line` on the process's standard output, flushed (design 586). A
+/// failed write, as to a closed pipe, stops the run (decision AR-10).
+fn print_line(line: &str, loc: Loc) -> Eval<()> {
+    match crate::host::print_line(line) {
+        Ok(()) => Ok(()),
+        Err(_) => fail(Stop::Host("standard output closed".into()), loc),
+    }
+}
+
+/// The process's environment variable `name` (design 586): `None` when it
+/// is not set, or when no variable can have that name. A value that is not
+/// UTF-8 stops the run (decision AR-9).
+fn host_env(name: &str, loc: Loc) -> Eval<Option<String>> {
+    match crate::host::env_var(name) {
+        None => Ok(None),
+        Some(Ok(s)) => Ok(Some(s)),
+        Some(Err(())) => fail(
+            Stop::Host(format!("environment variable `{name}` is not UTF-8")),
+            loc,
+        ),
+    }
+}
+
+/// The `env.Os` and `env.Arch` variant names of a host whose OS and
+/// architecture Rust names `os` and `arch`; for a host they do not name,
+/// the not-built report (decision AR-16).
+fn platform_names(os: &str, arch: &str) -> Result<(&'static str, &'static str), String> {
+    let os_name = match os {
+        "linux" => Some("Linux"),
+        "macos" => Some("MacOs"),
+        "windows" => Some("Windows"),
+        _ => None,
+    };
+    let arch_name = match arch {
+        "x86_64" => Some("X64"),
+        "aarch64" => Some("Arm64"),
+        _ => None,
+    };
+    match (os_name, arch_name) {
+        (Some(o), Some(a)) => Ok((o, a)),
+        _ => Err(format!(
+            "not built yet in the bootstrap interpreter: `Env.platform` on a {os} {arch} host, which `env.Os` and `env.Arch` do not name (decision AR-16)"
+        )),
+    }
 }
 
 impl Interp<'_> {
@@ -230,6 +288,9 @@ impl Interp<'_> {
             )
         })?;
         let timed = self.prog().prelude.timed;
+        // A busy body under the real `Io` may outlast its deadline with
+        // no I/O point after it (IMP-18).
+        self.world.sync();
         let out = self
             .world
             .deadline(child)
@@ -287,13 +348,23 @@ impl Interp<'_> {
     }
 
     /// The `env.Platform` the world reports: Linux on X64 unless a test
-    /// set one (DOC-SPEC 13 "Platform.").
-    fn platform(&mut self) -> Eval<Value> {
+    /// set one (DOC-SPEC 13 "Platform."); the host's under the real `Io`,
+    /// and a host the types do not name is not built (design 586).
+    fn platform(&mut self, loc: Loc) -> Eval<Value> {
         if let Some(p) = &self.world.platform {
             return Ok(p.clone());
         }
-        let os = self.std_value("env.Os", "Linux", Vec::new())?;
-        let arch = self.std_value("env.Arch", "X64", Vec::new())?;
+        let (os, arch) = if self.world.real.is_some() {
+            let (os, arch) = crate::host::platform();
+            match platform_names(os, arch) {
+                Ok(names) => names,
+                Err(what) => return fail(Stop::Unsupported(what), loc),
+            }
+        } else {
+            ("Linux", "X64")
+        };
+        let os = self.std_value("env.Os", os, Vec::new())?;
+        let arch = self.std_value("env.Arch", arch, Vec::new())?;
         let p = self.std_value("env.Platform", "", vec![os, arch])?;
         self.world.platform = Some(p.clone());
         Ok(p)
@@ -331,5 +402,30 @@ impl World {
             },
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::platform_names;
+
+    #[test]
+    fn a_host_the_platform_types_name_maps_to_their_variants() {
+        assert_eq!(platform_names("macos", "aarch64"), Ok(("MacOs", "Arm64")));
+        assert_eq!(platform_names("linux", "x86_64"), Ok(("Linux", "X64")));
+    }
+
+    #[test]
+    fn a_host_outside_os_or_arch_is_not_built() {
+        for (os, arch) in [
+            ("freebsd", "x86_64"),
+            ("linux", "riscv64"),
+            ("freebsd", "riscv64"),
+        ] {
+            let what = platform_names(os, arch).unwrap_err();
+            assert!(what.starts_with("not built yet"), "{what}");
+            assert!(what.contains(&format!("{os} {arch} host")), "{what}");
+            assert!(what.contains("(decision AR-16)"), "{what}");
+        }
     }
 }
