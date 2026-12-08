@@ -13,7 +13,7 @@ fn test_unread_pipe_bytes_count_against_the_heap(t: Test)
   let (cr, w) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
   let (sr, sw) = l.accept()?.split()
   let b = block()
-  for _ in 0..100000 {
+  for _ in 0..<100000 {
     w.write_string(b)?
   }
   w.finish()?

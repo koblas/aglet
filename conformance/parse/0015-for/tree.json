@@ -107,7 +107,7 @@
         ["BindPat", "lower i"],
         "keyword in",
         ["Literal", "int 0"],
-        "punct ..",
+        "punct ..<",
         ["Literal", "int 10"],
         ["Block",
           "punct {",
@@ -165,7 +165,7 @@
           "punct .",
           "lower start"
         ],
-        "punct ..",
+        "punct ..<",
         ["FieldExpr",
           ["NameExpr", "lower a"],
           "punct .",

@@ -5,7 +5,7 @@ module app
 // their own bytes and trap `OutOfMemory`.
 fn test_held_errors_still_count_against_the_heap(t: Test) {
   var held: List<Result<Int, String>> = []
-  for _ in 0..12000 {
+  for _ in 0..<12000 {
     held.push(deep(20))
   }
   t.equal(held.len(), want: 12000)

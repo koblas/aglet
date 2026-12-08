@@ -21,7 +21,7 @@ fn unit_final() {
 }
 
 fn loop_body(n: Int) {
-  for i in 0..n {
+  for i in 0..<n {
     i + 1
   }
 }

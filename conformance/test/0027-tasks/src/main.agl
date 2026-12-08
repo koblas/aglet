@@ -19,7 +19,7 @@ pub fn nap(io: Io, name: String, span: time.Duration) {
 
 // Prints `count` lines naming `name`: each print is a switch point.
 pub fn chatter(io: Io, name: String, count: Int) -> Result<Int, Cancelled> {
-  for i in 0..count {
+  for i in 0..<count {
     io.console.print(f"{name} {i}")?
   }
   return Ok(count)

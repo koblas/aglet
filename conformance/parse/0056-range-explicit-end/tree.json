@@ -1,0 +1,331 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A range between two bounds says whether it includes its end: `..<`",
+  "newline \n",
+  "comment // stops before the end, `..=` includes it. A bare `..` stays only where",
+  "newline \n",
+  "comment // there is no upper bound, in a refinement.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Digit",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..=",
+        ["Literal", "int 9"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Small",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..<",
+        ["Literal", "int 10"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Count",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct .."
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Low",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        "punct ..=",
+        ["Literal", "int 100"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Name",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper String"],
+      "lower len",
+      ["Range",
+        ["Literal", "int 1"],
+        "punct ..<",
+        ["Literal", "int 65"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // `..<` and `..=` at a line end need an upper bound, so the line goes on.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Wrapped",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..<",
+        "newline \n",
+        ["Literal", "int 10"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper WrappedEq",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..=",
+        "newline \n",
+        ["Literal", "int 10"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        ["Literal", "int 0"],
+        "punct ..<",
+        ["NameExpr", "lower n"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        ["Literal", "int 0"],
+        "punct ..<",
+        "newline \n",
+        ["NameExpr", "lower n"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        ["Literal", "int 0"],
+        "punct ..=",
+        "newline \n",
+        ["NameExpr", "lower n"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        ["Literal", "int 1"],
+        "punct ..=",
+        ["NameExpr", "lower n"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower n"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["RangePat", "int 0", "punct ..<", "int 10"],
+            "punct =>",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Literal", "int 0"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["RangePat", "int 10", "punct ..=", "int 19"],
+            "punct =>",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Literal", "int 1"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["RangePat", "punct -", "int 5", "punct ..=", "punct -", "int 1"],
+            "punct =>",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Literal", "int 2"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Literal", "int 3"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

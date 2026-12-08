@@ -1,0 +1,28 @@
+module app
+
+// A literal bound takes the type of the other bound, and must fit it:
+// type-literal-unrepresentable, once per literal.
+pub fn too_high(x: UInt8) -> Int {
+  var n = 0
+  for _ in x..=300 {
+    n = n + 1
+  }
+  return n
+}
+
+pub fn negative(x: UInt8) -> Int {
+  var n = 0
+  for _ in -1..<x {
+    n = n + 1
+  }
+  return n
+}
+
+pub fn pattern(x: UInt8) -> Int {
+  match x {
+    0..=300 => 0,
+    _ => 1,
+  }
+}
+
+type Wide = UInt8 in 1..=256

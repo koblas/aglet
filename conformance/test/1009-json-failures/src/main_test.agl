@@ -94,7 +94,7 @@ fn test_a_duplicate_key_in_parse(t: Test) {
 // JS-9: text nested over 1,000 levels.
 fn test_too_deep(t: Test) {
   var text = ""
-  for _ in 0..1001 {
+  for _ in 0..<1001 {
     text = f"{text}["
   }
   t.equal(json.parse(text), want: Ok(json.Null))
@@ -259,7 +259,7 @@ fn test_a_trap(t: Test) {
 // Decoding reserves the tree its text may need first.
 fn test_text_past_the_heap(t: Test) {
   var items = "0"
-  for _ in 0..19 {
+  for _ in 0..<19 {
     items = f"{items},{items}"
   }
   t.equal(json.decode<List<Int>>(f"[{items}]").is_ok(), want: true)

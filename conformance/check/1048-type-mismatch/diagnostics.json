@@ -479,12 +479,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 20,
+        "col": 21,
         "line": 130
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
+        "col": 18,
         "line": 130
       }
     }

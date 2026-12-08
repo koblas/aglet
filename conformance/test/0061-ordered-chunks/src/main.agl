@@ -23,7 +23,7 @@ pub fn descending(n: Int) -> List<Int> {
   ascending(n).reverse()
 }
 
-/// `0 .. n - 1` in a scrambled order; `n` is a prime other than 37.
+/// `0..=n - 1` in a scrambled order; `n` is a prime other than 37.
 pub fn scrambled(n: Positive) -> List<Int> {
   ascending(n).map(fn(i) { i * 37 % n })
 }
@@ -47,7 +47,7 @@ pub fn set_of(items: List<Int>) -> Set<Int> {
 }
 
 /// Built-in order, except that looking for `Off(2)` traps when the stored
-/// value is above 250: a search of `0 .. 499` for 2 meets 250, 125, 62,
+/// value is above 250: a search of `0..=499` for 2 meets 250, 125, 62,
 /// 31, 15, 7, 3, 1 and 2 and nothing above 250, so it traps only if the pairs
 /// a search compares change (design 377).
 pub type Off = new Int

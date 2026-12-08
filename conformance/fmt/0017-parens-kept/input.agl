@@ -24,4 +24,4 @@ fn f(a: Int, b: Int, c: Bool, p: Bool, q: Bool) -> Bool {
   return w
 }
 
-type Small = (Byte | Word) in 0..10
+type Small = (Byte | Word) in 0..<10

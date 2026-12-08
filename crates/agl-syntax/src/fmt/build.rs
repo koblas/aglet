@@ -1572,7 +1572,7 @@ fn space_between(prev: Prev, next: Prev) -> bool {
             | Punct::Dot
             | Punct::Question,
         ) => return false,
-        // A parenthesised high end sits against its `..`/`..=`, as any
+        // A parenthesised high end sits against its range operator, as any
         // other does (F-31).
         T::Punct(Punct::LParen) => {
             return !(ends_operand(prev)
@@ -1580,20 +1580,23 @@ fn space_between(prev: Prev, next: Prev) -> bool {
                     prev.kind,
                     T::Keyword(Keyword::Fn)
                         | T::Keyword(Keyword::Budget)
-                        | T::Punct(Punct::DotDot | Punct::DotDotEq)
+                        | T::Punct(Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq)
                 ));
         }
         // A keyword that does not end an operand keeps its space, and so
         // does a refinement's `len`, a keyword there though it lexes as a
         // name (F-31).
-        T::Punct(Punct::DotDot | Punct::DotDotEq) => {
+        T::Punct(Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq) => {
             return matches!(prev.kind, T::Keyword(_)) && !ends_operand(prev)
                 || prev.kind == T::Lower && prev.parent == SyntaxKind::RefineDef
                 || prev.kind == p(Punct::Comma);
         }
         _ => {}
     }
-    if matches!(prev.kind, T::Punct(Punct::DotDot | Punct::DotDotEq)) {
+    if matches!(
+        prev.kind,
+        T::Punct(Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq)
+    ) {
         return next.kind == p(Punct::LBrace);
     }
     if prev.kind == p(Punct::LBrace) && next.kind == p(Punct::RBrace) {

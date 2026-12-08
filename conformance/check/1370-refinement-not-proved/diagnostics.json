@@ -3139,66 +3139,6 @@
         "applicability": "review",
         "edits": [
           {
-            "replace": "Small.of(i)",
-            "span": {
-              "end": {
-                "col": 21,
-                "line": 355
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 20,
-                "line": 355
-              }
-            }
-          }
-        ],
-        "title": "check it with `Small.of`, which returns an `Option<Small>`"
-      },
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "i.clamp(low: 0, high: 9)",
-            "span": {
-              "end": {
-                "col": 21,
-                "line": 355
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 20,
-                "line": 355
-              }
-            }
-          }
-        ],
-        "title": "clamp it into `Small`"
-      }
-    ],
-    "message": "`Small` takes 0..=9, but this value may be any `Int`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 21,
-        "line": 355
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 355
-      }
-    }
-  },
-  {
-    "code": "contract-refinement-not-proved",
-    "docs": "agl explain contract-refinement-not-proved",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
             "replace": "Name.of(\"\"\"\n      abcd\"\"\")",
             "span": {
               "end": {

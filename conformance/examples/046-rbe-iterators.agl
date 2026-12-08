@@ -26,9 +26,9 @@ fn fibonacci() -> Fibonacci {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
-  console.print("Four consecutive `next` calls on 0..3")?
+  console.print("Four consecutive `next` calls on 0..<3")?
   var rest = Seq.range(from: 0, to: 3)
-  for _ in 0..4 {
+  for _ in 0..<4 {
     match rest.split_first() {
       Some((item, tail)) => {
         console.print(f"> Some({item})")?
@@ -38,8 +38,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     }
   }
 
-  console.print("Iterate through 0..3 using `for`")?
-  for i in 0..3 {
+  console.print("Iterate through 0..<3 using `for`")?
+  for i in 0..<3 {
     console.print(f"> {i}")?
   }
 

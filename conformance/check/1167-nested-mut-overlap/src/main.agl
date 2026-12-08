@@ -416,7 +416,7 @@ fn other_sequences() -> Int {
   var c = Tally(0)
   let s = f"{c.n}{bump(mut c)}"
   var k = 0
-  for i in c.n..bump(mut c) {
+  for i in c.n..<bump(mut c) {
     k = k + i
   }
   return s.len() + k + adder(mut c)(c.n)

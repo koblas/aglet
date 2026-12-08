@@ -15,7 +15,7 @@ fn test_bytes_read_from_a_chunk_stop_counting(t: Test)
   let (sr, sw) = l.accept()?.split()
   send(cw)?
   var got = 0
-  for _ in 0..127 {
+  for _ in 0..<127 {
     got = got + Int(sr.read(max: 8192)?.or(Bytes.empty()).len())
   }
   let big = bytes_of(4194304)

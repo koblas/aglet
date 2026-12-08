@@ -1,0 +1,75 @@
+module app
+
+// A `for` loop over `..=` ends after the end without computing the next
+// value: no trap and no wrap at a type's `max_value` (DOC-SPEC 7).
+fn test_every_byte(t: Test) {
+  var n = 0
+  for _ in UInt8.min_value..=UInt8.max_value {
+    n = n + 1
+  }
+  t.equal(n, want: 256)
+}
+
+fn test_signed_max(t: Test) {
+  var n = 0
+  for _ in Int8.min_value..=Int8.max_value {
+    n = n + 1
+  }
+  t.equal(n, want: 256)
+}
+
+fn test_largest_value_once(t: Test) {
+  var seen: List<UInt64> = []
+  for w in UInt64.max_value..=UInt64.max_value {
+    seen.push(w)
+  }
+  t.equal(seen, want: [UInt64.max_value])
+}
+
+fn test_int_max_once(t: Test) {
+  var n = 0
+  for _ in Int.max_value..=Int.max_value {
+    n = n + 1
+  }
+  t.equal(n, want: 1)
+}
+
+// When the start is past the end, or equal to it under `..<`, the body
+// does not run.
+fn test_empty(t: Test) {
+  var n = 0
+  for _ in 5..<5 {
+    n = n + 1
+  }
+  for _ in 6..=5 {
+    n = n + 1
+  }
+  for _ in 9..<2 {
+    n = n + 1
+  }
+  t.equal(n, want: 0)
+}
+
+fn test_exclusive_and_inclusive(t: Test) {
+  var a: List<Int> = []
+  for i in 0..<3 {
+    a.push(i)
+  }
+  var b: List<Int> = []
+  for i in 0..=3 {
+    b.push(i)
+  }
+  t.equal(a, want: [0, 1, 2])
+  t.equal(b, want: [0, 1, 2, 3])
+}
+
+// The bounds are evaluated once, before the first pass.
+fn test_bounds_once(t: Test) {
+  var end = 3
+  var n = 0
+  for _ in 0..<end {
+    end = end + 1
+    n = n + 1
+  }
+  t.equal(n, want: 3)
+}

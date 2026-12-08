@@ -42,7 +42,7 @@
       ["PathType", "upper Int"],
       "keyword in",
       ["Range",
-        "punct ..",
+        "punct ..=",
         ["PrefixExpr",
           "punct -",
           ["Literal", "int 1"]
@@ -115,7 +115,7 @@
           "punct -",
           ["Literal", "int 10"]
         ],
-        "punct ..",
+        "punct ..<",
         ["Literal", "int 10"]
       ]
     ]

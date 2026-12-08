@@ -2596,7 +2596,7 @@ fn mut_finals(
 /// (decision RC-1), so the test ends as not built rather than trapping.
 pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
     let bounds = |low: Option<String>, high: Option<String>, inclusive: bool| {
-        let op = if inclusive { "..=" } else { ".." };
+        let op = if inclusive { "..=" } else { "..<" };
         format!(
             "{}{}{}",
             low.unwrap_or_default(),

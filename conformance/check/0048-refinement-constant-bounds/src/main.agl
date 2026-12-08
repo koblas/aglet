@@ -22,7 +22,7 @@ type Signed = Int in floor..=-1
 
 type Chained = Int in 0..=same_cap
 
-type Exclusive = Int in 0..cap
+type Exclusive = Int in 0..<cap
 
 type Gate = { open: Bool }
 

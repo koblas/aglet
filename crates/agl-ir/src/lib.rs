@@ -827,7 +827,7 @@ pub enum Stmt {
         value: Expr,
         body: Expr,
     },
-    /// `for p in low..high` or `low..=high`, over `Int`.
+    /// `for p in low..<high` or `low..=high`, over an integer type.
     ForRange {
         pat: Pat,
         low: Expr,

@@ -457,7 +457,7 @@ fn labelled_loop(p: &mut Parser<'_>) {
     }
 }
 
-/// `"for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`, or `"for"
+/// `"for" Pattern "in" Expr [ ( "..<" | "..=" ) Expr ] Block`, or `"for"
 /// Block`, inside the started node `m`.
 fn for_stmt(p: &mut Parser<'_>, m: Marker) {
     p.bump();
@@ -468,16 +468,20 @@ fn for_stmt(p: &mut Parser<'_>, m: Marker) {
     }
     patterns::pattern(p);
     p.expect_kw(Keyword::In);
-    if at_range_op(p) {
-        missing_bound(p, p.cur.current_index(), "before");
-    } else {
+    let start = !at_range_op(p);
+    if start {
         exprs::expr(p);
+    } else {
+        missing_bound(p, p.cur.current_index(), "before");
     }
     if at_range_op(p) {
         let op = p.cur.current_index();
         p.bump();
         if exprs::at_expr_start(p) {
             exprs::expr(p);
+            if start {
+                end_ambiguous(p, op);
+            }
         } else {
             missing_bound(p, op, "after");
         }
@@ -486,8 +490,34 @@ fn for_stmt(p: &mut Parser<'_>, m: Marker) {
     m.complete(p, SyntaxKind::ForStmt);
 }
 
-fn at_range_op(p: &Parser<'_>) -> bool {
-    p.at_p(Punct::DotDot) || p.at_p(Punct::DotDotEq)
+/// At `..`, `..<` or `..=`.
+pub(crate) fn at_range_op(p: &Parser<'_>) -> bool {
+    matches!(p.current(), TokenKind::Punct(op) if op.is_range_op())
+}
+
+/// `syntax-range-end-ambiguous` when the range operator at raw index `op`,
+/// which has an upper bound, is a bare `..`. The safe fix writes `..<`;
+/// everything downstream already reads a bare `..` as `..<` (D-47).
+pub(crate) fn end_ambiguous(p: &mut Parser<'_>, op: usize) {
+    if p.cur.raw_kind(op) != TokenKind::Punct(Punct::DotDot) {
+        return;
+    }
+    let span = p.span_at(op);
+    let d = Diagnostic::error(
+        "syntax-range-end-ambiguous",
+        span,
+        "a range between two bounds says whether it includes its end: write `..<` to stop \
+         before the end, or `..=` to include it",
+    )
+    .with_fix(
+        "write `..<`",
+        Applicability::Safe,
+        vec![Edit {
+            span,
+            replace: "..<".to_string(),
+        }],
+    );
+    p.report(d);
 }
 
 /// E0058 at the range operator at raw index `op`: a range in a `for`
@@ -502,6 +532,18 @@ pub(crate) fn missing_bound(p: &mut Parser<'_>, op: usize, side: &str) {
             p.text_at(op)
         ),
     );
+    p.report(d);
+}
+
+/// E0058 at the `..<` or `..=` at raw index `op` in a refinement: both name
+/// an end, so they need an upper bound (R-5).
+pub(crate) fn refinement_bound_missing(p: &mut Parser<'_>, op: usize) {
+    let msg = format!(
+        "this range needs an upper bound after `{}`: a range with no upper bound is written \
+         `a..`, as in `Int in 0..`",
+        p.text_at(op)
+    );
+    let d = Diagnostic::error("syntax-range-bound-missing", p.span_at(op), msg);
     p.report(d);
 }
 

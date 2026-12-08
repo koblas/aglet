@@ -120,17 +120,17 @@
     "code": "type-literal-unrepresentable",
     "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
-    "message": "`..129` lies outside `Int8`",
+    "message": "`..<129` lies outside `Int8`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 44,
+        "col": 45,
         "line": 31
       },
       "file": "src/main.agl",
       "start": {
-        "col": 33,
+        "col": 34,
         "line": 31
       }
     }

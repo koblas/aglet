@@ -103,12 +103,12 @@ fn test_finishing_replaces_a_file(t: Test) -> Result<(), fs.Error | stream.Error
 // Writes larger than the buffer, and many small ones.
 fn test_large_and_small_writes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   var parts: List<String> = []
-  for _ in 0..2000 {
+  for _ in 0..<2000 {
     parts.push("xxxxxxxxxx")
   }
   let w = t.io.fs.create("big")?
   w.write_string(string.concat(parts))?
-  for _ in 0..1000 {
+  for _ in 0..<1000 {
     w.write_string("y")?
   }
   w.finish()?

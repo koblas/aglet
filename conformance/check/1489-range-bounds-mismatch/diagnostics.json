@@ -1,0 +1,350 @@
+[
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int32(",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 9
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "convert the narrower bound with `Int32(…)`"
+      }
+    ],
+    "message": "the bounds of this range have two integer types, `UInt8` and `Int32`: both bounds have one type, which the loop name takes",
+    "related": [
+      {
+        "message": "the first bound is `UInt8`",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 17
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "convert the narrower bound with `Int(…)`"
+      }
+    ],
+    "message": "the bounds of this range have two integer types, `Int` and `Int16`: both bounds have one type, which the loop name takes",
+    "related": [
+      {
+        "message": "the first bound is `Int`",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [],
+    "message": "the bounds of this range have two integer types, `Int` and `UInt64`: both bounds have one type, which the loop name takes",
+    "related": [
+      {
+        "message": "the first bound is `Int`",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int8(",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 37
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 37
+              }
+            }
+          }
+        ],
+        "title": "convert the narrower bound with `Int8(…)`"
+      }
+    ],
+    "message": "the bounds of this range have two integer types, `UInt8` and `Int8`: both bounds have one type, which the loop name takes",
+    "related": [
+      {
+        "message": "the first bound is `UInt8`",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 51
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 51
+              }
+            }
+          }
+        ],
+        "title": "convert the narrower bound with `Int(…)`"
+      }
+    ],
+    "message": "the bounds of this range have two integer types, `Int32` and `Int`: both bounds have one type, which the loop name takes",
+    "related": [
+      {
+        "message": "the first bound is `Int32`",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 51
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 51
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "a bound of a refinement of `Int` is an `Int`, and `limit` is an `Int32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 68
+      }
+    }
+  }
+]

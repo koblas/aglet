@@ -1,0 +1,22 @@
+module app
+
+// With two literal bounds, a `for` loop counts over `Int`: the loop name's
+// type is not inferred from how it is used.
+pub fn literals() -> List<UInt8> {
+  var out: List<UInt8> = []
+  for i in 0..<10 {
+    out.push(i)
+  }
+  return out
+}
+
+// The loop name has the type of the bounds: `UInt8` bounds give a `UInt8`,
+// not an `Int`.
+pub fn bytes(lo: UInt8; hi: UInt8) -> Int {
+  var total = 0
+  for b in lo..<hi {
+    let n: Int = b
+    total = total + n
+  }
+  return total
+}

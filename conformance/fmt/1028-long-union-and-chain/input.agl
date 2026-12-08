@@ -4,7 +4,7 @@ fn f(a: Int) -> Int {
   let x: Aaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccc | Dddddddddddddddddddd | Eeeeeeeeee = y
   let z = aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccc.dddddddddddddddddddddddddd
   let w = aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbb(a)?.ccccccccccccccccccccccc(a)?.ddddddddddddddddddddd?
-  for i in 0..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+  for i in 0..<aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
     i
   }
   return a

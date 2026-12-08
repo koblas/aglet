@@ -1,0 +1,21 @@
+module app
+
+// `..<` spaces as `..=` does: no space on either side, except after a
+// keyword that does not end an operand.
+type B = Bool in false..<true
+
+type Name = String len ..<64
+
+type Small = Int in 0..<10
+
+fn f(n: Int) {
+  for i in 0..<n {
+    g(i)
+  }
+  match n {
+    0..<10 => g(0),
+    _ => g(1),
+  }
+}
+
+fn g(n: Int) {}

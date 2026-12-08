@@ -94,7 +94,7 @@ fn test_else_is_still_a_switch_point(t: Test) {
       let job = g.spawn(fn(io) { io.log.info("task") })
       let open = false
       let (_, rx) = task.channel<Int>(g.io, capacity: 1)
-      for _ in 0..8 {
+      for _ in 0..<8 {
         let r = select {
           m = rx.recv(g.io) if open => got(m),
           else => "else",
@@ -204,12 +204,12 @@ fn test_a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> 
 fn test_several_ready_follow_the_seed(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (atx, arx) = task.channel<String>(t.io, capacity: 8)
   let (btx, brx) = task.channel<String>(t.io, capacity: 8)
-  for _ in 0..8 {
+  for _ in 0..<8 {
     atx.send(t.io, "a")?
     btx.send(t.io, "b")?
   }
   var picks = ""
-  for _ in 0..8 {
+  for _ in 0..<8 {
     let p = select {
       m = arx.recv(t.io) => m.or("-"),
       m = brx.recv(t.io) => m.or("-"),

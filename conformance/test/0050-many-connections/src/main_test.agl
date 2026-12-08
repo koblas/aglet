@@ -11,7 +11,7 @@ fn test_many_connections_one_after_another(t: Test)
 {
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
   var total = 0
-  for _ in 0..2000 {
+  for _ in 0..<2000 {
     let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
     let (sr, sw) = l.accept()?.split()
     cw.write_string("ping")?
@@ -35,10 +35,10 @@ fn test_a_large_chunk_in_small_reads(t: Test) -> Result<(), net.Error | stream.E
   cw.write_string(big)?
   cw.flush()?
   var got = 0
-  for _ in 0..8 {
+  for _ in 0..<8 {
     got = got + Int(sr.read(max: 8192)?.or(Bytes.empty()).len())
   }
-  for _ in 0..1000 {
+  for _ in 0..<1000 {
     sw.write_string("y")?
     sw.flush()?
   }

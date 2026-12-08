@@ -92,7 +92,7 @@ pub fn drain(io: Io) -> Int {
 
 pub fn firsts(io: Io) -> Int {
   var n = 0
-  for _ in 0..2 {
+  for _ in 0..<2 {
     guard let Some(a) = open_a(io) else {
       return n
     }

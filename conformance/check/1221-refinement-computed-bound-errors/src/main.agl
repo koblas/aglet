@@ -28,7 +28,7 @@ type NegLen = String len 0..=-cap
 
 fn neg_len() -> NegLen { "a" }
 
-type ExclusivePast = Int8 in 0..small + 124
+type ExclusivePast = Int8 in 0..<small + 124
 
 fn exclusive_past() -> ExclusivePast { 1 }
 

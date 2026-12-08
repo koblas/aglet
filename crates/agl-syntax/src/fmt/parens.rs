@@ -429,10 +429,10 @@ mod tests {
     #[test]
     fn refinement_types() {
         for (src, want) in [
-            ("type T = (Int) in 0..10", "type T = Int in 0..10"),
-            ("type T = (A | B) in 0..10", "type T = (A | B) in 0..10"),
-            ("type T = (A) | B in 0..10", "type T = (A) | B in 0..10"),
-            ("type T = (A) | (B) in 0..10", "type T = (A) | B in 0..10"),
+            ("type T = (Int) in 0..<10", "type T = Int in 0..<10"),
+            ("type T = (A | B) in 0..<10", "type T = (A | B) in 0..<10"),
+            ("type T = (A) | B in 0..<10", "type T = (A) | B in 0..<10"),
+            ("type T = (A) | (B) in 0..<10", "type T = (A) | B in 0..<10"),
             ("type T = new (A | B)", "type T = new A | B"),
         ] {
             let out = format(&format!("module m\n\n{src}\n")).unwrap_or_else(|e| format!("{e:?}"));

@@ -1,0 +1,19 @@
+module m
+
+// A bare `..` with an upper bound does not say whether it includes its
+// end: syntax-range-end-ambiguous, once per range, with a safe fix to
+// `..<`. Each range parses on as `..<`, so nothing else is reported. A
+// refinement with no lower bound counts too: `..10` becomes `..<10`.
+type Small = Int in 0..10
+
+type Low = Int in ..10
+
+fn f(n: Int) {
+  for i in 0..n {
+    g(i)
+  }
+  match n {
+    1..9 => g(0),
+    _ => g(1),
+  }
+}

@@ -69,6 +69,7 @@ pub(crate) fn continues(kind: TokenKind) -> bool {
                 | Punct::Arrow
                 | Punct::FatArrow
                 | Punct::DotDot
+                | Punct::DotDotLt
                 | Punct::DotDotEq
                 | Punct::LParen
                 | Punct::LBracket

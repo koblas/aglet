@@ -854,6 +854,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             Some((arm, SyntaxKind::MatchArm)) if w.ast.nodes(arm).next() == Some(bn) => {
                 self.arm_interval(arm)
             }
+            Some((f, SyntaxKind::ForStmt)) if self.kind(bn) == Some(SyntaxKind::BindPat) => {
+                self.loop_interval(f)
+            }
             _ => (None, false),
         };
         // A value at a refined binding type was judged against it where
@@ -868,6 +871,46 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         };
         self.bind_memo.insert(id, v);
         (v, true)
+    }
+
+    /// The interval of the loop name of `for` `f` over a range (DOC-SPEC
+    /// 12): from the start's low to the end's high under `..=`, or one
+    /// below it under `..<`. `None` for a `for` over a collection, and when
+    /// that interval is empty: the body never runs, and the name keeps its
+    /// type's range (R-2, IMP-13).
+    fn loop_interval(&mut self, f: u32) -> Val {
+        let w = self.w;
+        let mut inclusive = false;
+        let mut range = false;
+        for t in w.ast.tokens(f) {
+            if let Some(TokenKind::Punct(op)) = w.ast.token(t).map(|k| k.kind)
+                && op.is_range_op()
+            {
+                (range, inclusive) = (true, op.range_is_inclusive());
+            }
+        }
+        let mut bounds = w.ast.nodes(f).skip(1);
+        let (Some(start), Some(end)) = (bounds.next(), bounds.next()) else {
+            return (None, false);
+        };
+        if !range {
+            return (None, false);
+        }
+        let (a, ta) = self.ivt(start);
+        let (b, tb) = self.ivt(end);
+        let taint = ta || tb;
+        let (Some(a), Some(b)) = (a, b) else {
+            return (None, taint);
+        };
+        let top = if inclusive {
+            b.hi
+        } else {
+            b.hi.saturating_sub(1)
+        };
+        if a.is_empty() || b.is_empty() || top < a.lo {
+            return (None, taint);
+        }
+        (Some(Iv::new(a.lo, top)), taint)
     }
 
     /// What arm `arm` leaves of its `match`'s integer scrutinee: a literal

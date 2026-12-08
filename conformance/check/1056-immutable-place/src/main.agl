@@ -23,7 +23,7 @@ fn places(c: Counter, n: Int) -> Int {
   k.count = 5
   limit = 6
   grow(mut x)
-  for i in 0..3 {
+  for i in 0..<3 {
     i = 0
   }
   return x + n + c.count + k.count

@@ -54,7 +54,7 @@ fn small(n: Int8) -> Int {
 
 fn byte(n: UInt8) -> Int {
   match n {
-    0..10 => 0,
+    0..<10 => 0,
     10..=255 => 1,
   }
 }

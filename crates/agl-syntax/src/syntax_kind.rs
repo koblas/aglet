@@ -57,7 +57,7 @@ syntax_kinds! {
     NewtypeDef,
     /// `Type Refine` in `TypeDef`.
     RefineDef,
-    /// `Range = [ Expr ] ( ".." | "..=" ) [ Expr ]`, in a refinement.
+    /// `Range = [ Expr ] ( "..<" | "..=" ) Expr | Expr ".."`, in a refinement.
     Range,
     /// `InterfaceDecl`.
     InterfaceDecl,
@@ -114,7 +114,7 @@ syntax_kinds! {
     VarStmt,
     /// `Place "=" Expr`.
     AssignStmt,
-    /// `[ Label ] "for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`.
+    /// `[ Label ] "for" Pattern "in" Expr [ ( "..<" | "..=" ) Expr ] Block`.
     /// A label is its `lower` and `:` tokens, first in the loop's node.
     ForStmt,
     /// `[ Label ] "for" Block`: the loop with no condition.
@@ -202,7 +202,7 @@ syntax_kinds! {
     BindPat,
     /// `Literal = [ "-" ] IntLit | StringLit | "true" | "false"` (gap 9).
     LiteralPat,
-    /// `[ "-" ] IntLit ( ".." | "..=" ) [ "-" ] IntLit`.
+    /// `[ "-" ] IntLit ( "..<" | "..=" ) [ "-" ] IntLit`.
     RangePat,
     /// `PatPath [ "(" SubPats ")" ]`, with `PatPath = [ lower "." ] Upper`.
     CtorPat,

@@ -89,7 +89,7 @@ fn lone_changes() -> Int {
   var u = Tally(0)
   let s = f"{u.n}{bump(mut t)}"
   var k = 0
-  for i in u.n..bump(mut t) {
+  for i in u.n..<bump(mut t) {
     k = k + i
   }
   return s.len() + k + adder(mut t)(u.n)

@@ -3,7 +3,7 @@
 // Intent: Go's one loop keyword in all its shapes: condition only, three-clause,
 //   range over an int, an endless loop left with break, and continue.
 // Adaptation: AGL splits the shapes. A condition loop is `while`, a counting loop is
-//   `for i in a..b`, and an endless loop is `for {}`, as in Go. There is no `i++` (E0022),
+//   `for i in a..<b`, and an endless loop is `for {}`, as in Go. There is no `i++` (E0022),
 //   and no shadowing (E0160), so each loop gets its own counter name.
 
 module for_loops
@@ -17,11 +17,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     i = i + 1
   }
 
-  for j in 0..3 {
+  for j in 0..<3 {
     console.print(f"{j}")?
   }
 
-  for k in 0..3 {
+  for k in 0..<3 {
     console.print(f"range {k}")?
   }
 
@@ -30,7 +30,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     break
   }
 
-  for n in 0..6 {
+  for n in 0..<6 {
     if n % 2 == 0 {
       continue
     }

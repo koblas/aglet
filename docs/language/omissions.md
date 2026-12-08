@@ -18,7 +18,7 @@ grow from what models actually write.
 | `foreign-try-catch` | `try`, `catch`, `throw` | Return a `Result` and propagate with `?` | Built |
 | `foreign-null-value` | `null`, `nil`, `undefined` | `Option` | Not yet |
 | `foreign-compound-assignment` | `x += 1`, `x++` | `x = x + 1` | Built |
-| `foreign-c-for-loop` | `for (i = 0; ...)`, `range(n)` | `for i in 0..n` | Built |
+| `foreign-c-for-loop` | `for (i = 0; ...)`, `range(n)` | `for i in 0..<n` | Built |
 | `foreign-let-mut` | `let mut x` | `var x` | Built |
 | `foreign-class-inheritance` | `class`, `this`, `extends` | `type`, `impl` and `self`. There is no inheritance | Built |
 | `foreign-ternary-operator` | `c ? a : b` | `if c { a } else { b }` | Built |

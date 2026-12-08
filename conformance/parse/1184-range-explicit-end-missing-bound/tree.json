@@ -1,0 +1,95 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // `..<` and `..=` name an end, so they need one. A refinement with no",
+  "newline \n",
+  "comment // upper bound writes a bare `..`, as in `Int in 0..` (or `T in ..` with",
+  "newline \n",
+  "comment // neither bound, decision SR-G2f).",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper A",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..<"
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper B",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..="
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // In a `for` header both bounds are required: a missing start is",
+  "newline \n",
+  "comment // syntax-range-bound-missing alone, with no second report for the bare",
+  "newline \n",
+  "comment // `..`.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        "punct ..",
+        ["NameExpr", "lower n"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower g"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

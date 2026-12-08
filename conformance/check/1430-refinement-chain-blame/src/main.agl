@@ -10,9 +10,9 @@ let floor: Int = one()
 
 fn one() -> Int { 1 }
 
-type Lo = Int in floor..9
+type Lo = Int in floor..<9
 
-type Hi = Lo in 1..5
+type Hi = Lo in 1..<5
 
 fn hi() -> Hi { 3 }
 
@@ -21,7 +21,7 @@ fn hi_out() -> Hi { 7 }
 
 // A bound that already has an error proves nothing and reports nothing:
 // its E0199 is the root cause.
-type Rec = Int in 0..Other
+type Rec = Int in 0..<Other
 
 type SubRec = Rec in 0..=2
 
@@ -41,7 +41,7 @@ fn zero_divisor(a: Int) -> Int {
 
 // A bound is a value of the base (SR-G2): a literal of another type is
 // E0200, one outside the base's values E0201; no use reports more.
-type Text = Int in 0.."x"
+type Text = Int in 0..<"x"
 
 type Half = Int in 0..=1.5
 
@@ -88,7 +88,7 @@ fn from_int(n: Int) -> Option<Small> {
 // A literal too large for any integer type is still a literal (SR-G2).
 type Big = UInt64 in 0..=18446744073709551616
 
-type Endless = String len 0..99999999999999999999999
+type Endless = String len 0..<99999999999999999999999
 
 // A `len` chain: the bound lies outside the base's lengths.
 type Code = String len 2..=5
@@ -105,15 +105,15 @@ type Top = Mid in 0..=10
 fn top() -> Top { 5 }
 
 // A formatting error over the range hides nothing (SR-G2).
-type Spaced = Int8 in 0 ..  300
+type Spaced = Int8 in 0 ..<  300
 
 // A range that holds no value (SR-G2).
 type Empty = Int in 5..=3
 
-type Point = Int8 in 100..100
+type Point = Int8 in 100..<100
 
 // An exclusive end is written as it is, and judged by its last value.
-type Past = Pct in 50..102
+type Past = Pct in 50..<102
 
 // A constant bound of another type (SR-G2).
 let label: String = "x"

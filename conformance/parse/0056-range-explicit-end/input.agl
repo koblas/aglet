@@ -1,0 +1,44 @@
+module m
+
+// A range between two bounds says whether it includes its end: `..<`
+// stops before the end, `..=` includes it. A bare `..` stays only where
+// there is no upper bound, in a refinement.
+type Digit = Int in 0..=9
+
+type Small = Int in 0..<10
+
+type Count = Int in 0..
+
+type Low = Int in ..=100
+
+type Name = String len 1..<65
+
+// `..<` and `..=` at a line end need an upper bound, so the line goes on.
+type Wrapped = Int in 0..<
+  10
+
+type WrappedEq = Int in 0..=
+  10
+
+fn f(n: Int) {
+  for i in 0..<n {
+    g(i)
+  }
+  for i in 0..<
+    n {
+    g(i)
+  }
+  for i in 0..=
+    n {
+    g(i)
+  }
+  for i in 1..=n {
+    g(i)
+  }
+  match n {
+    0..<10 => g(0),
+    10..=19 => g(1),
+    -5..=-1 => g(2),
+    _ => g(3),
+  }
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `UInt8`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `UInt8`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 18
+      }
+    }
+  }
+]

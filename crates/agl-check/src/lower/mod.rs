@@ -1320,8 +1320,9 @@ pub(crate) fn range_ends(ast: &Ast<'_>, range: u32) -> (Option<u32>, Option<u32>
     for c in ast.children(range) {
         match c {
             Child::Token(t) => match ast.token(*t).map(|k| k.kind) {
-                Some(TokenKind::Punct(Punct::DotDot)) => dots = true,
-                Some(TokenKind::Punct(Punct::DotDotEq)) => (dots, inclusive) = (true, true),
+                Some(TokenKind::Punct(op)) if op.is_range_op() => {
+                    (dots, inclusive) = (true, op.range_is_inclusive());
+                }
                 _ => {}
             },
             Child::Node(n) if dots => high = Some(*n),

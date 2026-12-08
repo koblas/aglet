@@ -179,7 +179,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 23,
+        "col": 24,
         "line": 39
       },
       "file": "src/main.agl",

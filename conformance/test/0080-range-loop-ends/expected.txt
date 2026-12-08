@@ -1,0 +1,9 @@
+ok    app.test_every_byte
+ok    app.test_signed_max
+ok    app.test_largest_value_once
+ok    app.test_int_max_once
+ok    app.test_empty
+ok    app.test_exclusive_and_inclusive
+ok    app.test_bounds_once
+
+7 tests: 7 passed, 0 failed

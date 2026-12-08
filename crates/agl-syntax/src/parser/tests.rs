@@ -471,7 +471,10 @@ fn every_message_is_reachable() {
             "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1 2,\n  }\n}\n",
             "expected `,` after the match arm",
         ),
-        ("module m\ntype X = Int in 5\n", "expected `..` or `..=`"),
+        (
+            "module m\ntype X = Int in 5\n",
+            "expected `..<`, `..=` or `..`",
+        ),
         (
             "module m\nbench \"b\" budget(speed: 1) {}\n",
             "expected `time`, `allocs`, `bytes` or `copied`",

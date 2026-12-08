@@ -54,7 +54,7 @@ pub fn join_after(
 }
 
 pub fn fill(xs: mut List<Int>, n: Int) {
-  for i in 0..n {
+  for i in 0..<n {
     xs.push(i)
   }
 }

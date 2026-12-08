@@ -20,7 +20,7 @@ type Short = String len 1..=most_len
 
 type Unit = Float in 0.0..=top
 
-type Exclusive = Int in 0..cap
+type Exclusive = Int in 0..<cap
 
 type Gate = { open: Bool }
 

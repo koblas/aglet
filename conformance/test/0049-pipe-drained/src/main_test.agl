@@ -14,7 +14,7 @@ fn test_drained_pipe_bytes_stop_counting(t: Test)
   let (sr, sw) = l.accept()?.split()
   let b = block()
   var total = 0
-  for _ in 0..40000 {
+  for _ in 0..<40000 {
     w.write_string(b)?
     w.flush()?
     total = total + Int(sr.read(max: 2048)?.or(Bytes.empty()).len())

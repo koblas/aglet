@@ -18,12 +18,12 @@ type Wide = Pct in 50..
 
 type Ratio = Float in 0.0..=1.0
 
-type Low = Ratio in 0.0..0.5
+type Low = Ratio in 0.0..<0.5
 
 type Lowish = Ratio in 0.0..=0.5
 
-// At a tie, `..` wins; both `..=` keep it.
-type Edge = Ratio in 0.0..1.0
+// At a tie, `..<` wins; both `..=` keep it.
+type Edge = Ratio in 0.0..<1.0
 
 type Same = Ratio in 0.0..=1.0
 

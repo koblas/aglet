@@ -16,7 +16,7 @@ impl Ord for Hot {
   }
 }
 
-/// `Hot(0) .. Hot(n - 1)`, each mapped to its number.
+/// `Hot(0)..=Hot(n - 1)`, each mapped to its number.
 pub fn hot_map(n: Int) -> Map<Hot, Int> {
   Map.from(
     Seq.range(from: 0, to: n)

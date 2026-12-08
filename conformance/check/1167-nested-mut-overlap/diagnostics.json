@@ -1897,12 +1897,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
+        "col": 28,
         "line": 419
       },
       "file": "src/main.agl",
       "start": {
-        "col": 26,
+        "col": 27,
         "line": 419
       }
     }

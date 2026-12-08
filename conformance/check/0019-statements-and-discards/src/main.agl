@@ -14,7 +14,7 @@ fn unit_body(io: Io, n: Int) {
   if n > 0 {
     log("positive")
   }
-  for i in 0..n {
+  for i in 0..<n {
     log(json.encode(i))
   }
   var k = 0

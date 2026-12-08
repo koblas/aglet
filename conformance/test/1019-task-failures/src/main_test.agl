@@ -144,7 +144,7 @@ fn test_a_shielded_deadline_fails_a_check(t: Test) {
 fn test_more_than_1024_tasks(t: Test) {
   t.io
     .group(fn(g) {
-      for _ in 0..1025 {
+      for _ in 0..<1025 {
         g.spawn(fn(io) { nap(io, time.seconds(5)) })
           .cancel()
       }
@@ -156,7 +156,7 @@ fn test_more_than_1024_tasks(t: Test) {
 fn test_deep_tasks_count_with_the_heap(t: Test) {
   t.io
     .group(fn(g) {
-      for _ in 0..150 {
+      for _ in 0..<150 {
         g.spawn(fn(io) { dive(io, n: 40000) })
           .cancel()
       }

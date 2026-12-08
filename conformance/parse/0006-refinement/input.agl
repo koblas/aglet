@@ -2,8 +2,8 @@ module limits
 
 type Percent = Int in 0..=100
 type Natural = Int in 0..
-type Negative = Int in ..-1
+type Negative = Int in ..=-1
 type Name = String len 1..=64
 type NonEmpty<T> = List<T> len 1..
 type Sku = String matching "[A-Z]-[0-9]\{3\}"
-type Small = Int in -10..10
+type Small = Int in -10..<10

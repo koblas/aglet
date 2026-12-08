@@ -1033,7 +1033,7 @@ fn a_type(name: &str) -> String {
 
 /// Why bound `lit` is not a value of the base: E0200 for a literal of
 /// another type, E0201 for one outside the base, with the message. An
-/// exclusive high bound counts by its last value (`UInt8 in 0..256`).
+/// exclusive high bound counts by its last value (`UInt8 in 0..<256`).
 fn judge(
     kind: Kind,
     lit: &BoundLit,
@@ -1113,10 +1113,10 @@ fn judge(
     }
 }
 
-/// Bound `v` as written: `..v` for an exclusive high bound.
+/// Bound `v` as written: `..<v` for an exclusive high bound.
 fn written(v: i128, exclusive_high: bool) -> String {
     if exclusive_high {
-        format!("..{v}")
+        format!("..<{v}")
     } else {
         v.to_string()
     }
@@ -1124,7 +1124,7 @@ fn written(v: i128, exclusive_high: bool) -> String {
 
 fn written_float(v: f64, exclusive_high: bool) -> String {
     if exclusive_high {
-        format!("..{v}")
+        format!("..<{v}")
     } else {
         v.to_string()
     }

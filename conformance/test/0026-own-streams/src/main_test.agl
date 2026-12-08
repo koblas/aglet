@@ -43,7 +43,7 @@ fn test_a_package_sink_writes(t: Test) -> Result<(), fs.Error | stream.Error | C
   w.flush()?
   w.flush()?
   var parts: List<String> = []
-  for _ in 0..900 {
+  for _ in 0..<900 {
     parts.push("xxxxxxxxxx")
   }
   w.write_string(string.concat(parts))?

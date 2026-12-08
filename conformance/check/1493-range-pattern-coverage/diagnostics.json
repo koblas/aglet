@@ -1,0 +1,82 @@
+[
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `128`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `255`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  }
+]

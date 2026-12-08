@@ -18,7 +18,7 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
             exprs::plain_string(p, "a literal pattern");
             Some(m.complete(p, SyntaxKind::LiteralPat))
         }
-        TokenKind::Punct(Punct::DotDot | Punct::DotDotEq) => {
+        TokenKind::Punct(Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq) => {
             let m = p.start();
             stmts::missing_bound(p, p.cur.current_index(), "before");
             p.bump();
@@ -75,18 +75,19 @@ fn leaf(p: &mut Parser<'_>, kind: SyntaxKind) -> Completed {
     m.complete(p, kind)
 }
 
-/// `[ "-" ] IntLit`, or a range of two of them.
+/// `[ "-" ] IntLit`, or a range of two of them (`..<` or `..=`).
 fn int_pat(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
     if p.at_p(Punct::Minus) {
         p.bump_as(false);
     }
     p.expect(TokenKind::Int, "an Int literal");
-    if p.at_p(Punct::DotDot) || p.at_p(Punct::DotDotEq) {
+    if stmts::at_range_op(p) {
         let op = p.cur.current_index();
         p.bump();
         if p.at_p(Punct::Minus) || p.at(TokenKind::Int) {
             int_bound(p);
+            stmts::end_ambiguous(p, op);
         } else {
             stmts::missing_bound(p, op, "after");
         }
