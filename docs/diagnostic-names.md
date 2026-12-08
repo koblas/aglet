@@ -255,7 +255,7 @@ matches the `format-` prefix.
 | E0056 | type alias declaration | `syntax-type-alias-forbidden` | `agl-syntax/src/parser/items.rs:alias` | no |
 | E0057 | assignment to something that is not a place | `syntax-assignment-target-invalid` | `agl-syntax/src/parser/stmts.rs:expr_stmt` | no |
 | E0058 | range without both bounds | `syntax-range-bound-missing` | `agl-syntax/src/parser/stmts.rs:missing_bound`, `agl-syntax/src/parser/stmts.rs:refinement_bound_missing` | no |
-| E0050 | bare `..` between two bounds (#601, named by DOC-SPEC 14) | `syntax-range-end-ambiguous` | `agl-syntax/src/parser/stmts.rs:end_ambiguous` | yes |
+| — | bare `..` between two bounds (#601, named by DOC-SPEC 14) | `syntax-range-end-ambiguous` | `agl-syntax/src/parser/stmts.rs:end_ambiguous` | yes |
 | E0059 | nesting deeper than 256 levels | `syntax-nesting-excessive` | `agl-syntax/src/parser/region.rs:too_deep` | no |
 | E0060 | doc comment with nothing to document | `syntax-doc-comment-unused` | `agl-syntax/src/parser/recover.rs:stray_docs` | no |
 | E0061 | `break` or `continue` outside a loop | `syntax-enclosing-loop-missing` | `agl-syntax/src/parser/exprs.rs:stray_jump` | yes |
@@ -337,7 +337,7 @@ matches the `format-` prefix.
 | E0200 | union type used other than as `Result`'s error argument | `type-union-misplaced` | `agl-check/src/types/kinds.rs:union_type` | yes |
 | E0200 | union member that is not a declared type | `type-union-member-invalid` | `agl-check/src/types/kinds.rs:union_type` | yes |
 | E0200 | `for` over a value that is not a `List`, `Set`, `Seq` or `Map` | `type-value-not-iterable` | `agl-check/src/types/infer.rs:loop_element` | yes |
-| E0200 | `for` range bounds of two integer types (#601, named by DOC-SPEC 7) | `type-range-bounds-mismatch` | `agl-check/src/types/infer.rs:bounds_mismatch` | yes |
+| — | `for` range bounds of two integer types (#601, named by DOC-SPEC 7) | `type-range-bounds-mismatch` | `agl-check/src/types/infer.rs:bounds_mismatch` | yes |
 | E0201 | literal outside the range of its type, or of a refinement's base | `type-literal-unrepresentable` | `agl-check/src/types/refine_decl.rs:rootless_bounds`, `agl-check/src/types/refine_decl.rs:unlisted_bounds`, `agl-check/src/types/refine_decl.rs:fault_diagnostic`, `agl-check/src/types/refine_decl.rs:judge`, `agl-check/src/types/refine_decl.rs:int_within`, `agl-check/src/types/infer.rs:range_errors` | yes |
 | E0201 | refinement range that holds no value | `type-refinement-range-empty` | `agl-check/src/types/refine_decl.rs:empty_range` | yes |
 | E0202 | conversion by type name that can lose information | `type-conversion-lossy` | `agl-check/src/types/infer/convert.rs:judge_typed` | yes |

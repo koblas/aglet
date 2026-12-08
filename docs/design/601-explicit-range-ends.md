@@ -118,7 +118,7 @@ changing g1/tasks workarounds (they stay valid; G1T-1 is superseded by a new row
 | `parse/1183-range-end-ambiguous` | rejects | `syntax-range-end-ambiguous` once each in `for`, pattern, refinement |
 | `parse/1184-range-explicit-end-missing-bound` | rejects | `syntax-range-bound-missing` on `0..<`, `0..=` in a refinement (R-5) |
 | `fix/0010-range-end-ambiguous` | rewrites | safe fix `..` → `..<` at all three sites |
-| `fmt/0036-range-exclusive-spacing` | formats | `0 ..< n` → `0..<n`; `len ..<64`, keyword `false..<true` per F-31 |
+| `fmt/1061-range-exclusive-spacing` | rejects (not canonical) | `0 ..< n` → `0..<n`; `len ..<64`, keyword `false..<true` per F-31 |
 | `check/0125-range-every-integer-type` | accepts | #601 program; `0..<10` proves `Int in 0..<10`; `1..=n` proves `Positive`; `UInt8`, `Int16`, `UInt64` bounds; literal takes other bound's type; `Byte`+`Int` and two `Byte` bounds give `Int` (R-1); `UInt8 in 1..` exhaustive over `1..=255` |
 | `check/1489-range-bounds-mismatch` | rejects | `type-range-bounds-mismatch` with fix (`UInt8`/`Int32`, `Int`/`Int16`) and without (`Int`/`UInt64`); refinement constant is E0200 (R-3, R-4); `0..<s`, `s: String`, one E0200 |
 | `check/1490-range-loop-interval-not-proved` | rejects | start `-1` or an `Int` param; `0..=10` not below 10; `5..<0` gives the type's range, not `Natural` (R-2) |
