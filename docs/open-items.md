@@ -9,6 +9,9 @@ file. Each issue carries one kind label and one or more area labels.
 | `ruling` | A spec defect or gap waiting on the user's ruling (a DOC-SPEC 16 candidate). Its row in [decisions.md](decisions.md) stays the record | [ruling](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Aruling) |
 | `slice` | A planned checker slice (DOC-SPEC 15 build order) | [slice](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Aslice) |
 
+Gate labels, beside a kind: `g1` for an issue a G1 task hit, `post-g1` for one filed below the
+bar in `agl-slice` (*Tracking work in issues*) and left until after G1.
+
 Area labels: `lexer`, `parser`, `fmt`, `check`, `cli`, `conformance`, `examples`, `perf`.
 
 A PR that finishes an item says `Fixes #n` in its body. [decisions.md](decisions.md) still

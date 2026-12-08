@@ -35,4 +35,8 @@ Each one becomes a row in docs/decisions.md.
 ## Conformance plan
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
+
+## Seen, not filed
+One line per out-of-slice finding below the issue bar (agl-slice, *Tracking work in issues*):
+what it is and the smallest input that shows it. No issue is opened for these.
 ```

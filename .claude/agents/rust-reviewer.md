@@ -36,6 +36,8 @@ Brief gives commit slice started from. Read `.claude/skills/rust-compiler/SKILL.
 
 **Finding callers.** Diff changes signature or what function promises → check every caller: `rg -n '\bname\('` across `crates`.
 
+**Out-of-slice findings.** Probe code diff touches, not code next to it: no nesting depth, argument-order permutations or generic refinement towers beyond what slice's rule names. Finding in code diff didn't change ranks as finding only if: unsound accept; false reject on code G1 task would plausibly contain; blocker for G1 tooling. Tag it `OUT-OF-SLICE: <which of the three>`. Any other: one line under `seen, not filed` after verdict, unranked, no severity. Main session files issues only for tagged ones.
+
 **Running inputs.** Write every adversarial input to `$TMPDIR` first, then run all in one Bash call (`for f in $TMPDIR/review-*/*.agl; do echo "== $f"; target/debug/agl check "$f"; done`), not one call per input. Each call re-sends whole context.
 
 ## Report

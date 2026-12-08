@@ -172,3 +172,24 @@ those 15 slices.
 `rust-analyzer` stays in `devenv.nix` for editors. Two rewrites of a rule that agents do not
 follow is the signal to stop: a rule earns its place when the tool wins in the agent's own
 loop, not when it is better in principle.
+
+## 2026-12-08: the issue bar (#591)
+
+Waves 17 and 18 closed 10 planned issues and opened 19. Of the 16 that were not planned
+slices, nearly all were marked pre-existing and came from a reviewer or a builder probing next
+to the slice, for example an `if` join of `W<W<Int>>` arms under a `W<?T>` expectation. Each
+review round could open more issues than the slice closed, so the open count could not
+converge before gate G1.
+
+| Change | Where |
+| --- | --- |
+| A finding inside the slice's rule is fixed in the slice, as before | `agl-slice`, *Tracking work in issues* |
+| An out-of-slice finding becomes an issue only if it is an unsound accept, a false reject on code a G1 task would plausibly contain, or a blocker for G1 tooling; `g1` if a task hit it | `agl-slice`, `spec-reviewer`, `rust-reviewer` |
+| Anything else is one line under "Seen, not filed" in the design note, with no issue | `agl-slice`, `docs/design/README.md` |
+| Reviewers do not probe nesting depth, argument-order permutations or generic refinement towers beyond the slice's rule | `spec-reviewer`, `rust-reviewer` |
+| An issue filed below the bar anyway gets `post-g1` | `agl-slice`, `docs/open-items.md` |
+
+The bar is tied to G1 on purpose: the three kinds that pass it are the ones that would make a
+G1 task wrong or impossible. Not measured yet: a slice run under this text should open no
+issue outside the bar. Compare issues opened per wave against waves 17 and 18 with
+`scripts/session-stats.py`; once G1 passes, revisit the bar and the `post-g1` backlog.
