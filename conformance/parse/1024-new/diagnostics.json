@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0034",
-    "docs": "agl explain E0034",
+    "code": "foreign-new-operator",
+    "docs": "agl explain foreign-new-operator",
     "fixes": [],
     "message": "there is no `new`: call the constructor, `Foo(…)`",
     "related": [],
-    "rule": "foreign-new",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-literal-not-plain",
+    "docs": "agl explain syntax-literal-not-plain",
     "fixes": [],
     "message": "a foreign symbol must be a plain string literal; it cannot embed values",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-literal-not-plain",
+    "docs": "agl explain syntax-literal-not-plain",
     "fixes": [],
     "message": "a bench name must be a plain string literal; it cannot embed values",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-literal-not-plain",
+    "docs": "agl explain syntax-literal-not-plain",
     "fixes": [],
     "message": "a `matching` pattern must be a plain string literal; it cannot embed values",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-literal-not-plain",
+    "docs": "agl explain syntax-literal-not-plain",
     "fixes": [],
     "message": "a literal pattern must be a plain string literal; it cannot embed values",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

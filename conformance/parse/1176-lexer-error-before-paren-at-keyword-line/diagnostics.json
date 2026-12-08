@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0018",
-    "docs": "agl explain E0018",
+    "code": "lex-character-invalid",
+    "docs": "agl explain lex-character-invalid",
     "fixes": [],
     "message": "unexpected character `@`",
     "related": [],
-    "rule": "unexpected-character",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "`(` is never closed: expected `)` before `let`",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {

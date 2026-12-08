@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -108,7 +106,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -123,8 +120,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -149,7 +146,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -164,8 +160,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -190,7 +186,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -205,8 +200,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -231,7 +226,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -246,8 +240,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -272,7 +266,6 @@
     ],
     "message": "this arm is never reached: its pattern matches no value of the type matched",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -287,8 +280,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -313,7 +306,6 @@
     ],
     "message": "this arm is never reached: its pattern matches no value of the type matched",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -328,8 +320,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -354,7 +346,6 @@
     ],
     "message": "this arm is never reached: its pattern matches no value of the type matched",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -369,8 +360,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -395,7 +386,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -410,8 +400,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -436,7 +426,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -451,8 +440,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -477,7 +466,6 @@
     ],
     "message": "this arm is never reached: its pattern matches no value of the type matched",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {

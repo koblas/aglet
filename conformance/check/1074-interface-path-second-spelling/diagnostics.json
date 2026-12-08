@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`Dup.copied` here is `money.Coin.copied`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`cmp` is a method of `Box`: call it on its receiver, `x.cmp(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,8 +38,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -66,7 +64,6 @@
     ],
     "message": "`Rank.zero` here is `Box.zero`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +78,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`tick` is a method of `Box`: call it on its receiver, `x.tick(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -101,12 +97,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -121,12 +116,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`walk` is a method of `(Int, Int)`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -141,12 +135,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "this call does not match `Walk.walk(_)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -161,8 +154,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -201,7 +194,6 @@
     ],
     "message": "`walk` is a method of `(Int, Int)`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -216,8 +208,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -256,7 +248,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -271,8 +262,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -297,7 +288,6 @@
     ],
     "message": "`Walk.named` here is `Box.named`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -312,8 +302,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -352,7 +342,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -367,12 +356,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`cmp` is a method of `Box`: call it on its receiver, `x.cmp(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -387,8 +375,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -413,7 +401,6 @@
     ],
     "message": "`Rank.zero` here is `Box.zero`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -428,8 +415,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -468,7 +455,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -483,8 +469,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -523,7 +509,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -538,8 +523,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -578,7 +563,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -593,8 +577,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -633,7 +617,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -648,8 +631,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -674,7 +657,6 @@
     ],
     "message": "`Walk.named` here is `Box.named`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -689,8 +671,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -729,7 +711,6 @@
     ],
     "message": "`tick` is a method of `Box`: call it on its receiver, `x.tick(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -744,8 +725,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -784,7 +765,6 @@
     ],
     "message": "`cmp` is a method of `Version`: call it on its receiver, `x.cmp(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -799,8 +779,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -839,7 +819,6 @@
     ],
     "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -854,8 +833,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -894,7 +873,6 @@
     ],
     "message": "`percent` is a method of `Money`: call it on its receiver, `x.percent(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -909,8 +887,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -949,7 +927,6 @@
     ],
     "message": "`half` is a method of `money.Coin`: call it on its receiver, `x.half(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -964,12 +941,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`percent` is a method of `Money`: call it on its receiver, `x.percent(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -984,12 +960,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`half` is a method of `money.Coin`: call it on its receiver, `x.half(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -1004,12 +979,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`scaled` is a method of `Money`: call it on its receiver, `x.scaled(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

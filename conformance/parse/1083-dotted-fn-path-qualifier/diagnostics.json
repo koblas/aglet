@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "a qualifier is one name: import `ledger.accounts` and write `accounts.post`, or its alias in place of `accounts`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "a qualifier is one name: import `app.quotes` and write `quotes.Money`, or its alias in place of `quotes`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {

@@ -164,7 +164,10 @@ fn api_suite() {
                     let fixed = apply_edits(r.file.text(), &f.edits);
                     let want = files.iter().find(|e| e.path == r.file.name());
                     if want.map(|w| w.text.as_str()) != Some(fixed.as_str()) {
-                        failures.push(format!("{name}: E0930 fix for {} is wrong", r.file.name()));
+                        failures.push(format!(
+                            "{name}: `package-interface-stale` fix for {} is wrong",
+                            r.file.name()
+                        ));
                     }
                 }
             }

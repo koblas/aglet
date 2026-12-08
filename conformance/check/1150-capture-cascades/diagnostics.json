@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {
@@ -35,12 +34,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`x` cannot be passed as `mut`: `x` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -90,43 +87,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
-    "fixes": [],
-    "message": "`x` cannot be passed as `mut`: `x` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
-    "related": [
-      {
-        "message": "`x` is bound here",
-        "span": {
-          "end": {
-            "col": 8,
-            "line": 25
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 7,
-            "line": 25
-          }
-        }
-      }
-    ],
-    "rule": "immutable-place",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 24,
-        "line": 26
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 23,
-        "line": 26
-      }
-    }
-  },
-  {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -145,7 +107,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +121,45 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be passed as `mut`: `x` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -180,8 +174,8 @@
     }
   },
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `c`, a capability (`Clock`): a closure that needs it takes it as a parameter",
     "related": [
@@ -200,7 +194,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {
@@ -215,12 +208,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`Group` is already a prelude type; there is no shadowing: rename the type parameter",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {

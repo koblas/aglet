@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `Pct`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Int` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `T` of `fns`: write it, as in `fns<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -80,8 +76,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -126,7 +122,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -141,8 +136,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -187,7 +182,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -202,12 +196,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `fn(Int) -> Int`, found `fn(Int, _) -> Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -222,12 +215,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "this call does not match `Some(fn(_) -> _)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -242,12 +234,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `(Int, fn(_) -> _)`, found `(Int, fn(_) -> _, Int)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -262,12 +253,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `Pct`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -282,8 +272,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -328,7 +318,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -343,12 +332,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `String` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

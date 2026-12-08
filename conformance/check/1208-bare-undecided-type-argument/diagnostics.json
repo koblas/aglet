@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [],
     "message": "the value of this `List<_>` expression is never used",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [],
     "message": "this `Result<_, json.Error>` is never used; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Int` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Bool` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `String` has no field or method `lenght`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Option<Int>` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Natural` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Small` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `List<Int>` has no field or method `lenght`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-method-value-forbidden",
+    "docs": "agl explain name-method-value-forbidden",
     "fixes": [],
     "message": "`show` is a method of `Int`, and a method is not a value: call it, `….show(…)`, or wrap the call in `fn(…) { … }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -160,8 +152,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -200,7 +192,6 @@
     ],
     "message": "`show` is a method of `Int`: call it on its receiver, `x.show(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -215,12 +206,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Float` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -235,12 +225,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Bool` has no associated function or constant `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -255,12 +244,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Float32` has no field or method `is_nan`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -275,12 +263,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Ordering` has no field or method `flip`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -295,12 +282,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Int8` has no field or method `pow`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -315,12 +301,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `List` has no associated function or constant `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -335,12 +320,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Int` has no associated function or constant `nope_value`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -355,12 +339,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Receiver<Int>` has no field or method `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -375,12 +358,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Receiver<Int>` has no field or method `recieve`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

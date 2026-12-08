@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found `,`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0005",
-    "docs": "agl explain E0005",
+    "code": "lex-string-not-closed",
+    "docs": "agl explain lex-string-not-closed",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "string literal is not closed on its line; a string over several lines is a `\"\"\"` block",
     "related": [],
-    "rule": "line-break-in-string",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0053",
-    "docs": "agl explain E0053",
+    "code": "syntax-arm-comma-missing",
+    "docs": "agl explain syntax-arm-comma-missing",
     "fixes": [],
     "message": "every match arm ends with `,`, the last one included",
     "related": [],
-    "rule": "match-arm-comma",
     "severity": "error",
     "span": {
       "end": {

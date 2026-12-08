@@ -45,7 +45,7 @@ impl Walk<'_, '_> {
         };
         let Some(arg) = arg else {
             self.error(
-                "E0200",
+                "type-value-mismatch",
                 self.ast.span(n),
                 "`old` takes one expression: the one whose value on entry it reads".to_string(),
             );
@@ -56,7 +56,7 @@ impl Walk<'_, '_> {
             // has the same root cause.
             let span = self.ast.span(at);
             self.drop_errors_at(errs_at, span);
-            self.error("E0200", span, msg);
+            self.error("type-value-mismatch", span, msg);
             return Some(Ty::Unknown);
         }
         let t = self

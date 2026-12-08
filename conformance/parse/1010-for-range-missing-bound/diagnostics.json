@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0058",
-    "docs": "agl explain E0058",
+    "code": "syntax-range-bound-missing",
+    "docs": "agl explain syntax-range-bound-missing",
     "fixes": [],
     "message": "this range needs a bound after `..`: ranges in `for` headers and patterns have both bounds",
     "related": [],
-    "rule": "range-bound-missing",
     "severity": "error",
     "span": {
       "end": {

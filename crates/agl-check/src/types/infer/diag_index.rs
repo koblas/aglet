@@ -29,12 +29,12 @@ impl DiagIndex {
     fn sync(&mut self, out: &[Diagnostic]) {
         for d in out.get(self.seen..).unwrap_or_default() {
             match d.code {
-                "E0200" => {
+                c if agl_syntax::codes::TYPE_MISMATCH.contains(&c) => {
                     if self.e0200.insert(d.span) {
                         self.add_outer(d.span);
                     }
                 }
-                "E0197" => {
+                c if agl_syntax::codes::NOT_VISIBLE.contains(&c) => {
                     self.e0197.insert(d.span);
                 }
                 _ => {}
@@ -113,7 +113,7 @@ mod tests {
         let mut out = Vec::new();
         let mut ix = DiagIndex::default();
         for s in spans {
-            out.push(e("E0200", s));
+            out.push(e("type-value-mismatch", s));
             for a in 0..62 {
                 for b in a..62 {
                     let q = sp(a, b);
@@ -128,7 +128,10 @@ mod tests {
 
     #[test]
     fn exact_spans_by_code_and_reset() {
-        let mut out = vec![e("E0200", sp(1, 2)), e("E0197", sp(3, 4))];
+        let mut out = vec![
+            e("type-value-mismatch", sp(1, 2)),
+            e("name-member-private", sp(3, 4)),
+        ];
         let mut ix = DiagIndex::default();
         assert!(ix.e0200_at(&out, sp(1, 2)));
         assert!(!ix.e0200_at(&out, sp(3, 4)));

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected a field name, found `pub`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected a pattern, found `fn`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected the end of the statement, found `2`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

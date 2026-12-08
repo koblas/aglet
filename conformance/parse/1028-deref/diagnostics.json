@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0037",
-    "docs": "agl explain E0037",
+    "code": "foreign-reference-pointer",
+    "docs": "agl explain foreign-reference-pointer",
     "fixes": [],
     "message": "values are not references, and there is no `*`: mark `mut` at the parameter and at the call",
     "related": [],
-    "rule": "foreign-reference",
     "severity": "error",
     "span": {
       "end": {

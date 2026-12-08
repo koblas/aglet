@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0159",
-    "docs": "agl explain E0159",
+    "code": "import-alias-ambiguous",
+    "docs": "agl explain import-alias-ambiguous",
     "fixes": [],
     "message": "`it` already names `app.left.item` in `src/a/a.agl`; an alias names at most one module across a package",
     "related": [],
-    "rule": "second-alias",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0159",
-    "docs": "agl explain E0159",
+    "code": "import-alias-ambiguous",
+    "docs": "agl explain import-alias-ambiguous",
     "fixes": [],
     "message": "`it` already names `app.left.item` in `src/a/a.agl`; an alias names at most one module across a package",
     "related": [],
-    "rule": "second-alias",
     "severity": "error",
     "span": {
       "end": {
@@ -40,8 +38,8 @@
     }
   },
   {
-    "code": "E0159",
-    "docs": "agl explain E0159",
+    "code": "import-alias-duplicate",
+    "docs": "agl explain import-alias-duplicate",
     "fixes": [
       {
         "applicability": "safe",
@@ -80,7 +78,6 @@
     ],
     "message": "`app.left.item` is already imported as `it` in `src/a/a.agl`; a module has at most one alias across a package",
     "related": [],
-    "rule": "second-alias",
     "severity": "error",
     "span": {
       "end": {

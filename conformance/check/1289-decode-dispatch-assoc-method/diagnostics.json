@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`load` is a method of `H`: call it on its receiver, `x.load(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

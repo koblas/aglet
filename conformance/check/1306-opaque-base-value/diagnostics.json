@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `score.Level` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Natural` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Grade` is `pub opaque`: only its own module makes its values, so this `score.Score` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-mutation-forbidden",
+    "docs": "agl explain type-opaque-mutation-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so it cannot be passed as `mut Int`, which could write any `Int` into it",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`score.hidden` is private to module `app.score`; mark the function `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -380,12 +361,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -400,12 +380,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -420,12 +399,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type arguments `T` and `V` of `Pair.get`: the signature never mentions them, so no call can decide them (a path takes no type arguments)",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type arguments `T`, `V` and `U` of `Pair.pick`: the signature never mentions `T` and `V`, so no call can decide them; write `U`, as in `Pair.pick<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {

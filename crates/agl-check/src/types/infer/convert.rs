@@ -185,7 +185,7 @@ impl Walk<'_, '_> {
                 if origin == Origin::IntLit && c.to.is_float() && decimal {
                     // An integer literal never takes a float type (CV-7).
                     self.error(
-                        "E0200",
+                        "type-value-mismatch",
                         span,
                         format!(
                             "an integer literal is not a `{}`: write it with a fraction, as \
@@ -236,7 +236,7 @@ impl Walk<'_, '_> {
                 // The call that left it open says nothing more (T-9d).
                 self.quiet_vars.push(v);
                 self.error(
-                    "E0210",
+                    "type-annotation-missing",
                     self.ast.span(*arg),
                     format!(
                         "cannot infer the type of the value `{}(…)` converts: annotate it, or give \
@@ -262,7 +262,7 @@ impl Walk<'_, '_> {
             other => {
                 let shown = self.name_of(&other);
                 self.error(
-                    "E0200",
+                    "type-value-mismatch",
                     span,
                     format!(
                         "`{}(x)` converts a number, and this is `{shown}`",
@@ -288,7 +288,11 @@ impl Walk<'_, '_> {
             } else {
                 format!("`{written}`, an `{}`,", from.name())
             };
-            self.error("E0202", span, lossy_message(&source, from, target));
+            self.error(
+                "type-conversion-lossy",
+                span,
+                lossy_message(&source, from, target),
+            );
         }
     }
 
@@ -314,7 +318,7 @@ impl Walk<'_, '_> {
         let edits = self.removal(call, arg, false);
         let name = to.name();
         let d = Diagnostic::error(
-            "E0010",
+            "format-conversion-redundant",
             self.ast.span(call),
             format!("this value is already `{name}`, so `{name}(…)` converts nothing"),
         );
@@ -329,7 +333,7 @@ impl Walk<'_, '_> {
     fn literal_conversion(&mut self, call: u32, arg: u32, to: Prim, bind: Option<u32>) {
         let name = to.name();
         let d = Diagnostic::error(
-            "E0010",
+            "format-literal-conversion-redundant",
             self.ast.span(call),
             format!(
                 "a literal is not converted: write its type on the binding or let the context \

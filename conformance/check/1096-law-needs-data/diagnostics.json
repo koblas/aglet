@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Twice.stable` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Hook`, which holds a function, a `Seq`, a resource or a handle",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Same.kept` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Hook`, which holds a function, a `Seq`, a resource or a handle",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Maybe`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Same.kept` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Bag<T>`, and `T` inside it is not `Data`: add the bound `T: Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Self` does not implement `Show`, so `{…}` cannot embed it: a law sees only its interface's methods on `Self`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
     "fixes": [],
     "message": "`<` is not defined for `Self`: a law sees only its interface's methods on `Self`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
     "fixes": [],
     "message": "`+` is not defined for `Self`: a law sees only its interface's methods on `Self`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Apart`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`==` needs a `Data` type, and `T` is not `Data`: add the bound `T: Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Twice.stable` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Trio<T>`, and `T` inside it is not `Data`: add the bound `T: Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Direct`'s laws compare `Self` values, so a type implementing it must be `Data`, and `T` is not: add the bound `T: Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {

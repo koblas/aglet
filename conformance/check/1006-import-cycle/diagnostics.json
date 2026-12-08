@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0154",
-    "docs": "agl explain E0154",
+    "code": "import-cycle-forbidden",
+    "docs": "agl explain import-cycle-forbidden",
     "fixes": [],
     "message": "import cycle among modules `app.a`, `app.b`; the import graph must be acyclic",
     "related": [],
-    "rule": "import-cycle",
     "severity": "error",
     "span": {
       "end": {

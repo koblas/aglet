@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0820",
-    "docs": "agl explain E0820",
+    "code": "test-simulation-forbidden",
+    "docs": "agl explain test-simulation-forbidden",
     "fixes": [],
     "message": "`testing.handle` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
-    "rule": "testing-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
     "fixes": [],
     "message": "cannot infer the type of this binding: `_` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`List<A>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `fn(Io) -> Int`, found `fn(Io, Io) -> Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `fn(take A) -> ()`, found `fn(Clock, take A) -> ()`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0252",
-    "docs": "agl explain E0252",
+    "code": "type-tag-field-forbidden",
+    "docs": "agl explain type-tag-field-forbidden",
     "fixes": [],
     "message": "variant `Click` has a field named `tag`, which would collide with the tag that names the variant in JSON: rename the field",
     "related": [],
-    "rule": "variant-field-tag",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0252",
-    "docs": "agl explain E0252",
+    "code": "type-tag-field-forbidden",
+    "docs": "agl explain type-tag-field-forbidden",
     "fixes": [],
     "message": "variant `Run` has a field named `tag`, which would collide with the tag that names the variant in JSON: rename the field",
     "related": [],
-    "rule": "variant-field-tag",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`T` does not implement `Json`, which `json.encode`'s parameter `T` needs: add the bound `T: Json`",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-json-impl-forbidden",
+    "docs": "agl explain type-json-impl-forbidden",
     "fixes": [],
     "message": "`Json` is implemented by the compiler for every `Data` type with a JSON codec; it cannot be implemented by hand: remove this `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`money.Cents` does not implement `Json`, which `json.encode`'s parameter `T` needs: `money.Cents` is an opaque type of another module, which only its own module can encode or decode",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`money.Cents` does not implement `Json`, which `json.decode`'s parameter `T` needs: `money.Cents` is an opaque type of another module, which only its own module can encode or decode",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`money.Cents` does not implement `Json`, which `save`'s parameter `T` needs: `money.Cents` is an opaque type of another module, which only its own module can encode or decode",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`Result<Int, Denied | NotFound>` does not implement `Json`, which `save`'s parameter `T` needs: the error union `Denied | NotFound` has no JSON codec; convert it to a sum first",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`Result<Int, Denied | NotFound>` does not implement `Json`, which `json.encode`'s parameter `T` needs: the error union `Denied | NotFound` has no JSON codec; convert it to a sum first",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`util.K<money.Cents>` does not implement `Show`, so `{…}` cannot embed it: its `impl Show` holds only where `money.Cents: Json`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {

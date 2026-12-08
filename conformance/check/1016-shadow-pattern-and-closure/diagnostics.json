@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`n` is already bound here; there is no shadowing",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`x` is already bound here; there is no shadowing",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`a` is already bound here; there is no shadowing",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`problem` is already bound here; there is no shadowing",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {

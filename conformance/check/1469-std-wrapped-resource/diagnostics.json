@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Option<stream.Reader<fs.File>>` holds a resource, which can only be matched or propagated with `?`, so `map` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Result<stream.Reader<fs.File>, fs.Error>` holds a resource, which can only be matched or propagated with `?`, so `map` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Result<stream.Reader<fs.File>, fs.Error>` holds a resource, which can only be matched or propagated with `?`, so `is_ok` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Option<stream.Reader<fs.File>>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`List<stream.Reader<fs.File>>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Console` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -120,8 +114,8 @@
     }
   },
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
     "related": [
@@ -140,7 +134,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {
@@ -155,12 +148,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`List<fs.File>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -175,12 +167,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `fn(Int) -> Int`, found `fn(Int, Io) -> Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -195,12 +186,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -215,12 +205,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`apply2`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -235,12 +224,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Option<fs.File>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {

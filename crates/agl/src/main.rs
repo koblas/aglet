@@ -1007,19 +1007,32 @@ fn lex_file(path: &Path, json: bool) -> u8 {
 }
 
 fn explain(code: &str, json: bool) -> u8 {
-    let Some(c) = codes::lookup(&code.to_ascii_uppercase()) else {
+    let Some(c) = codes::lookup(code) else {
         errln!("agl: no diagnostic {code} is defined yet");
+        if is_old_number(code) {
+            errln!(
+                "agl: diagnostics are named now, such as `type-value-mismatch`; see docs/toolchain/diagnostics.md"
+            );
+        }
         return USAGE;
     };
     if json {
         outln!("{}", c.to_json());
         return OK;
     }
-    outln!("{} {}: {}\n\n{}", c.code, c.rule, c.summary, c.explain);
+    outln!("{}: {}\n\n{}", c.code, c.summary, c.explain);
     if c.provisional {
-        outln!("\n(Provisional code assigned by the bootstrap compiler; see docs/decisions.md.)");
+        outln!("\n(Provisional name assigned by the bootstrap compiler; see docs/decisions.md.)");
     }
     OK
+}
+
+/// Whether `code` looks like a numeric code from before diagnostics were named, `E` and four
+/// digits.
+fn is_old_number(code: &str) -> bool {
+    code.len() == 5
+        && code.starts_with(['E', 'e'])
+        && code.bytes().skip(1).all(|b| b.is_ascii_digit())
 }
 
 #[cfg(test)]
@@ -1040,7 +1053,7 @@ mod tests {
     }
 
     fn diag_with(fixes: Vec<Fix>) -> Diagnostic {
-        let mut d = Diagnostic::error("E0162", Span { start: 0, end: 0 }, "m");
+        let mut d = Diagnostic::error("import-name-unused", Span { start: 0, end: 0 }, "m");
         d.fixes = fixes;
         d
     }

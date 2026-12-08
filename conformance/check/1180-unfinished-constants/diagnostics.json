@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0262",
-    "docs": "agl explain E0262",
+    "code": "type-constant-unfinished",
+    "docs": "agl explain type-constant-unfinished",
     "fixes": [],
     "message": "the initializer of `spin` does not finish within the compile-time evaluation budget of 1,000,000 steps",
     "related": [],
-    "rule": "unfinished-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0262",
-    "docs": "agl explain E0262",
+    "code": "type-constant-unfinished",
+    "docs": "agl explain type-constant-unfinished",
     "fixes": [],
     "message": "the initializer of `endless` does not finish within the compile-time evaluation budget of 1,000,000 steps",
     "related": [],
-    "rule": "unfinished-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0262",
-    "docs": "agl explain E0262",
+    "code": "type-constant-unfinished",
+    "docs": "agl explain type-constant-unfinished",
     "fixes": [],
     "message": "the initializer of `later` does not finish within the compile-time evaluation budget of 1,000,000 steps",
     "related": [],
-    "rule": "unfinished-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0262",
-    "docs": "agl explain E0262",
+    "code": "type-constant-unfinished",
+    "docs": "agl explain type-constant-unfinished",
     "fixes": [],
     "message": "the initializer of `over` does not finish within the compile-time evaluation budget of 1,000,000 steps",
     "related": [],
-    "rule": "unfinished-constant",
     "severity": "error",
     "span": {
       "end": {

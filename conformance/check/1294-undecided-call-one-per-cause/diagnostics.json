@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
     "fixes": [],
     "message": "cannot infer the type of this binding: `List<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `B` of `two`: write it, as in `two<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `B` of `two2`: write it, as in `two2<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `Bool`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `U` of `map`: write it, as in `map<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `Bool`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `List<_>` has no field or method `contians`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer type argument `T` of `z`: write it, as in `z<…>(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +46,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +60,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -107,7 +106,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is only known to lie in 51..",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -122,8 +120,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -168,7 +166,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -183,8 +180,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -229,7 +226,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -244,8 +240,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -290,7 +286,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -305,8 +300,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -351,7 +346,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -366,8 +360,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -412,7 +406,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -427,8 +420,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -473,7 +466,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -488,8 +480,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -534,7 +526,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -549,8 +540,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -595,7 +586,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -610,8 +600,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -656,7 +646,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -671,8 +660,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -717,7 +706,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -732,8 +720,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -778,7 +766,6 @@
     ],
     "message": "`Natural` takes 0.., but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -793,8 +780,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -839,7 +826,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -854,8 +840,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -900,7 +886,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -915,8 +900,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -961,7 +946,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -976,8 +960,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1022,7 +1006,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1037,8 +1020,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1083,7 +1066,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is 150",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1098,8 +1080,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1144,7 +1126,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1159,12 +1140,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "this `Pct` place is passed as `mut Int`, so the call may write back any `Int`, which nothing proves lies in `Pct`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1179,12 +1159,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "this `Pct` place is passed as `mut Int`, so the call may write back any `Int`, which nothing proves lies in `Pct`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1199,12 +1178,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "this `Short` place is the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base, which nothing proves lies in `Short`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1219,8 +1197,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1265,7 +1243,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is only known to lie in 1..=101",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1280,8 +1257,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1326,7 +1303,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in -9..=9",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1341,8 +1317,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1387,7 +1363,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in ..=9",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1402,8 +1377,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1448,7 +1423,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 0..",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1463,8 +1437,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1509,7 +1483,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 6..=10",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1524,8 +1497,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1570,7 +1543,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 0..=10",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1585,8 +1557,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1631,7 +1603,6 @@
     ],
     "message": "`Byte` takes 0..=255, but this value is only known to lie in -128..=127",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1646,8 +1617,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1692,7 +1663,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is only known to lie in 101..",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1707,8 +1677,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1753,7 +1723,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is only known to lie in 101..",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1768,8 +1737,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1814,7 +1783,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1829,8 +1797,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1875,7 +1843,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 0..",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1890,8 +1857,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1936,7 +1903,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -1951,8 +1917,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -1997,7 +1963,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2012,8 +1977,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2058,7 +2023,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is only known to lie in ..=8",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2073,8 +2037,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2119,7 +2083,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2134,8 +2097,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2180,7 +2143,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2195,8 +2157,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2241,7 +2203,6 @@
     ],
     "message": "`Pct` takes 0..=100, but this value is 101",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2256,8 +2217,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2282,7 +2243,6 @@
     ],
     "message": "only a literal is proved to fit `Ratio`, and this value is not one",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2297,8 +2257,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2323,7 +2283,6 @@
     ],
     "message": "this literal does not fit `Ratio`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2338,8 +2297,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2364,7 +2323,6 @@
     ],
     "message": "only a literal is proved to fit `Name`, and this value is not one",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2379,8 +2337,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2405,7 +2363,6 @@
     ],
     "message": "this literal does not fit `Name`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2420,8 +2377,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2446,7 +2403,6 @@
     ],
     "message": "only a literal is proved to fit `Short`, and this value is not one",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2461,8 +2417,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2487,7 +2443,6 @@
     ],
     "message": "this literal does not match `Sku`'s pattern \"[A-Z]-[0-9]{3}\"",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2502,12 +2457,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Capped` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2522,8 +2476,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2568,7 +2522,6 @@
     ],
     "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2583,8 +2536,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2629,7 +2582,6 @@
     ],
     "message": "`Positive` takes 1.., but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2644,8 +2596,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2670,7 +2622,6 @@
     ],
     "message": "`net.Port` takes 0..=65535, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2685,12 +2636,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Pct` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -2705,12 +2655,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Label` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2725,12 +2674,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Share` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2745,12 +2693,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Letter` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2765,8 +2712,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2811,7 +2758,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 0..=100",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2826,8 +2772,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2872,7 +2818,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in -9..=9",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2887,8 +2832,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2933,7 +2878,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 0..=81",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -2948,8 +2892,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -2994,7 +2938,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in -9..=0",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -3009,8 +2952,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -3055,7 +2998,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 0..=50",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -3070,8 +3012,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -3116,7 +3058,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in -9..=9",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -3131,8 +3072,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -3177,7 +3118,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value is only known to lie in 1..",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -3192,8 +3132,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -3238,7 +3178,6 @@
     ],
     "message": "`Small` takes 0..=9, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -3253,8 +3192,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -3279,7 +3218,6 @@
     ],
     "message": "this literal does not fit `Name`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {

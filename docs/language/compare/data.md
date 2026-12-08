@@ -150,8 +150,8 @@ fn test_inspects_events(t: Test) {
 - Every variant has one shape: named fields, labeled when there are several.
   `Click(x, y)` binds by field name, so swapping two fields of one type
   cannot silently swap the values.
-- `match` must cover every variant (E0107), and an arm that can never match
-  is an error (E0108). `agl refactor add-variant` adds a `todo` arm to every
+- `match` must cover every variant (`match-arms-not-exhaustive`), and an arm that can never match
+  is an error (`match-arm-unreachable`). `agl refactor add-variant` adds a `todo` arm to every
   match on the type.
 - `==`, `string.debug`, JSON and test generators come for free for any type
   that holds plain data. There is nothing to derive.

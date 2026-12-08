@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0014",
-    "docs": "agl explain E0014",
+    "code": "lex-literal-prefix-invalid",
+    "docs": "agl explain lex-literal-prefix-invalid",
     "fixes": [],
     "message": "`r\"` is not a string literal: `f` is the only literal prefix, and there are no raw or byte strings",
     "related": [],
-    "rule": "unknown-literal-prefix",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0014",
-    "docs": "agl explain E0014",
+    "code": "lex-literal-prefix-invalid",
+    "docs": "agl explain lex-literal-prefix-invalid",
     "fixes": [],
     "message": "`b\"` is not a string literal: `f` is the only literal prefix, and there are no raw or byte strings",
     "related": [],
-    "rule": "unknown-literal-prefix",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0014",
-    "docs": "agl explain E0014",
+    "code": "lex-literal-prefix-invalid",
+    "docs": "agl explain lex-literal-prefix-invalid",
     "fixes": [],
     "message": "`F\"` is not a string literal: `f` is the only literal prefix, and there are no raw or byte strings",
     "related": [],
-    "rule": "unknown-literal-prefix",
     "severity": "error",
     "span": {
       "end": {

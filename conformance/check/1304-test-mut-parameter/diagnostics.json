@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_takes_mut` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_mut(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-method-prefix-forbidden",
+    "docs": "agl explain test-method-prefix-forbidden",
     "fixes": [],
     "message": "`test_shaped` is named as a test, but it is a method; a test is a top-level `fn test_shaped(t: Test)`, and a method's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {

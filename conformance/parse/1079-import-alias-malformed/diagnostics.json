@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected the alias, a lower-case name, found `Item`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected the end of the line, found `.`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected the end of the line, found `as`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected the alias, a lower-case name, found `type`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected the alias, a lower-case name, found the end of input",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

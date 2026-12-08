@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`List<S>` may be a collection of resources: `S` may be a resource, since every use of it in `f`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of a resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0505",
-    "docs": "agl explain E0505",
+    "code": "resource-defer-target-invalid",
+    "docs": "agl explain resource-defer-target-invalid",
     "fixes": [],
     "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
     "related": [],
-    "rule": "defer-not-call",
     "severity": "error",
     "span": {
       "end": {
@@ -320,8 +304,8 @@
     }
   },
   {
-    "code": "E0031",
-    "docs": "agl explain E0031",
+    "code": "foreign-statement-semicolon",
+    "docs": "agl explain foreign-statement-semicolon",
     "fixes": [
       {
         "applicability": "safe",
@@ -346,7 +330,6 @@
     ],
     "message": "a statement ends at the end of its line; there is no `;`",
     "related": [],
-    "rule": "foreign-semicolon",
     "severity": "error",
     "span": {
       "end": {
@@ -361,12 +344,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found a line end",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -381,12 +363,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an item, found `defer`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -401,8 +382,8 @@
     }
   },
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [
       {
         "applicability": "review",
@@ -427,7 +408,6 @@
     ],
     "message": "`(` is never closed: expected `)` before `}`",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {

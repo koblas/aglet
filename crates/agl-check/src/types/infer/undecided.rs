@@ -170,7 +170,7 @@ impl Walk<'_, '_> {
         }
         let message = (!named.is_empty()).then(|| undecided_message(site, &named));
         if let Some(message) = message {
-            self.error("E0210", self.ast.span(n), message);
+            self.error("call-type-argument-missing", self.ast.span(n), message);
         }
         for v in open {
             self.tab.bind(v, Ty::Unknown);

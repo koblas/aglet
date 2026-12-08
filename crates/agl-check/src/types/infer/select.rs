@@ -105,7 +105,7 @@ impl Walk<'_, '_> {
                 let unknown = matches!(self.tab.resolve(&op_ty), Ty::Unknown);
                 if !reported && !unknown {
                     self.error(
-                        "E0620",
+                        "select-arm-invalid",
                         span,
                         "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` \
                          on a `Sender`"
@@ -154,7 +154,7 @@ impl Walk<'_, '_> {
                 .map_or_else(|| "self".to_string(), |k| self.ast.text(k).to_string());
             let tn = self.name_of(&t);
             self.error(
-                "E0624",
+                "select-guard-not-pure",
                 self.ast.span(n),
                 format!(
                     "this guard names `{shown}`, {what} (`{tn}`): a guard must be pure, so compute the condition into a `Bool` before the `select`"
@@ -231,7 +231,7 @@ impl Walk<'_, '_> {
         let at = self.keyword_span(n, Keyword::Select);
         if arms.is_empty() {
             self.error(
-                "E0623",
+                "select-channel-arm-missing",
                 at,
                 "this `select` has no channel arm: it needs at least one `recv` or `send` to wait on"
                     .into(),
@@ -242,7 +242,7 @@ impl Walk<'_, '_> {
                 .all(|&a| arm_parts(&self.ast, a).guard.is_some());
             match (guarded, else_arm) {
                 (true, None) => self.error(
-                    "E0622",
+                    "select-else-missing",
                     at,
                     "every arm of this `select` has a guard, so it needs an `else` arm for when \
                      every guard is false"
@@ -251,7 +251,7 @@ impl Walk<'_, '_> {
                 (false, Some(e)) => {
                     let span = self.keyword_span(e, Keyword::Else);
                     self.error(
-                        "E0622",
+                        "select-else-unreachable",
                         span,
                         "this `else` arm can never run: an arm without a guard is always on".into(),
                     );

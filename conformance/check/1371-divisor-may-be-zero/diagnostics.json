@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it is only known to lie in 0..; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it is only known to lie in 0..=100; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it is only known to lie in 0..=100; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {

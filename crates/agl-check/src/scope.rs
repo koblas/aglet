@@ -25,67 +25,79 @@ use std::collections::{HashMap, HashSet};
 const IDIOMS: &[(&str, &str, &str)] = &[
     (
         "throw",
-        "E0020",
+        "foreign-try-catch",
         "there are no exceptions: return an `Err` and propagate it with `?`",
     ),
     (
         "null",
-        "E0021",
+        "foreign-null-value",
         "there is no null: a value that may be absent is an `Option`, `None` or `Some(x)`",
     ),
     (
         "nil",
-        "E0021",
+        "foreign-null-value",
         "there is no nil: a value that may be absent is an `Option`, `None` or `Some(x)`",
     ),
     (
         "undefined",
-        "E0021",
+        "foreign-null-value",
         "there is no undefined: a value that may be absent is an `Option`, `None` or `Some(x)`",
     ),
     (
         "range",
-        "E0023",
+        "foreign-c-for-loop",
         "there is no `range`: loop over a range, `for i in 0..n { … }`",
     ),
     (
         "this",
-        "E0025",
+        "foreign-class-inheritance",
         "there is no `this`: a method names its receiver `self`",
     ),
     (
         "await",
-        "E0027",
+        "foreign-async-await",
         "there is no `await`: call the function and pass it `Io`",
     ),
     (
         "async",
-        "E0027",
+        "foreign-async-await",
         "there is no `async`: call the function and pass it `Io`",
     ),
     (
         "print",
-        "E0029",
+        "foreign-print-call",
         "printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`",
     ),
     (
         "println",
-        "E0029",
+        "foreign-print-call",
         "printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`",
     ),
     (
         "console",
-        "E0029",
+        "foreign-print-call",
         "printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`",
     ),
     (
         "yield",
-        "E0041",
+        "foreign-yield-statement",
         "there is no `yield`: return a `Seq` built with `Seq.unfold`",
     ),
-    ("expect", "E0043", agl_syntax::codes::TEST_ADVICE),
-    ("assert_eq", "E0043", agl_syntax::codes::TEST_ADVICE),
-    ("assert_ne", "E0043", agl_syntax::codes::TEST_ADVICE),
+    (
+        "expect",
+        "foreign-test-form",
+        agl_syntax::codes::TEST_ADVICE,
+    ),
+    (
+        "assert_eq",
+        "foreign-test-form",
+        agl_syntax::codes::TEST_ADVICE,
+    ),
+    (
+        "assert_ne",
+        "foreign-test-form",
+        agl_syntax::codes::TEST_ADVICE,
+    ),
 ];
 
 #[derive(Clone, Debug)]
@@ -844,7 +856,7 @@ impl Walk<'_, '_> {
             None
         };
         if let Some((message, related)) = clash {
-            let mut d = Diagnostic::error("E0160", span, message);
+            let mut d = Diagnostic::error("name-shadowing-forbidden", span, message);
             if let Some(r) = related {
                 d.related.push(Related {
                     span: r,
@@ -888,7 +900,11 @@ impl Walk<'_, '_> {
             if b.param || b.used {
                 continue;
             }
-            let d = Diagnostic::error("E0161", b.span, format!("`{}` is never used", b.name));
+            let d = Diagnostic::error(
+                "name-binding-unused",
+                b.span,
+                format!("`{}` is never used", b.name),
+            );
             let d = match &b.fix {
                 Fix::None => d,
                 Fix::Safe(s, r) => d.with_fix(
@@ -1017,7 +1033,7 @@ impl Walk<'_, '_> {
             return;
         };
         let mut d = Diagnostic::error(
-            "E0160",
+            "name-shadowing-forbidden",
             self.ast.token_span(t),
             format!("`{name}` is already {what}; there is no shadowing: rename the type parameter"),
         );
@@ -1083,7 +1099,7 @@ impl Walk<'_, '_> {
             self.test_item(&it, name, span);
         } else if name == "Test" && !ctor && !self.in_test {
             self.out.push(Diagnostic::error(
-                "E0800",
+                "test-type-forbidden",
                 span,
                 "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
             ));
@@ -1258,7 +1274,7 @@ impl Walk<'_, '_> {
         let binding = imported.filter(|imp| imp.binds).map(|imp| imp.name.clone());
         let d = match &binding {
             Some(q) => Diagnostic::error(
-                "E0155",
+                "name-qualifier-invalid",
                 span,
                 format!(
                     "a qualifier is one name: `{path}` is imported as `{q}`, so write `{q}.{item}`"
@@ -1301,7 +1317,11 @@ impl Walk<'_, '_> {
                 } else {
                     format!("import `{path}` and write `{last}.{item}`")
                 };
-                Diagnostic::error("E0155", span, format!("a qualifier is one name: {advice}"))
+                Diagnostic::error(
+                    "name-qualifier-invalid",
+                    span,
+                    format!("a qualifier is one name: {advice}"),
+                )
             }
         };
         // The import counts as used, so no E0162 joins this report; so does
@@ -1352,7 +1372,7 @@ impl Walk<'_, '_> {
                         && !self.in_test
                     {
                         self.out.push(Diagnostic::error(
-                            "E0820",
+                            "test-simulation-forbidden",
                             span,
                             format!(
                                 "`{}.{name}` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
@@ -1549,7 +1569,7 @@ impl Walk<'_, '_> {
             AsValue::Param => format!("`{shown}` is a type parameter, not a value"),
             AsValue::Other => format!("`{shown}` is a type, not a value"),
         };
-        let mut d = Diagnostic::error("E0199", span, message);
+        let mut d = Diagnostic::error("name-type-value-forbidden", span, message);
         let call = self.parent().filter(|&p| {
             self.ast.kind(p) == Some(SyntaxKind::CallExpr) && self.ast.nodes(p).next() == Some(node)
         });
@@ -1591,7 +1611,7 @@ impl Walk<'_, '_> {
             .map(|md| md.path.as_str())
             .unwrap_or_default();
         self.out.push(Diagnostic::error(
-            "E0197",
+            "name-constructor-private",
             self.ast.span(n),
             format!(
                 "`{q}.{ty}.of` is the checked constructor of a `pub opaque` refinement, which \
@@ -1610,7 +1630,7 @@ impl Walk<'_, '_> {
             return;
         }
         self.out.push(Diagnostic::error(
-            "E0199",
+            "name-member-unknown",
             self.ast.span(n),
             format!(
                 "`{q}.Statement` has no member `{name}`: a SQL statement is made only from a \
@@ -1701,11 +1721,11 @@ impl Walk<'_, '_> {
                 }
                 match found {
                     None => Some((
-                        "E0199",
+                        "name-member-unknown",
                         format!("module `{}` has no {what} `{name}`", module.path),
                     )),
                     Some(it) if !it.public && it.kind == ItemKind::Ctor => Some((
-                        "E0197",
+                        "name-constructor-private",
                         format!(
                             "`{qn}.{name}` cannot be used here: module `{}` does not export the \
                              constructor, because its type is private or `pub opaque`",
@@ -1720,7 +1740,7 @@ impl Walk<'_, '_> {
                             && self.pkg.is_test(it.unit) =>
                     {
                         Some((
-                            "E0197",
+                            "test-call-forbidden",
                             format!(
                                 "`{qn}.{name}` is a test of module `{}`, and only the test \
                                  runner calls a test",
@@ -1729,7 +1749,7 @@ impl Walk<'_, '_> {
                         ))
                     }
                     Some(it) if !it.public => Some((
-                        "E0197",
+                        "name-member-private",
                         format!(
                             "`{qn}.{name}` is private to module `{}`; mark the {} `pub` there to \
                              use it here",
@@ -1737,9 +1757,10 @@ impl Walk<'_, '_> {
                             it.kind.noun()
                         ),
                     )),
-                    Some(it) if !self.pkg.may_use(self.unit, it.unit) => {
-                        Some(("E0801", test_item_message(&format!("{qn}.{name}"))))
-                    }
+                    Some(it) if !self.pkg.may_use(self.unit, it.unit) => Some((
+                        "test-item-use-forbidden",
+                        test_item_message(&format!("{qn}.{name}")),
+                    )),
                     Some(_) => None,
                 }
             }
@@ -1761,7 +1782,7 @@ impl Walk<'_, '_> {
                 let hidden = !ctor && opaque && matches!(want, Want::Ctor | Want::CtorOrType);
                 if hidden {
                     Some((
-                        "E0197",
+                        "name-constructor-private",
                         format!(
                             "`{qn}.{name}` cannot be built here: module `std.{}` exports the type \
                              `{name}` but no constructor for it",
@@ -1770,7 +1791,7 @@ impl Walk<'_, '_> {
                     ))
                 } else if !found && sm.closed {
                     Some((
-                        "E0199",
+                        "name-member-unknown",
                         format!("module `std.{}` has no {what} `{name}`", sm.name),
                     ))
                 } else {
@@ -1855,7 +1876,7 @@ impl Walk<'_, '_> {
                     .collect();
                 self.out.push(
                     Diagnostic::error(
-                        "E0199",
+                        "name-type-unknown",
                         first,
                         format!(
                             "unknown name `{name}`: a name from another module is written \
@@ -1890,7 +1911,8 @@ impl Walk<'_, '_> {
                     "unknown name `{name}`: module `{path}` exports `{name}` as {has}, but \
                      {needs} is needed here"
                 );
-                self.out.push(Diagnostic::error("E0199", first, message));
+                self.out
+                    .push(Diagnostic::error("name-type-unknown", first, message));
                 continue;
             }
             let elsewhere = self.pkg.modules.iter().enumerate().find(|&(m, _)| {
@@ -1921,7 +1943,8 @@ impl Walk<'_, '_> {
                      type parameter, or a prelude name"
                 ),
             };
-            self.out.push(Diagnostic::error("E0199", first, message));
+            self.out
+                .push(Diagnostic::error("name-type-unknown", first, message));
         }
     }
 
@@ -1966,7 +1989,7 @@ impl Walk<'_, '_> {
             via,
         });
         self.out.push(Diagnostic::error(
-            "E0170",
+            "name-function-deprecated",
             span,
             format!("`{written}` is deprecated: use `{text}`"),
         ));
@@ -2136,7 +2159,7 @@ impl Walk<'_, '_> {
         let d = match IDIOMS.iter().find(|(w, _, _)| *w == name) {
             Some(&(_, code, message)) => Diagnostic::error(code, span, message),
             None => Diagnostic::error(
-                "E0199",
+                "name-value-unknown",
                 span,
                 format!(
                     "unknown name `{name}`: not a local, a parameter, an item of this module, \
@@ -2213,7 +2236,7 @@ impl Walk<'_, '_> {
         }
         let name = first.name.clone().unwrap_or_default();
         let d = Diagnostic::error(
-            "E0163",
+            "name-plain-placeholder-forbidden",
             Span::new(first.dollar.unwrap_or(first.open), first.end),
             format!(
                 "`{{{name}}}` in a plain literal is two braces and a word, not the value of \
@@ -2246,7 +2269,7 @@ impl Walk<'_, '_> {
             // (decision MC-1).
             Some(_) => {
                 self.out.push(Diagnostic::error(
-                    "E0400",
+                    "name-temporary-immutable",
                     span,
                     format!(
                         "this is a temporary value, so it cannot be {verb}: only a `var`, a `mut` parameter or a field path of one can"
@@ -2257,7 +2280,7 @@ impl Walk<'_, '_> {
         }
         if let Some((name, related)) = self.captured_mutable(root) {
             let mut d = Diagnostic::error(
-                "E0420",
+                "closure-capture-immutable",
                 span,
                 format!(
                     "`{name}` is captured by this closure, which works on its own copy, so it cannot be {verb}: return the new value from the closure instead"
@@ -2276,7 +2299,7 @@ impl Walk<'_, '_> {
             return;
         };
         let mut d = Diagnostic::error(
-            "E0400",
+            "name-binding-immutable",
             span,
             format!("`{name}` cannot be {verb}: {why}; only a `var` or a `mut` parameter can"),
         );
@@ -2626,7 +2649,7 @@ fn escaped(bytes: &[u8], at: usize) -> bool {
 
 /// The message of `Package::test_use`'s `code` for a use written `name`.
 pub(crate) fn test_use_message(code: &str, name: &str) -> String {
-    if code == "E0821" {
+    if code == "test-integration-item-forbidden" {
         format!(
             "`{name}` is declared in an integration test file, which may use the real `Io`: only integration test files may use it"
         )

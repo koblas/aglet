@@ -1169,3 +1169,9 @@ Part 1 of #159: `testing.host`, `http.get`, `http.send`, `http.text`, `Net.only`
 | LK-30 | A path package edited after locking | E0922 at the entry's `hash` ("package does not match its hash"), whose fix is to run `agl lock` | planned (step 3) |
 | LK-31 | `[foreign] sources` in the hash | Each path must be relative and inside the package, else E0940 at the value (from step 3), so the hash never depends on the machine. A listed file that is missing is E0924 at the entry through which the package is reached | planned (step 3) |
 | C-7 | Dependency packages in a `check/` case | Under `<case>/deps/<handle>/`, named with `path = "deps/<handle>"`. The harness reads nothing outside the case. From step 3, `<case>/agl.lock` is an input and `<case>/cache` is the cache root | planned (step 2a) |
+
+## Diagnostic names (DOC-SPEC 14, D-45; mapping in `docs/diagnostic-names.md`)
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| DN-1 | Names with no input that reaches them | `lex-source-oversized` needs a source over 4 GiB (L-2) and `syntax-parser-stalled` fires only when the parser makes no progress, an internal fault. Neither gets a conformance case; each is pinned by a unit test | `lexer.rs` `oversized_source_is_refused`; `parser/tests.rs` `out_of_fuel_reports_the_internal_message` |

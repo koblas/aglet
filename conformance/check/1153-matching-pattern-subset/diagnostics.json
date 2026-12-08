@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\1` is outside the `matching` subset: there are no backreferences, so that matching takes linear time",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\d` is outside the `matching` subset: there are no shorthand classes; write `[0-9]`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\w` is outside the `matching` subset: there are no shorthand classes; write `[a-zA-Z0-9_]`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\b` is outside the `matching` subset: outside a class, `\\` escapes only one of `\\ . [ ] ( ) | * + ? { } ^ $`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\-` is outside the `matching` subset: outside a class `-` is an ordinary character; write `-`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\` is outside the `matching` subset: a pattern cannot end in a lone `\\`; write `\\\\` for a backslash",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`[]` is outside the `matching` subset: a class must hold at least one character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`[^]` is outside the `matching` subset: a class must hold at least one character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`z-a` is outside the `matching` subset: the range runs backwards; write its lower end first",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`[` is outside the `matching` subset: this class is not closed; add `]`, or write `\\[` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`[` is outside the `matching` subset: a class cannot hold `[`, so there are no named classes such as `[:digit:]`; write `\\[` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`-` is outside the `matching` subset: in a class `-` stands only between two characters, as in `a-z`; write `\\-` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`^` is outside the `matching` subset: `^` negates a class only in its first place; write `\\^` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\.` is outside the `matching` subset: inside a class only `\\ ] [ - ^` are escaped; write `.` as itself",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`-` is outside the `matching` subset: in a class `-` stands only between two characters, as in `a-z`; write `\\-` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`\\` is outside the `matching` subset: a pattern cannot end in a lone `\\`; write `\\\\` for a backslash",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(?=` is outside the `matching` subset: there is no lookahead, so that matching takes linear time",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(?!` is outside the `matching` subset: there is no lookahead, so that matching takes linear time",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(?<=` is outside the `matching` subset: there is no lookbehind, so that matching takes linear time",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -380,12 +361,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(?<!` is outside the `matching` subset: there is no lookbehind, so that matching takes linear time",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -400,12 +380,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(?:` is outside the `matching` subset: every group is plain and captures nothing; write `( )`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -420,12 +399,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(?` is outside the `matching` subset: there are no group flags or other `(?` forms",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -440,12 +418,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`()` is outside the `matching` subset: a group must hold something",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -460,12 +437,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`(` is outside the `matching` subset: this group is not closed; add `)`, or write `\\(` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -480,12 +456,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`)` is outside the `matching` subset: it closes no group; write `\\)` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -500,12 +475,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`|` is outside the `matching` subset: each side of `|` must hold something; write `a?` for an optional `a`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -520,12 +494,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`|` is outside the `matching` subset: each side of `|` must hold something; write `a?` for an optional `a`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -540,12 +513,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`*?` is outside the `matching` subset: a quantifier cannot follow another, so there are no lazy or possessive forms",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -560,12 +532,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`++` is outside the `matching` subset: a quantifier cannot follow another, so there are no lazy or possessive forms",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -580,12 +551,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{2}*` is outside the `matching` subset: a quantifier cannot follow another, so there are no lazy or possessive forms",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -600,12 +570,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`*` is outside the `matching` subset: a quantifier must follow something to repeat; write it with a `\\` before it for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -620,12 +589,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{3,1}` is outside the `matching` subset: the count runs backwards; write the smaller number first",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -640,12 +608,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{2,}` is outside the `matching` subset: a count needs both ends; for no upper end write the copies then `*`, as in `a{2}a*`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -660,12 +627,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{,2}` is outside the `matching` subset: a count needs both ends; write `{0,n}`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -680,12 +646,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{x}` is outside the `matching` subset: a count is `{m}` or `{m,n}` in decimal digits with no spaces; write `\\{` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -700,12 +665,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{` is outside the `matching` subset: this count is not closed; write `{m}` or `{m,n}`, or `\\{` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -720,12 +684,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{01}` is outside the `matching` subset: a count is written without leading zeros",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -740,12 +703,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{0,05}` is outside the `matching` subset: a count is written without leading zeros",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -760,12 +722,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{99999999999}` is outside the `matching` subset: it makes the pattern too large, over 10000 atoms with each repetition counted at its upper bound",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -780,12 +741,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`}` is outside the `matching` subset: it closes nothing; write it with a `\\` before it for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -800,12 +760,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`]` is outside the `matching` subset: it closes nothing; write it with a `\\` before it for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -820,12 +779,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`^` is outside the `matching` subset: a pattern already matches the whole text; write `\\^` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -840,12 +798,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`$` is outside the `matching` subset: a pattern already matches the whole text; write `\\$` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -860,12 +817,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{1000}` is outside the `matching` subset: it makes the pattern too large, over 10000 atoms with each repetition counted at its upper bound",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -880,12 +836,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "this pattern is too large: it holds more than 10000 atoms, counting each repetition at its upper bound",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -900,12 +855,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "this pattern is too large: it holds more than 10000 atoms, counting each repetition at its upper bound",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -920,12 +874,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{0,1}` is outside the `matching` subset: each repetition has one spelling; write `?`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -940,12 +893,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{1,1}` is outside the `matching` subset: each repetition has one spelling; write the atom itself",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -960,12 +912,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`{3,3}` is outside the `matching` subset: each repetition has one spelling; write `{3}`",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {
@@ -980,12 +931,11 @@
     }
   },
   {
-    "code": "E0702",
-    "docs": "agl explain E0702",
+    "code": "contract-matching-pattern-invalid",
+    "docs": "agl explain contract-matching-pattern-invalid",
     "fixes": [],
     "message": "`^` is outside the `matching` subset: a pattern already matches the whole text; write `\\^` for the character",
     "related": [],
-    "rule": "matching-pattern-outside-subset",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `cap` needs its own value: its initializer calls `hold`, which calls `Plain.make`, which checks a value against `Capped`, which reads `cap`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {

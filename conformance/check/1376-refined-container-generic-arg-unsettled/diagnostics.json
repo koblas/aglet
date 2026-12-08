@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<_>`, found `Word`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "`x` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
     "fixes": [],
     "message": "cannot infer the type of this binding: `Option<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -81,8 +78,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -107,7 +104,6 @@
     ],
     "message": "`y` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -122,12 +118,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
     "fixes": [],
     "message": "cannot infer the type of this binding: `Option<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -142,12 +137,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `(List<_>, Int)`, found `(Few<LongWord>, Int)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -162,8 +156,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `Cb` lead back to it, so it has no root: it refines `Ca`, which refines `Cb`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -182,7 +176,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -197,12 +190,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Option<List<_>>`, found `Option<Few<LongWord>>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -217,12 +209,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `fn(List<_>) -> Int`, found `fn(Few<LongWord>) -> Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -237,8 +228,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -263,7 +254,6 @@
     ],
     "message": "this literal does not fit `LongWord`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -278,8 +268,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -304,7 +294,6 @@
     ],
     "message": "this literal does not fit `LongWord`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -319,12 +308,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<LongWord>`, found `Few<Word>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -339,12 +327,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Option<Word>`, found `Option<LongWord>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -359,8 +346,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -385,7 +372,6 @@
     ],
     "message": "only a literal is proved to fit `Few<LongWord>`, and this value is not one",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -400,8 +386,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -426,7 +412,6 @@
     ],
     "message": "only a literal is proved to fit `Fewer<LongWord>`, and this value is not one",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -441,12 +426,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<Int>`, found `List<String>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -461,8 +445,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -487,7 +471,6 @@
     ],
     "message": "only a literal is proved to fit `Fewer<Int>`, and this value is not one",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -502,12 +485,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `(Int, Int)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -522,8 +504,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -548,7 +530,6 @@
     ],
     "message": "this literal does not fit `LongWord`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -563,8 +544,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -589,7 +570,6 @@
     ],
     "message": "this literal does not fit `LongWord`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -604,12 +584,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Option<Word>`, found `Option<List<Word>>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -624,12 +603,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -644,12 +622,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

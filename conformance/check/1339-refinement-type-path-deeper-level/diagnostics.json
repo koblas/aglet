@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "type `LongWord` has no associated function or constant `k`: a refinement's type path reaches only `of` and its own items, and `k` is `Word`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Tiny` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Int`'s; call it as `Tag.tag`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [
       {
         "applicability": "safe",
@@ -87,7 +85,6 @@
     ],
     "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -102,8 +99,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [
       {
         "applicability": "safe",
@@ -128,7 +125,6 @@
     ],
     "message": "type `LongWord` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Word`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -143,12 +139,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `LongWord` has no associated function or constant `many`: a refinement's type path reaches only `of` and its own items, and `many` is `Word`'s; call it as `Many.many`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -163,12 +158,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Fewer` has no associated function or constant `count`: a refinement's type path reaches only `of` and its own items, and `count` is `Few`'s; call it as `Count.count`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -183,8 +177,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [
       {
         "applicability": "safe",
@@ -209,7 +203,6 @@
     ],
     "message": "type `lib.ShortName` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `lib.Name`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -224,12 +217,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `lib.ShortName` has no associated function or constant `secret`: a refinement's type path reaches only `of` and its own items, and `secret` is `lib.Name`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -244,12 +236,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `lib.ShortName` has no associated function or constant `hidden`: a refinement's type path reaches only `of` and its own items, and `hidden` is `lib.Name`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -264,12 +255,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `more.Short` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `hidden.Base`'s",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

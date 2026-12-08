@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0027",
-    "docs": "agl explain E0027",
+    "code": "foreign-async-await",
+    "docs": "agl explain foreign-async-await",
     "fixes": [],
     "message": "there is no `async` or `await`: call the function and pass it `Io`",
     "related": [],
-    "rule": "foreign-async",
     "severity": "error",
     "span": {
       "end": {

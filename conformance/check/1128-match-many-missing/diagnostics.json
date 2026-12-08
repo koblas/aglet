@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [],
     "message": "match does not cover `Red`, `Green` or `Blue`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -35,12 +34,11 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [],
     "message": "match does not cover `(true, true, true, true, true, false)`, `(true, true, true, true, false, true)`, `(true, true, true, true, false, false)` or others",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {

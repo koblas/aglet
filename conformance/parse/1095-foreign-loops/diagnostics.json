@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [],
     "message": "the loop with no condition is `for { … }`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [
       {
         "applicability": "safe",
@@ -46,7 +45,6 @@
     ],
     "message": "the loop with no condition is `for { … }`, not `while (true)`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [],
     "message": "the loop with no condition is `for { … }`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +78,11 @@
     }
   },
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [],
     "message": "the loop with no condition is `for { … }`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {
@@ -101,12 +97,11 @@
     }
   },
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [],
     "message": "the loop with no condition is `for { … }`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {
@@ -121,8 +116,8 @@
     }
   },
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [
       {
         "applicability": "safe",
@@ -147,7 +142,6 @@
     ],
     "message": "the loop with no condition is `for { … }`, not `while (true)`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {
@@ -162,12 +156,11 @@
     }
   },
   {
-    "code": "E0044",
-    "docs": "agl explain E0044",
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
     "fixes": [],
     "message": "the loop with no condition is `for { … }`",
     "related": [],
-    "rule": "foreign-loop",
     "severity": "error",
     "span": {
       "end": {

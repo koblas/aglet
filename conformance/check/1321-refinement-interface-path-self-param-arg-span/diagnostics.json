@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Put.put` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Word` does not implement `Put`, so `Put.put` cannot take it",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`money.Money` cannot be used here: module `app.money` does not export the constructor, because its type is private or `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`time.Duration` cannot be built here: module `std.time` exports the type `Duration` but no constructor for it",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`time.Instant` cannot be built here: module `std.time` exports the type `Instant` but no constructor for it",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`money.Money` cannot be used here: module `app.money` does not export the constructor, because its type is private or `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`money.Closed` cannot be used here: module `app.money` does not export the constructor, because its type is private or `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "this call does not match `Money(Int)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

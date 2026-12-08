@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `B` lead back to it, so it has no root: it refines `A`, which refines `B`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -35,12 +34,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "`Own` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `Brief` lead back to it, so it has no root: it refines `Short`, which refines `Brief`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -90,8 +87,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `N` lead back to it, so it has no root: it refines `M`, which refines `N`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -110,7 +107,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -125,12 +121,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-refinement-range-empty",
+    "docs": "agl explain type-refinement-range-empty",
     "fixes": [],
     "message": "this range holds no value, so no value has this type",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -145,12 +140,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "`Z` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -165,12 +159,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "a length is never negative",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -185,8 +178,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `LenB` lead back to it, so it has no root: it refines `LenA`, which refines `LenB`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -205,7 +198,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +212,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this length is larger than any value can have",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +231,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is not a value of any integer type",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -260,8 +250,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `HugeD` lead back to it, so it has no root: it refines `HugeC`, which refines `HugeD`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -280,7 +270,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -295,12 +284,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `R` lead back to it, so it has no root: it refines `P` in src/main.agl, which refines `Q` in src/main.agl, which refines `R`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {

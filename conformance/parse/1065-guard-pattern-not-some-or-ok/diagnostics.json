@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-invalid",
+    "docs": "agl explain match-guard-pattern-invalid",
     "fixes": [],
     "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-invalid",
+    "docs": "agl explain match-guard-pattern-invalid",
     "fixes": [],
     "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-invalid",
+    "docs": "agl explain match-guard-pattern-invalid",
     "fixes": [],
     "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-invalid",
+    "docs": "agl explain match-guard-pattern-invalid",
     "fixes": [],
     "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {

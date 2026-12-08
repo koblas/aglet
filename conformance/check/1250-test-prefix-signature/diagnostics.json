@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_is_public` is named as a test, but it is `pub`, and a test is private; a test is `fn test_is_public(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_is_generic` is named as a test, but it has type parameters; a test is `fn test_is_generic(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_takes_two` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_two(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_takes_none` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_none(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_is_labeled` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_is_labeled(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_takes_an_int` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_an_int(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_returns_an_int` is named as a test, but a test returns nothing or a `Result<(), E>`; a test is `fn test_returns_an_int(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_returns_an_option` is named as a test, but a test returns nothing or a `Result<(), E>`; a test is `fn test_returns_an_option(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_returns_a_value_result` is named as a test, but a test returns nothing or a `Result<(), E>`; a test is `fn test_returns_a_value_result(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -200,8 +190,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
     "fixes": [
       {
         "applicability": "safe",
@@ -226,7 +216,6 @@
     ],
     "message": "not in canonical form; `agl fmt` rewrites the file",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -241,12 +230,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-method-prefix-forbidden",
+    "docs": "agl explain test-method-prefix-forbidden",
     "fixes": [],
     "message": "`test_hits` is named as a test, but it is a method; a test is a top-level `fn test_hits(t: Test)`, and a method's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -261,12 +249,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-method-prefix-forbidden",
+    "docs": "agl explain test-method-prefix-forbidden",
     "fixes": [],
     "message": "`test_count` is named as a test, but it is a method; a test is a top-level `fn test_count(t: Test)`, and a method's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {

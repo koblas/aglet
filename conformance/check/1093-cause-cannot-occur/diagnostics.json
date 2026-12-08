@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0350",
-    "docs": "agl explain E0350",
+    "code": "call-cause-type-unreachable",
+    "docs": "agl explain call-cause-type-unreachable",
     "fixes": [],
     "message": "no `Cancelled` can occur inside `Outer`, so `find_cause<Cancelled>()` would always be `None`: look for a type the value carries, or carry it in a field",
     "related": [],
-    "rule": "cause-cannot-occur",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0350",
-    "docs": "agl explain E0350",
+    "code": "call-cause-type-unreachable",
+    "docs": "agl explain call-cause-type-unreachable",
     "fixes": [],
     "message": "no `Other` can occur inside `Outer`, so `find_cause<Other>()` would always be `None`: look for a type the value carries, or carry it in a field",
     "related": [],
-    "rule": "cause-cannot-occur",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`find_cause` takes 1 type argument, the type to look for, and this gives 0: write `find_cause<T>()`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0350",
-    "docs": "agl explain E0350",
+    "code": "call-cause-type-unreachable",
+    "docs": "agl explain call-cause-type-unreachable",
     "fixes": [],
     "message": "no `Inner` can occur inside `Pairs`, so `find_cause<Inner>()` would always be `None`: look for a type the value carries, or carry it in a field",
     "related": [],
-    "rule": "cause-cannot-occur",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0350",
-    "docs": "agl explain E0350",
+    "code": "call-cause-type-unreachable",
+    "docs": "agl explain call-cause-type-unreachable",
     "fixes": [],
     "message": "no `Inner` can occur inside `Wrap<Int>`, so `find_cause<Inner>()` would always be `None`: look for a type the value carries, or carry it in a field",
     "related": [],
-    "rule": "cause-cannot-occur",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`find_cause` searches plain data, and `Hooked` is not `Data`: it holds a function, a `Seq`, a resource or a handle",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`find_cause` looks for plain data, and `Holder` is not `Data`: look for a type without functions, `Seq`s, resources or handles",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-union-misplaced",
+    "docs": "agl explain type-union-misplaced",
     "fixes": [],
     "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

@@ -35,7 +35,7 @@ comments.
 
 Literals include integers of any size (`1_000`, `0xFF`), floats with digits on
 both sides of the dot (`1.0e9`) and strings. There are no duration literals:
-a number followed directly by a letter is error E0003, and a duration is the
+a number followed directly by a letter is error `lex-number-suffix-invalid`, and a duration is the
 library type `time.Duration`, built with `time.ms(800)` or `time.minutes(15)`.
 A newline ends a statement unless
 the line plainly continues: it ends in an operator or an opening bracket, or
@@ -47,7 +47,7 @@ The string type is `String`, and there are four string forms:
 | --- | --- |
 | `"total: {n}"` | A constant. Braces are ordinary characters; nothing is embedded |
 | `f"total: {n}"` | Embeds values. A placeholder is one simple expression on one line, with no string literal, brace or comment inside, and no format options |
-| `"""` ... `"""` | A multi-line block. The opening delimiter ends its line, and the closing `"""` follows the last character of the content, so the string visibly ends there (a closing delimiter on its own line is E0008). The indentation the content lines share is stripped. A `"` just before the closing delimiter is written `\"` |
+| `"""` ... `"""` | A multi-line block. The opening delimiter ends its line, and the closing `"""` follows the last character of the content, so the string visibly ends there (a closing delimiter on its own line is `lex-closing-delimiter-misplaced`). The indentation the content lines share is stripped. A `"` just before the closing delimiter is written `\"` |
 | `f"""` ... `"""` | A block that embeds values |
 
 `f` is the only prefix and it must touch the quote. There are no raw or byte
@@ -103,8 +103,8 @@ A test is an ordinary private function whose name starts with `test_` and
 whose only parameter has type `Test`, conventionally named `t`, in a test file:
 `quote_test.agl` beside `quote.agl`, sharing its module's namespace. There is
 no test keyword. A `test_` function with another signature, or a call to one,
-is E0802. Every other function in a test file is a helper, and a helper that
-nothing calls is E0803, so a test whose prefix was forgotten does not go unrun
+is `test-signature-invalid` (or `test-call-forbidden` for a call). Every other function in a test file is a helper, and a helper that
+nothing calls is `test-helper-unused`, so a test whose prefix was forgotten does not go unrun
 in silence. Test files are left out of builds.
 
 Specification tests live in `spec/*.spec.agl`, and integration tests, which may
@@ -137,7 +137,7 @@ standard library (13). What 0.1 leaves out on purpose is listed in
 [Deliberate omissions](omissions.md).
 
 aglet parses `guard let` statements and the `deprecated use` clause, and
-checks what their syntax alone shows (E0111: a guard binds `Some(p)` or
+checks what their syntax alone shows (`match-guard-pattern-invalid`: a guard binds `Some(p)` or
 `Ok(p)`). The rules that need types wait for the checker: an `else` block that
-can fall through (E0112), a deprecated call (E0170), and the sized numeric
+can fall through (`match-guard-not-diverging`), a deprecated call (`name-function-deprecated`), and the sized numeric
 types `Int8` to `UInt64` and `Float32` with overflow traps.

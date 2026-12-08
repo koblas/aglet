@@ -114,15 +114,10 @@ impl Diagnostic {
         )
     }
 
-    pub fn rule(&self) -> &'static str {
-        codes::lookup(self.code).map_or("unknown", |c| c.rule)
-    }
-
     pub fn to_json(&self, file: &SourceFile) -> Value {
         json!({
             "code": self.code,
             "severity": self.severity.as_str(),
-            "rule": self.rule(),
             "message": self.message,
             "span": span_json(file, self.span),
             "related": self.related.iter().map(|r| json!({
@@ -144,13 +139,12 @@ impl Diagnostic {
     /// Text form. Carries the same fields as the JSON form.
     pub fn render(&self, file: &SourceFile) -> String {
         let mut out = format!(
-            "{}:{}: {}[{}] {} ({})\n",
+            "{}:{}: {}[{}] {}\n",
             file.name(),
             range_text(file, self.span),
             self.severity.as_str(),
             self.code,
             self.message,
-            self.rule(),
         );
         for r in &self.related {
             let _ = writeln!(out, "  related {}: {}", range_text(file, r.span), r.message);

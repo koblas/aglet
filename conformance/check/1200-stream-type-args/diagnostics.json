@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`List<stream.Reader<fs.File>>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "this field holds `stream.Writer<fs.File>`, a resource, but `Plain` is not a resource type: only a resource type may own one; write `resource type Plain`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`dup`'s type argument `T` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`two`'s type argument `S` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`keep`'s type argument `S` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -100,8 +95,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`extra` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -120,7 +115,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -135,12 +129,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Bag<stream.Reader<fs.File>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -155,12 +148,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Outer<fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {

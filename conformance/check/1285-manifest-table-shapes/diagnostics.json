@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[package] version` must be a string, as `version = \"0.1.0\"`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "dependency `billing` has the wrong shape: a dependency is `billing = { path = \"../billing\" }` or `billing = { git = \"https://…\", rev = \"<revision>\" }`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[protect] paths` must be a list of path patterns, as `paths = [\"spec/**\"]`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[bootstrap]` has no key `limts`: it takes only `limits`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `String` for `Tag` but `Int` for `Bill`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Fill.fill` takes `with: String` for `Tag` but `with: Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `Bool` for `Flag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-method-missing",
+    "docs": "agl explain call-union-method-missing",
     "fixes": [],
     "message": "`PriceError` does not implement `Retryable`, so `retry_after` cannot be called on a union holding it: write `impl Retryable for PriceError`, or `match` on the union",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`PriceError | StockError` does not implement `Retryable`, which `later`'s parameter `T` needs: its member `PriceError` does not: write `impl Retryable for PriceError`, or `match` on the union",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "`PriceError | StockError` has no method `code`: a union has only the interface methods all its members implement",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Merge.merge` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`PriceError | StockError` does not implement `Ord`, which `biggest`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-method-missing",
+    "docs": "agl explain call-union-method-missing",
     "fixes": [],
     "message": "`StockError` does not implement `Number`, so `code_of` cannot be called on a union holding it: write `impl Number for StockError`, or `match` on the union",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-method-missing",
+    "docs": "agl explain call-union-method-missing",
     "fixes": [],
     "message": "`PriceError` does not implement `Second`, so `code_both` cannot be called on a union holding it: write `impl Second for PriceError`, or `match` on the union",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`PriceError` does not implement `Show`, so `{…}` cannot embed a `PriceError | StockError` holding it: write `impl Show for PriceError`, or `match` on the union",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
     "fixes": [],
     "message": "`side` is a method of both `Left` and `Right`: call it as `Left.side(…)` to choose",
     "related": [],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
@@ -380,8 +361,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -420,7 +401,6 @@
     ],
     "message": "`side_one` is a method of `PriceError | StockError`: call it on its receiver, `x.side_one(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`protect` must be a table: `[protect]` then `paths = [\"spec/**\"]`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[package]` has no key `nmae`: it takes `name`, `version` and `edition`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`git` needs a `rev`: a dependency is `billing = { path = \"../billing\" }` or `billing = { git = \"https://…\", rev = \"<revision>\" }`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`rev` needs a `git`: a dependency is `ledger = { path = \"../ledger\" }` or `ledger = { git = \"https://…\", rev = \"<revision>\" }`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "a path dependency takes no `git`: a dependency is `mixed = { path = \"../mixed\" }` or `mixed = { git = \"https://…\", rev = \"<revision>\" }`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[dependencies.extra]` has no key `branch`: it takes `path`, or `git` and `rev`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "a path dependency takes no `rev`: a dependency is `utils = { path = \"../utils\" }` or `utils = { git = \"https://…\", rev = \"<revision>\" }`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[grants]` has no key `other`: it takes only `foreign`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {

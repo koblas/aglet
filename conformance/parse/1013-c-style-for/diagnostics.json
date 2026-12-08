@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0023",
-    "docs": "agl explain E0023",
+    "code": "foreign-c-for-loop",
+    "docs": "agl explain foreign-c-for-loop",
     "fixes": [],
     "message": "there is no C-style `for`: loop over a range, `for i in 0..n { … }`",
     "related": [],
-    "rule": "foreign-c-for",
     "severity": "error",
     "span": {
       "end": {

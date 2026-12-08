@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`app.secret` is private to module `app`; mark the function `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`app.Hidden` cannot be used here: module `app` does not export the constructor, because its type is private or `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `open`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-misplaced",
+    "docs": "agl explain type-impl-misplaced",
     "fixes": [],
     "message": "`impl app.Named for app.Pair` must be in the module that defines `app.Named` or the one that defines `app.Pair`, and this module defines neither",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0198",
-    "docs": "agl explain E0198",
+    "code": "import-module-unknown",
+    "docs": "agl explain import-module-unknown",
     "fixes": [],
     "message": "no module `app.spec.nope`: there is no `.agl` file in `spec/nope/`",
     "related": [],
-    "rule": "unknown-module",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-module-import-forbidden",
+    "docs": "agl explain test-module-import-forbidden",
     "fixes": [],
     "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [],
     "message": "`quoted` is a helper that nothing calls; call it from a test, or remove it",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0154",
-    "docs": "agl explain E0154",
+    "code": "import-cycle-forbidden",
+    "docs": "agl explain import-cycle-forbidden",
     "fixes": [],
     "message": "module `app.spec` imports itself",
     "related": [],
-    "rule": "import-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-module-import-forbidden",
+    "docs": "agl explain test-module-import-forbidden",
     "fixes": [],
     "message": "`app.fixtures` holds only test files, which builds leave out: no other module may import it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-module-import-forbidden",
+    "docs": "agl explain test-module-import-forbidden",
     "fixes": [],
     "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-module-import-forbidden",
+    "docs": "agl explain test-module-import-forbidden",
     "fixes": [],
     "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-module-import-forbidden",
+    "docs": "agl explain test-module-import-forbidden",
     "fixes": [],
     "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {

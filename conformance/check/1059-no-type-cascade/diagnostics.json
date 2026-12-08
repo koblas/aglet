@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`x` is already bound here; there is no shadowing",
     "related": [
@@ -40,7 +39,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -55,12 +53,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is out of range for `Int8`, which holds -128 to 127",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -75,12 +72,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "this call does not match `dropped(Int)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

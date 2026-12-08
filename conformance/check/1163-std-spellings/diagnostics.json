@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-function-receiver-forbidden",
+    "docs": "agl explain call-function-receiver-forbidden",
     "fixes": [],
     "message": "`parse` is an associated function of type `Int`, not a method: write `Int.parse`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -60,7 +59,6 @@
     ],
     "message": "`abs` is a method of `Int`: call it on its receiver, `x.abs(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -75,12 +73,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`trim` is a method of `String`: call it on a value, `x.trim(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

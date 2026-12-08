@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +46,6 @@
     ],
     "message": "`Capped` takes 0..=200, but this value is 201",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +60,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "`150` lies outside `Int8`",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +79,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-refinement-range-empty",
+    "docs": "agl explain type-refinement-range-empty",
     "fixes": [],
     "message": "this range holds no value, so no value has this type",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -101,12 +98,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "a length is never negative",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -121,12 +117,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "`..129` lies outside `Int8`",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -141,12 +136,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is not a value of any integer type",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -161,12 +155,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this bound lies past every integer type",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -181,12 +174,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "a bound of a refinement of `Float` is a `Float`, and this literal is of type `Int`: write `1.0`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -201,12 +193,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "a bound of a refinement of `Int` is an `Int`, and `small` is an `Int8`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -221,12 +212,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "a bound of a refinement of `Int` is an `Int`, and `Int8.max_value` is an `Int8`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -241,12 +231,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "this divisor is zero, so the bound has no value",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -261,12 +250,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "this divisor is zero, so the bound has no value",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -281,12 +269,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "a bound of a refinement of `Float` is a `Float`, and this literal is of type `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -301,12 +288,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "a bound of a refinement of `Int` is an `Int`, and `limits.tiny` is an `Int8`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -321,12 +307,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "a bound of a refinement of `Int` is an `Int`, and `Gate.most` is an `Int8`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -341,12 +326,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "`9223372036854775808` lies outside `Int`",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -361,8 +345,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -407,7 +391,6 @@
     ],
     "message": "`RemMin` takes 0, but this value is 1",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -422,12 +405,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this bound lies past every integer type",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -442,12 +424,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `Int8`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -462,12 +443,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -482,12 +462,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is out of range for `Int`, which holds -9223372036854775808 to 9223372036854775807",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -502,12 +481,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Called` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {

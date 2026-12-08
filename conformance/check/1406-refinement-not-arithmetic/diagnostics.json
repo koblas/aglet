@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Pct` does not implement `Sub`, which `sub`'s parameter `T` needs: a refinement does not implement `Sub`, only its base `Int` does, so compute with `Int` values",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Natural` does not implement `Mul`, which `scale`'s parameter `T` needs: a refinement does not implement `Mul`, only its base `Int` does, so compute with `Int` values",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`net.Port` does not implement `Mul`, which `scale`'s parameter `T` needs: a refinement does not implement `Mul`, only its base `Int` does, so compute with `Int` values",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Pct` does not implement `Add`, which `total`'s parameter `T` needs: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<Int>`, found `List<Pct>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Pct` does not implement `Add`, which `wrap`'s parameter `T` needs: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
     "fixes": [],
     "message": "`+` is not defined for `Pair<Pct>`: its `impl Add` holds only where `Pct: Add`, and a refinement does not implement `Add`, only its base `Int` does",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Pct` does not implement `Add`, which the `impl` behind `total` needs of its `T`: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -160,8 +152,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -206,7 +198,6 @@
     ],
     "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -221,8 +212,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -267,7 +258,6 @@
     ],
     "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -282,8 +272,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -328,7 +318,6 @@
     ],
     "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -343,12 +332,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Small` is a refinement of `Int`, which already implements `Add`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {

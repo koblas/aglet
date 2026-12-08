@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
     "fixes": [],
     "message": "`Money` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl Money { … }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
     "fixes": [],
     "message": "`Int` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl Int { … }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
     "message": "`Named` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Named`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
     "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
     "message": "`Ord` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Ord`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
     "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
     "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
     "fixes": [],
     "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
     "fixes": [],
     "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
     "fixes": [],
     "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
     "fixes": [],
     "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

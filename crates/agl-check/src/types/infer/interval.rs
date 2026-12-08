@@ -1395,9 +1395,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             .chain(self.w.out.iter())
             .filter(|d| {
                 // A name or type error inside the value is its root cause.
-                matches!(d.code, "E0197" | "E0700")
-                    || d.code.starts_with("E01")
-                    || d.code.starts_with("E02")
+                d.code == "contract-refinement-not-proved"
+                    || agl_syntax::codes::NOT_VISIBLE.contains(&d.code)
+                    || agl_syntax::codes::NAME_AND_TYPE.contains(&d.code)
             })
             .map(|d| (d.span.start, d.span.end))
             .collect();
@@ -1510,7 +1510,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 w.name_of(&owner)
             ),
         };
-        let mut d = Diagnostic::error("E0700", span, message);
+        let mut d = Diagnostic::error("contract-refinement-not-proved", span, message);
         d.fixes = fixes;
         d
     }
@@ -1574,7 +1574,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 "it may be any value of its type".to_string()
             };
             out.push(Diagnostic::error(
-                "E0710",
+                "contract-divisor-zero",
                 w.ast.span(*r),
                 format!(
                     "the divisor may be zero: {known}; take it as `Positive`, or guard it, as in `if d > 0 {{ … }}`"
@@ -1606,9 +1606,11 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             .iter()
             .chain(self.w.out.iter())
             .filter(|d| {
-                matches!(d.code, "E0197" | "E0700" | "E0710")
-                    || d.code.starts_with("E01")
-                    || d.code.starts_with("E02")
+                matches!(
+                    d.code,
+                    "contract-refinement-not-proved" | "contract-divisor-zero"
+                ) || agl_syntax::codes::NOT_VISIBLE.contains(&d.code)
+                    || agl_syntax::codes::NAME_AND_TYPE.contains(&d.code)
             })
             .map(|d| (d.span.start, d.span.end))
             .collect();
@@ -1791,7 +1793,7 @@ fn e0701(
             shown.join(" and ")
         )
     };
-    Diagnostic::error("E0701", span, message)
+    Diagnostic::error("contract-requires-violated", span, message)
 }
 
 /// `text` cut to at most `max` characters, an ellipsis marking the cut.
@@ -2599,9 +2601,12 @@ mod tests {
             .files
             .iter()
             .flat_map(|f| &f.diagnostics)
-            .filter(|d| d.code != "E0010")
+            .filter(|d| !agl_syntax::codes::is_format(d.code))
             .collect();
-        assert!(ds.iter().all(|d| d.code == "E0701"), "{ds:?}");
+        assert!(
+            ds.iter().all(|d| d.code == "contract-requires-violated"),
+            "{ds:?}"
+        );
         ds.len()
     }
 

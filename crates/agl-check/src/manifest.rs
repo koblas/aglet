@@ -168,11 +168,7 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         // An unknown table or key, such as `[pkg]`, is then the one root
         // cause: no second E0940 for the missing name (decision MF-2).
         if diags.is_empty() {
-            diags.push(Diagnostic::error(
-                "E0940",
-                Span::new(0, 0),
-                "agl.toml has no `[package] name`",
-            ));
+            diags.push(name_missing(Span::new(0, 0)));
         }
         return (None, diags);
     };
@@ -204,7 +200,7 @@ fn invalid(e: toml::de::Error) -> Diagnostic {
         .span()
         .map_or(Span::new(0, 0), |r| Span::new(r.start, r.end.max(r.start)));
     Diagnostic::error(
-        "E0940",
+        "package-manifest-invalid",
         span,
         format!("agl.toml is not valid: {}", e.message()),
     )
@@ -322,7 +318,8 @@ fn read_package(
         }
     }
     let Some(name) = field(table, "name") else {
-        diags.push(at(key, "agl.toml has no `[package] name`"));
+        let r = key.span();
+        diags.push(name_missing(Span::new(r.start, r.end.max(r.start))));
         return None;
     };
     let DeValue::String(s) = name.get_ref() else {
@@ -357,7 +354,7 @@ fn read_dependencies(
 ) -> Vec<String> {
     diags.extend(repeated.into_iter().map(|(span, handle)| {
         Diagnostic::error(
-            "E0157",
+            "package-handle-duplicate",
             span,
             format!(
                 "handle `{handle}` is declared twice under `[dependencies]`; a handle is unique \
@@ -396,7 +393,7 @@ fn read_dependencies(
             Some(why) => {
                 let r = key.span();
                 diags.push(Diagnostic::error(
-                    "E0157",
+                    "package-handle-invalid",
                     Span::new(r.start, r.end),
                     format!(
                         "`{handle}` cannot be a dependency handle: {why}; choose another handle"
@@ -565,10 +562,23 @@ fn field<'t, 'i>(t: &'t DeTable<'i>, key: &str) -> Option<&'t Spanned<DeValue<'i
     entry(t, key).map(|(_, v)| v)
 }
 
+/// The manifest names no package: `[package]` is missing, or has no `name`.
+fn name_missing(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        "package-name-missing",
+        span,
+        "agl.toml has no `[package] name`",
+    )
+}
+
 /// An E0940 at a spanned key or value of the manifest.
 fn at<T>(v: &Spanned<T>, msg: impl Into<String>) -> Diagnostic {
     let r = v.span();
-    Diagnostic::error("E0940", Span::new(r.start, r.end.max(r.start)), msg)
+    Diagnostic::error(
+        "package-manifest-invalid",
+        Span::new(r.start, r.end.max(r.start)),
+        msg,
+    )
 }
 
 /// Reads the `[foreign]` build table (spec section 8 rule 3; design 350):
@@ -875,7 +885,10 @@ mod tests {
     /// Each E0940 at the text it names, and whether the manifest stands.
     fn e0940_at(text: &str, stands: bool, want: &[&str]) {
         let (m, at) = read_spans(text);
-        let mut want: Vec<_> = want.iter().map(|w| ("E0940", w.to_string())).collect();
+        let mut want: Vec<_> = want
+            .iter()
+            .map(|w| ("package-manifest-invalid", w.to_string()))
+            .collect();
         want.sort();
         assert_eq!(at, want, "{text}");
         assert_eq!(m, stands, "{text}");
@@ -888,9 +901,15 @@ mod tests {
         e0940_at("[package]\nname = 3\n", false, &["3"]);
         e0940_at("[package]\nname = \"std\"\n", false, &["\"std\""]);
         e0940_at("[package]\nname = \"My-App\"\n", false, &["\"My-App\""]);
-        e0940_at("[package]\nversion = \"1\"\n", false, &["package"]);
+        assert_eq!(
+            read_spans("[package]\nversion = \"1\"\n"),
+            (false, vec![("package-name-missing", "package".to_string())])
+        );
         e0940_at("package = 3\n", false, &["3"]);
-        e0940_at("[dependencies]\n", false, &[""]);
+        assert_eq!(
+            read_spans("[dependencies]\n"),
+            (false, vec![("package-name-missing", String::new())])
+        );
         e0940_at(
             "[package]\nname = \"app\"\nversion = 3\nedition = 2027\nlicense = \"MIT\"\n",
             true,
@@ -941,7 +960,10 @@ mod tests {
         let text = format!("{head}std = 3\n");
         assert_eq!(
             read_spans(&text).1,
-            [("E0157", "std".to_string()), ("E0940", "3".to_string())]
+            [
+                ("package-handle-invalid", "std".to_string()),
+                ("package-manifest-invalid", "3".to_string())
+            ]
         );
     }
 
@@ -1162,7 +1184,7 @@ mod tests {
             let d = foreign_build_of(text).expect_err(text);
             assert_eq!(d.len(), 1, "{text}: {d:?}");
             let d = d.first().expect(text);
-            assert_eq!(d.code, "E0940");
+            assert_eq!(d.code, "package-manifest-invalid");
             assert_eq!(text.get(d.span.range()), Some(at), "{text}");
         }
         let repeat = "[foreign]\nlink = [\"z\", \"y\", \"z\"]\n";
@@ -1268,7 +1290,7 @@ mod tests {
             assert!(m.is_some(), "{text}");
             assert_eq!(d.len(), 1, "{text}: {d:?}");
             let d = d.first().expect(&text);
-            assert_eq!(d.code, "E0940");
+            assert_eq!(d.code, "package-manifest-invalid");
             assert_eq!(text.get(d.span.range()), Some(at), "{text}");
             assert_eq!(d.message, format!("agl.toml has no {says}"), "{text}");
         }

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "package name `my-service` is not a module name: it must match `[a-z_][a-z0-9_]*` and not be a reserved word",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {

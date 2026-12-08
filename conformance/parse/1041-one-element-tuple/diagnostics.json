@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-tuple-element-missing",
+    "docs": "agl explain syntax-tuple-element-missing",
     "fixes": [],
     "message": "unexpected `,`: a tuple has two or more elements, so one element in parentheses takes no comma",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

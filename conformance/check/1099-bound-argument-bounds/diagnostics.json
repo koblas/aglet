@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Bytes` does not implement `Show`, which `Shows`'s parameter `U` needs: pass a type that implements `Show`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`V` does not implement `Show`, which `Shows`'s parameter `U` needs: add the bound `V: Show`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`fn() -> Int` does not implement `Data`, which `Keeps`'s parameter `U` needs: pass a type that implements `Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-union-misplaced",
+    "docs": "agl explain type-union-misplaced",
     "fixes": [],
     "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

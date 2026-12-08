@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0006",
-    "docs": "agl explain E0006",
+    "code": "lex-placeholder-missing",
+    "docs": "agl explain lex-placeholder-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`f` literal with no placeholder; a constant is written without the `f`",
     "related": [],
-    "rule": "f-without-placeholder",
     "severity": "error",
     "span": {
       "end": {

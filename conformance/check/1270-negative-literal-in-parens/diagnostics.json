@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "not in canonical form; `agl fmt` rewrites the file",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is out of range for `Int8`, which holds -128 to 127",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {

@@ -297,7 +297,7 @@ impl Builder<'_, '_, '_> {
                 continue;
             };
             let d = Diagnostic::error(
-                "E0252",
+                "type-tag-field-forbidden",
                 ast.token_span(label),
                 format!(
                     "variant `{variant}` has a field named `tag`, which would collide with the tag that names the variant in JSON: rename the field"
@@ -378,7 +378,7 @@ impl Builder<'_, '_, '_> {
             .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
         let name = ast.lower(f).map_or("this member", |m| ast.text(m));
         let d = Diagnostic::error(
-            "E0232",
+            "type-impl-pub-forbidden",
             span,
             format!(
                 "`{name}` takes no `pub`: the interface decides the visibility of its members in an `impl`"
@@ -416,7 +416,7 @@ impl Builder<'_, '_, '_> {
             self.push(
                 unit,
                 Diagnostic::error(
-                    "E0196",
+                    "name-prelude-redefinition-forbidden",
                     span,
                     format!(
                         "`{name}` is a prelude name, which cannot be redefined; choose another \
@@ -485,7 +485,7 @@ impl Builder<'_, '_, '_> {
         };
         let mut d = if both_variants {
             Diagnostic::error(
-                "E0152",
+                "name-variant-duplicate",
                 span,
                 format!(
                     "variant `{name}` is already declared in module `{module}`{place}; variant \
@@ -499,7 +499,7 @@ impl Builder<'_, '_, '_> {
                 format!(" as a {}", first.kind.noun())
             };
             Diagnostic::error(
-                "E0196",
+                "name-item-duplicate",
                 span,
                 format!(
                     "`{name}` is already declared in module `{module}`{what}{place}; rename one \

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0053",
-    "docs": "agl explain E0053",
+    "code": "syntax-arm-comma-missing",
+    "docs": "agl explain syntax-arm-comma-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -46,7 +45,6 @@
     ],
     "message": "every select arm ends with `,`, the last one included",
     "related": [],
-    "rule": "match-arm-comma",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +78,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

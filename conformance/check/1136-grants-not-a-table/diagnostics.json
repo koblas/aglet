@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`grants` must be a table: `[grants]` then `foreign = [\"<package>\"]`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {

@@ -36,7 +36,7 @@ fn missing(env: &Env<'_>, unit: usize, decl: u32, out: &mut Vec<Diagnostic>) {
         None => format!("`{tn}` in a variant"),
     };
     out.push(Diagnostic::error(
-        "E0506",
+        "resource-requires-missing",
         ast.token_span(tok),
         format!(
             "`{ty}` holds {part}, which must be finished, but declares no `requires`: name the `take self` methods that finish `{ty}`, as in `resource type {ty} requires finish = …`"
@@ -64,7 +64,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         let ty = ast.upper(decl).map_or("", |t| ast.text(t));
         if !ast.has_keyword(decl, Keyword::Resource) {
             let mut d = Diagnostic::error(
-                "E0504",
+                "resource-requires-type-invalid",
                 ast.span(req),
                 format!(
                     "`{ty}` is not a resource type, so nothing can finish it: only a resource type has `take self` methods, which `requires` names"
@@ -113,7 +113,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                     .get(i.wrapping_sub(1))
                     .map_or(span.start, |&p| ast.token_span(p).end);
                 let d = Diagnostic::error(
-                    "E0504",
+                    "resource-requires-method-duplicate",
                     span,
                     format!("`requires` names `{name}` twice: list each finishing method once"),
                 )
@@ -138,7 +138,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 });
             let Some(it) = method else {
                 out.push(Diagnostic::error(
-                    "E0504",
+                    "resource-requires-method-unknown",
                     span,
                     format!(
                         "`{ty}` has no method `{name}`: each name after `requires` is a method of `{ty}` that takes `take self`"
@@ -165,7 +165,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 ),
             };
             let mut d = Diagnostic::error(
-                "E0504",
+                "resource-requires-method-invalid",
                 span,
                 format!(
                     "`{ty}.{name}` {what}, so it does not finish `{ty}`: a method that `requires` names takes `take self`"

@@ -6,10 +6,10 @@
 //! case is not: `check_file` reports exactly one E0010, recorded in
 //! `diagnostics.json`. A case whose input has syntax errors is not formatted:
 //! `format` returns `Syntax`, its `expected.agl` equals its input, and its
-//! `diagnostics.json` holds the parse errors and no E0010.
+//! `diagnostics.json` holds the parse errors and no `format-file-not-canonical`.
 //!
 //! On every case: `format(input) == expected`, `format(expected) ==
-//! expected`, and applying the E0010 fix to the input gives `expected`.
+//! expected`, and applying the `format-file-not-canonical` fix to the input gives `expected`.
 //! Failures are collected so one bad case does not hide the others.
 //!
 //! `UPDATE_EXPECT=1` rewrites `diagnostics.json`, but only for a case whose
@@ -130,7 +130,10 @@ fn run_case(dir: &Path, update: bool) -> Vec<String> {
             return fails;
         }
     };
-    let e0010: Vec<&Diagnostic> = diags.iter().filter(|d| d.code == "E0010").collect();
+    let e0010: Vec<&Diagnostic> = diags
+        .iter()
+        .filter(|d| d.code == "format-file-not-canonical")
+        .collect();
     let diag_path = dir.join("diagnostics.json");
     if accepting {
         if !diags.is_empty() {
@@ -145,20 +148,22 @@ fn run_case(dir: &Path, update: bool) -> Vec<String> {
     if syntax_case {
         if !e0010.is_empty() || diags.is_empty() {
             fails.push(format!(
-                "{name}: a syntax-error case reports parse errors and no E0010"
+                "{name}: a syntax-error case reports parse errors and no `format-file-not-canonical`"
             ));
         }
     } else {
         if e0010.len() != 1 || diags.len() != 1 {
             let codes: Vec<_> = diags.iter().map(|d| d.code).collect();
-            fails.push(format!("{name}: expected exactly one E0010, got {codes:?}"));
+            fails.push(format!(
+                "{name}: expected exactly one `format-file-not-canonical`, got {codes:?}"
+            ));
         }
         for d in &e0010 {
             let edits: Vec<_> = d.fixes.iter().flat_map(|f| f.edits.clone()).collect();
             let fixed = apply_edits(&input, &edits);
             if fixed != expected {
                 fails.push(format!(
-                    "{name}: applying the E0010 fix {}",
+                    "{name}: applying the `format-file-not-canonical` fix {}",
                     first_diff(&fixed, &expected)
                 ));
             }

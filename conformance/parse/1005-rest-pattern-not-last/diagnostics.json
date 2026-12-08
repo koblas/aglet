@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-rest-pattern-misplaced",
+    "docs": "agl explain syntax-rest-pattern-misplaced",
     "fixes": [],
     "message": "`..` stands for the remaining fields, so it comes last",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

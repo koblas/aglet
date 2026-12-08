@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`self` cannot be assigned: the method takes `self`, not `mut self`; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`x` cannot be assigned: `x` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -40,7 +39,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`n` cannot be assigned: `n` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -90,8 +87,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be assigned: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -110,7 +107,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -125,8 +121,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`k` cannot be assigned: `k` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -145,7 +141,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -160,8 +155,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`limit` cannot be assigned: `limit` is a constant of this module; only a `var` or a `mut` parameter can",
     "related": [
@@ -180,7 +175,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -195,8 +189,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`x` cannot be passed as `mut`: `x` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -215,7 +209,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -230,8 +223,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`i` cannot be assigned: `i` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -250,7 +243,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`Some` has one field, so it takes its sub-pattern positionally, without a label",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -67,7 +66,6 @@
     ],
     "message": "`OutOfStock` has one field, so it takes its sub-pattern positionally, without a label",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -82,12 +80,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-count-mismatch",
+    "docs": "agl explain match-field-count-mismatch",
     "fixes": [],
     "message": "`Some` has one field: write one pattern, `Some(p)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -102,12 +99,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-count-mismatch",
+    "docs": "agl explain match-field-count-mismatch",
     "fixes": [],
     "message": "`Some` has one field: write one pattern, `Some(p)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -122,12 +118,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-count-mismatch",
+    "docs": "agl explain match-field-count-mismatch",
     "fixes": [],
     "message": "`Some` has 1 field: write `Some(…)` with a pattern for each",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -142,12 +137,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-count-mismatch",
+    "docs": "agl explain match-field-count-mismatch",
     "fixes": [],
     "message": "`None` has no fields: write `None` alone",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -162,12 +156,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
     "fixes": [],
     "message": "`Priced` has no field `t`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -182,12 +175,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
     "fixes": [],
     "message": "`Priced` has 2 fields, so each sub-pattern is `field` or `field: pattern`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -202,12 +194,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-missing",
+    "docs": "agl explain match-field-missing",
     "fixes": [],
     "message": "this pattern does not name `expires`; name each field, or end the list with `..`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -222,12 +213,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-order-invalid",
+    "docs": "agl explain match-field-order-invalid",
     "fixes": [],
     "message": "write the fields of `Priced` in declaration order: `total`, `expires`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -242,12 +232,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-duplicate",
+    "docs": "agl explain match-field-duplicate",
     "fixes": [],
     "message": "the field `total` is named twice in this pattern",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -262,8 +251,8 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-rest-unused",
+    "docs": "agl explain match-rest-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -288,7 +277,6 @@
     ],
     "message": "this pattern names every field of `Priced`, so `..` skips nothing",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -303,12 +291,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-missing",
+    "docs": "agl explain match-field-missing",
     "fixes": [],
     "message": "this pattern does not name `currency`; name each field, or end the list with `..`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -323,12 +310,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
     "fixes": [],
     "message": "`Some` has one field, so it takes its sub-pattern positionally, without a label",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -343,12 +329,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-rest-unused",
+    "docs": "agl explain match-rest-unused",
     "fixes": [],
     "message": "this pattern names every field of `Money`, so `..` skips nothing",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -363,12 +348,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
     "fixes": [],
     "message": "`Priced` has no field `t`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -383,12 +367,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
     "fixes": [],
     "message": "`Priced` has no field `t`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

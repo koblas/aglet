@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `stream.Writer<fs.File>` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `finish`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Result<Outer, Cancelled | fs.Error>` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `(Outer, Int)` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`two`'s type argument `T` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [],
     "message": "this `Outer` is never used; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [],
     "message": "this `Inner` is never used; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `Outer`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `_` drops a resource (`Outer`) that must be finished: bind it, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0198",
-    "docs": "agl explain E0198",
+    "code": "import-module-unknown",
+    "docs": "agl explain import-module-unknown",
     "fixes": [],
     "message": "no module `ledger.accounts`: `ledger` is not `std`, this package (`app`), or a dependency handle; agl.toml declares none",
     "related": [],
-    "rule": "unknown-module",
     "severity": "error",
     "span": {
       "end": {

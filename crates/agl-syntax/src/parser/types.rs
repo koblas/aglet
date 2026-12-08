@@ -225,7 +225,7 @@ pub(crate) fn qualifier(p: &mut Parser<'_>, lower_name: bool) {
              in place of `{keep}`"
         )
     };
-    let mut d = Diagnostic::error("E0155", span, message);
+    let mut d = Diagnostic::error("name-qualifier-invalid", span, message);
     // `Self` takes no qualifier at all, so keeping one segment fixes
     // nothing there (decision GN-29).
     if !at_self {

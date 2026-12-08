@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`self.inner.a` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`self.inner.b` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`self.inner` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -131,7 +128,6 @@
     ],
     "message": "`self.inner.a` (`stream.Reader<fs.File>`) is reached through `self`, which is lent to this function, so it may be used but not finished or given away: take `self` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -146,8 +142,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.sink` (`Sink`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -166,7 +162,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {

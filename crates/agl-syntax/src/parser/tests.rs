@@ -77,10 +77,10 @@ fn nesting_past_the_limit_gives_one_e0059() {
     small_stack(|| {
         for (name, src) in nests(300) {
             let p = parse_stmts(&src);
-            assert_eq!(codes(&p), vec!["E0059"], "{name}");
+            assert_eq!(codes(&p), vec!["syntax-nesting-excessive"], "{name}");
         }
         let src = format!("module m\nfn f() {{ {} }}", "(".repeat(300));
-        assert_eq!(codes(&parse_file(&src)), vec!["E0059"]);
+        assert_eq!(codes(&parse_file(&src)), vec!["syntax-nesting-excessive"]);
     });
 }
 
@@ -259,82 +259,117 @@ fn recovery_reports_one_cause() {
         // after it is not read as one.
         (
             "module m\nfn f(x: Int) -> Int {\n  match x\n  {\n    0 => 1,\n    _ => 2,\n  }\n}\n",
-            &["E0050"],
+            &["syntax-token-unexpected"],
         ),
         (
             "module m\nimpl Foo\nfn f() {}\nbench \"t\" budget(time: 1) {}\n",
-            &["E0050"],
+            &["syntax-token-unexpected"],
         ),
         // Doc comments in skipped text add no E0060.
         (
             "module m\npub struct Foo {\n  /// The id.\n  id: Int,\n}\n",
-            &["E0050"],
+            &["syntax-token-unexpected"],
         ),
         (
             "module m\nclass Foo {\n  /// The id.\n  id: Int\n}\n",
-            &["E0025"],
+            &["foreign-class-inheritance"],
         ),
         // Statement keywords close an Insensitive region too.
         (
             "module m\nfn f(a: Int, b: Bool) {\n  g(a\n  assert b, \"x\"\n  h()\n}\n",
-            &["E0051"],
+            &["syntax-delimiter-not-closed"],
         ),
         // A lone CR and an unclosed interpolation are the lexer's.
-        ("let x = 1\rlet y = 2\n", &["E0001"]),
-        ("let s = f\"a {g(x\nlet y = 2\n", &["E0005"]),
+        ("let x = 1\rlet y = 2\n", &["lex-whitespace-forbidden"]),
+        ("let s = f\"a {g(x\nlet y = 2\n", &["lex-string-not-closed"]),
         // A skipped token ends at its line: later statements are parsed.
-        ("let x = 1 2\nlet y = 3 4\n", &["E0050", "E0050"]),
+        (
+            "let x = 1 2\nlet y = 3 4\n",
+            &["syntax-token-unexpected", "syntax-token-unexpected"],
+        ),
         // A closed placeholder that holds more than one expression.
-        ("let s = f\"{a b}\"\nlet y = 1\n", &["E0007"]),
-        ("let s = f\"{a +}\"\nlet y = 1 2\n", &["E0007", "E0050"]),
+        (
+            "let s = f\"{a b}\"\nlet y = 1\n",
+            &["lex-placeholder-invalid"],
+        ),
+        (
+            "let s = f\"{a +}\"\nlet y = 1 2\n",
+            &["lex-placeholder-invalid", "syntax-token-unexpected"],
+        ),
         // Each bad match arm is its own cause.
         (
             "module m\nfn f(x: Int) -> Int {\n  match x {\n    1.5 => 1,\n    2kg => 2,\n    (,) => 3,\n    _ => 4,\n  }\n}\n",
-            &["E0050", "E0003", "E0050"],
+            &[
+                "syntax-token-unexpected",
+                "lex-number-suffix-invalid",
+                "syntax-token-unexpected",
+            ],
         ),
         // A missing `}`: the item keyword at column 1 ends the block, and
         // `g` parses as an item.
         (
             "module m\nfn f() {\n  let x = 1\n\nfn g() {\n  1\n}\n",
-            &["E0051"],
+            &["syntax-delimiter-not-closed"],
         ),
         // A leading `|` without the `|x|` shape is not a lambda (E0035).
-        ("module m\nfn f() {\n  a\n  |> b\n}\n", &["E0050"]),
+        (
+            "module m\nfn f() {\n  a\n  |> b\n}\n",
+            &["syntax-token-unexpected"],
+        ),
         // Foreign symbols and bench names are plain strings.
-        ("module m\nforeign fn g() -> Int = f\"x{y}\"\n", &["E0050"]),
-        ("module m\nbench f\"a{b}\" budget(time: 1) {}\n", &["E0050"]),
+        (
+            "module m\nforeign fn g() -> Int = f\"x{y}\"\n",
+            &["syntax-literal-not-plain"],
+        ),
+        (
+            "module m\nbench f\"a{b}\" budget(time: 1) {}\n",
+            &["syntax-literal-not-plain"],
+        ),
         ("module m\nfn t() {\n  assert x, f\"m{y}\"\n}\n", &[]),
         // Without a placeholder, E0006 alone covers an `f` there.
-        ("module m\nbench f\"a\" budget(time: 1) {}\n", &["E0006"]),
+        (
+            "module m\nbench f\"a\" budget(time: 1) {}\n",
+            &["lex-placeholder-missing"],
+        ),
         // Braces in a plain literal are characters.
         ("module m\nbench \"a{b}\" budget(time: 1) {}\n", &[]),
         // A test in another language's form is E0043, once per site.
-        ("module m\ntest t {}\n", &["E0043"]),
+        ("module m\ntest t {}\n", &["foreign-test-form"]),
         (
             "module m\nfn f() {\n  expect x == 1\n  expect(x)\n}\n",
-            &["E0043"],
+            &["foreign-test-form"],
         ),
         // A placeholder left open inside an unclosed `(` on its line: the
         // lexer's E0005 is the cause.
-        ("module m\nlet x: Int = f(f\"{a", &["E0005"]),
+        ("module m\nlet x: Int = f(f\"{a", &["lex-string-not-closed"]),
         // An unclosed block takes the rest of the file: no E0051.
-        ("module m\nfn f() {\n  let s = \"\"\"\n    x", &["E0015"]),
+        (
+            "module m\nfn f() {\n  let s = \"\"\"\n    x",
+            &["lex-block-not-closed"],
+        ),
         // String operators from other languages.
-        ("let s = \"a\" + b\n", &["E0038"]),
-        ("let s = a + \"b\" + c\n", &["E0038"]),
-        ("let s = \"%d\" % n\n", &["E0042"]),
-        ("let s = format!(\"{}\", x)\n", &["E0042"]),
-        ("let s = f \"{x}\"\n", &["E0050"]),
+        ("let s = \"a\" + b\n", &["foreign-string-plus"]),
+        ("let s = a + \"b\" + c\n", &["foreign-string-plus"]),
+        ("let s = \"%d\" % n\n", &["foreign-interpolation-syntax"]),
+        (
+            "let s = format!(\"{}\", x)\n",
+            &["foreign-interpolation-syntax"],
+        ),
+        ("let s = f \"{x}\"\n", &["syntax-string-prefix-detached"]),
         // Every arm missing its `,` is one E0053 with one edit each.
         (
             "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    1 => 2\n    _ => 3\n  }\n}\n",
-            &["E0053"],
+            &["syntax-arm-comma-missing"],
         ),
         // The E0053 stands for the missing `}` only while nothing was
         // reported after it: an arm error between keeps the E0051.
         (
             "module m\nfn f(x: Int) -> Int {\n  let s = match x {\n    1 => 1\n    2 => )\n    3 => 3\n  let j = 3\n  j\n}\n",
-            &["E0051", "E0053", "E0050"],
+            &[
+                "syntax-delimiter-not-closed",
+                "syntax-arm-comma-missing",
+                "syntax-token-unexpected",
+            ],
         ),
     ];
     let mut wrong = Vec::new();
@@ -365,14 +400,16 @@ fn empty_lists_are_rejected() {
         "type P = {}",
         "bench \"b\" budget() {}",
         "interface I {\n  law l() {}\n}",
-        "fn f(x: Int) -> Int {\n  match x {\n    Foo(..) => 1,\n  }\n}",
     ];
     let wrong: Vec<String> = cases
         .iter()
         .map(|src| format!("module m\n{src}\n"))
-        .filter(|src| codes(&parse_file(src)) != vec!["E0050"])
+        .filter(|src| codes(&parse_file(src)) != vec!["syntax-token-unexpected"])
         .collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
+    // A constructor pattern of `..` alone names no field before the rest.
+    let rest = "module m\nfn f(x: Int) -> Int {\n  match x {\n    Foo(..) => 1,\n  }\n}\n";
+    assert_eq!(codes(&parse_file(rest)), ["syntax-rest-pattern-misplaced"]);
 }
 
 /// The one diagnostic for `>=` after type arguments carries a safe fix that
@@ -381,7 +418,7 @@ fn empty_lists_are_rejected() {
 fn closing_angle_before_eq_is_split() {
     for src in ["let x: List<Int>= y\n", "let x: List<List<Int>>= y\n"] {
         let p = parse_stmts(src);
-        assert_eq!(codes(&p), vec!["E0050"], "{src:?}");
+        assert_eq!(codes(&p), vec!["syntax-closing-angle-ambiguous"], "{src:?}");
         let fix = p.diagnostics[0].fixes.first().expect("a fix");
         assert_eq!(fix.applicability, crate::diag::Applicability::Safe);
         assert_eq!(fix.edits[0].replace, " ");
@@ -395,11 +432,17 @@ fn closing_angle_before_eq_is_split() {
 fn missing_comma_fix_only_before_an_arm() {
     let src = "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    let y = 2\n  }\n}\n";
     let p = parse_file(src);
-    assert_eq!(codes(&p), vec!["E0053", "E0050"]);
+    assert_eq!(
+        codes(&p),
+        vec!["syntax-arm-comma-missing", "syntax-token-unexpected"]
+    );
     assert!(p.diagnostics[0].fixes.is_empty());
     let src = "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    let y = 2\n    _ => 3\n  }\n}\n";
     let p = parse_file(src);
-    assert_eq!(codes(&p), vec!["E0053", "E0050"]);
+    assert_eq!(
+        codes(&p),
+        vec!["syntax-arm-comma-missing", "syntax-token-unexpected"]
+    );
     assert!(p.diagnostics[0].fixes.is_empty());
 }
 
@@ -410,7 +453,9 @@ fn unwinding_many_regions_keeps_fuel() {
     let src = format!("let x = {}", "[".repeat(250));
     let p = parse_stmts(&src);
     assert!(
-        codes(&p).iter().all(|&c| c == "E0051"),
+        codes(&p)
+            .iter()
+            .all(|&c| c == "syntax-delimiter-not-closed"),
         "{:?}",
         p.diagnostics.last()
     );
@@ -492,7 +537,7 @@ fn interface_resource_requires() {
         .count();
     assert_eq!(requires, 2);
     let f = parse_file("module m\n\npub resource type Writer requires finish\n");
-    assert_eq!(codes(&f), ["E0050"]);
+    assert_eq!(codes(&f), ["syntax-token-unexpected"]);
 }
 
 /// An interface file: bodiless functions, `impl` header lines and
@@ -555,12 +600,12 @@ fn interface_type_without_body() {
 #[test]
 fn source_file_needs_bodies() {
     let p = parse_file("module a\n\nfn f(x: Int) -> Int\n");
-    assert_eq!(codes(&p), ["E0050"]);
+    assert_eq!(codes(&p), ["syntax-token-unexpected"]);
     let p = parse_file("module a\n\nInt.parse(text: String) -> Option<Int>\n");
-    assert_eq!(codes(&p), ["E0050"]);
+    assert_eq!(codes(&p), ["syntax-token-unexpected"]);
     // A constant needs its initializer outside an interface file.
     let p = parse_file("module a\n\nlet pi: Float\n");
-    assert_eq!(codes(&p), ["E0050"]);
+    assert_eq!(codes(&p), ["syntax-token-unexpected"]);
 }
 
 /// Malformed interface lines recover: each gives a diagnostic and the
@@ -604,7 +649,7 @@ fn out_of_fuel_reports_the_internal_message() {
     assert_eq!(
         got,
         [(
-            "E0050",
+            "syntax-parser-stalled",
             "internal: the parser made no progress here; input after this point was not parsed"
         )]
     );

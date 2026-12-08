@@ -50,7 +50,7 @@ pub fn lex(src: &str) -> Lexed {
 /// E0009 for a source of `len` bytes, past what a span can address.
 pub fn too_large(len: usize) -> Diagnostic {
     Diagnostic::error(
-        "E0009",
+        "lex-source-oversized",
         Span::new(0, 0),
         format!("source is {len} bytes; the limit is {MAX_SOURCE_LEN}"),
     )
@@ -254,7 +254,7 @@ impl<'a> Lexer<'a> {
             1 => format!("{what} in source"),
             n => format!("{what} in source ({n} occurrences)"),
         };
-        let d = Diagnostic::error("E0001", first.span, message);
+        let d = Diagnostic::error("lex-whitespace-forbidden", first.span, message);
         self.error(d.with_fix(fix, applicability, edits));
     }
 
@@ -304,7 +304,7 @@ impl<'a> Lexer<'a> {
             '\u{FEFF}' => {
                 self.bump();
                 let d = Diagnostic::error(
-                    "E0018",
+                    "lex-bom-forbidden",
                     Span::new(start, self.pos),
                     "byte order mark; source is UTF-8 without one",
                 )
@@ -315,7 +315,7 @@ impl<'a> Lexer<'a> {
             '#' if self.rest().starts_with("#[test]") => {
                 self.pos += "#[test]".len();
                 self.error(Diagnostic::error(
-                    "E0043",
+                    "foreign-test-form",
                     Span::new(start, self.pos),
                     crate::codes::TEST_ADVICE,
                 ));
@@ -375,7 +375,7 @@ impl<'a> Lexer<'a> {
             None => self.pos = self.limit,
         }
         self.error(Diagnostic::error(
-            "E0049",
+            "foreign-block-comment",
             Span::new(start, self.pos),
             "there are no block comments; start each line with `//`",
         ));
@@ -401,7 +401,7 @@ impl<'a> Lexer<'a> {
         }
         fixed.push('"');
         let mut d = Diagnostic::error(
-            "E0018",
+            "lex-single-quote-forbidden",
             Span::new(start, self.pos),
             "single quotes do not delimit strings; string literals use `\"`",
         );
@@ -423,7 +423,7 @@ impl<'a> Lexer<'a> {
         };
         self.pos += close + 2;
         self.error(Diagnostic::error(
-            "E0042",
+            "foreign-interpolation-syntax",
             Span::new(start, self.pos),
             "there are no backtick strings; embed values with an `f` literal, as in \
              `f\"total: {n}\"`",
@@ -444,7 +444,7 @@ impl<'a> Lexer<'a> {
             "unexpected characters"
         };
         self.error(Diagnostic::error(
-            "E0018",
+            "lex-character-invalid",
             Span::new(start, self.pos),
             format!("{what} `{shown}`"),
         ));
@@ -472,7 +472,7 @@ impl<'a> Lexer<'a> {
             {
                 self.pos += len;
                 self.error(Diagnostic::error(
-                    "E0014",
+                    "lex-literal-prefix-invalid",
                     Span::new(start, self.pos),
                     format!(
                         "`{word}\"` is not a string literal: `f` is the only literal prefix, and \
@@ -519,7 +519,7 @@ impl<'a> Lexer<'a> {
         let span = Span::new(start, self.pos);
         if !text.is_ascii() {
             let msg = format!("identifier `{text}` uses characters outside ASCII");
-            return self.error(Diagnostic::error("E0002", span, msg));
+            return self.error(Diagnostic::error("lex-identifier-invalid", span, msg));
         }
         let (fixed, msg) = if upper {
             let msg = format!("type-level name `{text}` must be `[A-Z][A-Za-z0-9]*`");
@@ -528,7 +528,7 @@ impl<'a> Lexer<'a> {
             let msg = format!("value-level name `{text}` must be `[a-z_][a-z0-9_]*`");
             (to_snake(text), msg)
         };
-        let mut d = Diagnostic::error("E0002", span, msg);
+        let mut d = Diagnostic::error("lex-identifier-invalid", span, msg);
         // A rename that lands on a reserved word would trade one error for another.
         if !fixed.is_empty() && fixed != "_" && Keyword::from_word(&fixed).is_none() {
             d = d.with_replacement(format!("rename to `{fixed}`"), Applicability::Review, fixed);
@@ -571,7 +571,7 @@ impl<'a> Lexer<'a> {
             ('&', _) => {
                 self.bump();
                 let d = Diagnostic::error(
-                    "E0037",
+                    "foreign-reference-pointer",
                     Span::new(start, self.pos),
                     "`&` is not an operator: values are not references, and there are no \
                      bitwise operators",
@@ -611,7 +611,7 @@ impl<'a> Lexer<'a> {
     fn compound(&mut self, start: usize, message: &str) {
         self.bump_n(2);
         self.error(Diagnostic::error(
-            "E0022",
+            "foreign-compound-assignment",
             Span::new(start, self.pos),
             message,
         ));
@@ -686,7 +686,7 @@ impl<'a> Lexer<'a> {
                 // `1e9`: a Float needs digits on both sides of the dot.
                 let fixed = format!("{canonical}.0{letter}{sign}{digits}");
                 let d = Diagnostic::error(
-                    "E0019",
+                    "lex-number-invalid",
                     Span::new(start, core_end),
                     "a Float literal needs digits on both sides of the dot",
                 )
@@ -730,7 +730,7 @@ impl<'a> Lexer<'a> {
             self.eat_while(is_ident_continue);
             let written = self.slice(start, self.pos);
             self.error(Diagnostic::error(
-                "E0019",
+                "lex-number-invalid",
                 Span::new(start, self.pos),
                 format!("`{written}` is not a {name} literal: its digits are 0 and 1"),
             ));
@@ -741,7 +741,7 @@ impl<'a> Lexer<'a> {
         }
         if digits.chars().all(|c| c == '_') {
             self.error(Diagnostic::error(
-                "E0019",
+                "lex-number-invalid",
                 Span::new(start, self.pos),
                 format!("`{prefix}` must be followed by digits"),
             ));
@@ -768,7 +768,7 @@ impl<'a> Lexer<'a> {
         let span = Span::new(start, self.pos);
         let d = if zero && !is_float && suffix.starts_with(['X', 'B', 'o', 'O']) {
             let d = Diagnostic::error(
-                "E0003",
+                "lex-number-suffix-invalid",
                 span,
                 format!(
                     "`{written}`: the radix prefixes are `0x` and `0b`; there are no octal \
@@ -788,7 +788,7 @@ impl<'a> Lexer<'a> {
         } else if let Some(f) = time_fn(suffix).filter(|_| !is_float && !digits.is_empty()) {
             let fixed = format!("time.{f}({digits})");
             Diagnostic::error(
-                "E0003",
+                "lex-number-suffix-invalid",
                 span,
                 format!(
                     "`{written}`: there are no unit suffixes; a duration is a library value, \
@@ -798,7 +798,7 @@ impl<'a> Lexer<'a> {
             .with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed)
         } else {
             Diagnostic::error(
-                "E0003",
+                "lex-number-suffix-invalid",
                 span,
                 format!("`{written}`: a number literal cannot be followed directly by a letter"),
             )
@@ -831,11 +831,8 @@ impl<'a> Lexer<'a> {
         } else {
             ("misplaced `_` in number literal", Applicability::Safe)
         };
-        let d = Diagnostic::error("E0019", Span::new(start, end), message).with_replacement(
-            format!("write `{canonical}`"),
-            applicability,
-            canonical,
-        );
+        let d = Diagnostic::error("lex-number-not-canonical", Span::new(start, end), message)
+            .with_replacement(format!("write `{canonical}`"), applicability, canonical);
         self.error(d);
     }
 
@@ -896,7 +893,7 @@ impl<'a> Lexer<'a> {
     fn line_broken(&mut self, lit: &Lit, part: &mut Part, fixable: bool) {
         self.flush_part(part);
         let mut d = Diagnostic::error(
-            "E0005",
+            "lex-string-not-closed",
             Span::new(lit.start, self.pos),
             "string literal is not closed on its line; a string over several lines is a \
              `\"\"\"` block",
@@ -922,7 +919,7 @@ impl<'a> Lexer<'a> {
             return;
         }
         let d = Diagnostic::error(
-            "E0006",
+            "lex-placeholder-missing",
             Span::new(lit.start, self.pos),
             "`f` literal with no placeholder; a constant is written without the `f`",
         )
@@ -954,7 +951,7 @@ impl<'a> Lexer<'a> {
                 self.bump();
                 self.error(
                     Diagnostic::error(
-                        "E0004",
+                        "lex-brace-not-escaped",
                         Span::new(s, self.pos),
                         "a literal `}` in an `f` literal is written `\\}`",
                     )
@@ -965,7 +962,7 @@ impl<'a> Lexer<'a> {
             '$' if lit.embeds && self.peek_nth(1) == Some('{') => {
                 self.bump();
                 self.error(Diagnostic::error(
-                    "E0042",
+                    "foreign-interpolation-syntax",
                     Span::new(s, self.pos),
                     "a placeholder is `{expr}`, with no `$`",
                 ));
@@ -1039,7 +1036,7 @@ impl<'a> Lexer<'a> {
         if let Some(why) = why {
             self.pos = close + 1;
             self.error(Diagnostic::error(
-                "E0007",
+                "lex-placeholder-invalid",
                 Span::new(open, self.pos),
                 format!("{why}; bind the value to a name first, and embed the name"),
             ));
@@ -1063,7 +1060,7 @@ impl<'a> Lexer<'a> {
     /// on the line where it opened.
     fn broken_placeholder(&mut self, open: usize) -> bool {
         self.error(Diagnostic::error(
-            "E0007",
+            "lex-placeholder-not-closed",
             Span::new(open, self.pos),
             "placeholder is not closed on its line; a placeholder holds one expression on one \
              line",
@@ -1127,7 +1124,7 @@ impl<'a> Lexer<'a> {
         let first_end = self.line_end(open_end);
         let Some(close) = self.find_block_close(open_end) else {
             self.error(Diagnostic::error(
-                "E0015",
+                "lex-block-not-closed",
                 Span::new(lit.start, open_end),
                 "block string is not closed: the rest of the file is its content",
             ));
@@ -1142,7 +1139,7 @@ impl<'a> Lexer<'a> {
         let tail = self.slice(open_end, first_end.min(close));
         if let Some(i) = tail.find(|c| c != ' ') {
             misplaced = Some(Diagnostic::error(
-                "E0016",
+                "lex-opening-delimiter-misplaced",
                 Span::new(open_end + i, first_end.min(close)),
                 "a block's opening `\"\"\"` ends its line; its content starts on the next line",
             ));
@@ -1150,7 +1147,7 @@ impl<'a> Lexer<'a> {
         if close < first_end {
             // `"""text"""` (or `""""""`) on one line.
             misplaced.get_or_insert(Diagnostic::error(
-                "E0016",
+                "lex-block-not-multiline",
                 Span::new(lit.start, close + 3),
                 "a block spans lines; a string on one line is written `\"…\"`",
             ));
@@ -1168,7 +1165,7 @@ impl<'a> Lexer<'a> {
         let first_line = self.next_line(open_end);
         if alone {
             let mut d = Diagnostic::error(
-                "E0008",
+                "lex-closing-delimiter-misplaced",
                 Span::new(line_start, close + 3),
                 "a block's closing `\"\"\"` follows the last character of its content, on the \
                  same line; a line break before it would read as part of the string",
@@ -1352,7 +1349,7 @@ impl<'a> Lexer<'a> {
         if self.peek() == Some('(') {
             self.bump();
             self.error(Diagnostic::error(
-                "E0042",
+                "foreign-interpolation-syntax",
                 Span::new(start, self.pos),
                 "`\\(…)` is not interpolation; embed values with an `f` literal, as in \
                  `f\"total: {n}\"`",
@@ -1368,7 +1365,7 @@ impl<'a> Lexer<'a> {
         }
         let shown = self.slice(start, self.pos);
         self.error(Diagnostic::error(
-            "E0004",
+            "lex-escape-invalid",
             Span::new(start, self.pos),
             format!(
                 "unknown escape `{shown}`; escapes are \\n \\t \\r \\\\ \\\" \\{{ \\}} \\u{{HEX}}"
@@ -1383,7 +1380,7 @@ impl<'a> Lexer<'a> {
         self.bump();
         if self.peek() != Some('{') {
             self.error(Diagnostic::error(
-                "E0004",
+                "lex-escape-invalid",
                 Span::new(start, self.pos),
                 "a Unicode escape is `\\u{HEX}` with one to six hex digits",
             ));
@@ -1402,7 +1399,7 @@ impl<'a> Lexer<'a> {
             let ch = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32);
             if ch.is_none() {
                 self.error(Diagnostic::error(
-                    "E0004",
+                    "lex-escape-invalid",
                     Span::new(start, self.pos),
                     format!("`\\u{{{hex}}}` is not a Unicode scalar value"),
                 ));
@@ -1410,7 +1407,7 @@ impl<'a> Lexer<'a> {
             return ch;
         }
         self.error(Diagnostic::error(
-            "E0004",
+            "lex-escape-invalid",
             Span::new(start, self.pos),
             "a Unicode escape is `\\u{HEX}` with one to six hex digits",
         ));
@@ -1517,18 +1514,18 @@ mod tests {
 
     #[test]
     fn number_errors() {
-        assert_eq!(codes("007"), ["E0019"]);
-        assert_eq!(codes("1__000"), ["E0019"]);
-        assert_eq!(codes("1e9"), ["E0019"]);
-        assert_eq!(codes("1e-3"), ["E0019"]);
-        assert_eq!(codes("0b12"), ["E0019"]);
-        assert_eq!(codes("0o17"), ["E0003"]);
-        assert_eq!(codes("5m"), ["E0003"]);
-        assert_eq!(codes("05min"), ["E0003"]);
-        assert_eq!(codes("5kg"), ["E0003"]);
-        assert_eq!(codes("1e9ms"), ["E0003"]);
-        assert_eq!(codes("0x10ms"), ["E0003"]);
-        assert_eq!(codes("0x"), ["E0019"]);
+        assert_eq!(codes("007"), ["lex-number-not-canonical"]);
+        assert_eq!(codes("1__000"), ["lex-number-not-canonical"]);
+        assert_eq!(codes("1e9"), ["lex-number-invalid"]);
+        assert_eq!(codes("1e-3"), ["lex-number-invalid"]);
+        assert_eq!(codes("0b12"), ["lex-number-invalid"]);
+        assert_eq!(codes("0o17"), ["lex-number-suffix-invalid"]);
+        assert_eq!(codes("5m"), ["lex-number-suffix-invalid"]);
+        assert_eq!(codes("05min"), ["lex-number-suffix-invalid"]);
+        assert_eq!(codes("5kg"), ["lex-number-suffix-invalid"]);
+        assert_eq!(codes("1e9ms"), ["lex-number-suffix-invalid"]);
+        assert_eq!(codes("0x10ms"), ["lex-number-suffix-invalid"]);
+        assert_eq!(codes("0x"), ["lex-number-invalid"]);
         assert!(codes("0 0xFF 0b1010 1_000 3.14 1.0e9 1.5e-3 2.0E+10").is_empty());
     }
 
@@ -1555,14 +1552,14 @@ mod tests {
     fn oversized_source_is_refused() {
         // A real 4 GiB source is too big for a test; check the refusal itself.
         let d = too_large(MAX_SOURCE_LEN + 1);
-        assert_eq!(d.code, "E0009");
+        assert_eq!(d.code, "lex-source-oversized");
         assert!(lex("x").diagnostics.is_empty());
     }
 
     #[test]
     fn identifier_shapes() {
-        assert_eq!(codes("fooBar"), ["E0002"]);
-        assert_eq!(codes("Foo_Bar"), ["E0002"]);
+        assert_eq!(codes("fooBar"), ["lex-identifier-invalid"]);
+        assert_eq!(codes("Foo_Bar"), ["lex-identifier-invalid"]);
         assert!(codes("foo_bar FooBar _x HTTPServer Self self").is_empty());
         assert_eq!(
             lex("userId").diagnostics[0].fixes[0].edits[0].replace,
@@ -1611,22 +1608,31 @@ mod tests {
 
     #[test]
     fn string_errors() {
-        assert_eq!(codes("\"abc\nx"), ["E0005"]);
-        assert_eq!(codes("\"abc"), ["E0005"]);
-        assert_eq!(codes("f\"a {x\n"), ["E0005"]);
+        assert_eq!(codes("\"abc\nx"), ["lex-string-not-closed"]);
+        assert_eq!(codes("\"abc"), ["lex-string-not-closed"]);
+        assert_eq!(codes("f\"a {x\n"), ["lex-string-not-closed"]);
         assert!(lex("f\"a {x\n").diagnostics[0].fixes.is_empty());
         // Appending `"` after a lone `\` would only escape it.
         let d = lex("f\"{a}\\\nx").diagnostics;
-        assert!(d.iter().all(|d| d.code != "E0005" || d.fixes.is_empty()));
-        assert_eq!(codes(r#""\q""#), ["E0004"]);
-        assert_eq!(codes(r#"f"}{x}""#), ["E0004"]);
-        assert_eq!(codes(r#""\u{zz}""#), ["E0004"]);
-        assert_eq!(codes(r#"f"plain""#), ["E0006"]);
-        assert_eq!(codes(r#"f"a\q""#), ["E0004", "E0006"]);
-        assert_eq!(codes(r#"f"{m.get("k")}""#), ["E0007"]);
-        assert_eq!(codes(r#"f"{if a { b } else { c }}""#), ["E0007"]);
-        assert_eq!(codes(r#"f"{}""#), ["E0007"]);
-        assert_eq!(codes(r#"f"{a // b}""#), ["E0007"]);
+        assert!(
+            d.iter()
+                .all(|d| d.code != "lex-string-not-closed" || d.fixes.is_empty())
+        );
+        assert_eq!(codes(r#""\q""#), ["lex-escape-invalid"]);
+        assert_eq!(codes(r#"f"}{x}""#), ["lex-brace-not-escaped"]);
+        assert_eq!(codes(r#""\u{zz}""#), ["lex-escape-invalid"]);
+        assert_eq!(codes(r#"f"plain""#), ["lex-placeholder-missing"]);
+        assert_eq!(
+            codes(r#"f"a\q""#),
+            ["lex-escape-invalid", "lex-placeholder-missing"]
+        );
+        assert_eq!(codes(r#"f"{m.get("k")}""#), ["lex-placeholder-invalid"]);
+        assert_eq!(
+            codes(r#"f"{if a { b } else { c }}""#),
+            ["lex-placeholder-invalid"]
+        );
+        assert_eq!(codes(r#"f"{}""#), ["lex-placeholder-invalid"]);
+        assert_eq!(codes(r#"f"{a // b}""#), ["lex-placeholder-invalid"]);
         let l = lex(r#""\u{1F600}\{\}""#);
         assert!(l.diagnostics.is_empty());
         assert_eq!(l.tokens[1].value.as_deref(), Some("😀{}"));
@@ -1647,7 +1653,7 @@ mod tests {
         // A closing `"""` alone on its line: E0008, with a safe fix that
         // joins it onto the last content line.
         let d = &lex("\"\"\"\n  a\n  \"\"\"").diagnostics;
-        assert_eq!(d[0].code, "E0008");
+        assert_eq!(d[0].code, "lex-closing-delimiter-misplaced");
         assert_eq!(d[0].fixes[0].applicability, Applicability::Safe);
         assert!(lex("\"\"\"\n  \"\"\"").diagnostics[0].fixes.is_empty());
         // Where a fix is offered, applying it leaves a clean block; where
@@ -1660,15 +1666,22 @@ mod tests {
         for src in ["\"\"\"\n  say \"hi\"\n  \"\"\"", "\"\"\"\n  a\\\n  \"\"\""] {
             let d = lex(src).diagnostics;
             assert!(
-                d.iter().all(|d| d.code != "E0008" || d.fixes.is_empty()),
+                d.iter()
+                    .all(|d| d.code != "lex-closing-delimiter-misplaced" || d.fixes.is_empty()),
                 "{src:?}"
             );
         }
-        assert_eq!(codes("\"\"\"x\n  a\"\"\""), ["E0016"]);
-        assert_eq!(codes("\"\"\"\n  a\n"), ["E0015"]);
-        assert_eq!(codes("\"\"\"\"\"\""), ["E0016"]);
-        assert_eq!(codes("f\"\"\"\n  {a\n  }\n  b\"\"\""), ["E0007"]);
-        assert_eq!(codes("f\"\"\"\n  a\"\"\""), ["E0006"]);
+        assert_eq!(
+            codes("\"\"\"x\n  a\"\"\""),
+            ["lex-opening-delimiter-misplaced"]
+        );
+        assert_eq!(codes("\"\"\"\n  a\n"), ["lex-block-not-closed"]);
+        assert_eq!(codes("\"\"\"\"\"\""), ["lex-block-not-multiline"]);
+        assert_eq!(
+            codes("f\"\"\"\n  {a\n  }\n  b\"\"\""),
+            ["lex-placeholder-not-closed"]
+        );
+        assert_eq!(codes("f\"\"\"\n  a\"\"\""), ["lex-placeholder-missing"]);
     }
 
     /// Tokens are in order and never overlap, so every byte has one token.
@@ -1688,14 +1701,14 @@ mod tests {
     fn block_content_stops_at_its_delimiter() {
         let src = "let s = f\"\"\"\n  a {x\"\"\"} more\n";
         assert_monotone(src);
-        assert_eq!(codes(src), ["E0007"]);
+        assert_eq!(codes(src), ["lex-placeholder-not-closed"]);
     }
 
     #[test]
     fn crlf_inside_a_block_is_reported() {
         let src = "let s = \"\"\"\r\n    a\r\n    b\"\"\"\n";
         let d = &lex(src).diagnostics;
-        assert_eq!(codes(src), ["E0001"]);
+        assert_eq!(codes(src), ["lex-whitespace-forbidden"]);
         assert_eq!(d[0].fixes[0].edits.len(), 2);
     }
 
@@ -1705,15 +1718,18 @@ mod tests {
         // milliseconds; a search to the block's end would take seconds.
         let src = format!("f\"\"\"\n{}  x\"\"\"\n", "  {\n".repeat(20_000));
         assert_monotone(&src);
-        assert_eq!(codes(&src), ["E0007"; 20_000]);
+        assert_eq!(codes(&src), ["lex-placeholder-not-closed"; 20_000]);
         let line = format!("f\"{}\"", "{a}x".repeat(50_000));
         assert!(codes(&line).is_empty());
     }
 
     #[test]
     fn prefixes() {
-        assert_eq!(codes(r#"r"\d+""#), ["E0014"]);
-        assert_eq!(codes(r#"b"x" F"y""#), ["E0014", "E0014"]);
+        assert_eq!(codes(r#"r"\d+""#), ["lex-literal-prefix-invalid"]);
+        assert_eq!(
+            codes(r#"b"x" F"y""#),
+            ["lex-literal-prefix-invalid", "lex-literal-prefix-invalid"]
+        );
         assert!(codes("let f = f(x)").is_empty());
         // Reserved words glued to a quote are keywords, not prefixes.
         assert!(codes(r#"if"a" == b in"c" fn"d""#).is_empty());
@@ -1721,37 +1737,40 @@ mod tests {
 
     #[test]
     fn foreign_idioms() {
-        assert_eq!(codes("x += 1"), ["E0022"]);
-        assert_eq!(codes("x++"), ["E0022"]);
-        assert_eq!(codes("x--\n"), ["E0022"]);
+        assert_eq!(codes("x += 1"), ["foreign-compound-assignment"]);
+        assert_eq!(codes("x++"), ["foreign-compound-assignment"]);
+        assert_eq!(codes("x--\n"), ["foreign-compound-assignment"]);
         assert!(codes("a - -b").is_empty());
         assert!(codes("a -- b").is_empty());
-        assert_eq!(codes("&x"), ["E0037"]);
-        assert_eq!(codes("/* a\nb */"), ["E0049"]);
-        assert_eq!(codes("`a ${b}`"), ["E0042"]);
-        assert_eq!(codes("x = a`b\nc`"), ["E0042"]);
-        assert_eq!(codes(r#""a \(b)""#), ["E0042"]);
-        assert_eq!(codes(r#"f"a ${b}""#), ["E0042"]);
+        assert_eq!(codes("&x"), ["foreign-reference-pointer"]);
+        assert_eq!(codes("/* a\nb */"), ["foreign-block-comment"]);
+        assert_eq!(codes("`a ${b}`"), ["foreign-interpolation-syntax"]);
+        assert_eq!(codes("x = a`b\nc`"), ["foreign-interpolation-syntax"]);
+        assert_eq!(codes(r#""a \(b)""#), ["foreign-interpolation-syntax"]);
+        assert_eq!(codes(r#"f"a ${b}""#), ["foreign-interpolation-syntax"]);
         assert!(codes(r#""${HOME}""#).is_empty());
     }
 
     #[test]
     fn unexpected_runs_report_once() {
-        assert_eq!(codes("@@@@ x"), ["E0018"]);
-        assert_eq!(codes("x = 'a'"), ["E0018"]);
+        assert_eq!(codes("@@@@ x"), ["lex-character-invalid"]);
+        assert_eq!(codes("x = 'a'"), ["lex-single-quote-forbidden"]);
     }
 
     #[test]
     fn tabs_and_carriage_returns() {
-        assert_eq!(codes("\tx"), ["E0001"]);
-        assert_eq!(codes("x\r\ny\r\n"), ["E0001"]);
-        assert_eq!(codes("// a\tb"), ["E0001"]);
+        assert_eq!(codes("\tx"), ["lex-whitespace-forbidden"]);
+        assert_eq!(codes("x\r\ny\r\n"), ["lex-whitespace-forbidden"]);
+        assert_eq!(codes("// a\tb"), ["lex-whitespace-forbidden"]);
         assert!(!kinds("a\rb").contains(&TokenKind::Newline));
         let d = &lex("// x\rlet y = 1").diagnostics[0];
         assert_eq!(d.fixes[0].applicability, Applicability::Review);
-        assert_eq!(codes("'\\''"), ["E0018", "E0018"]);
+        assert_eq!(
+            codes("'\\''"),
+            ["lex-single-quote-forbidden", "lex-character-invalid"]
+        );
         assert!(lex("'\\''").diagnostics[0].fixes.is_empty());
-        assert_eq!(codes(r#"f"\u{12 {x} y""#), ["E0004"]);
+        assert_eq!(codes(r#"f"\u{12 {x} y""#), ["lex-escape-invalid"]);
         assert!(kinds(r#"f"\u{12 {x} y""#).contains(&TokenKind::InterpOpen));
     }
 }

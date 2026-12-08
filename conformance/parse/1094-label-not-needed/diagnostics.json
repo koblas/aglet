@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-loop-label-unused",
+    "docs": "agl explain syntax-loop-label-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "no `break` or `continue` names `each`, so the loop takes no label",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-loop-label-unused",
+    "docs": "agl explain syntax-loop-label-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -95,7 +94,6 @@
     ],
     "message": "no jump needs the label `spin`: each acts on its innermost loop and leaves through no `match` or `select`, so each is written bare",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -110,8 +108,8 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-redundant",
+    "docs": "agl explain syntax-jump-label-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -136,7 +134,6 @@
     ],
     "message": "this `break` acts on its innermost loop and leaves through no `match` or `select`, so it is written bare",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -151,8 +148,8 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-redundant",
+    "docs": "agl explain syntax-jump-label-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -177,7 +174,6 @@
     ],
     "message": "this `continue` acts on its innermost loop and leaves through no `match` or `select`, so it is written bare",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -192,8 +188,8 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [
       {
         "applicability": "safe",
@@ -218,7 +214,6 @@
     ],
     "message": "`done` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -233,12 +228,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [],
     "message": "`next` labels no loop around this `continue`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -253,12 +247,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [],
     "message": "`first` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -273,12 +266,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-loop-label-duplicate",
+    "docs": "agl explain syntax-loop-label-duplicate",
     "fixes": [],
     "message": "`rows` already labels a loop around this one; a label must differ from the label of every loop it is inside",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -293,12 +285,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [],
     "message": "`outer` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -313,12 +304,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [],
     "message": "`after` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -333,12 +323,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-loop-label-duplicate",
+    "docs": "agl explain syntax-loop-label-duplicate",
     "fixes": [],
     "message": "`rows` already labels a loop around this one; a label must differ from the label of every loop it is inside",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -353,8 +342,8 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-loop-label-unused",
+    "docs": "agl explain syntax-loop-label-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -393,7 +382,6 @@
     ],
     "message": "no jump needs the label `outer`: each acts on its innermost loop and leaves through no `match` or `select`, so each is written bare",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -408,12 +396,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [],
     "message": "`a` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {
@@ -428,12 +415,11 @@
     }
   },
   {
-    "code": "E0063",
-    "docs": "agl explain E0063",
+    "code": "syntax-jump-label-unknown",
+    "docs": "agl explain syntax-jump-label-unknown",
     "fixes": [],
     "message": "`rwos` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
     "related": [],
-    "rule": "label-not-needed",
     "severity": "error",
     "span": {
       "end": {

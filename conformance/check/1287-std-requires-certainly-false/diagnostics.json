@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 10 and `high` is 1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires low <= high` of `Secure.int` false: `low` is 6 and `high` is 1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 6.. and `high` is 5 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is -1 and `high` is -5 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is out of range for `Int`, which holds -9223372036854775808 to 9223372036854775807",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is not a value of `Int`",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 3 and `high` is 2 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {

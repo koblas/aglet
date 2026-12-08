@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
     "fixes": [],
     "message": "a tuple pattern cannot match a value of type `Option<fs.File>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

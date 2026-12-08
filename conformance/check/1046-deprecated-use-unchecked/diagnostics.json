@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`glue` is deprecated: use `string.join`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -67,7 +66,6 @@
     ],
     "message": "`billed` is deprecated: use `invoices.count`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -108,7 +106,6 @@
     ],
     "message": "`to_int` is deprecated: use `Int.parse`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

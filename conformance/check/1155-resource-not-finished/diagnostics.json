@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.handle` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`g` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -210,12 +204,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `_` drops a resource (`Handle`) that must be finished: bind it, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -230,12 +223,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `_` drops a resource (`Handle`) that must be finished: bind it, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -250,8 +242,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self` (`Slot`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `drop_it` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -270,7 +262,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -285,8 +276,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.b` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -305,7 +296,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -320,8 +310,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -340,7 +330,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -355,8 +344,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -375,7 +364,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -390,8 +378,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`e` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -410,7 +398,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -425,12 +412,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `_` drops a resource (`Handle`) that must be finished: bind it, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -445,8 +431,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -465,7 +451,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -480,8 +465,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.a`, `self.b`, `self.c` must be finished on every path that leaves normally, and are not: finish each, or pass `self` on with `take`",
     "related": [
@@ -500,7 +485,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -515,12 +499,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `..` skips a field that holds a resource that must be finished, dropping it unfinished: name the field, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -535,12 +518,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `..` skips a field that holds a resource that must be finished, dropping it unfinished: name the field, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -555,12 +537,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `_` drops a resource (`Handle`) that must be finished: bind it, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0004",
-    "docs": "agl explain E0004",
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
     "fixes": [],
     "message": "unknown escape `\\q`; escapes are \\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}",
     "related": [],
-    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0004",
-    "docs": "agl explain E0004",
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
     "fixes": [],
     "message": "`\\u{110000}` is not a Unicode scalar value",
     "related": [],
-    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0004",
-    "docs": "agl explain E0004",
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
     "fixes": [],
     "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
     "related": [],
-    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {

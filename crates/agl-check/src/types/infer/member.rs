@@ -94,18 +94,22 @@ enum Settle {
 const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
     (
         "unwrap",
-        "E0028",
+        "foreign-unwrap-call",
         "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
     ),
     (
         "expect",
-        "E0028",
+        "foreign-unwrap-call",
         "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
     ),
-    ("iter", "E0040", "there is no `.iter()`: use `.seq()`"),
+    (
+        "iter",
+        "foreign-iterator-method",
+        "there is no `.iter()`: use `.seq()`",
+    ),
     (
         "collect",
-        "E0040",
+        "foreign-iterator-method",
         "there is no `.collect()`: use `.to_list()`",
     ),
 ];
@@ -208,7 +212,7 @@ impl Walk<'_, '_> {
                     self.member_error(
                         bt,
                         member,
-                        "E0197",
+                        "name-opaque-fields-private",
                         span,
                         format!("the fields of `{tn}` are private: the type is `pub opaque`"),
                     );
@@ -231,14 +235,20 @@ impl Walk<'_, '_> {
                     })
                     .unwrap_or_else(|| bt.clone());
                 let tn = self.head_name(&owner);
-                let msg = if own.is_some_and(|it| it.kind == ItemKind::Const) {
-                    format!("`{member}` is a constant of type `{tn}`: write `{tn}.{member}`")
+                let (code, msg) = if own.is_some_and(|it| it.kind == ItemKind::Const) {
+                    (
+                        "call-function-receiver-forbidden",
+                        format!("`{member}` is a constant of type `{tn}`: write `{tn}.{member}`"),
+                    )
                 } else {
-                    format!(
-                        "`{member}` is a method of `{tn}`, and a method is not a value: call it, `….{member}(…)`, or wrap the call in `fn(…) {{ … }}`"
+                    (
+                        "name-method-value-forbidden",
+                        format!(
+                            "`{member}` is a method of `{tn}`, and a method is not a value: call it, `….{member}(…)`, or wrap the call in `fn(…) {{ … }}`"
+                        ),
                     )
                 };
-                self.member_error(bt, member, "E0199", span, msg);
+                self.member_error(bt, member, code, span, msg);
                 Ty::Unknown
             }
             Found::FieldCall(callable) => {
@@ -252,7 +262,7 @@ impl Walk<'_, '_> {
                         "type `{tn}` has no method `{member}`; `{member}` is a field: drop the `(…)`"
                     )
                 };
-                self.member_error(bt, member, "E0199", span, msg);
+                self.member_error(bt, member, "name-member-unknown", span, msg);
                 Ty::Unknown
             }
             Found::Ambiguous(ifaces) => {
@@ -267,7 +277,7 @@ impl Walk<'_, '_> {
                 // The real `Io` is for integration test files only.
                 if member == "system" && !self.env.pkg.is_integration(self.unit) {
                     self.error(
-                        "E0821",
+                        "test-system-io-forbidden",
                         span,
                         "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`".to_string(),
                     );
@@ -306,7 +316,7 @@ impl Walk<'_, '_> {
                     self.member_error(
                         bt,
                         member,
-                        "E0199",
+                        "call-function-receiver-forbidden",
                         span,
                         format!("`{member}` is a constant of type `{tn}`: write `{tn}.{member}`"),
                     );
@@ -317,7 +327,7 @@ impl Walk<'_, '_> {
                     self.member_error(
                         bt,
                         member,
-                        "E0199",
+                        "name-method-value-forbidden",
                         span,
                         format!(
                             "`{member}` is a method of `{tn}`, and a method is not a value: call it, `….{member}(…)`, or wrap the call in `fn(…) {{ … }}`"
@@ -458,7 +468,7 @@ impl Walk<'_, '_> {
             self.member_error(
                 bt,
                 member,
-                "E0199",
+                "call-function-receiver-forbidden",
                 span,
                 format!(
                     "`{member}` is an associated function of type `{tn}`, not a method: write `{tn}.{member}`"
@@ -564,7 +574,7 @@ impl Walk<'_, '_> {
             .unwrap_or_default();
         let [arg] = args[..] else {
             self.error(
-                "E0200",
+                "call-type-argument-mismatch",
                 span,
                 format!(
                     "`find_cause` takes 1 type argument, the type to look for, and this gives {}: write `find_cause<T>()`",
@@ -594,7 +604,7 @@ impl Walk<'_, '_> {
                 _ => "it holds a function, a `Seq`, a resource or a handle".to_string(),
             };
             self.error(
-                "E0250",
+                "type-data-not-satisfied",
                 span,
                 format!("`find_cause` searches plain data, and `{en}` is not `Data`: {why}"),
             );
@@ -608,7 +618,7 @@ impl Walk<'_, '_> {
         if self.env.is_data(&want) == Tri::No {
             let wn = self.name_of(&want);
             self.error(
-                "E0250",
+                "type-data-not-satisfied",
                 self.ast.span(arg),
                 format!("`find_cause` looks for plain data, and `{wn}` is not `Data`: look for a type without functions, `Seq`s, resources or handles"),
             );
@@ -617,7 +627,7 @@ impl Walk<'_, '_> {
         if self.env.cause_occurs(&e, &want) == Tri::No {
             let (en, wn) = (self.name_of(&e), self.name_of(&want));
             self.error(
-                "E0350",
+                "call-cause-type-unreachable",
                 self.ast.span(arg),
                 format!("no `{wn}` can occur inside `{en}`, so `find_cause<{wn}>()` would always be `None`: look for a type the value carries, or carry it in a field"),
             );
@@ -649,7 +659,7 @@ impl Walk<'_, '_> {
                 self.member_error(
                     bt,
                     member,
-                    "E0199",
+                    "name-member-unknown",
                     span,
                     format!(
                         "`{tn}` has no method `{member}`: a union has only the interface methods all its members implement"
@@ -659,14 +669,14 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         self.reaches_method(n, &iface, member);
-        if let Some(why) = self.union_lacks(ms, &iface, member) {
-            self.error("E0351", span, why);
+        if let Some((code, why)) = self.union_lacks(ms, &iface, member) {
+            self.error(code, span, why);
             return Ty::Unknown;
         }
         let b = match self.union_args(ms, bt, &iface, member) {
             Ok(b) => b,
             Err(why) => {
-                self.error("E0351", span, why);
+                self.error("call-union-signature-mismatch", span, why);
                 return Ty::Unknown;
             }
         };
@@ -797,20 +807,23 @@ impl Walk<'_, '_> {
     /// Why a union of members `ms` cannot reach `iface`'s `member`: the
     /// function takes `Self` beyond its receiver (decision UN-7), or a
     /// member does not implement `iface` (decision UN-11).
-    fn union_lacks(&self, ms: &[Ty], iface: &Def, member: &str) -> Option<String> {
+    fn union_lacks(&self, ms: &[Ty], iface: &Def, member: &str) -> Option<(&'static str, String)> {
         let iname = self.env.def_name(self.unit, iface);
         if let IfaceMember::Fn(raw) = self.env.iface_member(iface, member)
             && !self_only_receiver(&raw)
         {
-            return Some(if raw.receiver.is_some() {
-                format!(
-                    "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
-                )
-            } else {
-                format!(
-                    "`{iname}.{member}` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it"
-                )
-            });
+            return Some((
+                "call-union-signature-mismatch",
+                if raw.receiver.is_some() {
+                    format!(
+                        "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
+                    )
+                } else {
+                    format!(
+                        "`{iname}.{member}` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it"
+                    )
+                },
+            ));
         }
         let b = self.env.any_args(iface);
         let lacking = ms.iter().find(|m| self.env.implements(m, &b) == Tri::No)?;
@@ -820,8 +833,11 @@ impl Walk<'_, '_> {
         } else {
             format!("write `impl {iname} for {mn}`")
         };
-        Some(format!(
-            "`{mn}` does not implement `{iname}`, so `{member}` cannot be called on a union holding it: {fix}, or `match` on the union"
+        Some((
+            "call-union-method-missing",
+            format!(
+                "`{mn}` does not implement `{iname}`, so `{member}` cannot be called on a union holding it: {fix}, or `match` on the union"
+            ),
         ))
     }
 
@@ -838,7 +854,7 @@ impl Walk<'_, '_> {
             self.member_error(
                 bt,
                 member,
-                "E0199",
+                "call-function-receiver-forbidden",
                 span,
                 format!(
                     "`{member}` is an associated function of the bound `{}`, not a method: write `{tn}.{member}(…)`",
@@ -882,7 +898,7 @@ impl Walk<'_, '_> {
                 self.member_error(
                     &t,
                     member,
-                    "E0199",
+                    "name-member-unknown",
                     span,
                     format!(
                         "type parameter `{tn}` has no associated function `{member}`: it has only what its bounds declare"
@@ -900,7 +916,7 @@ impl Walk<'_, '_> {
             self.member_error(
                 &t,
                 member,
-                "E0199",
+                "call-method-receiver-missing",
                 span,
                 format!(
                     "`{member}` is a method of `{tn}`: call it on its receiver, `x.{member}(…)`"
@@ -979,7 +995,7 @@ impl Walk<'_, '_> {
                 "type parameter `{}` has no field or method `{member}`: it has only what its bounds declare, and {has}",
                 p.name
             );
-            self.member_error(bt, member, "E0199", span, msg);
+            self.member_error(bt, member, "name-member-unknown", span, msg);
         } else if self.env.closed(bt) || (base != *bt && self.env.closed(&base)) {
             // A refinement has its base's members and no others.
             // With its arguments: whether an impl applies depends on them.
@@ -993,7 +1009,7 @@ impl Walk<'_, '_> {
             } else {
                 format!("type `{tn}` has no field or method `{member}`")
             };
-            self.member_error(bt, member, "E0199", span, msg);
+            self.member_error(bt, member, "name-member-unknown", span, msg);
             self.tab.free_vars(bt, &mut self.quiet_vars);
         }
     }
@@ -1030,7 +1046,7 @@ impl Walk<'_, '_> {
         self.member_error(
             bt,
             member,
-            "E0199",
+            "call-function-receiver-forbidden",
             span,
             format!("`{member}` is {noun} of type `{tn}`, not a method: write `{tn}.{member}`"),
         );
@@ -1071,7 +1087,7 @@ impl Walk<'_, '_> {
             }
             if !self.quiet(&free) {
                 self.error(
-                    "E0210",
+                    "call-type-argument-missing",
                     self.ast.span(n),
                     "cannot infer the type `t.forall` generates: write it, as in `t.forall<Int>(…)`"
                         .to_string(),
@@ -1136,7 +1152,7 @@ impl Walk<'_, '_> {
         if self.ast.kind(root) == Some(SyntaxKind::NameExpr) {
             if let Some(name) = self.res.captured_mut.get(&root) {
                 self.error(
-                    "E0420",
+                    "closure-capture-immutable",
                     self.ast.span(root),
                     format!(
                         "`{name}` is captured by this closure, which works on its own copy, so `{member}`, which takes `mut self`, cannot change it: return the new value from the closure instead"
@@ -1155,7 +1171,7 @@ impl Walk<'_, '_> {
                 self.env.holds_linear(&t) == Tri::Yes
             });
             let mut d = Diagnostic::error(
-                "E0400",
+                "name-binding-immutable",
                 self.ast.span(root),
                 format!(
                     "`{}` cannot be changed by `{member}`, which takes `mut self`: {}; only a `var` or a `mut` parameter can",
@@ -1176,7 +1192,7 @@ impl Walk<'_, '_> {
             return;
         }
         self.error(
-            "E0400",
+            "name-temporary-immutable",
             self.ast.span(receiver),
             format!(
                 "`{member}` takes `mut self`, and this receiver is a temporary value whose change would be lost: bind it with `var` first"
@@ -1202,7 +1218,7 @@ impl Walk<'_, '_> {
         let to = repl.name.clone();
         let tn = self.head_name(t);
         let d = Diagnostic::error(
-            "E0170",
+            "name-function-deprecated",
             span,
             format!("`{tn}.{member}` is deprecated: use `{tn}.{to}`"),
         )
@@ -1297,7 +1313,7 @@ impl Walk<'_, '_> {
                     self.member_error(
                         &t,
                         member,
-                        "E0199",
+                        "name-member-unknown",
                         span,
                         format!("type `{tn}` has no associated function or constant `{member}`"),
                     );
@@ -1344,7 +1360,7 @@ impl Walk<'_, '_> {
         self.member_error(
             &t,
             member,
-            "E0199",
+            "call-method-receiver-missing",
             span,
             format!("`{member}` is a method of `{tn}`: call it on a value, `x.{member}(…)`"),
         );
@@ -1369,7 +1385,7 @@ impl Walk<'_, '_> {
         self.member_error(
             t,
             member,
-            "E0197",
+            "name-interface-private",
             span,
             format!(
                 "`{member}` comes from interface `{iname}`, which is private to module `{path}`"
@@ -1397,7 +1413,7 @@ impl Walk<'_, '_> {
             "`{member}` is a method of {}: call it as `{first}.{member}(…)` to choose",
             listed(&names)
         );
-        self.error("E0220", span, msg);
+        self.error("call-method-ambiguous", span, msg);
     }
 
     /// A type's name without its arguments.
@@ -1623,7 +1639,7 @@ impl Walk<'_, '_> {
         } else {
             format!("type `{tn}` has no member `{member}`")
         };
-        self.member_error(&t, member, "E0199", span, msg);
+        self.member_error(&t, member, "name-member-unknown", span, msg);
         Ty::Unknown
     }
 
@@ -1648,7 +1664,7 @@ impl Walk<'_, '_> {
         self.member_error(
             t,
             member,
-            "E0197",
+            "name-member-private",
             span,
             format!(
                 "`{tn}.{member}` is private to module `{path}`; mark the {noun} `pub` there to use it here"
@@ -1767,27 +1783,33 @@ impl Walk<'_, '_> {
                 let msg = format!(
                     "`{member}` is a law of `{iname}`: the test runner checks it, and nothing calls it"
                 );
-                self.member_error(&ity, member, "E0199", span, msg);
+                self.member_error(&ity, member, "name-member-unknown", span, msg);
                 return Ty::Unknown;
             }
             IfaceMember::Nothing => {
                 let msg = format!("interface `{iname}` has no method `{member}`");
-                self.member_error(&ity, member, "E0199", span, msg);
+                self.member_error(&ity, member, "name-member-unknown", span, msg);
                 return Ty::Unknown;
             }
         };
         let call = self.frames.last().map(|f| f.node);
         let (true, Some(call)) = (self.is_callee(n), call) else {
-            let msg = if sig.receiver.is_some() {
-                format!(
-                    "`{member}` is a method of interface `{iname}`, and a method is not a value: call it on a value, or wrap the call in `fn(…) {{ … }}`"
+            let (code, msg) = if sig.receiver.is_some() {
+                (
+                    "name-method-value-forbidden",
+                    format!(
+                        "`{member}` is a method of interface `{iname}`, and a method is not a value: call it on a value, or wrap the call in `fn(…) {{ … }}`"
+                    ),
                 )
             } else {
-                format!(
-                    "`{iname}.{member}` needs the type that implements `{iname}`: write `T.{member}`"
+                (
+                    "call-method-receiver-missing",
+                    format!(
+                        "`{iname}.{member}` needs the type that implements `{iname}`: write `T.{member}`"
+                    ),
                 )
             };
-            self.member_error(&ity, member, "E0199", span, msg);
+            self.member_error(&ity, member, code, span, msg);
             return Ty::Unknown;
         };
         let vars: Vec<(ParamId, Ty)> = sig
@@ -1984,7 +2006,7 @@ impl Walk<'_, '_> {
         } else {
             format!("type `{rn}` has no associated function or constant `{member}`")
         };
-        self.member_error(r, member, "E0199", span, message);
+        self.member_error(r, member, "name-member-unknown", span, message);
     }
 
     /// E0199 at `R.member`, path node `n`, when the chain lookup `found`
@@ -2065,7 +2087,7 @@ impl Walk<'_, '_> {
             let iname = self.env.def_name(self.unit, d);
             msg.push_str(&format!("; call it as `{iname}.{member}`"));
         }
-        self.path_error(r, member, span, msg, fix);
+        self.path_error_as("name-member-unknown", r, member, span, msg, fix);
         true
     }
 
@@ -2100,7 +2122,7 @@ impl Walk<'_, '_> {
                 self.member_error(
                     &t,
                     member,
-                    "E0199",
+                    "name-member-unknown",
                     span,
                     format!("type `{tn}` has no associated function or constant `{member}`"),
                 );
@@ -2138,7 +2160,7 @@ impl Walk<'_, '_> {
         self.member_error(
             &t,
             member,
-            "E0199",
+            "call-method-receiver-missing",
             span,
             format!("`{member}` is a method of `{tn}`: call it on a value, `x.{member}(…)`"),
         );
@@ -2248,7 +2270,7 @@ impl Walk<'_, '_> {
             .get_mut(before..)
             .into_iter()
             .flatten()
-            .find(|d| d.code == "E0199");
+            .find(|d| agl_syntax::codes::UNRESOLVED.contains(&d.code));
         if let Some(d) = spelled {
             for f in &mut d.fixes {
                 f.edits.push(Edit {
@@ -2259,7 +2281,7 @@ impl Walk<'_, '_> {
             return t;
         }
         self.error(
-            "E0200",
+            "call-type-argument-mismatch",
             at,
             format!("`{name}` takes no type arguments, and this gives {given}"),
         );
@@ -2478,7 +2500,7 @@ impl Walk<'_, '_> {
             if self.env.implements(&r, &self.env.any_args(iface)) == Tri::No {
                 let rn = self.name_of(&r);
                 self.error(
-                    "E0240",
+                    "type-bound-not-satisfied",
                     at,
                     format!(
                         "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: add the bound `{rn}: {iname}`"
@@ -2578,7 +2600,7 @@ impl Walk<'_, '_> {
                         "cannot infer which type's `{member}` this calls: write it through the type, as `T.{member}(…)`"
                     )
                 };
-                self.error("E0210", self.ast.span(pc.callee), msg);
+                self.error("call-type-argument-missing", self.ast.span(pc.callee), msg);
                 return Ty::Unknown;
             }
             _ => {}
@@ -2589,14 +2611,14 @@ impl Walk<'_, '_> {
             if self.env.lost_param(&r) {
                 return open(self);
             }
-            if let Some(why) = self.union_lacks(&ms, iface, member) {
-                self.error("E0351", at, why);
+            if let Some((code, why)) = self.union_lacks(&ms, iface, member) {
+                self.error(code, at, why);
                 return Ty::Unknown;
             }
             // A signature that differs by member, however the call is
             // spelled (decision GN-28).
             if let Err(why) = self.union_args(&ms, &r, iface, member) {
-                self.error("E0351", at, why);
+                self.error("call-union-signature-mismatch", at, why);
                 return Ty::Unknown;
             }
             // `I.m(e)` is a second spelling where `e.m()` reaches the same
@@ -2630,7 +2652,7 @@ impl Walk<'_, '_> {
         {
             let rn = self.name_of(&r);
             self.error(
-                "E0240",
+                "type-bound-not-satisfied",
                 at,
                 format!(
                     "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: a refinement does not take `{iname}` from its base, as its members can hand back or write back `Self`"
@@ -2651,7 +2673,7 @@ impl Walk<'_, '_> {
                     "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot make one"
                 )
             };
-            self.error("E0240", at, msg);
+            self.error("type-bound-not-satisfied", at, msg);
             return Ty::Unknown;
         }
         self.iface_path_resource(&r, iface, self.ast.span(pc.callee));
@@ -2715,7 +2737,7 @@ impl Walk<'_, '_> {
             if self.env.implements(&r, &self.env.any_args(iface)) != Tri::Yes {
                 let rn = self.name_of(&r);
                 self.error(
-                    "E0240",
+                    "type-bound-not-satisfied",
                     at,
                     format!(
                         "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it"
@@ -2941,7 +2963,7 @@ impl Walk<'_, '_> {
             let bad = self.res.bad_mut_args.contains(&a);
             if marked && !bad {
                 self.error(
-                    "E0200",
+                    "call-mode-marker-mismatch",
                     self.ast.span(a),
                     "the receiver takes no marker at the call".to_string(),
                 );
@@ -3093,16 +3115,26 @@ impl Walk<'_, '_> {
         msg: String,
         fix: Option<(String, Vec<Edit>)>,
     ) {
+        self.path_error_as("call-method-receiver-missing", t, member, span, msg, fix);
+    }
+
+    /// `path_error` under `code`.
+    fn path_error_as(
+        &mut self,
+        code: &'static str,
+        t: &Ty,
+        member: &str,
+        span: Span,
+        msg: String,
+        fix: Option<(String, Vec<Edit>)>,
+    ) {
         match fix {
             Some((label, edits)) => {
-                let d = Diagnostic::error("E0199", span, msg).with_fix(
-                    label,
-                    Applicability::Safe,
-                    edits,
-                );
+                let d =
+                    Diagnostic::error(code, span, msg).with_fix(label, Applicability::Safe, edits);
                 self.out.push(d);
             }
-            None => self.member_error(t, member, "E0199", span, msg),
+            None => self.member_error(t, member, code, span, msg),
         }
     }
 }

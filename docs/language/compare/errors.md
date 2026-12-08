@@ -218,9 +218,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 - `f(n)` returns the narrower set, and it widens into `load`'s set for free.
   A `Result` with a subset of the errors is a subtype.
 - `e is ArgError` picks out one member with its own type, and `match` must
-  cover them all (E0107).
-- Ignoring a `Result` is a compile error, whether as a bare statement (E0330)
-  or as `let _ =` (E0331). There is no `unwrap`, so the only ways in are
+  cover them all (`match-arms-not-exhaustive`).
+- Ignoring a `Result` is a compile error, whether as a bare statement (`call-value-unused`)
+  or as `let _ =` (`call-discard-forbidden`). There is no `unwrap`, so the only ways in are
   `match`, `?` and `.or(...)`.
 - The test sits next to the code it checks.
 

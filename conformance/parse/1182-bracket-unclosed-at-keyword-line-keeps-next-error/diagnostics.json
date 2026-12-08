@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`[` is never closed: expected `]` before `let`",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found `,`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

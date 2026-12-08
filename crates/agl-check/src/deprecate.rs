@@ -131,7 +131,7 @@ pub(crate) fn build(
         if !f.keyed {
             if let Some(o) = out.get_mut(f.unit) {
                 o.push(Diagnostic::error(
-                    "E0171",
+                    "name-impl-deprecation-forbidden",
                     ast.span(f.clause),
                     "a function of `impl I for T` cannot be deprecated: callers also reach it \
                      through the interface, where no rename applies",
@@ -149,7 +149,11 @@ pub(crate) fn build(
             Ok(r) => checked.push((f.key.clone(), Some(r))),
             Err(Some(message)) => {
                 if let Some(o) = out.get_mut(f.unit) {
-                    o.push(Diagnostic::error("E0171", ast.span(f.path), message));
+                    o.push(Diagnostic::error(
+                        "name-deprecated-replacement-invalid",
+                        ast.span(f.path),
+                        message,
+                    ));
                 }
             }
             Err(None) => {}

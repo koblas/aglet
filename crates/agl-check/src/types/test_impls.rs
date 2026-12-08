@@ -32,12 +32,12 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 || matches!(&e.target, Ty::Named(d, _) if decl_unit(env, d).is_some_and(pred))
         };
         let code = if !declared_in(&|u| env.pkg.is_test(u)) {
-            "E0801"
+            "test-shipped-impl-forbidden"
         } else if env.pkg.is_integration(unit)
             && !matches!(&e.target, Ty::Named(d, _)
                 if decl_unit(env, d).is_some_and(|u| env.pkg.is_integration(u)))
         {
-            "E0821"
+            "test-integration-item-forbidden"
         } else {
             continue;
         };
@@ -50,7 +50,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             continue;
         };
         let ty = env.show_ty(unit, &e.target);
-        let message = if code == "E0801" {
+        let message = if code == "test-shipped-impl-forbidden" {
             format!(
                 "this `impl` is in a test file, which builds leave out, but `{ty}` and its interface are not: other code could come to rely on it; move the `impl` into an ordinary file of the module"
             )

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `looped` needs its own value: its initializer calls `through`, which reads `looped`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `pong` needs its own value: its initializer calls `pong_value`, which reads `ping`, which calls `ping_value`, which reads `pong`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `right` needs its own value: its initializer calls `left_through`, which reads `left`, which reads `right`",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `Grid.side` needs its own value: its initializer calls `Grid.measure`, which reads `Grid.side`",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `stacked` needs its own value: its initializer calls `measure_any`, which calls `Crate.size`, which reads `stacked`",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `total_weight` needs its own value: its initializer calls `weigh`, which calls `Heavy.weight`, which reads `total_weight`",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -210,8 +204,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `made` needs its own value: its initializer calls `run_made`, which calls `reads_made`, which reads `made`",
     "related": [
@@ -230,7 +224,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -245,8 +238,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `k` needs its own value: its initializer calls `loop_m`, which calls `loop_x`, which reads `k`",
     "related": [
@@ -265,7 +258,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -280,8 +272,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -320,7 +312,6 @@
     ],
     "message": "`show` is a method of `Plain`: call it on its receiver, `x.show(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -335,8 +326,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `counted` needs its own value: its initializer calls `count_down`, which reads `counted`",
     "related": [
@@ -355,7 +346,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {

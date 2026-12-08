@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-base-oversized",
+    "docs": "agl explain type-refinement-base-oversized",
     "fixes": [],
     "message": "`D10` refines `D9<(T, T)>`, so `D10`'s base type, with each level's type arguments put in, holds more than 1024 types: a refinement's base type may hold at most 1024, counting each occurrence",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `D3<Int>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `D9<(Int, Int)>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `D3<D3<D3<Int>>>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

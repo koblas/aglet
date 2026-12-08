@@ -244,7 +244,7 @@ pub(super) fn head_arg_error(
 ) -> Option<(&'static str, String)> {
     let code = env.head_arg_code(head, arg)?;
     let (hn, an) = (shown(head), shown(arg));
-    let message = if code == "E0422" {
+    let message = if code == "resource-storage-forbidden" {
         format!(
             "`{an}` must be finished by its own named method, which `{hn}`, a std resource type, cannot run: it cannot be a std resource type's argument; keep it in a `let` binding or a field of a resource type that declares `requires`"
         )
@@ -400,7 +400,7 @@ impl Walk<'_, '_> {
         let e0800: HashSet<Span> = self
             .out
             .iter()
-            .filter(|d| d.code == "E0800")
+            .filter(|d| matches!(d.code, "test-type-forbidden" | "test-bench-misplaced"))
             .map(|d| d.span)
             .collect();
         // A type of this file named like a capability is E0196's alone.
@@ -508,7 +508,7 @@ impl Walk<'_, '_> {
                         };
                         if let Some((name, kind)) = second {
                             self.error(
-                                "E0440",
+                                "capability-storage-forbidden",
                                 self.ast.span(n),
                                 format!(
                                     "`{name}` is {kind}, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field"
@@ -556,7 +556,7 @@ impl Walk<'_, '_> {
             let tn = self.name_of(&t);
             if self.resource_value(&t) {
                 self.error(
-                    "E0422",
+                    "resource-storage-forbidden",
                     span,
                     format!(
                         "`{tn}` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`"
@@ -565,7 +565,7 @@ impl Walk<'_, '_> {
             } else if let Some(p) = self.maybe_resource_value(&t) {
                 let why = self.may_hold(&t, &p);
                 self.error(
-                    "E0422",
+                    "resource-storage-forbidden",
                     span,
                     format!(
                         "{why}; a resource has one owner, so it cannot be held in a `var`; bind it with `let`"
@@ -577,7 +577,7 @@ impl Walk<'_, '_> {
         let kind = what(&t);
         let tn = self.name_of(&t);
         self.error(
-            "E0440",
+            "capability-storage-forbidden",
             span,
             format!(
                 "`{tn}` is {kind}, a second-class value: it cannot be held in a `var`; bind it with `let`"
@@ -742,7 +742,7 @@ impl Walk<'_, '_> {
             .map(|u| self.ast.text(u).to_string())
             .unwrap_or_default();
         self.error(
-            "E0422",
+            "resource-storage-forbidden",
             self.ast.span(ty),
             format!(
                 "this field holds `{tn}`, a resource, but `{owner}` is not a resource type: only a resource type may own one; write `resource type {owner}`"
@@ -798,7 +798,7 @@ impl Walk<'_, '_> {
                 "holds a resource"
             };
             self.error(
-                "E0422",
+                "resource-storage-forbidden",
                 self.ast.span(k),
                 format!(
                     "`{tn}` {what}, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument"
@@ -870,7 +870,7 @@ impl Walk<'_, '_> {
                 self.may_be(&p)
             ),
         };
-        self.error("E0422", self.ast.span(n), message);
+        self.error("resource-storage-forbidden", self.ast.span(n), message);
         true
     }
 
@@ -917,7 +917,7 @@ impl Walk<'_, '_> {
             if list && self.resource_value(&t) {
                 let tn = self.name_of(&t);
                 self.error(
-                    "E0422",
+                    "resource-storage-forbidden",
                     self.ast.span(*e),
                     format!(
                         "`{tn}` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own"
@@ -928,7 +928,7 @@ impl Walk<'_, '_> {
             if list && let Some(p) = self.maybe_resource_value(&t) {
                 let why = self.may_hold(&t, &p);
                 self.error(
-                    "E0422",
+                    "resource-storage-forbidden",
                     self.ast.span(*e),
                     format!(
                         "{why}; a resource has one owner, so it cannot be an element of a list; pass it on its own"
@@ -939,7 +939,7 @@ impl Walk<'_, '_> {
             if second_class(&t) {
                 let tn = self.name_of(&t);
                 self.error(
-                    "E0440",
+                    "capability-storage-forbidden",
                     self.ast.span(*e),
                     format!(
                         "`{tn}` is {}, a second-class value: it cannot be stored in {container}; pass it on its own",
@@ -1003,7 +1003,7 @@ impl Walk<'_, '_> {
         } else {
             return None;
         };
-        self.error("E0422", span, message);
+        self.error("resource-storage-forbidden", span, message);
         Some(resource)
     }
 
@@ -1053,7 +1053,7 @@ impl Walk<'_, '_> {
         }
         let tn = self.name_of(t);
         self.error(
-            "E0440",
+            "capability-storage-forbidden",
             span,
             format!(
                 "`{callee}`'s type argument `{param}` would be `{tn}`, {}, a second-class type: a type argument cannot be one",
@@ -1093,7 +1093,7 @@ impl Walk<'_, '_> {
                 .unwrap_or_else(|| self.ast.span(lambda));
             let tn = self.name_of(&t);
             self.error(
-                "E0440",
+                "capability-storage-forbidden",
                 at,
                 format!(
                     "this closure returns `{tn}`, {}, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
@@ -1173,7 +1173,7 @@ impl Walk<'_, '_> {
             Some(p) => format!("and {}", self.may_hold(t, &p)),
         };
         self.error(
-            "E0422",
+            "resource-storage-forbidden",
             span,
             format!(
                 "`{callee}`'s type argument `{param}` would be `{tn}`, {holds}: only `Option` and `Result` may hold one; {fix}"
@@ -1293,7 +1293,7 @@ impl Walk<'_, '_> {
             let name = name();
             let tn = self.name_of(&t);
             Diagnostic::error(
-                "E0441",
+                "closure-capability-capture-forbidden",
                 self.ast.span(n),
                 format!(
                     "this closure captures `{name}`, {} (`{tn}`): a closure that needs it takes it as a parameter",
@@ -1311,7 +1311,7 @@ impl Walk<'_, '_> {
                 _ => format!("`{name}`, a resource (`{tn}`), which is never copied:"),
             };
             Diagnostic::error(
-                "E0421",
+                "closure-resource-capture-forbidden",
                 self.ast.span(n),
                 format!("this closure captures {what} pass it to the closure as a parameter"),
             )
@@ -1406,7 +1406,7 @@ impl Walk<'_, '_> {
                 let first = pm.how();
                 let now = m.how();
                 let mut d = Diagnostic::error(
-                    "E0410",
+                    "call-arguments-overlapping",
                     self.ast.span(e),
                     format!(
                         "`{name}` is passed {now} here and {first} earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other"
@@ -1690,7 +1690,7 @@ impl Walk<'_, '_> {
             _ => seq.part(),
         };
         let mut d = Diagnostic::error(
-            "E0410",
+            "call-arguments-overlapping",
             self.ast.span(later.node),
             format!(
                 "`{name}` is {now} here, and {before} earlier in the same {whole}: {a_part} that changes a variable must be the only one in its {whole} to use it, so that the order they run in cannot matter; {fix}",

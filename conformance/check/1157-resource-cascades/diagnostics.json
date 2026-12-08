@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [],
     "message": "`g` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "`h` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `Handle`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -81,8 +78,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -101,7 +98,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -116,12 +112,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -136,8 +131,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`v` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -156,7 +151,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -171,12 +165,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -191,12 +184,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -211,12 +203,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -231,12 +222,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -251,8 +241,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -277,7 +267,6 @@
     ],
     "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -292,8 +281,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -312,7 +301,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -327,8 +315,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -347,7 +335,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -362,8 +349,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -382,7 +369,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -397,12 +383,11 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [],
     "message": "`w` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -417,12 +402,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`W<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -437,8 +421,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -457,7 +441,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -472,12 +455,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`dup`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {

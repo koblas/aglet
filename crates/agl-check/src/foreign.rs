@@ -70,7 +70,7 @@ fn symbol(ast: &Ast<'_>, f: u32, out: &mut Vec<Diagnostic>) {
         format!("`{}` is not a C identifier", text.escape_debug())
     };
     out.push(Diagnostic::error(
-        "E0902",
+        "foreign-symbol-invalid",
         ast.span(lit),
         format!(
             "{what} must be a C identifier, a letter or `_` followed by letters, digits or `_`, but {why}: write the name the C library exports"
@@ -112,7 +112,7 @@ fn grant(env: &Env<'_>, package: &str, out: &mut [Vec<Diagnostic>]) {
             match &mut first {
                 None => {
                     let d = Diagnostic::error(
-                        "E0900",
+                        "foreign-grant-missing",
                         span,
                         format!(
                             "{noun} `{name}` is declared in package `{package}`, which \
@@ -160,7 +160,7 @@ fn signature(env: &Env<'_>, unit: usize, ast: &Ast<'_>, f: u32, out: &mut Vec<Di
         for p in ast.nodes(list) {
             if ast.has_keyword(p, Keyword::SelfValue) {
                 out.push(Diagnostic::error(
-                    "E0901",
+                    "foreign-receiver-forbidden",
                     ast.span(p),
                     format!(
                         "foreign function `{fn_name}` takes `self`, but a foreign function is \
@@ -198,7 +198,7 @@ fn signature(env: &Env<'_>, unit: usize, ast: &Ast<'_>, f: u32, out: &mut Vec<Di
                     end: ty_span.end,
                 });
             out.push(Diagnostic::error(
-                "E0901",
+                "foreign-signature-type-invalid",
                 span,
                 format!(
                     "parameter `{}: {}{}` of foreign function `{fn_name}` cannot cross to C: {why}",
@@ -217,7 +217,7 @@ fn signature(env: &Env<'_>, unit: usize, ast: &Ast<'_>, f: u32, out: &mut Vec<Di
     };
     if let Some(why) = why {
         out.push(Diagnostic::error(
-            "E0901",
+            "foreign-signature-type-invalid",
             ast.span(r),
             format!(
                 "foreign function `{fn_name}` returns `{}`, which cannot cross from C: {why}",
@@ -362,7 +362,7 @@ mod tests {
         let [d] = diags.as_slice() else {
             panic!("{diags:?}");
         };
-        assert_eq!(d.code, "E0900");
+        assert_eq!(d.code, "foreign-grant-missing");
         assert_eq!(src.get(d.span.range()), Some("Stream"));
         let related: Vec<_> = d.related.iter().map(|r| src.get(r.span.range())).collect();
         assert_eq!(related, vec![Some("stream_new")]);
@@ -380,7 +380,7 @@ mod tests {
         let [d] = diags.as_slice() else {
             panic!("{diags:?}");
         };
-        assert_eq!(d.code, "E0901");
+        assert_eq!(d.code, "foreign-signature-type-invalid");
         assert!(
             d.message.contains("returns `Option<Self>`"),
             "{}",

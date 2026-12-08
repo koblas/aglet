@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected a pattern (literal patterns are Int, String and Bool; compare other numbers with a guard in the arm body), found `1.5`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [],
     "message": "`2kg`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected a pattern, found `,`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

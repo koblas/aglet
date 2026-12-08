@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-closing-angle-ambiguous",
+    "docs": "agl explain syntax-closing-angle-ambiguous",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "expected `>`, found `>=`: a `>` that closes type arguments needs a space before `=`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

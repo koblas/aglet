@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0049",
-    "docs": "agl explain E0049",
+    "code": "foreign-block-comment",
+    "docs": "agl explain foreign-block-comment",
     "fixes": [],
     "message": "there are no block comments; start each line with `//`",
     "related": [],
-    "rule": "foreign-block-comment",
     "severity": "error",
     "span": {
       "end": {

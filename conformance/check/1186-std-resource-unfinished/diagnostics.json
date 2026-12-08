@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -61,7 +60,6 @@
     ],
     "message": "`self.out` (`stream.Writer<fs.File>`) is reached through `self`, which is lent to this function, so it may be used but not finished or given away: take `self` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -76,8 +74,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`file` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -96,7 +94,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -111,8 +108,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`file` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -131,7 +128,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {

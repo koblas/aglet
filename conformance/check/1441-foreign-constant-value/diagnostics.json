@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `applied` is evaluated at compile time, where no foreign code runs: evaluating its initializer calls the foreign function `app.bound` through a function value, at src/main.agl:6:3",
     "related": [],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {

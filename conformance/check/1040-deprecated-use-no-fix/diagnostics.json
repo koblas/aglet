@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [],
     "message": "`pricing.lookup` is deprecated: use `rates.rate`; importing `app.rates` here would bind `rates`, a name this file already uses",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

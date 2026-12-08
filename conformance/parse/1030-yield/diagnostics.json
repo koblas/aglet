@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0041",
-    "docs": "agl explain E0041",
+    "code": "foreign-yield-statement",
+    "docs": "agl explain foreign-yield-statement",
     "fixes": [],
     "message": "there is no `yield`: return a `Seq` built with `Seq.unfold`",
     "related": [],
-    "rule": "foreign-yield",
     "severity": "error",
     "span": {
       "end": {

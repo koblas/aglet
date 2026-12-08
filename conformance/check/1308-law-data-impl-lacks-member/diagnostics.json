@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
     "fixes": [],
     "message": "`impl Keep for Thunk` lacks `keep` that `Keep` declares",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Keep.keeps` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Thunk`, which holds a function, a `Seq`, a resource or a handle",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {

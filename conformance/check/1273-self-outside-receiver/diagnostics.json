@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0194",
-    "docs": "agl explain E0194",
+    "code": "name-self-misplaced",
+    "docs": "agl explain name-self-misplaced",
     "fixes": [],
     "message": "`self` is a receiver only in a method of an `impl` or an interface: give this parameter a name and a type",
     "related": [],
-    "rule": "self-outside-receiver",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0194",
-    "docs": "agl explain E0194",
+    "code": "name-self-misplaced",
+    "docs": "agl explain name-self-misplaced",
     "fixes": [],
     "message": "`self` is a receiver only as a method's first parameter: move it first",
     "related": [],
-    "rule": "self-outside-receiver",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0194",
-    "docs": "agl explain E0194",
+    "code": "name-self-misplaced",
+    "docs": "agl explain name-self-misplaced",
     "fixes": [],
     "message": "`self` is a receiver only as a method's first parameter: move it first",
     "related": [],
-    "rule": "self-outside-receiver",
     "severity": "error",
     "span": {
       "end": {

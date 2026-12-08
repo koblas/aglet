@@ -122,7 +122,7 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             .diagnostics
             .iter()
             .chain(extra.get(u).into_iter().flatten())
-            .filter(|d| d.severity == Severity::Error && d.code != "E0010")
+            .filter(|d| d.severity == Severity::Error && !agl_syntax::codes::is_format(d.code))
             .map(|d| d.span)
             .collect();
         errors.sort_by_key(|e| e.start);
@@ -431,7 +431,7 @@ fn too_large_base(env: &Env<'_>, (u, decl): (usize, u32)) -> Option<Diagnostic> 
     let span = ast.span(base);
     let written = quoted(&ast.one_line(span));
     Some(Diagnostic::error(
-        "E0254",
+        "type-refinement-base-oversized",
         span,
         format!(
             "`{name}` refines `{written}`, so `{name}`'s base type, with each level's type arguments put in, holds more than {MAX_BASE_NODES} types: a refinement's base type may hold at most {MAX_BASE_NODES}, counting each occurrence"
@@ -452,7 +452,11 @@ fn pattern(ast: &crate::syntax::Ast<'_>, def: u32) -> Result<(), Option<Diagnost
     let text = plain_string(ast, lit).ok_or(None)?;
     match agl_ir::pattern::Pattern::parse(&text) {
         Ok(_) => Ok(()),
-        Err(e) => Err(Some(Diagnostic::error("E0702", span, e.message))),
+        Err(e) => Err(Some(Diagnostic::error(
+            "contract-matching-pattern-invalid",
+            span,
+            e.message,
+        ))),
     }
 }
 
@@ -464,7 +468,10 @@ fn unknown_names<'s, 'd>(
     diags: impl Iterator<Item = &'d Diagnostic>,
 ) -> HashSet<&'s str> {
     diags
-        .filter(|d| d.code == "E0199" && d.message.starts_with("unknown name `"))
+        .filter(|d| {
+            matches!(d.code, "name-value-unknown" | "name-type-unknown")
+                && d.message.starts_with("unknown name `")
+        })
         .filter_map(|d| ast.src.get(d.span.start as usize..d.span.end as usize))
         .collect()
 }
@@ -571,7 +578,7 @@ fn too_deep(env: &Env<'_>, (u, decl): (usize, u32), levels: usize) -> Option<Dia
     let span = ast.span(base);
     let written = quoted(&ast.one_line(span));
     Some(Diagnostic::error(
-        "E0254",
+        "type-refinement-chain-excessive",
         span,
         format!(
             "`{name}` refines `{written}`, which is {} levels deep, so `{name}` is {levels}: a chain of refinement bases may be at most {MAX_LEVELS} levels deep",
@@ -588,7 +595,7 @@ fn too_deep_through(env: &Env<'_>, (u, decl): (usize, u32)) -> Option<Diagnostic
     let name = ast.text(ast.upper(decl)?);
     let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
     Some(Diagnostic::error(
-        "E0254",
+        "type-refinement-chain-excessive",
         ast.span(base),
         format!(
             "`{name}`'s chain of refinement bases, with each level's type arguments put in, is more than {MAX_LEVELS} levels deep: a chain of refinement bases may be at most {MAX_LEVELS} levels deep"
@@ -715,7 +722,7 @@ fn base_cycle(env: &Env<'_>, members: &[(usize, u32)], through: bool) -> Option<
             rest.join(", which refines ")
         )
     };
-    let mut d = Diagnostic::error("E0254", *span, message);
+    let mut d = Diagnostic::error("type-refinement-cycle-forbidden", *span, message);
     let len = named.len();
     for (i, (u, n, s, written)) in named.iter().enumerate().skip(1) {
         if *u != unit {
@@ -755,7 +762,11 @@ fn rootless_bounds(ast: &crate::syntax::Ast<'_>, def: u32, range: u32, out: &mut
             _ => None,
         };
         match problem {
-            Some(m) => out.push(Diagnostic::error("E0201", ast.span(n), m.to_string())),
+            Some(m) => out.push(Diagnostic::error(
+                "type-literal-unrepresentable",
+                ast.span(n),
+                m.to_string(),
+            )),
             None => {
                 if let Some(slot) = ends.get_mut(i) {
                     *slot = Some(lit);
@@ -803,7 +814,7 @@ fn holds_none(ends: &[Option<BoundLit>; 2], inclusive: bool) -> bool {
 
 fn empty_range(ast: &crate::syntax::Ast<'_>, range: u32) -> Diagnostic {
     Diagnostic::error(
-        "E0201",
+        "type-refinement-range-empty",
         ast.span(range),
         "this range holds no value, so no value has this type".to_string(),
     )
@@ -927,7 +938,11 @@ fn unlisted_bounds(
         let Some(n) = node else { continue };
         let lit = bound_literal(ast, n).filter(|_| len);
         match lit.as_ref().and_then(len_fault) {
-            Some(m) => out.push(Diagnostic::error("E0201", ast.span(n), m.to_string())),
+            Some(m) => out.push(Diagnostic::error(
+                "type-literal-unrepresentable",
+                ast.span(n),
+                m.to_string(),
+            )),
             None => {
                 untyped.push(Untyped {
                     unit,
@@ -961,7 +976,7 @@ fn fault_diagnostic(
 ) -> Diagnostic {
     match fault {
         Fault::Huge(span) => Diagnostic::error(
-            "E0201",
+            "type-literal-unrepresentable",
             span,
             "this literal is not a value of any integer type".to_string(),
         ),
@@ -971,7 +986,7 @@ fn fault_diagnostic(
                 Kind::Float => "a `Float`",
             };
             Diagnostic::error(
-                "E0200",
+                "type-value-mismatch",
                 span,
                 format!(
                     "a bound of a refinement of `{base}` is {want}, and this literal is of type `{found}`{hint}"
@@ -985,7 +1000,7 @@ fn fault_diagnostic(
                 Kind::Float => a_type("Float"),
             };
             Diagnostic::error(
-                "E0200",
+                "type-value-mismatch",
                 span,
                 format!(
                     "a bound of a refinement of `{base}` is {want}, and `{text}` is {}",
@@ -994,12 +1009,12 @@ fn fault_diagnostic(
             )
         }
         Fault::ZeroDivisor(span) => Diagnostic::error(
-            "E0710",
+            "contract-divisor-zero",
             span,
             "this divisor is zero, so the bound has no value".to_string(),
         ),
         Fault::Overflow(span) => Diagnostic::error(
-            "E0201",
+            "type-literal-unrepresentable",
             span,
             "this bound lies past every integer type".to_string(),
         ),
@@ -1028,7 +1043,7 @@ fn judge(
 ) -> Option<(&'static str, String)> {
     let wrong = |what: &str, want: &str, hint: String| {
         Some((
-            "E0200",
+            "type-value-mismatch",
             format!(
                 "a bound of a refinement of `{base}` is {want}, and this literal is of type `{what}`{hint}"
             ),
@@ -1045,7 +1060,7 @@ fn judge(
                     format!(", the root of `{base}`")
                 };
                 return Some((
-                    "E0201",
+                    "type-literal-unrepresentable",
                     format!(
                         "`{}` lies outside `{}`{root}",
                         written(v, exclusive_high),
@@ -1056,14 +1071,16 @@ fn judge(
             int_within(v, exclusive_high, below, base)
         }
         (Kind::Len, &BoundLit::Int(v)) => match len_fault(lit) {
-            Some(m) => Some(("E0201", m.to_string())),
+            Some(m) => Some(("type-literal-unrepresentable", m.to_string())),
             None => int_within(v, exclusive_high, below, base),
         },
         (Kind::Int(p), BoundLit::Huge(_)) => Some((
-            "E0201",
+            "type-literal-unrepresentable",
             format!("this literal is not a value of `{}`", p.name()),
         )),
-        (Kind::Len, BoundLit::Huge(_)) => len_fault(lit).map(|m| ("E0201", m.to_string())),
+        (Kind::Len, BoundLit::Huge(_)) => {
+            len_fault(lit).map(|m| ("type-literal-unrepresentable", m.to_string()))
+        }
         (Kind::Float, BoundLit::Huge(_)) => wrong("Int", "a `Float`", String::new()),
         (Kind::Int(_) | Kind::Len, BoundLit::Float(_)) => {
             wrong("Float", "an integer", String::new())
@@ -1083,7 +1100,7 @@ fn judge(
                 high.is_some_and(|h| v > h || (v == h && !high_inclusive && !exclusive_high));
             (low.is_some_and(|l| v < l) || above).then(|| {
                 (
-                    "E0201",
+                    "type-literal-unrepresentable",
                     format!(
                         "`{}` lies outside `{base}`",
                         written_float(v, exclusive_high)
@@ -1137,7 +1154,7 @@ fn int_within(
             (None, None) => "any value".to_string(),
         };
         (
-            "E0201",
+            "type-literal-unrepresentable",
             format!(
                 "`{base}` takes {shown}, so `{}` lies outside it",
                 written(v, exclusive_high)

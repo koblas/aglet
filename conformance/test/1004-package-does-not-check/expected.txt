@@ -1,2 +1,2 @@
-src/main.agl:3:19-3:24: error[E0200] expected `Int`, found `String` (type-mismatch)
-  docs: agl explain E0200
+src/main.agl:3:19-3:24: error[type-value-mismatch] expected `Int`, found `String`
+  docs: agl explain type-value-mismatch

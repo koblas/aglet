@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0059",
-    "docs": "agl explain E0059",
+    "code": "syntax-nesting-excessive",
+    "docs": "agl explain syntax-nesting-excessive",
     "fixes": [],
     "message": "nesting is deeper than 256 levels",
     "related": [],
-    "rule": "nesting-too-deep",
     "severity": "error",
     "span": {
       "end": {

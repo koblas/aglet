@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0002",
-    "docs": "agl explain E0002",
+    "code": "lex-identifier-invalid",
+    "docs": "agl explain lex-identifier-invalid",
     "fixes": [],
     "message": "type-level name `Self_` must be `[A-Z][A-Za-z0-9]*`",
     "related": [],
-    "rule": "identifier-shape",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0002",
-    "docs": "agl explain E0002",
+    "code": "lex-identifier-invalid",
+    "docs": "agl explain lex-identifier-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "value-level name `selF` must be `[a-z_][a-z0-9_]*`",
     "related": [],
-    "rule": "identifier-shape",
     "severity": "error",
     "span": {
       "end": {

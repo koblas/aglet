@@ -115,7 +115,7 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
                     let pn = ast.upper(n).map(|p| ast.text(p)).unwrap_or_default();
                     let written = env.def_name(unit, d);
                     out.push(Diagnostic::error(
-                        "E0196",
+                        "type-bound-duplicate",
                         ast.span(bound.node),
                         format!(
                             "`{written}` is already a bound of `{pn}`: a type implements an interface once, so name it once"
@@ -158,7 +158,7 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
             (None, None) => continue,
         };
         out.push(Diagnostic::error(
-            "E0199",
+            "type-interface-mismatch",
             ast.token_span(t),
             format!(
                 "`{name}` is {what}, not an interface: a bound names an interface the type parameter must implement"
@@ -210,7 +210,7 @@ fn main_shape(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     for f in root_mains(env, unit) {
         if let Some((span, what)) = main_misfit(env, &ast, &sc, f) {
             out.push(Diagnostic::error(
-                "E0195",
+                "type-main-signature-invalid",
                 span,
                 format!(
                     "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; {what}"
@@ -378,7 +378,7 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             format!("write `impl Show for {bn}`")
         };
         out.push(Diagnostic::error(
-            "E0240",
+            "type-bound-not-satisfied",
             ast.span(e),
             format!(
                 "`{bn}` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; {fix}"
@@ -394,7 +394,7 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
     let Some(ast) = env.ast(sc.unit) else { return };
     if !allowed {
         out.push(Diagnostic::error(
-            "E0200",
+            "type-union-misplaced",
             ast.span(n),
             "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`".to_string(),
         ));
@@ -418,7 +418,7 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
                 format!("`{tn}`, a refinement of `{}`,", env.show_ty(sc.unit, &key))
             };
             out.push(Diagnostic::error(
-                "E0200",
+                "type-union-member-invalid",
                 ast.span(m),
                 format!("{what} cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type"),
             ));
@@ -433,7 +433,11 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
                     "`{tn}` counts as its base `{kn}`, which is already a member of this union: write it once"
                 )
             };
-            out.push(Diagnostic::error("E0196", ast.span(m), msg));
+            out.push(Diagnostic::error(
+                "type-union-member-duplicate",
+                ast.span(m),
+                msg,
+            ));
         } else {
             seen.push(key);
         }
@@ -447,7 +451,11 @@ fn arity_error(span: Span, name: &str, taken: usize, given: usize) -> Diagnostic
         1 => format!("`{name}` takes 1 type argument"),
         k => format!("`{name}` takes {k} type arguments"),
     };
-    Diagnostic::error("E0200", span, format!("{what}, and this gives {given}"))
+    Diagnostic::error(
+        "type-argument-count-mismatch",
+        span,
+        format!("{what}, and this gives {given}"),
+    )
 }
 
 /// Bound `n` on interface `d`: E0200 when it gives the wrong number of
@@ -631,7 +639,7 @@ pub(crate) fn unmet(
             },
         };
         return Diagnostic::error(
-            "E0253",
+            "type-json-not-satisfied",
             span,
             format!("`{tn}` does not implement `Json`, which {who}: {fix}"),
         );
@@ -680,9 +688,9 @@ pub(crate) fn unmet(
         },
     };
     let code = if b.iface == Def::Prelude("Data") {
-        "E0250"
+        "type-data-not-satisfied"
     } else {
-        "E0240"
+        "type-bound-not-satisfied"
     };
     Diagnostic::error(
         code,
@@ -702,7 +710,7 @@ fn an_interface(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(sc.unit) else { return };
     let name = env.def_name(sc.unit, &d);
     out.push(Diagnostic::error(
-        "E0199",
+        "type-interface-value-forbidden",
         ast.span(n),
         format!(
             "`{name}` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: {name}`"
@@ -721,7 +729,7 @@ fn not_an_interface(env: &Env<'_>, sc: &Scope, s: u32, out: &mut Vec<Diagnostic>
     };
     let Some(ast) = env.ast(sc.unit) else { return };
     out.push(Diagnostic::error(
-        "E0199",
+        "type-interface-mismatch",
         ast.span(s),
         format!(
             "`{what}` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl {what} {{ … }}`"

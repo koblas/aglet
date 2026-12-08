@@ -2207,11 +2207,12 @@ impl<'a> Env<'a> {
                     .find(|&&(a, b, _)| (a, b) == (*m, *n))
                     .map_or(&[][..], |&(_, _, r)| r);
                 // Finished by any one of its named methods (rule 4).
-                (!names.iter().any(|x| runs.contains(&x.as_str()))).then_some("E0422")
+                (!names.iter().any(|x| runs.contains(&x.as_str())))
+                    .then_some("resource-storage-forbidden")
             }
             Def::Pkg { .. } => (self.holds_required(arg) == Tri::Yes
                 && self.requires_names(head).is_none())
-            .then_some("E0506"),
+            .then_some("resource-requires-missing"),
             _ => None,
         }
     }

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0622",
-    "docs": "agl explain E0622",
+    "code": "select-else-missing",
+    "docs": "agl explain select-else-missing",
     "fixes": [],
     "message": "every arm of this `select` has a guard, so it needs an `else` arm for when every guard is false",
     "related": [],
-    "rule": "select-else",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0622",
-    "docs": "agl explain E0622",
+    "code": "select-else-unreachable",
+    "docs": "agl explain select-else-unreachable",
     "fixes": [],
     "message": "this `else` arm can never run: an arm without a guard is always on",
     "related": [],
-    "rule": "select-else",
     "severity": "error",
     "span": {
       "end": {

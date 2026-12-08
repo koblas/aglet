@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-deprecated-clause-duplicate",
+    "docs": "agl explain syntax-deprecated-clause-duplicate",
     "fixes": [],
     "message": "a function has at most one `deprecated use` clause",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

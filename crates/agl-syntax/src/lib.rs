@@ -40,7 +40,7 @@ pub fn load_source(name: &str, bytes: Vec<u8>) -> (SourceFile, Option<Diagnostic
             let at = e.utf8_error().valid_up_to();
             let text = String::from_utf8_lossy(e.as_bytes()).into_owned();
             let d = Diagnostic::error(
-                "E0017",
+                "lex-encoding-invalid",
                 Span::new(at, at + char::REPLACEMENT_CHARACTER.len_utf8()),
                 format!("byte {at} is not valid UTF-8; source files are UTF-8"),
             );
@@ -118,15 +118,20 @@ pub fn parse_root(src: &str, root: Root) -> Parsed {
         // A backtick string (E0042) that holds a `}` hides it from the brace
         // pass, as a broken text literal may (note 328).
         .filter(|d| {
-            matches!(d.code, "E0004" | "E0005")
-                || d.code == "E0042"
-                    && src
-                        .get(d.span.start as usize..d.span.end as usize)
-                        .is_some_and(|t| t.contains('}'))
+            matches!(
+                d.code,
+                "lex-escape-invalid" | "lex-brace-not-escaped" | "lex-string-not-closed"
+            ) || d.code == "foreign-interpolation-syntax"
+                && src
+                    .get(d.span.start as usize..d.span.end as usize)
+                    .is_some_and(|t| t.contains('}'))
         })
         .map(|d| d.span.start)
         .collect();
-    let rest_is_string = lexed.diagnostics.iter().any(|d| d.code == "E0015");
+    let rest_is_string = lexed
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "lex-block-not-closed");
     let (tree, parse_diags) =
         parser::Parser::new(src, &view, text_errors, rest_is_string).parse(entry);
     let mut diagnostics = lexed.diagnostics;

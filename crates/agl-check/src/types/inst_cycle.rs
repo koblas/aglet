@@ -925,7 +925,11 @@ pub(crate) fn check_types(
             e.param, e.given
         );
         if let Some(v) = out.get_mut(e.unit) {
-            v.push(Diagnostic::error("E0251", e.at, message));
+            v.push(Diagnostic::error(
+                "type-instantiation-unbounded",
+                e.at,
+                message,
+            ));
         }
     }
     let mut grown: Vec<(usize, u32)> = g
@@ -1158,7 +1162,11 @@ pub(crate) fn check(
             "instantiation cycle: this call gives `{param}` the type `{given}`, and the generic calls lead back to it, so each round needs a copy for a larger type"
         );
         if let Some(v) = out.get_mut(unit) {
-            v.push(Diagnostic::error("E0251", at, message));
+            v.push(Diagnostic::error(
+                "type-instantiation-unbounded",
+                at,
+                message,
+            ));
         }
     }
 }

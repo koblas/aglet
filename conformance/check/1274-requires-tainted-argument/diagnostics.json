@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "`-200` lies outside `Int8`",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is -1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {

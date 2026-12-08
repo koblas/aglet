@@ -111,12 +111,12 @@ pub fn describe(quote: Quote) -> String {
 
 | | Not in AGL | Write instead | Code |
 | --- | --- | --- | --- |
-| D.01 | `null`, `nil`, `undefined` | `Option` | E0021 |
-| D.02 | `try`, `catch`, `throw` | Return a `Result`; propagate with `?` | E0020 |
-| D.03 | `class`, `this`, inheritance | `type`, `impl` and `self` | E0025 |
-| D.04 | `x += 1`, `x++` | `x = x + 1` | E0022 |
-| D.05 | References and pointers: `&x`, `*p` | Values. Mark `mut` at the parameter and at the call | E0037 |
-| D.06 | `async`, `await` | A plain call that is passed an `Io` | E0027 |
+| D.01 | `null`, `nil`, `undefined` | `Option` | `foreign-null-value` |
+| D.02 | `try`, `catch`, `throw` | Return a `Result`; propagate with `?` | `foreign-try-catch` |
+| D.03 | `class`, `this`, inheritance | `type`, `impl` and `self` | `foreign-class-inheritance` |
+| D.04 | `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
+| D.05 | References and pointers: `&x`, `*p` | Values. Mark `mut` at the parameter and at the call | `foreign-reference-pointer` |
+| D.06 | `async`, `await` | A plain call that is passed an `Io` | `foreign-async-await` |
 | D.07 | Globals and ambient I/O | Capabilities such as `Clock` and `Fs`, passed as parameters | |
 | D.08 | Warnings, and ways to silence a diagnostic | Every diagnostic is an error or a note | |
 
@@ -126,12 +126,12 @@ pub fn describe(quote: Quote) -> String {
 
 ## One binary, and every answer in JSON {: .landing-h2 #toolchain }
 
-<p class="landing-sub">The tools are part of the language. Every diagnostic has a stable code, a rule name, a span and, where one is known, a fix marked <code>safe</code> or <code>review</code>.</p>
+<p class="landing-sub">The tools are part of the language. Every diagnostic has a stable name, a span and, where one is known, a fix marked <code>safe</code> or <code>review</code>.</p>
 
 | Command | Does | In aglet |
 | --- | --- | --- |
 | `agl check` | Parses and checks; one diagnostic per root cause | Syntax and format |
-| `agl explain <code>` | Prints the rule, an example and the fix for a code | Built |
+| `agl explain <name>` | Prints the rule, an example and the fix for a diagnostic | Built |
 | `agl lex <file>` | Prints the token stream (a bootstrap aid) | Built |
 | `agl fmt` | Rewrites into canonical form | Built |
 | `agl fix` | Applies fixes | Not yet |
@@ -140,12 +140,12 @@ pub fn describe(quote: Quote) -> String {
 
 ```text
 $ agl check demo.agl
-demo.agl:5:9-5:11: error[E0022] there is no `+=`; write `x = x + y` (foreign-compound-assignment)
-  docs: agl explain E0022
-demo.agl:6:13-6:16: error[E0019] a Float literal needs digits on both sides of the dot (malformed-number)
+demo.agl:5:9-5:11: error[foreign-compound-assignment] there is no `+=`; write `x = x + y`
+  docs: agl explain foreign-compound-assignment
+demo.agl:6:13-6:16: error[lex-number-invalid] a Float literal needs digits on both sides of the dot
   fix (safe): write `1.0e9`
     6:13-6:16 -> "1.0e9"
-  docs: agl explain E0019
+  docs: agl explain lex-number-invalid
 ```
 
 <p class="landing-caption">Every command, the exit statuses and the JSON shape: <a href="toolchain/">Toolchain</a>.</p>

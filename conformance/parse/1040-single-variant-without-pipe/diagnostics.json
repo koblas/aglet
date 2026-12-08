@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0056",
-    "docs": "agl explain E0056",
+    "code": "syntax-type-alias-forbidden",
+    "docs": "agl explain syntax-type-alias-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "a type declaration defines a new type; there are no type aliases (a one-variant sum is written `| Variant`)",
     "related": [],
-    "rule": "type-alias",
     "severity": "error",
     "span": {
       "end": {

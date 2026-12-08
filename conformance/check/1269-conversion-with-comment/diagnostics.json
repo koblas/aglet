@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -40,7 +40,6 @@
     ],
     "message": "this value is already `Int16`, so `Int16(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {

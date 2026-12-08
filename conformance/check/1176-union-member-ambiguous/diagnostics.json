@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-union-member-ambiguous",
+    "docs": "agl explain type-union-member-ambiguous",
     "fixes": [],
     "message": "cannot infer which member this `Bag` value is: `Bag<Int>` and `Bag<String>` both fit; write its type, as in `let v: Bag<Int> = …`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-union-member-ambiguous",
+    "docs": "agl explain type-union-member-ambiguous",
     "fixes": [],
     "message": "cannot infer which member this `Box` value is: `Box<Int>` and `Box<Pct>` both fit; write its type, as in `let v: Box<Int> = …`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-union-member-ambiguous",
+    "docs": "agl explain type-union-member-ambiguous",
     "fixes": [],
     "message": "cannot infer which member this `Box` value is: `Box<Int>` and `Box<Pct>` both fit; write its type, as in `let v: Box<Int> = …`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-union-member-ambiguous",
+    "docs": "agl explain type-union-member-ambiguous",
     "fixes": [],
     "message": "cannot infer which member this `Bag` value is: `Bag<Int>` and `Bag<String>` both fit; write its type, as in `let v: Bag<Int> = …`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Bag<Int> | Bag<String>`, found `Bag<Bool>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-union-member-ambiguous",
+    "docs": "agl explain type-union-member-ambiguous",
     "fixes": [],
     "message": "cannot infer which member this `Bag` value is: `Bag<Bool>`, `Bag<Int>` and `Bag<String>` all fit; write its type, as in `let v: Bag<Bool> = …`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {

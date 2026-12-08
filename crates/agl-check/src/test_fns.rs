@@ -153,7 +153,7 @@ pub(crate) fn check(
                     && let Some(o) = out.get_mut(unit)
                 {
                     o.push(Diagnostic::error(
-                        "E0802",
+                        "test-call-forbidden",
                         u.span,
                         format!(
                             "`{}` is a test, and only the test runner calls a test; move the \
@@ -219,7 +219,7 @@ pub(crate) fn check(
                 d.name
             )
         };
-        let mut diag = Diagnostic::error("E0803", span, message);
+        let mut diag = Diagnostic::error("test-helper-unused", span, message);
         // The rename leaves the file clean only when nothing names the
         // helper, the module has no item of the new name, and no file of
         // the module spells it (a local would clash, E0160).
@@ -284,7 +284,7 @@ fn declarations(
                         let name = ast.text(t);
                         if name.starts_with(PREFIX) {
                             o.push(Diagnostic::error(
-                                "E0802",
+                                "test-method-prefix-forbidden",
                                 ast.token_span(t),
                                 format!(
                                     "`{name}` is named as a test, but it is a method; a test is \
@@ -310,7 +310,7 @@ fn declarations(
                     let helper = if name.starts_with(PREFIX) {
                         if let Err(m) = shaped {
                             o.push(Diagnostic::error(
-                                "E0802",
+                                "test-signature-invalid",
                                 ast.token_span(name_tok),
                                 format!(
                                     "`{name}` is named as a test, but {}; a test is \
@@ -470,10 +470,12 @@ pub(crate) fn benches(pkg: &Package, units: &[Unit], out: &mut [Vec<Diagnostic>]
             };
             let body = ast.span(n);
             o.retain(|d| {
-                !(d.code == "E0800" && body.start <= d.span.start && d.span.end <= body.end)
+                !(d.code == "test-type-forbidden"
+                    && body.start <= d.span.start
+                    && d.span.end <= body.end)
             });
             o.push(Diagnostic::error(
-                "E0800",
+                "test-bench-misplaced",
                 ast.token_span(t),
                 "a bench belongs in a file under `spec/`, so that its budget is human-owned",
             ));

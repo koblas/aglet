@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-mutation-forbidden",
+    "docs": "agl explain type-opaque-mutation-forbidden",
     "fixes": [],
     "message": "`score.Few` is `pub opaque`: only its own module makes its values, so `push`, a `mut self` method of `List<Int>`, cannot change it: it could write any `List<Int>` into it",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-mutation-forbidden",
+    "docs": "agl explain type-opaque-mutation-forbidden",
     "fixes": [],
     "message": "`score.Few` is `pub opaque`: only its own module makes its values, so `push`, a `mut self` method of `List<Int>`, cannot change it: it could write any `List<Int>` into it",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "this `Few` place is the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base, which nothing proves lies in `Few`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {

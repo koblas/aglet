@@ -44,7 +44,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
                 .map_or_else(|| ast.span(e.node), |c| ast.span(c));
             let mut d = Diagnostic::error(
-                "E0220",
+                "type-associated-function-ambiguous",
                 at,
                 format!(
                     "`{name}` is an associated function of both `{i1}` and `{i2}` here, and no call could choose between them: rename one"

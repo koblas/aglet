@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-spec-directory-forbidden",
+    "docs": "agl explain name-spec-directory-forbidden",
     "fixes": [],
     "message": "`src/spec/` cannot hold modules: `app.spec` is the module of the test files in `spec/`; rename the directory",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {

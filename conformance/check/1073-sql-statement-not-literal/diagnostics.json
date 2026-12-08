@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `sql.Statement`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`sql.Statement` cannot be built here: module `std.sql` exports the type `Statement` but no constructor for it",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0038",
-    "docs": "agl explain E0038",
+    "code": "foreign-string-plus",
+    "docs": "agl explain foreign-string-plus",
     "fixes": [],
     "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
     "related": [],
-    "rule": "foreign-string-concat",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0042",
-    "docs": "agl explain E0042",
+    "code": "foreign-interpolation-syntax",
+    "docs": "agl explain foreign-interpolation-syntax",
     "fixes": [],
     "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
     "related": [],
-    "rule": "foreign-interpolation",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `sql.Statement`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0038",
-    "docs": "agl explain E0038",
+    "code": "foreign-string-plus",
+    "docs": "agl explain foreign-string-plus",
     "fixes": [],
     "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
     "related": [],
-    "rule": "foreign-string-concat",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0042",
-    "docs": "agl explain E0042",
+    "code": "foreign-interpolation-syntax",
+    "docs": "agl explain foreign-interpolation-syntax",
     "fixes": [],
     "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
     "related": [],
-    "rule": "foreign-interpolation",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `sql.Statement`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -380,12 +361,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "`sql.Statement` has no member `of`: a SQL statement is made only from a plain literal where one is expected, with no conversion",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -400,12 +380,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
     "fixes": [],
     "message": "a `String` pattern cannot match a value of type `sql.Statement`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -420,12 +399,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<sql.Statement>`, found `List<String>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -440,12 +418,11 @@
     }
   },
   {
-    "code": "E0910",
-    "docs": "agl explain E0910",
+    "code": "type-sql-statement-invalid",
+    "docs": "agl explain type-sql-statement-invalid",
     "fixes": [],
     "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
     "related": [],
-    "rule": "sql-not-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -460,8 +437,8 @@
     }
   },
   {
-    "code": "E0163",
-    "docs": "agl explain E0163",
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -486,7 +463,6 @@
     ],
     "message": "`{name}` in a plain literal is two braces and a word, not the value of `name`; a plain literal is a constant",
     "related": [],
-    "rule": "placeholder-in-plain-literal",
     "severity": "error",
     "span": {
       "end": {

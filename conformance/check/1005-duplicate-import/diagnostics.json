@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0153",
-    "docs": "agl explain E0153",
+    "code": "import-module-duplicate",
+    "docs": "agl explain import-module-duplicate",
     "fixes": [
       {
         "applicability": "safe",
@@ -41,7 +41,6 @@
         }
       }
     ],
-    "rule": "import-clash",
     "severity": "error",
     "span": {
       "end": {

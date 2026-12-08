@@ -123,7 +123,7 @@ pub(crate) fn defer_not_call(tree: &Tree, tokens: &[Token], diags: &mut Vec<Diag
             continue;
         }
         found.push(Diagnostic::error(
-            "E0505",
+            "resource-defer-target-invalid",
             span,
             "`defer` takes one call, such as `defer out.finish()?`: the call that finishes \
              a resource, run when the block exits normally",
@@ -258,7 +258,7 @@ fn guard_stmt(p: &mut Parser<'_>) {
             let head = guard_head(p, start, end);
             if head.is_none() {
                 p.report(Diagnostic::error(
-                    "E0111",
+                    "match-guard-pattern-invalid",
                     p.span_between(start, end),
                     "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses \
                      `match`",
@@ -289,7 +289,7 @@ fn guard_stmt(p: &mut Parser<'_>) {
         // No fix: discarding the error is a decision the writer makes.
         (Some(GuardHead::Ok), false) => {
             p.report(Diagnostic::error(
-                "E0050",
+                "syntax-guard-error-missing",
                 p.span_at(else_at),
                 "a `guard let Ok(…)` names the error after `else`: `else problem { … }`, or \
                  `else _ { … }` to discard it",
@@ -299,7 +299,7 @@ fn guard_stmt(p: &mut Parser<'_>) {
             let from = p.span_at(else_at).end as usize;
             let to = p.span_at(name_at).end as usize;
             let d = Diagnostic::error(
-                "E0050",
+                "syntax-guard-error-forbidden",
                 p.span_at(name_at),
                 "a `guard let Some(…)` has no error to name; write `else { … }`",
             )
@@ -367,7 +367,7 @@ fn expr_stmt(p: &mut Parser<'_>) {
         let end = p.last_tok.unwrap_or(start);
         if !is_place(p, start, end) {
             let d = Diagnostic::error(
-                "E0057",
+                "syntax-assignment-target-invalid",
                 p.span_between(start, end),
                 "only a variable or a field of one can be assigned to (`x = …`, `x.f = …`)",
             );
@@ -494,7 +494,7 @@ fn at_range_op(p: &Parser<'_>) -> bool {
 /// header or a pattern has both bounds.
 pub(crate) fn missing_bound(p: &mut Parser<'_>, op: usize, side: &str) {
     let d = Diagnostic::error(
-        "E0058",
+        "syntax-range-bound-missing",
         p.span_at(op),
         format!(
             "this range needs a bound {side} `{}`: ranges in `for` headers and patterns have \
@@ -558,7 +558,7 @@ fn paren_true(p: &mut Parser<'_>, kw: usize, start: usize, end: usize) {
     let from = p.span_at(kw).start as usize;
     let to = p.span_at(end).end as usize;
     let d = Diagnostic::error(
-        "E0044",
+        "foreign-endless-loop",
         p.span_between(kw, end),
         "the loop with no condition is `for { … }`, not `while (true)`",
     )

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0039",
-    "docs": "agl explain E0039",
+    "code": "foreign-if-let",
+    "docs": "agl explain foreign-if-let",
     "fixes": [],
     "message": "there is no `if let`: use `guard let … else { … }`, or `match`",
     "related": [],
-    "rule": "foreign-if-let",
     "severity": "error",
     "span": {
       "end": {

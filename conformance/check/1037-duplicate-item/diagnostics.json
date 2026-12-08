@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`total` is already declared in module `app` (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Shape` is already declared in module `app` as a type (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`limit` is already declared in module `app` as a constant (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -60,8 +57,8 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Point` is already declared in module `app`; rename one of them",
     "related": [
@@ -80,7 +77,6 @@
         }
       }
     ],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -95,8 +91,8 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Point` is already declared in module `app`; rename one of them",
     "related": [
@@ -115,7 +111,6 @@
         }
       }
     ],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -130,12 +125,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Dot` is already declared in module `app` as a constructor (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -150,8 +144,8 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`origin` is already declared in module `app` as a function; rename one of them",
     "related": [
@@ -170,7 +164,6 @@
         }
       }
     ],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -185,8 +178,8 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Crate.depth` is already declared in module `app`; rename one of them",
     "related": [
@@ -205,7 +198,6 @@
         }
       }
     ],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +212,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Mode` is already declared in module `app` (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +231,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Handle` is already declared in module `app` as a foreign type (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +250,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-item-duplicate",
+    "docs": "agl explain name-item-duplicate",
     "fixes": [],
     "message": "`Circle` is already declared in module `app` as a constructor (first declared in src/a.agl); rename one of them",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {

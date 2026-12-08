@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `Result<Int, Missing>`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `fs.File`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `Task<Int>`; finish it with `join` or `cancel`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [],
     "message": "this `Result<Int, Missing>` is never used; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `Option<fs.File>`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `Shell<Shell<Result<Int, Missing>>>`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `P` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Q` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Q<Int>` does not implement `Data`, which `size`'s parameter `T` needs: pass a type that implements `Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`R` does not implement `Data`, which `size`'s parameter `T` needs: pass a type that implements `Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`R` does not implement `Json`, which `json.encode`'s parameter `T` needs: it is not `Data`",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `S`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `G` the type `W<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`Shared` does not implement `Data`, which `size`'s parameter `T` needs: pass a type that implements `Data`",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0253",
-    "docs": "agl explain E0253",
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
     "fixes": [],
     "message": "`Shared` does not implement `Json`, which `json.encode`'s parameter `T` needs: it is not `Data`",
     "related": [],
-    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {

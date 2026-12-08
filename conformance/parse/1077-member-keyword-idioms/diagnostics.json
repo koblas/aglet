@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0040",
-    "docs": "agl explain E0040",
+    "code": "foreign-iterator-method",
+    "docs": "agl explain foreign-iterator-method",
     "fixes": [],
     "message": "there is no `.take(n)`: use `.limit(n)`",
     "related": [],
-    "rule": "foreign-iterator",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0040",
-    "docs": "agl explain E0040",
+    "code": "foreign-iterator-method",
+    "docs": "agl explain foreign-iterator-method",
     "fixes": [],
     "message": "there is no `.take(n)`: use `.limit(n)`",
     "related": [],
-    "rule": "foreign-iterator",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "match does not cover `51..=100`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -67,7 +66,6 @@
     ],
     "message": "match does not cover `Some(false)`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -108,7 +106,6 @@
     ],
     "message": "match does not cover `(false, false)`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -123,8 +120,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -149,7 +146,6 @@
     ],
     "message": "match does not cover `0`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -164,8 +160,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -190,7 +186,6 @@
     ],
     "message": "match does not cover `-9223372036854775808..=-1` or `10..=9223372036854775807`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -205,8 +200,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -231,7 +226,6 @@
     ],
     "message": "match does not cover `_`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -246,8 +240,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -272,7 +266,6 @@
     ],
     "message": "match does not cover `false`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -287,8 +280,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -328,7 +321,6 @@
         }
       }
     ],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -343,8 +335,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "safe",
@@ -369,7 +361,6 @@
     ],
     "message": "match does not cover `Some(_)`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {

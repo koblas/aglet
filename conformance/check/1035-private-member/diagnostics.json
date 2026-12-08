@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.Ranked` is private to module `app.quotes`; mark the interface `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.helper` is private to module `app.quotes`; mark the function `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.limit` is private to module `app.quotes`; mark the constant `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.Secret` is private to module `app.quotes`; mark the type `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`quotes.Hidden` cannot be used here: module `app.quotes` does not export the constructor, because its type is private or `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.Ranked` is private to module `app.quotes`; mark the interface `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.Conn` is private to module `app.quotes`; mark the foreign type `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +133,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but function `reveal` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `reveal` private",
     "related": [
@@ -160,7 +153,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {

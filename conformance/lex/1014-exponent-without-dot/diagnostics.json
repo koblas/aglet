@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0019",
-    "docs": "agl explain E0019",
+    "code": "lex-number-invalid",
+    "docs": "agl explain lex-number-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "a Float literal needs digits on both sides of the dot",
     "related": [],
-    "rule": "malformed-number",
     "severity": "error",
     "span": {
       "end": {

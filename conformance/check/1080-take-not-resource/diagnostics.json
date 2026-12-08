@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`Counter` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Counter` is not a resource type or a task, so it cannot implement `Closing`, whose `close` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -87,7 +85,6 @@
     ],
     "message": "`Counter` is not a resource type or a task, so `read` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -102,12 +99,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Int` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -122,12 +118,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`(Int, Int)` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -142,8 +137,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -168,7 +163,6 @@
     ],
     "message": "`Light` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -183,8 +177,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -209,7 +203,6 @@
     ],
     "message": "`Tree` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -224,8 +217,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -250,7 +243,6 @@
     ],
     "message": "`Node` is not a resource type or a task, so `drop_all` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -265,12 +257,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`json.Value` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -285,12 +276,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Option<Int>` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -305,12 +295,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`()` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -325,8 +314,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -351,7 +340,6 @@
     ],
     "message": "`Small` is not a resource type or a task, so `spend` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -366,8 +354,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -392,7 +380,6 @@
     ],
     "message": "`A0` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {

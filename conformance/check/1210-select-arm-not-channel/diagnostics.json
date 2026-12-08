@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0620",
-    "docs": "agl explain E0620",
+    "code": "select-arm-invalid",
+    "docs": "agl explain select-arm-invalid",
     "fixes": [],
     "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
     "related": [],
-    "rule": "select-arm-not-channel-op",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0620",
-    "docs": "agl explain E0620",
+    "code": "select-arm-invalid",
+    "docs": "agl explain select-arm-invalid",
     "fixes": [],
     "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
     "related": [],
-    "rule": "select-arm-not-channel-op",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0620",
-    "docs": "agl explain E0620",
+    "code": "select-arm-invalid",
+    "docs": "agl explain select-arm-invalid",
     "fixes": [],
     "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
     "related": [],
-    "rule": "select-arm-not-channel-op",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0620",
-    "docs": "agl explain E0620",
+    "code": "select-arm-invalid",
+    "docs": "agl explain select-arm-invalid",
     "fixes": [],
     "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
     "related": [],
-    "rule": "select-arm-not-channel-op",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0620",
-    "docs": "agl explain E0620",
+    "code": "select-arm-invalid",
+    "docs": "agl explain select-arm-invalid",
     "fixes": [],
     "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
     "related": [],
-    "rule": "select-arm-not-channel-op",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0620",
-    "docs": "agl explain E0620",
+    "code": "select-arm-invalid",
+    "docs": "agl explain select-arm-invalid",
     "fixes": [],
     "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
     "related": [],
-    "rule": "select-arm-not-channel-op",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

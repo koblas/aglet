@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`codes.Code` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`codes.Code` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {

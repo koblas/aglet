@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -40,7 +40,6 @@
     ],
     "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +54,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -95,7 +94,6 @@
     ],
     "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -110,8 +108,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -150,7 +148,6 @@
     ],
     "message": "this value is already `Int`, so `Int(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -165,8 +162,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -205,7 +202,6 @@
     ],
     "message": "this value is already `Float`, so `Float(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -220,8 +216,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -274,7 +270,6 @@
     ],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -289,8 +284,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -343,7 +338,6 @@
     ],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int8 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -358,8 +352,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -412,7 +406,6 @@
     ],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Float32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -427,8 +420,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -467,7 +460,6 @@
     ],
     "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -482,8 +474,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -522,7 +514,6 @@
     ],
     "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -537,8 +528,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -577,7 +568,6 @@
     ],
     "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -592,8 +582,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -646,7 +636,6 @@
     ],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -661,12 +650,11 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -681,12 +669,11 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -701,12 +688,11 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int16 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -721,12 +707,11 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {

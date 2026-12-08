@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0004",
-    "docs": "agl explain E0004",
+    "code": "lex-brace-not-escaped",
+    "docs": "agl explain lex-brace-not-escaped",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "a literal `}` in an `f` literal is written `\\}`",
     "related": [],
-    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {

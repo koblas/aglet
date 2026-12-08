@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but function `leak` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `leak` private",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "interface `Hidden` is private to this module, but function `bounded` is `pub` and shows it to modules that cannot name it: mark `Hidden` `pub`, or make function `bounded` private",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "foreign type `Handle` is private to this module, but function `native` is `pub` and shows it to modules that cannot name it: mark `Handle` `pub`, or make function `native` private",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but constant `origin` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make constant `origin` private",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but type `Wallet` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Wallet` private",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but type `Event` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Event` private",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -210,8 +204,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but type `Code` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Code` private",
     "related": [
@@ -230,7 +224,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -245,8 +238,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but interface `Keeper` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make interface `Keeper` private",
     "related": [
@@ -265,7 +258,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -280,8 +272,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but function `open` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `open` private",
     "related": [
@@ -300,7 +292,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -315,8 +306,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but constant `empty` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make constant `empty` private",
     "related": [
@@ -335,7 +326,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -350,8 +340,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but function `converted` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `converted` private",
     "related": [
@@ -370,7 +360,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -385,8 +374,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Secret` is private to this module, but type `Sealed` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Sealed` private",
     "related": [
@@ -405,7 +394,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {

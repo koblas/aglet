@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`i.w` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`i.w` was given away, so `i` can no longer be used whole: a resource or task has one owner",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -105,12 +102,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`c` (`Choice`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with `close`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -125,12 +121,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -145,12 +140,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -165,12 +159,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -185,12 +178,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -205,12 +197,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -225,12 +216,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -245,12 +235,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -265,12 +254,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this pattern takes apart a value of type `Sink`, which declares `requires`, and that does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -285,8 +273,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.a`, `self.b` must be finished on every path that leaves normally, and are not: finish each, or pass `self` on with `take`",
     "related": [
@@ -305,7 +293,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {

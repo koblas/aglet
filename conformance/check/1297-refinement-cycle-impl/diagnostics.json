@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `C2` lead back to it, so it has no root: it refines `C1`, which refines `C2`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `B` lead back to it, so it has no root: it refines `A`, which refines `B`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -70,12 +68,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "`S` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {

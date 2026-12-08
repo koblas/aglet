@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0195",
-    "docs": "agl explain E0195",
+    "code": "type-main-signature-invalid",
+    "docs": "agl explain type-main-signature-invalid",
     "fixes": [],
     "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; it takes no `self`",
     "related": [],
-    "rule": "main-shape",
     "severity": "error",
     "span": {
       "end": {

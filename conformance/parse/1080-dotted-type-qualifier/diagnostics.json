@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "a qualifier is one name: import `ledger.accounts` and write `accounts.Entry`, or its alias in place of `accounts`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected a type name, found `entry`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
     "message": "a qualifier is one name, and `Self` takes none: write `Self`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {

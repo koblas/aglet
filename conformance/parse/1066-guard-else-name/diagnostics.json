@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-guard-error-missing",
+    "docs": "agl explain syntax-guard-error-missing",
     "fixes": [],
     "message": "a `guard let Ok(…)` names the error after `else`: `else problem { … }`, or `else _ { … }` to discard it",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-guard-error-forbidden",
+    "docs": "agl explain syntax-guard-error-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "a `guard let Some(…)` has no error to name; write `else { … }`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-guard-error-forbidden",
+    "docs": "agl explain syntax-guard-error-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -87,7 +85,6 @@
     ],
     "message": "a `guard let Some(…)` has no error to name; write `else { … }`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

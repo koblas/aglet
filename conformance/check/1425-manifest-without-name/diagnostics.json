@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-name-missing",
+    "docs": "agl explain package-name-missing",
+    "fixes": [],
+    "message": "agl.toml has no `[package] name`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 2,
+        "line": 1
+      }
+    }
+  }
+]

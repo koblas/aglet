@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "a method must be replaced by a method of its own type, so that `x.m(…)` renames to `x.g(…)`: `string.join` is not one",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `Pad.step` does not name a function of type `Pad`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-impl-deprecation-forbidden",
+    "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
     "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`shapes.Box.secret` is private to module `app.shapes`; mark the method `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "`tally` is `pub` but its replacement `Box.hidden` is not, so some callers could not use the replacement; mark it `pub`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-impl-deprecation-forbidden",
+    "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
     "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-impl-deprecation-forbidden",
+    "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
     "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +133,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -166,7 +159,6 @@
     ],
     "message": "`Box.secret` is deprecated: use `Box.shown`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

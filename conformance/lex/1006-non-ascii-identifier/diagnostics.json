@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0002",
-    "docs": "agl explain E0002",
+    "code": "lex-identifier-invalid",
+    "docs": "agl explain lex-identifier-invalid",
     "fixes": [],
     "message": "identifier `café` uses characters outside ASCII",
     "related": [],
-    "rule": "identifier-shape",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0038",
-    "docs": "agl explain E0038",
+    "code": "foreign-string-plus",
+    "docs": "agl explain foreign-string-plus",
     "fixes": [],
     "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
     "related": [],
-    "rule": "foreign-string-concat",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0042",
-    "docs": "agl explain E0042",
+    "code": "foreign-interpolation-syntax",
+    "docs": "agl explain foreign-interpolation-syntax",
     "fixes": [],
     "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
     "related": [],
-    "rule": "foreign-interpolation",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0038",
-    "docs": "agl explain E0038",
+    "code": "foreign-string-plus",
+    "docs": "agl explain foreign-string-plus",
     "fixes": [],
     "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
     "related": [],
-    "rule": "foreign-string-concat",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0038",
-    "docs": "agl explain E0038",
+    "code": "foreign-string-plus",
+    "docs": "agl explain foreign-string-plus",
     "fixes": [],
     "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
     "related": [],
-    "rule": "foreign-string-concat",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0038",
-    "docs": "agl explain E0038",
+    "code": "foreign-string-plus",
+    "docs": "agl explain foreign-string-plus",
     "fixes": [],
     "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
     "related": [],
-    "rule": "foreign-string-concat",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Float`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0042",
-    "docs": "agl explain E0042",
+    "code": "foreign-interpolation-syntax",
+    "docs": "agl explain foreign-interpolation-syntax",
     "fixes": [],
     "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
     "related": [],
-    "rule": "foreign-interpolation",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `Float`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

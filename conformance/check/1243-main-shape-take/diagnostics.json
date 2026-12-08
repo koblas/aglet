@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`List<String>` is not a resource type or a task, so `args` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {

@@ -64,7 +64,7 @@ fn diagnostic(
                 let file = prog.files.get(at.file as usize).map_or("?", String::as_str);
                 text.push_str(&format!(", at {file}:{}:{}", at.line, at.col));
             }
-            Some(Diagnostic::error("E0261", span, text))
+            Some(Diagnostic::error("type-constant-traps", span, text))
         }
         FaultKind::Cycle { reads } => {
             let at = ast.token_span(ast.lower(decl.node)?);
@@ -78,12 +78,12 @@ fn diagnostic(
                 ),
                 None => return None,
             };
-            Some(Diagnostic::error("E0260", at, text))
+            Some(Diagnostic::error("type-constant-cycle-forbidden", at, text))
         }
         FaultKind::Unfinished { budget } => {
             let span = ast.span(const_value(&ast, decl.node)?);
             Some(Diagnostic::error(
-                "E0262",
+                "type-constant-unfinished",
                 span,
                 format!(
                     "the initializer of `{name}` does not finish within the compile-time evaluation budget of {} steps",
@@ -100,7 +100,11 @@ fn diagnostic(
                 let file = prog.files.get(at.file as usize).map_or("?", String::as_str);
                 text.push_str(&format!(", at {file}:{}:{}", at.line, at.col));
             }
-            Some(Diagnostic::error("E0263", span, text))
+            Some(Diagnostic::error(
+                "type-constant-foreign-forbidden",
+                span,
+                text,
+            ))
         }
         FaultKind::Internal(_) => None,
     }
@@ -142,7 +146,7 @@ mod tests {
 
     #[test]
     fn the_explain_text_states_the_budget() {
-        let info = agl_syntax::codes::lookup("E0262").map(|c| c.explain);
+        let info = agl_syntax::codes::lookup("type-constant-unfinished").map(|c| c.explain);
         let budget = group_digits(agl_interp::COMPILE_TIME_STEPS);
         assert!(info.is_some_and(|t| t.contains(&budget)), "{info:?}");
     }

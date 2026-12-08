@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0112",
-    "docs": "agl explain E0112",
+    "code": "match-guard-not-diverging",
+    "docs": "agl explain match-guard-not-diverging",
     "fixes": [],
     "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
     "related": [],
-    "rule": "guard-falls-through",
     "severity": "error",
     "span": {
       "end": {

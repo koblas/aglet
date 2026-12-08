@@ -1,20 +1,20 @@
 ok    app.test_seven
 FAIL  app.only_seven.contract
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:4:8: E0830: 1000 of 1000 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
+      src/main.agl:4:8: test-inputs-unsatisfiable: 1000 of 1000 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
         most often false: requires n == 7
 ok    app.identity.contract
 FAIL  app.not_three_but_big.contract
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:15:8: E0830: 958 of 1000 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
+      src/main.agl:15:8: test-inputs-unsatisfiable: 958 of 1000 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
         most often false: requires n > 100_000
 FAIL  app.fiftieth.contract
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:23:8: E0830: 947 of 1000 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
+      src/main.agl:23:8: test-inputs-unsatisfiable: 947 of 1000 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
         most often false: requires n % 50 == 0
 FAIL  app.never.contract
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:31:8: E0830: 1 of 1 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
+      src/main.agl:31:8: test-inputs-unsatisfiable: 1 of 1 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
         most often false: requires 1 > 2
 
 6 tests: 2 passed, 4 failed

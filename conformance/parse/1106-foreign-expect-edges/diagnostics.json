@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0043",
-    "docs": "agl explain E0043",
+    "code": "foreign-test-form",
+    "docs": "agl explain foreign-test-form",
     "fixes": [],
     "message": "a test is a function, `fn test_name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
     "related": [],
-    "rule": "foreign-test",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0032",
-    "docs": "agl explain E0032",
+    "code": "foreign-bracket-index",
+    "docs": "agl explain foreign-bracket-index",
     "fixes": [],
     "message": "there is no indexing with `[…]`: use `xs.get(i)`",
     "related": [],
-    "rule": "foreign-index",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0043",
-    "docs": "agl explain E0043",
+    "code": "foreign-test-form",
+    "docs": "agl explain foreign-test-form",
     "fixes": [],
     "message": "a test is a function, `fn test_name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
     "related": [],
-    "rule": "foreign-test",
     "severity": "error",
     "span": {
       "end": {

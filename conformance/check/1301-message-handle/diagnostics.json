@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `Receiver<Int>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `fn(Int) -> Int`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `Seq<Int>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `Holder`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `Job`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `Option<(Int, Receiver<String>)>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `List<Receiver<Int>>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `Map<String, fn() -> Int>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `hidden.Action`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `Sender<Int>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `Receiver<Int>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `task.Locked<Int>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `hidden.Action`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `fn(Int) -> Int`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `Outbox`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `Job`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0610",
-    "docs": "agl explain E0610",
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
     "fixes": [],
     "message": "the contents of a `Locked` would be `T`, which has a type parameter without `Data`, so it may hold a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
     "related": [],
-    "rule": "locked-contents",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0611",
-    "docs": "agl explain E0611",
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
     "fixes": [],
     "message": "the message type would be `T`, which has a type parameter without `Data`, so it may hold a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
     "related": [],
-    "rule": "message-type",
     "severity": "error",
     "span": {
       "end": {

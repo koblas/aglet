@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0506",
-    "docs": "agl explain E0506",
+    "code": "resource-requires-missing",
+    "docs": "agl explain resource-requires-missing",
     "fixes": [],
     "message": "`Cell<Src>` takes `Src`, which must be finished, as a type argument, but `Cell` declares no `requires`: a type argument is treated as a field; name the `take self` methods that finish `Cell`, as in `resource type Cell<…> requires finish = …`",
     "related": [],
-    "rule": "requires-not-declared",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Src` must be finished by its own named method, which `stream.Reader<Src>`, a std resource type, cannot run: it cannot be a std resource type's argument; keep it in a `let` binding or a field of a resource type that declares `requires`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`Src` must be finished by its own named method, which `stream.Reader<Src>`, a std resource type, cannot run: it cannot be a std resource type's argument; keep it in a `let` binding or a field of a resource type that declares `requires`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0506",
-    "docs": "agl explain E0506",
+    "code": "resource-requires-missing",
+    "docs": "agl explain resource-requires-missing",
     "fixes": [],
     "message": "`Cell<Src>` takes `Src`, which must be finished, as a type argument, but `Cell` declares no `requires`: a type argument is treated as a field; name the `take self` methods that finish `Cell`, as in `resource type Cell<…> requires finish = …`",
     "related": [],
-    "rule": "requires-not-declared",
     "severity": "error",
     "span": {
       "end": {
@@ -80,8 +76,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`y` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -100,7 +96,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -115,8 +110,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -141,7 +136,6 @@
     ],
     "message": "`y` (`T`) is lent to this function, so it may be used but not finished or given away: take `y` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -156,12 +150,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`T` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -176,8 +169,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`y` (`T`) must be finished on every path that leaves normally, and is not: return it, or pass it on with `take`",
     "related": [
@@ -196,7 +189,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {

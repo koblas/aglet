@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
     "fixes": [],
     "message": "`impl Area for (Int, Int)` lacks both `perimeter` and `scale` that `Area` declares",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`width` does not match `Shape.width`: its receiver is `mut self`, and `self` is declared",
     "related": [
@@ -40,7 +39,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`grow` does not match `Shape.grow`: `by` is `String`, and `Int` is declared",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -90,8 +87,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`split` does not match `Shape.split`: `even` is positional here, and `even` is declared labeled",
     "related": [
@@ -110,7 +107,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -125,8 +121,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`named` does not match `Shape.named`: the label `tag` is declared `label`, and a label is part of the call",
     "related": [
@@ -145,7 +141,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -160,8 +155,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`make` does not match `Shape.make`: it takes a receiver, and the interface's takes none",
     "related": [
@@ -180,7 +175,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -195,8 +189,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`total` does not match `Shape.total`: it returns `String`, and `Int` is declared",
     "related": [
@@ -215,7 +209,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -230,12 +223,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-unknown",
+    "docs": "agl explain type-impl-member-unknown",
     "fixes": [],
     "message": "`Shape` declares no function `extra`; an `impl Shape for …` holds only those it declares: move `extra` to an inherent `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -250,12 +242,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-law-forbidden",
+    "docs": "agl explain type-impl-law-forbidden",
     "fixes": [],
     "message": "`wide` is a law of `Shape`, which the test runner checks; an `impl` gives only the functions `Shape` declares: remove `wide`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -270,8 +261,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`pick` does not match `Pick.pick`: it declares type parameters, and an interface's functions take none",
     "related": [
@@ -290,7 +281,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -305,8 +295,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`count` does not match `Pick.count`: it takes 0 parameters besides the receiver, and 1 are declared",
     "related": [
@@ -325,7 +315,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -340,8 +329,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`close` does not match `Close.close`: its receiver is `self`, and `take self` is declared",
     "related": [
@@ -360,7 +349,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -375,12 +363,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Cup` is not a resource type or a task, so it cannot implement `Close`, whose `close` takes `take self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -395,8 +382,8 @@
     }
   },
   {
-    "code": "E0232",
-    "docs": "agl explain E0232",
+    "code": "type-impl-pub-forbidden",
+    "docs": "agl explain type-impl-pub-forbidden",
     "fixes": [
       {
         "applicability": "safe",
@@ -421,7 +408,6 @@
     ],
     "message": "`more` takes no `pub`: the interface decides the visibility of its members in an `impl`",
     "related": [],
-    "rule": "pub-in-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -436,12 +422,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-unknown",
+    "docs": "agl explain type-impl-member-unknown",
     "fixes": [],
     "message": "`Step` declares no function `more`; an `impl Step for …` holds only those it declares: move `more` to an inherent `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -456,12 +441,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-unknown",
+    "docs": "agl explain type-impl-member-unknown",
     "fixes": [],
     "message": "`Step` declares no function `zero`; an `impl Step for …` holds only those it declares: move `zero` to an inherent `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -476,12 +460,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-json-impl-forbidden",
+    "docs": "agl explain type-json-impl-forbidden",
     "fixes": [],
     "message": "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -496,12 +479,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
     "fixes": [],
     "message": "`read` adds a `requires` clause that `Read.read` does not have, and a caller through `Read` cannot see it: check the condition in the body",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -516,12 +498,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`add` does not match `Add.add`: it takes 2 parameters besides the receiver, and 1 are declared",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -536,8 +517,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`check` does not match `Check.check`: it returns `Result<Int, Low>`, and `Result<Int, High | Low>` is declared",
     "related": [
@@ -556,7 +537,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -571,12 +551,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
     "fixes": [],
     "message": "`impl Run for fn(Int) -> Int` lacks `run` that `Run` declares",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -591,8 +570,8 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`size` does not match `Size.size`: it returns `String`, and `Int` is declared",
     "related": [
@@ -611,7 +590,6 @@
         }
       }
     ],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -626,12 +604,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-union-misplaced",
+    "docs": "agl explain type-union-misplaced",
     "fixes": [],
     "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -646,12 +623,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
     "message": "`Size.size` is a function, and this `let` is a constant: write `fn size` with `Size`'s signature",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {

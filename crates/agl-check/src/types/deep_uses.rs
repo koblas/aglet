@@ -55,7 +55,11 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) {
                         && env.too_deep(&env.lower(&sc, n), &mut rooted)
                     {
                         env.deep_uses.borrow_mut().insert((unit, n));
-                        found.push(Diagnostic::error("E0254", ast.span(n), MESSAGE));
+                        found.push(Diagnostic::error(
+                            "type-refinement-chain-excessive",
+                            ast.span(n),
+                            MESSAGE,
+                        ));
                     }
                     if owns(&ast, n) {
                         sc.tparams.pop();

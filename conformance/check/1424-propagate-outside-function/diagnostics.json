@@ -1,0 +1,21 @@
+[
+  {
+    "code": "call-propagate-context-invalid",
+    "docs": "agl explain call-propagate-context-invalid",
+    "fixes": [],
+    "message": "`?` is allowed only in a function, a closure or a test",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 8
+      }
+    }
+  }
+]

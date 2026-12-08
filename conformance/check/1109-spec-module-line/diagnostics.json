@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-module-directory-invalid",
+    "docs": "agl explain name-module-directory-invalid",
     "fixes": [],
     "message": "`spec/Bad/` is not a module path: each directory under `spec/` must be a module name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-module-line-mismatch",
+    "docs": "agl explain name-module-line-mismatch",
     "fixes": [
       {
         "applicability": "safe",
@@ -46,7 +45,6 @@
     ],
     "message": "a file in `spec/` belongs to module `app.spec`, not `app`",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-module-line-mismatch",
+    "docs": "agl explain name-module-line-mismatch",
     "fixes": [
       {
         "applicability": "safe",
@@ -87,7 +85,6 @@
     ],
     "message": "a file in `spec/quotes/` belongs to module `app.spec.quotes`, not `app.quotes`",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {

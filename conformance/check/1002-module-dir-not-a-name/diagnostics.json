@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-module-directory-invalid",
+    "docs": "agl explain name-module-directory-invalid",
     "fixes": [],
     "message": "`src/Util/` is not a module path: each directory under `src/` must be a module name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-module-directory-invalid",
+    "docs": "agl explain name-module-directory-invalid",
     "fixes": [],
     "message": "`src/match/` is not a module path: each directory under `src/` must be a module name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {

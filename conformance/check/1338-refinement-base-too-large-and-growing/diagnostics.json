@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `R` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-base-oversized",
+    "docs": "agl explain type-refinement-base-oversized",
     "fixes": [],
     "message": "`R` refines `D9<(T, Option<R<List<T>>>)>`, so `R`'s base type, with each level's type arguments put in, holds more than 1024 types: a refinement's base type may hold at most 1024, counting each occurrence",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {

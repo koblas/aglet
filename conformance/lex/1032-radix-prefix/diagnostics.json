@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`0X1F`: the radix prefixes are `0x` and `0b`; there are no octal literals",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [],
     "message": "`0o17`: the radix prefixes are `0x` and `0b`; there are no octal literals",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -87,7 +85,6 @@
     ],
     "message": "`0B1`: the radix prefixes are `0x` and `0b`; there are no octal literals",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {

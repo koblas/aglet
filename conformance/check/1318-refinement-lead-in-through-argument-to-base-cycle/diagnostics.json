@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `P2` lead back to it, so it has no root: it refines `P1`, which refines `P2`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {

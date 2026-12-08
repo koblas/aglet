@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`Int` is not a resource type or a task, so `n` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "`Counter` is not a resource type or a task, so `c` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -108,7 +106,6 @@
     ],
     "message": "`String` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -123,8 +120,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -149,7 +146,6 @@
     ],
     "message": "`T` is bounded by `Data`, so it is never a resource or a task, and `x` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -164,8 +160,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -190,7 +186,6 @@
     ],
     "message": "`Int` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -205,8 +200,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -231,7 +226,6 @@
     ],
     "message": "`Int` is not a resource type or a task, so `n` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -246,8 +240,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -272,7 +266,6 @@
     ],
     "message": "`Counter` is not a resource type or a task, so `other` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -287,12 +280,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Int` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -307,12 +299,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Int` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -327,8 +318,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -353,7 +344,6 @@
     ],
     "message": "`Int` is not a resource type or a task, so `x` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -368,12 +358,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`Int` is not a resource type or a task, so `x` cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -388,8 +377,8 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -414,7 +403,6 @@
     ],
     "message": "`Int` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -429,12 +417,11 @@
     }
   },
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
     "message": "`T` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {

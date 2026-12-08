@@ -237,7 +237,7 @@ impl<'t> Parser<'t> {
         if self.cur.out_of_fuel() {
             let at = self.span_at(self.cur.current_index());
             self.diags.push(Diagnostic::error(
-                "E0050",
+                "syntax-parser-stalled",
                 at,
                 "internal: the parser made no progress here; input after this point was not parsed",
             ));
@@ -545,7 +545,7 @@ impl<'t> Parser<'t> {
         let span = self.span_at(i);
         let at = span.start as usize + 1;
         let d = Diagnostic::error(
-            "E0050",
+            "syntax-closing-angle-ambiguous",
             span,
             "expected `>`, found `>=`: a `>` that closes type arguments needs a space before `=`",
         )
@@ -604,7 +604,7 @@ impl<'t> Parser<'t> {
             let found = self.found_text(here);
             let (open_text, what) = (self.text_at(o), closer_text(close));
             self.diags.push(Diagnostic::error(
-                "E0051",
+                "syntax-delimiter-not-closed",
                 self.span_at(o),
                 format!("`{open_text}` is never closed: expected `{what}` before {found}"),
             ));
@@ -658,7 +658,7 @@ impl<'t> Parser<'t> {
         };
         let end = self.span_at(at).end;
         let d = Diagnostic::error(
-            "E0051",
+            "syntax-delimiter-not-closed",
             self.span_at(opener),
             format!("`{open_text}` is never closed: expected `{what}` before {found}"),
         );
@@ -811,7 +811,10 @@ impl<'t> Parser<'t> {
         let last = self.diags.len().checked_sub(1);
         self.comma_end.is_some_and(|(d, at)| {
             Some(d) == last
-                && self.diags.get(d).is_some_and(|x| x.code == "E0053")
+                && self
+                    .diags
+                    .get(d)
+                    .is_some_and(|x| x.code == "syntax-arm-comma-missing")
                 && Some(at) == end
         })
     }
@@ -1070,14 +1073,14 @@ impl<'t> Parser<'t> {
             Some(d) => d,
             None if matches!(k, TokenKind::Punct(Punct::DotDot | Punct::DotDotEq)) => {
                 Diagnostic::error(
-                    "E0050",
+                    "syntax-range-value-forbidden",
                     span,
                     "a range is not a value: ranges appear only in `for` headers, patterns and \
                      refinements",
                 )
             }
             None => Diagnostic::error(
-                "E0050",
+                "syntax-token-unexpected",
                 span,
                 format!("{expected}, found {}", self.found_text(i)),
             ),

@@ -307,13 +307,13 @@ impl Walk<'_, '_> {
         self.lin.unused = self
             .out
             .iter()
-            .filter(|d| d.code == "E0161")
+            .filter(|d| d.code == "name-binding-unused")
             .map(|d| d.span)
             .collect();
         self.lin.unused_values = self
             .out
             .iter()
-            .filter(|d| d.code == "E0330")
+            .filter(|d| matches!(d.code, "call-value-unused" | "call-return-missing"))
             .map(|d| d.span)
             .collect();
         let ast = self.ast;
@@ -364,7 +364,7 @@ impl Walk<'_, '_> {
         // An unused resource binding keeps E0161 alone (FL-6), but its fix
         // to `_` would drop the resource: the writer reviews it.
         for d in self.out.iter_mut() {
-            if d.code == "E0161" && self.lin.owned.contains(&d.span) {
+            if d.code == "name-binding-unused" && self.lin.owned.contains(&d.span) {
                 for f in &mut d.fixes {
                     f.applicability = Applicability::Review;
                 }
@@ -799,7 +799,7 @@ impl Flow<'_, '_, '_> {
             None => "the caller still owns it and finishes it".to_string(),
         };
         let mut d = Diagnostic::error(
-            "E0503",
+            "resource-loan-consumed",
             ast.span(e),
             format!(
                 "{what} to this function, so it may be used but not finished or given away: {how}"
@@ -1071,7 +1071,8 @@ impl Flow<'_, '_, '_> {
                 "this `_` drops a resource (`{tn}`) that must be finished: bind it, then finish it or give it away"
             )
         };
-        self.w.error("E0500", self.w.ast.span(p), message);
+        self.w
+            .error("resource-value-not-finished", self.w.ast.span(p), message);
     }
 
     /// E0500 when `v`, through parentheses, is a call, a `?` or a tuple
@@ -1111,7 +1112,7 @@ impl Flow<'_, '_, '_> {
             }
         };
         self.w.error(
-            "E0500",
+            "resource-value-not-finished",
             ast.span(v),
             format!(
                 "this `{tn}` {what}must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then {how}return it, or pass it on with `take`"
@@ -1224,7 +1225,8 @@ impl Flow<'_, '_, '_> {
         if let Some(o) = slot.and_then(|i| self.slots.get(i)) {
             self.reported.insert(o.group);
         }
-        self.w.error("E0500", ast.span(q), message);
+        self.w
+            .error("resource-value-not-finished", ast.span(q), message);
         true
     }
 
@@ -1384,7 +1386,7 @@ impl Flow<'_, '_, '_> {
                 )
             };
             let span = by_field.map_or(o.span, |(at, _)| at);
-            let mut d = Diagnostic::error("E0500", span, message);
+            let mut d = Diagnostic::error("resource-value-not-finished", span, message);
             d.related.push(Related {
                 span: at,
                 message: still,
@@ -1454,7 +1456,7 @@ impl Flow<'_, '_, '_> {
                     "`{name}` was given away, so it can no longer be used: a resource or task has one owner"
                 )
             };
-            let mut d = Diagnostic::error("E0501", span, message);
+            let mut d = Diagnostic::error("resource-value-consumed", span, message);
             let name = field.as_ref().unwrap_or(name);
             let message = if at == span {
                 format!("`{name}` is given away here, on an earlier pass of the loop")

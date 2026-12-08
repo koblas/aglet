@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0623",
-    "docs": "agl explain E0623",
+    "code": "select-channel-arm-missing",
+    "docs": "agl explain select-channel-arm-missing",
     "fixes": [],
     "message": "this `select` has no channel arm: it needs at least one `recv` or `send` to wait on",
     "related": [],
-    "rule": "select-no-channel-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0623",
-    "docs": "agl explain E0623",
+    "code": "select-channel-arm-missing",
+    "docs": "agl explain select-channel-arm-missing",
     "fixes": [],
     "message": "this `select` has no channel arm: it needs at least one `recv` or `send` to wait on",
     "related": [],
-    "rule": "select-no-channel-arm",
     "severity": "error",
     "span": {
       "end": {

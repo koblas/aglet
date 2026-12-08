@@ -1,31 +1,10 @@
 [
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
-    "fixes": [],
-    "message": "`money.Money.limit` is private to module `app.money`; mark the constant `pub` there to use it here",
-    "related": [],
-    "rule": "private-member",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 18,
-        "line": 8
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 13,
-        "line": 8
-      }
-    }
-  },
-  {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-function-receiver-forbidden",
+    "docs": "agl explain call-function-receiver-forbidden",
     "fixes": [],
     "message": "`limit` is a constant of type `money.Money`: write `money.Money.limit`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +19,30 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
+    "fixes": [],
+    "message": "`money.Money.limit` is private to module `app.money`; mark the constant `pub` there to use it here",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`money.Money.assemble` is private to module `app.money`; mark the method `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-interface-private",
+    "docs": "agl explain name-interface-private",
     "fixes": [],
     "message": "`conjure` comes from interface `money.Hidden`, which is private to module `app.money`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`money.Money.secret` is private to module `app.money`; mark the method `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-interface-private",
+    "docs": "agl explain name-interface-private",
     "fixes": [],
     "message": "`hide` comes from interface `money.Hidden`, which is private to module `app.money`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-opaque-fields-private",
+    "docs": "agl explain name-opaque-fields-private",
     "fixes": [],
     "message": "the fields of `money.Token` are private: the type is `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-opaque-fields-private",
+    "docs": "agl explain name-opaque-fields-private",
     "fixes": [],
     "message": "the fields of `money.Cents` are private: the type is `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -160,8 +152,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
     "fixes": [
       {
         "applicability": "safe",
@@ -186,7 +178,6 @@
     ],
     "message": "not in canonical form; `agl fmt` rewrites the file",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -201,8 +192,8 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
     "fixes": [],
     "message": "type `Inner` is private to this module, but function `inner` is `pub` and shows it to modules that cannot name it: mark `Inner` `pub`, or make function `inner` private",
     "related": [
@@ -221,7 +212,6 @@
         }
       }
     ],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
