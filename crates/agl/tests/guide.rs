@@ -19,8 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The commands the guide may name, each with the flags it may show. `run`
-/// joins when it is built (#586).
+/// The commands the guide may name, each with the flags it may show.
 const COMMANDS: &[(&str, &[&str])] = &[
     ("check", &[]),
     ("fix", &["--review"]),
@@ -28,6 +27,7 @@ const COMMANDS: &[(&str, &[&str])] = &[
     ("test", &["--seed", "--explore"]),
     ("explain", &[]),
     ("guide", &[]),
+    ("run", &["--"]),
 ];
 
 /// Flags the guide may show before or after any command.
@@ -734,7 +734,7 @@ const FIXTURES: &[(&str, &[&str], usize, usize, &str)] = &[
         &["a"],
         MAX_BYTES,
         5,
-        "`agl run` is not a command",
+        "`agl build` is not a command",
     ),
     ("sh-line.md", &["a"], MAX_BYTES, 7, "must start with `agl `"),
     ("over-cap.md", &["a"], 20, 1, "over the cap of 20"),

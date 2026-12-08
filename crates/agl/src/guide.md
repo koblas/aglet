@@ -1372,11 +1372,18 @@ runs no tests.
 | `agl fix` | Applies every `safe` fix; `agl fix --review` also applies `review` fixes |
 | `agl fmt [paths]` | Rewrites files into canonical form |
 | `agl test [filter]` | Checks the package, then runs its tests; flags `--seed n`, `--explore n` |
+| `agl run [-- args]` | Checks the package, then runs `main` with the real `Io`; `args` reach `main` |
 | `agl explain <name>` | Prints the rule, an example and the fix for one diagnostic |
 | `agl guide` | Prints this guide |
 
 Exit status: 0 clean, 1 when diagnostics or test failures were reported, 2 for a usage or
-internal error. `--json`, before or after the command, prints one JSON object per line instead:
+internal error. `agl run` exits 0 when `main` returns `Ok`, 1 when it returns `Err` (printed on
+stderr) or the package fails to check, 101 on a trap, and 2 for a usage or internal error. Under
+`agl run`, `Fs`, `Net`, `Proc`, `Rand` and `io.console.read_line` are not built yet and stop
+with exit 2. `agl test` is what judges a program: write a test for what `main` should do and
+use `agl run` only to try it.
+
+`--json`, before or after the command, prints one JSON object per line instead:
 
 ```sh
 agl --json check
