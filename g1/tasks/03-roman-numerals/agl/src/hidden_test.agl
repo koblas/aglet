@@ -1,0 +1,57 @@
+module app
+
+fn test_to_roman_small(t: Test) {
+  t.equal(to_roman(1), want: Some("I"))
+  t.equal(to_roman(4), want: Some("IV"))
+  t.equal(to_roman(9), want: Some("IX"))
+  t.equal(to_roman(14), want: Some("XIV"))
+  t.equal(to_roman(40), want: Some("XL"))
+  t.equal(to_roman(90), want: Some("XC"))
+  t.equal(to_roman(400), want: Some("CD"))
+}
+
+fn test_to_roman_large(t: Test) {
+  t.equal(to_roman(1994), want: Some("MCMXCIV"))
+  t.equal(to_roman(2024), want: Some("MMXXIV"))
+  t.equal(to_roman(3888), want: Some("MMMDCCCLXXXVIII"))
+  t.equal(to_roman(3999), want: Some("MMMCMXCIX"))
+}
+
+fn test_to_roman_out_of_range(t: Test) {
+  t.equal(to_roman(0), want: None)
+  t.equal(to_roman(4000), want: None)
+  t.equal(to_roman(-1), want: None)
+}
+
+fn test_from_roman_canonical(t: Test) {
+  t.equal(from_roman("I"), want: Some(1))
+  t.equal(from_roman("XLII"), want: Some(42))
+  t.equal(from_roman("CDXLIV"), want: Some(444))
+  t.equal(from_roman("MDCLXVI"), want: Some(1666))
+  t.equal(from_roman("MCMXCIV"), want: Some(1994))
+  t.equal(from_roman("MMMCMXCIX"), want: Some(3999))
+}
+
+fn test_from_roman_non_canonical(t: Test) {
+  t.equal(from_roman("IIII"), want: None)
+  t.equal(from_roman("VV"), want: None)
+  t.equal(from_roman("IC"), want: None)
+  t.equal(from_roman("MMMM"), want: None)
+  t.equal(from_roman("IIX"), want: None)
+  t.equal(from_roman("XM"), want: None)
+  t.equal(from_roman("VX"), want: None)
+}
+
+fn test_from_roman_bad_text(t: Test) {
+  t.equal(from_roman(""), want: None)
+  t.equal(from_roman("xlii"), want: None)
+  t.equal(from_roman("XLIIA"), want: None)
+  t.equal(from_roman(" X"), want: None)
+}
+
+fn test_round_trip_every_number(t: Test) {
+  for n in 1..=3999 {
+    let hidden_read_back = to_roman(n).and_then(fn(written) { from_roman(written) })
+    t.equal(hidden_read_back, want: Some(n))
+  }
+}

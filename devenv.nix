@@ -13,6 +13,7 @@
     pkgs.cargo-nextest # faster test runner; `cargo test` works too
     pkgs.jq # reading `agl --json` diagnostics
     pkgs.uv # runs Zensical for the docs site (`docs`, `docs-serve`)
+    pkgs.go # the Go baselines of the G1 task set (g1/check.py)
   ];
 
   # The bootstrap compiler (crates/) is Rust. The toolchain is pinned through

@@ -1,0 +1,81 @@
+module app
+
+type RpnError =
+  | UnknownToken(index: Natural, token: String)
+  | StackUnderflow(index: Natural)
+  | DivisionByZero(index: Natural)
+  | NoResult
+  | LeftoverValues(count: Natural)
+
+fn is_digit(c: Int) -> Bool {
+  c >= 48 && c <= 57
+}
+
+fn number(token: String) -> Option<Int> {
+  let digits = if token.starts_with("-") { token.slice(from: 1, to: token.len()) } else { token }
+  if digits.is_empty() || !digits.scalars().all(is_digit) {
+    return None
+  }
+  return Int.parse(token)
+}
+
+fn pop(stack: mut List<Int>, index: Natural) -> Result<Int, RpnError> {
+  stack.pop().ok_or(StackUnderflow(index))
+}
+
+fn arithmetic(op: String, a: Int; b: Int, index: Natural) -> Result<Int, RpnError> {
+  match op {
+    "+" => Ok(a + b),
+    "-" => Ok(a - b),
+    "*" => Ok(a * b),
+    _ => a.checked_div(b).ok_or(DivisionByZero(index)),
+  }
+}
+
+fn apply(stack: mut List<Int>, token: String; index: Natural) -> Result<(), RpnError> {
+  match token {
+    "neg" => {
+      let a = pop(mut stack, index)?
+      stack.push(0 - a)
+    },
+    "dup" => {
+      let a = pop(mut stack, index)?
+      stack.push(a)
+      stack.push(a)
+    },
+    "drop" => {
+      let _ = pop(mut stack, index)?
+    },
+    "swap" => {
+      let b = pop(mut stack, index)?
+      let a = pop(mut stack, index)?
+      stack.push(b)
+      stack.push(a)
+    },
+    _ => {
+      if ["+", "-", "*", "/"].contains(token) {
+        let b = pop(mut stack, index)?
+        let a = pop(mut stack, index)?
+        stack.push(arithmetic(token, a, b: b, index: index)?)
+      } else {
+        let n = number(token).ok_or(UnknownToken(index: index, token: token))?
+        stack.push(n)
+      }
+    },
+  }
+  return Ok(())
+}
+
+fn eval_rpn(text: String) -> Result<Int, RpnError> {
+  var stack: List<Int> = []
+  let tokens = text.split(" ")
+    .filter(fn(t) { !t.is_empty() })
+  for (index, token) in tokens.enumerate() {
+    apply(mut stack, token, index: index)?
+  }
+  return match stack.len() {
+    0 => Err(NoResult),
+    1 => stack.pop().ok_or(NoResult),
+    count => Err(LeftoverValues(count)),
+  }
+}

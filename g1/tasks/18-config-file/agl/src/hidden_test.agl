@@ -1,0 +1,62 @@
+module app
+
+import std.fs
+import std.testing
+
+fn hidden_load(t: Test, content: String) -> Result<Map<String, String>, ConfigError | Cancelled> {
+  testing.file(t.io, "app.conf", content: content)
+  return load_config(t.io.fs, "app.conf")
+}
+
+fn test_reads_settings(t: Test) {
+  t.equal(
+    hidden_load(t, "host = example.com\nport=8080\n"),
+    want: Ok(Map.from([("host", "example.com"), ("port", "8080")])),
+  )
+}
+
+fn test_skips_comments_and_blanks(t: Test) {
+  t.equal(
+    hidden_load(t, "# server\n\n   \n  # indented comment\nname=a\n"),
+    want: Ok(Map.from([("name", "a")])),
+  )
+}
+
+fn test_splits_at_the_first_equals(t: Test) {
+  t.equal(
+    hidden_load(t, "url = http://x/?a=b\nempty =\n"),
+    want: Ok(Map.from([("url", "http://x/?a=b"), ("empty", "")])),
+  )
+}
+
+fn test_last_value_wins(t: Test) {
+  t.equal(hidden_load(t, "a=1\nb=2\na=3"), want: Ok(Map.from([("a", "3"), ("b", "2")])))
+}
+
+fn test_empty_file(t: Test) {
+  let none: Map<String, String> = Map.from([])
+  t.equal(hidden_load(t, ""), want: Ok(none))
+  t.equal(hidden_load(t, "# nothing\n"), want: Ok(none))
+}
+
+fn test_bad_line_numbers_count_every_line(t: Test) {
+  t.equal(hidden_load(t, "# server\nhost = example.com\n\nport 8080\n"), want: Err(BadLine(4)))
+}
+
+fn test_empty_key_is_bad(t: Test) {
+  t.equal(hidden_load(t, "a=1\n  = 2\n"), want: Err(BadLine(2)))
+}
+
+fn test_first_bad_line_is_reported(t: Test) {
+  t.equal(hidden_load(t, "x\ny\n"), want: Err(BadLine(1)))
+}
+
+fn test_missing_file(t: Test) {
+  t.equal(load_config(t.io.fs, "conf/none.conf"), want: Err(Missing("conf/none.conf")))
+}
+
+fn test_unreadable_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.io.fs.make_dir("conf")?
+  t.equal(load_config(t.io.fs, "conf"), want: Err(Unreadable("conf")))
+  return Ok(())
+}

@@ -1,0 +1,39 @@
+name: g1
+
+# The G1 task set (g1/tasks/README.md): every reference solution passes in AGL
+# and in Go, and every prompt's signatures compile against the hidden tests
+# and fail all of them as stubs. Runs on every change, since a compiler change
+# can break a task. Not a required check.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  tasks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - id: pin
+        run: echo "version=$(grep -oE 'version = "[0-9.]+"' devenv.nix | head -1 | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: cargo build --locked -p agl
+      - run: python3 g1/check.py -v
