@@ -1,0 +1,286 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.k",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 48
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 48
+              }
+            }
+          }
+        ],
+        "title": "write `Word.k`"
+      }
+    ],
+    "message": "type `LongWord` has no associated function or constant `k`: a refinement's type path reaches only `of` and its own items, and `k` is `Word`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Tiny` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Int`'s; call it as `Tag.tag`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.tag",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 56
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 56
+              }
+            }
+          }
+        ],
+        "title": "write `Word.tag`"
+      }
+    ],
+    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.make",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 60
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 60
+              }
+            }
+          }
+        ],
+        "title": "write `Word.make`"
+      }
+    ],
+    "message": "type `LongWord` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Word`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `LongWord` has no associated function or constant `many`: a refinement's type path reaches only `of` and its own items, and `many` is `Word`'s; call it as `Many.many`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Fewer` has no associated function or constant `count`: a refinement's type path reaches only `of` and its own items, and `count` is `Few`'s; call it as `Count.count`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "lib.Name.tag",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 90
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 90
+              }
+            }
+          }
+        ],
+        "title": "write `lib.Name.tag`"
+      }
+    ],
+    "message": "type `lib.ShortName` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `lib.Name`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `lib.ShortName` has no associated function or constant `secret`: a refinement's type path reaches only `of` and its own items, and `secret` is `lib.Name`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `lib.ShortName` has no associated function or constant `hidden`: a refinement's type path reaches only `of` and its own items, and `hidden` is `lib.Name`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `more.Short` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `hidden.Base`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 105
+      }
+    }
+  }
+]

@@ -1,0 +1,91 @@
+module app
+
+// `Self` inside a parameter type settles at the argument's component
+// (decision IV-22k). Where that component's level is the package level
+// whose impl runs, its type path reaches the impl: the interface path is a
+// second spelling, E0199 with the safe fix to that type path (IV-22h,
+// IP-6, DOC-SPEC 5). `[w, lw]` settles at the elements' join, `Word`.
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Opt {
+  fn opt(o: Option<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Many for Word {
+  fn many(xs: List<Word>) -> Int {
+    xs.len()
+  }
+}
+
+impl Opt for Word {
+  fn opt(o: Option<Word>) -> Int { 0 }
+}
+
+fn one(w: Word) -> Int {
+  Many.many([w])
+}
+
+fn joined(w: Word, lw: LongWord) -> Int {
+  Many.many([w, lw])
+}
+
+fn some(w: Word) -> Int {
+  Opt.opt(Some(w))
+}
+
+// A component built at the argument widens to the level whose impl runs,
+// so `Word.many` takes it too.
+fn built_list(lw: LongWord) -> Int {
+  Many.many([lw])
+}
+
+fn built_some(lw: LongWord) -> Int {
+  Opt.opt(Some(lw))
+}
+
+// An element that never returns settles nothing; the others do.
+fn never_element(lw: LongWord) -> Int {
+  Many.many([todo, lw])
+}
+
+interface Xim {
+  fn xim(xs: List<Self>, x: Self) -> Int
+}
+
+interface Mix {
+  fn mix(x: Self, xs: List<Self>) -> Int
+}
+
+impl Xim for Word {
+  fn xim(xs: List<Word>, x: Word) -> Int { 0 }
+}
+
+impl Mix for Word {
+  fn mix(x: Word, xs: List<Word>) -> Int { 0 }
+}
+
+fn built_then_plain(lw: LongWord, w: Word) -> Int {
+  Xim.xim([lw], w)
+}
+
+// Every later `Self` argument, plain or nested, is checked at the level
+// whose impl runs, `Word`, whatever the order.
+fn plain_then_value(lw: LongWord, xs: List<Word>) -> Int {
+  Mix.mix(lw, xs)
+}
+
+fn value_then_plain(xs: List<Word>, lw: LongWord) -> Int {
+  Xim.xim(xs, lw)
+}
+
+// A later value nearer than that level is not what its impl takes: a
+// type argument does not widen. E0200 alone, at the value.
+fn plain_then_nearer_value(w: Word, ys: List<LongWord>) -> Int {
+  Mix.mix(w, ys)
+}

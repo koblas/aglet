@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which type's `many` this calls: write it through the type, as `T.many(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which type's `opt` this calls: write it through the type, as `T.opt(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<_>`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `(LongWord, LongWord)`, found `(LongWord, Word)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Many.many` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 75
+      }
+    }
+  }
+]

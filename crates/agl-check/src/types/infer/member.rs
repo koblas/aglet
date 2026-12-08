@@ -53,6 +53,41 @@ enum PathKind {
     Std { t: Ty, sig: Sig },
 }
 
+/// Where a `Self`-bearing argument of an interface path with no receiver
+/// puts its `Self` (decisions IV-22h, IV-22k).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SelfFrom {
+    /// The argument itself, at a plain `Self` parameter.
+    Plain,
+    /// A component built at the argument (`[lw]`, `Some(lw)`): it widens
+    /// to the level whose impl runs.
+    Built,
+    /// A component typed by a value (`xs: List<LongWord>`): a type
+    /// argument does not widen.
+    Value,
+}
+
+/// An argument that settles `Self`, its type there and how, and its
+/// parameter's type.
+struct SelfArg {
+    arg: u32,
+    ty: Ty,
+    from: SelfFrom,
+    param: Ty,
+}
+
+/// What a nested `Self` parameter makes of its argument (decision IV-22k).
+enum Settle {
+    /// `Self` is this type, built at the argument or not.
+    At(Ty, SelfFrom),
+    /// Nothing there decides it yet (`[]`, `None`), or the argument has
+    /// failed already.
+    Open,
+    /// The argument's shape differs from the parameter's: its E0200 is the
+    /// one report.
+    Mismatch,
+}
+
 /// Method names of other languages, their codes and advice (spec
 /// section 14). The parser's table (`agl_syntax` `parser/idioms.rs`,
 /// `advice`) holds the keyword one, `.take(`.
@@ -1207,7 +1242,24 @@ impl Walk<'_, '_> {
         {
             return of;
         }
-        let it = match self.env.member(&t, member, true) {
+        // A refinement's type path reaches its own level's items first;
+        // a deeper level's only as the second spelling of a method call
+        // (decision SB-6b).
+        let found = if member != "of" && self.env.refinement_base(&t).is_some() {
+            match self.env.member_here(&t, member) {
+                Found::Nothing => {
+                    let found = self.env.member(&t, member, true);
+                    if self.deeper_path_member(n, &t, &found, member, span) {
+                        return Ty::Unknown;
+                    }
+                    found
+                }
+                found => found,
+            }
+        } else {
+            self.env.member(&t, member, true)
+        };
+        let it = match found {
             Found::Own(it) => {
                 self.private_member(&t, member, &it, span);
                 self.test_method(&it, member, span);
@@ -1577,11 +1629,16 @@ impl Walk<'_, '_> {
 
     /// E0197 for an inherent method or constant that is not `pub`, used
     /// outside its module.
+    /// Whether item `it` is visible here: public, or this module's own.
+    fn visible(&self, it: &Item) -> bool {
+        it.public || self.env.module_of(it.unit) == Some(self.module)
+    }
+
     fn private_member(&mut self, t: &Ty, member: &str, it: &Item, span: Span) {
-        let home = self.env.module_of(it.unit);
-        if it.public || home == Some(self.module) {
+        if self.visible(it) {
             return;
         }
+        let home = self.env.module_of(it.unit);
         let tn = self.head_name(t);
         let path = home.map(|m| self.module_path(m)).unwrap_or_default();
         let noun = match it.kind {
@@ -1780,7 +1837,14 @@ impl Walk<'_, '_> {
                 name: format!("{iname}.{member}"),
                 params,
                 result: result.clone(),
-                targs: Vec::new(),
+                // With no receiver, `Self` joins its values at the
+                // arguments as a function's type parameter does (RC-8b), so
+                // `Mix.mix(lw, xs)` meets `xs: List<Word>` (IV-22k).
+                targs: if receiver.is_none() {
+                    vec![self_ty.clone()]
+                } else {
+                    Vec::new()
+                },
                 written: None,
                 decl: Vec::new(),
             },
@@ -1921,6 +1985,88 @@ impl Walk<'_, '_> {
             format!("type `{rn}` has no associated function or constant `{member}`")
         };
         self.member_error(r, member, "E0199", span, message);
+    }
+
+    /// E0199 at `R.member`, path node `n`, when the chain lookup `found`
+    /// is a constant or an associated function of a deeper level of
+    /// refinement `r` (decision SB-6b); whether it reported. The safe fix
+    /// writes that level's type path where it takes the same arguments: a
+    /// package type this file names, not generic, whose function has
+    /// `Self` only as a plain parameter's type.
+    fn deeper_path_member(
+        &mut self,
+        n: u32,
+        r: &Ty,
+        found: &Found,
+        member: &str,
+        span: Span,
+    ) -> bool {
+        let (it, iface) = match found {
+            Found::Own(it) => (*it, None),
+            Found::Iface {
+                item: Some(it),
+                iface,
+                ..
+            } => (*it, iface.clone()),
+            _ => return false,
+        };
+        if it.kind != ItemKind::Const && self.env.item_sig(&it).receiver.is_some() {
+            return false;
+        }
+        let Some(level) = self
+            .env
+            .levels(r)
+            .skip(1)
+            .find(|l| same_item(&self.env.member_here(l, member), &it))
+        else {
+            return false;
+        };
+        let decl = iface
+            .as_ref()
+            .and_then(|d| match self.env.iface_member(d, member) {
+                IfaceMember::Fn(s) => Some(s),
+                _ => None,
+            });
+        let uses = decl.as_ref().map(self_use).unwrap_or_default();
+        let plain = !uses.nested_param && !uses.in_result;
+        // A private item of another module gets no fix: its path there is
+        // E0197 (the E0199 stays the one report).
+        let fix = match &level {
+            Ty::Named(Def::Pkg { module, name }, args)
+                if args.is_empty() && plain && self.visible(&it) =>
+            {
+                let shown = if *module == self.module {
+                    Some(name.to_string())
+                } else {
+                    self.env
+                        .qualifier_in(self.unit, *module)
+                        .map(|seg| format!("{seg}.{name}"))
+                };
+                shown.map(|s| {
+                    (
+                        format!("write `{s}.{member}`"),
+                        vec![Edit {
+                            span: self.ast.span(n),
+                            replace: format!("{s}.{member}"),
+                        }],
+                    )
+                })
+            }
+            _ => None,
+        };
+        let (rn, ln) = (self.head_name(r), self.head_name(&level));
+        let mut msg = format!(
+            "type `{rn}` has no associated function or constant `{member}`: a refinement's type path reaches only `of` and its own items, and `{member}` is `{ln}`'s"
+        );
+        if fix.is_none()
+            && uses.in_params
+            && let Some(d) = &iface
+        {
+            let iname = self.env.def_name(self.unit, d);
+            msg.push_str(&format!("; call it as `{iname}.{member}`"));
+        }
+        self.path_error(r, member, span, msg, fix);
+        true
     }
 
     pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
@@ -2122,6 +2268,114 @@ impl Walk<'_, '_> {
         t
     }
 
+    /// Where variable `self_ty`, nested in parameter type `p`, settles in
+    /// an argument of type `t` written at node `a` (decision IV-22k): the
+    /// argument side at the first position where `p` is `self_ty`, walking
+    /// type arguments and tuple elements together, not function types. A
+    /// list, tuple or container call built at the argument gives its
+    /// elements' own types, joined, since unifying it with `p` may have
+    /// stripped a refinement; such a component is `Built`, one read from
+    /// a value's type is `Value` (`from` says which `t` is). A refined
+    /// container (`Few<LongWord>`) is walked down its levels until its
+    /// head meets `p`'s, and is a value. A position whose argument side is
+    /// still an undecided variable settles nothing; an argument whose
+    /// shape differs from `p` is a `Mismatch`.
+    fn nested_self(
+        &self,
+        p: &Ty,
+        self_ty: &Ty,
+        a: Option<u32>,
+        (t, from): (&Ty, SelfFrom),
+        depth: usize,
+    ) -> Settle {
+        if depth > crate::types::ty::MAX_DEPTH {
+            return Settle::Open;
+        }
+        let have = self.tab.resolve(t);
+        if p == self_ty {
+            return match &have {
+                Ty::Var(v) if self.tab.literal_default(*v).is_none() => Settle::Open,
+                _ => Settle::At(have, from),
+            };
+        }
+        // An argument that failed already has its own report: quiet `Self`.
+        if matches!(have, Ty::Unknown) {
+            return Settle::Mismatch;
+        }
+        if matches!(have, Ty::Var(_) | Ty::Never) {
+            return Settle::Open;
+        }
+        let (Ty::Named(_, ps) | Ty::Tuple(ps)) = p else {
+            return Settle::Open;
+        };
+        let (xs, built) = match (p, &have) {
+            (Ty::Named(d, _), Ty::Named(e, xs)) if d == e => (xs.clone(), true),
+            (Ty::Named(d, _), Ty::Named(..)) => {
+                match self
+                    .env
+                    .levels(&have)
+                    .find(|l| matches!(l, Ty::Named(e, _) if e == d))
+                {
+                    Some(Ty::Named(_, xs)) => (xs, false),
+                    _ => return Settle::Mismatch,
+                }
+            }
+            (Ty::Tuple(_), Ty::Tuple(xs)) => (xs.clone(), true),
+            _ => return Settle::Mismatch,
+        };
+        if xs.len() != ps.len() {
+            return Settle::Mismatch;
+        }
+        let parts = a
+            .filter(|_| built)
+            .and_then(|a| self.parts(a, 0))
+            .filter(|s| s.len() == ps.len());
+        for (i, (pp, x)) in ps.iter().zip(&xs).enumerate() {
+            if pp != self_ty && !holds_self(pp, self_ty, 0) {
+                continue;
+            }
+            let got = match parts.as_ref().and_then(|s| s.get(i)) {
+                Some(kids) => {
+                    let mut vals: Vec<(u32, Ty)> = Vec::new();
+                    let mut how = SelfFrom::Built;
+                    for (k, kt) in kids {
+                        match self.nested_self(
+                            pp,
+                            self_ty,
+                            Some(*k),
+                            (kt, SelfFrom::Built),
+                            depth + 1,
+                        ) {
+                            Settle::Mismatch => return Settle::Mismatch,
+                            Settle::At(Ty::Never, _) | Settle::Open => {}
+                            Settle::At(s, f) => {
+                                if f == SelfFrom::Value {
+                                    how = SelfFrom::Value;
+                                }
+                                vals.push((*k, s));
+                            }
+                        }
+                    }
+                    match vals.as_slice() {
+                        [] => None,
+                        [(_, one)] => Some(Settle::At(one.clone(), how)),
+                        [(_, head), ..] => self.join_level(&vals, head).map(|j| Settle::At(j, how)),
+                    }
+                }
+                None => {
+                    match self.nested_self(pp, self_ty, None, (x, SelfFrom::Value), depth + 1) {
+                        Settle::Open => None,
+                        s => Some(s),
+                    }
+                }
+            };
+            if let Some(s) = got {
+                return s;
+            }
+        }
+        Settle::Open
+    }
+
     /// Design 015's resolution table for `I.m(…)`.
     fn resolve_iface_route(&mut self, call: u32, pc: PathCall) -> Ty {
         let PathKind::Iface {
@@ -2136,24 +2390,63 @@ impl Walk<'_, '_> {
         };
         let member = pc.member.as_str();
         self.calls_method(call, iface, member);
+        // With no receiver, a call of the wrong shape settles nothing: its
+        // E0200 is the one report (decision IP-6c).
+        if receiver.is_none() && !pc.shape_ok {
+            for t in [self_ty, result] {
+                let t = self.tab.resolve(t);
+                self.tab.free_vars(&t, &mut self.quiet_vars);
+            }
+            return Ty::Unknown;
+        }
         let iname = self.env.def_name(self.unit, iface);
         // A method's `Self` is its receiver's own type: unifying it with
         // the parameter may have stripped a refinement. With no receiver,
-        // the first argument at a plain `Self` parameter settles it the
-        // same way (decision IV-22h).
-        let selves: Vec<(u32, Ty)> = match receiver {
-            Some(_) => Vec::new(),
-            None if pc.shape_ok => params
-                .iter()
-                .zip(&pc.args)
-                .filter(|(p, _)| *p == self_ty)
-                .map(|(_, a)| a.clone())
-                .collect(),
-            None => Vec::new(),
-        };
+        // the first argument that settles it does: one at a plain `Self`
+        // parameter (decision IV-22h), or the matching component of one
+        // whose parameter type holds `Self` (IV-22k). An argument whose
+        // shape differs from such a parameter settles nothing: its E0200
+        // is the one report.
+        let mut selves: Vec<SelfArg> = Vec::new();
+        if receiver.is_none() {
+            for (p, (a, t)) in params.iter().zip(&pc.args) {
+                if p == self_ty {
+                    selves.push(SelfArg {
+                        arg: *a,
+                        ty: t.clone(),
+                        from: SelfFrom::Plain,
+                        param: p.clone(),
+                    });
+                } else if holds_self(p, self_ty, 0) {
+                    // A mismatched argument is typed as its parameter.
+                    let settle = if self.inside_mismatch(*a) {
+                        Settle::Mismatch
+                    } else {
+                        self.nested_self(p, self_ty, Some(*a), (t, SelfFrom::Value), 0)
+                    };
+                    match settle {
+                        Settle::At(ty, from) => selves.push(SelfArg {
+                            arg: *a,
+                            ty,
+                            from,
+                            param: p.clone(),
+                        }),
+                        Settle::Open => {}
+                        Settle::Mismatch => {
+                            for t in [self_ty, result] {
+                                let t = self.tab.resolve(t);
+                                self.tab.free_vars(&t, &mut self.quiet_vars);
+                            }
+                            return Ty::Unknown;
+                        }
+                    }
+                }
+            }
+        }
+        let by_value = selves.first().is_some_and(|s| s.from == SelfFrom::Value);
         let first = match receiver {
             Some(_) => pc.args.first().cloned(),
-            None => selves.first().cloned(),
+            None => selves.first().map(|s| (s.arg, s.ty.clone())),
         };
         // A type that cannot be `Self` is reported at the value that
         // settled it, or at the path when none did.
@@ -2168,6 +2461,15 @@ impl Walk<'_, '_> {
             && let Some(d) = self.tab.literal_default(v)
         {
             r = d;
+        }
+        // A join over a refined container (`f: Few<LongWord>` at
+        // `List<Self>`) leaves `Self` open; the component settled it.
+        if receiver.is_none()
+            && first.is_some()
+            && matches!(self.tab.shallow(self_ty), Ty::Var(_))
+            && !matches!(self.tab.shallow(&r), Ty::Var(_))
+        {
+            self.try_unify(self_ty, &r);
         }
         let open = |w: &mut Self| {
             let t = w.tab.resolve(result);
@@ -2375,19 +2677,41 @@ impl Walk<'_, '_> {
             .env
             .levels(&r)
             .find(|l| self.env.impl_here(l, iface).is_some());
-        // The other `Self` arguments enter that level, as a receiver's do,
-        // whatever their order (E0700).
+        // The other `Self` arguments, plain or nested, enter that level, as
+        // a receiver's do, whatever their order (E0700, IV-22k). Typing a
+        // plain one against the call's `Self` held it to the settling
+        // value's level; the impl that takes it is `l`'s.
         if let Some(l) = &runs
-            && self.env.refinement_base(l).is_some()
             && !super::super::bounds::is_arithmetic(iface)
         {
-            for (a, t) in selves.iter().skip(1) {
-                let Some(x) = self.ast.nodes(*a).next() else {
+            let refined = self.env.refinement_base(l).is_some();
+            for (i, s) in selves.iter().enumerate() {
+                let Some(x) = self.ast.nodes(s.arg).next() else {
                     continue;
                 };
-                let lit = matches!(self.tab.shallow(t), Ty::Var(v) if self.tab.is_literal(v));
+                if s.from == SelfFrom::Plain {
+                    for site in self.refine_sites.iter_mut().filter(|site| site.0 == x) {
+                        site.1 = l.clone();
+                    }
+                }
+                if i == 0 || !refined {
+                    continue;
+                }
+                // A type argument does not widen: a later value nearer than
+                // `l` is not what `l`'s impl takes (IV-22k).
+                if s.from == SelfFrom::Value && self.tab.resolve(&s.ty) != *l {
+                    let want = self.tab.resolve(&put_self(&s.param, self_ty, l, 0));
+                    let have = pc
+                        .args
+                        .iter()
+                        .find(|(a, _)| *a == s.arg)
+                        .map_or(Ty::Unknown, |(_, t)| self.tab.resolve(t));
+                    self.mismatch(self.ast.span(s.arg), &want, &have);
+                    return Ty::Unknown;
+                }
+                let lit = matches!(self.tab.shallow(&s.ty), Ty::Var(v) if self.tab.is_literal(v));
                 self.refine_sites
-                    .push((x, l.clone(), t.clone(), lit, false));
+                    .push((x, l.clone(), s.ty.clone(), lit, false));
             }
         }
         // A std type and a std interface (`stream.Source.fill(mut r, …)`):
@@ -2446,6 +2770,14 @@ impl Walk<'_, '_> {
         let closed =
             pkg(&r, self) || (matches!(r, Ty::Tuple(_) | Ty::Unit) && !prelude_name) || refined;
         if !closed {
+            return open(self);
+        }
+        // A type argument does not widen: a nested `Self` that a value
+        // settled nearer than the level whose impl runs leaves that level's
+        // type path unable to take the argument, so `I.f` is the one
+        // spelling (decisions IP-6, IV-22k). A component built at the
+        // argument widens to that level, so its path is a second spelling.
+        if by_value && runs.as_ref().is_some_and(|l| *l != r) {
             return open(self);
         }
         // With no receiver, a refinement's `I.f` is judged at the level whose
@@ -2804,6 +3136,35 @@ fn has_var(t: &Ty, depth: usize) -> bool {
     }
 }
 
+/// Whether variable `s` sits in `t` through type arguments and tuple
+/// elements, where a nested `Self` settles (decision IV-22k).
+fn holds_self(t: &Ty, s: &Ty, depth: usize) -> bool {
+    if depth > crate::types::ty::MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Named(_, a) | Ty::Tuple(a) => a.iter().any(|x| x == s || holds_self(x, s, depth + 1)),
+        _ => false,
+    }
+}
+
+/// `t` with variable `s` put as `level` through type arguments and tuple
+/// elements, where [`holds_self`] finds it.
+fn put_self(t: &Ty, s: &Ty, level: &Ty, depth: usize) -> Ty {
+    if t == s {
+        return level.clone();
+    }
+    if depth > crate::types::ty::MAX_DEPTH {
+        return t.clone();
+    }
+    let put = |a: &Vec<Ty>| a.iter().map(|x| put_self(x, s, level, depth + 1)).collect();
+    match t {
+        Ty::Named(d, a) => Ty::Named(d.clone(), put(a)),
+        Ty::Tuple(a) => Ty::Tuple(put(a)),
+        _ => t.clone(),
+    }
+}
+
 /// Whether two signatures of one interface method agree (decision GN-28):
 /// `Ok` with `Yes`, or `Unknown` where an undecided part could still make
 /// them equal; `Err` with the first parameter that differs, or `None` for
@@ -2832,12 +3193,36 @@ fn sig_match(a: &Sig, b: &Sig) -> Result<Tri, Option<usize>> {
 /// appears only as its receiver: what a union can be called with, and
 /// what a union meeting the bound needs (decision UN-7).
 pub(in crate::types) fn self_only_receiver(sig: &Sig) -> bool {
+    let uses = self_use(sig);
+    sig.tparams.last().is_some() && sig.receiver.is_some() && !uses.in_params && !uses.in_result
+}
+
+/// Where `Self` appears in a signature, outside its receiver.
+#[derive(Default)]
+struct SelfUse {
+    /// In some parameter's type.
+    in_params: bool,
+    /// Inside some parameter's type, not as the whole of it (`List<Self>`).
+    nested_param: bool,
+    /// In the result type.
+    in_result: bool,
+}
+
+/// Where `Self`, the last type parameter of interface signature `sig`,
+/// appears; nowhere when `sig` has no type parameter.
+fn self_use(sig: &Sig) -> SelfUse {
     let Some(id) = sig.tparams.last() else {
-        return false;
+        return SelfUse::default();
     };
-    sig.receiver.is_some()
-        && !sig.params.iter().any(|p| mentions_id(&p.ty, id, 0))
-        && !mentions_id(&sig.result, id, 0)
+    let mentioned = |t: &Ty| mentions_id(t, id, 0);
+    SelfUse {
+        in_params: sig.params.iter().any(|p| mentioned(&p.ty)),
+        nested_param: sig
+            .params
+            .iter()
+            .any(|p| !matches!(&p.ty, Ty::Param(q) if q == id) && mentioned(&p.ty)),
+        in_result: mentioned(&sig.result),
+    }
 }
 
 fn mentions_id(t: &Ty, id: &ParamId, depth: usize) -> bool {

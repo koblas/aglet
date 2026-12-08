@@ -1,0 +1,5 @@
+module app.more
+
+import app.hidden
+
+pub type Short = hidden.Base len 1..=4

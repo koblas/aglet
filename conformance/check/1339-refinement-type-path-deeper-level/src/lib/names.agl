@@ -1,0 +1,11 @@
+module app.lib
+
+pub type Name = String matching "[a-z]+"
+
+pub type ShortName = Name len 1..=4
+
+impl Name {
+  fn secret() -> Int { 1 }
+
+  let hidden: Int = 2
+}

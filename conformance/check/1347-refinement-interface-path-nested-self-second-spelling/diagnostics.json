@@ -1,0 +1,391 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.many",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "write `Word.many`"
+      }
+    ],
+    "message": "`Many.many` here is `Word.many`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.many",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 35
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 35
+              }
+            }
+          }
+        ],
+        "title": "write `Word.many`"
+      }
+    ],
+    "message": "`Many.many` here is `Word.many`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.opt",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "write `Word.opt`"
+      }
+    ],
+    "message": "`Opt.opt` here is `Word.opt`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.many",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 45
+              }
+            }
+          }
+        ],
+        "title": "write `Word.many`"
+      }
+    ],
+    "message": "`Many.many` here is `Word.many`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.opt",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "write `Word.opt`"
+      }
+    ],
+    "message": "`Opt.opt` here is `Word.opt`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.many",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 54
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 54
+              }
+            }
+          }
+        ],
+        "title": "write `Word.many`"
+      }
+    ],
+    "message": "`Many.many` here is `Word.many`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.xim",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 74
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 74
+              }
+            }
+          }
+        ],
+        "title": "write `Word.xim`"
+      }
+    ],
+    "message": "`Xim.xim` here is `Word.xim`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.mix",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 80
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 80
+              }
+            }
+          }
+        ],
+        "title": "write `Word.mix`"
+      }
+    ],
+    "message": "`Mix.mix` here is `Word.mix`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.xim",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "write `Word.xim`"
+      }
+    ],
+    "message": "`Xim.xim` here is `Word.xim`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Word>`, found `List<LongWord>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 90
+      }
+    }
+  }
+]

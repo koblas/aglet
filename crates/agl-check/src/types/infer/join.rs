@@ -240,7 +240,7 @@ impl Walk<'_, '_> {
     /// through blocks, parentheses and the branches of an `if` or `match`
     /// each live one of which is a container; `None` for a value not built
     /// at the join.
-    fn parts(&self, n: u32, depth: usize) -> Option<Vec<Vec<(u32, Ty)>>> {
+    pub(super) fn parts(&self, n: u32, depth: usize) -> Option<Vec<Vec<(u32, Ty)>>> {
         if depth > MAX_DEPTH {
             return None;
         }

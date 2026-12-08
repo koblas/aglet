@@ -2311,6 +2311,16 @@ impl<'a> Env<'a> {
             .unwrap_or(Found::Nothing)
     }
 
+    /// The member `name` of `t`'s own level only, inherent first, then
+    /// from the impls for `t`: what a refinement's type path reaches
+    /// (DOC-SPEC 12, decision SB-6b).
+    pub(crate) fn member_here(&self, t: &Ty, name: &str) -> Found {
+        match self.inherent_here(t, name) {
+            Found::Nothing => self.iface_here(t, name),
+            found => found,
+        }
+    }
+
     /// `t`'s own inherent member `name`, or the one its prelude listing
     /// gives; not a type parameter's.
     fn inherent_here(&self, t: &Ty, name: &str) -> Found {
