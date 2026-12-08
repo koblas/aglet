@@ -1,0 +1,20 @@
+module app
+
+// A deeper level's associated function that hands back `Self` is still
+// E0199 through a refinement's type path (decision SB-6b), but with no
+// fix: `Word.make()` makes a `Word`, not the `LongWord` the path names.
+interface Mk {
+  fn make() -> Self
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Mk for Word {
+  fn make() -> Word { todo }
+}
+
+fn long() -> LongWord {
+  LongWord.make()
+}

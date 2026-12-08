@@ -1,0 +1,139 @@
+module app
+
+// `Self` written inside a parameter type settles at the argument's
+// matching component, at its own refinement level (decision IV-22k). On an
+// open level (`impl ... for Int`, `t: Tiny`) the interface path is the
+// call's spelling, as for `Int` (IP-4). `Many.many(xs)` with
+// `xs: List<LongWord>` settles at `LongWord`, whose impl is `Word`'s: the
+// type path `Word.many` cannot take a `List<LongWord>`, so the interface
+// path is the one spelling (IP-6). Plain and nested `Self` settle alike,
+// first argument first.
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Opt {
+  fn opt(o: Option<Self>) -> Int
+}
+
+interface Pair {
+  fn pair(p: (Self, Int)) -> Int
+}
+
+interface Mix {
+  fn mix(x: Self, xs: List<Self>) -> Int
+}
+
+interface Xim {
+  fn xim(xs: List<Self>, x: Self) -> Int
+}
+
+type Tiny = Int in 0..=10
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Many for Int {
+  fn many(xs: List<Int>) -> Int {
+    xs.len()
+  }
+}
+
+impl Opt for Int {
+  fn opt(o: Option<Int>) -> Int { 0 }
+}
+
+impl Pair for Int {
+  fn pair(p: (Int, Int)) -> Int { 0 }
+}
+
+impl Mix for Int {
+  fn mix(x: Int, xs: List<Int>) -> Int { x }
+}
+
+impl Xim for Int {
+  fn xim(xs: List<Int>, x: Int) -> Int { x }
+}
+
+impl Many for Word {
+  fn many(xs: List<Word>) -> Int {
+    xs.len()
+  }
+}
+
+fn list(t: Tiny) -> Int {
+  Many.many([t])
+}
+
+fn some(t: Tiny) -> Int {
+  Opt.opt(Some(t))
+}
+
+fn option(o: Option<Tiny>) -> Int {
+  Opt.opt(o)
+}
+
+fn tuple(t: Tiny) -> Int {
+  Pair.pair((t, 1))
+}
+
+fn plain_first(t: Tiny) -> Int {
+  Mix.mix(t, [t])
+}
+
+fn nested_first(t: Tiny) -> Int {
+  Xim.xim([t], t)
+}
+
+fn deeper_impl(xs: List<LongWord>) -> Int {
+  Many.many(xs)
+}
+
+// A refined container is walked down to the parameter's head; it is a
+// value, so `Word.many` cannot take it either.
+type Few<T> = List<T> len 1..=9
+
+fn refined_container(f: Few<LongWord>) -> Int {
+  Many.many(f)
+}
+
+// Through an open root, a refined container settles at its component.
+fn refined_container_open(f: Few<Tiny>) -> Int {
+  Many.many(f)
+}
+
+// The value settles at `LongWord`, whose impl is `Word`'s; the later
+// plain argument is checked at `Word`.
+impl Xim for Word {
+  fn xim(xs: List<Word>, x: Word) -> Int { 0 }
+}
+
+// A value settles `Self` at `LongWord`; `w` is checked at `Word`, whose impl
+// runs. The reverse order is E0200 in 1347: which rule holds is #543.
+fn value_then_plain(xs: List<LongWord>, w: Word) -> Int {
+  Xim.xim(xs, w)
+}
+
+// An element that never returns settles nothing; the others do.
+fn never_element(t: Tiny) -> Int {
+  Many.many([todo, t])
+}
+
+// A position whose components join at no refinement level settles
+// nothing; the next position settles `Self`.
+type Small = Int in 0..=5
+
+type Odd = Int in 1..=9
+
+interface Two {
+  fn two(p: (List<Self>, Self)) -> Int
+}
+
+impl Two for Int {
+  fn two(p: (List<Int>, Int)) -> Int { 0 }
+}
+
+fn unjoined(s: Small, o: Odd, t: Tiny) -> Int {
+  Two.two(([s, o], t))
+}

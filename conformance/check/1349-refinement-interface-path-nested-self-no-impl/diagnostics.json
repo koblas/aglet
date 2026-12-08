@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Word` does not implement `Many`, so `Many.many` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 19
+      }
+    }
+  }
+]

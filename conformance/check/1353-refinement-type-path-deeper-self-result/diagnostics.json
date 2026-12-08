@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `LongWord` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Word`'s",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 19
+      }
+    }
+  }
+]

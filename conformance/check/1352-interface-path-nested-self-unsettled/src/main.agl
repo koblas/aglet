@@ -1,0 +1,76 @@
+module app
+
+// A nested `Self` that nothing in the argument fixes settles nothing: with
+// no other argument it is E0210, as for any interface path whose `Self`
+// cannot be inferred (decisions IP-1, IV-22k). A union is no `Self` of a
+// function with no receiver: E0351, at the argument (IV-22h).
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Opt {
+  fn opt(o: Option<Self>) -> Int
+}
+
+impl Many for Int {
+  fn many(xs: List<Int>) -> Int {
+    xs.len()
+  }
+}
+
+impl Opt for Int {
+  fn opt(o: Option<Int>) -> Int { 0 }
+}
+
+fn empty() -> Int {
+  Many.many([])
+}
+
+fn nothing() -> Int {
+  Opt.opt(None)
+}
+
+type A = new Int
+
+type B = new Int
+
+impl Many for A {
+  fn many(xs: List<A>) -> Int {
+    xs.len()
+  }
+}
+
+// An argument whose shape differs from its `Self`-bearing parameter
+// settles nothing, and its E0200 is the one report: no E0210.
+fn shape(n: Int) -> Int {
+  Many.many(n)
+}
+
+interface Tup {
+  fn tup(p: (Self, Self)) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Tup for Word {
+  fn tup(p: (Word, Word)) -> Int { 0 }
+}
+
+fn tuple(p: (LongWord, Word)) -> Int {
+  Tup.tup(p)
+}
+
+fn union(r: Result<Int, A | B>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(u) => Many.many([u]),
+  }
+}
+
+// An argument that failed already has its own report: `Nope`'s E0199 is
+// the one report, with no E0210 for `Self`.
+fn failed() -> Int {
+  Many.many(Nope)
+}

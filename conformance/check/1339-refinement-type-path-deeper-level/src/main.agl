@@ -1,0 +1,106 @@
+module app
+
+import app.lib
+import app.more
+
+// A refinement's type path reaches only `of` and its own items, never a
+// deeper level's (decisions SB-6, SB-6b): each call is E0199. The fix
+// writes the deeper level's type path where that path takes the same
+// arguments: `Word.tag`, `Word.make`. None through an open root
+// (`Tiny.tag`: `Tag.tag` is the call's spelling), none where `Self` sits
+// inside a parameter type (`Word.many(xs)` cannot take a `List<LongWord>`),
+// none through a generic level (#539).
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Tiny = Int in 0..=10
+
+impl Tag for Int {
+  fn tag(x: Int) -> Int { x }
+}
+
+impl Tag for Word {
+  fn tag(x: Word) -> Int { 1 }
+}
+
+impl Many for Word {
+  fn many(xs: List<Word>) -> Int {
+    xs.len()
+  }
+}
+
+impl Word {
+  fn make() -> Word { todo }
+
+  let k: Int = 1
+}
+
+fn deeper_constant() -> Int {
+  LongWord.k
+}
+
+fn open_root(s: Tiny) -> Int {
+  Tiny.tag(s)
+}
+
+fn deeper(w: LongWord) -> Int {
+  LongWord.tag(w)
+}
+
+fn deeper_inherent() -> Word {
+  LongWord.make()
+}
+
+fn nested(xs: List<LongWord>) -> Int {
+  LongWord.many(xs)
+}
+
+interface Count {
+  fn count(x: Self) -> Int
+}
+
+type Few<T> = List<T> len 1..=9
+
+type Fewer<T> = Few<T> len 1..=3
+
+impl<T> Count for Few<T> {
+  fn count(x: Few<T>) -> Int {
+    x.len()
+  }
+}
+
+fn generic(f: Fewer<Int>) -> Int {
+  Fewer.count(f)
+}
+
+impl Tag for lib.Name {
+  fn tag(x: lib.Name) -> Int { 2 }
+}
+
+fn across(n: lib.ShortName) -> Int {
+  lib.ShortName.tag(n)
+}
+
+// A private item of another module gets no fix: its type path there is
+// private too.
+fn private_fn() -> Int {
+  lib.ShortName.secret()
+}
+
+fn private_constant() -> Int {
+  lib.ShortName.hidden
+}
+
+// A level in a module this file does not import has no path here: no fix.
+fn unnamed() -> more.Short {
+  more.Short.make()
+}

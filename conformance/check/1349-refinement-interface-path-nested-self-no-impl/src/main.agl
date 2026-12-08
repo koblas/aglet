@@ -1,0 +1,20 @@
+module app
+
+// `Self` settles at `Word`, inside the argument (decision IV-22k). No
+// level of `Word`'s chain implements `Many`, its root `String` included:
+// E0240 at the argument, naming `Word`.
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+impl Many for Int {
+  fn many(xs: List<Int>) -> Int {
+    xs.len()
+  }
+}
+
+fn none(w: Word) -> Int {
+  Many.many([w])
+}

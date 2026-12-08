@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Mk.mk(_, _)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Mk.mk(_, _)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Mk.mk(_, _)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Show2.show2(_)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`P` does not implement `Show2`, so `Show2.show2` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 36
+      }
+    }
+  }
+]
