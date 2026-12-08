@@ -18,7 +18,7 @@ what aglet builds today.
 | `agl run [-- args]` | Runs `main` in the interpreter with the real `Io` | Not yet |
 | `agl build [--release]` | Compiles through the Rust backend | Phase 2 |
 | `agl api [--check] [--diff <rev>]` | Writes or verifies the `api.agli` interface files, or labels a change as patch, minor or major | Not yet |
-| `agl guide` | Prints a compact language reference sized for a model's context | Built: at most 28,000 bytes, every code block checked by `crates/agl/tests/guide.rs`; `--json` gives its sections |
+| `agl guide` | Prints a compact language reference sized for a model's context | Built: at most 40,000 bytes, every code block checked by `crates/agl/tests/guide.rs`; `--json` gives its sections |
 | `agl oracle-diff`, `agl query`, `agl refactor`, `agl mutate`, `agl bench` | Protected-path review, code questions, semantic edits, mutation testing, benchmarks | Not in the binary yet |
 
 A command that aglet does not build yet prints

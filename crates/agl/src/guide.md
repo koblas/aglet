@@ -118,6 +118,15 @@ fn label(n: Int) -> String {
 fn next_id(id: OrderId) -> OrderId {
   OrderId(id.value + 1)
 }
+
+// Literal and range patterns: `Int`, `String`, `Bool`.
+fn opposite(side: String) -> String {
+  match side {
+    "left" => "right",
+    "right" => "left",
+    _ => side,
+  }
+}
 ```
 
 - `let` binds once; `var` can be assigned, and so can its fields: `p.x = 3`. Assigning to a
@@ -126,7 +135,8 @@ fn next_id(id: OrderId) -> OrderId {
   `name-binding-unused`; name it `_`.
 - A type annotation is needed only where nothing else gives the type: `var xs: List<Int> = []`.
 - `if`, `match` and blocks are expressions. An `if` used as a value needs `else`. A `match` must
-  cover every case, with no guards; `_` matches anything.
+  cover every case, with no guards; `_` matches anything. Literals (`"left"`, `3`, `true`)
+  and `Int` ranges (`1..=9`) are patterns.
 - Integers are `Int` (64-bit) unless written otherwise; overflow traps. `Float` is separate and
   nothing converts implicitly: `n.to_float()`. Strings are `"…"`; `f"{expr}"` interpolates,
   and `\{` is a literal brace there. A placeholder holds no string literal and no brace
@@ -652,6 +662,97 @@ module app
 
 fn per_item(total: Int; count: Int) -> Int {
   total / count
+}
+```
+-->
+
+**Smaller rules.**
+
+- No or-patterns (`1 | 2 =>`): write one arm per value.
+- A match arm is an expression; an assignment there needs braces: `_ => { x = 2 },`.
+- `let _ = f()` cannot drop a `Result` (`call-discard-forbidden`): use `?` or `match`.
+- Prelude names (`Add`, `Sub`, `Equal`, `Less`, `Some`, …) cannot be redefined, as variants
+  either (`name-prelude-redefinition-forbidden`).
+- A lambda parameter is a name, never `_` alone; an unused one keeps its name. Inside a tuple
+  parameter an unused element is `_`: `fn((_, n)) { n }`.
+- A variant or record with two or more fields is built with every label, in declaration
+  order: `Rect(width: 2, height: 3)`.
+
+<!--
+```agl reject=syntax-token-unexpected unformatted
+module app
+
+fn small(n: Int) -> Bool {
+  match n {
+    1 | 2 => true,
+    _ => false,
+  }
+}
+```
+-->
+
+<!--
+```agl reject=syntax-token-unexpected unformatted
+module app
+
+fn reset(n: Int) -> Int {
+  var x = n
+  match n {
+    _ => x = 0,
+  }
+  return x
+}
+```
+-->
+
+<!--
+```agl reject=call-discard-forbidden
+module app
+
+fn parse(text: String) -> Result<Int, String> {
+  Int.parse(text).ok_or(text)
+}
+
+fn ignore() {
+  let _ = parse("1")
+}
+```
+-->
+
+<!--
+```agl reject=name-prelude-redefinition-forbidden
+module app
+
+type Op = | Add | Times
+
+fn rank(op: Op) -> Int {
+  match op {
+    Add => 1,
+    Times => 2,
+  }
+}
+```
+-->
+
+<!--
+```agl reject=syntax-token-unexpected unformatted
+module app
+
+fn ones(xs: List<Int>) -> List<Int> {
+  xs.map(fn(_) { 1 })
+}
+```
+-->
+
+<!--
+```agl reject=call-arguments-mismatch
+module app
+
+type Shape =
+  | Rect(width: Int, height: Int)
+
+fn square() -> Shape {
+  Rect(2, 2)
 }
 ```
 -->
@@ -1195,6 +1296,35 @@ fn tally(words: List<String>) -> Map<String, Int> {
   return counts
 }
 
+// `List.get` takes a `Natural`, and `enumerate` gives one.
+fn gaps(xs: List<Int>) -> List<Int> {
+  var out: List<Int> = []
+  for (i, x) in xs.enumerate() {
+    match xs.get(i + 1) {
+      Some(next) => out.push(next - x),
+      None => {},
+    }
+  }
+  return out
+}
+
+// Tuples have no `Ord`: to sort on two keys, give the type an `Ord` and use `sort`.
+type Booking = { day: Int, room: String }
+
+// By day, then by room.
+impl Ord for Booking {
+  fn cmp(self, other: Booking) -> Ordering {
+    match self.day.cmp(other.day) {
+      Equal => self.room.cmp(other.room),
+      order => order,
+    }
+  }
+}
+
+fn schedule(bookings: List<Booking>) -> List<Booking> {
+  bookings.sort()
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"{args.len()} arguments")?
   return io.console.print("done")
@@ -1204,6 +1334,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 ```agl file=src/main_test.agl
 module app
 
+import std.list
 import std.string
 
 fn test_strings(t: Test) {
@@ -1221,6 +1352,13 @@ fn test_strings(t: Test) {
   t.check(that: "hello".ends_with("lo"), reason: "suffix")
   t.equal(Int.parse("42"), want: Some(42))
   t.equal(Int.parse("4x"), want: None)
+  t.equal(Int.parse("-4"), want: Some(-4))
+  t.equal(Int.parse("+4"), want: None)
+  t.equal("héllo".slice(from: 1, to: 2), want: "é")
+  t.equal("AZ".scalars(), want: [65, 90])
+  t.equal("a\nb".lines(), want: ["a", "b"])
+  t.equal(7.checked_div(0), want: None)
+  t.equal(Natural.of(-1), want: None)
 }
 
 fn test_lists(t: Test) {
@@ -1235,10 +1373,24 @@ fn test_lists(t: Test) {
   t.equal(xs.sort_by(fn(x) { x }), want: [1, 2, 3])
   t.equal(xs.slice(from: 1, to: 3), want: [1, 2])
   t.check(that: !xs.is_empty(), reason: "not empty")
+  t.equal(xs.last(), want: Some(2))
+  t.equal(xs.sort(), want: [1, 2, 3])
+  t.equal(xs.reverse(), want: [2, 1, 3])
+  t.check(that: xs.contains(2), reason: "has 2")
+  t.check(that: xs.any(fn(x) { x > 2 }), reason: "some x > 2")
+  t.check(that: xs.all(fn(x) { x > 0 }), reason: "every x > 0")
+  t.equal(xs.find(fn(x) { x < 3 }), want: Some(1))
+  t.equal(xs.zip(["a", "b", "c"]), want: [(3, "a"), (1, "b"), (2, "c")])
+  t.equal(list.repeat(0, count: 2), want: [0, 0])
+  t.equal(gaps([1, 4, 6]), want: [3, 2])
   var ys = xs
   ys.push(4)
   ys.append([5, 6])
   t.equal(ys, want: [3, 1, 2, 4, 5, 6])
+  t.equal(ys.pop(), want: Some(6))
+  t.equal(ys.replace(0, 9), want: Some(3))
+  t.equal(ys.remove(1), want: Some(1))
+  t.equal(ys, want: [9, 2, 4, 5])
 }
 
 fn test_maps(t: Test) {
@@ -1250,6 +1402,12 @@ fn test_maps(t: Test) {
   t.equal(m.len(), want: 3)
   t.equal(m.remove("a"), want: Some(1))
   t.equal(m.entries(), want: [("b", 2), ("c", 3)])
+  t.equal(m.keys(), want: ["b", "c"])
+  t.equal(m.values(), want: [2, 3])
+  var s = Set.from([3, 1, 3])
+  s.insert(2)
+  t.check(that: s.has(1), reason: "has 1")
+  t.equal(s.to_list(), want: [1, 2, 3])
   t.equal(tally(["x", "y", "x"]).get("x"), want: Some(2))
 }
 
@@ -1257,11 +1415,13 @@ fn test_options_and_results(t: Test) {
   let some: Option<Int> = Some(2)
   let none: Option<Int> = None
   t.equal(some.or(0), want: 2)
+  t.check(that: some.is_some(), reason: "is some")
   t.equal(none.or(0), want: 0)
   t.equal(some.map(fn(x) { x + 1 }), want: Some(3))
   t.equal(none.ok_or("missing"), want: Err("missing"))
   let ok: Result<Int, String> = Ok(1)
   t.equal(ok.map(fn(x) { x * 2 }), want: Ok(2))
+  t.check(that: ok.is_ok(), reason: "is ok")
   t.equal(ok.and_then(fn(x) { Ok(x + 1) }), want: Ok(2))
   let bad: Result<Int, String> = Err("bad")
   t.equal(bad.map_err(fn(e) { e.len() }), want: Err(3))
@@ -1276,6 +1436,16 @@ fn test_sequences(t: Test) {
   let doubling = Seq.unfold(1, fn(n) { Some((n, n * 2)) })
   t.equal(doubling.limit(4).to_list(), want: [1, 2, 4, 8])
   t.equal(["a", "b"].enumerate(), want: [(0, "a"), (1, "b")])
+  let numbers = ["1", "x", "3"].seq()
+    .filter_map(fn(s) { Int.parse(s) })
+  t.equal(numbers.to_list(), want: [1, 3])
+}
+
+fn test_two_keys(t: Test) {
+  let late = Booking(day: 2, room: "A")
+  let early = Booking(day: 1, room: "C")
+  let got = schedule([late, early, Booking(day: 1, room: "B")])
+  t.equal(got.map(fn(b) { f"{b.day}{b.room}" }), want: ["1B", "1C", "2A"])
 }
 ```
 
@@ -1285,6 +1455,207 @@ fn test_sequences(t: Test) {
 
 A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a new one, and `to_list`, `fold`,
 `first` and a `for` loop run it.
+
+`Map` and `Set` keep their keys in order: `keys`, `values`, `entries`, `to_list` and a `for`
+loop all go in key order. `Int.parse` takes digits with an optional leading `-` and nothing
+else. `sort` is stable. `sort_by` sorts by a key; the spec does not say whether it keeps equal
+keys in order, and tuples have no `Ord`, so to sort on several keys implement `Ord` for the
+item type and call `sort`, as `schedule` does. The variable of `for i in a..b` is an `Int`; where a
+`Natural` is needed, as by `xs.get`, loop over `xs.enumerate()`.
+
+<!--
+```agl reject=type-bound-not-satisfied
+module app
+
+fn by_pair(pairs: List<(Int, Int)>) -> List<(Int, Int)> {
+  pairs.sort()
+}
+```
+-->
+
+<!--
+```agl reject=contract-refinement-not-proved
+module app
+
+fn total(xs: List<Int>) -> Int {
+  var sum = 0
+  for i in 0..xs.len() {
+    sum = sum + xs.get(i).or(0)
+  }
+  return sum
+}
+```
+-->
+
+## Effects: files, time, tasks and channels
+
+`Io` reaches the world through its fields: `io.console` (`Console`), `io.fs` (`Fs`),
+`io.clock` (`Clock`), `io.log` (`Log`). Pass a function the narrowest one it needs. Their calls, and
+channel `send` and `recv`, return `Result<_, … | Cancelled>`; `io.group`, `join` and
+`task.each` return their function's result as it is, and `io.within` returns `Timed<T>`. In tests all of them run on the simulated
+`t.io`; under `agl run`, `Fs` and `read_line` are not built yet.
+
+```agl
+module app
+
+import std.fs
+import std.task
+import std.time
+
+fn ask_name(console: Console) -> Result<String, Cancelled> {
+  console.print("name?")?
+  return Ok(console.read_line()?.or("nobody"))
+}
+
+// `fs.Error` is `NotFound(path:)`, `Denied(path:)`, `Exists(path:)` or `Failed(reason:)`.
+fn describe(files: Fs, path: String) -> Result<String, fs.Error | Cancelled> {
+  match files.stat(path) {
+    Ok(entry) => Ok(f"{entry.name}: {entry.size} bytes"),
+    Err(fs.NotFound(_)) => Ok(f"{path}: none"),
+    Err(e) => Err(e),
+  }
+}
+
+// `list` gives `fs.Entry` records: `name`, `size`, `is_dir`, `modified`.
+fn subdirs(files: Fs, dir: String) -> Result<List<String>, fs.Error | Cancelled> {
+  files.make_dir(f"{dir}/new")?
+  files.write_string(f"{dir}/new/a.txt", content: "x")?
+  assert files.read_string(f"{dir}/new/a.txt")? == "x", "written"
+  var out: List<String> = []
+  for entry in files.list(dir)? {
+    if entry.is_dir {
+      out.push(entry.name)
+    }
+  }
+  return Ok(out)
+}
+
+fn pause(io: Io, n: Int) -> Result<Int, Cancelled> {
+  io.clock.sleep(time.ms(n).times(3))?
+  return Ok(n)
+}
+
+// A group runs tasks at once and returns only when all have finished.
+// `g.spawn` gives each task its own `Io`; `join` waits for its result.
+fn both(io: Io) -> Result<Int, Cancelled> {
+  let start = io.clock.now()
+  let sum = io.group(fn(g) -> Result<Int, Cancelled> {
+    let a = g.spawn(fn(t) { pause(t, 30) })
+    let b = g.spawn(fn(t) { pause(t, 40) })
+    return Ok(a.join()? + b.join()?)
+  })?
+  let spent = io.clock.now().since(start)
+  return Ok(sum + spent.to_ms())
+}
+
+// One task per item, at most `limit` at once; results in input order.
+fn greet_all(io: Io, names: List<String>) -> List<Result<Int, Cancelled>> {
+  task.each(io, names, fn(t, name) { pause(t, name.len()) }, limit: 2)
+}
+
+fn give_up_early(io: Io) -> String {
+  match io.within(time.seconds(1), fn(inner) { inner.clock.sleep(time.seconds(5)) }) {
+    Finished(_) => "finished",
+    TimedOut => "timed out",
+  }
+}
+
+fn count_letters(io: Io, inbox: Receiver<String>) -> Result<Int, Cancelled> {
+  var n = 0
+  while let Some(word) = inbox.recv(io)? {
+    n = n + word.len()
+  }
+  return Ok(n)
+}
+
+// The body sends while a spawned task receives.
+fn letters(io: Io, words: List<String>) -> Result<Int, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<String>(io, capacity: 2)
+  return io.group(fn(g) -> Result<Int, task.Closed | Cancelled> {
+    let counter = g.spawn(fn(t) { count_letters(t, rx) })
+    for word in words {
+      tx.send(g.io, word)?
+    }
+    tx.close(g.io)
+    return Ok(counter.join()?)
+  })
+}
+```
+
+```agl file=src/main_test.agl
+module app
+
+import std.fs
+import std.task
+import std.testing
+import std.time
+
+fn test_effects(t: Test) -> Result<(), fs.Error | task.Closed | Cancelled> {
+  testing.stdin(t.io, ["Ada"])
+  t.equal(ask_name(t.io.console)?, want: "Ada")
+  t.equal(testing.printed(t.io), want: ["name?"])
+  testing.file(t.io, "docs/a.txt", content: "hello")
+  t.equal(describe(t.io.fs, "docs/a.txt")?, want: "a.txt: 5 bytes")
+  t.equal(describe(t.io.fs, "docs/b.txt")?, want: "docs/b.txt: none")
+  t.equal(subdirs(t.io.fs, "docs")?, want: ["new"])
+  t.equal(both(t.io)?, want: 190)
+  t.equal(greet_all(t.io, ["Al", "Bea"]), want: [Ok(2), Ok(3)])
+  t.equal(give_up_early(t.io), want: "timed out")
+  t.equal(letters(t.io, ["ab", "cde"])?, want: 5)
+  t.io.log.info("checked")
+  t.equal(testing.log_lines(t.io).len(), want: 1)
+  testing.advance(t.io, time.seconds(5))
+  t.check(that: t.io.elapsed() >= time.seconds(5), reason: "clock moved")
+  t.check(that: time.seconds(1) > time.ms(999) + time.ns(5), reason: "durations compare")
+  t.equal(time.ms(5) - time.ms(2), want: time.ms(3))
+  return Ok(())
+}
+```
+
+- A task, like a capability, is second-class: it cannot go in a list, a field or a `var`
+  (`capability-storage-forbidden`). For a number of tasks known only at run time, use
+  `task.each`. A spawned task must be bound: `g.spawn(…)` as a statement is
+  `call-value-unused` and `let _ = g.spawn(…)` is `call-discard-forbidden`. When the group
+  body returns, tasks not yet joined are cancelled, and the group waits for them. A closure gets an `Io` only as its parameter, as `g.spawn(fn(t) { … })` does.
+- `task.channel<T>(io, capacity: n)` gives a bounded `(Sender<T>, Receiver<T>)`; both are
+  handles that copy freely. `send` waits while the channel is full and `recv` while it is empty;
+  each takes the `Io` of the scope it runs in. `recv` gives `None` once the channel is closed
+  and drained, which ends a `while let` loop.
+- A channel closes when `close` is called or its last `Sender` is gone. A `Sender` still bound
+  anywhere, such as `tx` above, keeps it open, so close it when sending is done. A test in
+  which no task can run and no timer is pending fails with a deadlock report naming what each
+  task waits for.
+- `io.within(span, fn(inner) { … })` gives `Finished(value)`, or `TimedOut` after cancelling
+  the body at the deadline. `io.elapsed()` is the time since the program or test began.
+- `std.time`: `ns`, `us`, `ms`, `seconds`, `minutes`, `hours` make a `Duration`, which has
+  `+`, `-`, comparison, `times(n)` and `to_ms()`. `clock.now()` is an `Instant`;
+  `later.since(earlier)` is a `Duration`.
+
+<!--
+```agl reject=call-value-unused
+module app
+
+fn start(io: Io) -> Int {
+  io.group(fn(g) {
+    g.spawn(fn(t) { 1 })
+    return 0
+  })
+}
+```
+-->
+
+<!--
+```agl reject=capability-storage-forbidden
+module app
+
+fn first(io: Io) -> Int {
+  io.group(fn(g) {
+    let tasks = [g.spawn(fn(t) { 1 })]
+    return tasks.len()
+  })
+}
+```
+-->
 
 ## Tests
 
@@ -1346,6 +1717,11 @@ fn test_printing(t: Test) -> Result<(), Cancelled> {
 - `t.forall<T>(fn(each, value) { … })` runs the body with 100 generated values of `T`; use a tuple
   type for several. A failure is shrunk and prints its seed; `agl test --seed n` replays it and
   `agl test --explore n` tries `n` more seeds.
+- `std.testing` (test files only) sets up and reads the simulated world:
+  `testing.stdin(t.io, lines)`, `testing.file(t.io, path, content: text)`,
+  `testing.advance(t.io, span)` to move the virtual clock, and `testing.printed(t.io)` and
+  `testing.log_lines(t.io)`, the lines printed and logged so far. The clock is virtual, so a
+  `sleep` costs no real time.
 - `agl test word` runs only the tests whose name contains `word`.
 - A failure prints `FAIL  app.test_name`, the file, line and column of the check, and the
   `got:` and `want:` values; the run exits 1.

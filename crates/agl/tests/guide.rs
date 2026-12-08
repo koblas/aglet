@@ -36,8 +36,8 @@ const GLOBAL_FLAGS: &[&str] = &["--json"];
 /// The manifest of every package a block opens.
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n";
 
-/// The printed guide's cap: about 8,000 tokens at 3.5 bytes a token.
-const MAX_BYTES: usize = 28_000;
+/// The printed guide's cap: about 11,400 tokens at 3.5 bytes a token (decision GD-9).
+const MAX_BYTES: usize = 40_000;
 
 /// The guide's sections, in outline order.
 const SECTION_IDS: &[&str] = &[
@@ -46,6 +46,7 @@ const SECTION_IDS: &[&str] = &[
     "declarations-and-types",
     "rules-that-differ-from-go-rust-and-typescript",
     "standard-library-at-a-glance",
+    "effects-files-time-tasks-and-channels",
     "tests",
     "commands",
     "reading-a-diagnostic",

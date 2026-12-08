@@ -103,6 +103,79 @@ a function `check_guide(text, expected_ids, max_bytes) -> Vec<Failure>` driving 
 temp packages and formatting in-process through `agl-syntax`; fixtures under
 `crates/agl/tests/fixtures/guide/`. `docs/toolchain/index.md` row moves from "Not yet" to built.
 
+## Amendment for #600: the surface G1 needs
+
+Writing the G1 task set (#588) showed the guide lacks what band 3 needs (simulated `Io`, tasks,
+channels) and some std used in bands 1 and 2. #600 lists each item. This amendment adds them,
+from DOC-SPEC rev 541 (sections 7, 8, 11, 13; rev 545 changes only section 15), each checked
+against the implementation by the guide's own blocks. No G1 task, solution or hidden test is
+copied or paraphrased (#585): examples use other domains and other control flow. Domains used:
+asking a name, describing a file by `stat`, listing subdirectories after making one, two timed
+pauses in a group, greeting names through `task.each`, a deadline that fires, counting letters of
+words sent to a spawned receiver, bookings sorted by day then room. Shapes avoided: numbering lines as they are read, a missing file read
+as defaults, a doubling delay, a throttle window, copying a listed directory, N workers over
+ids, a multi-stage pipeline.
+
+**Outline, now nine sections.** A new section 6, *Effects: files, time, tasks and channels*
+[5 KB], goes between the standard library and the tests:
+
+- capabilities as parameters: `Console` (`print`, `read_line`), `Fs` (`read_string`,
+  `write_string`, `list` with `fs.Entry`, `make_dir`, `stat`), `fs.Error` variants matched as
+  `Err(fs.NotFound(_))`; `Clock` (`now`, `sleep`), `time.Instant.since`, `std.time` durations
+  (`ns`/`ms`/`seconds`, `times`, `+`, `-`, comparison); `io.within` and `Finished`/`TimedOut`;
+  `io.elapsed()`;
+- tasks: `io.group(fn(g) { … })`, `g.spawn(fn(t) { … })`, `join`, `g.io`; tasks are second-class
+  (`capability-storage-forbidden` on a list of them), so a run-time fan-out is
+  `task.each(io, items, f, limit:)`; a spawned task must be bound
+  (`call-value-unused`, `call-discard-forbidden`), and tasks not joined when the group body
+  returns are cancelled (DOC-SPEC 11, Groups rule 4);
+- channels: `task.channel<T>(io, capacity:)`, `send`/`recv`/`close` taking an `Io`,
+  `task.Closed`, the `while let Some(x) = rx.recv(io)?` loop; a channel closes on `close` or when
+  the last `Sender` is released, so a `Sender` still bound keeps it open; a test where no task
+  is ready and no timer is pending fails with a deadlock report (DOC-SPEC 11, Scheduling);
+- a sentence that these work under `agl test` on the simulated `t.io`, while `agl run` does not
+  yet build real `Fs` or `read_line` (AR-6, AR-8).
+
+*Standard library at a glance* grows by one test function per gap: `String.scalars`, `slice`
+(a one-character string), `lines`; `List.any`/`all`/`find`/`contains`/`sort`/`reverse`/`last`/
+`pop`/`replace`/`remove`/`zip`; `Set.from`/`insert`/`has`/`to_list`; `Map.keys`/`values`;
+`Option.is_some`; `Int.checked_div`; `Natural.of`; `std.list.repeat`; `Seq.filter_map`. Prose:
+`Map` and `Set` iterate and list in key order (DOC-SPEC 4); `Int.parse` takes an optional `-`
+and digits only. *Tests* gains `std.testing`: `stdin`, `printed`, `file`, `advance`,
+`log_lines` (test files only). *Declarations and types* gains string-literal patterns, and
+*Rules that differ* gains a short list of small rules, each pinned by a hidden `reject=` block:
+no or-patterns; an assignment as a match arm needs braces; `let _ =` cannot discard a `Result`
+(`call-discard-forbidden`); prelude names cannot be redefined
+(`name-prelude-redefinition-forbidden`); a whole lambda parameter is a name, never `_`, and an
+unused one keeps its name (N-5), while an unused element of a tuple parameter is `_`; a
+multi-field variant is built with labels.
+
+**Pending rulings.** The guide says only what holds today under either answer:
+
+- #601 (range index): `List.get` takes a `Natural`; `for (i, x) in xs.enumerate()` gives a
+  `Natural` index. The guide does not claim a range variable can or cannot index; a hidden
+  `reject=contract-refinement-not-proved` block pins today's behaviour so a ruling that changes it
+  turns the guide test red.
+- #602 (`sort_by` stability): `sort` is stable (DOC-SPEC 13); the guide does not say `sort_by`
+  is. Tuples have no `Ord` (decision T-23; hidden `reject=type-bound-not-satisfied`, which goes
+  red if #602 gives tuples `Ord`), so the multi-key idiom shown is `impl Ord` on the item type
+  and `sort`, which is correct whichever way #602 rules. A key record through `sort_by` is not
+  shown: equal keys would make its output depend on stability.
+
+**Budget.** The cap rises from 28,000 to 40,000 printed bytes (≈11,400 tokens at 3.5 a token);
+measured 33,959 printed bytes after #600 (24,059 before). G-1 and G-2 above, and GD-1, GD-2
+and GD-5, are superseded by GD-8 to GD-10. Completeness for G1 wins over the old
+budget: little of the guide is per-diagnostic detail that `agl explain` could carry instead.
+GD-5's "left out: concurrency beyond a sentence … the full library" is narrowed: tasks,
+channels, time and files are in; `select`, `Locked`, `shielded`, `isolate`, streams, net, http
+and proc stay out.
+
+**Coverage check (#600 "Done when").** Names only: every method name and `module.function`
+used under `g1/tasks/*/agl` was compared with the printed guide; after this amendment none is
+missing. The solutions' structure was not read.
+
+**Rust touched.** `crates/agl/tests/guide.rs`: the section id list and the byte cap. Nothing else.
+
 ## Errors and recovery
 
 No new diagnostic. `agl guide` with an argument is a clap usage error (exit 2). `check_guide`
@@ -145,10 +218,18 @@ The guide's blocks live in `guide.md` (one source, as #587 asks), not under `con
 - `"${s}"` gives `name-plain-placeholder-forbidden` (decision L-26), so the guide's `${x}` row uses
   that name.
 
+- DOC-SPEC 13 says every operation that can block returns `Cancelled` in its error set, while
+  DOC-SPEC 11 has `join` block and never fail (and `group`, `task.each`, `within` return their
+  body's value). The implementation follows section 11; the guide states the signatures, not the
+  section 13 rule. Below the #591 bar: no false reject or unsound accept.
+
 ## Review
 
 - spec-reviewer (design, note v1): fix-then-ship — 7 MAJOR (idiom rows unchecked, `text` fences
   unchecked, value-kind wording, missing return/`mut`/`Bool` rules, `run` not built, no decisions
   rows, thin red cases) and 3 MINOR (byte ratio, name scan, subdirectories) all fixed in v2.
 - spec-reviewer (review, 1354b1d3): fix-then-ship — 2 MAJOR (no `while let`/`read_line`; decisions rows not yet in the diff) and 3 MINOR (unit `return`, plain-string braces, names and flags not tied to blocks) fixed in 87e285a3; decisions rows in b2c25e53
+- spec-reviewer (design, 0c54bce7, #600 amendment): fix-then-ship — 5 MAJOR (`sort_by` key idiom depends on stability; domains unnamed; task finish and group-end cancel rules missing; lambda `_` wording; no coverage check) and 3 MINOR (GD rows not marked superseded; deadlock timer condition; #601 pin shape, already `0..xs.len()`) fixed in the next commit
+- spec-reviewer (review, f893d183): fix-then-ship — 4 MAJOR (blocking-call sentence too broad; "a task must be joined" not a rule; channel example close to a hidden task; two-key example close to a hidden task) and 2 MINOR (labels in declaration order; `times(2)` echo) fixed in the fix pass
+- rust-reviewer (review, f893d183): ship — 1 MINOR (stale 28,000 in `docs/toolchain/index.md`) fixed
 - rust-reviewer (review, 1354b1d3): fix-then-ship — 1 MAJOR (unclosed comment truncates printed guide unseen) and 3 MINOR (`#[path]` include, temp dirs, fence scanners) fixed in 87e285a3
