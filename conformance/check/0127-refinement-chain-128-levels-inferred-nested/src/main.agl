@@ -1,0 +1,204 @@
+module app
+
+// An inferred refinement chain of exactly 128 levels is within the limit
+// (DOC-SPEC 12, decision SR-G2i): at a binding under a constructor pattern
+// nested in another, at a closure whose parameter was decided before its
+// body was typed, inside a type argument of a call's result, at a binding
+// under a tuple pattern, at a closure whose tuple parameter holds the
+// chain, and in a union member of a call's result. The refined values are
+// accepted as `Int`.
+type W<T> = T in ..
+
+fn wrap<T>(x: T) -> W<T> { x }
+
+type Held<T> =
+  | Held(v: W<T>)
+  | Empty
+
+fn held<T>(x: T) -> Held<T> {
+  Held(wrap(x))
+}
+
+fn apply<T>(h: fn(W<T>) -> Int, x: T) -> Int { 0 }
+
+fn opt<T>(x: T) -> Option<W<T>> {
+  Some(wrap(x))
+}
+
+type One<T> =
+  | One(v: W<T>)
+
+fn one<T>(x: T) -> One<T> {
+  One(wrap(x))
+}
+
+fn tup<T>(h: fn((W<T>, Int)) -> Int, x: T) -> Int { 0 }
+
+type Oops = | Oops
+
+fn errs<T>(x: T) -> Result<Int, Held<W<T>> | Oops> {
+  Ok(0)
+}
+
+fn routes(a0: Int) -> Int {
+  let a1 = wrap(a0)
+  let a2 = wrap(a1)
+  let a3 = wrap(a2)
+  let a4 = wrap(a3)
+  let a5 = wrap(a4)
+  let a6 = wrap(a5)
+  let a7 = wrap(a6)
+  let a8 = wrap(a7)
+  let a9 = wrap(a8)
+  let a10 = wrap(a9)
+  let a11 = wrap(a10)
+  let a12 = wrap(a11)
+  let a13 = wrap(a12)
+  let a14 = wrap(a13)
+  let a15 = wrap(a14)
+  let a16 = wrap(a15)
+  let a17 = wrap(a16)
+  let a18 = wrap(a17)
+  let a19 = wrap(a18)
+  let a20 = wrap(a19)
+  let a21 = wrap(a20)
+  let a22 = wrap(a21)
+  let a23 = wrap(a22)
+  let a24 = wrap(a23)
+  let a25 = wrap(a24)
+  let a26 = wrap(a25)
+  let a27 = wrap(a26)
+  let a28 = wrap(a27)
+  let a29 = wrap(a28)
+  let a30 = wrap(a29)
+  let a31 = wrap(a30)
+  let a32 = wrap(a31)
+  let a33 = wrap(a32)
+  let a34 = wrap(a33)
+  let a35 = wrap(a34)
+  let a36 = wrap(a35)
+  let a37 = wrap(a36)
+  let a38 = wrap(a37)
+  let a39 = wrap(a38)
+  let a40 = wrap(a39)
+  let a41 = wrap(a40)
+  let a42 = wrap(a41)
+  let a43 = wrap(a42)
+  let a44 = wrap(a43)
+  let a45 = wrap(a44)
+  let a46 = wrap(a45)
+  let a47 = wrap(a46)
+  let a48 = wrap(a47)
+  let a49 = wrap(a48)
+  let a50 = wrap(a49)
+  let a51 = wrap(a50)
+  let a52 = wrap(a51)
+  let a53 = wrap(a52)
+  let a54 = wrap(a53)
+  let a55 = wrap(a54)
+  let a56 = wrap(a55)
+  let a57 = wrap(a56)
+  let a58 = wrap(a57)
+  let a59 = wrap(a58)
+  let a60 = wrap(a59)
+  let a61 = wrap(a60)
+  let a62 = wrap(a61)
+  let a63 = wrap(a62)
+  let a64 = wrap(a63)
+  let a65 = wrap(a64)
+  let a66 = wrap(a65)
+  let a67 = wrap(a66)
+  let a68 = wrap(a67)
+  let a69 = wrap(a68)
+  let a70 = wrap(a69)
+  let a71 = wrap(a70)
+  let a72 = wrap(a71)
+  let a73 = wrap(a72)
+  let a74 = wrap(a73)
+  let a75 = wrap(a74)
+  let a76 = wrap(a75)
+  let a77 = wrap(a76)
+  let a78 = wrap(a77)
+  let a79 = wrap(a78)
+  let a80 = wrap(a79)
+  let a81 = wrap(a80)
+  let a82 = wrap(a81)
+  let a83 = wrap(a82)
+  let a84 = wrap(a83)
+  let a85 = wrap(a84)
+  let a86 = wrap(a85)
+  let a87 = wrap(a86)
+  let a88 = wrap(a87)
+  let a89 = wrap(a88)
+  let a90 = wrap(a89)
+  let a91 = wrap(a90)
+  let a92 = wrap(a91)
+  let a93 = wrap(a92)
+  let a94 = wrap(a93)
+  let a95 = wrap(a94)
+  let a96 = wrap(a95)
+  let a97 = wrap(a96)
+  let a98 = wrap(a97)
+  let a99 = wrap(a98)
+  let a100 = wrap(a99)
+  let a101 = wrap(a100)
+  let a102 = wrap(a101)
+  let a103 = wrap(a102)
+  let a104 = wrap(a103)
+  let a105 = wrap(a104)
+  let a106 = wrap(a105)
+  let a107 = wrap(a106)
+  let a108 = wrap(a107)
+  let a109 = wrap(a108)
+  let a110 = wrap(a109)
+  let a111 = wrap(a110)
+  let a112 = wrap(a111)
+  let a113 = wrap(a112)
+  let a114 = wrap(a113)
+  let a115 = wrap(a114)
+  let a116 = wrap(a115)
+  let a117 = wrap(a116)
+  let a118 = wrap(a117)
+  let a119 = wrap(a118)
+  let a120 = wrap(a119)
+  let a121 = wrap(a120)
+  let a122 = wrap(a121)
+  let a123 = wrap(a122)
+  let a124 = wrap(a123)
+  let a125 = wrap(a124)
+  let a126 = wrap(a125)
+  let a127 = wrap(a126)
+  let n = match Some(held(a127)) {
+    Some(Held(v)) => {
+      let p = v
+      p
+    },
+    _ => 0,
+  }
+  let k = match opt(a127) {
+    Some(w) => w,
+    None => 0,
+  }
+  let m = apply(
+    fn(y) {
+      let z = y
+      return z
+    },
+    a127,
+  )
+  let t = match (0, held(a127)) {
+    (_, Held(v)) => v,
+    _ => 0,
+  }
+  let (_, One(u)) = (0, one(a127))
+  let c = tup(fn((p, q)) { p + q }, a127)
+  let e = match errs(a127) {
+    Ok(x) => x,
+    Err(_) => 0,
+  }
+  var s = 0
+  for (_, One(w)) in [(0, one(a127))] {
+    s = s + w
+  }
+  return n + k + m + t + u + c + e + s
+}

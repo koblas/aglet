@@ -361,7 +361,7 @@ matches the `format-` prefix.
 | E0252 | variant field named `tag` | `type-tag-field-forbidden` | `agl-check/src/items.rs:tag_field` | yes |
 | E0253 | type has no JSON codec | `type-json-not-satisfied` | `agl-check/src/types/kinds.rs:unmet` | yes |
 | E0254 | refinement base cycle | `type-refinement-cycle-forbidden` | `agl-check/src/types/refine_decl.rs:base_cycle` | yes |
-| E0254 | refinement base chain deeper than 128 levels | `type-refinement-chain-excessive` | `agl-check/src/types/refine_decl.rs:too_deep`, `agl-check/src/types/refine_decl.rs:too_deep_through`, `agl-check/src/types/deep_uses.rs:check` | yes |
+| E0254 | refinement base chain deeper than 128 levels | `type-refinement-chain-excessive` | `agl-check/src/types/refine_decl.rs:too_deep`, `agl-check/src/types/refine_decl.rs:too_deep_through`, `agl-check/src/types/deep_uses.rs:check`, `agl-check/src/types/infer/deep_chain.rs:judge_depth`, `agl-check/src/types/infer/deep_chain.rs:judge_args_depth`, `agl-check/src/types/infer/deep_chain.rs:judge_binding_depth` | yes |
 | E0254 | refinement base larger than 1024 types | `type-refinement-base-oversized` | `agl-check/src/types/refine_decl.rs:too_large_base` | yes |
 | E0260 | constant needs its own value | `type-constant-cycle-forbidden` | `agl-check/src/consts_eval.rs:diagnostic`, `agl-check/src/types/consts.rs:report` | yes |
 | E0261 | constant initializer traps | `type-constant-traps` | `agl-check/src/consts_eval.rs:diagnostic` | yes |

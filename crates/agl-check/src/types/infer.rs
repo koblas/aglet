@@ -32,6 +32,7 @@ pub(super) use capture::second_class;
 mod bound_types;
 pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
+mod deep_chain;
 mod diag_index;
 mod exhaust;
 mod interval;
@@ -453,6 +454,19 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each node's latest entry in `node_tys`, for a lookup by node.
     node_ty_at: HashMap<u32, usize>,
+    /// For each refinement level met by [`Self::deep_chain`] whose chain
+    /// ends at a root that is not an unbound variable, how many levels lie
+    /// above that root.
+    deep_rooted: HashMap<Ty, usize>,
+    /// Calls an argument or receiver of which is in `deep_unknown`: the
+    /// call is `Unknown`, with no report.
+    silent_calls: HashSet<u32>,
+    /// Expressions made `Unknown` for a too-deep chain (E0254), reported
+    /// at them or for a cause reported before.
+    deep_unknown: HashSet<u32>,
+    /// The field reads `name.field` already reported too deep, by the
+    /// binding `name` resolves to: a later read is `Unknown` silently.
+    deep_fields: HashSet<(usize, String)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
     /// Each `+ - * /` and prefix `-`: whether its result fits is judged
@@ -779,6 +793,10 @@ impl<'e, 'a> Walk<'e, 'a> {
             lit_args: HashMap::new(),
             node_tys: Vec::new(),
             node_ty_at: HashMap::new(),
+            deep_rooted: HashMap::new(),
+            silent_calls: HashSet::new(),
+            deep_unknown: HashSet::new(),
+            deep_fields: HashSet::new(),
             div_sites: Vec::new(),
             arith_sites: Vec::new(),
             req_callees: HashMap::new(),
@@ -1886,8 +1904,15 @@ impl Walk<'_, '_> {
                 let from_expected = slot.map(|(_, t)| t.clone());
                 let untyped = ann.is_none() && from_expected.is_none();
                 let ty = ann.or(from_expected).unwrap_or(Ty::Unknown);
+                // A parameter too deep (E0254) is the closure's own: its
+                // type, which holds the parameter's, reports it.
+                let bound = if self.deep_chain(&ty) {
+                    Ty::Unknown
+                } else {
+                    ty.clone()
+                };
                 if let Some(&id) = self.res.binds.get(&p) {
-                    self.bindings.insert(id, ty.clone());
+                    self.bindings.insert(id, bound.clone());
                     if untyped {
                         self.untyped_params.insert(id);
                     }
@@ -1899,7 +1924,7 @@ impl Walk<'_, '_> {
                 }
                 if let Some(tp) = self.ast.node_of(p, SyntaxKind::TuplePat) {
                     let before = self.out.len();
-                    self.bind_pattern(tp, ty.clone());
+                    self.bind_pattern(tp, bound);
                     if self.out.len() == before {
                         self.refutable_binding(pattern::Site::Param, tp);
                     }
@@ -2298,6 +2323,7 @@ impl Walk<'_, '_> {
                 };
                 self.close_arg_joins(n, kids);
                 self.close_call_site(n, kids);
+                self.judge_args_depth(n);
                 self.path_args(kids);
                 self.conversion_args(kids);
                 Ty::Unit
@@ -2310,6 +2336,11 @@ impl Walk<'_, '_> {
                 Ty::Unit
             }
             _ => Ty::Unit,
+        };
+        let ty = if is_expr(kind) {
+            self.judge_depth(n, ty)
+        } else {
+            ty
         };
         if matches!(kind, SyntaxKind::NameExpr | SyntaxKind::FieldExpr) {
             self.lin.place_tys.insert(n, ty.clone());
@@ -4662,9 +4693,10 @@ impl Walk<'_, '_> {
     }
 
     /// Marks the variables of each parameter of `callee` whose argument in
-    /// call `call` has an E0200 at its value as fed by an error: what the
-    /// mismatch leaves open (`t.forall(1)`'s `T`) gets no E0210 (decision
-    /// T-9c). A variable only another parameter holds is not fed.
+    /// call `call` has an E0200 at its value, or is `Unknown` for a
+    /// too-deep chain (E0254), as fed by an error: what the mismatch
+    /// leaves open (`t.forall(1)`'s `T`) gets no E0210 (decisions T-9c,
+    /// SR-G2i). A variable only another parameter holds is not fed.
     fn feed_mismatched_args(&mut self, call: u32, callee: &Callee) {
         let Some(list) =
             (self.ast.nodes(call)).find(|&k| self.ast.kind(k) == Some(SyntaxKind::ArgList))
@@ -4678,7 +4710,7 @@ impl Walk<'_, '_> {
                 .ast
                 .nodes(a)
                 .last()
-                .is_some_and(|x| self.mismatched_at(x))
+                .is_some_and(|x| self.mismatched_at(x) || self.deep_unknown.contains(&x))
             {
                 let r = self.tab.resolve(&p.ty);
                 self.tab.free_vars(&r, &mut free);
@@ -6079,7 +6111,19 @@ impl Walk<'_, '_> {
                         self.std_bindings.insert(id);
                     }
                     let before = self.out.len();
-                    self.bind_pattern(p, settled);
+                    // A compound pattern takes the value's type
+                    // unresolved, as a `match` arm does, so that a part
+                    // past `MAX_DEPTH` from its top keeps its depth.
+                    let compound = matches!(
+                        self.ast.kind(p),
+                        Some(SyntaxKind::TuplePat | SyntaxKind::CtorPat)
+                    );
+                    let given = match &f.ann {
+                        _ if !compound => settled,
+                        Some(a) => a.clone(),
+                        None => value.clone(),
+                    };
+                    self.bind_pattern(p, given);
                     // Any diagnostic from binding the pattern (shape,
                     // arity) is its root cause: no E0109 after it.
                     if f.kind == Some(SyntaxKind::LetStmt) && self.out.len() == before {
@@ -6110,23 +6154,46 @@ impl Walk<'_, '_> {
         // The iterable ends here, as a `let` value does: its literals take
         // their default type before the element is bound, or `settle`
         // would leave an element such as `[63, 64]`'s unknown (#424).
+        // A compound pattern takes the element unresolved, as a `let` does,
+        // so that a part past `MAX_DEPTH` from the iterable's top keeps its
+        // depth for the inferred-chain check (decision SR-G2i).
+        let compound = f.pattern.is_some_and(|p| {
+            matches!(
+                self.ast.kind(p),
+                Some(SyntaxKind::TuplePat | SyntaxKind::CtorPat)
+            )
+        });
         self.default_lits_in(f.lits_at, self.ast.span(iter));
+        let raw = self.tab.shallow(&t);
         let t = self.tab.resolve(&t);
         // A refinement is walked as its root (DOC-SPEC 12); a chain with no
         // root has its own E0254.
         let written = self.tab.shallow(&t);
-        let walked = match self.env.refinement_base(&written) {
-            Some(_) => self.env.root(&written),
-            None => written.clone(),
+        let refined = self.env.refinement_base(&written).is_some();
+        let walked = if refined {
+            self.env.root(&written)
+        } else {
+            written.clone()
+        };
+        let raw_args = match raw {
+            Ty::Named(_, a) if compound && !refined => Some(a),
+            _ => None,
         };
         match walked {
-            Ty::Named(Def::Prelude("List" | "Set" | "Seq"), a) => {
-                self.tab.settle(&a.first().cloned().unwrap_or(Ty::Unknown))
-            }
-            Ty::Named(Def::Prelude("Map"), a) => self.tab.settle(&Ty::Tuple(vec![
-                a.first().cloned().unwrap_or(Ty::Unknown),
-                a.get(1).cloned().unwrap_or(Ty::Unknown),
-            ])),
+            Ty::Named(Def::Prelude("List" | "Set" | "Seq"), a) => match raw_args {
+                Some(r) => r.first().cloned().unwrap_or(Ty::Unknown),
+                None => self.tab.settle(&a.first().cloned().unwrap_or(Ty::Unknown)),
+            },
+            Ty::Named(Def::Prelude("Map"), a) => match raw_args {
+                Some(r) => Ty::Tuple(vec![
+                    r.first().cloned().unwrap_or(Ty::Unknown),
+                    r.get(1).cloned().unwrap_or(Ty::Unknown),
+                ]),
+                None => self.tab.settle(&Ty::Tuple(vec![
+                    a.first().cloned().unwrap_or(Ty::Unknown),
+                    a.get(1).cloned().unwrap_or(Ty::Unknown),
+                ])),
+            },
             Ty::Unknown | Ty::Var(_) => Ty::Unknown,
             _ => {
                 let tn = self.name_of(&written);
@@ -6144,19 +6211,23 @@ impl Walk<'_, '_> {
     fn bind_pattern(&mut self, p: u32, ty: Ty) {
         let mut work = vec![(p, ty)];
         let mut steps = 0usize;
-        while let Some((p, ty)) = work.pop() {
+        while let Some((p, raw)) = work.pop() {
             steps += 1;
             if steps > 100_000 {
                 return;
             }
-            let ty = self.tab.resolve(&ty);
+            let ty = self.tab.resolve(&raw);
             match self.ast.kind(p) {
                 Some(SyntaxKind::WildcardPat) => {
                     self.lin.wilds.insert(p, ty);
                 }
                 Some(SyntaxKind::BindPat) => {
                     if let Some(&id) = self.res.binds.get(&p) {
-                        let t = self.tab.settle(&ty);
+                        let t = if self.judge_binding_depth(p, &raw) {
+                            Ty::Unknown
+                        } else {
+                            self.tab.settle(&ty)
+                        };
                         self.bindings.insert(id, t);
                     }
                 }
@@ -6174,15 +6245,16 @@ impl Walk<'_, '_> {
                 }
                 Some(SyntaxKind::TuplePat) => {
                     let kids: Vec<u32> = self.ast.nodes(p).collect();
-                    match self.tab.shallow(&ty) {
+                    // Unresolved parts, as for `CtorPat`.
+                    match self.tab.shallow(&raw) {
                         Ty::Tuple(ts) if ts.len() == kids.len() => {
                             work.extend(kids.into_iter().zip(ts));
                         }
                         Ty::Unknown | Ty::Var(_) => {
                             work.extend(kids.into_iter().map(|k| (k, Ty::Unknown)));
                         }
-                        other => {
-                            self.pattern_mismatch(p, &other, "a tuple pattern");
+                        _ => {
+                            self.pattern_mismatch(p, &ty, "a tuple pattern");
                             work.extend(kids.into_iter().map(|k| (k, Ty::Unknown)));
                         }
                     }
@@ -6194,7 +6266,9 @@ impl Walk<'_, '_> {
                 }
                 Some(SyntaxKind::LiteralPat) => self.literal_pattern(p, &ty),
                 Some(SyntaxKind::RangePat) => self.range_pattern(p, &ty),
-                Some(SyntaxKind::CtorPat) => self.ctor_pattern(p, ty, &mut work),
+                // Unresolved, so that a field past `MAX_DEPTH` from the
+                // top of the value keeps its depth for site 3.
+                Some(SyntaxKind::CtorPat) => self.ctor_pattern(p, raw, &mut work),
                 _ => {}
             }
         }

@@ -1,0 +1,154 @@
+[
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 174
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 174
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 181
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 187
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 184
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 193
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 193
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 196
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 196
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 199
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 199
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 201
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 201
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 207
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 207
+      }
+    }
+  }
+]
