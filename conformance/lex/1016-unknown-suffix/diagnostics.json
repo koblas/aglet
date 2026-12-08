@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [],
     "message": "`5kg`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [],
     "message": "`1.5ms`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0003",
-    "docs": "agl explain E0003",
+    "code": "lex-number-suffix-invalid",
+    "docs": "agl explain lex-number-suffix-invalid",
     "fixes": [],
     "message": "`0xFFz`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {

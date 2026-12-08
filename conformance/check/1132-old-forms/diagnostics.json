@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "`old` takes one expression: the one whose value on entry it reads",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "`old` takes one expression: the one whose value on entry it reads",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "`result` has no value on entry: `old` reads a value as the call found it",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "`x` is bound inside the clause, so it has no value on entry for `old` to read",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "`result` has no value on entry: `old` reads a value as the call found it",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

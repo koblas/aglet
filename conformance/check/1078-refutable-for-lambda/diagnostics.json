@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `for` pattern can fail to match (`Some(x)` does not cover every value); bind a name and take it apart with `match` in the body",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `for` pattern can fail to match (`Some(a)` does not cover every value); bind a name and take it apart with `match` in the body",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this parameter pattern can fail to match (`Some(a)` does not cover every value); take a name and use `match` in the body",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
     "fixes": [],
     "message": "the pattern `Some` matches `Option<_>`, but the value has type `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this parameter pattern can fail to match (`Some(a)` does not cover every value); take a name and use `match` in the body",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
     "fixes": [],
     "message": "a tuple pattern cannot match a value of type `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

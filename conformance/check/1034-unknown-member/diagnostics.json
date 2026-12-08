@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `app.quotes` has no type `Nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `std.c` has no type `Int64`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `std.c` has no type `Int8`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `app.quotes` has no function or constant `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `app.quotes` has no type `Nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `std.json` has no constructor `Pair`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `std.time` has no function or constant `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "module `std.testing` has no function or constant `nope`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

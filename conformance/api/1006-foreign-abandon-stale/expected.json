@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0930",
-    "docs": "agl explain E0930",
+    "code": "package-interface-stale",
+    "docs": "agl explain package-interface-stale",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`src/api.agli` is stale: it no longer matches the module's public interface",
     "related": [],
-    "rule": "api-stale",
     "severity": "error",
     "span": {
       "end": {

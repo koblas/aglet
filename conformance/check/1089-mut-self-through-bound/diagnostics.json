@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`x` cannot be changed by `bump`, which takes `mut self`: `x` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`y` cannot be changed by `bump`, which takes `mut self`: `y` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {

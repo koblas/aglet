@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -40,8 +38,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`o` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -60,7 +58,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {

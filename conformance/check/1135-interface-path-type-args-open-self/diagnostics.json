@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Labeled.labeled` takes no type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

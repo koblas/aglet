@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0198",
-    "docs": "agl explain E0198",
+    "code": "import-module-unknown",
+    "docs": "agl explain import-module-unknown",
     "fixes": [],
     "message": "`std.nope` is not a standard library module; they are `std.string`, `std.list`, `std.math`, `std.bytes`, `std.time`, `std.json`, `std.task`, `std.stream`, `std.fs`, `std.net`, `std.http`, `std.proc`, `std.testing`, `std.env`, `std.rand`, `std.service`, `std.sql`, `std.c`",
     "related": [],
-    "rule": "unknown-module",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0198",
-    "docs": "agl explain E0198",
+    "code": "import-module-unknown",
+    "docs": "agl explain import-module-unknown",
     "fixes": [],
     "message": "no module `app.missing`: there is no `.agl` file in `src/missing/`",
     "related": [],
-    "rule": "unknown-module",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0198",
-    "docs": "agl explain E0198",
+    "code": "import-module-unknown",
+    "docs": "agl explain import-module-unknown",
     "fixes": [],
     "message": "no module `other.thing`: `other` is not `std`, this package (`app`), or a dependency handle; agl.toml declares none",
     "related": [],
-    "rule": "unknown-module",
     "severity": "error",
     "span": {
       "end": {

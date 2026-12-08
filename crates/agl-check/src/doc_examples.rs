@@ -456,7 +456,7 @@ pub(crate) fn fold(
                 .find(|e| e.open <= line && line <= e.close)?;
             let faulty = orig.diagnostics.iter().any(|o| {
                 o.severity == Severity::Error
-                    && o.code != "E0010"
+                    && !agl_syntax::codes::is_format(o.code)
                     && e.item.start <= o.span.start
                     && o.span.end <= e.item.end
             });

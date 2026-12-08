@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
     "fixes": [],
     "message": "cannot infer the type of the value `Int(…)` converts: annotate it, or give a type argument",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
     "fixes": [],
     "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {

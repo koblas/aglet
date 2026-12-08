@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<Int>`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,8 +57,8 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
     "fixes": [],
     "message": "the bases of `C2` lead back to it, so it has no root: it refines `C1`, which refines `C2`; a chain of refinement bases must end at a type that is not a refinement",
     "related": [
@@ -80,7 +77,6 @@
         }
       }
     ],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -95,12 +91,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Option<Int>`, found an integer literal",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -115,12 +110,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Option<Int>`, found an integer literal",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -135,12 +129,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `N`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

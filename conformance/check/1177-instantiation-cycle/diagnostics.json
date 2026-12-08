@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `Wrap<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `(T, T)`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `(T, Int)`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `Option<U>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `Deep<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {

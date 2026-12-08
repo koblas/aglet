@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`n` cannot be passed as `mut`: `n` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -35,12 +34,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-mode-marker-mismatch",
+    "docs": "agl explain call-mode-marker-mismatch",
     "fixes": [],
     "message": "this parameter is `mut`: mark the argument `mut` at the call",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`n` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {

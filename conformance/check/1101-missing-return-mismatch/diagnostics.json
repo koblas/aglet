@@ -1,27 +1,7 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
-    "fixes": [],
-    "message": "expected `Int`, found `String`",
-    "related": [],
-    "rule": "type-mismatch",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 8,
-        "line": 7
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 3,
-        "line": 7
-      }
-    }
-  },
-  {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -46,7 +26,6 @@
     ],
     "message": "this value is never used: a body with statements returns its result with `return`",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +40,27 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -87,7 +85,6 @@
     ],
     "message": "the value of this `Int` expression is never used",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -102,8 +99,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
     "fixes": [
       {
         "applicability": "safe",
@@ -128,7 +125,6 @@
     ],
     "message": "not in canonical form; `agl fmt` rewrites the file",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -143,8 +139,8 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -169,7 +165,6 @@
     ],
     "message": "the value of this `Int` expression is never used",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
@@ -184,12 +179,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `undefined_name`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -204,12 +198,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `()`: an `if` used as a value needs an `else`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -224,12 +217,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -244,12 +236,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `()`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -264,8 +255,8 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -290,7 +281,6 @@
     ],
     "message": "the value of this `Int` expression is never used",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {

@@ -245,7 +245,7 @@ fn semicolon(p: &mut Parser<'_>) {
         None if !p.holding && !p.cur.is_stopped() => {
             p.semi_diag = Some(p.diags.len());
             let d = Diagnostic::error(
-                "E0031",
+                "foreign-statement-semicolon",
                 span,
                 "a statement ends at the end of its line; there is no `;`",
             )
@@ -290,7 +290,7 @@ pub(crate) fn stray_docs(p: &mut Parser<'_>) {
         }
         let span = p.span_between(first, last);
         let d = Diagnostic::error(
-            "E0060",
+            "syntax-doc-comment-unused",
             span,
             "a doc comment documents the item or member that follows it, and none follows \
              here; a plain comment is `//`",

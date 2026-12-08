@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `U` the type `Wrap<Wrap<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `P` the type `Deep<Deep<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `K` the type `Num<Num<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `R0<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `G` the type `Twin<Twin<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `G` the type `Leaf<Leaf<T>>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {

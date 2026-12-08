@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0032",
-    "docs": "agl explain E0032",
+    "code": "foreign-bracket-index",
+    "docs": "agl explain foreign-bracket-index",
     "fixes": [],
     "message": "there is no indexing with `[…]`: use `xs.get(i)`",
     "related": [],
-    "rule": "foreign-index",
     "severity": "error",
     "span": {
       "end": {

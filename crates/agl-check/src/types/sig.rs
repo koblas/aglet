@@ -57,7 +57,7 @@ fn check(env: &Env<'_>, unit: usize, f: u32, outer: Option<&Scope>, out: &mut Ve
             .unwrap_or_default();
         if p.ty == Ty::Prim(Prim::Bool) {
             out.push(Diagnostic::error(
-                "E0311",
+                "call-bool-label-missing",
                 span,
                 format!(
                     "`{}` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
@@ -71,7 +71,7 @@ fn check(env: &Env<'_>, unit: usize, f: u32, outer: Option<&Scope>, out: &mut Ve
         }
         if let Some((first, _, node)) = seen.iter().find(|(_, t, _)| *t == p.ty) {
             let mut d = Diagnostic::error(
-                "E0310",
+                "call-positional-type-duplicate",
                 span,
                 format!(
                     "`{}` has the same type as `{first}`, `{}`; two positional parameters must not share a type: label one after `;`",

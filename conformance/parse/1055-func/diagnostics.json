@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0036",
-    "docs": "agl explain E0036",
+    "code": "foreign-function-keyword",
+    "docs": "agl explain foreign-function-keyword",
     "fixes": [],
     "message": "functions are declared with `fn`",
     "related": [],
-    "rule": "foreign-fn-keyword",
     "severity": "error",
     "span": {
       "end": {

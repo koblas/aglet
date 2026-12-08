@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -40,7 +40,6 @@
     ],
     "message": "`billed` is deprecated: use `invoices.count`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +54,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -95,7 +94,6 @@
     ],
     "message": "`billed` is deprecated: use `invoices.count`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -110,8 +108,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -150,7 +148,6 @@
     ],
     "message": "`rates.charge` is deprecated: use `rates.rate`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -165,8 +162,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -205,7 +202,6 @@
     ],
     "message": "`pricing.lookup` is deprecated: use `rates.rate`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -220,8 +216,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -260,7 +256,6 @@
     ],
     "message": "`pricing.lookup` is deprecated: use `rates.rate`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -275,8 +270,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -315,7 +310,6 @@
     ],
     "message": "`text.glue` is deprecated: use `string.join`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

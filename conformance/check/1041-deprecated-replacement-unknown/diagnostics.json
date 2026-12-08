@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `nope` does not name a function",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `string.nope` does not exist: `std.string` has no function `nope`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `Counter.nope` does not name a function of type `Counter`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `limit` is a constant, not a function",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `ghost`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

@@ -1082,7 +1082,11 @@ impl Walk<'_, '_> {
             }
             _ => format!("`{f}`"),
         };
-        self.error("E0200", span, format!("expected `{e}`, found {found}"));
+        self.error(
+            "type-value-mismatch",
+            span,
+            format!("expected `{e}`, found {found}"),
+        );
     }
 
     /// E0210 in place of a mismatch when `found` fit two members of the
@@ -1121,7 +1125,7 @@ impl Walk<'_, '_> {
             "all fit"
         };
         self.error(
-            "E0210",
+            "type-union-member-ambiguous",
             span,
             format!(
                 "cannot infer which member this `{hn}` value is: {} {fit}; write its type, as in `let v: {first} = …`",
@@ -2194,7 +2198,7 @@ impl Walk<'_, '_> {
                             .out
                             .iter()
                             .skip(f.errs_at)
-                            .any(|d| d.code != "E0010" && inside(&d.span));
+                            .any(|d| !agl_syntax::codes::is_format(d.code) && inside(&d.span));
                     self.judge_conversion(n, c, quiet);
                 }
                 if matches!(self.tab.shallow(&t), Ty::Never) {
@@ -2231,7 +2235,7 @@ impl Walk<'_, '_> {
                 {
                     let rn = self.name_of(&r);
                     self.error(
-                        "E0200",
+                        "type-value-mismatch",
                         self.ast.span(n),
                         format!("`return` needs a value: this function returns `{rn}`"),
                     );
@@ -2304,7 +2308,7 @@ impl Walk<'_, '_> {
                     if kind == SyntaxKind::IfExpr && !f.has_else {
                         let en = self.name_of(&e);
                         self.error(
-                            "E0200",
+                            "type-value-mismatch",
                             span,
                             format!(
                                 "expected `{en}`, found `()`: an `if` used as a value needs an `else`"
@@ -2509,7 +2513,7 @@ impl Walk<'_, '_> {
                 )
             };
             self.error(
-                "E0197",
+                "type-opaque-construction-forbidden",
                 self.ast.span(at),
                 format!("`{on}` is `pub opaque`: only its own module makes its values, so {what}"),
             );
@@ -2592,7 +2596,7 @@ impl Walk<'_, '_> {
         // No E0210 for what the tail leaves open (decision T-9d).
         self.tab.free_vars(t, &mut self.quiet_vars);
         self.error(
-            "E0112",
+            "match-guard-not-diverging",
             self.ast.token_span(at),
             "this `else` block can fall through: it must leave with `return`, `break` or \
              `continue`, or trap with `todo` or `assert false`"
@@ -2663,7 +2667,7 @@ impl Walk<'_, '_> {
         let inside = self.out.get(errs_at..).unwrap_or_default();
         let mismatched = match inside {
             [] => false,
-            [d] if d.code == "E0200" => {
+            [d] if agl_syntax::codes::TYPE_MISMATCH.contains(&d.code) => {
                 let value = self.ast.nodes(stmt).next().map(|e| self.ast.span(e));
                 match &self.value_mismatch {
                     Some((at, found))
@@ -2686,7 +2690,7 @@ impl Walk<'_, '_> {
         let at = Span::new(span.start as usize, span.start as usize);
         self.out.push(
             Diagnostic::error(
-                "E0330",
+                "call-return-missing",
                 span,
                 format!(
                     "{what} is never used: a body with statements returns its result with `return`"
@@ -2752,7 +2756,7 @@ impl Walk<'_, '_> {
                 None => {
                     if !self.quiet(&[v]) {
                         self.error(
-                            "E0210",
+                            "call-type-argument-missing",
                             self.ast.span(n),
                             "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`".to_string(),
                         );
@@ -2792,7 +2796,7 @@ impl Walk<'_, '_> {
                 } else {
                     format!("the value of this `{tn}` expression is never used")
                 };
-                let mut d = Diagnostic::error("E0330", span, message);
+                let mut d = Diagnostic::error("call-value-unused", span, message);
                 if risky == Tri::No {
                     d = d.with_fix(
                         "discard it with `let _ =`",
@@ -3682,7 +3686,7 @@ impl Walk<'_, '_> {
         let lambda = format!("fn({}) {{ {body} }}", labels.join(", "));
         let span = self.ast.span(n);
         let mut d = Diagnostic::error(
-            "E0199",
+            "name-constructor-value-forbidden",
             span,
             format!(
                 "the constructor `{path}` has {} fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `{lambda}`",
@@ -3953,7 +3957,7 @@ impl Walk<'_, '_> {
             if upper {
                 if self.env.bounds_known(&p) {
                     self.error(
-                        "E0199",
+                        "name-member-unknown",
                         span,
                         format!(
                             "type parameter `{}` has no variant or constant `{member}`: it has only what its bounds declare",
@@ -4082,7 +4086,7 @@ impl Walk<'_, '_> {
                     other => {
                         let tn = self.name_of(&other);
                         self.error(
-                        "E0200",
+                        "call-value-not-callable",
                         self.ast.span(callee_node),
                         format!("this has type `{tn}`, which is not a function, so it cannot be called"),
                     );
@@ -4170,7 +4174,7 @@ impl Walk<'_, '_> {
                             pm.marker().trim()
                         ),
                     };
-                    self.error("E0200", span, message);
+                    self.error("call-mode-marker-mismatch", span, message);
                 }
                 let decl = callee
                     .params
@@ -4205,7 +4209,7 @@ impl Walk<'_, '_> {
             }
             let shape = shape_text(&callee, |t| self.name_of(t));
             self.error(
-                "E0200",
+                "call-arguments-mismatch",
                 self.ast.span(list),
                 format!("this call does not match `{}{shape}`", callee.name),
             );
@@ -4406,7 +4410,10 @@ impl Walk<'_, '_> {
             self.frames
                 .last()
                 .and_then(|f| self.out.get(f.errs_at..))
-                .is_some_and(|ds| ds.iter().any(|d| d.code == "E0200"))
+                .is_some_and(|ds| {
+                    ds.iter()
+                        .any(|d| agl_syntax::codes::TYPE_MISMATCH.contains(&d.code))
+                })
         };
         // Pinned by check/1316 `statement_branch` and `empty_branch`.
         if open && mismatch() { Ty::Unknown } else { t }
@@ -4573,7 +4580,7 @@ impl Walk<'_, '_> {
                 k => format!("takes {k} type arguments"),
             };
             self.error(
-                "E0200",
+                "call-type-argument-mismatch",
                 self.ast.span(n),
                 format!("`{name}` {takes}, and this gives {}", tys.len()),
             );
@@ -4668,7 +4675,7 @@ impl Walk<'_, '_> {
                     other => {
                         let tn = self.name_of(&other);
                         self.error(
-                            "E0200",
+                            "type-operator-not-defined",
                             self.ast.span(n),
                             format!("unary `-` is not defined for `{tn}`"),
                         );
@@ -4838,7 +4845,11 @@ impl Walk<'_, '_> {
                 }
                 if !ordered(&t) {
                     let tn = self.name_of(&t);
-                    self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
+                    self.error(
+                        "type-operator-not-defined",
+                        span,
+                        format!("`{sym}` is not defined for `{tn}`"),
+                    );
                 }
                 Ty::Prim(Prim::Bool)
             }
@@ -4865,7 +4876,11 @@ impl Walk<'_, '_> {
                     }
                     _ => {
                         let tn = self.name_of(&t);
-                        self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
+                        self.error(
+                            "type-operator-not-defined",
+                            span,
+                            format!("`{sym}` is not defined for `{tn}`"),
+                        );
                         Ty::Unknown
                     }
                 }
@@ -4887,7 +4902,11 @@ impl Walk<'_, '_> {
         let tn = self.name_of(t);
         if matches!(t, Ty::Named(Def::Std(..), _)) {
             // A std type's impls are its listing's; none can be added.
-            self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
+            self.error(
+                "type-operator-not-defined",
+                span,
+                format!("`{sym}` is not defined for `{tn}`"),
+            );
             return false;
         }
         let fix = match t {
@@ -4917,7 +4936,7 @@ impl Walk<'_, '_> {
             _ => format!("it needs `impl {iface} for {tn}`"),
         };
         self.error(
-            "E0200",
+            "type-operator-not-defined",
             span,
             format!("`{sym}` is not defined for `{tn}`: {fix}"),
         );
@@ -4949,7 +4968,7 @@ impl Walk<'_, '_> {
             "it is or holds a function, a `Seq`, a resource or a handle".to_string()
         };
         self.error(
-            "E0250",
+            "type-data-not-satisfied",
             span,
             format!(
                 "a law's parameters are generated, so each must be `Data`, and `{tn}` is not: {why}"
@@ -5000,7 +5019,7 @@ impl Walk<'_, '_> {
             }
         };
         self.error(
-            "E0250",
+            "type-data-not-satisfied",
             span,
             format!("`{sym}` needs a `Data` type, and `{tn}` is not `Data`: {why}"),
         );
@@ -5047,12 +5066,12 @@ impl Walk<'_, '_> {
                 .unwrap_or_else(|| self.ast.span(n));
             let (code, message) = if op == Punct::Plus {
                 (
-                    "E0038",
+                    "foreign-string-plus",
                     "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
                 )
             } else {
                 (
-                    "E0042",
+                    "foreign-interpolation-syntax",
                     "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
                 )
             };
@@ -5111,7 +5130,7 @@ impl Walk<'_, '_> {
         let mismatched: Vec<Span> = self
             .out
             .iter()
-            .filter(|d| d.code == "E0200")
+            .filter(|d| agl_syntax::codes::TYPE_MISMATCH.contains(&d.code))
             .map(|d| d.span)
             .collect();
         for (p, lambda, i) in lits {
@@ -5168,7 +5187,7 @@ impl Walk<'_, '_> {
             }
             let fix = seen.filter(|_| one).map(|t| self.name_of(&t));
             let mut d = Diagnostic::error(
-                "E0210",
+                "closure-parameter-type-missing",
                 at,
                 format!(
                     "cannot infer the type of `{text}`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `{text}: Int`"
@@ -5217,7 +5236,7 @@ impl Walk<'_, '_> {
                 _ => "this argument".to_string(),
             };
             self.error(
-                "E0502",
+                "resource-take-target-invalid",
                 self.ast.token_span(take),
                 format!(
                     "`{tn}` is not a resource type or a task, so {what} cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take"
@@ -5285,13 +5304,13 @@ impl Walk<'_, '_> {
         };
         let (code, message) = match fact.name.as_str() {
             "locked" if self.env.unlockable(t) == Tri::Yes => (
-                "E0610",
+                "task-locked-contents-invalid",
                 format!(
                     "the contents of a `Locked` would be {holds} a function or a handle: a cell holds plain data, so that handles cannot form a cycle"
                 ),
             ),
             "channel" if self.env.unsendable(t) == Tri::Yes => (
-                "E0611",
+                "task-message-type-invalid",
                 format!(
                     "the message type would be {holds} a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle"
                 ),
@@ -5531,7 +5550,7 @@ impl Walk<'_, '_> {
         {
             let mn = self.name_of(m);
             self.error(
-                "E0240",
+                "type-bound-not-satisfied",
                 self.ast.span(e),
                 format!("`{mn}` does not implement `Show`, so `{{…}}` cannot embed a `{tn}` holding it: write `impl Show for {mn}`, or `match` on the union"),
             );
@@ -5557,7 +5576,7 @@ impl Walk<'_, '_> {
             _ => "embed a value that has it".to_string(),
         };
         self.error(
-            "E0240",
+            "type-bound-not-satisfied",
             self.ast.span(e),
             format!("`{tn}` does not implement `Show`, so `{{…}}` cannot embed it: {fix}"),
         );
@@ -5649,7 +5668,7 @@ impl Walk<'_, '_> {
             return true;
         }
         self.error(
-            "E0910",
+            "type-sql-statement-invalid",
             at,
             "a SQL statement must be a plain literal written where the statement is expected; \
              this value comes from a standard library member the checker does not know to \
@@ -5681,7 +5700,11 @@ impl Walk<'_, '_> {
              not a `String` value; write the SQL in place and pass values as parameters, or give \
              a name bound to a literal the type, as `let q: sql.Statement = \"…\"`"
         };
-        self.error("E0910", self.ast.span(n), message.into());
+        self.error(
+            "type-sql-statement-invalid",
+            self.ast.span(n),
+            message.into(),
+        );
         true
     }
 
@@ -5704,7 +5727,7 @@ impl Walk<'_, '_> {
             other => {
                 let tn = self.name_of(&other);
                 self.error(
-                    "E0320",
+                    "call-propagate-operand-invalid",
                     span,
                     format!("`?` takes an `Option` or a `Result`, not a `{tn}`"),
                 );
@@ -5740,7 +5763,7 @@ impl Walk<'_, '_> {
             Ty::Unknown | Ty::Var(_) => return inner,
             Ty::Never => {
                 self.error(
-                    "E0320",
+                    "call-propagate-context-invalid",
                     span,
                     "`?` is allowed only in a function, a closure or a test".into(),
                 );
@@ -5752,7 +5775,7 @@ impl Walk<'_, '_> {
             if rk.is_empty() {
                 let rn = self.name_of(&r);
                 self.error(
-                    "E0320",
+                    "call-propagate-result-mismatch",
                     span,
                     format!("`?` needs a function that returns an `Option` or a `Result`; this one returns `{rn}`"),
                 );
@@ -5767,7 +5790,7 @@ impl Walk<'_, '_> {
                 "a `Result`"
             };
             self.error(
-                "E0320",
+                "call-propagate-result-mismatch",
                 span,
                 format!(
                     "`?` on {what} needs a function that returns {what}; this one returns `{rn}`"
@@ -5781,7 +5804,7 @@ impl Walk<'_, '_> {
             if !missing.is_empty() {
                 let fen = self.name_of(&fe);
                 self.error(
-                    "E0320",
+                    "call-propagate-error-mismatch",
                     span,
                     format!(
                         "`?` can return {}, which this function's error set `{fen}` does not include",
@@ -5838,7 +5861,7 @@ impl Walk<'_, '_> {
         let first_opt = sites.first().is_some_and(|(_, t)| opt(self, t));
         if let Some((span, _)) = sites.iter().find(|(_, t)| opt(self, t) != first_opt) {
             self.error(
-                "E0320",
+                "call-propagate-result-mismatch",
                 *span,
                 "this closure uses `?` on both an `Option` and a `Result`; they do not mix".into(),
             );
@@ -5888,7 +5911,7 @@ impl Walk<'_, '_> {
     fn closure_not_either(&mut self, span: Span, r: &Ty) {
         let rn = self.name_of(r);
         self.error(
-            "E0320",
+            "call-propagate-result-mismatch",
             span,
             format!("`?` needs the closure to return an `Option` or a `Result`; it returns `{rn}`"),
         );
@@ -5959,7 +5982,7 @@ impl Walk<'_, '_> {
                 };
                 let tn = self.name_of(&ty);
                 self.error(
-                    "E0210",
+                    "type-annotation-missing",
                     span,
                     format!(
                         "cannot infer the type of this binding: `{tn}` is not decided by its value; annotate it, as in `let xs: List<Int> = []`"
@@ -5988,7 +6011,7 @@ impl Walk<'_, '_> {
             let tn = self.name_of(&settled);
             let how = handle_advice(&self.tab.resolve(&settled), false);
             self.error(
-                "E0331",
+                "call-discard-forbidden",
                 self.ast.span(f.node),
                 format!("`let _ =` discards this `{tn}`; {how}"),
             );
@@ -6063,7 +6086,7 @@ impl Walk<'_, '_> {
             _ => {
                 let tn = self.name_of(&written);
                 self.error(
-                    "E0200",
+                    "type-value-not-iterable",
                     self.ast.span(iter),
                     format!("`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `{tn}`"),
                 );
@@ -6135,7 +6158,7 @@ impl Walk<'_, '_> {
     fn pattern_mismatch(&mut self, p: u32, ty: &Ty, what: &str) {
         let tn = self.name_of(ty);
         self.error(
-            "E0200",
+            "match-pattern-mismatch",
             self.ast.span(p),
             format!("{what} cannot match a value of type `{tn}`"),
         );
@@ -6180,7 +6203,7 @@ impl Walk<'_, '_> {
                 None => name,
             };
             self.error(
-                "E0200",
+                "match-pattern-mismatch",
                 self.ast.span(p),
                 format!("the pattern `{written}` matches `{on}`, but the value has type `{tn}`"),
             );
@@ -6378,7 +6401,7 @@ impl Walk<'_, '_> {
                 .iter()
                 .map(|l| {
                     Diagnostic::error(
-                        "E0197",
+                        "type-opaque-construction-forbidden",
                         l.span,
                         format!(
                             "`{shown}` is `pub opaque`: only its own module makes its values, so a literal cannot be one here"
@@ -6547,7 +6570,7 @@ impl Walk<'_, '_> {
                     || (p == Prim::Float32 && value.abs() > f64::from(f32::MAX));
                 if over {
                     out.push(Diagnostic::error(
-                        "E0201",
+                        "type-literal-unrepresentable",
                         l.span,
                         format!("this literal is out of range for `{}`", p.name()),
                     ));
@@ -6562,7 +6585,7 @@ impl Walk<'_, '_> {
             let ok = l.signed().is_some_and(|v| lo <= v && v <= hi);
             if !ok {
                 out.push(Diagnostic::error(
-                    "E0201",
+                    "type-literal-unrepresentable",
                     l.span,
                     format!(
                         "this literal is out of range for `{}`, which holds {lo} to {hi}",
@@ -6615,7 +6638,7 @@ impl Walk<'_, '_> {
                     let on = self.name_of(&o);
                     let an = self.name_of(&a);
                     self.error(
-                        "E0197",
+                        "type-opaque-construction-forbidden",
                         self.ast.span(n),
                         format!(
                             "`{on}` is `pub opaque`: only its own module makes its values, so this `{an}` cannot be one here, even one that fits"
@@ -6741,7 +6764,7 @@ impl Walk<'_, '_> {
                 let on = self.name_of(&o);
                 let pn = self.name_of(&pt);
                 self.error(
-                    "E0197",
+                    "type-opaque-mutation-forbidden",
                     self.ast.span(x),
                     format!(
                         "`{on}` is `pub opaque`: only its own module makes its values, so it cannot be passed as `mut {pn}`, which could write any `{pn}` into it"
@@ -6773,7 +6796,7 @@ impl Walk<'_, '_> {
                 let on = self.name_of(&o);
                 let bn = self.name_of(&self.env.root(&t));
                 self.error(
-                    "E0197",
+                    "type-opaque-mutation-forbidden",
                     self.ast.span(x),
                     format!(
                         "`{on}` is `pub opaque`: only its own module makes its values, so `{member}`, a `mut self` method of `{bn}`, cannot change it: it could write any `{bn}` into it"
@@ -6804,7 +6827,7 @@ impl Walk<'_, '_> {
         }
         let ln = self.name_of(&level);
         self.error(
-            "E0700",
+            "contract-refinement-not-proved",
             self.ast.span(x),
             format!("this `{ln}` place is {how}, which nothing proves lies in `{ln}`"),
         );

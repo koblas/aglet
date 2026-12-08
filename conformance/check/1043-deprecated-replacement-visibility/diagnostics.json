@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "`lookup` is `pub` but its replacement `price` is not, so some callers could not use the replacement; mark it `pub`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `rates.rate` is private to its module; mark it `pub`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `rates.Table.size_of` belongs to type `Table`, which is private to its module, so some callers could not use it; mark the type `pub`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `Local.make` belongs to type `Local`, which is private to its module, so some callers could not use it; mark the type `pub`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {

@@ -19,39 +19,47 @@ const SCAN: usize = 64;
 /// What to write instead, for each code.
 fn advice(code: &str) -> &'static str {
     match code {
-        "E0020" => {
+        "foreign-try-catch" => {
             "there are no exceptions (`try`, `catch`, `throw`): return a `Result` and \
              propagate errors with `?`"
         }
-        "E0023" => "there is no C-style `for`: loop over a range, `for i in 0..n { … }`",
-        "E0024" => "`let` bindings never change: a mutable variable is `var x = …`",
-        "E0025" => {
+        "foreign-c-for-loop" => {
+            "there is no C-style `for`: loop over a range, `for i in 0..n { … }`"
+        }
+        "foreign-let-mut" => "`let` bindings never change: a mutable variable is `var x = …`",
+        "foreign-class-inheritance" => {
             "there are no classes or inheritance: declare data with `type` and methods \
              with `impl`"
         }
-        "E0026" => "there is no `c ? a : b`: write `if c { a } else { b }`",
-        "E0027" => "there is no `async` or `await`: call the function and pass it `Io`",
-        "E0029" => {
+        "foreign-ternary-operator" => "there is no `c ? a : b`: write `if c { a } else { b }`",
+        "foreign-async-await" => {
+            "there is no `async` or `await`: call the function and pass it `Io`"
+        }
+        "foreign-print-call" => {
             "there are no macros: print with `io.console.print(…)` or log with \
              `io.log.info(…)`"
         }
-        "E0030" => "an import names a module only: `import x`, then refer to `x.name`",
-        "E0032" => "there is no indexing with `[…]`: use `xs.get(i)`",
-        "E0033" => "there is no `switch` or `case`: use `match`",
-        "E0034" => "there is no `new`: call the constructor, `Foo(…)`",
-        "E0035" => "a function value is written `fn(x) { … }`",
-        "E0036" => "functions are declared with `fn`",
-        "E0037" => {
+        "foreign-from-import" => {
+            "an import names a module only: `import x`, then refer to `x.name`"
+        }
+        "foreign-bracket-index" => "there is no indexing with `[…]`: use `xs.get(i)`",
+        "foreign-switch-case" => "there is no `switch` or `case`: use `match`",
+        "foreign-new-operator" => "there is no `new`: call the constructor, `Foo(…)`",
+        "foreign-arrow-lambda" => "a function value is written `fn(x) { … }`",
+        "foreign-function-keyword" => "functions are declared with `fn`",
+        "foreign-reference-pointer" => {
             "values are not references, and there is no `*`: mark `mut` at the parameter \
              and at the call"
         }
-        "E0039" => "there is no `if let`: use `guard let … else { … }`, or `match`",
-        "E0028" => "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
-        "E0040" => "there is no `.take(n)`: use `.limit(n)`",
-        "E0042" => "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`",
-        "E0041" => "there is no `yield`: return a `Seq` built with `Seq.unfold`",
-        "E0043" => crate::codes::TEST_ADVICE,
-        "E0044" => "the loop with no condition is `for { … }`",
+        "foreign-if-let" => "there is no `if let`: use `guard let … else { … }`, or `match`",
+        "foreign-unwrap-call" => "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+        "foreign-iterator-method" => "there is no `.take(n)`: use `.limit(n)`",
+        "foreign-interpolation-syntax" => {
+            "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`"
+        }
+        "foreign-yield-statement" => "there is no `yield`: return a `Seq` built with `Seq.unfold`",
+        "foreign-test-form" => crate::codes::TEST_ADVICE,
+        "foreign-endless-loop" => "the loop with no condition is `for { … }`",
         _ => "",
     }
 }
@@ -64,13 +72,13 @@ pub(crate) fn idiom_at(p: &Parser<'_>, i: usize) -> Option<Diagnostic> {
     }
     let (code, at) = classify(p, i)?;
     // `let mut` is one mistake: the span covers both words.
-    let span = if code == "E0024" {
+    let span = if code == "foreign-let-mut" {
         p.span_between(at, i)
     } else {
         p.span_at(at)
     };
     let mut d = Diagnostic::error(code, span, advice(code));
-    if code == "E0024"
+    if code == "foreign-let-mut"
         && let Some(m) = p.cur.next_on_line(at)
         && p.cur.raw_kind(m) == TokenKind::Keyword(Keyword::Mut)
         && p.cur.next_on_line(m).map(|n| p.cur.raw_kind(n)) == Some(TokenKind::Lower)
@@ -106,25 +114,25 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     if prev.map(kind) == Some(TokenKind::Punct(Punct::Dot))
         && k == TokenKind::Keyword(Keyword::Take)
     {
-        return Some(("E0040", i));
+        return Some(("foreign-iterator-method", i));
     }
 
     if let Some(at) = foreign_test(p, i) {
-        return Some(("E0043", at));
+        return Some(("foreign-test-form", at));
     }
 
     // The error token is the foreign word itself.
     match word(i) {
-        "class" | "extends" => return Some(("E0025", i)),
-        "def" | "func" | "function" if i == start => return Some(("E0036", i)),
+        "class" | "extends" => return Some(("foreign-class-inheritance", i)),
+        "def" | "func" | "function" if i == start => return Some(("foreign-function-keyword", i)),
         "async" if next.map(kind) == Some(TokenKind::Keyword(Keyword::Fn)) => {
-            return Some(("E0027", i));
+            return Some(("foreign-async-await", i));
         }
         "from" if i == start && line_has(p, i, |t| t == TokenKind::Keyword(Keyword::Import)) => {
-            return Some(("E0030", i));
+            return Some(("foreign-from-import", i));
         }
         "use" if i == start && next.map(kind) == Some(TokenKind::Lower) => {
-            return Some(("E0030", i));
+            return Some(("foreign-from-import", i));
         }
         _ => {}
     }
@@ -132,16 +140,16 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     // A foreign word that parsed as a name, followed by what it governs.
     if let Some(w) = prev {
         let code = match word(w) {
-            "throw" => Some("E0020"),
-            "try" | "catch" if k == TokenKind::Punct(Punct::LBrace) => Some("E0020"),
-            "await" | "async" => Some("E0027"),
-            "yield" => Some("E0041"),
-            "switch" | "case" => Some("E0033"),
-            "lambda" => Some("E0035"),
-            "def" | "func" | "function" => Some("E0036"),
+            "throw" => Some("foreign-try-catch"),
+            "try" | "catch" if k == TokenKind::Punct(Punct::LBrace) => Some("foreign-try-catch"),
+            "await" | "async" => Some("foreign-async-await"),
+            "yield" => Some("foreign-yield-statement"),
+            "switch" | "case" => Some("foreign-switch-case"),
+            "lambda" => Some("foreign-arrow-lambda"),
+            "def" | "func" | "function" => Some("foreign-function-keyword"),
             // A name directly before `{` is never valid, so `loop {` is
             // Rust's loop wherever it stands, as a value too.
-            "loop" if k == TokenKind::Punct(Punct::LBrace) => Some("E0044"),
+            "loop" if k == TokenKind::Punct(Punct::LBrace) => Some("foreign-endless-loop"),
             _ => None,
         };
         if let Some(c) = code {
@@ -149,15 +157,15 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         }
         match (kind(w), k) {
             (TokenKind::Keyword(Keyword::If), TokenKind::Keyword(Keyword::Let)) => {
-                return Some(("E0039", w));
+                return Some(("foreign-if-let", w));
             }
             (TokenKind::Keyword(Keyword::Let), TokenKind::Keyword(Keyword::Mut)) => {
-                return Some(("E0024", w));
+                return Some(("foreign-let-mut", w));
             }
             (TokenKind::Punct(Punct::Question), _)
                 if line_has(p, i, |t| t == TokenKind::Punct(Punct::Colon)) =>
             {
-                return Some(("E0026", w));
+                return Some(("foreign-ternary-operator", w));
             }
             _ => {}
         }
@@ -166,8 +174,8 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     // `catch (e) {` or `switch (x) {` at the start of a statement.
     if k == TokenKind::Punct(Punct::LBrace) {
         match word(start) {
-            "try" | "catch" => return Some(("E0020", start)),
-            "switch" => return Some(("E0033", start)),
+            "try" | "catch" => return Some(("foreign-try-catch", start)),
+            "switch" => return Some(("foreign-switch-case", start)),
             _ => {}
         }
     }
@@ -179,7 +187,7 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         && word(w) == "loop"
         && p.cur.next_on_line(w).map(kind) == Some(TokenKind::Punct(Punct::LBrace))
     {
-        return Some(("E0044", w));
+        return Some(("foreign-endless-loop", w));
     }
 
     // A loop's label, `name:`, comes before its keyword.
@@ -202,7 +210,7 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         && kind(a) == TokenKind::Punct(Punct::Semi)
         && kind(b) == TokenKind::Punct(Punct::Semi)
     {
-        return Some(("E0044", start));
+        return Some(("foreign-endless-loop", start));
     }
 
     // `for (i = 0; …)`: the error lies inside the parentheses after `for`.
@@ -212,17 +220,19 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         && i - start <= SCAN
         && !(start..i).any(|j| kind(j) == TokenKind::Keyword(Keyword::In))
     {
-        return Some(("E0023", start));
+        return Some(("foreign-c-for-loop", start));
     }
 
     let after_operand = prev.is_some_and(|w| ends_operand(kind(w)));
     match k {
-        TokenKind::Punct(Punct::FatArrow) => Some(("E0035", i)),
-        TokenKind::Punct(Punct::OrOr) if !after_operand => Some(("E0035", i)),
-        TokenKind::Punct(Punct::Pipe) if !after_operand && pipe_params(p, i) => Some(("E0035", i)),
-        TokenKind::Punct(Punct::Star) if !after_operand => Some(("E0037", i)),
+        TokenKind::Punct(Punct::FatArrow) => Some(("foreign-arrow-lambda", i)),
+        TokenKind::Punct(Punct::OrOr) if !after_operand => Some(("foreign-arrow-lambda", i)),
+        TokenKind::Punct(Punct::Pipe) if !after_operand && pipe_params(p, i) => {
+            Some(("foreign-arrow-lambda", i))
+        }
+        TokenKind::Punct(Punct::Star) if !after_operand => Some(("foreign-reference-pointer", i)),
         TokenKind::Keyword(Keyword::New) if next.map(kind) == Some(TokenKind::Upper) => {
-            Some(("E0034", i))
+            Some(("foreign-new-operator", i))
         }
         TokenKind::Punct(Punct::Bang)
             if prev.is_some_and(|w| {
@@ -232,14 +242,14 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
             let w = prev.unwrap_or(i);
             Some((
                 match word(w) {
-                    "format" => "E0042",
-                    "assert_eq" | "assert_ne" => "E0043",
-                    _ => "E0029",
+                    "format" => "foreign-interpolation-syntax",
+                    "assert_eq" | "assert_ne" => "foreign-test-form",
+                    _ => "foreign-print-call",
                 },
                 w,
             ))
         }
-        TokenKind::Punct(Punct::LBracket) if after_operand => Some(("E0032", i)),
+        TokenKind::Punct(Punct::LBracket) if after_operand => Some(("foreign-bracket-index", i)),
         _ => None,
     }
 }
@@ -306,7 +316,7 @@ fn spaced_prefix(p: &Parser<'_>, i: usize) -> Option<Diagnostic> {
     }
     let gap = crate::span::Span::new(p.span_at(w).end as usize, p.span_at(i).start as usize);
     let d = Diagnostic::error(
-        "E0050",
+        "syntax-string-prefix-detached",
         p.span_between(w, i),
         "the `f` prefix must touch the opening quote: `f\"…\"`",
     )
@@ -331,11 +341,11 @@ pub(crate) fn string_operator(
 ) -> Option<(&'static str, &'static str)> {
     match op {
         Punct::Plus if lhs_string || rhs_string => Some((
-            "E0038",
+            "foreign-string-plus",
             "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
         )),
         Punct::Percent if lhs_string => Some((
-            "E0042",
+            "foreign-interpolation-syntax",
             "there is no `%` formatting: embed values with an `f` literal, as in \
              `f\"total: {n}\"`",
         )),

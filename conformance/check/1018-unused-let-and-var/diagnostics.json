@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`x` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -67,7 +66,6 @@
     ],
     "message": "`y` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -108,7 +106,6 @@
     ],
     "message": "`_z` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {

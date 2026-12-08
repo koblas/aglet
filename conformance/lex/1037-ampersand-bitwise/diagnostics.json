@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0037",
-    "docs": "agl explain E0037",
+    "code": "foreign-reference-pointer",
+    "docs": "agl explain foreign-reference-pointer",
     "fixes": [],
     "message": "`&` is not an operator: values are not references, and there are no bitwise operators",
     "related": [],
-    "rule": "foreign-reference",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0025",
-    "docs": "agl explain E0025",
+    "code": "foreign-class-inheritance",
+    "docs": "agl explain foreign-class-inheritance",
     "fixes": [],
     "message": "there are no classes or inheritance: declare data with `type` and methods with `impl`",
     "related": [],
-    "rule": "foreign-class",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "type-associated-function-ambiguous",
+    "docs": "agl explain type-associated-function-ambiguous",
     "fixes": [],
     "message": "`named` is an associated function of both `Named` and `Titled` here, and no call could choose between them: rename one",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
@@ -35,12 +34,11 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
     "fixes": [],
     "message": "`cmp` is a method of `Ord`, `Rank` and `Weigh`: call it as `Ord.cmp(…)` to choose",
     "related": [],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
@@ -55,12 +53,11 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
     "fixes": [],
     "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
     "related": [],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
@@ -75,12 +72,11 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
     "fixes": [],
     "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
     "related": [],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
@@ -95,12 +91,11 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
     "fixes": [],
     "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
     "related": [],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {

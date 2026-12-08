@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`Box.size` is deprecated: use `Box.area`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `Box.nope` does not name a function of type `Box`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `helper` must have the same signature: parameter 1 is `b`, not `self`",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +78,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "the replacement `Box.grown` must have the same signature: `self` takes `mut` where the deprecated function has no mode",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -101,12 +97,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
     "fixes": [],
     "message": "a method must be replaced by a method of its own type, so that `x.m(…)` renames to `x.g(…)`: `Int.parse` is not one",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -121,12 +116,11 @@
     }
   },
   {
-    "code": "E0171",
-    "docs": "agl explain E0171",
+    "code": "name-impl-deprecation-forbidden",
+    "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
     "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
     "related": [],
-    "rule": "invalid-replacement",
     "severity": "error",
     "span": {
       "end": {
@@ -141,8 +135,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -167,7 +161,6 @@
     ],
     "message": "`Box.old` is deprecated: use `made_box`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -182,8 +175,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -208,7 +201,6 @@
     ],
     "message": "`Box.size` is deprecated: use `Box.area`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -223,12 +215,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
     "message": "`size` is a method of `Box`: call it on its receiver, `x.size(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -243,8 +234,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -269,7 +260,6 @@
     ],
     "message": "`kit.Kit.old` is deprecated: use `kit.Kit.fresh`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

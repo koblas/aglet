@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -131,7 +128,6 @@
     ],
     "message": "`w` (`stream.Writer<fs.File>`) is lent to this function, so it may be used but not finished or given away: take `w` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -146,8 +142,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -166,7 +162,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -181,8 +176,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`w` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -201,7 +196,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -216,8 +210,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`w` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -236,7 +230,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -251,8 +244,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -271,7 +264,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -286,12 +278,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
     "fixes": [],
     "message": "cannot infer the type of `g`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `g: Int`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -306,8 +297,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -326,7 +317,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -341,8 +331,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -367,7 +357,6 @@
     ],
     "message": "`r` (`stream.Reader<fs.File>`) is lent to this function, so it may be used but not finished or given away: take `r` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -382,8 +371,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `w`, a resource (`stream.Writer<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -402,7 +391,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {

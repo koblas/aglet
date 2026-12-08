@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Fs` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,8 +38,8 @@
     }
   },
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `c`, a capability (`Clock`): a closure that needs it takes it as a parameter",
     "related": [
@@ -60,7 +58,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {
@@ -75,8 +72,8 @@
     }
   },
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `inner`, a capability (`Io`): a closure that needs it takes it as a parameter",
     "related": [
@@ -95,7 +92,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {
@@ -110,12 +106,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Io` has no method `clock`; `clock` is a field: drop the `(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

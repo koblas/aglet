@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer which type's `many` this calls: write it through the type, as `T.many(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
     "fixes": [],
     "message": "cannot infer which type's `opt` this calls: write it through the type, as `T.opt(…)`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<_>`, found `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `(LongWord, LongWord)`, found `(LongWord, Word)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0351",
-    "docs": "agl explain E0351",
+    "code": "call-union-signature-mismatch",
+    "docs": "agl explain call-union-signature-mismatch",
     "fixes": [],
     "message": "`Many.many` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it",
     "related": [],
-    "rule": "union-lacks-interface",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

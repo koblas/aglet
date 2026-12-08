@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `direct` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `nested` is evaluated at compile time, where no foreign code runs: its initializer calls `twice`, which calls `padded`, which calls the foreign function `bound`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `unreached` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `measured` is evaluated at compile time, where no foreign code runs: its initializer calls `measure`, which calls `Box.size`, which calls the foreign function `bound`",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `only_plain` is evaluated at compile time, where no foreign code runs: its initializer calls `measure`, which calls `Box.size`, which calls the foreign function `bound`",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `held` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {

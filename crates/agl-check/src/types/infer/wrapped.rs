@@ -69,7 +69,7 @@ impl Walk<'_, '_> {
             let tn = self.name_of(&t);
             let span = self.ast.span(c.callee);
             self.error(
-                "E0422",
+                "resource-wrapped-call-forbidden",
                 span,
                 format!(
                     "`{tn}` holds a resource, which can only be matched or propagated with `?`, so `{}` cannot be called on it: take the resource out with `match`",

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`self` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
     "related": [],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`seen` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
     "related": [
@@ -40,7 +39,6 @@
         }
       }
     ],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`seen` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -90,12 +87,11 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`c` is captured by this closure, which works on its own copy, so `add`, which takes `mut self`, cannot change it: return the new value from the closure instead",
     "related": [],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -110,8 +106,8 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`total` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
     "related": [
@@ -130,7 +126,6 @@
         }
       }
     ],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -145,12 +140,11 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`self` is captured by this closure, which works on its own copy, so `add`, which takes `mut self`, cannot change it: return the new value from the closure instead",
     "related": [],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {

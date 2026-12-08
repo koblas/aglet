@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `cap` needs its own value: its initializer calls `via`, which calls `Plain.load`, which checks a value against `Capped`, which reads `cap`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `gen_cap` needs its own value: its initializer checks a value against `GenCapped`, which reads `gen_cap`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {

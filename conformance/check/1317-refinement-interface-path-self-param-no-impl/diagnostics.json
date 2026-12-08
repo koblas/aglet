@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Word` does not implement `Tag`, so `Tag.tag` cannot take it",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Pct` does not implement `Dbl`, so `Dbl.dbl` cannot take it: a refinement does not take `Dbl` from its base, as its members can hand back or write back `Self`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {

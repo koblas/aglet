@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0320",
-    "docs": "agl explain E0320",
+    "code": "call-propagate-operand-invalid",
+    "docs": "agl explain call-propagate-operand-invalid",
     "fixes": [],
     "message": "`?` takes an `Option` or a `Result`, not a `Int`",
     "related": [],
-    "rule": "try-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0330",
-    "docs": "agl explain E0330",
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "the value of this `Int` expression is never used",
     "related": [],
-    "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {

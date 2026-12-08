@@ -84,7 +84,7 @@ pub(crate) fn type_bounds(
     };
     errs.extend(
         kept.iter()
-            .filter(|d| d.severity == Severity::Error && d.code != "E0010")
+            .filter(|d| d.severity == Severity::Error && !agl_syntax::codes::is_format(d.code))
             .map(|d| d.span),
     );
     let mut failed: Vec<usize> = errs

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0004",
-    "docs": "agl explain E0004",
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
     "fixes": [],
     "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
     "related": [],
-    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {

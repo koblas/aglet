@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "this closure returns `Io`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "this closure returns `Io`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "this closure returns `Clock`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "this closure returns `Io`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -80,8 +76,8 @@
     }
   },
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
     "related": [
@@ -100,7 +96,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {

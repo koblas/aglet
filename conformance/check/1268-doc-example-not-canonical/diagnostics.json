@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "not in canonical form; `agl fmt` rewrites the file",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0010",
-    "docs": "agl explain E0010",
+    "code": "format-literal-conversion-redundant",
+    "docs": "agl explain format-literal-conversion-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -95,7 +94,6 @@
     ],
     "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
     "related": [],
-    "rule": "not-canonical",
     "severity": "error",
     "span": {
       "end": {
@@ -110,12 +108,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found `)`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -130,12 +127,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -150,8 +146,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -176,7 +172,6 @@
     ],
     "message": "`n` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {

@@ -181,9 +181,9 @@ fn test_five_jobs_three_at_a_time_take_two_seconds(t: Test) {
 
 <p class="compare-label">Costs</p>
 
-- A closure cannot capture a capability (E0441). That is why the body is
+- A closure cannot capture a capability (`closure-capability-capture-forbidden`). That is why the body is
   `fn(t, job)` and `t` is passed on.
-- A task cannot be stored in a list or a field (E0440). A fan-out whose size
+- A task cannot be stored in a list or a field (`capability-storage-forbidden`). A fan-out whose size
   is only known at run time goes through `task.each`.
 - Cancellation is cooperative. A long pure loop has to call
   `io.checkpoint()`.

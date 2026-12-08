@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0001",
-    "docs": "agl explain E0001",
+    "code": "lex-whitespace-forbidden",
+    "docs": "agl explain lex-whitespace-forbidden",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "carriage return in source",
     "related": [],
-    "rule": "tab-or-carriage-return",
     "severity": "error",
     "span": {
       "end": {

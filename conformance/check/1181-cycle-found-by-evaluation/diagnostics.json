@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `shown` needs its own value: evaluating its initializer reads `shown` again",
     "related": [],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `cap` needs its own value: its initializer checks a value against `Capped`, which reads `cap`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `via_cap` needs its own value: its initializer calls `via`, which checks a value against `ViaCapped`, which reads `via_cap`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `deep_cap` needs its own value: its initializer checks a value against `DeepCapped`, which reads `deep_cap`",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `list_cap` needs its own value: its initializer checks a value against `ListCapped`, which reads `list_cap`",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `infer_cap` needs its own value: its initializer calls `pick`, which checks a value against `InferCapped`, which reads `infer_cap`",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `taken_cap` needs its own value: its initializer calls `through`, which checks a value against `TakenCapped`, which reads `taken_cap`",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -210,8 +204,8 @@
     }
   },
   {
-    "code": "E0260",
-    "docs": "agl explain E0260",
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
     "fixes": [],
     "message": "the constant `mut_cap` needs its own value: its initializer checks a value against `MutCapped`, which reads `mut_cap`",
     "related": [
@@ -230,7 +224,6 @@
         }
       }
     ],
-    "rule": "cyclic-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -245,12 +238,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `List<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {

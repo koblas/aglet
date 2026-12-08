@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0163",
-    "docs": "agl explain E0163",
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -88,7 +88,6 @@
     ],
     "message": "`{code}` in a plain literal is two braces and a word, not the value of `code`; a plain literal is a constant",
     "related": [],
-    "rule": "placeholder-in-plain-literal",
     "severity": "error",
     "span": {
       "end": {
@@ -103,8 +102,8 @@
     }
   },
   {
-    "code": "E0163",
-    "docs": "agl explain E0163",
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -163,7 +162,6 @@
     ],
     "message": "`{limit}` in a plain literal is two braces and a word, not the value of `limit`; a plain literal is a constant",
     "related": [],
-    "rule": "placeholder-in-plain-literal",
     "severity": "error",
     "span": {
       "end": {

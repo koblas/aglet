@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0033",
-    "docs": "agl explain E0033",
+    "code": "foreign-switch-case",
+    "docs": "agl explain foreign-switch-case",
     "fixes": [],
     "message": "there is no `switch` or `case`: use `match`",
     "related": [],
-    "rule": "foreign-switch",
     "severity": "error",
     "span": {
       "end": {

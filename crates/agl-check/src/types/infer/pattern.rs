@@ -130,13 +130,13 @@ impl Walk<'_, '_> {
             (0, Some(l)) => {
                 out.extend(subs.iter().filter_map(|&s| untyped(&self.ast, s)));
                 self.error(
-                    "E0200",
+                    "match-field-count-mismatch",
                     self.ast.span(l),
                     format!("`{name}` has no fields: write `{name}` alone"),
                 );
             }
             (n, None) => self.error(
-                "E0200",
+                "match-field-count-mismatch",
                 self.ast.span(p),
                 format!(
                     "`{name}` has {n} {}: write `{name}(…)` with a pattern for each",
@@ -174,7 +174,7 @@ impl Walk<'_, '_> {
                 }
                 let (outer, at) = (self.ast.span(*s), self.ast.span(inner));
                 let mut d = Diagnostic::error(
-                    "E0200",
+                    "match-field-form-invalid",
                     outer,
                     format!(
                         "`{name}` has one field, so it takes its sub-pattern positionally, without a label"
@@ -191,7 +191,7 @@ impl Walk<'_, '_> {
             _ => {
                 out.extend(subs.iter().filter_map(|&s| untyped(&self.ast, s)));
                 self.error(
-                    "E0200",
+                    "match-field-count-mismatch",
                     self.ast.span(list),
                     format!("`{name}` has one field: write one pattern, `{name}(p)`"),
                 );
@@ -236,7 +236,7 @@ impl Walk<'_, '_> {
                 _ => {
                     out.push((s, Ty::Unknown));
                     note(Diagnostic::error(
-                        "E0200",
+                        "match-field-form-invalid",
                         self.ast.span(s),
                         format!(
                             "`{name}` has {} fields, so each sub-pattern is `field` or `field: pattern`",
@@ -266,13 +266,13 @@ impl Walk<'_, '_> {
                         stray.push(span);
                     }
                     note(Diagnostic::error(
-                        "E0200",
+                        "match-field-unknown",
                         span,
                         format!("`{name}` has no field `{label}`"),
                     ));
                 }
                 Some(i) if seen.get(i).copied().unwrap_or(false) => note(Diagnostic::error(
-                    "E0200",
+                    "match-field-duplicate",
                     span,
                     format!("the field `{label}` is named twice in this pattern"),
                 )),
@@ -281,7 +281,7 @@ impl Walk<'_, '_> {
                         let order: Vec<String> =
                             fields.iter().map(|(f, _)| format!("`{f}`")).collect();
                         note(Diagnostic::error(
-                            "E0200",
+                            "match-field-order-invalid",
                             span,
                             format!(
                                 "write the fields of `{name}` in declaration order: {}",
@@ -314,7 +314,7 @@ impl Walk<'_, '_> {
         }
         match rest {
             None if !missing.is_empty() => note(Diagnostic::error(
-                "E0200",
+                "match-field-missing",
                 self.ast.span(list),
                 format!(
                     "this pattern does not name {}; name each field, or end the list with `..`",
@@ -332,7 +332,7 @@ impl Walk<'_, '_> {
                 }
                 let span = Span::new(self.ast.span(before).end as usize, end);
                 let mut d = Diagnostic::error(
-                    "E0200",
+                    "match-rest-unused",
                     self.ast.span(r),
                     format!("this pattern names every field of `{name}`, so `..` skips nothing"),
                 );
@@ -477,7 +477,11 @@ impl Walk<'_, '_> {
                 "this parameter pattern can fail to match (`{what}` does not cover every value); take a name and use `match` in the body"
             ),
         };
-        let mut d = Diagnostic::error("E0109", self.ast.span(pat), message);
+        let mut d = Diagnostic::error(
+            "match-binding-pattern-refutable",
+            self.ast.span(pat),
+            message,
+        );
         let inner = self
             .only_sub(pat)
             .filter(|&s| self.refutable(s) == Refut::No);
@@ -612,7 +616,7 @@ impl Walk<'_, '_> {
             }
             let what = self.source(pat);
             self.error(
-                "E0110",
+                "match-loop-pattern-invalid",
                 self.ast.span(pat),
                 format!(
                     "`while let` takes only `Some(p)`, not `{what}`: it loops while an `Option` is `Some`; use `while` with a `match` in the body"
@@ -625,7 +629,7 @@ impl Walk<'_, '_> {
         {
             let what = self.source(at);
             self.error(
-                "E0110",
+                "match-loop-pattern-refutable",
                 self.ast.span(inner),
                 format!(
                     "the pattern inside `Some(…)` of a `while let` must match every value, but `{what}` can fail; bind a name and use `match` in the body"
@@ -646,7 +650,7 @@ impl Walk<'_, '_> {
                 return;
             };
             self.error(
-                "E0111",
+                "match-guard-pattern-refutable",
                 self.ast.span(inner),
                 format!(
                     "the pattern inside `{wrapper}(…)` must match every value, but `{what}` can fail; use `match`"

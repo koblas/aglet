@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found an integer literal",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "this call does not match `write_string(String; content: String)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0320",
-    "docs": "agl explain E0320",
+    "code": "call-propagate-error-mismatch",
+    "docs": "agl explain call-propagate-error-mismatch",
     "fixes": [],
     "message": "`?` can return `json.Error`, which this function's error set `fs.Error` does not include",
     "related": [],
-    "rule": "try-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Bool`, found `Natural`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-prelude-redefinition-forbidden",
+    "docs": "agl explain name-prelude-redefinition-forbidden",
     "fixes": [],
     "message": "`Seq` is a prelude name, which cannot be redefined; choose another name",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-prelude-redefinition-forbidden",
+    "docs": "agl explain name-prelude-redefinition-forbidden",
     "fixes": [],
     "message": "`Map` is a prelude name, which cannot be redefined; choose another name",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {

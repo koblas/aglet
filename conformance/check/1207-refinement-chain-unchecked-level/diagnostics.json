@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Mid` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Mid` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "this literal does not fit `L`",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [],
     "message": "`Label` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {

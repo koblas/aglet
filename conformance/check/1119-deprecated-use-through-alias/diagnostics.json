@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -40,7 +40,6 @@
     ],
     "message": "`pricing.lookup` is deprecated: use `base_rates.rate`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

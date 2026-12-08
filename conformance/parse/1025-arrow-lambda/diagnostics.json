@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0035",
-    "docs": "agl explain E0035",
+    "code": "foreign-arrow-lambda",
+    "docs": "agl explain foreign-arrow-lambda",
     "fixes": [],
     "message": "a function value is written `fn(x) { … }`",
     "related": [],
-    "rule": "foreign-lambda",
     "severity": "error",
     "span": {
       "end": {

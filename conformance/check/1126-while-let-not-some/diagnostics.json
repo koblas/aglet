@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0110",
-    "docs": "agl explain E0110",
+    "code": "match-loop-pattern-invalid",
+    "docs": "agl explain match-loop-pattern-invalid",
     "fixes": [],
     "message": "`while let` takes only `Some(p)`, not `Ok(n)`: it loops while an `Option` is `Some`; use `while` with a `match` in the body",
     "related": [],
-    "rule": "loop-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0110",
-    "docs": "agl explain E0110",
+    "code": "match-loop-pattern-refutable",
+    "docs": "agl explain match-loop-pattern-refutable",
     "fixes": [],
     "message": "the pattern inside `Some(…)` of a `while let` must match every value, but `Some(n)` can fail; bind a name and use `match` in the body",
     "related": [],
-    "rule": "loop-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0110",
-    "docs": "agl explain E0110",
+    "code": "match-loop-pattern-refutable",
+    "docs": "agl explain match-loop-pattern-refutable",
     "fixes": [],
     "message": "the pattern inside `Some(…)` of a `while let` must match every value, but `0` can fail; bind a name and use `match` in the body",
     "related": [],
-    "rule": "loop-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0110",
-    "docs": "agl explain E0110",
+    "code": "match-loop-pattern-invalid",
+    "docs": "agl explain match-loop-pattern-invalid",
     "fixes": [],
     "message": "`while let` takes only `Some(p)`, not `x`: it loops while an `Option` is `Some`; use `while` with a `match` in the body",
     "related": [],
-    "rule": "loop-pattern",
     "severity": "error",
     "span": {
       "end": {

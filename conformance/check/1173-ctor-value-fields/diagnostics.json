@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "the constructor `Size` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(width, height) { Size(width: width, height: height) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "the constructor `Rect` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(w, h) { Rect(w: w, h: h) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -82,12 +80,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [],
     "message": "the constructor `Pair` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(left, right) { Pair(left: left, right: right) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -102,8 +99,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -128,7 +125,6 @@
     ],
     "message": "the constructor `geo.Size` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(width, height) { geo.Size(width: width, height: height) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -143,8 +139,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -169,7 +165,6 @@
     ],
     "message": "the constructor `geo.Rect` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(w, h) { geo.Rect(w: w, h: h) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -184,8 +179,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -210,7 +205,6 @@
     ],
     "message": "the constructor `Rect` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(w, h) { Rect(w: w, h: h) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -225,12 +219,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "a variant is not a member of its type: write `Rect`, not `Shape.Rect`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -245,12 +238,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -265,12 +257,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [],
     "message": "the constructor `Broken` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(a, b) { Broken(a: a, b: b) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

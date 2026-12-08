@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `c` is evaluated at compile time, where no foreign code runs: its initializer calls a dependency, which may call `step`, a function handed to dependency code, which calls `apply`, which calls a function value, which may be `g`, which calls the foreign function `bound`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {

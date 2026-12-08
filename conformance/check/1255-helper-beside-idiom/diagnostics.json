@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0043",
-    "docs": "agl explain E0043",
+    "code": "foreign-test-form",
+    "docs": "agl explain foreign-test-form",
     "fixes": [],
     "message": "a test is a function, `fn test_name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
     "related": [],
-    "rule": "foreign-test",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -46,7 +45,6 @@
     ],
     "message": "`forgot` is a helper that nothing calls; a test's name starts with `test_`, as in `test_forgot`",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {

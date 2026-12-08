@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
     "fixes": [],
     "message": "a placeholder cannot hold a string literal; bind the value to a name first, and embed the name",
     "related": [],
-    "rule": "placeholder-not-simple",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
     "fixes": [],
     "message": "a placeholder cannot hold a brace; bind the value to a name first, and embed the name",
     "related": [],
-    "rule": "placeholder-not-simple",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
     "fixes": [],
     "message": "empty placeholder; bind the value to a name first, and embed the name",
     "related": [],
-    "rule": "placeholder-not-simple",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
     "fixes": [],
     "message": "a placeholder cannot hold a comment; bind the value to a name first, and embed the name",
     "related": [],
-    "rule": "placeholder-not-simple",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
     "message": "`task.channel`'s type argument `T` would be `fs.File`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
     "fixes": [],
     "message": "cannot infer the type of this binding: `(Sender<_>, Receiver<_>)` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -100,8 +95,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -126,7 +121,6 @@
     ],
     "message": "`rx` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {

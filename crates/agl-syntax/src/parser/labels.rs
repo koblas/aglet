@@ -135,7 +135,7 @@ fn loop_label(
     let at = token_span(tokens, label);
     if l.repeats {
         found.push(Diagnostic::error(
-            "E0063",
+            "syntax-loop-label-duplicate",
             at,
             format!(
                 "`{name}` already labels a loop around this one; a label must differ from \
@@ -158,7 +158,7 @@ fn loop_label(
             {
                 found.push(
                     Diagnostic::error(
-                        "E0063",
+                        "syntax-jump-label-redundant",
                         token_span(tokens, n),
                         format!(
                             "this `{}` acts on its innermost loop and leaves through no \
@@ -192,7 +192,7 @@ fn loop_label(
              through no `match` or `select`, so each is written bare"
         )
     };
-    let mut d = Diagnostic::error("E0063", at, message);
+    let mut d = Diagnostic::error("syntax-loop-label-unused", at, message);
     if !edits.is_empty() {
         d = d.with_fix("remove the label", Applicability::Safe, edits);
     }
@@ -246,7 +246,7 @@ fn needs_label(
     }
     for j in bare {
         let d = Diagnostic::error(
-            "E0062",
+            "syntax-loop-label-missing",
             keyword_span(tree, j),
             format!(
                 "this `{kw}` leaves through a `match` or a `select`, so it names the loop it \
@@ -269,7 +269,7 @@ fn unknown_name(tree: &Tree, tokens: &[Token], src: &str, j: &Jump, found: &mut 
         return;
     };
     let mut d = Diagnostic::error(
-        "E0063",
+        "syntax-jump-label-unknown",
         token_span(tokens, n),
         format!(
             "`{}` labels no loop around this `{}`: a label is in scope only inside its \

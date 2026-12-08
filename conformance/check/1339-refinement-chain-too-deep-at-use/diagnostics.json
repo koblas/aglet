@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<Int>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `List<String>`, found `W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<W<List<…>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<…>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

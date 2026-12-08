@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0150",
-    "docs": "agl explain E0150",
+    "code": "name-module-line-mismatch",
+    "docs": "agl explain name-module-line-mismatch",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "a file in `src/quotes/` belongs to module `app.quotes`, not `app.quote`",
     "related": [],
-    "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {

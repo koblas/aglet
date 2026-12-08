@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`self` is captured by this closure, which works on its own copy, so `next`, which takes `mut self`, cannot change it: return the new value from the closure instead",
     "related": [],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -40,7 +39,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +53,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut self` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -75,7 +73,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -90,8 +87,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -110,7 +107,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -125,8 +121,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut self` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -145,7 +141,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -160,8 +155,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut self` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -180,7 +175,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -195,8 +189,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`a` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -215,7 +209,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -230,8 +223,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -250,7 +243,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -265,8 +257,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` here, and passed as `mut` inside the receiver earlier in the same call: the receiver that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -285,7 +277,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -300,8 +291,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is assigned inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; make the assignment before the call",
     "related": [
@@ -320,7 +311,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -335,8 +325,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and passed as `mut` inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -355,7 +345,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -370,8 +359,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -390,7 +379,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -405,8 +393,8 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`c` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
     "related": [
@@ -425,7 +413,6 @@
         }
       }
     ],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -440,8 +427,8 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`c` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
     "related": [
@@ -460,7 +447,6 @@
         }
       }
     ],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -475,8 +461,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -495,7 +481,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -510,8 +495,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -530,7 +515,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -545,8 +529,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take self` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -565,7 +549,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -580,8 +563,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`r` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -600,7 +583,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -615,8 +597,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -635,7 +617,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -650,8 +631,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed as `mut` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -670,7 +651,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -685,8 +665,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -705,7 +685,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -720,8 +699,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and read as the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -740,7 +719,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -755,8 +733,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -775,7 +753,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -790,8 +767,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed by read here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -810,7 +787,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -825,8 +801,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -845,7 +821,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -860,8 +835,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -880,7 +855,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -895,8 +869,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -915,7 +889,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -930,8 +903,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -950,7 +923,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -965,8 +937,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`r` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
@@ -985,7 +957,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -1000,8 +971,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1020,7 +991,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1035,8 +1005,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` inside an argument here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1055,7 +1025,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1070,8 +1039,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1090,7 +1059,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1105,8 +1073,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1125,7 +1093,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1140,8 +1107,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here, and given away inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1160,7 +1127,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1175,8 +1141,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1195,7 +1161,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1210,8 +1175,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1230,7 +1195,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1245,8 +1209,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1265,7 +1229,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1280,12 +1243,11 @@
     }
   },
   {
-    "code": "E0311",
-    "docs": "agl explain E0311",
+    "code": "call-bool-label-missing",
+    "docs": "agl explain call-bool-label-missing",
     "fixes": [],
     "message": "`k` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
     "related": [],
-    "rule": "unlabeled-bool",
     "severity": "error",
     "span": {
       "end": {
@@ -1300,8 +1262,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is assigned inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; make the assignment before the call",
     "related": [
@@ -1320,7 +1282,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1335,8 +1296,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed by read here, and passed as `mut self` inside the receiver earlier in the same call: the receiver that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1355,7 +1316,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1370,8 +1330,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut self` inside an argument here, and read as the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1390,7 +1350,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1405,8 +1364,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`xs` is passed as `mut self` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1425,7 +1384,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1440,8 +1398,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here, and passed with `take self` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1460,7 +1418,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1475,8 +1432,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1495,7 +1452,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1510,8 +1466,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1530,7 +1486,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1545,8 +1500,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1565,7 +1520,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1580,8 +1534,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1600,7 +1554,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1615,8 +1568,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` inside an argument here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1635,7 +1588,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1650,8 +1602,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1670,7 +1622,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1685,8 +1636,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1705,7 +1656,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1720,8 +1670,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1740,7 +1690,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1755,8 +1704,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an element here, and read earlier in the same list: an element that changes a variable must be the only one in its list to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1775,7 +1724,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1790,8 +1738,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an element here, and read earlier in the same tuple: an element that changes a variable must be the only one in its tuple to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1810,7 +1758,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1825,8 +1772,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and used inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1845,7 +1792,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1860,8 +1806,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is read here, and passed as `mut` inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1880,7 +1826,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1895,8 +1840,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside a placeholder here, and used inside a placeholder earlier in the same text literal: a placeholder that changes a variable must be the only one in its text literal to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1915,7 +1860,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1930,8 +1874,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside a bound here, and read earlier in the same range: a bound that changes a variable must be the only one in its range to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1950,7 +1894,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -1965,8 +1908,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed by read here, and passed as `mut` inside the callee earlier in the same call: the callee that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -1985,7 +1928,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2000,8 +1942,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -2020,7 +1962,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2035,8 +1976,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -2055,7 +1996,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2070,8 +2010,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`d` is passed as `mut` inside an operand here, and used inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -2090,7 +2030,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2105,8 +2044,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`k` is passed as `mut` inside an argument here, and called earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -2125,7 +2064,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2140,8 +2078,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`w` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -2160,7 +2098,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2175,8 +2112,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is passed as `mut` inside an operand here, and used inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
@@ -2195,7 +2132,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -2210,8 +2146,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`c` is assigned inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; make the assignment before the operation",
     "related": [
@@ -2230,7 +2166,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-range-value-forbidden",
+    "docs": "agl explain syntax-range-value-forbidden",
     "fixes": [],
     "message": "a range is not a value: ranges appear only in `for` headers, patterns and refinements",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {

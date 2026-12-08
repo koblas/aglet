@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0052",
-    "docs": "agl explain E0052",
+    "code": "syntax-comparison-chain-forbidden",
+    "docs": "agl explain syntax-comparison-chain-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -60,7 +60,6 @@
     ],
     "message": "comparisons do not chain: compare each pair and join them with `&&`",
     "related": [],
-    "rule": "chained-comparison",
     "severity": "error",
     "span": {
       "end": {

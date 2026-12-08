@@ -98,9 +98,9 @@ impl Package {
     /// (decision TS-15). Each use is reported, as for any unknown name.
     pub(crate) fn test_use(&self, unit: usize, decl: usize) -> Option<&'static str> {
         if !self.may_use(unit, decl) {
-            Some("E0801")
+            Some("test-item-use-forbidden")
         } else if self.is_integration(decl) && !self.is_integration(unit) {
-            Some("E0821")
+            Some("test-integration-item-forbidden")
         } else {
             None
         }
@@ -213,7 +213,7 @@ fn reserved_dir(u: &Unit, package: &str) -> Option<Diagnostic> {
     let decl = ast.node_of(root, SyntaxKind::ModuleDecl)?;
     let span = ast.span(ast.node_of(decl, SyntaxKind::ModPath)?);
     Some(Diagnostic::error(
-        "E0150",
+        "name-spec-directory-forbidden",
         span,
         format!(
             "`src/spec/` cannot hold modules: `{package}.spec` is the module of the test files \
@@ -246,7 +246,7 @@ fn check_module_line(u: &Unit, expected: &str, valid: bool) -> Option<Diagnostic
     if valid {
         Some(
             Diagnostic::error(
-                "E0150",
+                "name-module-line-mismatch",
                 span,
                 format!("a file in `{dir}/` belongs to module `{expected}`, not `{written}`"),
             )
@@ -258,7 +258,7 @@ fn check_module_line(u: &Unit, expected: &str, valid: bool) -> Option<Diagnostic
         )
     } else {
         Some(Diagnostic::error(
-            "E0150",
+            "name-module-directory-invalid",
             span,
             format!(
                 "`{dir}/` is not a module path: each directory under `{root}/` must be a module \

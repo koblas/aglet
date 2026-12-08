@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0018",
-    "docs": "agl explain E0018",
+    "code": "lex-character-invalid",
+    "docs": "agl explain lex-character-invalid",
     "fixes": [],
     "message": "unexpected characters `@@@@`",
     "related": [],
-    "rule": "unexpected-character",
     "severity": "error",
     "span": {
       "end": {

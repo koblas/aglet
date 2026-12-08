@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[foreign] sources` must be a list of strings, as `sources = [\"c/shim.c\"]`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0940",
-    "docs": "agl explain E0940",
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
     "fixes": [],
     "message": "`[foreign] link` must be a list of strings, as `link = [\"zstd\"]`",
     "related": [],
-    "rule": "bad-manifest",
     "severity": "error",
     "span": {
       "end": {

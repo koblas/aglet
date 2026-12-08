@@ -710,7 +710,7 @@ impl Walk<'_, '_> {
             "the arms above it match every value it matches"
         };
         let mut d = Diagnostic::error(
-            "E0108",
+            "match-arm-unreachable",
             self.ast.span(p),
             format!("this arm is never reached: {why}"),
         );
@@ -746,7 +746,7 @@ impl Walk<'_, '_> {
     /// assumed exhaustive (decision FL-10).
     fn too_complex(&mut self, m: u32) {
         self.error(
-            "E0107",
+            "match-coverage-uncheckable",
             self.ast.span(m),
             "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`".to_string(),
         );
@@ -778,7 +778,11 @@ impl Walk<'_, '_> {
         };
         // The whole match, as DOC-SPEC 14's example spans it.
         let span = self.ast.span(m);
-        let mut d = Diagnostic::error("E0107", span, format!("match does not cover {list}"));
+        let mut d = Diagnostic::error(
+            "match-arms-not-exhaustive",
+            span,
+            format!("match does not cover {list}"),
+        );
         if let Some(at) = missing.iter().find_map(|w| self.declared_at(w, 0)) {
             d.related.push(Related {
                 span: at,

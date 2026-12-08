@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -40,7 +40,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -55,12 +54,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -75,12 +73,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -95,12 +92,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Less` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -115,12 +111,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`1` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -135,12 +130,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`1..=9` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -155,12 +149,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`\"a\"` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -175,12 +168,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`e is Missing` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -195,12 +187,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Some(a)` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -215,12 +206,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Some(Some(a))` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -235,8 +225,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -275,7 +265,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -290,12 +279,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
     "fixes": [],
     "message": "the pattern `Some` matches `Option<_>`, but the value has type `Int`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -310,8 +298,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -350,7 +338,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -365,12 +352,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -385,12 +371,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is out of range for `Int8`, which holds -128 to 127",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -405,8 +390,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -445,7 +430,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -460,8 +444,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -500,7 +484,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Ok(n)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -515,12 +498,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Ok(Some(x))` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -535,8 +517,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -589,7 +571,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -604,12 +585,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -624,8 +604,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -664,7 +644,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -679,8 +658,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -719,7 +698,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -734,12 +712,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -754,8 +731,8 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [
       {
         "applicability": "review",
@@ -794,7 +771,6 @@
     ],
     "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {

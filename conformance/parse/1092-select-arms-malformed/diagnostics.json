@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected a name, `_` or `else` to start the select arm, found `Some`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `=`, found `.`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `=`, found `a`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `=>`, found `3`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `=>`, found `+`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -100,8 +95,8 @@
     }
   },
   {
-    "code": "E0053",
-    "docs": "agl explain E0053",
+    "code": "syntax-arm-comma-missing",
+    "docs": "agl explain syntax-arm-comma-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -140,7 +135,6 @@
     ],
     "message": "every select arm ends with `,`, the last one included",
     "related": [],
-    "rule": "match-arm-comma",
     "severity": "error",
     "span": {
       "end": {
@@ -155,12 +149,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found `defer`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -175,12 +168,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-select-else-misplaced",
+    "docs": "agl explain syntax-select-else-misplaced",
     "fixes": [],
     "message": "the `else` arm of a `select` is written last, and only once",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -195,12 +187,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-select-else-misplaced",
+    "docs": "agl explain syntax-select-else-misplaced",
     "fixes": [],
     "message": "the `else` arm of a `select` is written last, and only once",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -215,8 +206,8 @@
     }
   },
   {
-    "code": "E0053",
-    "docs": "agl explain E0053",
+    "code": "syntax-arm-comma-missing",
+    "docs": "agl explain syntax-arm-comma-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -241,7 +232,6 @@
     ],
     "message": "every select arm ends with `,`, the last one included",
     "related": [],
-    "rule": "match-arm-comma",
     "severity": "error",
     "span": {
       "end": {
@@ -256,12 +246,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `=>`, found `if`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -276,12 +265,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected `,` after the select arm, found `2`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -296,12 +284,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found `=>`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -316,12 +303,11 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
     "message": "expected an expression, found `=>`",
     "related": [],
-    "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
@@ -336,8 +322,8 @@
     }
   },
   {
-    "code": "E0053",
-    "docs": "agl explain E0053",
+    "code": "syntax-arm-comma-missing",
+    "docs": "agl explain syntax-arm-comma-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -362,7 +348,6 @@
     ],
     "message": "every select arm ends with `,`, the last one included",
     "related": [],
-    "rule": "match-arm-comma",
     "severity": "error",
     "span": {
       "end": {

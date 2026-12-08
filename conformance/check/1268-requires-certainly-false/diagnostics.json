@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is -3 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is -5..=-1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is ..=0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n % 2 == 0` of `halve` false: `n` is 3 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n >= 0 && n <= 9` of `digit` false: `n` is 12 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n < 0 || n > 100` of `outside` false: `n` is 0..=100 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires !(n == 0)` of `not_zero` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires lo <= hi` of `between` false: `lo` is 50..=60 and `hi` is 0..=10 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 10` of `both` false: `n` is 5 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires by >= 0` of `advance` false: `by` is -1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n >= 1` of `at_least_one` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0201",
-    "docs": "agl explain E0201",
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
     "fixes": [],
     "message": "this literal is out of range for `Int8`, which holds -128 to 127",
     "related": [],
-    "rule": "literal-out-of-range",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n.abs() < 10` of `small_abs` false: `n` is -50 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n.min(3) > 5` of `low_min` false: `n` is 9 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n.max(20) < 10` of `high_max` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n.clamp(low: 0, high: 5) > 7` of `clamped` false: `n` is 1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n < Int.max_value` of `below_top` false: `n` is 9223372036854775807 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -380,12 +361,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n == 5` of `same` false: `n` is 51..=100 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -400,12 +380,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n != 5` of `differs` false: `n` is 5 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -420,12 +399,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `picked` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -440,8 +418,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -486,7 +464,6 @@
     ],
     "message": "`Pos` takes 1.., but this value is 0",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -501,12 +478,11 @@
     }
   },
   {
-    "code": "E0710",
-    "docs": "agl explain E0710",
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
     "fixes": [],
     "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
     "related": [],
-    "rule": "divisor-may-be-zero",
     "severity": "error",
     "span": {
       "end": {
@@ -521,12 +497,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "`requires false` of `never` reads no parameter and is false at every call, this one included; fix the clause, or remove the call",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -541,12 +516,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires self > 50` of `big` false: `self` is 10 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -561,12 +535,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
     "fixes": [],
     "message": "`size` adds a `requires` clause that `Sized.size` does not have, and a caller through `Sized` cannot see it: check the condition in the body",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -581,12 +554,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0 && xs.len() > 0` of `both_parts` false: `n` is -1 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {
@@ -601,12 +573,11 @@
     }
   },
   {
-    "code": "E0701",
-    "docs": "agl explain E0701",
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
     "fixes": [],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
     "related": [],
-    "rule": "requires-certainly-false",
     "severity": "error",
     "span": {
       "end": {

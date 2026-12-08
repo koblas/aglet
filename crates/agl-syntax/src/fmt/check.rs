@@ -28,7 +28,7 @@ pub fn check_file(src: &str) -> Result<Vec<Diagnostic>, String> {
             .and_then(|rest| rest.find('\n'))
             .map_or(src.len(), |i| start + i);
         let d = Diagnostic::error(
-            "E0010",
+            "format-file-not-canonical",
             Span::new(start, end),
             "not in canonical form; `agl fmt` rewrites the file",
         )

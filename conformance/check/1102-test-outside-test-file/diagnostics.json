@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-prelude-redefinition-forbidden",
+    "docs": "agl explain name-prelude-redefinition-forbidden",
     "fixes": [],
     "message": "`Test` is a prelude name, which cannot be redefined; choose another name",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
     "fixes": [],
     "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {

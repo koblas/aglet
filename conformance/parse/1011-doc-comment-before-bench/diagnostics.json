@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0060",
-    "docs": "agl explain E0060",
+    "code": "syntax-doc-comment-unused",
+    "docs": "agl explain syntax-doc-comment-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "a doc comment documents the item or member that follows it, and none follows here; a plain comment is `//`",
     "related": [],
-    "rule": "stray-doc-comment",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0152",
-    "docs": "agl explain E0152",
+    "code": "name-variant-duplicate",
+    "docs": "agl explain name-variant-duplicate",
     "fixes": [],
     "message": "variant `Red` is already declared in module `app` (first declared in src/a.agl); variant names are unique within a module",
     "related": [],
-    "rule": "duplicate-variant",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0152",
-    "docs": "agl explain E0152",
+    "code": "name-variant-duplicate",
+    "docs": "agl explain name-variant-duplicate",
     "fixes": [],
     "message": "variant `Calm` is already declared in module `app`; variant names are unique within a module",
     "related": [
@@ -40,7 +39,6 @@
         }
       }
     ],
-    "rule": "duplicate-variant",
     "severity": "error",
     "span": {
       "end": {

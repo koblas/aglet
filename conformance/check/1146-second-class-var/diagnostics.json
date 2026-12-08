@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Clock` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Io` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Task<Int>` is a task, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -80,8 +76,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -106,7 +102,6 @@
     ],
     "message": "`job` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `job` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -121,12 +116,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Group` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {

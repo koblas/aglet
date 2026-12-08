@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`u` (`Upload`) must be finished on every path that leaves normally, and is not: finish it with `done` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`b` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -175,12 +170,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "this `_` drops a resource (`stream.Writer<fs.File>`) that must be finished: bind it, then finish it or give it away",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -195,8 +189,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self.out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -215,7 +209,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -230,8 +223,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -250,7 +243,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -265,8 +257,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -285,7 +277,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -300,8 +291,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -320,7 +311,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -335,12 +325,11 @@
     }
   },
   {
-    "code": "E0331",
-    "docs": "agl explain E0331",
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
     "fixes": [],
     "message": "`let _ =` discards this `stream.Writer<fs.File>`; handle it with `?` or `match`, or return it",
     "related": [],
-    "rule": "discarded-result",
     "severity": "error",
     "span": {
       "end": {
@@ -355,8 +344,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -375,7 +364,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -390,8 +378,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
     "related": [
@@ -410,7 +398,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -425,8 +412,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`o` (`Option<stream.Writer<fs.File>>`) must be finished on every path that leaves normally, and is not: finish what it holds in a `match`, return it, or pass it on with `take`",
     "related": [
@@ -445,7 +432,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -460,12 +446,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Option<stream.Writer<fs.File>>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -480,8 +465,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`p` (`(stream.Writer<fs.File>, Int)`) must be finished on every path that leaves normally, and is not: take it apart with `let` and finish each element, return it, or pass it on with `take`",
     "related": [
@@ -500,7 +485,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -515,8 +499,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`r` (`Result<stream.Writer<fs.File>, Cancelled | fs.Error>`) must be finished on every path that leaves normally, and is not: finish what it holds in a `match`, return it, or pass it on with `take`",
     "related": [
@@ -535,7 +519,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -550,12 +533,11 @@
     }
   },
   {
-    "code": "E0422",
-    "docs": "agl explain E0422",
+    "code": "resource-wrapped-call-forbidden",
+    "docs": "agl explain resource-wrapped-call-forbidden",
     "fixes": [],
     "message": "`Result<stream.Writer<fs.File>, Cancelled | fs.Error>` holds a resource, which can only be matched or propagated with `?`, so `is_ok` cannot be called on it: take the resource out with `match`",
     "related": [],
-    "rule": "resource-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -570,8 +552,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`other` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -590,7 +572,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -605,8 +586,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`self` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -625,7 +606,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -640,8 +620,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -660,7 +640,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -675,8 +654,8 @@
     }
   },
   {
-    "code": "E0501",
-    "docs": "agl explain E0501",
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
     "fixes": [],
     "message": "`i.w` was given away, so `i` can no longer be used whole: a resource or task has one owner",
     "related": [
@@ -695,7 +674,6 @@
         }
       }
     ],
-    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
@@ -710,8 +688,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -730,7 +708,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -745,8 +722,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -765,7 +742,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -780,8 +756,8 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
     "related": [
@@ -800,7 +776,6 @@
         }
       }
     ],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -815,12 +790,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {
@@ -835,12 +809,11 @@
     }
   },
   {
-    "code": "E0500",
-    "docs": "agl explain E0500",
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
     "fixes": [],
     "message": "`i` (`Inner`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with `done`",
     "related": [],
-    "rule": "resource-not-finished",
     "severity": "error",
     "span": {
       "end": {

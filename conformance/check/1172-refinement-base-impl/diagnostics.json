@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Ord`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Add`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Show`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Walk`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Small` is a refinement of `Pct`, which already implements `Ord`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Pct`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Conv`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Small` is a refinement of `Pct`, which already implements `Conv`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Pct`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Sub`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Make`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -180,8 +171,8 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`impl Every for Pct` overlaps the earlier `impl Every for T`: a type implements an interface at most once, whatever the interface's arguments",
     "related": [
@@ -200,7 +191,6 @@
         }
       }
     ],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -215,12 +205,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Show`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -235,12 +224,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `meter.Gauge`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -255,12 +243,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Pct` is a refinement of `Int`, which already implements `Late`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -275,12 +262,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Small` is a refinement of `Pct`, which already implements `Label`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Pct`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -295,12 +281,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Natural` is a refinement of `Int`, which already implements `Walk`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Natural = new Int`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0022",
-    "docs": "agl explain E0022",
+    "code": "foreign-compound-assignment",
+    "docs": "agl explain foreign-compound-assignment",
     "fixes": [],
     "message": "`++` is not an operator; write `x = x + 1`",
     "related": [],
-    "rule": "foreign-compound-assignment",
     "severity": "error",
     "span": {
       "end": {

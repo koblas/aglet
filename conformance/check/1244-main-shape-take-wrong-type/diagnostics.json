@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`Int` is not a resource type or a task, so `io` cannot be taken: write it without `take`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0195",
-    "docs": "agl explain E0195",
+    "code": "type-main-signature-invalid",
+    "docs": "agl explain type-main-signature-invalid",
     "fixes": [],
     "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `io` is `Int`, not `Io`",
     "related": [],
-    "rule": "main-shape",
     "severity": "error",
     "span": {
       "end": {

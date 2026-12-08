@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "the alias `helper` is already an item of this module; choose another alias",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0153",
-    "docs": "agl explain E0153",
+    "code": "import-qualifier-duplicate",
+    "docs": "agl explain import-qualifier-duplicate",
     "fixes": [],
     "message": "`time` is already imported; two imports cannot bind one name, so choose another alias",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "import-clash",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0153",
-    "docs": "agl explain E0153",
+    "code": "import-module-duplicate",
+    "docs": "agl explain import-module-duplicate",
     "fixes": [],
     "message": "`app.left.item` is already imported in this file",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "import-clash",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0153",
-    "docs": "agl explain E0153",
+    "code": "import-module-duplicate",
+    "docs": "agl explain import-module-duplicate",
     "fixes": [],
     "message": "`app.left.item` is already imported in this file",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "import-clash",
     "severity": "error",
     "span": {
       "end": {

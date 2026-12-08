@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`Tag.tag` here is `Word.tag`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -67,7 +66,6 @@
     ],
     "message": "`Tag.tag` here is `Word.tag`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -108,7 +106,6 @@
     ],
     "message": "`Mk.mk` here is `Word.mk`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -123,8 +120,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -149,7 +146,6 @@
     ],
     "message": "`Mk.mk` here is `Word.mk`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -164,8 +160,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -190,7 +186,6 @@
     ],
     "message": "`Mk.mk` here is `Word.mk`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -205,8 +200,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -231,7 +226,6 @@
     ],
     "message": "`Tag.tag` here is `Word.tag`: write it through the type",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

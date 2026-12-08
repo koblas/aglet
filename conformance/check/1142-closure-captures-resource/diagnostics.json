@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `h`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `u`, a resource (`Upload`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `self`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {

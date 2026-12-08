@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0930",
-    "docs": "agl explain E0930",
+    "code": "package-interface-stale",
+    "docs": "agl explain package-interface-stale",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`src/api.agli` is stale: it no longer matches the module's public interface",
     "related": [],
-    "rule": "api-stale",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0930",
-    "docs": "agl explain E0930",
+    "code": "package-interface-misplaced",
+    "docs": "agl explain package-interface-misplaced",
     "fixes": [],
     "message": "`src/gone/api.agli` is not in a module: no `.agl` file is in its directory; run `agl api`, which removes it",
     "related": [],
-    "rule": "api-stale",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0930",
-    "docs": "agl explain E0930",
+    "code": "package-interface-missing",
+    "docs": "agl explain package-interface-missing",
     "fixes": [
       {
         "applicability": "safe",
@@ -87,7 +85,6 @@
     ],
     "message": "`src/ledger/api.agli` is missing: every module under `src/` has an interface file",
     "related": [],
-    "rule": "api-stale",
     "severity": "error",
     "span": {
       "end": {

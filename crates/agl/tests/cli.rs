@@ -94,7 +94,7 @@ fn check_reports_e0010_and_passes_a_canonical_file() {
     std::fs::write(&f, MESSY).unwrap();
     let o = agl(&["check"], &d);
     assert_eq!(code(&o), 1, "{o:?}");
-    assert!(String::from_utf8_lossy(&o.stdout).contains("E0010"));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("format-file-not-canonical"));
     assert_eq!(read(&f), MESSY, "check never writes");
 
     std::fs::write(&f, CANONICAL).unwrap();
@@ -344,7 +344,7 @@ fn check_runs_the_names_pass_on_a_package() {
     assert_eq!(code(&o), 1, "{o:?}");
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(
-        out.contains("src/main.agl") && out.contains("E0161"),
+        out.contains("src/main.agl") && out.contains("name-binding-unused"),
         "{out}"
     );
 
@@ -392,12 +392,14 @@ fn api_writes_checks_and_diffs() {
     assert_eq!(code(&o), 1, "{o:?}");
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(
-        out.contains("src/api.agli:1:1-1:1: error[E0930] `src/api.agli` is missing"),
+        out.contains(
+            "src/api.agli:1:1-1:1: error[package-interface-missing] `src/api.agli` is missing"
+        ),
         "{out}"
     );
     assert!(
         out.contains(
-            "src/old/api.agli:1:1-1:15: error[E0930] `src/old/api.agli` is not in a module"
+            "src/old/api.agli:1:1-1:15: error[package-interface-misplaced] `src/old/api.agli` is not in a module"
         ),
         "{out}"
     );
@@ -406,7 +408,10 @@ fn api_writes_checks_and_diffs() {
     let o = agl(&["api", "--check", "--json"], &d);
     assert_eq!(code(&o), 1, "{o:?}");
     let out = String::from_utf8_lossy(&o.stdout);
-    assert!(out.contains("\"code\":\"E0930\""), "{out}");
+    assert!(
+        out.contains("\"code\":\"package-interface-missing\""),
+        "{out}"
+    );
 
     // `agl api` writes the file and removes the orphan; `--check` passes.
     let o = agl(&["api"], &d);
@@ -453,8 +458,8 @@ fn api_on_a_package_with_errors_prints_diagnostics_only() {
         let o = agl(args, &d);
         assert_eq!(code(&o), 1, "{o:?}");
         let out = String::from_utf8_lossy(&o.stdout);
-        assert!(out.contains("E0200"), "{out}");
-        assert!(!out.contains("E0930"), "{out}");
+        assert!(out.contains("type-value-mismatch"), "{out}");
+        assert!(!out.contains("package-interface-"), "{out}");
     }
     assert_eq!(read(&d.join("src/api.agli")), "module app\n");
 }
@@ -811,7 +816,7 @@ fn test_json_of_a_package_that_does_not_check() {
     let text = String::from_utf8_lossy(&o.stdout);
     let first: serde_json::Value =
         serde_json::from_str(text.lines().next().expect("a line")).expect("JSON");
-    assert_eq!(first["code"], "E0261", "{text}");
+    assert_eq!(first["code"], "type-constant-traps", "{text}");
 }
 
 #[test]
@@ -940,4 +945,45 @@ fn fix_reports_each_rewritten_file_in_json() {
             serde_json::json!({ "file": "src/main.agl", "action": "fixed" }),
         ]
     );
+}
+
+fn explain(name: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(["explain", name])
+        .output()
+        .expect("run agl")
+}
+
+#[test]
+fn explain_prints_a_name_its_summary_and_whether_it_is_provisional() {
+    let o = explain("type-value-mismatch");
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.starts_with("type-value-mismatch: "), "{out}");
+    assert!(!out.contains("Provisional"), "{out}");
+
+    let o = explain("lex-bom-forbidden");
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.starts_with("lex-bom-forbidden: "), "{out}");
+    assert!(out.contains("Provisional name"), "{out}");
+}
+
+#[test]
+fn explain_rejects_an_unknown_name_and_points_an_old_number_at_the_names() {
+    for (name, hint) in [
+        ("type-value-mismatchx", false),
+        ("TYPE-VALUE-MISMATCH", false),
+        ("E0200", true),
+    ] {
+        let o = explain(name);
+        assert_eq!(code(&o), 2, "{name}: {o:?}");
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(err.contains("no diagnostic"), "{name}: {err}");
+        assert_eq!(
+            err.contains("diagnostics are named now"),
+            hint,
+            "{name}: {err}"
+        );
+    }
 }

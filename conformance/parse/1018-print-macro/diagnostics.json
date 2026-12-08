@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0029",
-    "docs": "agl explain E0029",
+    "code": "foreign-print-call",
+    "docs": "agl explain foreign-print-call",
     "fixes": [],
     "message": "there are no macros: print with `io.console.print(…)` or log with `io.log.info(…)`",
     "related": [],
-    "rule": "foreign-print",
     "severity": "error",
     "span": {
       "end": {

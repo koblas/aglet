@@ -173,7 +173,12 @@ fn check_unit(
                     .any(|p| p.start <= r.span.start && r.span.end <= p.end)
             })
         };
-        out.retain(|d| !(d.code == "E0400" && missed(d)));
+        out.retain(|d| {
+            !(matches!(
+                d.code,
+                "name-binding-immutable" | "name-temporary-immutable"
+            ) && missed(d))
+        });
     }
     if !typed.stray.is_empty() || !typed.dead.is_empty() {
         let dead = |s: &agl_syntax::Span| {
@@ -182,7 +187,9 @@ fn check_unit(
                 .iter()
                 .any(|p| p.start <= s.start && s.end <= p.end)
         };
-        out.retain(|d| !(d.code == "E0161" && (typed.stray.contains(&d.span) || dead(&d.span))));
+        out.retain(|d| {
+            !(d.code == "name-binding-unused" && (typed.stray.contains(&d.span) || dead(&d.span)))
+        });
     }
     (typed.laws, typed.reach, typed.facts)
 }

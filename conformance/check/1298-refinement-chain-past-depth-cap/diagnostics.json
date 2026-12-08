@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0254",
-    "docs": "agl explain E0254",
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
     "fixes": [],
     "message": "`T128` refines `T127`, which is 128 levels deep, so `T128` is 129: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {

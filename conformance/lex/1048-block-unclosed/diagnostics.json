@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0015",
-    "docs": "agl explain E0015",
+    "code": "lex-block-not-closed",
+    "docs": "agl explain lex-block-not-closed",
     "fixes": [],
     "message": "block string is not closed: the rest of the file is its content",
     "related": [],
-    "rule": "block-not-closed",
     "severity": "error",
     "span": {
       "end": {

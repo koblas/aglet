@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`p` is passed as `mut` here and by read earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`p` cannot be changed by `merge`, which takes `mut self`: `p` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -210,8 +204,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -230,7 +224,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -245,12 +238,11 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`c` is captured by this closure, which works on its own copy, so `merge`, which takes `mut self`, cannot change it: return the new value from the closure instead",
     "related": [],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -265,8 +257,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -285,7 +277,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -300,8 +291,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` here and by read earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -320,7 +311,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -335,8 +325,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -355,7 +345,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -370,8 +359,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed with `take` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -390,7 +379,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {
@@ -405,8 +393,8 @@
     }
   },
   {
-    "code": "E0410",
-    "docs": "agl explain E0410",
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
     "fixes": [],
     "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
@@ -425,7 +413,6 @@
         }
       }
     ],
-    "rule": "overlapping-mut",
     "severity": "error",
     "span": {
       "end": {

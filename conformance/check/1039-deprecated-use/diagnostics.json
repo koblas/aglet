@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -40,7 +40,6 @@
     ],
     "message": "`old.rate` is deprecated: use `rates.rate`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -55,8 +54,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -81,7 +80,6 @@
     ],
     "message": "`total` is deprecated: use `sum`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -96,8 +94,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -122,7 +120,6 @@
     ],
     "message": "`pricing.lookup` is deprecated: use `pricing.price_of`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -137,8 +134,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -163,7 +160,6 @@
     ],
     "message": "`total` is deprecated: use `sum`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -178,8 +174,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -204,7 +200,6 @@
     ],
     "message": "`pricing.Money.dollars` is deprecated: use `pricing.Money.usd`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -219,8 +214,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -245,7 +240,6 @@
     ],
     "message": "`total` is deprecated: use `sum`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +254,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "this call does not match `Money(Int)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -280,8 +273,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -306,7 +299,6 @@
     ],
     "message": "`lookup` is deprecated: use `price_of`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {

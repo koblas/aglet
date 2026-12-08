@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Word` is a refinement of `String`, which already implements `Show`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Word = new String`",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {

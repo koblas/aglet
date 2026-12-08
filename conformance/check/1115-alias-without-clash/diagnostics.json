@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0158",
-    "docs": "agl explain E0158",
+    "code": "import-alias-redundant",
+    "docs": "agl explain import-alias-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -54,7 +54,6 @@
     ],
     "message": "no other import of this file binds `time`, so `std.time` needs no alias",
     "related": [],
-    "rule": "alias-without-clash",
     "severity": "error",
     "span": {
       "end": {
@@ -69,8 +68,8 @@
     }
   },
   {
-    "code": "E0158",
-    "docs": "agl explain E0158",
+    "code": "import-alias-redundant",
+    "docs": "agl explain import-alias-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -109,7 +108,6 @@
     ],
     "message": "`app.left.item` already binds `item`; the alias repeats it",
     "related": [],
-    "rule": "alias-without-clash",
     "severity": "error",
     "span": {
       "end": {
@@ -124,8 +122,8 @@
     }
   },
   {
-    "code": "E0158",
-    "docs": "agl explain E0158",
+    "code": "import-alias-redundant",
+    "docs": "agl explain import-alias-redundant",
     "fixes": [
       {
         "applicability": "safe",
@@ -164,7 +162,6 @@
     ],
     "message": "no other import of this file binds `item`, so `app.left.item` needs no alias",
     "related": [],
-    "rule": "alias-without-clash",
     "severity": "error",
     "span": {
       "end": {
@@ -179,12 +176,11 @@
     }
   },
   {
-    "code": "E0158",
-    "docs": "agl explain E0158",
+    "code": "import-alias-redundant",
+    "docs": "agl explain import-alias-redundant",
     "fixes": [],
     "message": "no other import of this file binds `time`, so `std.time` needs no alias",
     "related": [],
-    "rule": "alias-without-clash",
     "severity": "error",
     "span": {
       "end": {

@@ -1,3 +1,3 @@
 fixed src/main.agl
-src/main.agl:5:3-5:10: error[E0199] unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file (unknown-name)
-  docs: agl explain E0199
+src/main.agl:5:3-5:10: error[name-value-unknown] unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file
+  docs: agl explain name-value-unknown

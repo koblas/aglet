@@ -114,7 +114,7 @@ impl Parser<'_> {
     fn too_deep(&mut self) {
         let at = self.span_at(self.cur.current_index());
         self.diags.push(Diagnostic::error(
-            "E0059",
+            "syntax-nesting-excessive",
             at,
             format!("nesting is deeper than {MAX_DEPTH} levels"),
         ));

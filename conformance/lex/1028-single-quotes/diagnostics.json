@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0018",
-    "docs": "agl explain E0018",
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "single quotes do not delimit strings; string literals use `\"`",
     "related": [],
-    "rule": "unexpected-character",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0018",
-    "docs": "agl explain E0018",
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "single quotes do not delimit strings; string literals use `\"`",
     "related": [],
-    "rule": "unexpected-character",
     "severity": "error",
     "span": {
       "end": {

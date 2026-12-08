@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `applied` is evaluated at compile time, where no foreign code runs: its initializer hands a function value to a dependency, which may call the foreign function `bound`",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `through_method` is evaluated at compile time, where no foreign code runs: its initializer hands a function value to a dependency, which may call the foreign function `bound`",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `direct` is evaluated at compile time, where no foreign code runs: its initializer hands a function value to a dependency, which may call the foreign function `bound`",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `via_function` is evaluated at compile time, where no foreign code runs: its initializer calls `run`, which hands a function value to a dependency, which may call the foreign function `bound`",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `via_local` is evaluated at compile time, where no foreign code runs: its initializer calls `built`, which calls a dependency, which may call the foreign function `bound`, a function handed to dependency code",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -175,8 +170,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `via_late_var` is evaluated at compile time, where no foreign code runs: its initializer calls `looped`, which calls a dependency, which may call the foreign function `bound`, a function handed to dependency code",
     "related": [
@@ -195,7 +190,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -210,8 +204,8 @@
     }
   },
   {
-    "code": "E0263",
-    "docs": "agl explain E0263",
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
     "message": "the constant `via_field` is evaluated at compile time, where no foreign code runs: its initializer calls `written`, which calls a dependency, which may call the foreign function `bound`, a function handed to dependency code",
     "related": [
@@ -230,7 +224,6 @@
         }
       }
     ],
-    "rule": "foreign-constant",
     "severity": "error",
     "span": {
       "end": {

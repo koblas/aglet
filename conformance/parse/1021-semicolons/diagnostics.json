@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0031",
-    "docs": "agl explain E0031",
+    "code": "foreign-statement-semicolon",
+    "docs": "agl explain foreign-statement-semicolon",
     "fixes": [
       {
         "applicability": "safe",
@@ -54,7 +54,6 @@
     ],
     "message": "a statement ends at the end of its line; there is no `;`",
     "related": [],
-    "rule": "foreign-semicolon",
     "severity": "error",
     "span": {
       "end": {

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-misplaced",
+    "docs": "agl explain type-impl-misplaced",
     "fixes": [],
     "message": "`impl stream.Source for fs.File` must be in the module that defines `stream.Source` or the one that defines `fs.File`, and this module defines neither",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-misplaced",
+    "docs": "agl explain type-impl-misplaced",
     "fixes": [],
     "message": "`impl stream.Source for Int` must be in the module that defines `stream.Source` or the one that defines `Int`, and this module defines neither",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {

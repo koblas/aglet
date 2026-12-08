@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`List<String>` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; wrap it in a `type` of your own that has `impl Show`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {

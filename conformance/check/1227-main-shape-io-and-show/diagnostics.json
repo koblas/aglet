@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0195",
-    "docs": "agl explain E0195",
+    "code": "type-main-signature-invalid",
+    "docs": "agl explain type-main-signature-invalid",
     "fixes": [],
     "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `io` is `Int`, not `Io`",
     "related": [],
-    "rule": "main-shape",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Plain` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; write `impl Show for Plain`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {

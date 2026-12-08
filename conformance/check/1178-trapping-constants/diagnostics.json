@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `too_big` traps with Overflow: the result does not fit `UInt8`",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `later` traps with Todo: reached `todo`",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `checked` traps with Assertion: n must be positive, at src/main.agl:35:3",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `halved` traps with Contract: `requires n % 2 == 0` is false; n = 3",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `runaway` traps with StackOverflow: more than 2000 calls deep, at src/main.agl:52:3",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `huge` traps with OutOfMemory: the heap passed its limit of 16 MiB",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `grown` traps with OutOfMemory: the heap passed its limit of 16 MiB, at src/main.agl:58:9",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `Grid.side` traps with Assertion: n must be positive, at src/main.agl:35:3",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `big` traps with Overflow: the result does not fit `Int`, at src/main.agl:64:3",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {

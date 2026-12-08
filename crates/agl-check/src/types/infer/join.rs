@@ -687,7 +687,7 @@ impl Walk<'_, '_> {
         }
         let (on, bn) = (self.name_of(o), self.name_of(base));
         self.error(
-            "E0197",
+            "type-opaque-construction-forbidden",
             span,
             format!(
                 "`{on}` is `pub opaque`: only its own module makes its values, so this `{bn}` cannot be one here, even one that fits"

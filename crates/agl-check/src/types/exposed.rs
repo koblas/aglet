@@ -150,7 +150,7 @@ impl Exposure<'_, '_> {
         let what = it.kind.noun();
         let owner = describe(ast, item);
         let mut d = Diagnostic::error(
-            "E0197",
+            "name-private-type-exposed",
             ast.token_span(t),
             format!(
                 "{what} `{name}` is private to this module, but {owner} is `pub` and shows it to modules that cannot name it: mark `{name}` `pub`, or make {owner} private"

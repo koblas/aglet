@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0624",
-    "docs": "agl explain E0624",
+    "code": "select-guard-not-pure",
+    "docs": "agl explain select-guard-not-pure",
     "fixes": [],
     "message": "this guard names `io`, a capability (`Io`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
     "related": [],
-    "rule": "select-guard-impure",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0624",
-    "docs": "agl explain E0624",
+    "code": "select-guard-not-pure",
+    "docs": "agl explain select-guard-not-pure",
     "fixes": [],
     "message": "this guard names `io`, a capability (`Io`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
     "related": [],
-    "rule": "select-guard-impure",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0624",
-    "docs": "agl explain E0624",
+    "code": "select-guard-not-pure",
+    "docs": "agl explain select-guard-not-pure",
     "fixes": [],
     "message": "this guard names `source`, a resource (`stream.Reader<fs.File>`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
     "related": [],
-    "rule": "select-guard-impure",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0624",
-    "docs": "agl explain E0624",
+    "code": "select-guard-not-pure",
+    "docs": "agl explain select-guard-not-pure",
     "fixes": [],
     "message": "this guard names `t`, a task (`Task<Int>`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
     "related": [],
-    "rule": "select-guard-impure",
     "severity": "error",
     "span": {
       "end": {
@@ -80,8 +76,8 @@
     }
   },
   {
-    "code": "E0441",
-    "docs": "agl explain E0441",
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
     "related": [
@@ -100,7 +96,6 @@
         }
       }
     ],
-    "rule": "second-class-captured",
     "severity": "error",
     "span": {
       "end": {
@@ -115,12 +110,11 @@
     }
   },
   {
-    "code": "E0624",
-    "docs": "agl explain E0624",
+    "code": "select-guard-not-pure",
+    "docs": "agl explain select-guard-not-pure",
     "fixes": [],
     "message": "this guard names `self`, a resource (`Feed`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
     "related": [],
-    "rule": "select-guard-impure",
     "severity": "error",
     "span": {
       "end": {

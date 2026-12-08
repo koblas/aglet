@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0020",
-    "docs": "agl explain E0020",
+    "code": "foreign-try-catch",
+    "docs": "agl explain foreign-try-catch",
     "fixes": [],
     "message": "there are no exceptions (`try`, `catch`, `throw`): return a `Result` and propagate errors with `?`",
     "related": [],
-    "rule": "foreign-exceptions",
     "severity": "error",
     "span": {
       "end": {

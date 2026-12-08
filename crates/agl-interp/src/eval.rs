@@ -2840,7 +2840,7 @@ fn binary(
                 BinOp::Div | BinOp::Rem if y == 0 => {
                     return fail(
                         Stop::Unsupported(
-                            "not built yet in the bootstrap compiler: E0710, a divisor that may be zero (#103)".into(),
+                            "not built yet in the bootstrap compiler: `contract-divisor-zero`, a divisor that may be zero (#103)".into(),
                         ),
                         loc,
                     );

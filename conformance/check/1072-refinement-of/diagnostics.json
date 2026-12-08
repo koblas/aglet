@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `Option<Pct>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`m.Opq.of` is the checked constructor of a `pub opaque` refinement, which module `app.m` does not export",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found `Option<m.Open>`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`m.Opq` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "type-opaque-construction-forbidden",
+    "docs": "agl explain type-opaque-construction-forbidden",
     "fixes": [],
     "message": "`m.Opq` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {

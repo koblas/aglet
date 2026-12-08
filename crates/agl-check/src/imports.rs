@@ -137,7 +137,7 @@ pub(crate) fn resolve(
             let (target, item_of) = match target {
                 Target::Module(m) if pkg.is_test_module(m) && pkg.module_of.get(i) != Some(&m) => {
                     o.push(Diagnostic::error(
-                        "E0801",
+                        "test-module-import-forbidden",
                         ast.span(path_node),
                         format!(
                             "`{path}` holds only test files, which builds leave out: no other \
@@ -154,7 +154,7 @@ pub(crate) fn resolve(
                         Some(parent) => {
                             let seg = parent.rsplit('.').next().unwrap_or_default();
                             Diagnostic::error(
-                                "E0160",
+                                "import-item-forbidden",
                                 ast.span(path_node),
                                 format!(
                                     "`{path}` names the item `{last}` of module `{parent}`, not \
@@ -163,7 +163,7 @@ pub(crate) fn resolve(
                             )
                         }
                         None => Diagnostic::error(
-                            "E0198",
+                            "import-module-unknown",
                             ast.span(path_node),
                             unknown_module_message(&path, first, manifest),
                         ),
@@ -179,7 +179,7 @@ pub(crate) fn resolve(
                 // The same module twice, whatever the aliases: one import.
                 binds = false;
                 let mut d = Diagnostic::error(
-                    "E0153",
+                    "import-module-duplicate",
                     span,
                     format!("`{path}` is already imported in this file"),
                 );
@@ -206,7 +206,7 @@ pub(crate) fn resolve(
                     )
                 };
                 let mut d = Diagnostic::error(
-                    "E0153",
+                    "import-qualifier-duplicate",
                     span,
                     format!(
                         "`{bound}` is already imported; two imports cannot bind one name, so \
@@ -231,7 +231,7 @@ pub(crate) fn resolve(
             } else if let Some(item) = items.and_then(|t| t.lower.get(bound)) {
                 binds = false;
                 let mut d = Diagnostic::error(
-                    "E0160",
+                    "name-shadowing-forbidden",
                     span,
                     if alias.is_some() {
                         format!(
@@ -411,12 +411,16 @@ pub(crate) fn finish(
             if !imp.used {
                 let name = u.file.slice(imp.span);
                 o.push(
-                    Diagnostic::error("E0162", imp.span, format!("`{name}` is never used"))
-                        .with_fix(
-                            "remove the import",
-                            Applicability::Safe,
-                            vec![delete_line(u.file.text(), imp.span)],
-                        ),
+                    Diagnostic::error(
+                        "import-name-unused",
+                        imp.span,
+                        format!("`{name}` is never used"),
+                    )
+                    .with_fix(
+                        "remove the import",
+                        Applicability::Safe,
+                        vec![delete_line(u.file.text(), imp.span)],
+                    ),
                 );
                 continue;
             }
@@ -450,7 +454,7 @@ pub(crate) fn finish(
                     imp.last, imp.path
                 )
             };
-            let mut d = Diagnostic::error("E0158", alias, message);
+            let mut d = Diagnostic::error("import-alias-redundant", alias, message);
             let words = words.get_or_insert_with(|| FileWords::of(u));
             let taken = imp.name != imp.last
                 && (items.is_some_and(|t| t.lower.contains_key(&imp.last))
@@ -539,7 +543,7 @@ fn report_second_aliases(
         let Some(&(name, at)) = first.get(imp.path.as_str()) else {
             if let Some(&(path, at)) = named.get(imp.name.as_str()) {
                 o.push(Diagnostic::error(
-                    "E0159",
+                    "import-alias-ambiguous",
                     alias,
                     format!(
                         "`{}` already names `{path}`{}; an alias names at most one module \
@@ -559,7 +563,7 @@ fn report_second_aliases(
         }
         let elsewhere = in_unit(at);
         let mut d = Diagnostic::error(
-            "E0159",
+            "import-alias-duplicate",
             alias,
             format!(
                 "`{}` is already imported as `{name}`{elsewhere}; a module has at most one \
@@ -718,7 +722,7 @@ fn report_cycles(
         if units.get(unit).is_some()
             && let Some(o) = out.get_mut(unit)
         {
-            o.push(Diagnostic::error("E0154", span, message));
+            o.push(Diagnostic::error("import-cycle-forbidden", span, message));
         }
     }
 }

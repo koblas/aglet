@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`Money` is already a type of this module; there is no shadowing: rename the type parameter",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -35,12 +34,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`Int` is already a prelude type; there is no shadowing: rename the type parameter",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -55,12 +53,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`Ord` is already a prelude interface; there is no shadowing: rename the type parameter",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -75,12 +72,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`T` is already a type parameter here; there is no shadowing: rename the type parameter",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -95,12 +91,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`T` is already a type parameter here; there is no shadowing: rename the type parameter",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -115,12 +110,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`U` is already a type parameter here; there is no shadowing: rename the type parameter",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -135,8 +129,8 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`Named` is already an interface of this module; there is no shadowing: rename the type parameter",
     "related": [
@@ -155,7 +149,6 @@
         }
       }
     ],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {

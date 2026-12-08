@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0261",
-    "docs": "agl explain E0261",
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
     "fixes": [],
     "message": "the initializer of `a` traps with Overflow: the result does not fit `Int8`",
     "related": [],
-    "rule": "trapping-constant",
     "severity": "error",
     "span": {
       "end": {

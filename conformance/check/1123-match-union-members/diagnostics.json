@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "match does not cover `Err(e is Gone)` or `Err(e is Note)`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "match does not cover `Err(e is Code)`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {

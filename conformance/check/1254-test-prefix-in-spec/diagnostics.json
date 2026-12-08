@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`reaches` is a helper that nothing calls; a test's name starts with `test_`, as in `test_reaches`",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [
       {
         "applicability": "review",
@@ -67,7 +66,6 @@
     ],
     "message": "`doubles_zero` is a helper that nothing calls; a test's name starts with `test_`, as in `test_doubles_zero`",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {
@@ -82,12 +80,11 @@
     }
   },
   {
-    "code": "E0802",
-    "docs": "agl explain E0802",
+    "code": "test-signature-invalid",
+    "docs": "agl explain test-signature-invalid",
     "fixes": [],
     "message": "`test_takes_two` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_two(t: Test)`, and a helper's name does not start with `test_`",
     "related": [],
-    "rule": "test-signature",
     "severity": "error",
     "span": {
       "end": {
@@ -102,12 +99,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "`test_live` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {

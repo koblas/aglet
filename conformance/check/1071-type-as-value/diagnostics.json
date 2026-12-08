@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Shade` is a sum type, not a value: name a variant, as `Light`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`m.State` is a sum type, not a value, and its variants are private to module `app.m`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`m.Color` is a sum type, not a value: name a variant, as `m.Red(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Option` is a sum type, not a value: name a variant, as `Some(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Result` is a sum type, not a value: name a variant, as `Ok(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Ordering` is a sum type, not a value: name a variant, as `Less`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`TrapKind` is a sum type, not a value: name a variant, as `Assertion`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Timed` is a sum type, not a value: name a variant, as `Finished(…)`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`json.Value` is a type, not a value",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`m.Walk` is an interface, not a value: its methods are called on a value of a type that implements it",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -200,8 +190,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -226,7 +216,6 @@
     ],
     "message": "`Pct` is a refinement, not a constructor: `Pct.of(x)` checks a value and returns `Option<Pct>`, and a literal of its base type takes the type from context, as `let p: Pct = 3`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -241,12 +230,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Small` is a refinement, not a constructor: `Small.of(x)` checks a value and returns `Option<Small>`, and a literal of its base type takes the type from context, as `let p: Small = 3`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -261,8 +249,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -287,7 +275,6 @@
     ],
     "message": "`Tiny` is a refinement, not a constructor: `Tiny.of(x)` checks a value and returns `Option<Tiny>`, and a literal of its base type takes the type from context, as `let p: Tiny = 3`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -302,12 +289,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Wide` is a refinement, not a constructor: `Wide.of(x)` checks a value and returns `Option<Wide>`, and a literal of its base type takes the type from context, as `let p: Wide = 3`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -322,12 +308,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Positive` is a refinement, not a constructor: `Positive.of(x)` checks a value and returns `Option<Positive>`, and a literal of its base type takes the type from context, as `let p: Positive = 3`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -342,8 +327,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -368,7 +353,6 @@
     ],
     "message": "`m.Level` is a refinement, not a constructor: `m.Level.of(x)` checks a value and returns `Option<m.Level>`, and a literal of its base type takes the type from context, as `let p: m.Level = 3`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -383,12 +367,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`m.Opq` is a refinement, not a constructor, and its checked constructor `m.Opq.of` is private to module `app.m`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -403,8 +386,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -429,7 +412,6 @@
     ],
     "message": "`Name` is a refinement, not a constructor: `Name.of(x)` checks a value and returns `Option<Name>`, and a literal of its base type takes the type from context",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -444,8 +426,8 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -470,7 +452,6 @@
     ],
     "message": "`Few` is a refinement, not a constructor: `Few.of(x)` checks a value and returns an `Option`, and a literal of its base type takes the type from context",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -485,12 +466,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Walk` is an interface, not a value: its methods are called on a value of a type that implements it",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -505,12 +485,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Show` is an interface, not a value: its methods are called on a value of a type that implements it",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -525,12 +504,11 @@
     }
   },
   {
-    "code": "E0202",
-    "docs": "agl explain E0202",
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
     "fixes": [],
     "message": "`Float` to `Int` can lose information: round it first with `x.round()`, which returns an `Option<Int>`, then write `Int.of(n)`, which returns an `Option`, or `Int.truncate(n)`, which keeps the low bits",
     "related": [],
-    "rule": "lossy-conversion",
     "severity": "error",
     "span": {
       "end": {
@@ -545,12 +523,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Io` is a type, not a value",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -565,12 +542,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`Handle` is a type, not a value",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -585,12 +561,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
     "fixes": [],
     "message": "`T` is a type parameter, not a value",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -605,12 +580,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
     "fixes": [],
     "message": "`m.Box` cannot be used here: module `app.m` does not export the constructor, because its type is private or `pub opaque`",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -625,12 +599,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`m.Hidden` is private to module `app.m`; mark the type `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {

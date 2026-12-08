@@ -123,7 +123,7 @@ fn ctor_pat(p: &mut Parser<'_>) -> Completed {
                 let (count, _) = comma_list(p, |p| {
                     if let Some(r) = rest {
                         let d = Diagnostic::error(
-                            "E0050",
+                            "syntax-rest-pattern-misplaced",
                             p.span_at(r),
                             "`..` stands for the remaining fields, so it comes last",
                         );
@@ -142,7 +142,7 @@ fn ctor_pat(p: &mut Parser<'_>) -> Completed {
                 // `Foo(..)`: SubPats has a FieldPat before `..`.
                 if let Some(r) = alone.filter(|_| count == 1) {
                     let d = Diagnostic::error(
-                        "E0050",
+                        "syntax-rest-pattern-misplaced",
                         p.span_at(r),
                         "`..` stands for the remaining fields, so at least one field pattern \
                          comes before it",
@@ -192,7 +192,7 @@ fn tuple_pat(p: &mut Parser<'_>) -> Completed {
         1 => {
             let end = p.last_tok.unwrap_or(opener);
             let d = Diagnostic::error(
-                "E0050",
+                "syntax-tuple-element-missing",
                 p.span_between(opener, end),
                 "a tuple pattern has two or more elements; write the pattern without parentheses",
             );

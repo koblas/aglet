@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0800",
-    "docs": "agl explain E0800",
+    "code": "test-bench-misplaced",
+    "docs": "agl explain test-bench-misplaced",
     "fixes": [],
     "message": "a bench belongs in a file under `spec/`, so that its budget is human-owned",
     "related": [],
-    "rule": "test-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `Int`, found `String`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

@@ -97,7 +97,7 @@ fn chained(p: &mut Parser<'_>, a: usize, b: usize) {
     let at = |n: u32| Span::new(n as usize, n as usize);
     let a_start = p.span_at(a).start;
     let d = Diagnostic::error(
-        "E0052",
+        "syntax-comparison-chain-forbidden",
         p.span_at(op),
         "comparisons do not chain: compare each pair and join them with `&&`",
     )
@@ -369,7 +369,9 @@ fn placeholder(p: &mut Parser<'_>) {
     );
     // Only the syntax errors inside become the one E0007; a diagnostic of
     // another kind there (a foreign idiom, say) is its own cause and stays.
-    let syntax = |d: &Diagnostic| matches!(d.code, "E0050" | "E0051");
+    let syntax = |d: &Diagnostic| {
+        d.code == "syntax-delimiter-not-closed" || crate::codes::UNEXPECTED_TOKEN.contains(&d.code)
+    };
     if p.diags
         .get(before..)
         .is_some_and(|ds| ds.iter().any(syntax))
@@ -384,7 +386,7 @@ fn placeholder(p: &mut Parser<'_>) {
         }
         let end = p.last_tok.unwrap_or(opener).max(opener);
         p.diags.push(Diagnostic::error(
-            "E0007",
+            "lex-placeholder-invalid",
             p.span_between(opener, end),
             "a placeholder holds exactly one expression; bind anything larger to a name first",
         ));
@@ -422,7 +424,7 @@ pub(crate) fn plain_string(p: &mut Parser<'_>, what: &str) -> Option<Completed> 
         .any(|i| matches!(p.cur.raw_kind(i), TokenKind::InterpOpen | TokenKind::Error));
     if form.embeds() && embeds {
         let d = Diagnostic::error(
-            "E0050",
+            "syntax-literal-not-plain",
             p.span_between(start, end),
             format!("{what} must be a plain string literal; it cannot embed values"),
         );
@@ -460,7 +462,7 @@ fn paren(p: &mut Parser<'_>) -> Completed {
 pub(crate) fn one_tuple(p: &mut Parser<'_>, trailing: Option<usize>) {
     if let Some(c) = trailing {
         let d = Diagnostic::error(
-            "E0050",
+            "syntax-tuple-element-missing",
             p.span_at(c),
             "unexpected `,`: a tuple has two or more elements, so one element in parentheses \
              takes no comma",
@@ -501,7 +503,7 @@ fn if_expr(p: &mut Parser<'_>) -> Completed {
         // here, since the idiom check would read `=>` as a foreign lambda.
         if p.at_p(Punct::FatArrow) {
             let d = Diagnostic::error(
-                "E0050",
+                "syntax-token-unexpected",
                 p.span_at(p.cur.current_index()),
                 "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
             );
@@ -649,7 +651,7 @@ fn missing_arm_expr(p: &mut Parser<'_>) -> bool {
         return false;
     }
     let d = Diagnostic::error(
-        "E0050",
+        "syntax-token-unexpected",
         p.span_at(p.cur.current_index()),
         "expected an expression, found `=>`",
     );
@@ -663,7 +665,7 @@ fn missing_arm_expr(p: &mut Parser<'_>) -> bool {
 fn else_not_last(p: &mut Parser<'_>, last_else: &mut Option<usize>) {
     if let Some(at) = last_else.take() {
         let d = Diagnostic::error(
-            "E0050",
+            "syntax-select-else-misplaced",
             p.span_at(at),
             "the `else` arm of a `select` is written last, and only once",
         );
@@ -770,7 +772,7 @@ fn missing_comma(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool
         return;
     }
     let mut d = Diagnostic::error(
-        "E0053",
+        "syntax-arm-comma-missing",
         Span::new(end, end),
         format!(
             "every {} arm ends with `,`, the last one included",
@@ -829,7 +831,7 @@ pub(crate) fn jump(p: &mut Parser<'_>) -> bool {
 fn stray_jump(p: &mut Parser<'_>, is_break: bool) {
     let word = if is_break { "break" } else { "continue" };
     let d = Diagnostic::error(
-        "E0061",
+        "syntax-enclosing-loop-missing",
         p.span_at(p.cur.current_index()),
         format!(
             "`{word}` is outside a loop: it acts on the innermost loop of its own function or \

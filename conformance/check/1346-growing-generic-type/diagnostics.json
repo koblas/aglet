@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `P` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `S` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `U` of `N` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Nt` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Rf` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Fun` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Tup` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Two` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this field gives `T` of `Grows` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0251",
-    "docs": "agl explain E0251",
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
     "fixes": [],
     "message": "instantiation cycle: this call gives `T` the type `List<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
     "related": [],
-    "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {

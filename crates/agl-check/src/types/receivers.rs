@@ -83,7 +83,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                     "`{name}` is not a resource type or a task, so `{member}` cannot take `take self`: write `self`"
                 ),
             };
-            let mut d = Diagnostic::error("E0502", span, message);
+            let mut d = Diagnostic::error("resource-take-target-invalid", span, message);
             let gap = ast
                 .src
                 .get(span.end as usize..)
@@ -247,7 +247,7 @@ fn interface_takes(env: &Env<'_>, unit: usize, owners: &[u32], p: u32) -> bool {
 /// since each call's `take x` must lose its marker too.
 fn take_not_resource(ast: &crate::syntax::Ast<'_>, take: u32, message: String) -> Diagnostic {
     let span = ast.token_span(take);
-    let d = Diagnostic::error("E0502", span, message);
+    let d = Diagnostic::error("resource-take-target-invalid", span, message);
     let gap = ast
         .src
         .get(span.end as usize..)
@@ -313,7 +313,7 @@ fn misplaced_self(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
                     "`self` is a receiver only in a method of an `impl` or an interface: give this parameter a name and a type"
                 };
                 out.push(Diagnostic::error(
-                    "E0194",
+                    "name-self-misplaced",
                     ast.token_span(t),
                     message.to_string(),
                 ));

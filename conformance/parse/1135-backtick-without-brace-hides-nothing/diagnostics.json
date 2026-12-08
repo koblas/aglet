@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`{` is never closed: expected `}` before the end of input",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0042",
-    "docs": "agl explain E0042",
+    "code": "foreign-interpolation-syntax",
+    "docs": "agl explain foreign-interpolation-syntax",
     "fixes": [],
     "message": "there are no backtick strings; embed values with an `f` literal, as in `f\"total: {n}\"`",
     "related": [],
-    "rule": "foreign-interpolation",
     "severity": "error",
     "span": {
       "end": {

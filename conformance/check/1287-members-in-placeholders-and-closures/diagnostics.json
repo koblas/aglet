@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`Box.size` is deprecated: use `Box.area`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Box` has no field or method `gone`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0028",
-    "docs": "agl explain E0028",
+    "code": "foreign-unwrap-call",
+    "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
     "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
     "related": [],
-    "rule": "foreign-unwrap",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +78,11 @@
     }
   },
   {
-    "code": "E0040",
-    "docs": "agl explain E0040",
+    "code": "foreign-iterator-method",
+    "docs": "agl explain foreign-iterator-method",
     "fixes": [],
     "message": "there is no `.iter()`: use `.seq()`",
     "related": [],
-    "rule": "foreign-iterator",
     "severity": "error",
     "span": {
       "end": {
@@ -101,8 +97,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -127,7 +123,6 @@
     ],
     "message": "`Box.size` is deprecated: use `Box.area`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -142,12 +137,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Box` has no field or method `lost`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -162,12 +156,11 @@
     }
   },
   {
-    "code": "E0028",
-    "docs": "agl explain E0028",
+    "code": "foreign-unwrap-call",
+    "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
     "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
     "related": [],
-    "rule": "foreign-unwrap",
     "severity": "error",
     "span": {
       "end": {
@@ -182,12 +175,11 @@
     }
   },
   {
-    "code": "E0040",
-    "docs": "agl explain E0040",
+    "code": "foreign-iterator-method",
+    "docs": "agl explain foreign-iterator-method",
     "fixes": [],
     "message": "there is no `.iter()`: use `.seq()`",
     "related": [],
-    "rule": "foreign-iterator",
     "severity": "error",
     "span": {
       "end": {
@@ -202,8 +194,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`x` cannot be assigned: `x` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -222,7 +214,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -237,8 +228,8 @@
     }
   },
   {
-    "code": "E0170",
-    "docs": "agl explain E0170",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
         "applicability": "safe",
@@ -263,7 +254,6 @@
     ],
     "message": "`Box.size` is deprecated: use `Box.area`",
     "related": [],
-    "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
@@ -278,12 +268,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Box` has no field or method `missing`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -298,8 +287,8 @@
     }
   },
   {
-    "code": "E0210",
-    "docs": "agl explain E0210",
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
     "fixes": [
       {
         "applicability": "review",
@@ -324,7 +313,6 @@
     ],
     "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
     "related": [],
-    "rule": "cannot-infer",
     "severity": "error",
     "span": {
       "end": {
@@ -339,12 +327,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
     "fixes": [],
     "message": "type `Box` has no field or method `absent`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

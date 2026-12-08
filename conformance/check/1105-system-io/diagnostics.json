@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [],
     "message": "`real` is a helper that nothing calls; call it from a test, or remove it",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-system-io-forbidden",
+    "docs": "agl explain test-system-io-forbidden",
     "fixes": [],
     "message": "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [],
     "message": "`via_bound` is a helper that nothing calls; call it from a test, or remove it",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-system-io-forbidden",
+    "docs": "agl explain test-system-io-forbidden",
     "fixes": [],
     "message": "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "`real_io` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0803",
-    "docs": "agl explain E0803",
+    "code": "test-helper-unused",
+    "docs": "agl explain test-helper-unused",
     "fixes": [],
     "message": "`borrows_through_a_type` is a helper that nothing calls; call it from a test, or remove it",
     "related": [],
-    "rule": "helper-never-called",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "`Real` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "`io` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "`Fake` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "this `impl` is in an integration test file, which may use the real `Io`, but `Int` is not: other tests could reach the real `Io` through it; declare the type in an integration test file",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
     "message": "this `impl` is in an integration test file, which may use the real `Io`, but `W` is not: other tests could reach the real `Io` through it; declare the type in an integration test file",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0821",
-    "docs": "agl explain E0821",
+    "code": "test-system-io-forbidden",
+    "docs": "agl explain test-system-io-forbidden",
     "fixes": [],
     "message": "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`",
     "related": [],
-    "rule": "system-io-outside-integration",
     "severity": "error",
     "span": {
       "end": {

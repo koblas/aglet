@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [
       {
         "applicability": "review",
@@ -76,7 +75,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -91,8 +89,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be changed by `bump`, which takes `mut self`: this function literal only uses `c`, so it is lent here, and only a binding that owns it can",
     "related": [
@@ -111,7 +109,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -126,8 +123,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -152,7 +149,6 @@
     ],
     "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -167,8 +163,8 @@
     }
   },
   {
-    "code": "E0503",
-    "docs": "agl explain E0503",
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
     "fixes": [
       {
         "applicability": "review",
@@ -193,7 +189,6 @@
     ],
     "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
     "related": [],
-    "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
@@ -208,8 +203,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -234,7 +229,6 @@
     ],
     "message": "`f` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -249,8 +243,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is part of `o`, which is lent to this function; only the owner of `o` can",
     "related": [
@@ -269,7 +263,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -284,8 +277,8 @@
     }
   },
   {
-    "code": "E0161",
-    "docs": "agl explain E0161",
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
     "fixes": [
       {
         "applicability": "safe",
@@ -310,7 +303,6 @@
     ],
     "message": "`f` is never used",
     "related": [],
-    "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
@@ -325,8 +317,8 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
     "fixes": [],
     "message": "this closure captures `c`, a resource (`Counter`), which is never copied: pass it to the closure as a parameter",
     "related": [
@@ -345,7 +337,6 @@
         }
       }
     ],
-    "rule": "closure-captures-resource",
     "severity": "error",
     "span": {
       "end": {

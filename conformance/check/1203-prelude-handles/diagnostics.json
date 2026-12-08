@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0196",
-    "docs": "agl explain E0196",
+    "code": "name-prelude-redefinition-forbidden",
+    "docs": "agl explain name-prelude-redefinition-forbidden",
     "fixes": [],
     "message": "`Sender` is a prelude name, which cannot be redefined; choose another name",
     "related": [],
-    "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
     "message": "`==` needs a `Data` type, and `Receiver<Int>` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
     "related": [],
-    "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {

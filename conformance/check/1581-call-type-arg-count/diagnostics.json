@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`id` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`two` takes 2 type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`two` takes 2 type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`none` takes no type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Box` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`get` takes no type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`pick` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Box.make` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`first` takes no type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Seq.empty` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
     "message": "`Box<Int>` does not implement `Ord`, which `big`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
-    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0440",
-    "docs": "agl explain E0440",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
     "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
     "related": [],
-    "rule": "second-class-stored",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
     "fixes": [],
     "message": "expected `String`, found an integer literal",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "type-union-misplaced",
+    "docs": "agl explain type-union-misplaced",
     "fixes": [],
     "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`g` takes no type arguments, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -300,12 +285,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Int` takes no type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -320,12 +304,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`big` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -340,12 +323,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`big` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -360,12 +342,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`two` takes 2 type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -380,12 +361,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Some` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -400,12 +380,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Ok` takes 2 type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -420,12 +399,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`Has` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -440,12 +418,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`json.decode` takes 1 type argument, and this gives 2",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
@@ -460,12 +437,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "call-type-argument-mismatch",
+    "docs": "agl explain call-type-argument-mismatch",
     "fixes": [],
     "message": "`name` takes no type arguments, and this gives 1",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

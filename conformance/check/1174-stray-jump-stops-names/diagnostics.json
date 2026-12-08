@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0061",
-    "docs": "agl explain E0061",
+    "code": "syntax-enclosing-loop-missing",
+    "docs": "agl explain syntax-enclosing-loop-missing",
     "fixes": [],
     "message": "`break` is outside a loop: it acts on the innermost loop of its own function or lambda, and a lambda cannot leave a loop around it",
     "related": [],
-    "rule": "stray-jump",
     "severity": "error",
     "span": {
       "end": {

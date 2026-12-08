@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0002",
-    "docs": "agl explain E0002",
+    "code": "lex-identifier-invalid",
+    "docs": "agl explain lex-identifier-invalid",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "type-level name `Http_Server` must be `[A-Z][A-Za-z0-9]*`",
     "related": [],
-    "rule": "identifier-shape",
     "severity": "error",
     "span": {
       "end": {

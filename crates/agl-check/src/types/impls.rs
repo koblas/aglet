@@ -146,7 +146,10 @@ pub(crate) fn law_data(env: &Env<'_>, laws: &[(Def, LawInfo)], extra: &mut [Vec<
         let path = types.first().copied().filter(|_| types.len() > 1);
         let within = |s: Span, o: Span| o.start <= s.start && s.end <= o.end;
         if out.iter().any(|d| {
-            within(d.span, span) || path.is_some_and(|p| within(d.span, p) && d.code != "E0230")
+            within(d.span, span)
+                || path.is_some_and(|p| {
+                    within(d.span, p) && !agl_syntax::codes::IMPL_MISMATCH.contains(&d.code)
+                })
         }) {
             continue;
         }
@@ -158,7 +161,7 @@ pub(crate) fn law_data(env: &Env<'_>, laws: &[(Def, LawInfo)], extra: &mut [Vec<
         else {
             continue;
         };
-        out.push(Diagnostic::error("E0250", span, message));
+        out.push(Diagnostic::error("type-data-not-satisfied", span, message));
     }
 }
 
@@ -317,7 +320,7 @@ fn inherent(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             .last()
             .map_or_else(|| ast.span(imp), |c| ast.span(c));
         out.push(Diagnostic::error(
-            "E0231",
+            "type-impl-misplaced",
             span,
             format!(
                 "an inherent `impl {at}` must be in the module that defines `{at}`, and this module does not: declare a type of your own, or an interface"
@@ -400,7 +403,11 @@ impl Check<'_, '_> {
                 "`impl {i} for {t}` must be in the module that defines `{i}` or the one that defines `{h}`, and this module defines neither"
             )
         };
-        out.push(Diagnostic::error("E0231", self.header(), message));
+        out.push(Diagnostic::error(
+            "type-impl-misplaced",
+            self.header(),
+            message,
+        ));
     }
 
     fn duplicate(&self, first: &ImplEntry<'_>, out: &mut Vec<Diagnostic>) {
@@ -413,7 +420,7 @@ impl Check<'_, '_> {
             format!("`impl {i} for {t}` overlaps the earlier `impl {i} for {ft}`")
         };
         let mut d = Diagnostic::error(
-            "E0231",
+            "type-impl-duplicate",
             self.header(),
             format!(
                 "{what}: a type implements an interface at most once, whatever the interface's arguments"
@@ -458,7 +465,7 @@ impl Check<'_, '_> {
                 "`{t}` is a refinement of `{b}`, which already implements `{i}`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type {own} = new {b}`"
             )
         };
-        out.push(Diagnostic::error("E0231", self.header(), msg));
+        out.push(Diagnostic::error("type-impl-duplicate", self.header(), msg));
     }
 
     /// The names of the interface's functions, in declaration order, or
@@ -496,7 +503,7 @@ impl Check<'_, '_> {
         if !missing.is_empty() {
             let names: Vec<String> = missing.iter().map(|m| format!("`{m}`")).collect();
             out.push(Diagnostic::error(
-                "E0230",
+                "type-impl-member-missing",
                 self.header(),
                 format!(
                     "`impl {iname} for {}` lacks {} that `{iname}` declares",
@@ -529,7 +536,7 @@ impl Check<'_, '_> {
                     }
                     if let Some(why) = self.differs(f, &sig) {
                         let mut d = Diagnostic::error(
-                            "E0230",
+                            "type-impl-signature-mismatch",
                             span,
                             format!("`{name}` does not match `{iname}.{name}`: {why}"),
                         );
@@ -538,21 +545,21 @@ impl Check<'_, '_> {
                     }
                 }
                 IfaceMember::Fn(_) => out.push(Diagnostic::error(
-                    "E0230",
+                    "type-impl-signature-mismatch",
                     span,
                     format!(
                         "`{iname}.{name}` is a function, and this `let` is a constant: write `fn {name}` with `{iname}`'s signature"
                     ),
                 )),
                 IfaceMember::Law => out.push(Diagnostic::error(
-                    "E0230",
+                    "type-impl-law-forbidden",
                     span,
                     format!(
                         "`{name}` is a law of `{iname}`, which the test runner checks; an `impl` gives only the functions `{iname}` declares: remove `{name}`"
                     ),
                 )),
                 _ => out.push(Diagnostic::error(
-                    "E0230",
+                    "type-impl-member-unknown",
                     span,
                     format!(
                         "`{iname}` declares no function `{name}`; an `impl {iname} for …` holds only those it declares: move `{name}` to an inherent `impl`"
@@ -564,7 +571,7 @@ impl Check<'_, '_> {
 
     fn data(&self, out: &mut Vec<Diagnostic>) {
         out.push(Diagnostic::error(
-            "E0230",
+            "type-json-impl-forbidden",
             self.header(),
             match self.iface {
                 Def::Prelude("Json") => "`Json` is implemented by the compiler for every `Data` type with a JSON codec; it cannot be implemented by hand: remove this `impl`",
@@ -599,7 +606,7 @@ impl Check<'_, '_> {
             if ast.kind(c) == Some(SyntaxKind::Clause) && ast.has_keyword(c, Keyword::Requires) {
                 let iname = self.iname();
                 out.push(Diagnostic::error(
-                    "E0230",
+                    "contract-impl-requires-forbidden",
                     ast.span(c),
                     format!(
                         "`{name}` adds a `requires` clause that `{iname}.{name}` does not have, and a caller through `{iname}` cannot see it: check the condition in the body"
@@ -786,7 +793,7 @@ fn unused_params(
             ),
         };
         out.push(Diagnostic::error(
-            "E0231",
+            "type-impl-parameter-unused",
             ast.token_span(tok),
             format!("`{name}` does not appear in the type this `impl` is for, {why}"),
         ));

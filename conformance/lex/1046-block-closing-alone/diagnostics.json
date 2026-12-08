@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0008",
-    "docs": "agl explain E0008",
+    "code": "lex-closing-delimiter-misplaced",
+    "docs": "agl explain lex-closing-delimiter-misplaced",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
     "related": [],
-    "rule": "block-closing-delimiter",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0008",
-    "docs": "agl explain E0008",
+    "code": "lex-closing-delimiter-misplaced",
+    "docs": "agl explain lex-closing-delimiter-misplaced",
     "fixes": [],
     "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
     "related": [],
-    "rule": "block-closing-delimiter",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0008",
-    "docs": "agl explain E0008",
+    "code": "lex-closing-delimiter-misplaced",
+    "docs": "agl explain lex-closing-delimiter-misplaced",
     "fixes": [],
     "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
     "related": [],
-    "rule": "block-closing-delimiter",
     "severity": "error",
     "span": {
       "end": {

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Show` is already implemented for `Pair`: a type implements an interface at most once, whatever the interface's arguments",
     "related": [
@@ -20,7 +20,6 @@
         }
       }
     ],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -35,8 +34,8 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`impl Tag for Pair` overlaps the earlier `impl Tag for T`: a type implements an interface at most once, whatever the interface's arguments",
     "related": [
@@ -55,7 +54,6 @@
         }
       }
     ],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -70,8 +68,8 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`impl Step for Holder<Int>` overlaps the earlier `impl Step for Holder<T>`: a type implements an interface at most once, whatever the interface's arguments",
     "related": [
@@ -90,7 +88,6 @@
         }
       }
     ],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -105,8 +102,8 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`Conv` is already implemented for `Pair`: a type implements an interface at most once, whatever the interface's arguments",
     "related": [
@@ -125,7 +122,6 @@
         }
       }
     ],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -140,8 +136,8 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
+    "code": "type-associated-function-ambiguous",
+    "docs": "agl explain type-associated-function-ambiguous",
     "fixes": [],
     "message": "`make` is an associated function of both `Make` and `Build` here, and no call could choose between them: rename one",
     "related": [
@@ -160,7 +156,6 @@
         }
       }
     ],
-    "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
@@ -175,12 +170,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-parameter-unused",
+    "docs": "agl explain type-impl-parameter-unused",
     "fixes": [],
     "message": "`T` does not appear in the type this `impl` is for, so it would implement `Wrap` once for every `T`: a type implements an interface at most once",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -195,12 +189,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-parameter-unused",
+    "docs": "agl explain type-impl-parameter-unused",
     "fixes": [],
     "message": "`T` does not appear in the type this `impl` is for, so nothing decides what `T` is: declare it on the functions that need it",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -215,8 +208,8 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
     "fixes": [],
     "message": "`impl Mark for T` overlaps the earlier `impl Mark for Coin`: a type implements an interface at most once, whatever the interface's arguments",
     "related": [
@@ -235,7 +228,6 @@
         }
       }
     ],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -250,12 +242,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
     "fixes": [],
     "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {

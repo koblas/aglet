@@ -1,0 +1,8 @@
+module app
+
+// `?` returns early from a function; a module constant has no function to
+// return from (call-propagate-context-invalid).
+
+fn parse(s: String) -> Option<Int> { None }
+
+let limit: Int = parse("3")?

@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-refutable",
+    "docs": "agl explain match-guard-pattern-refutable",
     "fixes": [],
     "message": "the pattern inside `Some(…)` must match every value, but `Ok(x)` can fail; use `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-refutable",
+    "docs": "agl explain match-guard-pattern-refutable",
     "fixes": [],
     "message": "the pattern inside `Ok(…)` must match every value, but `1` can fail; use `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0111",
-    "docs": "agl explain E0111",
+    "code": "match-guard-pattern-refutable",
+    "docs": "agl explain match-guard-pattern-refutable",
     "fixes": [],
     "message": "the pattern inside `Some(…)` must match every value, but `Some(a)` can fail; use `match`",
     "related": [],
-    "rule": "guard-pattern",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "match-field-count-mismatch",
+    "docs": "agl explain match-field-count-mismatch",
     "fixes": [],
     "message": "`Some` has one field: write one pattern, `Some(p)`",
     "related": [],
-    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {

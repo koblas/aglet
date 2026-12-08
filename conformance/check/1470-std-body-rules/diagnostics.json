@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "the constructor `env.Platform` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(os, arch) { env.Platform(os: os, arch: arch) }`",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0109",
-    "docs": "agl explain E0109",
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
     "fixes": [],
     "message": "this `let` pattern can fail to match (`env.Linux` does not cover every value); take the value apart with `match`",
     "related": [],
-    "rule": "refutable-let",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0108",
-    "docs": "agl explain E0108",
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
     "fixes": [
       {
         "applicability": "review",
@@ -87,7 +85,6 @@
     ],
     "message": "this arm is never reached: the arms above it match every value it matches",
     "related": [],
-    "rule": "unreachable-arm",
     "severity": "error",
     "span": {
       "end": {
@@ -102,8 +99,8 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
       {
         "applicability": "review",
@@ -128,7 +125,6 @@
     ],
     "message": "`http.Status` takes 100..=599, but this value is 99",
     "related": [],
-    "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
@@ -143,12 +139,11 @@
     }
   },
   {
-    "code": "E0350",
-    "docs": "agl explain E0350",
+    "code": "call-cause-type-unreachable",
+    "docs": "agl explain call-cause-type-unreachable",
     "fixes": [],
     "message": "no `net.Error` can occur inside `fs.Error`, so `find_cause<net.Error>()` would always be `None`: look for a type the value carries, or carry it in a field",
     "related": [],
-    "rule": "cause-cannot-occur",
     "severity": "error",
     "span": {
       "end": {

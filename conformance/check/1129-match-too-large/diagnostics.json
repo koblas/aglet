@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-coverage-uncheckable",
+    "docs": "agl explain match-coverage-uncheckable",
     "fixes": [],
     "message": "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0107",
-    "docs": "agl explain E0107",
+    "code": "match-coverage-uncheckable",
+    "docs": "agl explain match-coverage-uncheckable",
     "fixes": [],
     "message": "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`",
     "related": [],
-    "rule": "match-not-exhaustive",
     "severity": "error",
     "span": {
       "end": {

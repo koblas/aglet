@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`Fixture` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`Fixture` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`helper` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -60,12 +57,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`quotes.fake_price` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -80,12 +76,11 @@
     }
   },
   {
-    "code": "E0197",
-    "docs": "agl explain E0197",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
     "message": "`quotes.secret` is private to module `app.quotes`; mark the function `pub` there to use it here",
     "related": [],
-    "rule": "private-member",
     "severity": "error",
     "span": {
       "end": {
@@ -100,12 +95,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`doubled` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -120,12 +114,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`Shape` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -140,12 +133,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`make` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -160,12 +152,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`quotes.toss` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -180,12 +171,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`quotes.Heads` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -200,12 +190,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`quotes.Tails` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -220,12 +209,11 @@
     }
   },
   {
-    "code": "E0160",
-    "docs": "agl explain E0160",
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
     "message": "`helper` is already a function of this module; there is no shadowing",
     "related": [],
-    "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
@@ -240,12 +228,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-shipped-impl-forbidden",
+    "docs": "agl explain test-shipped-impl-forbidden",
     "fixes": [],
     "message": "this `impl` is in a test file, which builds leave out, but `Order` and its interface are not: other code could come to rely on it; move the `impl` into an ordinary file of the module",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -260,12 +247,11 @@
     }
   },
   {
-    "code": "E0801",
-    "docs": "agl explain E0801",
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
     "fixes": [],
     "message": "`quotes.fake_price` is declared in a test file, which builds leave out: only the module's test files may use it",
     "related": [],
-    "rule": "test-item-used",
     "severity": "error",
     "span": {
       "end": {
@@ -280,12 +266,11 @@
     }
   },
   {
-    "code": "E0231",
-    "docs": "agl explain E0231",
+    "code": "type-impl-misplaced",
+    "docs": "agl explain type-impl-misplaced",
     "fixes": [],
     "message": "`impl Show for (Int, Int)` must be in the module that defines `Show` or the one that defines `(Int, Int)`, and this module defines neither",
     "related": [],
-    "rule": "misplaced-impl",
     "severity": "error",
     "span": {
       "end": {

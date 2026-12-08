@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [
       {
         "applicability": "review",
@@ -26,7 +26,6 @@
     ],
     "message": "`{` is never closed: expected `}` before the end of input",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0035",
-    "docs": "agl explain E0035",
+    "code": "foreign-arrow-lambda",
+    "docs": "agl explain foreign-arrow-lambda",
     "fixes": [],
     "message": "a function value is written `fn(x) { … }`",
     "related": [],
-    "rule": "foreign-lambda",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [],
     "message": "`(` is never closed: expected `)` before `}`",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {
@@ -81,12 +78,11 @@
     }
   },
   {
-    "code": "E0051",
-    "docs": "agl explain E0051",
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
     "fixes": [],
     "message": "`{` is never closed: expected `}` before `}`",
     "related": [],
-    "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {

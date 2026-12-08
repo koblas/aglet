@@ -1,0 +1,3 @@
+module app
+
+// The manifest's `[package]` table has no `name` (package-name-missing).

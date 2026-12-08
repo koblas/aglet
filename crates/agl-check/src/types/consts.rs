@@ -120,7 +120,9 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
         .iter()
         .flat_map(|u| &u.diagnostics)
         .chain(out.iter().flatten())
-        .any(|d| d.severity == agl_syntax::Severity::Error && d.code != "E0010");
+        .any(|d| {
+            d.severity == agl_syntax::Severity::Error && !agl_syntax::codes::is_format(d.code)
+        });
     let index: HashMap<(usize, u32), usize> = nodes
         .iter()
         .enumerate()
@@ -791,7 +793,7 @@ fn foreign_reach(
             .and_then(|u| u.ast())
             .and_then(|ast| crate::lower::const_value(&ast, node.decl).map(|v| ast.span(v)))
             .unwrap_or(node.at);
-        let mut d = Diagnostic::error("E0263", span, message);
+        let mut d = Diagnostic::error("type-constant-foreign-forbidden", span, message);
         d.related.push(Related {
             span: at,
             message: "the call that leads to foreign code".to_string(),
@@ -1166,7 +1168,7 @@ fn report(
             )
         }
     };
-    let mut d = Diagnostic::error("E0260", c.at, message);
+    let mut d = Diagnostic::error("type-constant-cycle-forbidden", c.at, message);
     d.related.push(Related {
         span: first,
         message: "the reference that closes the cycle".to_string(),

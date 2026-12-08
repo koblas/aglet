@@ -1386,7 +1386,7 @@ impl Interp<'_> {
                 .map_or_else(String::new, |c| c.text.clone());
             return Ok(Contracted::Discarded(
                 format!(
-                    "E0830: {} of {draws} generated argument sets failed `requires`: use a \
+                    "test-inputs-unsatisfiable: {} of {draws} generated argument sets failed `requires`: use a \
                      refinement type that holds what `requires` checks",
                     draws - accepted
                 ),

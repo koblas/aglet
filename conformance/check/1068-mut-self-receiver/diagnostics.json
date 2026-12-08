@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0502",
-    "docs": "agl explain E0502",
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`Counter` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
     "related": [],
-    "rule": "take-not-resource",
     "severity": "error",
     "span": {
       "end": {
@@ -41,12 +40,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`self` cannot be changed by `bump`, which takes `mut self`: the method takes `take self`, not `mut self`; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -61,12 +59,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`self` cannot be changed by `bump`, which takes `mut self`: the method takes `self`, not `mut self`; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -81,8 +78,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`l` cannot be changed by `bump`, which takes `mut self`: `l` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -101,7 +98,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -116,8 +112,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -136,7 +132,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -151,8 +146,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`h` cannot be changed by `bump`, which takes `mut self`: `h` is a parameter without `mut`; only a `var` or a `mut` parameter can",
     "related": [
@@ -171,7 +166,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -186,8 +180,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`start` cannot be changed by `bump`, which takes `mut self`: `start` is a constant of this module; only a `var` or a `mut` parameter can",
     "related": [
@@ -206,7 +200,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -221,12 +214,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-temporary-immutable",
+    "docs": "agl explain name-temporary-immutable",
     "fixes": [],
     "message": "`bump` takes `mut self`, and this receiver is a temporary value whose change would be lost: bind it with `var` first",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -241,12 +233,11 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
     "fixes": [],
     "message": "unknown name `nowhere`: not a local, a parameter, an item of this module, or a module imported in this file",
     "related": [],
-    "rule": "unknown-name",
     "severity": "error",
     "span": {
       "end": {
@@ -261,12 +252,11 @@
     }
   },
   {
-    "code": "E0420",
-    "docs": "agl explain E0420",
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
     "fixes": [],
     "message": "`v` is captured by this closure, which works on its own copy, so `bump`, which takes `mut self`, cannot change it: return the new value from the closure instead",
     "related": [],
-    "rule": "captured-assignment",
     "severity": "error",
     "span": {
       "end": {
@@ -281,8 +271,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -301,7 +291,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -316,8 +305,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -336,7 +325,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -351,12 +339,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`Counter` cannot be changed by `bump`, which takes `mut self`: `Counter` builds a new value, a temporary whose change would be lost; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -371,12 +358,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`other` cannot be changed by `bump`, which takes `mut self`: `other` is a module, and a path through it names its items; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -391,12 +377,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`other` cannot be assigned: `other` is a module, and a path through it names its items; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -411,12 +396,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-temporary-immutable",
+    "docs": "agl explain name-temporary-immutable",
     "fixes": [],
     "message": "this is a temporary value, so it cannot be passed as `mut`: only a `var`, a `mut` parameter or a field path of one can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -431,8 +415,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`k` cannot be passed as `mut`: `k` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -451,7 +435,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -466,8 +449,8 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`k` cannot be changed by `bump`, which takes `mut self`: `k` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
     "related": [
@@ -486,7 +469,6 @@
         }
       }
     ],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -501,12 +483,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`self` cannot be changed by `bump`, which takes `mut self`: the method takes `self`, not `mut self`; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {
@@ -521,12 +502,11 @@
     }
   },
   {
-    "code": "E0400",
-    "docs": "agl explain E0400",
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
     "fixes": [],
     "message": "`Red` cannot be changed by `toggle`, which takes `mut self`: `Red` builds a new value, a temporary whose change would be lost; only a `var` or a `mut` parameter can",
     "related": [],
-    "rule": "immutable-place",
     "severity": "error",
     "span": {
       "end": {

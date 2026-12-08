@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0232",
-    "docs": "agl explain E0232",
+    "code": "type-impl-pub-forbidden",
+    "docs": "agl explain type-impl-pub-forbidden",
     "fixes": [
       {
         "applicability": "safe",
@@ -26,7 +26,6 @@
     ],
     "message": "`step` takes no `pub`: the interface decides the visibility of its members in an `impl`",
     "related": [],
-    "rule": "pub-in-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -41,8 +40,8 @@
     }
   },
   {
-    "code": "E0232",
-    "docs": "agl explain E0232",
+    "code": "type-impl-pub-forbidden",
+    "docs": "agl explain type-impl-pub-forbidden",
     "fixes": [
       {
         "applicability": "safe",
@@ -67,7 +66,6 @@
     ],
     "message": "`named` takes no `pub`: the interface decides the visibility of its members in an `impl`",
     "related": [],
-    "rule": "pub-in-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -82,8 +80,8 @@
     }
   },
   {
-    "code": "E0232",
-    "docs": "agl explain E0232",
+    "code": "type-impl-pub-forbidden",
+    "docs": "agl explain type-impl-pub-forbidden",
     "fixes": [
       {
         "applicability": "safe",
@@ -108,7 +106,6 @@
     ],
     "message": "`extra` takes no `pub`: the interface decides the visibility of its members in an `impl`",
     "related": [],
-    "rule": "pub-in-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -123,12 +120,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-unknown",
+    "docs": "agl explain type-impl-member-unknown",
     "fixes": [],
     "message": "`Named` declares no function `extra`; an `impl Named for …` holds only those it declares: move `extra` to an inherent `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -143,8 +139,8 @@
     }
   },
   {
-    "code": "E0232",
-    "docs": "agl explain E0232",
+    "code": "type-impl-pub-forbidden",
+    "docs": "agl explain type-impl-pub-forbidden",
     "fixes": [
       {
         "applicability": "safe",
@@ -169,7 +165,6 @@
     ],
     "message": "`zero` takes no `pub`: the interface decides the visibility of its members in an `impl`",
     "related": [],
-    "rule": "pub-in-impl",
     "severity": "error",
     "span": {
       "end": {
@@ -184,12 +179,11 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "type-impl-member-unknown",
+    "docs": "agl explain type-impl-member-unknown",
     "fixes": [],
     "message": "`Step` declares no function `zero`; an `impl Step for …` holds only those it declares: move `zero` to an inherent `impl`",
     "related": [],
-    "rule": "incomplete-impl",
     "severity": "error",
     "span": {
       "end": {

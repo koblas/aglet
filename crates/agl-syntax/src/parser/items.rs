@@ -54,7 +54,7 @@ fn missing_module(p: &mut Parser<'_>) {
         p.span_at(at)
     };
     let d = Diagnostic::error(
-        "E0054",
+        "syntax-module-line-missing",
         span,
         "a file starts with its `module` line, before any import or item",
     );
@@ -241,7 +241,7 @@ fn type_def(p: &mut Parser<'_>) {
 fn alias(p: &mut Parser<'_>, start: usize, end: usize, fixable: bool) {
     let span = p.span_between(start, end);
     let mut d = Diagnostic::error(
-        "E0056",
+        "syntax-type-alias-forbidden",
         span,
         "a type declaration defines a new type; there are no type aliases (a one-variant sum \
          is written `| Variant`)",
@@ -504,7 +504,7 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
                     if deprecated {
                         let i = p.cur.current_index();
                         p.report(Diagnostic::error(
-                            "E0050",
+                            "syntax-deprecated-clause-duplicate",
                             p.span_at(i),
                             "a function has at most one `deprecated use` clause",
                         ));

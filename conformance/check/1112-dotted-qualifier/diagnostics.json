@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
     "message": "a qualifier is one name: import `app.quotes` and write `quotes.price`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -20,8 +19,8 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -46,7 +45,6 @@
     ],
     "message": "a qualifier is one name: `app.quotes` is imported as `quotes`, so write `quotes.price`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -61,8 +59,8 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -87,7 +85,6 @@
     ],
     "message": "a qualifier is one name: `app.quotes` is imported as `quotes`, so write `quotes.Money`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -102,8 +99,8 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [
       {
         "applicability": "safe",
@@ -128,7 +125,6 @@
     ],
     "message": "a qualifier is one name: `std.time` is imported as `time`, so write `time.ms`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -143,12 +139,11 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
     "message": "a qualifier is one name: import `ledger` and write `ledger.accounts.post`, or import `ledger.accounts` and write `accounts.post`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -163,12 +158,11 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
     "message": "a qualifier is one name: import `app.quotes` and write `quotes.price`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {
@@ -183,8 +177,8 @@
     }
   },
   {
-    "code": "E0153",
-    "docs": "agl explain E0153",
+    "code": "import-qualifier-duplicate",
+    "docs": "agl explain import-qualifier-duplicate",
     "fixes": [],
     "message": "`quotes` is already imported; two imports cannot bind one name, so give one of them an alias, as `import app.twice.quotes as twice_quotes`",
     "related": [
@@ -203,7 +197,6 @@
         }
       }
     ],
-    "rule": "import-clash",
     "severity": "error",
     "span": {
       "end": {
@@ -218,12 +211,11 @@
     }
   },
   {
-    "code": "E0155",
-    "docs": "agl explain E0155",
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
     "message": "a qualifier is one name: the import of `app.twice.quotes` binds nothing; give it an alias, as `import app.twice.quotes as twice_quotes`, and write `twice_quotes.f`",
     "related": [],
-    "rule": "dotted-qualifier",
     "severity": "error",
     "span": {
       "end": {

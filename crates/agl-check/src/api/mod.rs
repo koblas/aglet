@@ -930,7 +930,7 @@ pub fn check(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<crate::FileRepor
             (Stale::Changed, Some(new)) => {
                 let at = first_difference(&old, new);
                 Diagnostic::error(
-                    "E0930",
+                    "package-interface-stale",
                     at,
                     format!(
                         "`{path}` is stale: it no longer matches the module's public interface"
@@ -946,7 +946,7 @@ pub fn check(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<crate::FileRepor
                 )
             }
             (Stale::Missing, Some(new)) => Diagnostic::error(
-                "E0930",
+                "package-interface-missing",
                 whole,
                 format!("`{path}` is missing: every module under `src/` has an interface file"),
             )
@@ -959,7 +959,7 @@ pub fn check(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<crate::FileRepor
                 }],
             ),
             _ => Diagnostic::error(
-                "E0930",
+                "package-interface-misplaced",
                 first_line(&old),
                 format!(
                     "`{path}` is not in a module: no `.agl` file is in its directory; run `agl api`, which removes it"

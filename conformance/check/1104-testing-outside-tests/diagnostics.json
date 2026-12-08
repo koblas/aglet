@@ -1,11 +1,10 @@
 [
   {
-    "code": "E0820",
-    "docs": "agl explain E0820",
+    "code": "test-simulation-forbidden",
+    "docs": "agl explain test-simulation-forbidden",
     "fixes": [],
     "message": "`testing.file` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
-    "rule": "testing-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +19,11 @@
     }
   },
   {
-    "code": "E0820",
-    "docs": "agl explain E0820",
+    "code": "test-simulation-forbidden",
+    "docs": "agl explain test-simulation-forbidden",
     "fixes": [],
     "message": "`testing.platform` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
-    "rule": "testing-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +38,11 @@
     }
   },
   {
-    "code": "E0820",
-    "docs": "agl explain E0820",
+    "code": "test-simulation-forbidden",
+    "docs": "agl explain test-simulation-forbidden",
     "fixes": [],
     "message": "`testing.printed` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
-    "rule": "testing-outside-test-file",
     "severity": "error",
     "span": {
       "end": {

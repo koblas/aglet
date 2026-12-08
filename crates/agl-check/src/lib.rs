@@ -555,9 +555,15 @@ mod tests {
             files: vec![("src/main.agl".to_string(), src.into_bytes())],
         });
         let diags: Vec<_> = report.files.iter().flat_map(|f| &f.diagnostics).collect();
-        let e0254 = diags.iter().filter(|d| d.code == "E0254").count();
+        let e0254 = diags
+            .iter()
+            .filter(|d| d.code == "type-refinement-chain-excessive")
+            .count();
         assert_eq!(e0254, 1, "{diags:?}");
-        let e0240: Vec<_> = diags.iter().filter(|d| d.code == "E0240").collect();
+        let e0240: Vec<_> = diags
+            .iter()
+            .filter(|d| d.code == "type-bound-not-satisfied")
+            .collect();
         assert_eq!(e0240.len(), 1, "{diags:?}");
         assert!(
             e0240[0].message.contains("`Box<W<_>>`"),
@@ -572,10 +578,16 @@ mod tests {
     fn parenthesised_places_are_transparent() {
         let src = b"module app\n\ntype C = { n: Int }\n\nimpl C {\n  fn bump(mut self) {\n    self.n = self.n + 1\n  }\n}\n\nfn grow(c: mut C) -> Int { c.n }\n\nfn ok() -> Int {\n  var v = C(0)\n  (v).bump()\n  return grow(mut (v))\n}\n\nfn bad() -> Int {\n  let k = C(0)\n  (k).bump()\n  return grow(mut (k))\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
-        let e0400 = got.iter().filter(|(_, c)| *c == "E0400").count();
+        let e0400 = got
+            .iter()
+            .filter(|(_, c)| matches!(*c, "name-binding-immutable" | "name-temporary-immutable"))
+            .count();
         assert_eq!(e0400, 2, "{got:?}");
         assert!(
-            got.iter().all(|(_, c)| matches!(*c, "E0400" | "E0010")),
+            got.iter().all(|(_, c)| matches!(
+                *c,
+                "name-binding-immutable" | "name-temporary-immutable"
+            ) || c.starts_with("format-")),
             "{got:?}"
         );
     }
@@ -587,9 +599,15 @@ mod tests {
     fn parenthesised_operands_ask_for_no_sql() {
         let src = b"module app\n\nimport std.sql\n\nfn f(s: sql.Statement, name: String) -> Bool {\n  s == (name)\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
-        assert!(got.iter().any(|(_, c)| *c == "E0200"), "{got:?}");
         assert!(
-            got.iter().all(|(_, c)| matches!(*c, "E0200" | "E0010")),
+            got.iter()
+                .any(|(_, c)| agl_syntax::codes::TYPE_MISMATCH.contains(c)),
+            "{got:?}"
+        );
+        assert!(
+            got.iter()
+                .all(|(_, c)| agl_syntax::codes::TYPE_MISMATCH.contains(c)
+                    || c.starts_with("format-")),
             "{got:?}"
         );
     }
@@ -601,15 +619,22 @@ mod tests {
     fn parenthesised_select_arm_is_a_channel_op() {
         let src = b"module app\n\nfn f(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {\n  let n = select {\n    x = (a.recv(io)) => x.or(0),\n  }?\n  return Ok(n)\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
-        assert!(got.iter().all(|(_, c)| *c == "E0010"), "{got:?}");
+        assert!(got.iter().all(|(_, c)| c.starts_with("format-")), "{got:?}");
         let src = b"module app\n\nfn f(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {\n  let n = select {\n    x = (a.recv(io)) => x + 1,\n  }?\n  return Ok(n)\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
-        assert!(got.iter().any(|(_, c)| *c == "E0200"), "{got:?}");
-        assert!(got.iter().all(|(_, c)| *c != "E0620"), "{got:?}");
+        assert!(
+            got.iter()
+                .any(|(_, c)| agl_syntax::codes::TYPE_MISMATCH.contains(c)),
+            "{got:?}"
+        );
+        assert!(
+            got.iter().all(|(_, c)| *c != "select-arm-invalid"),
+            "{got:?}"
+        );
         // `?` abandons the no-arm path through parentheses too (SEL-7).
         let src = b"module app\n\nimport std.fs\nimport std.stream\n\nfn f(io: Io, files: Fs, a: Receiver<Int>) -> Result<Int, fs.Error | stream.Error | Cancelled> {\n  let out = files.create(\"a.txt\")?\n  let n = (select {\n    x = a.recv(io) => {\n      out.finish()?\n      x.or(0)\n    },\n  })?\n  return Ok(n)\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
-        assert!(got.iter().all(|(_, c)| *c == "E0010"), "{got:?}");
+        assert!(got.iter().all(|(_, c)| c.starts_with("format-")), "{got:?}");
     }
 
     #[test]
@@ -634,7 +659,7 @@ mod tests {
     fn odd_sources_do_not_reach_the_names_pass() {
         assert_eq!(
             one(MANIFEST, &[("src/main.agl", b"\xff")]),
-            vec![pair("src/main.agl", "E0017")]
+            vec![pair("src/main.agl", "lex-encoding-invalid")]
         );
         let empty = one(MANIFEST, &[("src/main.agl", b"")]);
         assert_eq!(empty.len(), 1, "{empty:?}");
@@ -660,7 +685,8 @@ mod tests {
         );
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
         assert!(
-            got.iter().all(|(_, c)| *c == "E0010" || *c == "E0161"),
+            got.iter()
+                .all(|(_, c)| c.starts_with("format-") || *c == "name-binding-unused"),
             "{got:?}"
         );
     }
@@ -683,8 +709,15 @@ mod tests {
             items.join(", ")
         );
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
-        let types: Vec<_> = got.iter().filter(|(_, c)| *c != "E0010").collect();
-        assert_eq!(types, vec![&pair("src/main.agl", "E0201")], "{got:?}");
+        let types: Vec<_> = got
+            .iter()
+            .filter(|(_, c)| !c.starts_with("format-"))
+            .collect();
+        assert_eq!(
+            types,
+            vec![&pair("src/main.agl", "type-literal-unrepresentable")],
+            "{got:?}"
+        );
     }
 
     #[test]
@@ -709,10 +742,14 @@ mod tests {
             "module app\n\ntype T = {{ n: Int }}\n\nimpl T {{\n  fn f(self, k: Int) -> T {{\n    T(self.n + k)\n  }}\n}}\n\nfn bump(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn g(a: Int; b: Int) -> Int {{\n  a + b\n}}\n\nfn h() -> Int {{\n  let t = T(0)\n{vars}  let u = t{distinct}\n  let w = t{same}\n  return u.n + w.n + {nest}\n}}\n"
         );
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
-        let overlaps = got.iter().filter(|(_, c)| *c == "E0410").count();
+        let overlaps = got
+            .iter()
+            .filter(|(_, c)| *c == "call-arguments-overlapping")
+            .count();
         // E0010: the generated source is not formatted.
         assert!(
-            got.iter().all(|(_, c)| *c == "E0010" || *c == "E0410"),
+            got.iter()
+                .all(|(_, c)| c.starts_with("format-") || *c == "call-arguments-overlapping"),
             "{got:?}"
         );
         assert_eq!(overlaps, n - 1);
@@ -741,9 +778,14 @@ mod tests {
                     let at = std::time::Instant::now();
                     let got = one(MANIFEST, &[("src/main.agl", s.as_bytes())]);
                     let took = at.elapsed();
-                    let overlaps = got.iter().filter(|(_, c)| *c == "E0410").count();
+                    let overlaps = got
+                        .iter()
+                        .filter(|(_, c)| *c == "call-arguments-overlapping")
+                        .count();
                     assert!(
-                        got.iter().all(|(_, c)| *c == "E0010" || *c == "E0410"),
+                        got.iter()
+                            .all(|(_, c)| c.starts_with("format-")
+                                || *c == "call-arguments-overlapping"),
                         "{got:?}"
                     );
                     assert_eq!(overlaps, n, "{n} levels");
@@ -769,7 +811,7 @@ mod tests {
                 let at = std::time::Instant::now();
                 let got = one(MANIFEST, &[("src/main.agl", s.as_bytes())]);
                 let took = at.elapsed();
-                assert!(got.iter().all(|(_, c)| *c == "E0010"), "{got:?}");
+                assert!(got.iter().all(|(_, c)| c.starts_with("format-")), "{got:?}");
                 took
             })
             .min()
@@ -837,10 +879,20 @@ mod tests {
         // use is E0250 and E0253, and the type is E0251 once (T-27).
         // E0010: the source is not formatted.
         let count = |code: &str| got.iter().filter(|(_, c)| *c == code).count();
-        assert_eq!((count("E0250"), count("E0253")), (500, 500), "{got:?}");
-        assert_eq!(count("E0251"), 1, "{got:?}");
         assert_eq!(
-            count("E0250") + count("E0251") + count("E0253") + count("E0010"),
+            (
+                count("type-data-not-satisfied"),
+                count("type-json-not-satisfied")
+            ),
+            (500, 500),
+            "{got:?}"
+        );
+        assert_eq!(count("type-instantiation-unbounded"), 1, "{got:?}");
+        assert_eq!(
+            count("type-data-not-satisfied")
+                + count("type-instantiation-unbounded")
+                + count("type-json-not-satisfied")
+                + count("format-file-not-canonical"),
             got.len()
         );
         assert!(took < std::time::Duration::from_secs(3), "took {took:?}");
@@ -865,15 +917,27 @@ mod tests {
         let run = |src: &str| {
             types::HOPS_CAPPED.with(|c| c.set(false));
             let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
-            let got: Vec<_> = got.into_iter().filter(|(_, c)| *c != "E0010").collect();
+            let got: Vec<_> = got
+                .into_iter()
+                .filter(|(_, c)| !c.starts_with("format-"))
+                .collect();
             (got, types::HOPS_CAPPED.with(std::cell::Cell::get))
         };
         assert_eq!(run(&chain(agl_ir::MAX_REFINEMENT_LEVELS)), (vec![], false));
         let (got, capped) = run(&chain(agl_ir::MAX_REFINEMENT_LEVELS + 1));
-        assert_eq!(got, vec![pair("src/main.agl", "E0254")]);
+        assert_eq!(
+            got,
+            vec![pair("src/main.agl", "type-refinement-chain-excessive")]
+        );
         assert!(capped);
         let cycle = "module app\n\ntype W<T> = T in ..\n\ntype X = W<X> in 1..=2\n\nfn f(x: X) -> Int {\n  let _ = x\n  return 0\n}\n";
-        assert_eq!(run(cycle), (vec![pair("src/main.agl", "E0254")], true));
+        assert_eq!(
+            run(cycle),
+            (
+                vec![pair("src/main.agl", "type-refinement-cycle-forbidden")],
+                true
+            )
+        );
     }
 
     /// Design 520: a written type's chain past 128 levels is E0254 once
@@ -888,7 +952,7 @@ mod tests {
             let src = format!("module app\n\ntype W<T> = T in ..\n\n{items}\n");
             let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
             got.into_iter()
-                .filter(|(_, c)| *c != "E0010")
+                .filter(|(_, c)| !c.starts_with("format-"))
                 .collect::<Vec<_>>()
         };
         let params = |ns: &[usize]| {
@@ -899,7 +963,7 @@ mod tests {
                 .collect();
             run(&format!("fn f({}) -> Int {{\n  0\n}}", ps.join(", ")))
         };
-        let e0254 = |k: usize| vec![pair("src/main.agl", "E0254"); k];
+        let e0254 = |k: usize| vec![pair("src/main.agl", "type-refinement-chain-excessive"); k];
         let at_cap = agl_ir::MAX_REFINEMENT_LEVELS;
         assert_eq!(params(&[at_cap]), e0254(0));
         assert_eq!(params(&[at_cap + 1]), e0254(1));
@@ -926,7 +990,10 @@ mod tests {
         }
         src += " bad: W<fn(Int) -> Int> }\n\nfn size<T: Data>(x: T) -> Int {\n  1\n}\n\nfn s(b: Big) -> Int {\n  size(b)\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
-        assert!(got.iter().any(|(_, c)| *c == "E0250"), "{got:?}");
+        assert!(
+            got.iter().any(|(_, c)| *c == "type-data-not-satisfied"),
+            "{got:?}"
+        );
     }
 
     #[test]
@@ -985,9 +1052,13 @@ mod tests {
             same.join(" + "),
         );
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
-        let overlaps = got.iter().filter(|(_, c)| *c == "E0410").count();
+        let overlaps = got
+            .iter()
+            .filter(|(_, c)| *c == "call-arguments-overlapping")
+            .count();
         assert!(
-            got.iter().all(|(_, c)| *c == "E0010" || *c == "E0410"),
+            got.iter()
+                .all(|(_, c)| c.starts_with("format-") || *c == "call-arguments-overlapping"),
             "{got:?}"
         );
         assert_eq!(overlaps, 2);
@@ -1001,7 +1072,10 @@ mod tests {
         let src =
             format!("module app\n\nimport std.time\n\nfn f() -> Int {{\n  time.{chain}\n}}\n");
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
-        assert!(got.iter().all(|(_, c)| *c != "E0155"), "{got:?}");
+        assert!(
+            got.iter().all(|(_, c)| *c != "name-qualifier-invalid"),
+            "{got:?}"
+        );
     }
 
     #[test]
@@ -1014,10 +1088,16 @@ mod tests {
                 b"module app\n\nimport app.nope\n\nfn f() -> Int { nope.g() }\n",
             )],
         );
-        let names: Vec<_> = got.iter().filter(|(_, c)| *c != "E0010").collect();
+        let names: Vec<_> = got
+            .iter()
+            .filter(|(_, c)| !c.starts_with("format-"))
+            .collect();
         assert_eq!(
             names,
-            vec![&pair("agl.toml", "E0157"), &pair("src/main.agl", "E0198")]
+            vec![
+                &pair("agl.toml", "package-handle-invalid"),
+                &pair("src/main.agl", "import-module-unknown")
+            ]
         );
     }
 }
