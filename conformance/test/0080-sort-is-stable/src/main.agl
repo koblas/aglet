@@ -1,0 +1,30 @@
+module app
+
+// `List.sort` and `List.sort_by` are stable (DOC-SPEC 13; `sort_by` by
+// ruling #602, decision G1T-2): items with equal keys keep their input
+// order. `Entry` orders by `key` alone, so entries with one key tie.
+pub type Entry = { key: Int, name: String }
+
+impl Ord for Entry {
+  fn cmp(self, other: Entry) -> Ordering {
+    self.key.cmp(other.key)
+  }
+}
+
+pub fn names(xs: List<Entry>) -> List<String> {
+  xs.seq()
+    .map(fn(e) { e.name })
+    .to_list()
+}
+
+pub fn entries() -> List<Entry> {
+  [
+    Entry(key: 2, name: "a"),
+    Entry(key: 1, name: "b"),
+    Entry(key: 2, name: "c"),
+    Entry(key: 1, name: "d"),
+    Entry(key: 3, name: "e"),
+    Entry(key: 1, name: "f"),
+    Entry(key: 2, name: "g"),
+  ]
+}

@@ -1,0 +1,19 @@
+module app
+
+fn test_sort_keeps_equal_items_in_order(t: Test) {
+  t.equal(names(entries().sort()), want: ["b", "d", "f", "a", "c", "g", "e"])
+}
+
+fn test_sort_by_keeps_equal_keys_in_order(t: Test) {
+  let by_key = entries().sort_by(fn(e) { e.key })
+  t.equal(names(by_key), want: ["b", "d", "f", "a", "c", "g", "e"])
+  let words = ["pear", "fig", "kiwi", "plum", "yam", "date"]
+  t.equal(words.sort_by(fn(w) { w.len() }), want: ["fig", "yam", "pear", "kiwi", "plum", "date"])
+}
+
+// A stable `sort_by` sorts on two keys when chained, minor key first.
+fn test_chained_sort_by_sorts_on_two_keys(t: Test) {
+  let by_name = entries().sort_by(fn(e) { e.name })
+  let by_key_then_name = by_name.sort_by(fn(e) { 0 - e.key })
+  t.equal(names(by_key_then_name), want: ["e", "a", "c", "g", "b", "d", "f"])
+}

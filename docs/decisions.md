@@ -1255,3 +1255,10 @@ Spec gaps the G1 reference solutions ran into. Each one waits on a ruling; the t
 | --- | --- | --- | --- |
 | G1T-1 | A `for i in a..b` binding has no row in the interval table, so `i` is any `Int` and cannot index a `List` (ruling #601) | The checker follows the letter; references use `enumerate` or a `var i: Natural` | `g1/tasks/03-roman-numerals`, `05-balanced-brackets`, `07-primes` |
 | G1T-2 | `List.sort_by` stability is unstated; `sort` is stable (ruling #602) | The interpreter's `sort_by` is stable, and multi-key sorts chain it | `g1/tasks/01-word-frequency`, `08-anagram-groups`, `16-library-loans` |
+
+## Rulings #602 and #555
+
+| ID | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| G1T-2a | Is `List.sort_by` stable (supersedes G1T-2's interim) | **Ruled by the user (#602): yes.** Items whose keys are equal keep their input order, as `sort`'s do, so chained `sort_by` calls, minor key first, sort on several keys. The interpreter's merge sort already was. DOC-SPEC 16 candidate: DOC-SPEC 13's `sort_by` line gains "stable", as `sort`'s has | `test/0080-sort-is-stable` |
+| TL-11q | Do an escaping lambda's own calls and constant reads join TL-11p's escaped set E | **Ruled by the user (#555): no, a known gap.** E takes only the functions a lambda's body takes as values, so a cycle through a lambda handed to dependency code that calls or reads the constant being defined is missed (no E0260, `type-constant-cycle-forbidden`). Joining E always would flip `check/0105-dependency-value-call-no-cycle`. It was missed before #541 too; loading dependencies (#62 step 2) walks their bodies and closes it for every loaded dependency | `check/0105-dependency-value-call-no-cycle` (the accept the ruling keeps) |
