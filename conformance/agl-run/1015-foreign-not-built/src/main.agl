@@ -1,0 +1,12 @@
+module app
+
+pub foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+// The interpreter cannot call C (DOC-SPEC 8): under the real `Io` a
+// foreign call stops as not built, never with the test runner's advice
+// to register a stand-in.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  io.console.print(f"{bound(3)}")?
+  return Ok(())
+}

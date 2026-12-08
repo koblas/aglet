@@ -11,6 +11,7 @@
 mod consts;
 mod eval;
 mod forall;
+mod host;
 mod jsontext;
 mod limits;
 mod natives;
@@ -528,7 +529,22 @@ fn returned_err(prog: &Program, v: &value::Value) -> Option<Failure> {
         .first()
         .map(|e| value::debug(prog, e))
         .unwrap_or_default();
-    let (return_trace, trace_dropped) = match &d.trace {
+    let (return_trace, trace_dropped) = return_trace(prog, d);
+    Some(Failure {
+        kind: FailureKind::ReturnedErr,
+        trap: None,
+        message: format!("returned Err({text})"),
+        lines: Vec::new(),
+        at: None,
+        return_trace,
+        trace_dropped,
+    })
+}
+
+/// The return trace an `Err` value `d` carries, origin first, and how
+/// many later positions it dropped (DOC-SPEC 9).
+fn return_trace(prog: &Program, d: &value::Data) -> (Vec<TraceSite>, u32) {
+    match &d.trace {
         Some(t) => (
             t.sites()
                 .iter()
@@ -540,16 +556,87 @@ fn returned_err(prog: &Program, v: &value::Value) -> Option<Failure> {
             t.dropped(),
         ),
         None => (Vec::new(), 0),
+    }
+}
+
+/// How `agl run` ended: the exit status, and the report for standard
+/// error, one line an entry (none when `main` returned `Ok`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunEnd {
+    pub status: u8,
+    pub lines: Vec<String>,
+}
+
+/// `agl run` (DOC-SPEC 3, 9, 14; design 586): calls `prog`'s `main` with
+/// the real `Io` and `args` under `limits`, with no step budget (decision
+/// AR-3). What the program prints and logs goes to the process as it
+/// runs; how it ended is returned. For `Err`, status 1 and `error:` with
+/// the error's `Show` text, then its return trace (AR-2). For a trap,
+/// status 101 and the trap's line, then its call stack, innermost first
+/// (AR-17); a deadlock is 101 too (AR-5). No `main` (AR-1), what is not
+/// built, a failure of the process's own I/O and an internal error are 2.
+pub fn run_main(prog: &Program, args: &[String], limits: Limits) -> RunEnd {
+    let Some(main) = prog.main else {
+        return RunEnd {
+            status: 2,
+            lines: vec!["agl: no `pub fn main` in the root module".to_string()],
+        };
     };
-    Some(Failure {
-        kind: FailureKind::ReturnedErr,
-        trap: None,
-        message: format!("returned Err({text})"),
-        lines: Vec::new(),
-        at: None,
-        return_trace,
-        trace_dropped,
-    })
+    let limits = Limits {
+        test_steps: u64::MAX,
+        ..limits
+    };
+    let mut interp = Interp::new(prog, limits);
+    interp.warm_constants();
+    let args = args.iter().map(|a| value::Value::string(a)).collect();
+    let (failure, status) = match interp.run_main(main, args) {
+        Ok((_, None)) => {
+            return RunEnd {
+                status: 0,
+                lines: Vec::new(),
+            };
+        }
+        Ok((v, Some(text))) => {
+            let (return_trace, trace_dropped) = match &v {
+                value::Value::Data(d) => return_trace(prog, d),
+                _ => (Vec::new(), 0),
+            };
+            let f = Failure {
+                kind: FailureKind::ReturnedErr,
+                trap: None,
+                message: format!("error: {text}"),
+                lines: Vec::new(),
+                at: None,
+                return_trace,
+                trace_dropped,
+            };
+            (f, 1)
+        }
+        Err(f) => {
+            let stack = match (&f.stop, f.loc) {
+                (Stop::Trap(..), Some(at)) => {
+                    trap_trace(prog, at, f.stack.as_deref().unwrap_or_default())
+                }
+                _ => Vec::new(),
+            };
+            // The process's own I/O failed: no place in the program.
+            let loc = match f.stop {
+                Stop::Host(_) => None,
+                _ => f.loc,
+            };
+            let mut failure = stopped(prog, f.stop, loc);
+            failure.lines.extend(stack);
+            let status = match failure.kind {
+                FailureKind::Trap | FailureKind::Deadlock => 101,
+                _ => 2,
+            };
+            (failure, status)
+        }
+    };
+    RunEnd {
+        status,
+        lines: failure.text(),
+    }
 }
 
 fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
@@ -584,6 +671,7 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
         Stop::NoStandIn(what) => (FailureKind::NoStandIn, None, what),
         Stop::Misuse(what) => (FailureKind::Misuse, None, what),
         Stop::Generation(what) => (FailureKind::Generation, None, what),
+        Stop::Host(what) => (FailureKind::Internal, None, format!("agl: {what}")),
         Stop::Killed => (
             FailureKind::Internal,
             None,
@@ -604,6 +692,17 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
         return_trace: Vec::new(),
         trace_dropped: 0,
     }
+}
+
+/// The call stack of a trap raised at `loc` with the call sites `stack`
+/// open, outermost first, as `Trap.trace` holds it: innermost first,
+/// where the trap was raised, then the call site of each frame out to the
+/// test or `main` (DOC-SPEC 9; decision TR-6).
+pub(crate) fn trap_trace(prog: &Program, loc: Loc, stack: &[Loc]) -> Vec<String> {
+    std::iter::once(loc)
+        .chain(stack.iter().rev().copied())
+        .map(|l| position_text(prog, l))
+        .collect()
 }
 
 /// `file:line:col` of `loc`, as a failure prints it.

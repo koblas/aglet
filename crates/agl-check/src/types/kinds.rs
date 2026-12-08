@@ -339,26 +339,10 @@ fn main_misfit(env: &Env<'_>, ast: &Ast<'_>, sc: &Scope, f: u32) -> Option<(Span
 /// union (spec section 3; decisions EX-4, UN-9).
 fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(unit) else { return };
-    let sc = root_scope(unit);
     for f in root_mains(env, unit) {
-        let Some(result) = ast
-            .nodes(f)
-            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .last()
-        else {
+        let Some((e, et)) = error_type(env, &ast, unit, f) else {
             continue;
         };
-        if !matches!(env.lower(&sc, result), Ty::Named(Def::Prelude("Result"), _)) {
-            continue;
-        }
-        let Some(e) = ast.node_of(result, SyntaxKind::TypeArgs).and_then(|a| {
-            ast.nodes(a)
-                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-                .nth(1)
-        }) else {
-            continue;
-        };
-        let et = env.lower(&sc, e);
         let show = Bound::bare(Def::Prelude("Show"));
         let Some(bad) = et
             .members()
@@ -385,6 +369,35 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             ),
         ));
     }
+}
+
+/// The error type `E` written in `main` declaration `f`'s result
+/// `Result<(), E>`, with its node; `None` when the result is no `Result`.
+fn error_type(env: &Env<'_>, ast: &Ast<'_>, unit: usize, f: u32) -> Option<(u32, Ty)> {
+    let sc = root_scope(unit);
+    let result = ast
+        .nodes(f)
+        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        .last()?;
+    if !matches!(env.lower(&sc, result), Ty::Named(Def::Prelude("Result"), _)) {
+        return None;
+    }
+    let e = ast.node_of(result, SyntaxKind::TypeArgs).and_then(|a| {
+        ast.nodes(a)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .nth(1)
+    })?;
+    Some((e, env.lower(&sc, e)))
+}
+
+/// The root module's first `pub fn main` in `unit` and the error type of
+/// its `Result<(), E>` (spec section 3): what `agl run` calls, and what it
+/// shows when `main` returns `Err`.
+pub(crate) fn main_entry(env: &Env<'_>, unit: usize) -> Option<(u32, Ty)> {
+    let ast = env.ast(unit)?;
+    let f = root_mains(env, unit).into_iter().next()?;
+    let (_, e) = error_type(env, &ast, unit, f)?;
+    Some((f, e))
 }
 
 /// E0200 for a union written anywhere but `Result`'s error argument

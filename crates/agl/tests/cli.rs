@@ -1056,6 +1056,178 @@ fn explain_rejects_an_unknown_name_and_points_an_old_number_at_the_names() {
     }
 }
 
+/// A package `app` in a fresh directory whose root module is `main`.
+fn run_package(name: &str, main: &str) -> PathBuf {
+    let d = dir(name);
+    std::fs::write(
+        d.join("agl.toml"),
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("src/main.agl"), main).unwrap();
+    d
+}
+
+fn agl_run(d: &Path, extra: &[&str]) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_agl"));
+    cmd.args(extra)
+        .arg("run")
+        .current_dir(d)
+        .stdin(std::process::Stdio::null());
+    cmd
+}
+
+/// AR-9: a set environment variable whose value is not UTF-8 stops the
+/// run with a report naming it, never `None`.
+#[cfg(unix)]
+#[test]
+fn run_stops_on_an_environment_value_that_is_not_utf8() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let d = run_package(
+        "run_env_not_utf8",
+        "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  match io.env.get(\"AGL_RUN_BAD\") {\n    Some(v) => io.console.print(f\"set: {v}\")?,\n    None => io.console.print(\"unset\")?,\n  }\n  return Ok(())\n}\n",
+    );
+    let o = agl_run(&d, &[])
+        .env("AGL_RUN_BAD", std::ffi::OsStr::from_bytes(b"a\xffb"))
+        .output()
+        .expect("run agl");
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "");
+    assert_eq!(
+        String::from_utf8_lossy(&o.stderr),
+        "agl: environment variable `AGL_RUN_BAD` is not UTF-8\n"
+    );
+}
+
+/// AR-10: a `print` to a closed standard output stops the run, status 2,
+/// rather than returning `Ok` to a loop that prints for ever.
+#[test]
+fn run_stops_when_standard_output_closes() {
+    let d = run_package(
+        "run_stdout_closed",
+        "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  while args.len() == 0 {\n    io.console.print(\"y\")?\n  }\n  return Ok(())\n}\n",
+    );
+    let mut child = agl_run(&d, &[])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("run agl");
+    drop(child.stdout.take());
+    let o = child.wait_with_output().expect("wait for agl");
+    assert_eq!(
+        String::from_utf8_lossy(&o.stderr),
+        "agl: standard output closed\n"
+    );
+    assert_eq!(code(&o), 2, "{o:?}");
+}
+
+/// AR-12: under `--json` a package that does not check prints its
+/// diagnostics as §14 JSON, one object a line, and runs nothing.
+#[test]
+fn run_json_prints_check_diagnostics_as_json() {
+    let case =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/agl-run/1004-fails-check");
+    let o = agl_run(&case, &["--json"]).output().expect("run agl");
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 1, "{out}");
+    let v: serde_json::Value = serde_json::from_str(lines[0]).expect("a JSON diagnostic");
+    assert_eq!(v["code"], "type-value-mismatch", "{out}");
+    assert!(!out.contains("ran"), "{out}");
+}
+
+/// IMP-18 on the host's clock: a `within` body that is busy and only
+/// calls `checkpoint` sees its deadline pass, and `within` gives
+/// `TimedOut`.
+#[test]
+fn run_times_out_a_busy_within_body_on_the_wall_clock() {
+    let d = run_package(
+        "run_within_busy",
+        "module app\n\nimport std.time\n\nfn spin(io: Io) -> Int {\n  var n = 0\n  var going = true\n  while going {\n    match io.checkpoint() {\n      Ok(()) => {\n        n = n + 1\n      },\n      Err(_) => {\n        going = false\n      },\n    }\n  }\n  return n\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  match io.within(time.ms(30), spin) {\n    Finished(_) => io.console.print(\"finished\")?,\n    TimedOut => io.console.print(\"timed out\")?,\n  }\n  return Ok(())\n}\n",
+    );
+    let o = agl_run(&d, &[]).output().expect("run agl");
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "");
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "timed out\n");
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
+/// IMP-18 with no I/O point at all: a body that returns after its
+/// deadline passed on the host's clock gives `TimedOut`, its value
+/// discarded.
+#[test]
+fn run_times_out_a_body_that_returns_after_its_deadline() {
+    let d = run_package(
+        "run_within_pure",
+        "module app\n\nimport std.time\n\nfn quick(io: Io) -> Int { 42 }\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  match io.within(time.ns(1), quick) {\n    Finished(n) => io.console.print(f\"finished {n}\")?,\n    TimedOut => io.console.print(\"timed out\")?,\n  }\n  return Ok(())\n}\n",
+    );
+    let o = agl_run(&d, &[]).output().expect("run agl");
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "");
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "timed out\n");
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
+/// IMP-18, the other side: a body that returns well before its deadline
+/// gives `Finished` with its value, and the run does not wait out the
+/// unused deadline.
+#[test]
+fn run_finishes_a_quick_within_body_without_waiting_for_its_deadline() {
+    let d = run_package(
+        "run_within_quick",
+        "module app\n\nimport std.time\n\nfn quick(io: Io) -> Int { 42 }\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  match io.within(time.ms(5000), quick) {\n    Finished(n) => io.console.print(f\"finished {n}\")?,\n    TimedOut => io.console.print(\"timed out\")?,\n  }\n  return Ok(())\n}\n",
+    );
+    let started = std::time::Instant::now();
+    let o = agl_run(&d, &[]).output().expect("run agl");
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(4000),
+        "{o:?}"
+    );
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "");
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "finished 42\n");
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
+/// AR-9, the argument half: an argument after `--` that is not UTF-8 is
+/// a usage error from the argument parser, and `main` never runs.
+#[cfg(unix)]
+#[test]
+fn run_rejects_an_argument_that_is_not_utf8() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let d = run_package(
+        "run_arg_not_utf8",
+        "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(\"ran\")?\n  return Ok(())\n}\n",
+    );
+    let o = agl_run(&d, &[])
+        .arg("--")
+        .arg(std::ffi::OsStr::from_bytes(b"\xff"))
+        .output()
+        .expect("run agl");
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "");
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("UTF-8"),
+        "{o:?}"
+    );
+}
+
+/// `Env.platform` under `agl run` is the host's, not the simulated
+/// Linux on X64.
+#[test]
+fn run_reports_the_host_platform() {
+    let d = run_package(
+        "run_platform",
+        "module app\n\nimport std.env\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let p = io.env.platform()\n  let os = match p.os {\n    env.Linux => \"linux\",\n    env.MacOs => \"macos\",\n    env.Windows => \"windows\",\n  }\n  let arch = match p.arch {\n    env.X64 => \"x86_64\",\n    env.Arm64 => \"aarch64\",\n  }\n  io.console.print(f\"{os} {arch}\")?\n  return Ok(())\n}\n",
+    );
+    let o = agl_run(&d, &[]).output().expect("run agl");
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "");
+    assert_eq!(
+        String::from_utf8_lossy(&o.stdout),
+        format!("{} {}\n", std::env::consts::OS, std::env::consts::ARCH)
+    );
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
 fn guide_cmd(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_agl"))
         .args(args)

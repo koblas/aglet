@@ -1,0 +1,1 @@
+src/main.agl:13:3: not built yet in the bootstrap interpreter: `http.serve` under the real `Io` (decision AR-6)

@@ -1,0 +1,13 @@
+module app
+
+import std.rand
+
+// A secure generator draws on the host's randomness, which is not built
+// under the real `Io` yet: the run stops with a report rather than
+// drawing from a seeded stand-in.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  let token = rand.Secure.from(io.rand).hex(bytes: 4)
+  io.console.print(token)?
+  return Ok(())
+}

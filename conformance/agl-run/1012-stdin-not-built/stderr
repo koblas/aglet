@@ -1,0 +1,1 @@
+src/main.agl:7:9: not built yet in the bootstrap interpreter: `Console.read_line` under the real `Io` (decision AR-8)

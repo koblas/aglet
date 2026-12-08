@@ -151,6 +151,29 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     }
 }
 
+/// A function of one parameter of type `ty` that returns its `Show` text:
+/// how `agl run` shows the error `main`, declaration `f`, returns
+/// (decision AR-2).
+pub(super) fn show_err(cx: &Cx<'_>, f: u32, ty: &Ty) -> ir::Func {
+    let mut b = Body::new(cx);
+    let loc = b.loc(f);
+    let slot = b.fresh();
+    let target = mono::resolve(cx, &Def::Prelude("Show"), "show", ty);
+    let body = b.run(target, vec![Arg::Value(Expr::Local(slot))], loc);
+    ir::Func {
+        name: "main.show_err".to_string(),
+        loc,
+        params: vec![ir::Param {
+            slot,
+            mode: Mode::Read,
+        }],
+        slots: b.next,
+        body,
+        unsupported: None,
+        contract: None,
+    }
+}
+
 /// The text of string literal `n` with no interpolation; `None` for one
 /// with any.
 pub(super) fn plain_text(ast: &Ast<'_>, n: u32) -> Option<String> {

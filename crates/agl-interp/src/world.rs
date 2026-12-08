@@ -3,6 +3,9 @@
 //! clock with the scope tree, an in-memory file system, scripted hosts,
 //! environment and console, log lines and a SplitMix64 generator. Each
 //! test gets a fresh one, so no test sees another's.
+//!
+//! `agl run` gives `main` the real world instead (design 586): the same
+//! state with [`World::real`] set, whose clock follows the host's.
 
 use crate::value::{Kind, ResId, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -236,6 +239,10 @@ pub(crate) struct World {
     /// Whether a `t.forall` of the test failed, so its report names its
     /// seed even at seed 0.
     pub(crate) forall_failed: bool,
+    /// Set under the real `Io` of `agl run` (design 586): the host clock
+    /// the virtual one follows. The natives that reach the host branch
+    /// on it.
+    pub(crate) real: Option<crate::host::Wall>,
 }
 
 impl Default for World {
@@ -279,7 +286,41 @@ impl World {
             sched: crate::sched::Sched::new(seed),
             forall: SplitMix64::new(SplitMix64::new(seed).next()),
             forall_failed: false,
+            real: None,
         }
+    }
+
+    /// The world `agl run` gives `main` (design 586): the clock starts at
+    /// the host's time, and the scheduler is seeded with 0 (decision
+    /// AR-11).
+    pub(crate) fn real() -> Self {
+        let wall = crate::host::Wall::start();
+        let now = wall.now();
+        World {
+            now,
+            start: now,
+            real: Some(wall),
+            ..World::new(0)
+        }
+    }
+
+    /// Under the real `Io`, moves the clock up to the host's; it never
+    /// goes back. A no-op under simulation.
+    pub(crate) fn sync(&mut self) {
+        if let Some(w) = &self.real {
+            self.now = self.now.max(w.now());
+        }
+    }
+
+    /// Moves the clock to `to` when that is later. Under the real `Io`
+    /// the host thread sleeps until the host's clock reaches it first, so
+    /// a sleep, a timer or a deadline takes real time (IMP-18).
+    pub(crate) fn wait_until(&mut self, to: i128) {
+        if let Some(w) = &self.real {
+            w.sleep_until(to);
+        }
+        self.now = self.now.max(to);
+        self.sync();
     }
 
     /// Trades what a test's `Io` observes (the clock, files, environment,
@@ -336,6 +377,7 @@ impl World {
             sched: crate::sched::Sched::new(0),
             forall: SplitMix64::new(0),
             forall_failed: false,
+            real: None,
         }
     }
 
@@ -390,6 +432,7 @@ impl World {
     /// A child scope of `parent` whose deadline is `limit` from now, or
     /// the parent's when that is earlier.
     pub(crate) fn child(&mut self, parent: u32, limit: Option<i128>) -> u32 {
+        self.sync();
         let inherited = self.deadline(parent);
         let own = limit.map(|l| self.now.saturating_add(l.max(0)));
         let deadline = match (inherited, own) {
@@ -408,6 +451,7 @@ impl World {
     /// A shielded child of `parent` (DOC-SPEC 11): its deadline is `limit`
     /// from now, its own, and nothing above it reaches it.
     pub(crate) fn shielded(&mut self, parent: u32, limit: i128) -> u32 {
+        self.sync();
         self.scopes.push(Scope {
             parent: Some(parent),
             deadline: Some(self.now.saturating_add(limit.max(0))),
@@ -461,10 +505,11 @@ impl World {
 
     /// Moves the clock `span` forward (a negative span leaves it, decision
     /// SM-12); `None` when that is past `Instant`'s range, the clock unmoved.
+    /// Under the real `Io` it takes that long ([`World::wait_until`]).
     pub(crate) fn advance(&mut self, span: i128) -> Option<()> {
         let to = self.now.checked_add(span.max(0))?;
         i64::try_from(to).ok()?;
-        self.now = to;
+        self.wait_until(to);
         Some(())
     }
 }
@@ -942,5 +987,24 @@ mod tests {
         assert_eq!(w.advance(room), Some(()));
         assert_eq!(w.advance(-1), Some(()));
         assert_eq!(w.now, i128::from(i64::MAX));
+    }
+
+    #[test]
+    fn the_real_clock_follows_the_host_and_waiting_takes_real_time() {
+        let mut w = World::real();
+        assert!(w.now > EPOCH);
+        let host = std::time::Instant::now();
+        let to = w.now + 5_000_000;
+        w.wait_until(to);
+        assert!(host.elapsed() >= std::time::Duration::from_millis(5));
+        assert!(w.now >= to);
+        let before = w.now;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        w.sync();
+        assert!(w.now >= before + 2_000_000);
+        // A simulated clock never moves by itself.
+        let mut s = World::new(0);
+        s.sync();
+        assert_eq!(s.now, EPOCH);
     }
 }

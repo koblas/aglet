@@ -1,0 +1,1 @@
+src/main.agl:9:13: not built yet in the bootstrap interpreter: `Proc.run` under the real `Io` (decision AR-6)

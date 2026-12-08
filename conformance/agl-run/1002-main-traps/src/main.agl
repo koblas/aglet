@@ -1,0 +1,14 @@
+module app
+
+fn bump(n: Int) -> Int {
+  n + 1
+}
+
+// A trap in `main` writes the trap report to standard error and exits
+// 101 (DOC-SPEC 9); what was printed before it stays on standard output.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  let n = bump(9223372036854775807 - args.len())
+  io.console.print(f"after {n}")?
+  return Ok(())
+}

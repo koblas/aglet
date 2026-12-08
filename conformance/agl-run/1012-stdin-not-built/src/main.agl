@@ -1,0 +1,12 @@
+module app
+
+// Not built under the real `Io` yet: the run stops with a report
+// instead of using a simulated stand-in.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  match io.console.read_line()? {
+    Some(line) => io.console.print(line)?,
+    None => io.console.print("end of input")?,
+  }
+  return Ok(())
+}
