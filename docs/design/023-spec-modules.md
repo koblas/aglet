@@ -11,7 +11,7 @@ E0820, E0821 labels). The user's rulings on TS-2, TS-3, TS-4, TS-6, TS-9, TS-10 
 | --- | --- |
 | The checker loads `spec/**/*.agl` beside `src/**/*.agl`. Each file under `spec/` is a test file in a module of its own, `<package>.spec[.<dir>…]` | §3 import and package changes of revs 275–283 (one-token qualifiers, aliases, handles, `agl.lock`, E0155, E0157–E0159, E0920–E0922): their own slice |
 | `t.system()` is legal in `spec/**/*.integration.agl` (E0821's accepting side), E0821 everywhere else | Running any test (`agl test`, `--integration`): TS-O1 |
-| `agl check` and the check conformance harness read `spec/` | §12's "a `bench` lives in a file under `spec/`": benches are type-checked wherever they are, the placement rule is not built (TS-O4, #60) |
+| `agl check` and the check conformance harness read `spec/` | §12's "a `bench` lives in a file under `spec/`": benches are type-checked wherever they are; the placement rule (E0800) was built later (TS-O4, #60) |
 | Labels and explanations of E0800, E0801, E0820, E0043 match the rev 284 code table and §12 | |
 
 ## Design

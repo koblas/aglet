@@ -1,0 +1,16 @@
+module app
+
+pub fn sum(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return total
+}
+
+// A misplaced bench's body is still type-checked: E0800 and the type
+// error are two root causes.
+bench "sum" budget(allocs: 0) {
+  let n: Int = "two"
+  let _ = sum([n])
+}

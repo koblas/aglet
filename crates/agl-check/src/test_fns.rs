@@ -5,11 +5,11 @@
 //! test, is E0802. Every other top-level function of a test file is a
 //! helper, and a helper that nothing calls is E0803: a use from its own
 //! body, or from helpers it calls in turn, does not count, nor does a
-//! dropped `let _ = f`.
+//! dropped `let _ = f`. A bench outside `spec/` is E0800.
 
 use crate::Unit;
 use crate::items::ItemTable;
-use crate::modules::Package;
+use crate::modules::{Package, in_reserved_tree};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::TEST;
@@ -439,6 +439,46 @@ fn components(calls: &[Vec<usize>]) -> Vec<usize> {
         }
     }
     comp
+}
+
+/// E0800 at the `bench` keyword of each bench in a file outside `spec/`,
+/// a unit test file included: budgets are human-owned (spec section 12).
+/// The bench's body is type-checked all the same, but a `Test` E0800
+/// inside it is dropped: moving the bench clears both. A file in the
+/// reserved `src/spec/` tree is skipped: its E0150 is the root cause
+/// (decision TS-O4).
+pub(crate) fn benches(pkg: &Package, units: &[Unit], out: &mut [Vec<Diagnostic>]) {
+    for (unit, u) in units.iter().enumerate() {
+        if pkg.kind.get(unit).is_some_and(|k| k.holds_bench()) || in_reserved_tree(u.file.name()) {
+            continue;
+        }
+        let (Some(ast), Some(o)) = (u.ast(), out.get_mut(unit)) else {
+            continue;
+        };
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        for n in ast.nodes(root) {
+            if ast.kind(n) != Some(SyntaxKind::BenchDecl) {
+                continue;
+            }
+            let Some(t) = ast.tokens(n).find(|&t| {
+                ast.token(t)
+                    .is_some_and(|tok| tok.kind == TokenKind::Keyword(Keyword::Bench))
+            }) else {
+                continue;
+            };
+            let body = ast.span(n);
+            o.retain(|d| {
+                !(d.code == "E0800" && body.start <= d.span.start && d.span.end <= body.end)
+            });
+            o.push(Diagnostic::error(
+                "E0800",
+                ast.token_span(t),
+                "a bench belongs in a file under `spec/`, so that its budget is human-owned",
+            ));
+        }
+    }
 }
 
 /// Whether any file of module `m` spells the word `word`: the module's

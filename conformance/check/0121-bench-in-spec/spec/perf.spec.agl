@@ -1,0 +1,10 @@
+module app.spec
+
+import app
+
+// A bench lives in a file under `spec/`, and its body is not a function
+// body (RT-1): it is type-checked like a block.
+bench "sum" budget(allocs: 0) {
+  let xs = [1, 2]
+  let _ = app.sum(xs)
+}

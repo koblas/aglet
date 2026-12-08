@@ -1,0 +1,8 @@
+module app.spec.deep
+
+import app
+
+// An integration test file is under `spec/` too: a bench here is accepted.
+bench "sum of one" budget(allocs: 0) {
+  let _ = app.sum([1])
+}

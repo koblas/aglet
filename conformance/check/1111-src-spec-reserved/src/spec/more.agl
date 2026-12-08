@@ -3,3 +3,9 @@
 module app.spec
 
 pub fn three() -> Int { 3 }
+
+// A bench in the reserved tree adds no E0800: the tree's one E0150 is the
+// root cause (TS-O4).
+bench "three" budget(allocs: 0) {
+  let _ = three()
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 7
+      },
+      "file": "spec/perf.spec.agl",
+      "start": {
+        "col": 16,
+        "line": 7
+      }
+    }
+  }
+]

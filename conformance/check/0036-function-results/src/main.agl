@@ -103,7 +103,8 @@ fn run(f: fn() -> ()) {
   f()
 }
 
-// `law`, `test` and `bench` blocks are not function bodies (RT-1).
+// `law` and `test` blocks are not function bodies (RT-1); a bench is in
+// check/0121, since it lives under `spec/`.
 interface Sized {
   fn size(self) -> Int
 
@@ -111,11 +112,6 @@ interface Sized {
     let s = a.size()
     s >= 0
   }
-}
-
-bench "sum" budget(allocs: 0) {
-  let xs = [1, 2]
-  let _ = sum(xs)
 }
 
 fn main() {

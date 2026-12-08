@@ -395,6 +395,7 @@ fn names(
     types::law_data(&env, &laws, &mut extra);
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     test_fns::check(&pkg, &item_tables, units, &resolved, &mut extra);
+    test_fns::benches(&pkg, units, &mut extra);
     let clean = units.iter().all(|u| u.diagnostics.is_empty()) && extra.iter().all(Vec::is_empty);
     // Constants are evaluated at compile time (E0261, E0262, and an
     // E0260 the static pass cannot follow), which needs the lowered program: only a package that
