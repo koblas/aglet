@@ -2565,6 +2565,13 @@ impl<'a> Env<'a> {
         .take(MAX_REFINEMENT_LEVELS + 1)
     }
 
+    /// The first of `t`'s [`Env::levels`] whose head is `head`, its type
+    /// arguments put in: `Few<LongWord>` at `List` is `List<LongWord>`.
+    pub(crate) fn level_at(&self, t: &Ty, head: &Def) -> Option<Ty> {
+        self.levels(t)
+            .find(|l| matches!(l, Ty::Named(e, _) if e == head))
+    }
+
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
         if let Some(ft) = accessor(t, name) {
             return Some(ft);

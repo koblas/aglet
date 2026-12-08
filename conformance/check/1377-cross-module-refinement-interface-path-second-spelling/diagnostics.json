@@ -1,0 +1,166 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "lib.Word.tag",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "write `lib.Word.tag`"
+      }
+    ],
+    "message": "`Tag.tag` here is `lib.Word.tag`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "lib.Word.tag",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "write `lib.Word.tag`"
+      }
+    ],
+    "message": "`Tag.tag` here is `lib.Word.tag`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "lib.Code.tag",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "write `lib.Code.tag`"
+      }
+    ],
+    "message": "`Tag.tag` here is `lib.Code.tag`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "lib.Word.many",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "write `lib.Word.many`"
+      }
+    ],
+    "message": "`Many.many` here is `lib.Word.many`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 40
+      }
+    }
+  }
+]

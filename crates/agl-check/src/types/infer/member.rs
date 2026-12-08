@@ -2310,16 +2310,10 @@ impl Walk<'_, '_> {
         };
         let (xs, built) = match (p, &have) {
             (Ty::Named(d, _), Ty::Named(e, xs)) if d == e => (xs.clone(), true),
-            (Ty::Named(d, _), Ty::Named(..)) => {
-                match self
-                    .env
-                    .levels(&have)
-                    .find(|l| matches!(l, Ty::Named(e, _) if e == d))
-                {
-                    Some(Ty::Named(_, xs)) => (xs, false),
-                    _ => return Settle::Mismatch,
-                }
-            }
+            (Ty::Named(d, _), Ty::Named(..)) => match self.env.level_at(&have, d) {
+                Some(Ty::Named(_, xs)) => (xs, false),
+                _ => return Settle::Mismatch,
+            },
             (Ty::Tuple(_), Ty::Tuple(xs)) => (xs.clone(), true),
             _ => return Settle::Mismatch,
         };

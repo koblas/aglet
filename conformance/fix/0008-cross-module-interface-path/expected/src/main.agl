@@ -1,0 +1,43 @@
+module app
+
+import app.lib
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+impl Tag for lib.Word {
+  fn tag(x: Self) -> Int { 1 }
+}
+
+impl Tag for lib.Code {
+  fn tag(x: Self) -> Int { 2 }
+}
+
+impl Many for lib.Word {
+  fn many(xs: List<Self>) -> Int {
+    xs.len()
+  }
+}
+
+fn own_level(w: lib.Word) -> Int {
+  lib.Word.tag(w)
+}
+
+fn deeper_level(w: lib.LongWord) -> Int {
+  lib.Word.tag(w)
+}
+
+fn opaque_level() -> Int {
+  lib.Code.tag(lib.code())
+}
+
+fn built(w: lib.LongWord) -> Int {
+  lib.Word.many([w])
+}
+
+fn main() {}

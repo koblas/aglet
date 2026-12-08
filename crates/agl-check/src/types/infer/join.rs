@@ -1272,13 +1272,15 @@ impl Walk<'_, '_> {
     pub(super) fn close_arg_join(&mut self, j: &ArgJoin, kids: &[(u32, Ty)]) {
         let mut at = Vec::new();
         let mut built = Vec::new();
+        self.rootless = false;
         for (a, p) in Self::arg_order(j) {
             let Some((_, t)) = kids.iter().find(|(k, _)| *k == a) else {
                 continue;
             };
             let e = self.arg_values(j, (a, p), t, &mut at);
-            built.push((e, p));
+            built.push((e, p, t.clone()));
         }
+        let rootless = std::mem::take(&mut self.rootless);
         if !self.env.inert_ops.is_empty() {
             let met = at.iter().map(|v| match v {
                 Val::Expr(_, t) | Val::Fixed { ty: t, .. } => t.clone(),
@@ -1300,17 +1302,26 @@ impl Walk<'_, '_> {
                 Val::Fixed { .. } => None,
             })
             .collect();
+        // A rootless value or parameter still lets the other values report
+        // their own conflicts, then settles the variable quietly.
         let joined = self.join_arg_values(j.var, at);
+        let joined = if rootless { Some(Ty::Unknown) } else { joined };
         let var = Ty::Var(j.var);
         if let Some(t) = &joined {
             self.try_unify(&var, t);
             for o in &open {
                 self.try_unify(o, t);
             }
-            for (e, p) in built {
+            for (e, p, et) in built {
+                // A refined value built at a parameter of its base is
+                // re-recorded at its own head: `mkf(…)` at `List<Int>` is
+                // `Few<Int>`.
                 let at = match p {
                     None => t.clone(),
-                    Some(p) => put_var(p, j.var, t, 0),
+                    Some(p) => {
+                        let at = self.tab.resolve(&put_var(p, j.var, t, 0));
+                        self.at_value_head(at, &et)
+                    }
                 };
                 self.rerecord(e, &at, 0);
             }
@@ -1342,8 +1353,27 @@ impl Walk<'_, '_> {
         if !occurs(&self.tab, var, &p, 0) {
             return;
         }
+        let whole = self.tab.resolve(t);
+        // A value's positions line up with `p`'s only under the same head:
+        // `Pairs<T>`'s one slot is not `List<U>`'s, so with differing heads
+        // they are lined up at `p`'s level with the value's head, if any:
+        // `["ab"]` at `Few<T>` is at `List<T>`.
+        let level = if heads_differ(&p, &whole) {
+            match &whole {
+                Ty::Named(e, _) => self.env.level_at(&p, e),
+                _ => None,
+            }
+        } else {
+            Some(p.clone())
+        };
+        let Some(level) = level else {
+            if self.built_at_base(var, &p, (n, &whole), at, depth) {
+                return;
+            }
+            return self.fixed_top(var, (&p, &whole), n, at, depth);
+        };
         if let Some(slots) = self.parts(n, 0)
-            && let Ty::Named(_, pa) | Ty::Tuple(pa) = &p
+            && let Ty::Named(_, pa) | Ty::Tuple(pa) = &level
             && pa.len() == slots.len()
         {
             for (q, kids) in pa.iter().zip(slots) {
@@ -1353,19 +1383,143 @@ impl Walk<'_, '_> {
             }
             return;
         }
-        let whole = self.tab.resolve(t);
-        let (Ty::Named(_, pa) | Ty::Tuple(pa), Ty::Named(_, ta) | Ty::Tuple(ta)) = (&p, &whole)
+        let (Ty::Named(_, pa) | Ty::Tuple(pa), Ty::Named(_, ta) | Ty::Tuple(ta)) = (&level, &whole)
         else {
-            return self.fixed_at(var, (&p, &whole), (n, &p, &whole), at, depth);
+            return self.fixed_top(var, (&p, &whole), n, at, depth);
         };
         if !(0..ta.len()).any(|i| self.open_slots.contains(&(n, i))) {
-            return self.fixed_at(var, (&p, &whole), (n, &p, &whole), at, depth);
+            return self.fixed_top(var, (&p, &whole), n, at, depth);
         }
         for (i, (q, u)) in pa.iter().zip(ta).enumerate() {
             if !self.open_slots.contains(&(n, i)) {
                 self.fixed_at(var, (q, u), (n, &p, &whole), at, depth + 1);
             }
         }
+    }
+
+    /// [`Self::fixed_at`] at value `n`'s own top, of type `t` against
+    /// parameter type `p`. There a refined container is a subtype of its
+    /// base (DOC-SPEC 4, decision RC-8b): with differing heads the walk
+    /// goes on at the first level of `p`'s chain whose head is in `t`'s,
+    /// against `t`'s level there. First, a `p` or `t` whose chain has no
+    /// root (E0254) marks the join rootless, which settles `var` quietly
+    /// (decision IV-19), whatever `t` is: `mc(s)`, `s: String`, at
+    /// `Ca<T>`. Below the top there is no covariance, so `fixed_at` never
+    /// steps.
+    fn fixed_top(&mut self, var: u32, (p, t): (&Ty, &Ty), n: u32, at: &mut Vec<Val>, depth: usize) {
+        let rootless = |x: &Ty| matches!(x, Ty::Named(..)) && self.env.root(x) == Ty::Unknown;
+        if rootless(p) || rootless(t) {
+            self.rootless = true;
+        }
+        if !heads_differ(p, t) {
+            return self.fixed_at(var, (p, t), (n, p, t), at, depth);
+        }
+        // `t`'s levels once, so the search is linear in the two chains.
+        let tl: Vec<Ty> = self.env.levels(t).collect();
+        let common = self.env.levels(p).find_map(|l| {
+            let Ty::Named(d, _) = &l else {
+                return None;
+            };
+            let lt = tl.iter().find(|x| matches!(x, Ty::Named(e, _) if e == d))?;
+            Some((l, lt.clone()))
+        });
+        if let Some((l, lt)) = common {
+            self.fixed_at(var, (&l, &lt), (n, p, t), at, depth);
+        }
+    }
+
+    /// The values at `var` of value `n` of type `t`, built at the call,
+    /// whose chain reaches the head of parameter type `p` (decisions RC-8h,
+    /// RC-8k): `mkf(big())`, of `Few<T> = List<T> len 1..=9`, at `List<U>`.
+    /// Each argument of `t`'s level there that is one of `t`'s own type
+    /// arguments, bare, takes the children of that slot; any other is
+    /// fixed at the level, as `Pairs<T> = List<(T, Int)>`'s `(T, Int)`.
+    /// False, adding nothing, when there is no such level or `n` is not
+    /// built.
+    fn built_at_base(
+        &mut self,
+        var: u32,
+        p: &Ty,
+        (n, t): (u32, &Ty),
+        at: &mut Vec<Val>,
+        depth: usize,
+    ) -> bool {
+        let Ty::Named(d, pa) = p else {
+            return false;
+        };
+        let Some(slots) = self.parts(n, 0) else {
+            return false;
+        };
+        let Some(map) = self.slot_map(t, d) else {
+            return false;
+        };
+        let Some(Ty::Named(_, la)) = self.env.level_at(t, d) else {
+            return false;
+        };
+        let Ty::Named(_, ta) = t else {
+            return false;
+        };
+        if slots.len() != ta.len() || map.len() != pa.len() || la.len() != pa.len() {
+            return false;
+        }
+        for ((q, m), l) in pa.iter().zip(map).zip(&la) {
+            match m.and_then(|i| slots.get(i)) {
+                Some(kids) => {
+                    for (k, kt) in kids {
+                        self.values_at(var, q, (*k, kt), at, depth + 1);
+                    }
+                }
+                None => self.fixed_at(var, (q, l), (n, p, t), at, depth + 1),
+            }
+        }
+        true
+    }
+
+    /// For each type argument of the level of named type `t`'s chain with
+    /// head `d`, the index of `t`'s own type argument it is, bare, if any:
+    /// `Few<T>` at `List` is `[Some(0)]`, `Pairs<T>` at `List` `[None]`.
+    /// `None` when `t` is not named or its chain does not reach `d`.
+    fn slot_map(&mut self, t: &Ty, d: &Def) -> Option<Vec<Option<usize>>> {
+        let Ty::Named(e, ta) = t else {
+            return None;
+        };
+        let marks: Vec<Ty> = ta.iter().map(|_| self.tab.fresh(Origin::Param)).collect();
+        let Ty::Named(_, la) = self.env.level_at(&Ty::Named(e.clone(), marks.clone()), d)? else {
+            return None;
+        };
+        Some(
+            la.iter()
+                .map(|l| marks.iter().position(|m| m == l))
+                .collect(),
+        )
+    }
+
+    /// `t`, a type at a parameter, put at the head of the value of type
+    /// `v` given there when `v`'s chain reaches `t`'s head: each of `v`'s
+    /// type arguments that its level there carries bare takes `t`'s
+    /// argument at that place, any other keeps its own. `List<Int>` for
+    /// `mkf(…): Few<Pct>` is `Few<Int>`; for `mkp(…): Pairs<Int>` it stays
+    /// `Pairs<Int>`. Otherwise `t` itself.
+    fn at_value_head(&mut self, t: Ty, v: &Ty) -> Ty {
+        let v = self.tab.resolve(v);
+        let (Ty::Named(d, ta), Ty::Named(e, va)) = (&t, &v) else {
+            return t;
+        };
+        if d == e {
+            return t;
+        }
+        let Some(map) = self.slot_map(&v, d) else {
+            return t;
+        };
+        let mut out = va.clone();
+        for (a, m) in ta.iter().zip(map) {
+            if let Some(i) = m
+                && let Some(o) = out.get_mut(i)
+            {
+                *o = a.clone();
+            }
+        }
+        Ty::Named(e.clone(), out)
     }
 
     /// The fixed values of node `n` (typed against `param`, of type
@@ -1499,6 +1653,16 @@ impl Walk<'_, '_> {
             Ty::Tuple(a) => Ty::Tuple(a.iter().map(|_| self.tab.fresh(Origin::Param)).collect()),
             r => self.root_top(&r),
         }
+    }
+}
+
+/// Whether `p` and `t` are both a named type or tuple and do not share a
+/// head: two names that differ, or a name and a tuple.
+fn heads_differ(p: &Ty, t: &Ty) -> bool {
+    match (p, t) {
+        (Ty::Named(d, _), Ty::Named(e, _)) => d != e,
+        (Ty::Named(..), Ty::Tuple(_)) | (Ty::Tuple(_), Ty::Named(..)) => true,
+        _ => false,
     }
 }
 

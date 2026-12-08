@@ -1,0 +1,7 @@
+module app.lib
+
+pub opaque type Bag<T> = List<T> len 1..=9
+
+pub fn bag() -> Bag<Int> {
+  [1]
+}
