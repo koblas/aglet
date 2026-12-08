@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """G1 harness (#589): run a model on the G1 task set and score it.
 
-    harness.py run      [--lang agl,go] [--runs 3] [--model ID] [--seed N] [--out DIR] [task ...]
+    harness.py run      [--lang agl,go] [--runs 3] [--model ID|claude-code[:ID]] [--seed N] [--out DIR] [task ...]
     harness.py replay   RUN.json [--out DIR]
     harness.py summary  DIR
 
@@ -24,7 +24,15 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from models import DEFAULT_MODEL, ClaudeModel, ModelError, ReplayModel, turn, write_files  # noqa: E402
+from models import (  # noqa: E402
+    DEFAULT_MODEL,
+    ClaudeCodeModel,
+    ClaudeModel,
+    ModelError,
+    ReplayModel,
+    turn,
+    write_files,
+)
 
 G1 = Path(__file__).resolve().parent.parent
 REPO = G1.parent
@@ -334,6 +342,51 @@ def clip(out):
     return out[:OUTPUT_LIMIT] + f"\n[output truncated: {len(out) - OUTPUT_LIMIT} more characters]"
 
 
+def invocation(lang, name, kind, argv, r):
+    """The record of one command run: what the summary counts (codes, timings)."""
+    return {
+        "tool": name,
+        "kind": kind,
+        "argv": [Path(argv[0]).name] + argv[1:],
+        "rc": r["rc"],
+        "wall_s": r["wall_s"],
+        "timed_out": r["timed_out"],
+        "codes": diag_codes(lang, r["out"]),
+    }
+
+
+TOOL_LIMIT_TEXT = "tool-call limit for this round reached; end your turn"
+
+
+def call_tool(ws, lang, env, cmds, name, inp, record):
+    """Run one tool call of the model; each command run goes to `record`. Returns (text, is_error)."""
+    try:
+        if name == "write_file":
+            content = inp.get("content")
+            if not isinstance(content, str) or len(content.encode()) > FILE_LIMIT:
+                raise ToolError(f"content must be a string of at most {FILE_LIMIT} bytes")
+            p = safe_path(ws, inp.get("path"))
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(content)
+            return f"wrote {inp['path']} ({len(content)} characters)", False
+        if name == "read_file":
+            p = safe_path(ws, inp.get("path"))
+            if not p.is_file():
+                raise ToolError(f"no file {inp.get('path')}")
+            return clip(p.read_text(errors="replace")), False
+        if name == "list_files":
+            return "\n".join(list_files(ws)), False
+        if name in cmds:
+            kind, build = cmds[name]
+            argv = build(inp)
+            r = env.run(argv, ws, kind)
+            record(invocation(lang, name, kind, argv, r))
+            return clip(f"exit status: {r['rc']}\n{r['out']}"), False
+        raise ToolError(f"no tool named {name}")
+    except ToolError as e:
+        return str(e), True
+
+
 def run_task(task, lang, model, env, *, seed, run_index, root, guide, max_rounds=MAX_ROUNDS):
     ws = prepare_workspace(task, lang, root)
     prompt = (ws / "prompt.md").read_text()
@@ -350,88 +403,71 @@ def run_task(task, lang, model, env, *, seed, run_index, root, guide, max_rounds
         kind, build = cmds[name]
         argv = build(inp)
         r = env.run(argv, ws, kind)
-        invocations.append(
-            {
-                "round": rnd,
-                "source": source,
-                "tool": name,
-                "kind": kind,
-                "argv": [Path(argv[0]).name] + argv[1:],
-                "rc": r["rc"],
-                "wall_s": r["wall_s"],
-                "timed_out": r["timed_out"],
-                "codes": diag_codes(lang, r["out"]),
-            }
-        )
+        invocations.append(dict(invocation(lang, name, kind, argv, r), round=rnd, source=source))
         return r
 
-    def call_tool(block, rnd):
-        name, inp = block["name"], block.get("input") or {}
-        try:
-            if name == "write_file":
-                content = inp.get("content")
-                if not isinstance(content, str) or len(content.encode()) > FILE_LIMIT:
-                    raise ToolError(f"content must be a string of at most {FILE_LIMIT} bytes")
-                p = safe_path(ws, inp.get("path"))
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_text(content)
-                return f"wrote {inp['path']} ({len(content)} characters)", False
-            if name == "read_file":
-                p = safe_path(ws, inp.get("path"))
-                if not p.is_file():
-                    raise ToolError(f"no file {inp.get('path')}")
-                return clip(p.read_text(errors="replace")), False
-            if name == "list_files":
-                return "\n".join(list_files(ws)), False
-            if name in cmds:
-                r = invoke(name, inp, "model", rnd)
-                return clip(f"exit status: {r['rc']}\n{r['out']}"), False
-            raise ToolError(f"no tool named {name}")
-        except ToolError as e:
-            return str(e), True
+    def record(rnd):
+        return lambda inv: invocations.append(dict(inv, round=rnd, source="model"))
 
-    try:
-        for rnd in range(1, max_rounds + 1):
-            calls, turns = 0, 0
-            pending = []  # tool_result blocks owed to the model
-            while True:
-                if pending:
-                    messages.append({"role": "user", "content": pending})
-                    pending = []
-                resp = model.respond(system, messages, tools)
-                turns += 1
-                for k, v in (resp.get("usage") or {}).items():
-                    if isinstance(v, int):
-                        usage[k] = usage.get(k, 0) + v
-                messages.append({"role": "assistant", "content": resp["content"]})
-                served.append({"stop_reason": resp["stop_reason"], "model": resp.get("model")})
-                uses = [b for b in resp["content"] if b.get("type") == "tool_use"]
-                if resp["stop_reason"] == "refusal":
-                    stop = "refusal"
-                    break
-                if resp["stop_reason"] == "tool_use" and uses and calls < TOOL_CALLS_PER_ROUND:
-                    for b in uses:
-                        calls += 1
-                        if calls > TOOL_CALLS_PER_ROUND:
-                            text, err = "tool-call limit for this round reached; end your turn", True
-                        else:
-                            text, err = call_tool(b, rnd)
-                        pending.append(
-                            {"type": "tool_result", "tool_use_id": b["id"], "content": text, "is_error": err}
-                        )
-                    continue
-                # The turn is over: owe a result for any call that did not run.
+    def add_usage(u):
+        for k, v in (u or {}).items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                continue
+            usage[k] = round(usage.get(k, 0) + v, 6) if isinstance(v, float) else usage.get(k, 0) + v
+
+    def api_round(rnd):
+        """One round with a model that answers one request at a time: the harness runs each tool call."""
+        calls, turns = 0, 0
+        pending = []  # tool_result blocks owed to the model
+        while True:
+            if pending:
+                messages.append({"role": "user", "content": pending})
+                pending = []
+            resp = model.respond(system, messages, tools)
+            turns += 1
+            add_usage(resp.get("usage"))
+            messages.append({"role": "assistant", "content": resp["content"]})
+            served.append({"stop_reason": resp["stop_reason"], "model": resp.get("model")})
+            uses = [b for b in resp["content"] if b.get("type") == "tool_use"]
+            if resp["stop_reason"] == "refusal":
+                return calls, turns, True, []
+            if resp["stop_reason"] == "tool_use" and uses and calls < TOOL_CALLS_PER_ROUND:
                 for b in uses:
-                    pending.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": b["id"],
-                            "content": "not run: the round ended",
-                            "is_error": True,
-                        }
-                    )
-                break
-            if stop == "refusal":
+                    calls += 1
+                    if calls > TOOL_CALLS_PER_ROUND:
+                        text, err = TOOL_LIMIT_TEXT, True
+                    else:
+                        text, err = call_tool(ws, lang, env, cmds, b["name"], b.get("input") or {}, record(rnd))
+                    pending.append({"type": "tool_result", "tool_use_id": b["id"], "content": text, "is_error": err})
+                continue
+            # The turn is over: owe a result for any call that did not run.
+            owed = [
+                {"type": "tool_result", "tool_use_id": b["id"], "content": "not run: the round ended", "is_error": True}
+                for b in uses
+            ]
+            return calls, turns, False, owed
+
+    def agentic_round(rnd):
+        """One round with a model that runs its own tool loop (`claude -p`). The harness's tools are
+        served to it by tools_mcp.py, which reports every command it ran."""
+        last = messages[-1]["content"]
+        text = last if isinstance(last, str) else "\n\n".join(b["text"] for b in last if b.get("type") == "text")
+        out = model.turn(text)
+        add_usage(out.get("usage"))
+        messages.extend(out["messages"])
+        served.extend(out["served"])
+        for inv in out["invocations"]:
+            record(rnd)(inv)
+        return out["tool_calls"], out["requests"], out["stop_reason"] == "refusal", []
+
+    agentic = getattr(model, "agentic", False)
+    try:
+        if agentic:
+            model.start(system=system, ws=ws, lang=lang, env=env, seed=seed, tools=[t["name"] for t in tools])
+        for rnd in range(1, max_rounds + 1):
+            calls, turns, refused, owed = (agentic_round if agentic else api_round)(rnd)
+            if refused:
+                stop = "refusal"
                 rounds.append({"round": rnd, "model_requests": turns, "tool_calls": calls})
                 break
 
@@ -463,11 +499,12 @@ def run_task(task, lang, model, env, *, seed, run_index, root, guide, max_rounds
                 stop = "green"
                 break
             if rnd < max_rounds:
-                pending.append({"type": "text", "text": feedback})
-                messages.append({"role": "user", "content": pending})
+                messages.append({"role": "user", "content": owed + [{"type": "text", "text": feedback}]})
     except ModelError as e:
         stop, error = "model_error", str(e)
     finally:
+        if agentic:
+            model.close()
         files = list_files(ws)
         shutil.rmtree(ws, ignore_errors=True)
 
@@ -687,7 +724,12 @@ def main(argv=None):
     run = sub.choices["run"]
     run.add_argument("--lang", default="agl,go")
     run.add_argument("--runs", type=int, default=3)
-    run.add_argument("--model", default=DEFAULT_MODEL, help="a Claude model id, or stub:reference (no API)")
+    run.add_argument(
+        "--model",
+        default=DEFAULT_MODEL,
+        help="a Claude model id (Messages API); claude-code or claude-code:ID (the local `claude -p`, "
+        f"default {DEFAULT_MODEL}); or stub:reference (no model)",
+    )
     run.add_argument("--effort", default="high")
     run.add_argument("--fallbacks", choices=["default"], help="server-side refusal fallback (off: a fallback is a different model)")
     run.add_argument("--seed", type=int, default=0, help="run i of a task uses seed+i for `agl test --seed`")
@@ -712,6 +754,8 @@ def main(argv=None):
 
     if a.cmd == "replay":
         rec = json.loads(a.record.read_text())
+        if rec.get("model", {}).get("kind") == "claude-code":
+            raise SystemExit("a claude-code run cannot be replayed: its tool calls ran inside `claude -p`")
         task = TASKS / rec["task"]
         jobs = [(task, rec["lang"], rec["run_index"], rec["seed"])]
         model = ReplayModel.from_record(rec)
@@ -728,6 +772,9 @@ def main(argv=None):
             if key not in models:
                 if a.model == "stub:reference":
                     models[key] = reference_model(job[0], job[1])
+                elif a.model == "claude-code" or a.model.startswith("claude-code:"):
+                    cc_id = a.model.partition(":")[2] or DEFAULT_MODEL
+                    models[key] = ClaudeCodeModel(cc_id, a.effort, tool_calls=TOOL_CALLS_PER_ROUND)
                 else:
                     models[key] = ClaudeModel(a.model, a.effort, fallbacks=fallbacks)
             return models[key]
