@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+acme_utils = { path = "deps/acme" }
+beta_utils = { path = "deps/beta" }

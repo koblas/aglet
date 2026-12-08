@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// The loaded `billing.apply` never calls the function it is given, so
+// `limit` does not need its own value. An unloaded `billing` would make this
+// E0260 through the escaped set (decisions TL-11p, LK-32).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.apply(step)

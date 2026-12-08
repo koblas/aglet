@@ -1,0 +1,9 @@
+module billing
+
+pub fn spin(start: Int) -> Int {
+  var n = start
+  for {
+    n = n + 1
+  }
+  return n
+}

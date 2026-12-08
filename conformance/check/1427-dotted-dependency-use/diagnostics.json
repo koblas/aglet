@@ -1,0 +1,42 @@
+[
+  {
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "accounts",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "write `accounts`"
+      }
+    ],
+    "message": "a qualifier is one name: `billing.accounts` is imported as `accounts`, so write `accounts.post`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

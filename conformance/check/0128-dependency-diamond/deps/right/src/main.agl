@@ -1,0 +1,7 @@
+module right
+
+import base
+
+pub fn two() -> Int {
+  base.unit() + 1
+}

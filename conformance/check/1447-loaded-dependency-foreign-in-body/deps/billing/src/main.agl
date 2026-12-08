@@ -1,0 +1,7 @@
+module billing
+
+foreign fn clock() -> Int = "clock"
+
+pub fn now() -> Int {
+  clock()
+}

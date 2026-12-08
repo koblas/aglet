@@ -1,5 +1,24 @@
 [
   {
+    "code": "package-manifest-missing",
+    "docs": "agl explain package-manifest-missing",
+    "fixes": [],
+    "message": "no `agl.toml` at `deps/audit` (`path+deps/audit`), which `audit` names, so the package does not load",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 6
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 6
+      }
+    }
+  },
+  {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
     "fixes": [
@@ -11,12 +30,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 25
+                "line": 26
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 25
+                "line": 26
               }
             }
           }
@@ -30,12 +49,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 25
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 25
+        "line": 26
       }
     }
   },
@@ -51,12 +70,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 26
+                "line": 27
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 26
+                "line": 27
               }
             }
           }
@@ -70,12 +89,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 26
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 26
+        "line": 27
       }
     }
   },
@@ -91,12 +110,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 30
+                "line": 31
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 30
+                "line": 31
               }
             }
           }
@@ -110,12 +129,52 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 30
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 30
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "trail.count",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `trail.count`"
+      }
+    ],
+    "message": "`logged` is deprecated: use `trail.count`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 43
       }
     }
   }

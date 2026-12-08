@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// billing loads and hands `f` to ledger, a git package that does not load
+// before step 3: the escaped set judges it there (decisions TL-11p, LK-32).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.apply(step)

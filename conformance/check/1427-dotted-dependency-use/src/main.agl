@@ -1,0 +1,9 @@
+module app
+
+import billing.accounts
+
+// A qualifier is one token even when the package loads (DOC-SPEC 3; E0155).
+
+pub fn post() -> Int {
+  billing.accounts.post(1)
+}

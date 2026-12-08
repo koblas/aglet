@@ -1,0 +1,9 @@
+module app
+
+import billing
+
+// `secret` is not `pub` in the loaded package (E0197).
+
+pub fn peek() -> Int {
+  billing.secret()
+}

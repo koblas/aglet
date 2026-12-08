@@ -1,0 +1,11 @@
+module billing
+
+pub fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+fn one(x: Int) -> Int {
+  x
+}
+
+pub let k: Int = apply(one)

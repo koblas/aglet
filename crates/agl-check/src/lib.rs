@@ -8,6 +8,7 @@
 //! parses, so it never reports on a broken tree.
 
 pub mod api;
+pub mod build;
 mod consts_eval;
 mod deprecate;
 mod doc_examples;
@@ -24,6 +25,7 @@ mod test_fns;
 mod types;
 
 use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_file};
+use std::collections::HashMap;
 
 pub use modules::is_source_path;
 
@@ -93,6 +95,22 @@ pub(crate) struct Unit {
     /// The words of this unit's examples that did not parse: an import
     /// they name counts as used.
     pub(crate) example_words: Vec<String>,
+    /// The package of the program it belongs to: 0 for the one being
+    /// checked (design 62).
+    pub(crate) package: usize,
+}
+
+/// A dependency that loaded, as one package of the program that checks
+/// a package using it (design 62).
+pub(crate) struct Dep {
+    pub(crate) source: PackageSource,
+    /// Its declared handles, each with the index in the program of its
+    /// package when that loaded (the checked package is 0, `deps[i]` is
+    /// `i + 1`).
+    pub(crate) handles: HashMap<String, Option<usize>>,
+    /// Its directory relative to the root, for a report that names one of
+    /// its files.
+    pub(crate) dir: String,
 }
 
 impl Unit {
@@ -149,6 +167,24 @@ pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
 /// The check, and the interface files or the program when `want` asks
 /// for them and the names pass ran.
 fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
+    run_program(src, HashMap::new(), Vec::new(), want, true)
+}
+
+/// The check of `src` as one program with the dependencies in `deps`
+/// (design 62): `handles` maps each of its handles whose package loaded
+/// to that package's index. A dependency's files, named by its directory
+/// relative to the root, are not format-checked;
+/// one of its files is reported only
+/// when the program places a diagnostic in it, which is a compiler bug
+/// (decision LK-33). `grants` says whether to judge the `[grants]` of
+/// `src`: a dependency's own are not (decision SI-10).
+pub(crate) fn run_program(
+    src: PackageSource,
+    handles: HashMap<String, usize>,
+    deps: Vec<Dep>,
+    want: Want,
+    grants: bool,
+) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
     let mut manifest_diags = Vec::new();
@@ -178,6 +214,7 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
                 diagnostics: vec![d],
                 synthetic: None,
                 example_words: Vec::new(),
+                package: 0,
             });
             continue;
         }
@@ -191,6 +228,7 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
                 diagnostics,
                 synthetic: None,
                 example_words: Vec::new(),
+                package: 0,
             });
             continue;
         }
@@ -207,6 +245,7 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
             diagnostics,
             synthetic: None,
             example_words: Vec::new(),
+            package: 0,
         });
     }
 
@@ -215,6 +254,61 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
     let mut example_errors = Vec::new();
     if !broken {
         (units, example_errors) = doc_examples::add(units);
+    }
+    let own = units.len();
+    let mut members = vec![modules::Member {
+        name: manifest
+            .as_ref()
+            .map(|m| m.name.clone())
+            .unwrap_or_default(),
+        handles: manifest
+            .iter()
+            .flat_map(|m| &m.dependencies)
+            .map(|d| (d.handle.clone(), handles.get(&d.handle).copied()))
+            .collect(),
+        dir: String::new(),
+    }];
+    let mut dirs = Vec::with_capacity(deps.len());
+    for dep in deps {
+        let package = members.len();
+        dirs.push(dep.dir.clone());
+        members.push(modules::Member {
+            name: dependency_name(&dep.source.manifest),
+            handles: dep.handles,
+            dir: dep.dir,
+        });
+        let mut files = dep.source.files;
+        files.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut own_units = Vec::with_capacity(files.len());
+        for (path, bytes) in files {
+            // A loaded dependency checked clean, so each file decodes and
+            // parses; one that does not is left out.
+            let (file, None) = load_source(&path, bytes) else {
+                continue;
+            };
+            let parsed = parse_file(file.text());
+            if !parsed.diagnostics.is_empty() {
+                continue;
+            }
+            own_units.push(Unit {
+                file,
+                parsed: Some(parsed),
+                diagnostics: Vec::new(),
+                synthetic: None,
+                example_words: Vec::new(),
+                package,
+            });
+        }
+        // Its doc-comment examples, as in its own check, so an import only
+        // they use counts as used. It checked clean: none fails to parse.
+        let base = units.len();
+        let (own_units, _) = doc_examples::add(own_units);
+        units.extend(own_units.into_iter().map(|mut u| {
+            if let Some(s) = &mut u.synthetic {
+                s.original += base;
+            }
+            u
+        }));
     }
     let mut files = Vec::new();
     let mut program = None;
@@ -226,6 +320,8 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
     if let (Some(manifest), false) = (&manifest, broken) {
         (files, program) = names(
             manifest,
+            members,
+            grants,
             &mut units,
             want,
             &mut rewrites,
@@ -233,6 +329,8 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
         );
     }
 
+    let dep_units = units.split_off(own.min(units.len()));
+    rewrites.truncate(own);
     let (units, rewrites) = doc_examples::fold(units, rewrites, example_errors);
     diag::sort(&mut manifest_diags);
     report.files.push(FileReport {
@@ -248,7 +346,31 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
             rewrites,
         });
     }
+    // Kept, never dropped: the root's program has no business here.
+    for mut u in dep_units.into_iter().filter(|u| !u.diagnostics.is_empty()) {
+        diag::sort(&mut u.diagnostics);
+        let dir = dirs
+            .get(u.package.wrapping_sub(1))
+            .map_or("", String::as_str);
+        report.files.push(FileReport {
+            file: SourceFile::new(format!("{dir}/{}", u.file.name()), u.file.text()),
+            diagnostics: u.diagnostics,
+            rewrites: Vec::new(),
+        });
+    }
     (report, files, program)
+}
+
+/// The `[package] name` of a dependency's manifest; empty when it has
+/// none, which a loaded dependency always has.
+fn dependency_name(manifest: &[u8]) -> String {
+    let Ok(text) = std::str::from_utf8(manifest) else {
+        return String::new();
+    };
+    manifest::read(&SourceFile::new("agl.toml", text))
+        .0
+        .map(|m| m.name)
+        .unwrap_or_default()
 }
 
 /// The names and type passes over a package whose files all parse. With
@@ -256,13 +378,15 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
 /// when nothing was reported.
 fn names(
     manifest: &manifest::Manifest,
+    members: Vec<modules::Member>,
+    grants: bool,
     units: &mut [Unit],
     want: Want,
     rewrites: &mut [Vec<Vec<diag::Edit>>],
     internal: &mut Vec<String>,
 ) -> (Vec<api::ApiFile>, Option<agl_ir::Program>) {
     let api = want == Want::Api;
-    let mut pkg = modules::build(&manifest.name, units);
+    let mut pkg = modules::build(members, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
     for (i, d) in std::mem::take(&mut pkg.diagnostics) {
         if let Some(v) = extra.get_mut(i) {
@@ -273,7 +397,6 @@ fn names(
     let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
     let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &mut extra);
     let cx = scope::Context {
-        manifest,
         pkg: &pkg,
         tables: &item_tables,
         deps: &deps,
@@ -337,7 +460,7 @@ fn names(
     }
     env.mismatched = types::mismatched(&env);
     types::type_bounds(&mut env, &resolved, &refined.untyped, &mut extra);
-    foreign::check(&env, manifest, &mut extra);
+    foreign::check(&env, manifest, grants, &mut extra);
     // Only written `law` blocks ask for `Data`: the operator table's prose
     // laws put no bound on an implementing type (decision GN-18).
     let mut laws = Vec::new();
@@ -401,7 +524,7 @@ fn names(
     // E0260 the static pass cannot follow), which needs the lowered program: only a package that
     // is otherwise clean gets that far (decision TL-5).
     let program = clean.then(|| {
-        let (program, decls) = lower::program(&lower::Input {
+        let (mut program, decls) = lower::program(&lower::Input {
             pkg: &pkg,
             units,
             resolved: &resolved,
@@ -409,6 +532,13 @@ fn names(
             env: &env,
             tests: want == Want::Lower,
         });
+        // A dependency's file is named as the root's report names it.
+        for (name, u) in program.files.iter_mut().zip(units.iter()) {
+            match pkg.members.get(u.package) {
+                Some(m) if u.package != 0 => *name = format!("{}/{name}", m.dir),
+                _ => {}
+            }
+        }
         #[cfg(test)]
         tests::LAW_TESTS.with(|c| c.set(program.law_tests.len()));
         let limits = manifest.limits.apply(agl_interp::Limits::COMPILE_TIME);

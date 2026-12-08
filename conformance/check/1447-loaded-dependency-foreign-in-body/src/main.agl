@@ -1,0 +1,9 @@
+module app
+
+import billing
+
+// The loaded `billing.now` calls foreign code in its own body, given no
+// function: E0263 through the bodies of the functions the initializer calls
+// (DOC-SPEC 5; decision LK-36).
+
+let c: Int = billing.now()

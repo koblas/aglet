@@ -1,0 +1,12 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+billing = { path = "deps/billing" }
+
+# Small limits keep this case cheap; it still reaches the limit
+# (decision TL-9).
+[bootstrap.limits]
+steps = 1000000

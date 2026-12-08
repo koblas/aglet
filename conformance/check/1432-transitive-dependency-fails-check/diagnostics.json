@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-dependency-invalid",
+    "docs": "agl explain package-dependency-invalid",
+    "fixes": [],
+    "message": "dependency `path+deps/ledger` does not check: 1 diagnostic, the first `type-value-mismatch` at `deps/ledger/src/main.agl:4:3`; run `agl check` in it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// The same shape as check/0134-loaded-dependency-no-call-back, but billing
+// does not load: package-manifest-missing, and the escaped set still judges
+// `step` (decisions TL-11p, LK-32).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.apply(step)

@@ -1,0 +1,5 @@
+module billing
+
+pub fn grow(n: Int) -> Int {
+  9223372036854775807 + n
+}

@@ -1,0 +1,16 @@
+module app
+
+import billing
+
+// Bound dispatch inside a loaded body reaches the root's impl, which does
+// not read `n`: no cycle (decision LK-33).
+
+type R = { k: Int }
+
+impl billing.Size for R {
+  fn size(self) -> Int {
+    self.k
+  }
+}
+
+let n: Int = billing.measure(R(2))

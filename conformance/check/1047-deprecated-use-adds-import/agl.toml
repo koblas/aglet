@@ -2,4 +2,4 @@
 name = "app"
 
 [dependencies]
-billing = { path = "../billing" }
+billing = { path = "deps/billing" }

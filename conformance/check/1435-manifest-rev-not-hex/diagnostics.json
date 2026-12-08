@@ -1,0 +1,78 @@
+[
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`rev` of dependency `utils` must name an exact revision: 7 to 40 lowercase hex digits of a commit, not a branch or tag",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 62,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 56,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`rev` of dependency `tools` must name an exact revision: 7 to 40 lowercase hex digits of a commit, not a branch or tag",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 65,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 56,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`rev` of dependency `short` must name an exact revision: 7 to 40 lowercase hex digits of a commit, not a branch or tag",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 64,
+        "line": 9
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 56,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`rev` of dependency `long` must name an exact revision: 7 to 40 lowercase hex digits of a commit, not a branch or tag",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 97,
+        "line": 12
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 54,
+        "line": 12
+      }
+    }
+  }
+]

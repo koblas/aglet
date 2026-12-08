@@ -376,6 +376,7 @@ pub(crate) fn add(units: Vec<Unit>) -> (Vec<Unit>, Vec<(usize, Diagnostic)>) {
                 file: SourceFile::new(u.file.name(), all),
                 parsed: Some(parsed),
                 diagnostics: Vec::new(),
+                package: u.package,
                 synthetic: Some(Synthetic {
                     original: me,
                     kind,

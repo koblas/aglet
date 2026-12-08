@@ -1,0 +1,116 @@
+[
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `c: Config` of foreign function `send` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "foreign-unwrap-call",
+    "docs": "agl explain foreign-unwrap-call",
+    "fixes": [],
+    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "foreign-iterator-method",
+    "docs": "agl explain foreign-iterator-method",
+    "fixes": [],
+    "message": "there is no `.iter()`: use `.seq()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
+    "fixes": [],
+    "message": "the replacement `billing.nothing` does not name a function",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "name-deprecated-replacement-invalid",
+    "docs": "agl explain name-deprecated-replacement-invalid",
+    "fixes": [],
+    "message": "the replacement `billing.Money.total` must have the same signature: `self` has type `Self` where the deprecated function has `Self`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 36
+      }
+    }
+  }
+]

@@ -12,13 +12,33 @@ pub(crate) struct Module {
     /// The dotted path the module's directory gives it.
     pub(crate) path: String,
     pub(crate) files: Vec<usize>,
+    /// The package it belongs to: an index into [`Package::members`].
+    pub(crate) package: usize,
 }
 
+/// One package of the program: the one being checked (index 0), or a
+/// dependency that loaded (design 62, decision LK-12).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Member {
+    /// Its `[package] name`, the first segment of its module paths.
+    pub(crate) name: String,
+    /// Its declared handles, each with the index of its package when that
+    /// package loaded.
+    pub(crate) handles: HashMap<String, Option<usize>>,
+    /// Its directory relative to the root, which names its files in a
+    /// report; empty for the package being checked.
+    pub(crate) dir: String,
+}
+
+/// The modules of a program: the package being checked and the
+/// dependencies that loaded, each module keyed by its package.
 pub(crate) struct Package {
     pub(crate) modules: Vec<Module>,
     /// For each unit, the index of its module.
     pub(crate) module_of: Vec<usize>,
-    pub(crate) by_path: HashMap<String, usize>,
+    /// The modules, by package and path.
+    pub(crate) by_path: HashMap<(usize, String), usize>,
+    pub(crate) members: Vec<Member>,
     /// E0150, by unit index.
     pub(crate) diagnostics: Vec<(usize, Diagnostic)>,
     /// For each unit, what kind of file it is (DOC-SPEC 12).
@@ -74,6 +94,63 @@ pub(crate) fn in_reserved_tree(path: &str) -> bool {
 }
 
 impl Package {
+    /// The package `unit` belongs to.
+    pub(crate) fn package_of(&self, unit: usize) -> usize {
+        self.module_of
+            .get(unit)
+            .and_then(|&m| self.modules.get(m))
+            .map_or(0, |m| m.package)
+    }
+
+    /// The module a file of `package` names by the dotted path `written`:
+    /// under the package's own name, or under one of its handles whose
+    /// package loaded, which stands for that package's name (DOC-SPEC 3,
+    /// "Handles").
+    pub(crate) fn resolve(&self, package: usize, written: &str) -> Option<usize> {
+        let member = self.members.get(package)?;
+        let (first, rest) = match written.split_once('.') {
+            Some((f, r)) => (f, Some(r)),
+            None => (written, None),
+        };
+        let (target, name) = if first == member.name {
+            (package, first)
+        } else {
+            let q = (*member.handles.get(first)?)?;
+            (q, self.members.get(q)?.name.as_str())
+        };
+        let path = match rest {
+            Some(r) => format!("{name}.{r}"),
+            None => name.to_string(),
+        };
+        self.by_path.get(&(target, path)).copied()
+    }
+
+    /// How a file of `package` writes the path of module `m`: through a
+    /// handle when `m` is another package's.
+    pub(crate) fn written_path(&self, package: usize, m: usize) -> String {
+        let Some(md) = self.modules.get(m) else {
+            return String::new();
+        };
+        if md.package == package {
+            return md.path.clone();
+        }
+        let (Some(member), Some(owner)) = (self.members.get(package), self.members.get(md.package))
+        else {
+            return md.path.clone();
+        };
+        let mut handles: Vec<&String> = member
+            .handles
+            .iter()
+            .filter(|(_, q)| **q == Some(md.package))
+            .map(|(h, _)| h)
+            .collect();
+        handles.sort();
+        match (handles.first(), md.path.strip_prefix(owner.name.as_str())) {
+            (Some(h), Some(rest)) => format!("{h}{rest}"),
+            _ => md.path.clone(),
+        }
+    }
+
     /// Whether `unit` is a test file: builds leave it out.
     pub(crate) fn is_test(&self, unit: usize) -> bool {
         self.kind.get(unit).is_some_and(|k| k.is_test())
@@ -145,11 +222,12 @@ fn dir_segments(path: &str) -> Vec<&str> {
 /// under `src/spec/` would share its path with one under `spec/`, so it is
 /// reserved: it gets a module of its own, out of `by_path`, and `src/spec/`
 /// gets one E0150, at its first file with a `module` line (decision TS-14).
-pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
+pub(crate) fn build(members: Vec<Member>, units: &[Unit]) -> Package {
     let mut pkg = Package {
         modules: Vec::new(),
         module_of: Vec::with_capacity(units.len()),
         by_path: HashMap::new(),
+        members,
         diagnostics: Vec::new(),
         kind: units.iter().map(Unit::kind).collect(),
         shipped_examples: units
@@ -158,7 +236,7 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
             .collect(),
     };
     // Reserved `src/spec/…` directories, by module path.
-    let mut reserved: HashMap<String, usize> = HashMap::new();
+    let mut reserved: HashMap<(usize, String), usize> = HashMap::new();
     // `src/spec/` is reported once, at the first file under it that has a
     // `module` line: renaming it clears every directory below.
     let mut reserved_done = false;
@@ -166,6 +244,7 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
         let name = u.file.name();
         let segs = dir_segments(name);
         let valid = segs.iter().all(|s| is_module_name(s));
+        let package = pkg.members.get(u.package).map_or("", |m| m.name.as_str());
         let path = std::iter::once(package)
             .chain(segs.iter().copied())
             .collect::<Vec<_>>()
@@ -176,10 +255,11 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
         } else {
             &mut pkg.by_path
         };
-        let m = *table.entry(path.clone()).or_insert_with(|| {
+        let m = *table.entry((u.package, path.clone())).or_insert_with(|| {
             pkg.modules.push(Module {
                 path: path.clone(),
                 files: Vec::new(),
+                package: u.package,
             });
             pkg.modules.len() - 1
         });

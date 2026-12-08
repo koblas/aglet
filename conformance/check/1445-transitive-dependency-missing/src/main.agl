@@ -1,0 +1,10 @@
+module app
+
+import billing
+
+// No `agl.toml` at billing's `ledger`: one package-manifest-missing at the
+// root's `billing` entry, and billing still loads (decisions LK-27, LK-34).
+
+pub fn fee() -> Int {
+  billing.fee()
+}

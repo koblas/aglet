@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-manifest-missing",
+    "docs": "agl explain package-manifest-missing",
+    "fixes": [],
+    "message": "no `agl.toml` at `../plain` (`path+../plain`), which `plain` names, so the package does not load",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

@@ -18,7 +18,8 @@
 // reason: a test harness; a failed read or write should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
-use agl_check::{FileReport, PackageSource, check_package};
+use agl_check::build::{Loaded, Source, check_build, load_build};
+use agl_check::{FileReport, PackageSource};
 
 use agl_syntax::Applicability;
 use agl_syntax::diag::apply_edits;
@@ -35,11 +36,14 @@ const CASE_LIMIT: Duration = Duration::from_secs(20);
 /// Checks `pkg` on its own thread, giving up after [`CASE_LIMIT`]: the
 /// error says whether the check ran past it or panicked. A thread that is
 /// still running is left behind; the test fails anyway.
-fn check_bounded(pkg: PackageSource) -> Result<agl_check::Report, String> {
+fn check_bounded(dir: &Path, pkg: PackageSource) -> Result<agl_check::Report, String> {
     let (tx, rx) = mpsc::channel();
+    let dir = dir.to_path_buf();
     std::thread::spawn(move || {
+        let root_abs = dir.to_string_lossy().into_owned();
+        let build = load_build(pkg, &root_abs, &mut |s, _| read_dependency(&dir, s));
         // The receiver is gone only when the case has already failed.
-        let _ = tx.send(check_package(pkg));
+        let _ = tx.send(check_build(build));
     });
     rx.recv_timeout(CASE_LIMIT).map_err(|e| match e {
         mpsc::RecvTimeoutError::Timeout => format!("did not check within {CASE_LIMIT:?}"),
@@ -60,6 +64,27 @@ fn cases() -> Vec<PathBuf> {
         .collect();
     v.sort();
     v
+}
+
+/// A path dependency of the case at `case` (decision C-7): `agl.toml` and
+/// `src/**/*.agl` of a directory inside the case, else nothing. Git
+/// packages are not read before step 3.
+fn read_dependency(case: &Path, source: &Source) -> Option<Loaded> {
+    let Source::Path(rel) = source else {
+        return None;
+    };
+    if rel.split('/').any(|s| s == "..") || rel.starts_with('/') {
+        return None;
+    }
+    let dir = case.join(rel);
+    let mut package = read_package(&dir);
+    package.files.retain(|(p, _)| p.starts_with("src/"));
+    package.manifest = std::fs::read(dir.join("agl.toml")).ok()?;
+    Some(Loaded {
+        source: source.clone(),
+        package,
+        hash: None,
+    })
 }
 
 /// Every `.agl` file under `dir/src` and `dir/spec`, as (package-relative
@@ -125,6 +150,7 @@ fn census(reports: &[FileReport]) -> BTreeMap<(String, &'static str), usize> {
 /// diagnostic.
 fn check_fixes(
     name: &str,
+    dir: &Path,
     pkg: &PackageSource,
     reports: &[FileReport],
     failures: &mut Vec<String>,
@@ -155,7 +181,7 @@ fn check_fixes(
                     *n -= 1;
                 }
                 expected.retain(|_, n| *n > 0);
-                let after = match check_bounded(fixed) {
+                let after = match check_bounded(dir, fixed) {
                     Ok(r) => census(&r.files),
                     Err(e) => {
                         failures.push(format!(
@@ -198,7 +224,7 @@ fn check_suite() {
             }
         };
         let pkg = read_package(&dir);
-        let report = match check_bounded(pkg.clone()) {
+        let report = match check_bounded(&dir, pkg.clone()) {
             Ok(r) => r,
             Err(e) => {
                 failures.push(format!("{name}: {e}"));
@@ -209,6 +235,12 @@ fn check_suite() {
             failures.push(format!("{name}: internal errors {:?}", report.internal));
         }
         let reports = report.files;
+        // The root's run reports only the root's files (decision LK-33).
+        for r in &reports {
+            if r.file.name().starts_with("deps/") && !r.diagnostics.is_empty() {
+                failures.push(format!("{name}: a diagnostic in {}", r.file.name()));
+            }
+        }
         let empty = reports.iter().all(|r| r.diagnostics.is_empty());
         let diag_path = dir.join("diagnostics.json");
         match (rejecting, empty) {
@@ -235,7 +267,7 @@ fn check_suite() {
                         Err(_) => failures.push(format!("{name}: diagnostics.json missing")),
                     }
                 }
-                check_fixes(&name, &pkg, &reports, &mut failures);
+                check_fixes(&name, &dir, &pkg, &reports, &mut failures);
             }
         }
     }

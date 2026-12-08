@@ -1,0 +1,8 @@
+module app
+
+import billing
+
+// The constant evaluator runs the loaded `billing.grow`, which overflows
+// (decision LK-36; E0261).
+
+let z: Int = billing.grow(1)

@@ -775,6 +775,15 @@ Fix: join the delimiter onto the last content line (safe).";
     "package-interface-misplaced", false,
         "`api.agli` in a directory that is not a module",
         "An `api.agli` belongs beside the files of a module. `agl api --check` reports one left in a directory that is no longer a module.\n\nExample: a module's files were moved or deleted, and its `api.agli` stayed behind.\n\nFix: delete the stale `api.agli`, or restore the module it described.";
+    "package-dependency-invalid", false,
+        "a dependency does not check",
+        "A build checks each dependency on its own, in its own directory, before the package that uses it. A dependency with any diagnostic in its own `agl.toml` or `src/` files does not load: the package reports it once, at the `[dependencies]` entry through which it is reached, naming the dependency, how many diagnostics it has and the first of them. The uses of its handle then check against nothing, so they give no second diagnostic. Formatting is not judged across packages.\n\nExample: `billing = { path = \"../billing\" }` where `../billing/src/main.agl` has a type mismatch.\n\nFix: run `agl check` in the dependency's directory and fix what it reports.";
+    "package-manifest-missing", false,
+        "no `agl.toml` at a dependency's `path`",
+        "A path dependency names a directory that holds a package: its `agl.toml` and `src/`. A `path` is relative to the directory of the manifest that writes it. When there is no `agl.toml` there, the package cannot be loaded: it is reported once, at the `[dependencies]` entry through which it is reached, and the uses of its handle check against nothing.\n\nExample: `billing = { path = \"../billing\" }` with no `../billing/agl.toml`.\n\nFix: correct the `path`, or create the package there.";
+    "package-cycle-forbidden", false,
+        "packages depend on each other in a cycle",
+        "Packages form a graph without cycles: no package may reach itself through `[dependencies]`, the package being checked included. The cycle is reported once, at the `[dependencies]` entry through which it is reached, and no package on it loads.\n\nExample: `app` depends on `billing = { path = \"../billing\" }`, and `billing` on `app = { path = \"../app\" }`.\n\nFix: move what both need into a third package that each depends on.";
     "package-name-missing", false,
         "agl.toml has no `[package] name`",
         "A package's `agl.toml` must have a `[package]` table whose `name` is a module name (`[a-z_][a-z0-9_]*`, not a reserved word, not `std`).\n\nExample: an `agl.toml` with no `[package]` table.\n\nFix: add `[package]` with `name = \"my_service\"`.";

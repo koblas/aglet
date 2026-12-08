@@ -1,0 +1,10 @@
+module app
+
+import billing
+
+// billing and ledger depend on each other; the root is not on the cycle.
+// One package-cycle-forbidden at the root's `billing` entry (decision LK-34).
+
+pub fn fee() -> Int {
+  billing.fee()
+}

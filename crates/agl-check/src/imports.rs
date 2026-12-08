@@ -122,14 +122,17 @@ pub(crate) fn resolve(
                     }
                     _ => Target::Unknown,
                 }
-            } else if first == manifest.name {
-                pkg.by_path
-                    .get(&path)
-                    .map_or(Target::Unknown, |&m| Target::Module(m))
-            } else if manifest.dependencies.iter().any(|d| d == first) {
-                Target::Dependency
             } else {
-                Target::Unknown
+                // The package's own modules, and those of a dependency that
+                // loaded, are real; a handle whose package did not load is
+                // an opaque dependency (decisions N-11, LK-10).
+                let member = pkg.members.get(u.package);
+                match member.and_then(|m| m.handles.get(first)) {
+                    Some(None) => Target::Dependency,
+                    _ => pkg
+                        .resolve(u.package, &path)
+                        .map_or(Target::Unknown, Target::Module),
+                }
             };
             // A module of test files only is left out of builds, and none of
             // its items may be used from another module: E0801, and the
@@ -149,7 +152,7 @@ pub(crate) fn resolve(
                 // An import names a module; one that names a module's item
                 // is E0160 and binds nothing (spec section 7).
                 Target::Unknown => {
-                    let item_of = names_item(manifest, pkg, tables, &segs);
+                    let item_of = names_item(manifest, u.package, pkg, tables, &segs);
                     o.push(match &item_of {
                         Some(parent) => {
                             let seg = parent.rsplit('.').next().unwrap_or_default();
@@ -291,6 +294,7 @@ fn suggested_alias(segs: &[&str]) -> String {
 /// for `import app.pricing.lookup`.
 fn names_item(
     manifest: &Manifest,
+    package: usize,
     pkg: &Package,
     tables: &[ItemTable],
     segs: &[&str],
@@ -302,8 +306,8 @@ fn names_item(
             let sm = std_lib::module(parent.get(1)?)?;
             (sm.closed && sm.values.contains(&last)).then_some(parent_path)
         }
-        Some(&first) if first == manifest.name => {
-            let &m = pkg.by_path.get(&parent_path)?;
+        Some(&first) if first == manifest.name || pkg.resolve(package, first).is_some() => {
+            let m = pkg.resolve(package, &parent_path)?;
             tables
                 .get(m)?
                 .lower
@@ -337,15 +341,24 @@ fn unknown_module_message(path: &str, first: &str, manifest: &Manifest) -> Strin
             "no module `{path}`: there is no `.agl` file in `{root}{}/`",
             segs.join("/")
         )
+    } else if manifest.dependencies.iter().any(|d| d.handle == first) {
+        // A loaded dependency without that module; an unloaded handle never
+        // reaches here (its imports are `Target::Dependency`).
+        let segs: Vec<&str> = path.split('.').skip(1).collect();
+        format!(
+            "no module `{path}`: dependency `{first}` has no `.agl` file in its `src/{}/`",
+            segs.join("/")
+        )
     } else {
         let handles = if manifest.dependencies.is_empty() {
             "agl.toml declares none".to_string()
         } else {
-            let names: Vec<String> = manifest
+            let mut names: Vec<String> = manifest
                 .dependencies
                 .iter()
-                .map(|d| format!("`{d}`"))
+                .map(|d| format!("`{}`", d.handle))
                 .collect();
+            names.sort();
             format!("agl.toml declares {}", names.join(", "))
         };
         format!(

@@ -1,0 +1,9 @@
+module billing
+
+pub interface Size {
+  fn size(self) -> Int
+}
+
+pub fn measure<T: Size>(x: T) -> Int {
+  x.size()
+}

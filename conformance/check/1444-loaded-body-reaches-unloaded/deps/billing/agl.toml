@@ -1,0 +1,7 @@
+[package]
+name = "billing"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+ledger = { git = "https://example.com/ledger.git", rev = "4f2a9c1" }

@@ -1,0 +1,5 @@
+module ledger.accounts
+
+pub fn post(n: Int) -> Int {
+  n
+}

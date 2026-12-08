@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// The loaded `billing.apply` calls its argument, so `limit` needs its own
+// value through `step` (decision LK-32).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.apply(step)

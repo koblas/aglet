@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
+    "fixes": [],
+    "message": "the initializer of `z` traps with Overflow: the result does not fit `Int`, at deps/billing/src/main.agl:4:3",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 8
+      }
+    }
+  }
+]

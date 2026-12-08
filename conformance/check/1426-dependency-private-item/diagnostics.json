@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
+    "fixes": [],
+    "message": "`billing.secret` is private to module `billing`; mark the function `pub` there to use it here",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

@@ -327,8 +327,82 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
         Ok(src) => src,
         Err(status) => return status,
     };
-    let report = agl_check::check_package(src);
-    print_report(&report, json)
+    match check_with_dependencies(root, src) {
+        Ok(report) => print_report(&report, json),
+        Err(status) => status,
+    }
+}
+
+/// The check of the package at `root` with its path dependencies loaded
+/// (design 62). `Err` is the exit status after a dependency file that
+/// exists could not be read, which is reported.
+fn check_with_dependencies(
+    root: &Path,
+    src: agl_check::PackageSource,
+) -> Result<agl_check::Report, u8> {
+    let root_abs = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut failed = Vec::new();
+    let build = agl_check::build::load_build(src, &root_abs.to_string_lossy(), &mut |s, _| {
+        read_dependency(&root_abs, s).unwrap_or_else(|e| {
+            failed.push(e);
+            None
+        })
+    });
+    if !failed.is_empty() {
+        for e in &failed {
+            errln!("agl: {e}");
+        }
+        return Err(USAGE);
+    }
+    Ok(agl_check::build::check_build(build))
+}
+
+/// The check `agl fix` repairs: `agl check`'s, without the diagnostics
+/// about dependencies, which no edit of the package's files fixes.
+fn check_for_fix(root: &Path, src: agl_check::PackageSource) -> Result<agl_check::Report, u8> {
+    let mut report = check_with_dependencies(root, src)?;
+    if let Some(manifest) = report.files.first_mut() {
+        manifest
+            .diagnostics
+            .retain(|d| !agl_check::build::is_build_diagnostic(d.code));
+    }
+    Ok(report)
+}
+
+/// A path dependency of the package at `root`: its `agl.toml` and its
+/// `src/**/*.agl` files (design 62). `Ok(None)` when there is no
+/// `agl.toml` there, and for a git package, which is not read before step
+/// 3; `Err` names a file that exists but could not be read.
+fn read_dependency(
+    root: &Path,
+    source: &agl_check::build::Source,
+) -> Result<Option<agl_check::build::Loaded>, String> {
+    let agl_check::build::Source::Path(rel) = source else {
+        return Ok(None);
+    };
+    let dir = root.join(rel);
+    let path = dir.join("agl.toml");
+    let manifest = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let mut files = Vec::new();
+    for path in agl_files(&dir.join("src")) {
+        let Some(rel) = relative(&dir, &path) else {
+            continue;
+        };
+        if !agl_check::is_source_path(&rel) {
+            continue;
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        files.push((rel, bytes));
+    }
+    Ok(Some(agl_check::build::Loaded {
+        source: source.clone(),
+        package: agl_check::PackageSource { manifest, files },
+        hash: None,
+    }))
 }
 
 /// A backstop on `agl fix`'s passes. Nested fixes land one level a pass
@@ -350,7 +424,7 @@ fn fix_cmd(root: &Path, review: bool, json: bool) -> u8 {
         errln!("agl: {}: not a package (no agl.toml)", root.display());
         return USAGE;
     }
-    let mut check = || read_package(root, &manifest).map(agl_check::check_package);
+    let mut check = || read_package(root, &manifest).and_then(|src| check_for_fix(root, src));
     let mut write = |name: &str, text: &str| {
         let path = root.join(name);
         replace_file(&path, text).map_err(|e| {
@@ -898,7 +972,11 @@ impl Rewrites {
         let Ok(src) = read_package(root, &root.join("agl.toml")) else {
             return;
         };
-        let report = agl_check::check_package(src);
+        // As `agl check` judges it, dependencies loaded: a rewrite must
+        // not leave a diagnostic that `agl check` reports.
+        let Ok(report) = check_with_dependencies(root, src) else {
+            return;
+        };
         for f in report.files {
             if !f.rewrites.is_empty() {
                 self.files.insert(root.join(f.file.name()), f.rewrites);

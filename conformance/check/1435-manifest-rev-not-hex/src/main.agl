@@ -1,0 +1,6 @@
+module app
+
+// A branch name, upper-case hex, six digits and 41 digits are not "an exact
+// revision"; `fine` (seven digits) and `full` (40) are (decision LK-8).
+
+pub fn one() -> Int { 1 }

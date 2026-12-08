@@ -3,7 +3,7 @@
 **Implements:** DOC-SPEC 3 "Where an import comes from", "Handles", "Pinned packages" and the
 manifest; DOC-SPEC 8 rule 1 (grants come from the root); DOC-SPEC 14 (`agl lock`,
 `query package`, E0920–E0922). **Invariants:** INV-8, INV-10, INV-11, INV-12. **Decisions:** D-37,
-U-41; LK-1 to LK-31 and C-7 (this note). **Issues:** #62; ruling #554. **Status:** reviewed
+U-41; LK-1 to LK-49, C-7 and C-8 (this note). **Issues:** #62; ruling #554. **Status:** reviewed
 
 Read at DOC-SPEC rev 533, DOC-NOTES rev 130. The user's rulings of 2026-12-08 on #62 are final and
 are LK-1 to LK-6.
@@ -13,14 +13,14 @@ are LK-1 to LK-6.
 | Step | Issue | Delivers | Codes |
 | --- | --- | --- | --- |
 | 1 | #62 | This note, the LK rows, ruling #554 | none |
-| 2a | #556 | Load **path** dependencies, check them, resolve `handle.module.item` to real items; migrate the 63 cases | E0923, E0924, E0940 (`rev`, `path` shape) |
+| 2a | #556 | Load **path** dependencies, check them, resolve `handle.module.item` to real items; E0260/E0263 walk a loaded package's bodies (LK-32); migrate the 93 `check/` cases | E0923, E0924 (not found, cycle), E0940 (`rev`, `path` shape) |
 | 2b | #556 (second PR) | E0921 among manifests reachable by path; E0900 for a dependency; lowering, so `agl test` and `agl run` call dependency code | E0921, E0900 |
 | 3 | #557 | The lock model (parse, serialize, hash), `agl lock` **without git**, lock checks in `check`/`test`/`run`; git packages read from the cache | E0920, E0922, E0921 through cached packages |
 | 4 | #558 | `agl lock` fetches git packages and resolves `rev`; `agl query package <handle>` | E0921 by resolved hash, E0922 on refetch |
 
 Step 3 takes path-only `agl lock` from #62's step 4: once step 3 lands every case with a dependency
 needs an `agl.lock`, and its hash function is step 3's anyway. Out of all four: `agl api` reading a
-dependency (#84), E0260/E0263 through dependency bodies (#541), `agl build` and `[foreign]`
+dependency (#84), `agl build` and `[foreign]`
 compiling (#435), `agl oracle-diff`, version ranges and a registry (DOC-SPEC 16).
 
 ## Design
@@ -67,17 +67,69 @@ pub fn check_build(b: Build, lock: Option<Vec<u8>>) -> Report;  // check_package
   under that package's `[package] name` (which need not equal the handle). Uses keep DOC-SPEC 3's one
   token: `import billing.accounts`, then `accounts.post(1)`; `billing.accounts.post(1)` stays E0155.
   Types, variants and visibility (`pub`, `pub opaque`, E0197) are real across packages.
-- **Reach stays over-approximated (LK-11, INV-11).** For E0260/E0263 (TL-11l to TL-11o) and for
-  `agl api`'s `traps`/`foreign` lines (API-6), an item of another package counts exactly as an
-  unchecked dependency member does today: `Reach::Dependency` and `dep_callees`
-  (`types/infer.rs` ~3918) key on "item of another package", not on `Target::Dependency`. #541 and
-  #84 replace this with walks of the real bodies. So `fn step() -> Int { billing.apply(step) }` keeps
-  its E0260 (as `check/1304`), and `api/0021` keeps its `foreign` line.
+- **Reach walks a loaded package's bodies for E0260 (LK-32, supersedes LK-11 for loaded packages;
+  INV-11).** #541 closed with TL-11p (the type-judged escaped set) for packages that are not loaded,
+  and its note's hook is `opaque_dependency(module) = !loaded(module)`, judged by the handles of the
+  package whose body is being read. For E0260 a member of a **loaded** package is an ordinary item:
+  its body's calls, reads, calls through function-typed parameters, bound dispatch and the taken hub
+  are edges of the one reach graph (LK-33). So `fn step() -> Int { billing.apply(step) }` with a
+  constant reading `step` is E0260 only when the loaded `apply` calls its argument back. A loaded
+  body that hands the function on to a package that did not load (git in 2a, or a failed one) is
+  judged there by TL-11p, so the escaped set still applies inside loaded bodies.
+- **E0260 to E0263 judge a loaded call as a root-local one (LK-36).** Round 4 of the design
+  review chose "keep the hub for E0263 until 2b"; the build took the review's other option instead:
+  2a lowers the units of loaded packages **for constant evaluation only** (`agl test` and `agl run`
+  calling dependency code stay 2b). So a value handed to a loaded function is judged by the
+  evaluator exactly as one handed to a root function (E0261, E0262, E0263 all live), and a loaded
+  body that calls foreign code is E0263 statically. No escaped-hub edge is added for a loaded call.
+  As for root code, a leg the evaluator settles is not judged while the program has other errors
+  (TL-11m's gate).
+- TL-11l to TL-11p hold as written for a handle whose package did not load. `agl api` does not
+  load dependencies in 2a (#84 does), so its `traps`/`foreign` lines (API-6) and the `api/` cases
+  are unchanged.
 - A handle whose package did not load (E0923, E0924, E0921, E0940, or git before step 3) keeps
   today's `Unknown` fallback (N-11, T-2, TL-11*), so the root gets no cascade. These codes are
   manifest and lock diagnostics, not name or type pass errors: they do not close TL-11m's gate.
 - Item and module keys carry a `PackageId`: two packages both named `utils` never collide.
 - `agl fmt` and `agl fix` never edit a dependency's files.
+
+### How 2a builds it (amendment, #556)
+
+- **Manifest values kept.** `manifest.rs` keeps each dependency's `path`, `git`, `rev` values and
+  their spans (today it keeps only the handle), so E0940 lands at the value and E0923/E0924 at the
+  entry.
+- **One loader.** The walk lives in `agl-check/src/build.rs` behind the `read` callback; the CLI
+  (`main.rs` `read_package`) and the conformance harness (`tests/conformance.rs`, confined to the
+  case directory, C-7) both supply only `read`.
+- **One program per check.** Checking a package with loaded dependencies parses every loaded
+  package's modules into one module/item table whose modules carry a `PackageId`; name resolution
+  runs per package with that package's own handles (a dependency's dependencies are invisible to
+  the root, E0198), and the type and reach passes run over the whole table. `Target::Dependency`
+  carries the resolved module.
+- **The build is one package for reach (LK-33).** DOC-SPEC 5's "every impl in the package" and
+  TL-6's taken hub ("every function the package names as a value") range over the whole program:
+  a dependency body's `x.size()` on a bound `T: billing.Size` reaches the root's impl, and a
+  dependency's taken functions join the hub.
+- **CN-2 in a build (LK-33).** The cycle search starts only at the checked package's own constants
+  and reports only at them; a dependency's constant is a node it passes through, never the one
+  reported. Any diagnostic the root program still places in a dependency's file is a compiler bug:
+  it is kept (reported, never dropped; no panic), and the conformance harness fails any case
+  whose diagnostics name a file under `deps/`.
+- **Order and failure (LK-34).** A depth-first walk over identities from the root finds cycles: an
+  edge to a package on the current path is `package-cycle-forbidden`, once per cycle, at the root
+  entry reaching it (LK-27); packages on a cycle do not load. A diamond (an edge to a package already
+  done) is not a cycle. Then dependencies are checked leaves first, each as its own program over
+  itself and its loaded dependencies. A package's **own diagnostics** are those in its `src/` files
+  and its `agl.toml`, except: `format-*` (E0010; formatting is not checked across packages), and
+  the E0923/E0924 its run places at its own `[dependencies]` entries (those are reported once, for
+  the failing package, through LK-27). Its own E0940s count (LK-17). A package with any own
+  diagnostic does not load: one `package-dependency-invalid` at the root entry reaching it. So in
+  root → b → c with c failing, the root gets one diagnostic for c and b loads, unless b's own code
+  fails as judged with c unloaded (TL-11p), which is b's own second cause.
+- **Names.** E0923 is `package-dependency-invalid`; E0924 is `package-manifest-missing` (no
+  `agl.toml` at the path) and `package-cycle-forbidden`. `package-path-dependency-forbidden` stays
+  proposed until step 3 (no git loading yet). The rows move to the built table of
+  `docs/diagnostic-names.md` with their emission sites (`check-diag-names.py` passes).
 
 ### The lock (step 3; LK-1 to LK-3, LK-13 to LK-16)
 
@@ -196,7 +248,7 @@ All are explain-only (the fix is a command; `agl.lock` is protected, INV-12).
 
 ## Spec gaps
 
-Rows LK-1 to LK-31 and C-7, in `docs/decisions.md` § "Packages and the lock (design 62)".
+Rows LK-1 to LK-49, C-7 and C-8, in `docs/decisions.md` § "Packages and the lock (design 62)".
 
 - **Ruled:** LK-1 to LK-6.
 - **New codes (ruling #554), designed to the recommendation, reversible by renumbering:**
@@ -213,8 +265,12 @@ Rows LK-1 to LK-31 and C-7, in `docs/decisions.md` § "Packages and the lock (de
 
 ## Migrating existing cases (step 2a; C-7)
 
-63 cases declare dependencies with nothing behind them: 60 `check/` (13 accepting), 3 `api/`
-(accepting); 58 path-only, 4 path and git, 1 dotted form.
+At 2a's base (after #563), 93 `check/` cases (18 accepting) and 4 `api/` cases declare
+dependencies with nothing behind them. The TL-11 escaped-set cases (`*dependency-value-call*`,
+`*dependency-escaped*`, `*foreign*dependency*`, `0121`–`0125`) pin the rule for a package that is
+**not** loaded, so they take the fallback; a moved accepting case gets a new `1XXX` number by
+`git mv`, and one `docs/decisions.md` row (C-8) maps each old name to its new one instead of
+editing the rows that cite the old name.
 
 - Dependency packages in a case live under `<case>/deps/<handle>/`, `path = "deps/<handle>"`; the
   harness's `read` is confined to the case directory. Step 3 adds `<case>/agl.lock` as input and
@@ -242,7 +298,19 @@ Numbers from `next-case.sh` at build time.
 | 2a | `check/0XXX-dependency-diamond` / `check/1XXX-path-dependency-missing` | A / R | One load per identity; E0924, no cascade |
 | 2a | `check/1XXX-package-cycle-through-root` | R | E0924 (LK-7) |
 | 2a | `check/1XXX-manifest-rev-not-hex`, `-path-absolute` | R | E0940 (LK-8, LK-9) |
-| 2a | `check/1XXX-loaded-dependency-reach` | R | E0260 through a loaded package (LK-11) |
+| 2a | `check/1XXX-loaded-dependency-calls-back` | R | E0260 through a loaded body that calls its argument (LK-32) |
+| 2a | `check/0XXX-loaded-dependency-no-call-back` | A | Same shape, loaded body never calls it: no E0260 (TL-11p would flag it) |
+| 2a | `check/1XXX-unloaded-dependency-escaped-reach` | R | Same shape, package missing: E0924 and TL-11p's E0260 |
+| 2a | `check/1XXX-loaded-dependency-foreign-reach` | R | E0263 through a loaded package, type-judged (LK-36) |
+| 2a | `check/1447-loaded-dependency-foreign-in-body` | R | E0263 through a loaded body that calls foreign code, `Data` arguments only (LK-36) |
+| 2a | `check/1XXX-loaded-dependency-impl-dispatch-cycle` / `0XXX-loaded-dependency-impl-dispatch` | R / A | Bound dispatch in a loaded body reaches a root impl (LK-33) |
+| 2a | `check/1XXX-dependency-constant-on-cycle-path` | R | E0260 reported at the root constant when the hub joins a dependency constant (LK-33, CN-2) |
+| 2a | `check/1XXX-loaded-body-reaches-unloaded` | R | TL-11p inside a loaded body: root → billing → ledger (git) (LK-32) |
+| 2a | `check/1XXX-transitive-dependency-missing` | R | root → b → c, no `agl.toml` at c: one `package-manifest-missing`; b loads (LK-34) |
+| 2a | `check/1XXX-cycle-among-dependencies` | R | b → c → b, root not on it: one `package-cycle-forbidden` (LK-34) |
+| 2a | `check/0XXX-dependency-format-not-canonical` | A | A dependency's E0010 alone is no E0923 (LK-34) |
+| 2a | `check/0137-loaded-dependency-pure-reach` | A | Loaded body never calls a handed foreign-reaching function: no E0263 (LK-36) |
+| 2a | `check/1460-loaded-dependency-constant-traps` | R | E0261 from a loaded body run by the constant evaluator (LK-36) |
 | 2a | `check/0XXX-two-handles-one-location` | A | LK-26 |
 | 2b | `check/1XXX-two-revisions` / `0XXX-two-revisions-root-decides` / `0XXX-prefix-revisions-agree` | R / A / A | E0921, LK-22 |
 | 2b | `check/1XXX-dependency-foreign-without-grant` / `0XXX-dependency-foreign-granted` | R / A | E0900 at the entry |
@@ -260,10 +328,16 @@ Numbers from `next-case.sh` at build time.
 | 4 | `query/0XXX-package-git`, `0XXX-package-path`, `0XXX-package-json`, `1XXX-package-unknown-handle`, `1XXX-package-lock-stale` | A / R | LK-21 |
 
 Rows amended by step 2a for a dependency that **loaded** (new rows; old ones stay, the file merges by
-union): N-11, T-2, SI-10, SI-15, N-18, N-28, MB-6, MD-2, MF-3. TL-11l–o and API-6 hold as written
-for loaded packages too (LK-11). For a dependency that did not load, all hold as written.
+union): N-11, T-2, SI-10, SI-15, N-18, N-28, MB-6, MD-2, MF-3, TL-6 and CN-2 (LK-33), TL-11l–p for
+E0260 (LK-32), and E0261–E0263, which judge a loaded call as a root-local one (LK-36). API-6 holds as written (no `agl api` loading
+in 2a). For a dependency that did not load, all hold as written.
 
 ## Review
 
 - spec-reviewer (design, cce036fd): fix-then-ship — 1 BLOCKER, 9 MAJOR fixed in 42b6ae37; ruling #554 opened
 - spec-reviewer (design round 2, 42b6ae37): fix-then-ship — 2 MAJOR (`agl lock` vs a dependency's E0940; `[foreign] sources` paths, LK-31) fixed in the next commit; 3 MINOR folded in (E0155 case, `--json` key order, step 2 split)
+- spec-reviewer (design round 3, step 2a amendment f6837266): fix-then-ship — 2 BLOCKER (CN-2 report in a dependency file; E0263 lost once loaded calls go `Owed`), 5 MAJOR fixed in d7f8638a (LK-32 to LK-36, C-8)
+- spec-reviewer (design round 4, d7f8638a): fix-then-ship — 1 MAJOR (E0263 needs body edges and the hub; E0260 body edges only) fixed in LK-36 with `check/1447-loaded-dependency-foreign-in-body`
+- spec-reviewer (review, bf3451d9): fix-then-ship — 5 MAJOR, 3 MINOR fixed in 3f541e6a..8c19195e (LK-37 to LK-49)
+- rust-reviewer (review, bf3451d9): fix-then-ship — 3 MAJOR, 2 MINOR fixed in the same pass; 1 MINOR deferred (#574, symlink identity)
+- spec-reviewer (review round 2, a2b93b23): fix-then-ship — 1 MAJOR (an accepting case blessed ungranted foreign code in a loaded package) fixed by dropping it; E0900 at the entry stays 2b (LK-41 gap)

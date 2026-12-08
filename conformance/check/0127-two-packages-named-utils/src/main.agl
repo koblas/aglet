@@ -1,0 +1,11 @@
+module app
+
+import acme_utils
+import beta_utils.text
+
+// Two packages both call themselves `utils`; their items never collide
+// (DOC-SPEC 3, "Handles"; decision LK-12).
+
+pub fn both() -> Int {
+  acme_utils.size() + text.size()
+}

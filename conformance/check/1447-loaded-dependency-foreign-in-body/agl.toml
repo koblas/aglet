@@ -1,0 +1,10 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+billing = { path = "deps/billing" }
+
+[grants]
+foreign = ["billing"]

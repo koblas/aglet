@@ -1,0 +1,11 @@
+module app
+
+import billing
+
+// ledger, reached through billing, has a type error: one
+// package-dependency-invalid at the root's `billing` entry; billing still
+// loads (decisions LK-23, LK-27, LK-34).
+
+pub fn fee() -> Int {
+  billing.fee()
+}

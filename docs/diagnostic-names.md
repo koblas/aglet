@@ -42,12 +42,12 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 
 | | |
 | --- | --- |
-| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 143 |
+| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 145 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 6 (E0340, E0720, E0730, E0920, E0921, E0922) |
-| Codes mapped | 149 |
-| Rows (causes) | 253 |
-| Distinct names | 252 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 245 (the 7 for the six unimplemented codes are not registered) |
+| Codes mapped | 151 |
+| Rows (causes) | 256 |
+| Distinct names | 255 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 248 (the 7 for the six unimplemented codes are not registered) |
 | Codes split | 42, into 146 names |
 | Codes kept whole | 107 |
 
@@ -143,9 +143,9 @@ These are the ones where keeping to the shape cost clarity.
   `agl: unknown revision`, `agl: no diagnostic … is defined yet` and the internal-error lines
   (`crates/agl/src/main.rs`, through `errln!`) as plain text with no code. The spec's naming rule
   does not seem to cover them, so they have no rows.
-- **New diagnostics** get a name, not a number: add the registry entry and a row here. Wave 18's
-  E0923 and E0924 (ruling #554) are not built yet. Their proposed names are below; the builder
-  registers them and adds their rows to the table when the code lands.
+- **New diagnostics** get a name, not a number: add the registry entry and a row here. Of wave
+  18's E0923 and E0924 (ruling #554), step 2a of #556 built three names (rows in the mapping);
+  the one below waits for step 3, which loads git packages.
 
 ## Proposed names for codes not yet built
 
@@ -153,9 +153,6 @@ Ruling #554 (decisions LK-23, LK-25). E0924 covers three causes, so it takes thr
 
 | Old code | Cause | Proposed name |
 | --- | --- | --- |
-| E0923 | a dependency has diagnostics in its own files | `package-dependency-invalid` |
-| E0924 | no `agl.toml` at a dependency's `path` | `package-manifest-missing` |
-| E0924 | a package cycle, the root included | `package-cycle-forbidden` |
 | E0924 | a path dependency inside a git package (not in 0.1) | `package-path-dependency-forbidden` |
 
 ## Sites that match on a code
@@ -437,6 +434,9 @@ matches the `format-` prefix.
 | E0920 | `agl.lock` out of date | `package-lock-stale` | (not implemented) | yes |
 | E0921 | two revisions of one package | `package-revision-duplicate` | (not implemented) | yes |
 | E0922 | package does not match its hash | `package-hash-mismatch` | (not implemented) | yes |
+| E0923 | a dependency has diagnostics in its own files | `package-dependency-invalid` | `agl-check/src/build.rs:own_failure` | no |
+| E0924 | no `agl.toml` at a dependency's `path` | `package-manifest-missing` | `agl-check/src/build.rs:check_build` | no |
+| E0924 | a package cycle, the root included | `package-cycle-forbidden` | `agl-check/src/build.rs:check_build` | no |
 | E0930 | `api.agli` stale | `package-interface-stale` | `agl-check/src/api/mod.rs:check` | yes |
 | E0930 | `api.agli` missing | `package-interface-missing` | `agl-check/src/api/mod.rs:check` | yes |
 | E0930 | `api.agli` in a directory with no module | `package-interface-misplaced` | `agl-check/src/api/mod.rs:check` | yes |

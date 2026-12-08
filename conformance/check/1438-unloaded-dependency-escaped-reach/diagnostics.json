@@ -1,0 +1,55 @@
+[
+  {
+    "code": "package-manifest-missing",
+    "docs": "agl explain package-manifest-missing",
+    "fixes": [],
+    "message": "no `agl.toml` at `deps/billing` (`path+deps/billing`), which `billing` names, so the package does not load",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `limit` needs its own value: its initializer calls `step`, which reads `limit`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 37,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  }
+]

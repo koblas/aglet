@@ -1,0 +1,9 @@
+module billing
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn usd(cents: Int) -> Int {
+    cents
+  }
+}
