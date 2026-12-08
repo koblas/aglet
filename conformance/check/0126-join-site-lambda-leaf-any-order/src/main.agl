@@ -1,0 +1,229 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn count<T>(xs: List<T>) -> Int { 0 }
+
+// A list literal with no expected type: an unannotated lambda leaf is
+// typed after the elements join, whichever element holds it (decision
+// RC-8m).
+fn list_orders(g: fn(Int) -> Int) -> Int {
+  let _ = [(big(), g), (fifty(), fn(x) { x })]
+  let _ = [(fifty(), fn(x) { x }), (big(), g)]
+  return 0
+}
+
+// Three elements, the leaf first, in the middle and last.
+fn list_three(g: fn(Int) -> Int) -> Int {
+  let _ = [(fifty(), fn(x) { x }), (big(), g), (1, g)]
+  let _ = [(fifty(), g), (big(), fn(x) { x }), (1, g)]
+  let _ = [(fifty(), g), (1, g), (big(), fn(x) { x })]
+  return 0
+}
+
+// A bare lambda element.
+fn list_bare(g: fn(Int) -> Int) -> Int {
+  let _ = [fn(x) { x + 1 }, g]
+  let _ = [g, fn(x) { x + 1 }]
+  return 0
+}
+
+// Nested lists: the outer list's join types the inner list's leaf.
+fn list_nested(g: fn(Int) -> Int) -> Int {
+  let _ = [[(fifty(), fn(x) { x })], [(big(), g)]]
+  return 0
+}
+
+// Nested lists: the inner list's own join types its leaf.
+fn list_nested_inner(g: fn(Int) -> Int; c: Bool) -> Int {
+  let _ = [[fn(x) { x }, g]]
+  let _ = if c {
+    [fn(x) { x }, g]
+  } else {
+    [g]
+  }
+  return 0
+}
+
+// A lambda argument of a container call in an element, a `Never`
+// head, and a position the head leaves open.
+fn list_shapes(g: fn(Int) -> Int) -> Int {
+  let _ = [Some(fn(x) { x }), Some(g)]
+  let _ = [todo, fn(x) { x }, g]
+  let _ = [(fifty(), None), (big(), Some(fn(x) { x })), (1, Some(g))]
+  return 0
+}
+
+// The branches of an `if`, both orders, tuples and bare lambdas.
+fn if_orders(g: fn(Int) -> Int; c: Bool) -> Int {
+  let _ = if c {
+    (fifty(), fn(x) { x })
+  } else {
+    (big(), g)
+  }
+  let _ = if c {
+    (big(), g)
+  } else {
+    (fifty(), fn(x) { x })
+  }
+  let _ = if c {
+    fn(x) { x }
+  } else {
+    g
+  }
+  let _ = if c {
+    g
+  } else {
+    fn(x) { x }
+  }
+  return 0
+}
+
+// The arms of a `match`, both orders, tuples and bare lambdas.
+fn match_orders(g: fn(Int) -> Int; o: Option<Int>) -> Int {
+  let _ = match o {
+    Some(_) => (fifty(), fn(x) { x }),
+    None => (big(), g),
+  }
+  let _ = match o {
+    Some(_) => (big(), g),
+    None => (fifty(), fn(x) { x }),
+  }
+  let _ = match o {
+    Some(_) => fn(x) { x },
+    None => g,
+  }
+  return 0
+}
+
+// The bodies of a `select`, both orders.
+fn select_orders(io: Io, rx: Receiver<Int>; g: fn(Int) -> Int) -> Result<Int, Cancelled> {
+  let _ = select {
+    _ = rx.recv(io) => fn(x) { x },
+    _ = rx.recv(io) => g,
+  }?
+  let _ = select {
+    _ = rx.recv(io) => g,
+    _ = rx.recv(io) => fn(x) { x },
+  }?
+  return Ok(0)
+}
+
+// A leaf uses its branch's locals and its arm's bindings.
+fn leaf_locals(g: fn(Int) -> Int; o: Option<Int>, c: Bool) -> Int {
+  let _ = if c {
+    let k = 1
+    (fifty(), fn(x) { x + k })
+  } else {
+    (big(), g)
+  }
+  let _ = match o {
+    Some(v) => (v, fn(x) { x + v }),
+    None => (big(), g),
+  }
+  return 0
+}
+
+// The leaf's parameter takes the joined type: `x - 200` needs no `Pct`
+// proof.
+fn leaf_takes_join(g: fn(Int) -> Int) -> Int {
+  let _ = [(fifty(), fn(x) { x - 200 }), (big(), g)]
+  return 0
+}
+
+// The list an argument of a generic call: its leaf is still typed after
+// the elements join.
+fn under_call(g: fn(Int) -> Int) -> Int {
+  count([(fifty(), fn(x) { x }), (big(), g)])
+}
+
+// An `else if` chain of leaves with one annotated in the middle: it types
+// the others.
+fn chain_annotated(a: Int) -> Int {
+  let _ = if a == 1 {
+    fn(x) { x }
+  } else if a == 2 {
+    fn(y: Int) { y }
+  } else {
+    fn(z) { z }
+  }
+  return 0
+}
+
+// A nested `if` or `match` whose values are all leaves adds no value: the
+// enclosing join's other values type its leaves, whichever comes first.
+fn nested_all_leaves(g: fn(Int) -> Int; o: Option<Int>, c: Bool, d: Bool) -> Int {
+  let _ = [
+    if c {
+      fn(x) { x }
+    } else {
+      fn(y) { y }
+    },
+    g,
+  ]
+  let _ = [
+    match o {
+      Some(_) => fn(x) { x },
+      None => fn(y) { y },
+    },
+    g,
+  ]
+  let _ = [
+    (
+      1,
+      if c {
+        fn(x) { x }
+      } else {
+        fn(y) { y }
+      },
+    ),
+    (2, g),
+  ]
+  let _ = [
+    Some(
+      if c {
+        fn(x) { x }
+      } else {
+        fn(y) { y }
+      },
+    ),
+    Some(g),
+  ]
+  let _ = if c {
+    if d {
+      fn(x) { x }
+    } else {
+      fn(y) { y }
+    }
+  } else {
+    g
+  }
+  return 0
+}
+
+// A `match` whose first arm is the live value and a bare leaf after it.
+fn match_live_first(g: fn(Int) -> Int; o: Option<Int>) -> Int {
+  let _ = match o {
+    Some(_) => g,
+    None => fn(x) { x },
+  }
+  return 0
+}
+
+// A leaf uses its `select` arm's binding.
+fn select_binding(io: Io, rx: Receiver<Int>; g: fn(Int) -> Int) -> Result<Int, Cancelled> {
+  let _ = select {
+    v = rx.recv(io) => fn(x) {
+      match v {
+        Some(k) => x + k,
+        None => x,
+      }
+    },
+    _ = rx.recv(io) => g,
+  }?
+  return Ok(0)
+}

@@ -1028,6 +1028,45 @@ mod tests {
     }
 
     #[test]
+    fn nested_lambda_leaf_lists_check_in_linear_time() {
+        // Each inner list's join binds only the placeholders in its own
+        // values, not every leaf the outer list still holds (design 540):
+        // eight times the elements cost about eight times as much, not
+        // sixty-four.
+        let src = |n: usize| {
+            let leaves = vec!["[fn(x) { x }]"; n].join(", ");
+            format!(
+                "module app\n\nfn main(g: fn(Int) -> Int) -> Int {{\n  let l = [{leaves}, [g]]\n  return l.len()\n}}\n"
+            )
+        };
+        let small = best_clean_time(&src, 1_000);
+        let big = best_clean_time(&src, 8_000);
+        assert!(
+            big < small * 24,
+            "1,000 elements took {small:?}, 8,000 took {big:?}"
+        );
+    }
+
+    #[test]
+    fn else_if_chain_of_lambda_leaves_checks_in_linear_time() {
+        // The outermost `if` of an `else if` chain holds every leaf; the
+        // nested ones it walked through plan nothing (design 540): eight
+        // times the branches cost about eight times as much.
+        let src = |n: usize| {
+            let chain = " else if c { fn(x) { x } }".repeat(n);
+            format!(
+                "module app\n\nfn main(g: fn(Int) -> Int; c: Bool) -> Int {{\n  let f = if c {{ fn(x) {{ x }} }}{chain} else {{ g }}\n  return f(1)\n}}\n"
+            )
+        };
+        let small = best_clean_time(&src, 250);
+        let big = best_clean_time(&src, 2_000);
+        assert!(
+            big < small * 24,
+            "250 branches took {small:?}, 2,000 took {big:?}"
+        );
+    }
+
+    #[test]
     fn a_growing_type_is_walked_once_per_question() {
         // A type that grows its own arguments costs its whole walk budget
         // (decision T-26); the answer is kept, so 500 uses cost about one

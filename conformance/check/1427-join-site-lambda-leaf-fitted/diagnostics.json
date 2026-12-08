@@ -1,0 +1,356 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(150)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "150.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is 150",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Int` has no field or method `nope`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Pct`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(150)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "150.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is 150",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Int` has no field or method `gone`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(150)",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 54
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 54
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "150.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 54
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 54
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is 150",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(150)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 62
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 62
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "150.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 62
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 62
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is 150",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 62
+      }
+    }
+  }
+]

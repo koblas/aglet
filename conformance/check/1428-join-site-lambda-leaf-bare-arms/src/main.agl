@@ -1,0 +1,34 @@
+module app
+
+// Every arm a bare unannotated lambda: the `match` is the leaves' value,
+// not `Never`, and no value types them: one closure-parameter-type-missing
+// at the first (decision RC-8m).
+fn match_all(o: Option<Int>) -> Int {
+  let _ = match o {
+    Some(_) => fn(x) { x },
+    None => fn(y) { y },
+  }
+  return 0
+}
+
+// The same for the bodies of a `select`.
+fn select_all(io: Io, rx: Receiver<Int>) -> Result<Int, Cancelled> {
+  let _ = select {
+    _ = rx.recv(io) => fn(x) { x },
+    _ = rx.recv(io) => fn(y) { y },
+  }?
+  return Ok(0)
+}
+
+// An `else if` chain whose branches are all leaves: the outermost `if`
+// holds them all, one closure-parameter-type-missing at the first.
+fn chain_all(a: Int) -> Int {
+  let _ = if a == 1 {
+    fn(x) { x }
+  } else if a == 2 {
+    fn(y) { y }
+  } else {
+    fn(z) { z }
+  }
+  return 0
+}

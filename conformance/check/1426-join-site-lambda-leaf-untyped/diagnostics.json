@@ -1,0 +1,97 @@
+[
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 31
+      }
+    }
+  }
+]
