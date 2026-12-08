@@ -1,0 +1,23 @@
+module app
+
+import billing
+
+// A method on a `var` a dependency gave counts for every value assigned
+// to the receiver, one assigned after the call in a loop included: it
+// may call `step`, which reads `limit` (decisions TL-11m, TL-11n).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn looped() -> Int {
+  var h = billing.client()
+  var n = 0
+  for _ in [1, 2] {
+    n = n + h.apply(1)
+    h = billing.Handler(step)
+  }
+  return n
+}
+
+let limit: Int = looped()

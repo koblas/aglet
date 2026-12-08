@@ -1,0 +1,32 @@
+module app
+
+import billing
+
+// With an error in the package, a call is gated when a function value
+// reaches it only through a local, but a function handed directly to a
+// dependency member named by path still counts, whichever argument comes
+// first (decisions TL-11m, TL-11n, TL-11o).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn mk() -> missing.Client {
+  billing.client()
+}
+
+fn step(x: Int) -> Int {
+  bound(x)
+}
+
+fn first_local() -> Int {
+  let h = billing.Handler(step)
+  return billing.apply2(h, step)
+}
+
+fn first_direct() -> Int {
+  let h = billing.Handler(step)
+  return billing.apply2(step, h)
+}
+
+pub let local_first: Int = first_local()
+
+pub let direct_first: Int = first_direct()

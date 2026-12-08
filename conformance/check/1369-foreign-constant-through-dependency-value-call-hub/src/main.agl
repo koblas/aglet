@@ -1,0 +1,23 @@
+module app
+
+import billing
+
+// A dependency call handed a function value may call any function taken
+// as a value, not only the one it was handed: `compress`, taken in
+// `register`, calls foreign code (decision TL-11o, as TL-11l for E0260).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+fn register() -> Int {
+  billing.apply(compress)
+}
+
+fn double(x: Int) -> Int {
+  x * 2
+}
+
+pub let applied: Int = billing.apply(double)

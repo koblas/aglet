@@ -1,0 +1,17 @@
+module app
+
+import billing
+
+// An annotation of a dependency type leaves the local as untyped as none:
+// it counts for its initializer (decision TL-11n).
+
+fn reads_sum(x: Int) -> Int {
+  x + sum
+}
+
+fn annotated() -> Int {
+  let h: billing.Handler = billing.Handler(reads_sum)
+  return billing.apply(h)
+}
+
+let sum: Int = annotated()

@@ -1,0 +1,19 @@
+module app
+
+import billing
+
+// A local copied from one a dependency constructor built holds what that
+// one holds, a function value in a list included; a method on what the
+// dependency gave may call it (decisions TL-11l, TL-11m, TL-11n).
+
+fn twice(x: Int) -> Int {
+  x + total
+}
+
+fn relay() -> Int {
+  let h = billing.Handler([twice])
+  let g = h
+  return billing.client().apply(g)
+}
+
+let total: Int = relay()

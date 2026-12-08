@@ -1,0 +1,26 @@
+module app
+
+import billing
+
+// A reference at a site with an error adds no edge: a local given a value
+// built by an unknown constructor hands the dependency call nothing the
+// cycle check counts, as `billing.apply(Missing(step))` written inline
+// does, so the unknown name is the one report (decisions TL-6, TL-11m,
+// TL-11n).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn by_let() -> Int {
+  let h = Missing(step)
+  return billing.apply(h)
+}
+
+fn by_var() -> Int {
+  var h = billing.client()
+  h = Missing(step)
+  return billing.apply(h)
+}
+
+let limit: Int = by_let() + by_var()

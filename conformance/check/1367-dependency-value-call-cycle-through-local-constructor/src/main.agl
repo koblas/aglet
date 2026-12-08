@@ -1,0 +1,18 @@
+module app
+
+import billing
+
+// A dependency constructor runs nothing, but a local it built holds the
+// function value it was given, and the dependency call handed that local
+// may call it: `step` reads `limit` (decisions TL-6, TL-11l, TL-11n).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let h = billing.Handler(step)
+  return billing.apply(h)
+}
+
+let limit: Int = run()

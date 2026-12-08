@@ -20,8 +20,10 @@
 //! foreign function, through the bodies of the functions it calls (spec
 //! section 5, "Constants"; ruling #317). It is static too, and follows
 //! interface dispatch, but not a function value: the evaluator reports a
-//! foreign call through one when it meets it. A path through another
-//! constant is that constant's own E0263.
+//! foreign call through one when it meets it. The exception is a call the
+//! evaluator cannot follow, a dependency's handed a function value: it
+//! may call any function taken as a value (decision TL-11o). A path
+//! through another constant is that constant's own E0263.
 
 use super::env::fit_params;
 use super::infer::decode_refines;
@@ -107,8 +109,8 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
         .enumerate()
         .map(|(i, c)| ((c.unit, c.decl), i))
         .collect();
-    let edges = edges(env, &nodes, &index, reach, &errors, open);
-    foreign_reach(env, &nodes, &edges, out);
+    let (edges, opaque) = edges(env, &nodes, &index, reach, &errors, open);
+    foreign_reach(env, &nodes, &edges, &opaque, out);
     let comp = components(&edges);
     // How many nodes each set holds, so a cycle is found without a scan.
     let mut sizes = vec![0usize; nodes.len()];
@@ -278,8 +280,11 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
     nodes
 }
 
-/// Each node's edges, in source order. `open`: whether a call through a
-/// callee with no signature counts (decision TL-11m).
+/// Each node's edges, in source order, and the spans of its edges to the
+/// hub that the compile-time evaluator cannot follow, in source order: a
+/// dependency value call, and a counted call through a callee with no
+/// signature (decision TL-11o). `open`: whether a call through a callee
+/// with no signature counts (decision TL-11m).
 fn edges(
     env: &Env<'_>,
     nodes: &[Node],
@@ -287,9 +292,10 @@ fn edges(
     reach: &[Vec<(Span, Reach)>],
     errors: &[Vec<Span>],
     open: bool,
-) -> Vec<Vec<Edge>> {
+) -> (Vec<Vec<Edge>>, Vec<Vec<Span>>) {
     let hub = nodes.len().saturating_sub(1);
     let mut edges: Vec<Vec<Edge>> = nodes.iter().map(|_| Vec::new()).collect();
+    let mut opaque: Vec<Vec<Span>> = nodes.iter().map(|_| Vec::new()).collect();
     let mut taken: Vec<usize> = Vec::new();
     let mut taken_refines: Vec<usize> = Vec::new();
     // The type parameters each node's own decodes hold, and the generic
@@ -333,7 +339,7 @@ fn edges(
                     taken.extend(index.get(&(it.unit, it.node)));
                     continue;
                 }
-                Reach::ValueCall => vec![hub],
+                Reach::ValueCall | Reach::DependencyValueCall => vec![hub],
                 Reach::OpenValueCall if open => vec![hub],
                 Reach::OpenValueCall => continue,
                 // `R.of` reads `R`'s bounds; taken as a value, a call
@@ -411,6 +417,11 @@ fn edges(
             let Some(from) = holder(nodes, u, *span) else {
                 continue;
             };
+            if matches!(r, Reach::DependencyValueCall | Reach::OpenValueCall)
+                && let Some(os) = opaque.get_mut(from)
+            {
+                os.push(*span);
+            }
             if let Some(es) = edges.get_mut(from) {
                 es.extend(tos.into_iter().map(|to| (to, *span)));
             }
@@ -432,7 +443,10 @@ fn edges(
     for es in &mut edges {
         es.sort_by_key(|(_, s)| s.start);
     }
-    edges
+    for os in &mut opaque {
+        os.sort_by_key(|s| s.start);
+    }
+    (edges, opaque)
 }
 
 /// An instance of a package generic function, named in node `from`'s
@@ -680,10 +694,18 @@ fn join_decode(own: &mut Decodes, q: ParamId, taken: bool) -> bool {
 }
 
 /// E0263 at each constant whose initializer reaches a foreign function
-/// through function bodies only. One walk back from the foreign functions
-/// marks each function that reaches one and the next step on its way, so
-/// the cost is one pass over the graph however many constants there are.
-fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [Vec<Diagnostic>]) {
+/// through function bodies, or through a call the evaluator cannot follow
+/// (`opaque[i]`, node `i`'s spans of those) into the hub. One walk back
+/// from the foreign functions marks each function that reaches one and
+/// the next step on its way, so the cost is one pass over the graph
+/// however many constants there are.
+fn foreign_reach(
+    env: &Env<'_>,
+    nodes: &[Node],
+    edges: &[Vec<Edge>],
+    opaque: &[Vec<Span>],
+    out: &mut [Vec<Diagnostic>],
+) {
     if !nodes.iter().any(|n| n.foreign) {
         return;
     }
@@ -709,16 +731,28 @@ fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [
             queue.push_back(i);
         }
     }
+    // A function taken as a value that reaches foreign code reaches the
+    // hub; from the hub, only a call the evaluator cannot follow does.
+    let opaque_at = |p: usize| opaque.get(p).and_then(|os| os.first()).copied();
     while let Some(n) = queue.pop_front() {
         for &p in back.get(n).map(Vec::as_slice).unwrap_or_default() {
             let through = nodes.get(p).is_some_and(|x| !x.constant && !x.foreign);
-            if p == hub || !through || reached.get(p) != Some(&false) {
+            if !through || reached.get(p) != Some(&false) {
                 continue;
             }
-            let span = edges
-                .get(p)
-                .and_then(|es| es.iter().find(|&&(to, _)| to == n))
-                .map_or(Span::default(), |&(_, s)| s);
+            let span = if p == hub {
+                Span::default()
+            } else if n == hub {
+                match opaque_at(p) {
+                    Some(s) => s,
+                    None => continue,
+                }
+            } else {
+                edges
+                    .get(p)
+                    .and_then(|es| es.iter().find(|&&(to, _)| to == n))
+                    .map_or(Span::default(), |&(_, s)| s)
+            };
             if let (Some(r), Some(x)) = (reached.get_mut(p), next.get_mut(p)) {
                 *r = true;
                 *x = Some((n, span));
@@ -728,13 +762,17 @@ fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [
     }
     for c in nodes.iter().enumerate().filter(|(_, n)| n.constant) {
         let (i, node) = c;
+        let own_opaque = opaque.get(i).map(Vec::as_slice).unwrap_or_default();
         // The constant's first reference, in source order, that leads to
         // foreign code.
         let Some(&(first, at)) = edges.get(i).and_then(|es| {
-            es.iter().find(|&&(to, _)| {
-                to != hub
-                    && nodes.get(to).is_some_and(|n| !n.constant)
-                    && reached.get(to) == Some(&true)
+            es.iter().find(|&&(to, s)| {
+                let ok = if to == hub {
+                    own_opaque.contains(&s)
+                } else {
+                    nodes.get(to).is_some_and(|n| !n.constant)
+                };
+                ok && reached.get(to) == Some(&true)
             })
         }) else {
             continue;
@@ -748,22 +786,10 @@ fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [
                 break;
             }
         }
-        let name = |k: &usize| nodes.get(*k).map_or("?", |n| n.name.as_str()).to_string();
-        let target = path.last().map(name).unwrap_or_default();
-        let via: Vec<String> = path
-            .iter()
-            .take(path.len().saturating_sub(1).min(PATH_NAMES))
-            .map(|k| format!("calls `{}`, which ", name(k)))
-            .collect();
-        let more = if path.len().saturating_sub(1) > PATH_NAMES {
-            "…, which "
-        } else {
-            ""
-        };
         let message = format!(
-            "the constant `{}` is evaluated at compile time, where no foreign code runs: its initializer {}{more}calls the foreign function `{target}`",
+            "the constant `{}` is evaluated at compile time, where no foreign code runs: its initializer {}",
             node.name,
-            via.concat(),
+            foreign_path(nodes, &path),
         );
         let span = env
             .units
@@ -780,6 +806,56 @@ fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [
             v.push(d);
         }
     }
+}
+
+/// The way from a constant's initializer along `path` to the foreign
+/// function it ends at, for E0263's message. The hub, last among `nodes`,
+/// is the hand-over to a dependency, which may call what follows it; at
+/// most [`PATH_NAMES`] functions are named before the foreign one.
+fn foreign_path(nodes: &[Node], path: &[usize]) -> String {
+    let hub = nodes.len().saturating_sub(1);
+    let name = |k: usize| nodes.get(k).map_or("?", |n| n.name.as_str());
+    let verb = |i: usize| {
+        let after_hub = i.checked_sub(1).and_then(|j| path.get(j)) == Some(&hub);
+        if after_hub { "may call" } else { "calls" }
+    };
+    let (last, via) = match path.split_last() {
+        Some((&last, via)) => (last, via),
+        None => return String::new(),
+    };
+    let mut text = String::new();
+    let mut named = 0;
+    let mut more = false;
+    // A hand-over left out of the cut makes the last call a "may".
+    let mut hub_cut = false;
+    for (i, &k) in via.iter().enumerate() {
+        if k == hub {
+            let cut = via
+                .get(i + 1..)
+                .unwrap_or_default()
+                .iter()
+                .any(|&j| j != hub);
+            if named < PATH_NAMES || !(cut || more) {
+                text.push_str("hands a function value to a dependency, which ");
+            } else {
+                hub_cut = true;
+            }
+        } else if named < PATH_NAMES {
+            named += 1;
+            text.push_str(&format!("{} `{}`, which ", verb(i), name(k)));
+        } else {
+            more = true;
+        }
+    }
+    if more {
+        text.push_str("…, which ");
+    }
+    let last_verb = if hub_cut { "may call" } else { verb(via.len()) };
+    text.push_str(&format!(
+        "{last_verb} the foreign function `{}`",
+        name(last)
+    ));
+    text
 }
 
 /// Each refinement node's edges: to each constant (`cap`, `Gate.most`)
@@ -1063,6 +1139,63 @@ mod tests {
         es.iter()
             .map(|tos| tos.iter().map(|&t| (t, Span::default())).collect())
             .collect()
+    }
+
+    /// Functions named `f0`, `f1`, … and, last, the hub.
+    fn named(n: usize) -> Vec<Node> {
+        let node = |name: String| Node {
+            unit: 0,
+            decl: 0,
+            whole: Span::default(),
+            at: Span::default(),
+            name,
+            constant: false,
+            foreign: false,
+            refine: false,
+        };
+        let mut nodes: Vec<Node> = (0..n).map(|i| node(format!("f{i}"))).collect();
+        nodes.push(node(String::new()));
+        nodes
+    }
+
+    #[test]
+    fn a_foreign_path_names_the_hand_over_and_what_may_follow() {
+        let nodes = named(8);
+        let hub = 8;
+        assert_eq!(
+            foreign_path(&nodes, &[0, hub, 1, 2]),
+            "calls `f0`, which hands a function value to a dependency, which may call `f1`, which calls the foreign function `f2`"
+        );
+        assert_eq!(
+            foreign_path(&nodes, &[hub, 2]),
+            "hands a function value to a dependency, which may call the foreign function `f2`"
+        );
+        assert_eq!(
+            foreign_path(&nodes, &[0, 1, 2]),
+            "calls `f0`, which calls `f1`, which calls the foreign function `f2`"
+        );
+    }
+
+    #[test]
+    fn a_long_foreign_path_cuts_names_but_not_the_hub_at_its_end() {
+        let nodes = named(8);
+        let hub = 8;
+        assert_eq!(
+            foreign_path(&nodes, &[0, 1, 2, 3, 4, 5, 6]),
+            "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which …, which calls the foreign function `f6`"
+        );
+        assert_eq!(
+            foreign_path(&nodes, &[0, 1, 2, 3, hub, 6]),
+            "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which hands a function value to a dependency, which may call the foreign function `f6`"
+        );
+        assert_eq!(
+            foreign_path(&nodes, &[0, 1, 2, 3, hub, 5, 6]),
+            "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which …, which may call the foreign function `f6`"
+        );
+        assert_eq!(
+            foreign_path(&nodes, &[0, 1, 2, 3, 4, hub, 6]),
+            "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which …, which may call the foreign function `f6`"
+        );
     }
 
     #[test]

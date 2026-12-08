@@ -1,0 +1,25 @@
+module app
+
+import billing
+
+// A dependency call handed a function value reaches only functions taken
+// as a value; `compress` calls foreign code but is only called, never
+// taken, so no constant reaches it (decisions TL-11l, TL-11o).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+fn double(x: Int) -> Int {
+  x * 2
+}
+
+pub let applied: Int = billing.apply(double)
+
+pub let through_method: Int = billing.client().apply(double)
+
+pub fn packed(n: Int) -> Int {
+  compress(n)
+}
