@@ -2,4 +2,4 @@
 
 ## A
 
-Start the program with `agl run`.
+Compile the program with `agl build`.
