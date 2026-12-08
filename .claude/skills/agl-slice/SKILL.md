@@ -46,10 +46,11 @@ Open work lives in GitHub issues on `koblas/aglet`, not file. `docs/open-items.m
 
 - **Pick up.** Slice or fix starts from issue when one exists: `slice` for planned checker slices, `deferred` for put-off work. Read issue + linked records.
 - **Defer.** Work either lane puts off (unfixed MINOR, case needing later slice) gets issue: `gh issue create --title "<ID>: <summary>" --label deferred --label <area> --body-file <file>`. Body: full summary, when to do it, links to record on `main`. Design note also lists it with `#n`. `handoff` skill has details.
+- **Bar for new issues.** Finding inside slice's own rule → fixed in slice (or deferred MINOR, step 8). Finding outside it (pre-existing, next to slice) → issue only if one of: unsound accept; false reject on code G1 task would plausibly contain; blocker for G1 tooling. Label it `g1` too when G1 task hit it. Any other out-of-slice finding → one line under design note's `## Seen, not filed` (no note: PR body), no issue. Issue filed below bar anyway gets `post-g1`.
 - **Rulings.** Spec defect/gap user must rule on → row in `docs/decisions.md` + issue labelled `ruling`.
 - **Finish.** PR completing issue says `Fixes #n` in body, one line per issue.
 - Check duplicate before opening issue, one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
-- Labels fixed; don't run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
+- Labels fixed; don't run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Gate: `g1`, `post-g1`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
 - Read issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to fields only when ruling given in comment.
 
 ## Handing off the reading

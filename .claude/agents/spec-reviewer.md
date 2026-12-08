@@ -28,7 +28,11 @@ Brief names mode (`design` or `diff`), commit slice started from, spec sections 
 **Diff mode, additionally**
 - Run new rejecting cases mentally or with `target/debug/agl`. Each diagnostic: right code, span covers offending text, not cascade. `safe` fix, applied, clears its diagnostic, changes no meaning.
 - Check blessed expected files for wrong behaviour recorded as expected.
-- Build adversarial inputs from spec's own edge cases: empty input, EOF mid-construct, nesting, Unicode, maximal values. Report each giving wrong result, panic, or cascade.
+- Build adversarial inputs from spec's own edge cases: empty input, EOF mid-construct, nesting, Unicode, maximal values. Report each giving wrong result, panic, or cascade. Stay within slice's rule: no probing nesting depth, argument-order permutations or generic refinement towers (`W<W<Int>>` under `W<?T>`) beyond what that rule names.
+
+## Out-of-slice findings
+
+Finding outside slice's own rules (pre-existing, or in code slice didn't change) ranks as finding only if: unsound accept; false reject on code G1 task would plausibly contain; blocker for G1 tooling. Tag it `OUT-OF-SLICE: <which of the three>`. Any other: one line under `seen, not filed` after verdict, unranked, no severity. Main session files issues only for tagged ones.
 
 **Running inputs.** Write every adversarial input to `$TMPDIR` first, then run all in one Bash call (`for f in $TMPDIR/review-*/*.agl; do echo "== $f"; target/debug/agl check "$f"; done`), not one call per input. Each call re-sends whole context.
 
