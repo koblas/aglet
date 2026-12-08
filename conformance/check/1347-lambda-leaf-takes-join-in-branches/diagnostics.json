@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no field or method `gone`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no field or method `lost`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no field or method `away`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `fn(_) -> _`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 46
+      }
+    }
+  }
+]

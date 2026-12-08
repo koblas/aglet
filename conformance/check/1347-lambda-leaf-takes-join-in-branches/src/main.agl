@@ -1,0 +1,48 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn app<T>(p: (T, fn(T) -> T); y: T) -> T { y }
+
+fn appl<T>(p: (List<T>, List<fn(T) -> T>); y: T) -> T { y }
+
+fn same<T>(a: T; b: T) -> T { a }
+
+// A lambda leaf in a list, second in it too, is typed against the call's
+// join: one E0199 each, naming `Int` (decision RC-8l).
+fn in_list() -> Int {
+  let _ = appl(([big()], [fn(x) { x.nope }]), y: fifty())
+  let _ = appl(([big()], [fn(x) { x }, fn(z) { z.gone }]), y: fifty())
+  return 0
+}
+
+// So is a leaf in each branch of a built `if`.
+fn in_if(; c: Bool) -> Int {
+  let _ = app(
+    if c {
+      (big(), fn(x) { x.lost })
+    } else {
+      (fifty(), fn(y) { y.away })
+    },
+    y: fifty(),
+  )
+  return 0
+}
+
+// A leaf at a position no value gives a type is still a function literal
+// with no type source: E0210, not silence.
+fn untyped_slot() -> Int {
+  let _ = same((1, fn(x) { x }), b: (2, fn(y) { y }))
+  return 0
+}
+
+// A value at the leaf's position gives it: the leaf is fitted to `Int`,
+// one E0200 at it.
+fn value_slot() -> Int {
+  let _ = same((1, fn(x) { x }), b: (2, 3))
+  return 0
+}
