@@ -1,0 +1,7 @@
+module app
+
+pub fn save() -> String
+
+wire
+
+type Rec = { a: Int, b: Int }

@@ -1,0 +1,40 @@
+module app
+
+import std.json
+
+/// Printed in full, so encoding it adds no wire entry.
+pub type Rec = { n: Int }
+
+/// Encoded only by the test file and by `enc`'s test-only instance.
+type Secret = { k: Int }
+
+/// A contract test builds a codec at its parameters; that is not a JSON use.
+pub opaque type Hidden = { h: Int }
+
+pub fn save(r: Rec) -> String {
+  json.encode(r)
+}
+
+/// Instantiated only by the test file.
+pub fn enc<T: Json>(x: T) -> String {
+  json.encode(x)
+}
+
+pub fn hidden() -> Hidden {
+  Hidden(1)
+}
+
+pub fn half(h: Hidden; n: Int) -> Int
+  requires n > 0
+{
+  n / 2
+}
+
+/// A doc example encoding a private type is not shipped code.
+///
+/// ```
+/// t.equal(json.encode(Secret(3)), want: "{\"k\":3}")
+/// ```
+pub fn secret_size() -> Int {
+  Secret(1).k
+}

@@ -1,0 +1,11 @@
+module app
+
+pub fn extra() -> String
+
+pub fn save(n: Int) -> String
+
+wire
+
+type Extra = { e: Bool }
+
+type Secret = { k: Int }

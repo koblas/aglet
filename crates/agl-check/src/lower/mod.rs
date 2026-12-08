@@ -79,6 +79,69 @@ pub(crate) struct ConstDecl {
 /// Lowers every function, constant and type of the package, and lists its
 /// tests (TS-6); with each constant's declaration, by id.
 pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
+    let (prog, decls, _) = lower(input, false);
+    (prog, decls)
+}
+
+/// Whether std member `owner.name` is a JSON codec: `json.encode`,
+/// `json.decode` or `http.json`, each at its type argument `T`.
+pub(super) fn is_json_codec(owner: &str, name: &str) -> bool {
+    matches!(
+        (owner, name),
+        ("json", "encode" | "decode") | ("http", "json")
+    )
+}
+
+/// The type of every JSON codec the package's shipped code uses
+/// (`json.encode`, `json.decode`, `http.json`; design 167, API-14): the
+/// roots of the `wire` block. Two sources, in order:
+///
+/// - the settled type of each codec lowered, each instance of a generic
+///   included, so a bound settled through a generic, an `impl`, dispatch
+///   or a function value counts. Only shipped units' bodies are lowered,
+///   so a use reached only from a test or `spec/` file, or a shipped
+///   generic instantiated only there, is not one; contract, law and
+///   `t.forall` codecs are not either;
+/// - the checker's `T` at each codec named in a shipped unit's code (not a
+///   doc example's), type parameters and all, so a generic that encodes a
+///   type of its own counts though nothing instantiates it.
+pub(crate) fn json_roots(input: &Input<'_>) -> Vec<Ty> {
+    let mut roots = lower(input, true).2;
+    for (u, facts) in input.facts.iter().enumerate() {
+        if !shipped(input, u) {
+            continue;
+        }
+        let mut at: Vec<(u32, Ty)> = facts
+            .std
+            .iter()
+            .filter(|(_, s)| is_json_codec(s.owner, &s.name))
+            .filter_map(|(n, _)| {
+                let ps = facts.targs.get(n)?;
+                let (_, t) = ps.iter().find(|(p, _)| &*p.name == "T")?;
+                Some((*n, t.clone()))
+            })
+            .collect();
+        // In source order, so the roots do not hang on a map's order.
+        at.sort_by_key(|(n, _)| *n);
+        roots.extend(at.into_iter().map(|(_, t)| t));
+    }
+    roots
+}
+
+/// Whether unit `u` is a shipped file of the package as written, not a
+/// test or `spec/` file or a doc example's synthetic unit.
+fn shipped(input: &Input<'_>, u: usize) -> bool {
+    input.pkg.kind.get(u) == Some(&FileKind::Shipped)
+        && input.units.get(u).is_some_and(|u| u.synthetic.is_none())
+}
+
+/// [`program`], and with `shipped_only` the JSON codec roots for
+/// [`json_roots`]. With `shipped_only`, only the bodies of shipped units
+/// and the instances they reach are lowered, and the [`Program`] is left
+/// unfinished (no instance, codec, test, contract or law test is moved
+/// into it): only the roots are meant to be read. Without it the roots
+/// are not collected and come back empty.
+fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec<Ty>) {
     let mut prog = Program {
         files: input
             .units
@@ -98,6 +161,9 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     let mono = RefCell::new(mono::Mono::new(
         u32::try_from(prog.funcs.len()).unwrap_or(u32::MAX),
     ));
+    if shipped_only {
+        mono.borrow_mut().json_roots = Some(Vec::new());
+    }
     let types = prog.types.clone();
     let cx_for = |unit: usize| -> Option<body::Cx<'_>> {
         let u = input.units.get(unit)?;
@@ -116,6 +182,9 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
         })
     };
     for d in &decls {
+        if shipped_only && !shipped(input, d.unit) {
+            continue;
+        }
         let Some(cx) = cx_for(d.unit) else {
             continue;
         };
@@ -149,6 +218,10 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
         mono.borrow_mut().set(p.id, f);
     };
     drain();
+    if shipped_only {
+        let roots = mono.into_inner().json_roots.unwrap_or_default();
+        return (prog, ids.const_decls, roots);
+    }
     // The generic instances the package uses are known only now, and
     // what the laws' own bodies reach does not count (LT-1).
     let law_tests = if input.tests {
@@ -169,7 +242,7 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     prog.law_tests = law_tests;
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
-    (prog, ids.const_decls)
+    (prog, ids.const_decls, Vec::new())
 }
 
 /// `Option`, `Result` and `Ordering`, which the interpreter builds itself.

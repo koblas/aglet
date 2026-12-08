@@ -1,0 +1,8 @@
+module app
+
+pub fn save(n: Int) -> String
+
+wire
+
+/// No longer encoded, so it has no wire entry.
+type Secret = { k: Int }

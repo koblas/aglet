@@ -82,6 +82,11 @@ pub(super) struct Mono {
     /// `Program::codecs`, and each concrete type's codec (design 038).
     pub(super) codecs: Vec<ir::Codec>,
     pub(super) codec_ids: HashMap<Ty, ir::CodecId>,
+    /// The settled type of each `json.encode`, `json.decode` and
+    /// `http.json` lowered, built or not, in the order reached (design
+    /// 167): the roots of the interface file's `wire` block. `None`, so
+    /// none are kept, but on [`super::json_roots`]' pass.
+    pub(super) json_roots: Option<Vec<Ty>>,
 }
 
 impl Mono {

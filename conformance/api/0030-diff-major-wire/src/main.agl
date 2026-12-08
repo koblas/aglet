@@ -1,0 +1,10 @@
+module app
+
+import std.json
+
+/// The wire name of `k` changed: callers reading the old JSON break.
+type Secret = { key: Int }
+
+pub fn save(n: Int) -> String {
+  json.encode(Secret(n))
+}

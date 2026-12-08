@@ -1,0 +1,40 @@
+module app
+
+pub interface Size {
+  fn size(self) -> Int
+
+  law encodes(s: Self)
+}
+
+pub opaque type Token
+
+pub fn mapped() -> List<String>
+
+pub fn reply() -> http.Response
+
+pub fn run() -> List<String>
+
+pub fn wrap<T: Json>(x: T) -> String
+
+wire
+
+type Dumped = { d: Int }
+
+/// Listed though nothing here instantiates `wrap`: its codec writes
+/// `Envelope` whatever `T` a caller picks.
+type Envelope<T> = { v: T, ver: Int }
+
+/// Written in a law body of a shipped file: a codec use, so listed.
+type Lawful = { k: Int }
+
+type Mapped = { m: Int }
+
+type Reply = { ok: Bool }
+
+type Shown = { s: String }
+
+pub opaque type Token = { id: Int }
+
+type ViaBound = { n: Int }
+
+type Wrapper<T> = { v: T }

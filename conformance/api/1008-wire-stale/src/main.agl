@@ -1,0 +1,9 @@
+module app
+
+import std.json
+
+type Secret = { k: Int }
+
+pub fn save(n: Int) -> String {
+  json.encode(Secret(n))
+}

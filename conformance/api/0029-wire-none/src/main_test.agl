@@ -1,0 +1,8 @@
+module app
+
+import std.json
+
+fn test_secret_encodes(t: Test) {
+  t.equal(json.encode(Secret(1)), want: "{\"k\":1}")
+  t.equal(enc(Secret(2)), want: "{\"k\":2}")
+}

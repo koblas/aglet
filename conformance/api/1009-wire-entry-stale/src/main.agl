@@ -1,0 +1,10 @@
+module app
+
+import std.json
+
+/// Renamed from `k` without running `agl api`.
+type Secret = { key: Int }
+
+pub fn save(n: Int) -> String {
+  json.encode(Secret(n))
+}

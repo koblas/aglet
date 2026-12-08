@@ -291,10 +291,7 @@ impl<'c, 'a> Body<'c, 'a> {
         owner: &str,
         name: &str,
     ) -> Result<Option<ir::CodecId>, String> {
-        if !matches!(
-            (owner, name),
-            ("json", "encode" | "decode") | ("http", "json")
-        ) {
+        if !super::is_json_codec(owner, name) {
             return Ok(None);
         }
         let t = self
@@ -305,6 +302,11 @@ impl<'c, 'a> Body<'c, 'a> {
         match t {
             // Past the size limit, `codec` gives the limit's error.
             Some(t) if mono::concrete(&t) || mono::too_big(&t) => {
+                // Before the codec, so a part it does not build is still
+                // on the wire (design 167).
+                if let Some(roots) = self.cx.mono.borrow_mut().json_roots.as_mut() {
+                    roots.push(t.clone());
+                }
                 let id = codec::codec(self.cx, &t);
                 match codec::unbuilt(self.cx, id) {
                     Some(why) => Err(why),

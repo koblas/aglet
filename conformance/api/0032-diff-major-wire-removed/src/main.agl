@@ -1,0 +1,16 @@
+module app
+
+import std.json
+
+type Extra = { e: Bool }
+
+/// No longer encoded: a reader of its JSON loses its source.
+type Secret = { k: Int }
+
+pub fn save(n: Int) -> String {
+  Secret(n).k.show()
+}
+
+pub fn extra() -> String {
+  json.encode(Extra(true))
+}

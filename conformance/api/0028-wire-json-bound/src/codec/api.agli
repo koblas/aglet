@@ -1,0 +1,5 @@
+module app.codec
+
+/// Generic over any `Json` type; the caller settles the bound, so the
+/// caller's module lists the type.
+pub fn enc<T: Json>(x: T) -> String

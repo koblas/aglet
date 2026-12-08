@@ -1,0 +1,15 @@
+module app
+
+import std.json
+
+/// Gained this line and the field's since `before`: a doc edit, so a
+/// patch.
+type Rec = {
+  a: Int,
+  /// doc b
+  b: Int,
+}
+
+pub fn save() -> String {
+  json.encode(Rec(a: 1, b: 2))
+}

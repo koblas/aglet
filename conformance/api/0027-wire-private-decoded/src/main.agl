@@ -1,0 +1,38 @@
+module app
+
+import std.json
+import app.billing
+
+type Score = Int in 0..=1000
+
+type Pct = Score in 0..=100
+
+type Id = new Int
+
+type Box<T> = { v: T }
+
+type Secret = { k: Int }
+
+type Item = { id: Id, price: billing.Money }
+
+type Note = { text: String }
+
+type Tag = { name: String }
+
+type Inbox = { items: List<Item>, note: Option<Note>, tags: Map<String, Tag>, pair: (Pct, Int) }
+
+type Event =
+  | Opened(at: Int)
+  | Held(box: Box<Secret>)
+
+pub fn load(text: String) -> Bool {
+  json.decode<Inbox>(text).is_ok()
+}
+
+pub fn events(text: String) -> Bool {
+  json.decode<List<Event>>(text).is_ok()
+}
+
+pub fn boxes() -> String {
+  json.encode((Box(1), Box(Secret(2))))
+}
