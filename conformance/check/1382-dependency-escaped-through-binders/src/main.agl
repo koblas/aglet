@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// A `match` binder over a dependency value still has a type that holds
+// `Unknown`, so the dependency call it reaches may call every function in the
+// escaped set (decision TL-11p). The `for` and `while let` forms are
+// check/1393 and check/1394 (one E0260 per cycle set, CN-2).
+
+fn by_match(x: Int) -> Int {
+  x + matched
+}
+
+fn run_match() -> Int {
+  match billing.Handler(by_match) {
+    h => billing.apply(h),
+  }
+}
+
+let matched: Int = run_match()

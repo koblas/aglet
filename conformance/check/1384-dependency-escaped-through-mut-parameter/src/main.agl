@@ -1,0 +1,24 @@
+module app
+
+import billing
+
+// A callee fills a `mut` parameter with a value that holds `step`. Nothing
+// follows the flow back to `run`: `step` is in the escaped set where it is
+// handed to the constructor, and `billing.apply(h)` may call it (decision
+// TL-11p).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn fill(h: mut billing.Client) {
+  h = billing.Handler(step)
+}
+
+fn run() -> Int {
+  var h = billing.client()
+  fill(mut h)
+  return billing.apply(h)
+}
+
+let limit: Int = run()

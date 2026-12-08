@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `collected` is evaluated at compile time, where no foreign code runs: its initializer calls a dependency, which may call `step`, a function handed to dependency code, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 45,
+            "line": 5
+          },
+          "file": "src/other.agl",
+          "start": {
+            "col": 26,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 5
+      },
+      "file": "src/other.agl",
+      "start": {
+        "col": 26,
+        "line": 5
+      }
+    }
+  }
+]

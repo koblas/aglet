@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `by_record` needs its own value: its initializer calls `run_record`, which calls `step`, which reads `by_record`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 23
+      }
+    }
+  }
+]

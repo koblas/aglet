@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// A function-typed local handed to a dependency constructor is not followed
+// back to where it came from: it stands for every function taken as a value,
+// so all of them join the escaped set (decision TL-11p). `billing.apply(h)`
+// may then call `step`.
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let f = step
+  let h = billing.Handler(f)
+  return billing.apply(h)
+}
+
+let limit: Int = run()

@@ -1,0 +1,21 @@
+module app
+
+import billing
+
+// With an error elsewhere in the package an `Unknown` may come from that
+// error, so a dependency call given only a dependency value reaches nothing
+// (decisions TL-11m, TL-11p): E0199 alone, no E0260.
+
+fn mk() -> missing.Client {
+  billing.client()
+}
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn register() -> Int {
+  billing.Mode.Fast(step)
+}
+
+let limit: Int = billing.size(billing.client())

@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `c` needs its own value: its initializer calls `run_payload`, which calls `by_payload`, which reads `c`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 24
+      }
+    }
+  }
+]

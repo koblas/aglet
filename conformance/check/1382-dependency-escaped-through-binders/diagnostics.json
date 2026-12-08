@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `matched` needs its own value: its initializer calls `run_match`, which calls `by_match`, which reads `matched`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 20
+      }
+    }
+  }
+]

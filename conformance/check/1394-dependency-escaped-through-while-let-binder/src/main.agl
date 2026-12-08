@@ -1,0 +1,22 @@
+module app
+
+import billing
+
+// A `while let` binder over an `Option` of a dependency value (decision
+// TL-11p).
+
+fn by_while(x: Int) -> Int {
+  x + drained
+}
+
+fn run_while() -> Int {
+  var n = 0
+  var o = Some(billing.Handler(by_while))
+  while let Some(h) = o {
+    n = n + billing.apply(h)
+    o = None
+  }
+  return n
+}
+
+let drained: Int = run_while()

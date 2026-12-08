@@ -1,0 +1,24 @@
+module app
+
+import billing
+
+// `c` calls `apply`, which calls the function value it is given; `g` hands
+// `step` to a dependency, which may call it, and `step` calls foreign code.
+// The evaluator stops at dependency code, so the static pass follows the
+// package value call into `g` (decision TL-11p): E0263 on `c`.
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn step(x: Int) -> Int {
+  bound(x)
+}
+
+fn g(x: Int) -> Int {
+  billing.apply(step)
+}
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+pub let c: Int = apply(g)

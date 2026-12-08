@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// `compress` is handed to dependency code in `register`, so it is in the
+// escaped set; `size` is given a dependency value and may call it (decision
+// TL-11p). `compress` calls foreign code: E0263, though `size` is handed no
+// function.
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+pub fn register() -> Int {
+  billing.Mode.Fast(compress)
+}
+
+pub let sized: Int = billing.size(billing.client())

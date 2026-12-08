@@ -1,0 +1,24 @@
+module app
+
+import billing
+
+// A function value checked against a variant payload of dependency type
+// escapes there (decision TL-11p).
+
+fn by_payload(x: Int) -> Int {
+  x + c
+}
+
+type E =
+  | A(h: billing.Handler)
+  | B
+
+fn run_payload() -> Int {
+  let e = A(by_payload)
+  return match e {
+    A(h) => billing.apply(h),
+    B => 0,
+  }
+}
+
+let c: Int = run_payload()

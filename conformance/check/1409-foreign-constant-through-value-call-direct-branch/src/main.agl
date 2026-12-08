@@ -1,0 +1,28 @@
+module app
+
+import billing
+
+// `g`'s shortest way to foreign code is its direct call of `bound`, but its
+// other branch calls a dependency, which may call `step`. A value call into
+// `g` is followed because `g` leads to a dependency call, whichever way is
+// shortest (decision TL-11p): E0263 on `c`.
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn step(x: Int) -> Int {
+  bound(x)
+}
+
+fn g(x: Int) -> Int {
+  if x > 0 {
+    bound(x)
+  } else {
+    billing.apply(step)
+  }
+}
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(0)
+}
+
+pub let c: Int = apply(g)

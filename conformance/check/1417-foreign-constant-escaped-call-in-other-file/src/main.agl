@@ -1,0 +1,17 @@
+module app
+
+import billing
+
+fn register() -> Int {
+  billing.apply(step)
+}
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn step(x: Int) -> Int {
+  bound(x)
+}
+
+// `register` hands `step` to a dependency at the same offsets where
+// `other.agl`'s `collected` calls one handing no function: the message names
+// the hop by the call `collected` makes, in its own file (decision TL-11p).

@@ -1,0 +1,8 @@
+module app
+
+pub fn pick() -> fn(Int) -> Int
+  foreign
+
+pub fn run(f: fn(Int) -> Int) -> Int
+  traps Assertion, Contract, Todo
+  foreign

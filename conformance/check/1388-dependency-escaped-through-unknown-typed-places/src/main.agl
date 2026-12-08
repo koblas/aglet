@@ -1,0 +1,18 @@
+module app
+
+import billing
+
+// A function value checked against a parameter of dependency type escapes
+// there (decision TL-11p), and `billing.apply` given that parameter may call
+// it. An `Option` payload, a variant payload and a return of dependency type
+// are check/1395 to check/1397.
+
+fn by_param(x: Int) -> Int {
+  x + a
+}
+
+fn hold(h: billing.Handler) -> Int {
+  billing.apply(h)
+}
+
+let a: Int = hold(by_param)

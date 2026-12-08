@@ -1,0 +1,23 @@
+module app
+
+import billing
+
+// An unknown type name leaves its place untyped, like a dependency's type, so
+// with an error in the package `compress` does not escape through it
+// (decisions TL-11m, TL-11p): E0199 alone, no E0263 on `c`.
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn grab(h: Missing) -> Int { 1 }
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+fn other(x: Int) -> Int { x }
+
+pub fn entry() -> Int {
+  grab(compress)
+}
+
+pub let c: Int = billing.apply(other)

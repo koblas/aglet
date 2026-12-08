@@ -9,12 +9,12 @@
         "message": "the reference that closes the cycle",
         "span": {
           "end": {
-            "col": 52,
+            "col": 55,
             "line": 12
           },
           "file": "src/main.agl",
           "start": {
-            "col": 39,
+            "col": 18,
             "line": 12
           }
         }

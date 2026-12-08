@@ -1,0 +1,29 @@
+module app
+
+import billing
+
+// A value whose type holds a function behind a type parameter bounded by
+// anything but `Data`/`Json` stands for every function taken as a value when
+// it is handed to dependency code (decision TL-11p). Through a package record
+// is check/1398.
+
+pub type H = { on: fn(Int) -> Int }
+
+impl Show for H {
+  fn show(self) -> String { "h" }
+}
+
+fn reads(x: Int) -> Int {
+  x + by_bound
+}
+
+fn wrap_bounded<F: Show>(f: F) -> billing.Handler {
+  billing.Handler(f)
+}
+
+fn run_bound() -> Int {
+  let h = wrap_bounded(H(reads))
+  return billing.apply(h)
+}
+
+let by_bound: Int = run_bound()

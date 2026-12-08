@@ -307,15 +307,24 @@ pub(crate) struct Walk<'e, 'a> {
     /// Callee nodes that name a std or prelude function or method, until
     /// an argument gives one a function value (decision TL-11k).
     std_callees: HashSet<u32>,
-    /// Callee nodes that name a dependency's function, until an argument
-    /// holds a function value (decision TL-11l).
+    /// Callee nodes that name a dependency's member by path, constructors
+    /// included (decision TL-11p).
     dep_callees: HashSet<u32>,
-    /// Callee nodes with no signature that already reach the function
-    /// values (decision TL-11m).
-    open_called: HashSet<u32>,
-    /// Dependency callees already given a gated reach through a local; an
-    /// argument handing a function directly may still add the ungated one.
-    open_followed: HashSet<u32>,
+    /// Every call whose callee has no signature, with its callee: judged
+    /// with every node typed ([`Self::escapes`]; decision TL-11p).
+    open_calls: Vec<(u32, u32)>,
+    /// Expressions handed to dependency code: an argument or receiver of a
+    /// callee with no signature, or any expression checked against an
+    /// expected type that holds `Unknown` (decision TL-11p); each with
+    /// whether it is gated ([`Reach::Escaped`]).
+    escape_sites: Vec<(u32, bool)>,
+    /// Expressions checked against an expected type that holds a type
+    /// variable but no `Unknown` yet, with that type: judged once every
+    /// variable has settled (a generic call's parameter).
+    open_escapes: Vec<(u32, Ty)>,
+    /// Each call of a generic signature: its arguments with their
+    /// parameters' declared types ([`Self::generic_escapes`]).
+    generic_args: Vec<Vec<(u32, Ty)>>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -446,40 +455,10 @@ pub(crate) struct Walk<'e, 'a> {
     may_resource: std::cell::RefCell<HashMap<ParamId, bool>>,
     /// The callee node of every call.
     called: HashSet<u32>,
-    /// The values each local bound by a plain `let` or a `var` is given:
-    /// its initializer and, for a `var`, each value assigned to it or to
-    /// a field of it, in any order (decision TL-11n). Built on first use.
-    local_values: std::cell::OnceCell<HashMap<usize, Vec<u32>>>,
-    /// Calls with no signature, each callee with its call and the
-    /// argument or receiver, whose argument handed no function value by
-    /// the local flow typed so far: judged again at the end of the walk,
-    /// when a later assignment is typed too (decision TL-11n).
-    late_opens: Vec<(u32, u32, u32)>,
     /// Whether a value of package type `(module, name)` with no type
     /// arguments may hold a package function value
     /// ([`Self::holds_fn_value`]), by type, across the unit's bodies.
     fn_value_heads: std::cell::RefCell<HashMap<(usize, Rc<str>), bool>>,
-    /// Whether the values a local is given may hand a package function
-    /// value, following other locals ([`Self::local_hands`]), by binding
-    /// id, by the types so far: cleared before the late judging.
-    local_hands: std::cell::RefCell<HashMap<usize, bool>>,
-}
-
-/// What an argument or receiver of a callee with no signature may hand it
-/// ([`Infer::passes_fn_value`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Hands {
-    /// A package function value, by the expression itself.
-    Yes,
-    /// A package function value found only through a local's values: an
-    /// error at the site that gave it is out of the call's span, so it
-    /// counts under the package-error gate (decisions TL-11m, TL-11n).
-    Followed,
-    /// None yet, but a local was followed: a later assignment, typed
-    /// after the call, may give it one.
-    NotYet,
-    /// None.
-    No,
 }
 
 /// A package function a body reaches (design 026): one item, or every
@@ -519,18 +498,33 @@ pub(crate) enum Reach {
     /// A dependency member named as a value: a call through a function
     /// value may run it.
     TakenDependency,
-    /// A call through a function value.
+    /// A call through a function value of the package: it may call any
+    /// function taken as a value.
     ValueCall,
-    /// A call of a dependency member named by path, handed a package
-    /// function value: it may call any function taken as a value, and
-    /// the compile-time evaluator cannot follow it (decision TL-11o).
-    DependencyValueCall,
-    /// A call whose callee has no signature, not a constructor, handed a
-    /// package function value as an argument or in its receiver: it may
-    /// call it. Since an error also leaves a
-    /// callee untyped, it counts only in a package with no error that can
-    /// (decision TL-11m).
-    OpenValueCall,
+    /// A call that may call any function handed to dependency code (the
+    /// escaped set): a dependency member's, not a constructor's, or one
+    /// with no signature given a value whose type holds `Unknown`, a
+    /// function or a type parameter not bounded by `Data`/`Json`. The
+    /// compile-time evaluator cannot follow it (decisions TL-11o,
+    /// TL-11p). `hands`: an argument or the receiver hands a package
+    /// function value by what it is. Since an error also leaves a value
+    /// untyped, the call counts only in a package with no error that can,
+    /// unless `ungated`: a dependency member named by path that hands
+    /// one (decision TL-11m).
+    EscapeCall { hands: bool, ungated: bool },
+    /// A package function handed to dependency code: in the escaped set
+    /// (decision TL-11p). `gated`: found only where an `Unknown` from an
+    /// error looks the same (an expected type, an argument of a callee
+    /// with no signature that is not a dependency member), so it counts
+    /// only in a package with no error that can leave one (TL-11m).
+    Escaped {
+        item: crate::items::Item,
+        gated: bool,
+    },
+    /// A value handed to dependency code that came through function-typed
+    /// package flow: every function taken as a value is in the escaped set
+    /// (decision TL-11p). `gated` as for `Escaped`.
+    EscapedAll { gated: bool },
     /// Dispatch on a value whose type may be a dependency's (a type
     /// parameter or an untyped value), so it may run the dependency's code.
     Open,
@@ -578,8 +572,9 @@ impl Reach {
                 | Reach::Method { .. }
                 | Reach::Taken(_)
                 | Reach::ValueCall
-                | Reach::DependencyValueCall
-                | Reach::OpenValueCall
+                | Reach::EscapeCall { .. }
+                | Reach::Escaped { .. }
+                | Reach::EscapedAll { .. }
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
                 | Reach::BoundDispatch { .. }
@@ -721,8 +716,10 @@ impl<'e, 'a> Walk<'e, 'a> {
             item_reached: HashSet::new(),
             std_callees: HashSet::new(),
             dep_callees: HashSet::new(),
-            open_called: HashSet::new(),
-            open_followed: HashSet::new(),
+            open_calls: Vec::new(),
+            escape_sites: Vec::new(),
+            open_escapes: Vec::new(),
+            generic_args: Vec::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
@@ -763,10 +760,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             wrapped_calls: Vec::new(),
             targ_reported: HashMap::new(),
             may_resource: std::cell::RefCell::default(),
-            local_values: std::cell::OnceCell::new(),
-            late_opens: Vec::new(),
             fn_value_heads: std::cell::RefCell::default(),
-            local_hands: std::cell::RefCell::default(),
         };
         w.sc_written = w.written_second_class();
         // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -788,7 +782,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.late_conversions();
         self.undecided_calls();
         self.linearity();
-        self.late_open_calls();
+        self.escapes();
         self.taken_functions();
         let lits = std::mem::take(&mut self.facts.lits);
         self.facts.lits = lits
@@ -1239,6 +1233,18 @@ impl Walk<'_, '_> {
         let tail = self.frames.last().is_some_and(|p| p.tail == Some(node));
         let errs_at = frame.errs_at;
         let lits_at = frame.lits_at;
+        // A value checked against a type that holds `Unknown`, a
+        // dependency's, may be handed to dependency code (decision TL-11p).
+        // One that holds a variable is judged when it has settled.
+        if let Some(Expect::Ty(x)) = &frame.expect
+            && kind.is_some()
+        {
+            match self.tab.unknown_or_open(x) {
+                (true, _) => self.escape_sites.push((node, true)),
+                (false, true) => self.open_escapes.push((node, x.clone())),
+                (false, false) => {}
+            }
+        }
         let ty = self.synth(frame);
         self.release_join(node, &ty);
         if tail {
@@ -3066,9 +3072,9 @@ impl Walk<'_, '_> {
 
     /// An argument of a call whose callee has no signature may reach any
     /// package impl of the prelude interfaces. A std callee calls a
-    /// function value it is given; a dependency's, one held anywhere in an
-    /// argument; a lambda's body already counts for the holder (decisions
-    /// TL-11k, TL-11l).
+    /// function value it is given; a lambda's body already counts for the
+    /// holder (decision TL-11k). A callee with no signature is judged at
+    /// the end of the walk ([`Self::escapes`]).
     fn arg_reach(&mut self, n: u32, t: &Ty) {
         let call = self
             .frames
@@ -3092,76 +3098,201 @@ impl Walk<'_, '_> {
         let Some(c) = callee.map(|(c, _)| c) else {
             return;
         };
-        if self.dep_callees.contains(&c) {
-            self.open_call(c, call_node, self.ast.nodes(n).next());
-        } else if self.std_callees.contains(&c) {
+        if self.std_callees.contains(&c) {
             let mut e = self.ast.nodes(n).next();
             while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
                 e = self.ast.nodes(p).next();
             }
             let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
             // Only the argument itself, by `shallow`; a dependency's rule
-            // resolves it and looks inside ([`Self::passes_fn_value`]):
+            // resolves it and looks inside ([`Self::hands_fn_value`]):
             // keep the two aligned.
             if !lambda && matches!(self.tab.shallow(t), Ty::Fn(..)) && self.std_callees.remove(&c) {
                 self.push_reach(self.ast.span(call_node), Reach::ValueCall);
             }
-        } else if untyped {
-            self.open_call(c, call_node, self.ast.nodes(n).next());
         }
     }
 
-    /// Call `call_node` of callee `c`, a dependency's or any other with no
-    /// signature (a method on a value a dependency gave, however it
-    /// flowed), handed expression `e` as an argument or receiver: it may
-    /// call a package function value `e` holds, unless it is a constructor.
-    /// Each call reaches once (decisions TL-6, TL-11l, TL-11m). One that
-    /// followed a local to no function value is judged again at the end
-    /// of the walk ([`Self::late_open_calls`]).
-    fn open_call(&mut self, c: u32, call_node: u32, e: Option<u32>) {
-        if self.open_called.contains(&c) || self.names_upper(c) {
+    /// Whether the dependency module that qualifier `base` names is opaque:
+    /// not loaded, so unchecked (N-11), and anything may run behind its
+    /// members. Every dependency is today. This one test guards every
+    /// guess about a dependency member (its reach, its being taken as a
+    /// value, its calls judged for the escaped set), so once dependencies
+    /// load (#62 step 2) it becomes `!loaded(module)` and nothing else
+    /// changes (decision TL-11p). A value of an opaque dependency's type
+    /// is `Unknown`, which the other escape sites test for.
+    fn opaque_dependency(&self, _base: u32) -> bool {
+        true
+    }
+
+    /// With every node typed, judges each call with no signature and
+    /// collects the escaped set (decision TL-11p). Each such call puts its
+    /// arguments and receiver in the escaped set, and may call the whole
+    /// set when one of them has a type that holds `Unknown`, a function,
+    /// or a type parameter not bounded by `Data`/`Json`: a value of any
+    /// other type cannot carry a package function to it (INV-1). A
+    /// constructor builds a value and calls nothing (decision TL-6). Runs
+    /// before [`Self::taken_functions`], which drains the named functions.
+    fn escapes(&mut self) {
+        for (node, t) in std::mem::take(&mut self.open_escapes) {
+            if super::ty::has_unknown(&self.tab.resolve(&t), 0) {
+                self.escape_sites.push((node, true));
+            }
+        }
+        self.generic_escapes();
+        let mut judged = HashSet::new();
+        for (call, c) in std::mem::take(&mut self.open_calls) {
+            if !judged.insert(call) {
+                continue;
+            }
+            // `dep_callees` holds only opaque dependencies' members.
+            let dep = self.dep_callees.contains(&c);
+            let mut parts: Vec<u32> = Vec::new();
+            if !dep && self.ast.kind(c) == Some(SyntaxKind::FieldExpr) {
+                parts.extend(self.ast.nodes(c).next());
+            }
+            parts.extend(self.call_args(call));
+            // An argument of a dependency member named by path is handed
+            // to dependency code whatever else is wrong in the package.
+            self.escape_sites.extend(parts.iter().map(|&p| (p, !dep)));
+            if self.names_upper(c) {
+                continue;
+            }
+            let hands = self.hands_fn_value(parts.clone());
+            let reaches = parts.iter().any(|&p| {
+                self.resolved_ty_of(p)
+                    .is_none_or(|t| super::ty::has_unknown(&t, 0) || self.fn_value_in(&t))
+            });
+            if reaches {
+                let ungated = dep && hands;
+                let span = self.ast.span(call);
+                self.push_reach(span, Reach::EscapeCall { hands, ungated });
+            }
+        }
+        self.escaped_set();
+    }
+
+    /// The argument expressions of call `call`, in order.
+    fn call_args(&self, call: u32) -> Vec<u32> {
+        let ast = self.ast;
+        ast.nodes(call)
+            .filter(|&l| ast.kind(l) == Some(SyntaxKind::ArgList))
+            .flat_map(|l| ast.nodes(l).filter_map(|a| ast.nodes(a).next()))
+            .collect()
+    }
+
+    /// Records what each escape site hands to dependency code: a package
+    /// function named gives itself; a list, tuple, parenthesized
+    /// expression or constructor call gives its parts'; a block, `if` or
+    /// `match` its value's; a lambda gives the functions its body names as
+    /// values; any other expression whose type
+    /// may hold a package function value ([`Self::holds_fn_value`]) came
+    /// through function-typed package flow, which is not followed, so it
+    /// gives every function taken as a value; one whose type holds only
+    /// `Unknown` gives nothing, its functions having joined where it was
+    /// built (decision TL-11p).
+    fn escaped_set(&mut self) {
+        if self.escape_sites.is_empty() {
             return;
         }
-        let Some(e) = e else { return };
-        match self.passes_fn_value(e) {
-            Hands::NotYet => self.late_opens.push((c, call_node, e)),
-            hands => self.open_reach(c, call_node, hands),
+        let named: HashMap<u32, crate::items::Item> = (self.fn_sites.iter())
+            .filter_map(|&(n, it)| Some((n, it?)))
+            .collect();
+        // The functions named as values, by where they start, for a
+        // lambda's body to find its own in one search.
+        let mut values: Vec<(Span, crate::items::Item)> = (self.fn_sites.iter())
+            .filter(|(n, _)| !self.called.contains(n))
+            .filter_map(|&(n, it)| Some((self.ast.span(n), it?)))
+            .collect();
+        values.sort_by_key(|(s, _)| s.start);
+        // Gated sites first on the stack, so the ungated ones are walked
+        // first: a part both reach is found ungated.
+        let mut sites = self.escape_sites.clone();
+        sites.sort_by_key(|&(_, gated)| std::cmp::Reverse(gated));
+        let work: Vec<((u32, bool), u32)> = sites.iter().map(|&(s, g)| ((s, g), s)).collect();
+        let mut found: Vec<(Span, crate::items::Item, bool)> = Vec::new();
+        let mut all: Option<(Span, bool)> = None;
+        for ((site, gated), e) in self.value_leaves(work, &mut HashSet::new()) {
+            let at = self.ast.span(site);
+            if self.ast.kind(e) == Some(SyntaxKind::Lambda) {
+                let body = self.ast.span(e);
+                let from = values.partition_point(|(s, _)| s.start < body.start);
+                found.extend(
+                    (values.get(from..).unwrap_or_default().iter())
+                        .take_while(|(s, _)| s.start < body.end)
+                        .filter(|(s, _)| s.end <= body.end)
+                        .map(|&(_, it)| (at, it, gated)),
+                );
+            } else if let Some(&it) = named.get(&e).filter(|_| !self.called.contains(&e)) {
+                found.push((at, it, gated));
+            } else if all.is_none_or(|(_, g)| g && !gated)
+                && self.resolved_ty_of(e).is_some_and(|t| self.fn_value_in(&t))
+            {
+                all = Some((at, gated));
+            }
+        }
+        for (at, item, gated) in found {
+            self.push_reach(at, Reach::Escaped { item, gated });
+        }
+        if let Some((at, gated)) = all {
+            self.push_reach(at, Reach::EscapedAll { gated });
         }
     }
 
-    /// Records that call `call_node` of callee `c`, with no signature, may
-    /// call a package function value it is handed, when `hands` says so.
-    /// A dependency's call is ungated unless the value was found only
-    /// through a local (decisions TL-11m, TL-11n). Its gated reach is not
-    /// final: a later argument handing a function directly still adds the
-    /// ungated one (`billing.apply2(h, step)`).
-    fn open_reach(&mut self, c: u32, call_node: u32, hands: Hands) {
-        let dep = self.dep_callees.contains(&c);
-        let reach = match hands {
-            Hands::Yes if dep => Reach::DependencyValueCall,
-            Hands::Followed if dep => {
-                if self.open_followed.insert(c) {
-                    self.push_reach(self.ast.span(call_node), Reach::OpenValueCall);
+    /// The leaves of the values `work` gives, each with its tag, walking
+    /// each node once (`met`): a list, tuple, parenthesized expression,
+    /// argument or constructor call gives its parts' leaves; a block, `if`
+    /// or `match` its value's (its tail, branches or arms), the flow being
+    /// in sight; anything else, a lambda included, is a leaf. What a value
+    /// hands to dependency code is what its leaves hand (decision TL-11p).
+    fn value_leaves<T: Copy>(
+        &self,
+        mut work: Vec<(T, u32)>,
+        met: &mut HashSet<u32>,
+    ) -> Vec<(T, u32)> {
+        let mut leaves = Vec::new();
+        while let Some((tag, e)) = work.pop() {
+            if !met.insert(e) {
+                continue;
+            }
+            match self.ast.kind(e) {
+                Some(
+                    SyntaxKind::Arg
+                    | SyntaxKind::ParenExpr
+                    | SyntaxKind::TupleExpr
+                    | SyntaxKind::ListExpr,
+                ) => work.extend(self.ast.nodes(e).map(|k| (tag, k))),
+                Some(SyntaxKind::Block | SyntaxKind::MatchArm) => {
+                    let tail = self.ast.nodes(e).last();
+                    work.extend(
+                        tail.filter(|&t| self.ast.kind(t).is_some_and(is_expr))
+                            .map(|t| (tag, t)),
+                    );
                 }
-                return;
-            }
-            Hands::Yes | Hands::Followed => Reach::OpenValueCall,
-            Hands::NotYet | Hands::No => return,
-        };
-        self.open_called.insert(c);
-        self.push_reach(self.ast.span(call_node), reach);
-    }
-
-    /// Judges again, with every node typed, each call [`Self::open_call`]
-    /// put off: a `var` may be assigned a function value after its use.
-    fn late_open_calls(&mut self) {
-        self.local_hands.get_mut().clear();
-        for (c, call_node, e) in std::mem::take(&mut self.late_opens) {
-            if !self.open_called.contains(&c) {
-                let hands = self.passes_fn_value(e);
-                self.open_reach(c, call_node, hands);
+                Some(SyntaxKind::IfExpr) => {
+                    work.extend(self.ast.nodes(e).skip(1).map(|k| (tag, k)))
+                }
+                Some(SyntaxKind::MatchExpr) => work.extend(
+                    (self.ast.nodes(e))
+                        .filter(|&k| self.ast.kind(k) == Some(SyntaxKind::MatchArm))
+                        .map(|k| (tag, k)),
+                ),
+                Some(SyntaxKind::CallExpr) if self.ctor_call(e) => {
+                    work.extend(self.call_args(e).into_iter().map(|k| (tag, k)));
+                }
+                _ => leaves.push((tag, e)),
             }
         }
+        leaves
+    }
+
+    /// Whether call `e`'s callee is a constructor: a package one, or one
+    /// with no signature named upper-case (decision TL-6).
+    fn ctor_call(&self, e: u32) -> bool {
+        self.ast
+            .nodes(e)
+            .next()
+            .is_some_and(|c| self.facts.ctors.contains_key(&c) || self.untyped_ctor(c))
     }
 
     /// Whether callee `c`'s last name segment is upper-case: a constructor
@@ -3173,121 +3304,19 @@ impl Walk<'_, '_> {
             == Some(TokenKind::Upper)
     }
 
-    /// Whether expression `e`, an argument or receiver of a callee with no
-    /// signature, may hand it a package function value: a list, tuple or
-    /// constructor call (a package one, or a dependency's) counts for what
-    /// it holds, a lambda literal for nothing (its body counts for the
-    /// holder), and any other expression when its type holds one
-    /// ([`Self::holds_fn_value`]; decisions TL-11l, TL-11m). An untyped
-    /// expression counts for where its value came from: a local bound by
-    /// a plain `let` or a `var` for each value it is given, a field of an
-    /// untyped receiver for the receiver (decision TL-11n). A local is
-    /// followed when its type holds an `Unknown` anywhere.
-    fn passes_fn_value(&self, e: u32) -> Hands {
-        let mut locals = Vec::new();
-        if self.hands_directly(vec![e], &mut locals) {
-            return Hands::Yes;
-        }
-        if locals.is_empty() {
-            Hands::No
-        } else if locals.into_iter().any(|id| self.local_hands(id)) {
-            Hands::Followed
-        } else {
-            Hands::NotYet
-        }
-    }
-
-    /// Whether the values local `id` is given may hand a package function
-    /// value, following the locals they name, by the types so far. The
-    /// answer is kept, and a `false` for every local the walk met too.
-    fn local_hands(&self, id: usize) -> bool {
-        let hit = self.local_hands.borrow().get(&id).copied();
-        if let Some(found) = hit {
-            return found;
-        }
-        let mut seen = HashSet::from([id]);
-        let mut queue = vec![id];
-        let mut found = false;
-        while let Some(l) = queue.pop() {
-            let hit = (l != id)
-                .then(|| self.local_hands.borrow().get(&l).copied())
-                .flatten();
-            match hit {
-                Some(true) => {
-                    found = true;
-                    break;
-                }
-                Some(false) => continue,
-                None => {}
-            }
-            let values = self.local_values().get(&l).cloned().unwrap_or_default();
-            let mut met = Vec::new();
-            if self.hands_directly(values, &mut met) {
-                found = true;
-                break;
-            }
-            queue.extend(met.into_iter().filter(|&m| seen.insert(m)));
-        }
-        let mut cache = self.local_hands.borrow_mut();
-        if found {
-            cache.insert(id, true);
-        } else {
-            cache.extend(seen.into_iter().map(|l| (l, false)));
-        }
-        found
-    }
-
-    /// [`Self::passes_fn_value`]'s rules on the expressions in `work`,
-    /// without following a local: each local to follow goes to `locals`.
-    fn hands_directly(&self, mut work: Vec<u32>, locals: &mut Vec<usize>) -> bool {
-        while let Some(e) = work.pop() {
-            match self.ast.kind(e) {
-                Some(SyntaxKind::Lambda) => {}
-                Some(SyntaxKind::ParenExpr | SyntaxKind::TupleExpr | SyntaxKind::ListExpr) => {
-                    work.extend(self.ast.nodes(e));
-                }
-                Some(SyntaxKind::CallExpr)
-                    if self.ast.nodes(e).next().is_some_and(|c| {
-                        self.facts.ctors.contains_key(&c) || self.untyped_ctor(c)
-                    }) =>
-                {
-                    let lists = self
-                        .ast
-                        .nodes(e)
-                        .filter(|&l| self.ast.kind(l) == Some(SyntaxKind::ArgList));
-                    for l in lists {
-                        work.extend(self.ast.nodes(l).filter_map(|a| self.ast.nodes(a).next()));
-                    }
-                }
-                kind => {
-                    let t = self.resolved_ty_of(e);
-                    if t.as_ref().is_some_and(|t| self.fn_value_in(t)) {
-                        return true;
-                    }
-                    match kind {
-                        Some(SyntaxKind::NameExpr)
-                            if t.as_ref().is_none_or(|t| super::ty::has_unknown(t, 0)) =>
-                        {
-                            locals.extend(self.res.locals.get(&e));
-                        }
-                        Some(SyntaxKind::FieldExpr)
-                            if t.is_none_or(|t| matches!(t, Ty::Unknown)) =>
-                        {
-                            let recv = self.ast.nodes(e).next();
-                            if let Some(r) = recv
-                                && self
-                                    .resolved_ty_of(r)
-                                    .is_none_or(|t| matches!(t, Ty::Unknown))
-                            {
-                                work.push(r);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
-        false
+    /// Whether one of expressions `parts`, the arguments and receiver of a
+    /// callee with no signature, hands it a package function value by what
+    /// it is: one of its leaves ([`Self::value_leaves`]) other than a
+    /// lambda literal has a type that holds one ([`Self::holds_fn_value`];
+    /// decisions TL-11l, TL-11m).
+    fn hands_fn_value(&self, parts: Vec<u32>) -> bool {
+        let work = parts.into_iter().map(|p| ((), p)).collect();
+        self.value_leaves(work, &mut HashSet::new())
+            .into_iter()
+            .any(|((), e)| {
+                self.ast.kind(e) != Some(SyntaxKind::Lambda)
+                    && self.resolved_ty_of(e).is_some_and(|t| self.fn_value_in(&t))
+            })
     }
 
     /// The type node `e` was given, resolved, if it was typed yet.
@@ -3316,54 +3345,6 @@ impl Walk<'_, '_> {
             self.fn_value_heads.borrow_mut().insert(h, held);
         }
         held
-    }
-
-    /// The values each local bound by a plain `let` (its pattern a
-    /// `BindPat`) or a `var` is given, by binding id: its initializer and
-    /// each value assigned to it, from one pass over the unit's tree.
-    fn local_values(&self) -> &HashMap<usize, Vec<u32>> {
-        self.local_values.get_or_init(|| {
-            let ast = self.ast;
-            let mut values: HashMap<usize, Vec<u32>> = HashMap::new();
-            let Some(root) = ast.tree().root() else {
-                return values;
-            };
-            for ev in ast.tree().preorder_from(root) {
-                let WalkEvent::Enter(n) = ev else { continue };
-                let kids =
-                    || (ast.nodes(n)).filter(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type));
-                let (id, value) = match ast.kind(n) {
-                    Some(SyntaxKind::LetStmt) => {
-                        let pat = kids().next();
-                        let id = pat
-                            .filter(|&p| ast.kind(p) == Some(SyntaxKind::BindPat))
-                            .and_then(|p| self.res.binds.get(&p));
-                        (id, kids().last().filter(|&v| Some(v) != pat))
-                    }
-                    Some(SyntaxKind::VarStmt) => (self.res.binds.get(&n), kids().last()),
-                    Some(SyntaxKind::AssignStmt) => {
-                        // A field written (`h.cb = step`) is a value the
-                        // place's root local holds.
-                        let target = ast.nodes(n).next();
-                        let mut root = target;
-                        while let Some(f) =
-                            root.filter(|&f| ast.kind(f) == Some(SyntaxKind::FieldExpr))
-                        {
-                            root = ast.nodes(f).next();
-                        }
-                        let id = root
-                            .filter(|&t| ast.kind(t) == Some(SyntaxKind::NameExpr))
-                            .and_then(|t| self.res.locals.get(&t));
-                        (id, ast.nodes(n).last().filter(|&v| Some(v) != target))
-                    }
-                    _ => continue,
-                };
-                if let (Some(&id), Some(v)) = (id, value) {
-                    values.entry(id).or_default().push(v);
-                }
-            }
-            values
-        })
     }
 
     /// Whether callee `c` has no signature and is a constructor by its
@@ -3920,11 +3901,10 @@ impl Walk<'_, '_> {
                         self.std_unknown.insert(n);
                     }
                 }
-                if matches!(target, Target::Dependency) {
+                if matches!(target, Target::Dependency) && self.opaque_dependency(base) {
                     self.push_reach(self.ast.span(n), Reach::Dependency);
                     self.fn_sites.push((n, None));
-                    // A constructor runs nothing (decision TL-6).
-                    if !upper && self.is_callee(n) {
+                    if self.is_callee(n) {
                         self.dep_callees.insert(n);
                     }
                 }
@@ -4069,16 +4049,13 @@ impl Walk<'_, '_> {
         if through_value && !self.item_reached.contains(&callee_node) {
             self.push_reach(self.ast.span(call_node), Reach::ValueCall);
         }
-        // A method with no signature may call a function value its
-        // receiver holds, as one built by a dependency constructor
-        // (decisions TL-6, TL-11m).
-        if self.ast.kind(callee_node) == Some(SyntaxKind::FieldExpr)
-            && !self.item_reached.contains(&callee_node)
+        // A callee with no signature may call what it is handed, judged
+        // once every node is typed (decision TL-11p).
+        if !self.item_reached.contains(&callee_node)
             && !self.std_callees.contains(&callee_node)
             && matches!(self.tab.shallow(&callee_ty), Ty::Unknown)
         {
-            let receiver = self.ast.nodes(callee_node).next();
-            self.open_call(callee_node, call_node, receiver);
+            self.open_calls.push((call_node, callee_node));
         }
         let callee = match self.callees.remove(&callee_node) {
             Some(c) => Some(c),
@@ -4221,6 +4198,7 @@ impl Walk<'_, '_> {
                 }
             }
             self.req_sites.extend(req);
+            self.note_generic_args(&callee, &args);
         } else {
             if let Some(pc) = self.path_calls.get_mut(&call_node) {
                 pc.shape_ok = false;
@@ -4239,6 +4217,75 @@ impl Walk<'_, '_> {
             f.callee = Some(callee);
         }
         self.pending_args = Some((list, expects));
+    }
+
+    /// Records the arguments of a call of a generic signature with their
+    /// parameters' declared types, for [`Self::generic_escapes`].
+    fn note_generic_args(&mut self, callee: &Callee, args: &[u32]) {
+        let generic = |t: &Ty| super::ty::find_param(t, 0, &|_| true).is_some();
+        if !callee.decl.iter().any(generic) {
+            return;
+        }
+        let pairs: Vec<(u32, Ty)> = arg_params(&self.ast, &callee.params, args)
+            .into_iter()
+            .filter_map(|(a, p)| {
+                let i = callee.params.iter().position(|q| std::ptr::eq(q, p))?;
+                Some((a, callee.decl.get(i)?.clone()))
+            })
+            .collect();
+        self.generic_args.push(pairs);
+    }
+
+    /// The arguments of generic calls that are escape sites by their
+    /// instantiated parameter type (decision TL-11p): where one argument's
+    /// type holds `Unknown` at a type parameter of its parameter's declared
+    /// type, that parameter stands for a type that holds `Unknown` in this
+    /// call, and every argument whose parameter mentions it is checked
+    /// against such a type (`put(mut handlers, step)` with
+    /// `put<T>(xs: mut List<T>, x: T)`). The variable itself does not say
+    /// so: `Unknown` binds nothing.
+    fn generic_escapes(&mut self) {
+        for pairs in std::mem::take(&mut self.generic_args) {
+            let mut tainted: Vec<ParamId> = Vec::new();
+            for (a, decl) in &pairs {
+                // An `Arg` node is not typed; the expression in it is.
+                let value = self.ast.nodes(*a).next();
+                let Some(t) = value.and_then(|v| self.resolved_ty_of(v)) else {
+                    continue;
+                };
+                let mut work: Vec<(&Ty, Ty, usize)> = vec![(decl, t, 0)];
+                while let Some((d, t, depth)) = work.pop() {
+                    if depth > MAX_DEPTH {
+                        continue;
+                    }
+                    match (d, t) {
+                        (Ty::Param(_), t) if !super::ty::has_unknown(&t, 0) => {}
+                        (d, Ty::Unknown) | (d @ Ty::Param(_), _) => params_in(d, &mut tainted),
+                        (Ty::Named(dd, ds), Ty::Named(td, ts)) if *dd == td => {
+                            work.extend(ds.iter().zip(ts).map(|(d, t)| (d, t, depth + 1)));
+                        }
+                        (Ty::Tuple(ds), Ty::Tuple(ts)) => {
+                            work.extend(ds.iter().zip(ts).map(|(d, t)| (d, t, depth + 1)));
+                        }
+                        (Ty::Fn(dps, dr), Ty::Fn(tps, tr)) => {
+                            work.extend(
+                                (dps.iter().zip(tps)).map(|((_, d), (_, t))| (d, t, depth + 1)),
+                            );
+                            work.push((dr, *tr, depth + 1));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if tainted.is_empty() {
+                continue;
+            }
+            for (a, decl) in pairs {
+                if super::ty::find_param(&decl, 0, &|p| tainted.contains(p)).is_some() {
+                    self.escape_sites.push((a, true));
+                }
+            }
+        }
     }
 
     /// Opens a join for each of the call's own type variables still
@@ -6851,6 +6898,25 @@ fn parse_int(text: &str) -> Option<u64> {
 
 /// Each argument of `args` with the parameter of `params` it fills, for a
 /// call whose shape fits: positional ones in order, labeled ones in order.
+/// Adds each type parameter `t` mentions to `out`, once.
+fn params_in(t: &Ty, out: &mut Vec<ParamId>) {
+    let mut work: Vec<(&Ty, usize)> = vec![(t, 0)];
+    while let Some((t, depth)) = work.pop() {
+        match t {
+            _ if depth > MAX_DEPTH => {}
+            Ty::Param(p) if !out.contains(p) => out.push(p.clone()),
+            Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                work.extend(a.iter().map(|x| (x, depth + 1)));
+            }
+            Ty::Fn(ps, r) => {
+                work.extend(ps.iter().map(|(_, x)| (x, depth + 1)));
+                work.push((r, depth + 1));
+            }
+            _ => {}
+        }
+    }
+}
+
 fn arg_params<'p>(ast: &Ast<'_>, params: &'p [Param], args: &[u32]) -> Vec<(u32, &'p Param)> {
     let mut positional = params.iter().filter(|p| !p.labeled);
     let mut labeled = params.iter().filter(|p| p.labeled);
