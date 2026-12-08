@@ -1207,6 +1207,18 @@ Part 1 of #159: `testing.host`, `http.get`, `http.send`, `http.text`, `Net.only`
 | --- | --- | --- | --- |
 | DN-1 | Names with no input that reaches them | `lex-source-oversized` needs a source over 4 GiB (L-2) and `syntax-parser-stalled` fires only when the parser makes no progress, an internal fault. Neither gets a conformance case; each is pinned by a unit test | `lexer.rs` `oversized_source_is_refused`; `parser/tests.rs` `out_of_fuel_reports_the_internal_message` |
 
+## `agl guide` (design 587; #587; DOC-SPEC 14, 16 gap "The contents of `agl guide`")
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| GD-1 | What `agl guide` holds, in what order | Eight sections, in the order a writer needs them: working in AGL; a whole program and its test; declarations and types; rules that differ from Go, Rust and TypeScript (with the foreign-idiom table); standard library at a glance; tests; commands; reading a diagnostic. Source is one file, `crates/agl/src/guide.md`, embedded in the binary | `crates/agl/tests/guide.rs` `the_guide_holds` (section ids) |
+| GD-2 | Its size | 6,000 to 8,000 tokens. With no tokenizer in the build the proxy is printed bytes at about 3.5 a token: at most 28,000 bytes. Re-measure the ratio when a tokenizer is to hand | `guide.rs` byte cap; fixture `over-cap` |
+| GD-3 | How the guide stays true | Every fenced block is a case: `agl` blocks parse, format to themselves, check clean and pass `agl test`; `agl reject=<name>` blocks give exactly that one diagnostic; `text output` equals the checker's output; only `agl`, `toml`, `sh` and `text output` fences. Wrong forms from other languages appear only in inline code. Every diagnostic name in the text must exist and have a `reject=` block, shown or hidden; every `agl <command>` must exist and show only flags from its own set (`fix --review`; `test --seed`, `--explore`; `--json` on any). Hidden blocks in `<!-- -->` pin a claim without printing; comments must pair up, and the printed text must close every code block it opens | `guide.rs` over `guide.md`; one fixture per rule under `crates/agl/tests/fixtures/guide/` |
+| GD-4 | `agl --json guide` | One line, `{"sections": [{"body", "id", "title"}], "title"}`; ids are heading slugs, in outline order | `crates/agl/tests/cli.rs` |
+| GD-5 | What is left to `agl explain <name>` | The rule, example and fix of each diagnostic. The guide gives a name and its one-line form only. Left out entirely: concurrency beyond a sentence, foreign functions, packages and dependencies, `api`, benches, `query`, the full library | `guide.rs` (names resolve) |
+| GD-6 | The idiom table's extra rows | `/* … */` → `foreign-block-comment` is in the registry but not in the DOC-SPEC 14 catalog; the guide lists it. `"${x}"` is its own row, named `name-plain-placeholder-forbidden` (L-26) | hidden `reject=` blocks in `guide.md` |
+| GD-7 | Commands the guide names | `check`, `fix`, `fmt`, `test`, `explain`, `guide`. `run` joins when #586 builds it; `build`, `api`, `query`, `test --all` and `--copies` are left out while not built or not for G1 | `guide.rs` command scan; fixture `unknown-command` |
+
 ## `agl run` and the real `Io` (design 586; #586, DOC-SPEC rev 541)
 
 `agl run [-- args]` runs the root `main` in the interpreter with a real `Io`. The rows below are the choices DOC-SPEC 3, 8, 9, 12 and 14 leave open, and one row for each real-`Io` capability left unbuilt.
