@@ -261,12 +261,18 @@ impl Walk<'_, '_> {
         }
         // Every body leaves: `T` is `Never`, so `select { … }?` can end a
         // block (decision SEL-6).
-        let leaves = !f.kids.is_empty() && f.first.is_none();
-        let t = match self.select_arm_expect(expect.clone(), f.first.clone()) {
+        // With no expected type, a held lambda body is a value too (design
+        // 540).
+        let first = match expect {
+            Expect::None => self.site_join(n, SyntaxKind::SelectExpr, &f.kids, f.first.clone()),
+            _ => f.first.clone(),
+        };
+        let leaves = !f.kids.is_empty() && first.is_none();
+        let t = match self.select_arm_expect(expect.clone(), first.clone()) {
             _ if leaves => Ty::Never,
             Expect::Ty(t) => t,
             // An expected type that is not a `Result` (E0200 above).
-            _ => f.first.clone().unwrap_or(Ty::Unknown),
+            _ => first.unwrap_or(Ty::Unknown),
         };
         // Where no arm runs (`Err(Cancelled)`), `?` abandons what is held
         // (decision SEL-7); parentheses between them change nothing (SEL-1).

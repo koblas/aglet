@@ -1,0 +1,66 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+// A held leaf is fitted to the join, not joined: one
+// contract-refinement-not-proved at `150` (decisions RC-8e, RC-8m).
+fn fitted(g: fn(Int) -> Pct) -> Int {
+  let _ = [fn(x) { 150 }, g]
+  return 0
+}
+
+// Its parameter takes the joined `Int`: one error in its body.
+fn body_error(g: fn(Int) -> Int) -> Int {
+  let _ = [(fifty(), fn(x) { x.nope }), (big(), g)]
+  return 0
+}
+
+// A value at the leaf's position types it: one type-value-mismatch at it.
+fn value_slot() -> Int {
+  let _ = [(fifty(), fn(x) { x }), (big(), "s")]
+  let _ = [(big(), "s"), (fifty(), fn(x) { x })]
+  return 0
+}
+
+// The join fails elsewhere: its one type-value-mismatch, nothing at x.
+fn join_fails(g: fn(Int) -> Int) -> Int {
+  let _ = [(fifty(), fn(x) { x }), ("s", g)]
+  let _ = [("s", g), (fifty(), fn(x) { x })]
+  return 0
+}
+
+// The same in `if` and `match` branches.
+fn in_branches(g: fn(Int) -> Pct; o: Option<Int>, c: Bool) -> Int {
+  let _ = if c {
+    fn(x) { 150 }
+  } else {
+    g
+  }
+  let _ = match o {
+    Some(_) => (fifty(), fn(x) { x.gone }),
+    None => (big(), fn(y: Int) -> Int { y }),
+  }
+  return 0
+}
+
+// The same for a `select`'s bodies and a `match`'s arms: one
+// contract-refinement-not-proved at `150` each.
+fn select_fitted(io: Io, rx: Receiver<Int>; g: fn(Int) -> Pct) -> Result<Int, Cancelled> {
+  let _ = select {
+    _ = rx.recv(io) => fn(x) { 150 },
+    _ = rx.recv(io) => g,
+  }?
+  return Ok(0)
+}
+
+fn match_fitted(g: fn(Int) -> Pct; o: Option<Int>) -> Int {
+  let _ = match o {
+    Some(_) => fn(x) { 150 },
+    None => g,
+  }
+  return 0
+}

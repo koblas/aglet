@@ -1,0 +1,33 @@
+module app
+
+// Every leaf unannotated: no value types the position, one
+// closure-parameter-type-missing at the first leaf (decision RC-8m).
+fn list_all() -> Int {
+  let _ = [(1, fn(x) { x }), (2, fn(y) { y })]
+  return 0
+}
+
+fn if_all(; c: Bool) -> Int {
+  let _ = if c {
+    fn(x) { x }
+  } else {
+    fn(y) { y }
+  }
+  return 0
+}
+
+fn match_all(o: Option<Int>) -> Int {
+  let _ = match o {
+    Some(_) => (1, fn(x) { x }),
+    None => (2, fn(y) { y }),
+  }
+  return 0
+}
+
+fn takes(n: Int) -> Int { n }
+
+// Two root causes: the mismatch in the head and the leaf no value types.
+fn two_causes() -> Int {
+  let _ = [(takes("s"), fn(x) { x })]
+  return 0
+}

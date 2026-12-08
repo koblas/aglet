@@ -10,6 +10,7 @@
 //! the join's type is then [`Walk::join_at`] over the values.
 
 use super::{ArgJoin, Callee, Ctor, Expect, Frame, Sig, Walk, occurs, prelude_ctor};
+use crate::syntax::arm_parts;
 use crate::types::ty::{Def, MAX_DEPTH, Origin, ParamId, Ty, any_sub};
 use agl_syntax::{SyntaxKind, TokenKind};
 use std::collections::{HashMap, HashSet};
@@ -533,10 +534,11 @@ impl Walk<'_, '_> {
             })
             .collect();
         let first = vals.first()?;
-        // A value with its E0200 makes the join `Unknown` (#264).
+        // A value with its E0200 makes the join `Unknown` (#264), as does a
+        // held leaf that will have one (#578).
         if vals
             .iter()
-            .any(|v| matches!(v, Val::Expr(n, _) if self.mismatched_at(*n)))
+            .any(|v| matches!(v, Val::Expr(n, _) if self.mismatched_at(*n) || self.leaf_missed(*n)))
         {
             return Some(Ty::Unknown);
         }
@@ -808,13 +810,14 @@ impl Walk<'_, '_> {
             };
             match self.parts(*n, 0) {
                 Some(slots) => {
-                    // A held lambda leaf is open there (design 523).
+                    // A held lambda leaf is open there (design 523), unless
+                    // an inner join bound it to a type it misses (#578).
                     let kids: Vec<(u32, Ty)> = slots
                         .get(i)
                         .cloned()
                         .unwrap_or_default()
                         .into_iter()
-                        .filter(|(k, t)| self.live_kid(*k, t))
+                        .filter(|(k, t)| self.live_kid(*k, t) || self.leaf_missed(*k))
                         .collect();
                     let live = kids
                         .iter()
@@ -953,10 +956,22 @@ impl Walk<'_, '_> {
     /// container call, an `if` or `match` each of whose branches is
     /// built), in source order.
     pub(super) fn deferred_leaves(&self, a: u32) -> Deferred {
-        let mut stack: Vec<u32> = self.ast.nodes(a).last().into_iter().collect();
+        self.leaves_under(self.ast.nodes(a).last().into_iter().collect(), true, None)
+    }
+
+    /// [`Self::deferred_leaves`]'s walk from values `stack`; `top` when
+    /// the one value is the argument's own expression, which is `Whole`
+    /// when a lambda. With `joins`, a bare join's walk: each nested `if`
+    /// and `match` is walked through to its branch values whatever they
+    /// are, so an unannotated lambda branch is a leaf too, and each is
+    /// pushed onto `joins`.
+    fn leaves_under(
+        &self,
+        mut stack: Vec<u32>,
+        mut top: bool,
+        mut joins: Option<&mut Vec<u32>>,
+    ) -> Deferred {
         let mut leaves = Vec::new();
-        // Still at the argument's own expression, through parentheses.
-        let mut top = true;
         while let Some(x) = stack.pop() {
             match self.ast.kind(x) {
                 Some(SyntaxKind::Lambda) if self.unannotated(x) => {
@@ -970,6 +985,12 @@ impl Walk<'_, '_> {
                     continue;
                 }
                 Some(SyntaxKind::ListExpr | SyntaxKind::TupleExpr) => self.held(x, &mut stack),
+                Some(SyntaxKind::IfExpr | SyntaxKind::MatchExpr) if joins.is_some() => {
+                    if let Some(j) = joins.as_deref_mut() {
+                        j.push(x);
+                    }
+                    stack.extend(self.branch_values(x).unwrap_or_default());
+                }
                 Some(SyntaxKind::IfExpr | SyntaxKind::MatchExpr) => {
                     for leaf in self.built(x).unwrap_or_default() {
                         self.held(leaf, &mut stack);
@@ -989,10 +1010,303 @@ impl Walk<'_, '_> {
         Deferred::Leaves(leaves)
     }
 
+    /// Whether frame `f` is a bare join: a list literal, an `if` with
+    /// `else`, a `match` or a `select` that joins its own values, no
+    /// expected type giving them theirs (design 540). A value of a call's
+    /// join whose type [`Self::hold_join`] held is not: that join is
+    /// design 523's.
+    pub(super) fn bare_join(&self, f: &Frame) -> bool {
+        if self.held_joins.contains_key(&f.node) {
+            return false;
+        }
+        match (f.kind, &f.expect) {
+            (Some(SyntaxKind::ListExpr), Some(Expect::Ty(t))) => {
+                !matches!(self.tab.shallow(t), Ty::Named(Def::Prelude("List"), _))
+            }
+            (Some(SyntaxKind::ListExpr), _) => true,
+            (Some(SyntaxKind::IfExpr), Some(Expect::None)) => f.has_else,
+            (Some(SyntaxKind::MatchExpr | SyntaxKind::SelectExpr), Some(Expect::None)) => true,
+            _ => false,
+        }
+    }
+
+    /// Holds the unannotated lambda leaves of bare join `n`'s values that
+    /// no outer plan holds, so [`drive`](super::drive) types them after
+    /// [`Self::settle_bare_join`] (decision RC-8m): a value that is itself
+    /// such a lambda is a leaf here.
+    ///
+    /// A nested `if` or `match` an enclosing bare join's walk went through
+    /// plans nothing: every leaf under it is held already, and walking it
+    /// again would make an `else if` chain quadratic.
+    pub(super) fn plan_bare_join(&mut self, n: u32) {
+        if self.walked_joins.contains(&n) {
+            return;
+        }
+        let roots = match self.ast.kind(n) {
+            Some(SyntaxKind::ListExpr) => self.ast.nodes(n).collect(),
+            _ => self.branch_values(n).unwrap_or_default(),
+        };
+        let mut joins = Vec::new();
+        let found = self.leaves_under(roots, false, Some(&mut joins));
+        self.walked_joins.extend(joins);
+        let Deferred::Leaves(leaves) = found else {
+            return;
+        };
+        let leaves: Vec<u32> = leaves
+            .into_iter()
+            .filter(|x| !self.held.contains(x))
+            .collect();
+        if leaves.is_empty() {
+            return;
+        }
+        self.held.extend(leaves.iter().copied());
+        self.bare_leaves.extend(leaves.iter().copied());
+        self.plans.insert(n, leaves);
+    }
+
+    /// Settles bare join `n`, its frame on top, before its held leaves are
+    /// typed ([`Self::site_join`]).
+    pub(super) fn settle_bare_join(&mut self, n: u32) {
+        if self.skip.is_some() {
+            return;
+        }
+        let Some((Some(kind), kids, first)) = self
+            .frames
+            .last()
+            .filter(|f| f.node == n)
+            .map(|f| (f.kind, f.kids.clone(), f.first.clone()))
+        else {
+            return;
+        };
+        let t = self.join_site(n, kind, &kids, first, true);
+        // Its leaves are typed before it closes: its value is theirs.
+        self.placeholder_joins.remove(&n);
+        self.settled.insert(n, t);
+    }
+
+    /// The type bare join `n` of kind `kind` joins its values to, from its
+    /// children `kids` and its first live value's type `first` (DOC-SPEC 4;
+    /// decisions RC-8, RC-8c, RC-8m): a list's element type, an `if`'s, a
+    /// `match`'s or a `select`'s value type; `None` when no value is live
+    /// or held. Each open placeholder among the values is bound to it
+    /// ([`Self::bind_holes`]). Computed once: at the settle of a join that
+    /// holds leaves, else as its frame closes.
+    pub(super) fn site_join(
+        &mut self,
+        n: u32,
+        kind: SyntaxKind,
+        kids: &[(u32, Ty)],
+        first: Option<Ty>,
+    ) -> Option<Ty> {
+        self.join_site(n, kind, kids, first, false)
+    }
+
+    /// [`Self::site_join`], `owner` when `n` holds the leaves under it (at
+    /// its settle). A join that is not its leaves' owner is `Unknown` when
+    /// it binds one of its own leaves to a type the lambda cannot be
+    /// ([`Self::leaf_missed`]): the leaf's fit reports it, at the lambda,
+    /// so like any value that misses the join it makes the join `Unknown`
+    /// (decision RC-8; #578).
+    fn join_site(
+        &mut self,
+        n: u32,
+        kind: SyntaxKind,
+        kids: &[(u32, Ty)],
+        first: Option<Ty>,
+        owner: bool,
+    ) -> Option<Ty> {
+        if let Some(t) = self.settled.remove(&n) {
+            return t;
+        }
+        let vals = match kind {
+            SyntaxKind::ListExpr | SyntaxKind::SelectExpr => kids,
+            _ => kids.get(1..).unwrap_or_default(),
+        };
+        let hole = vals
+            .iter()
+            .find(|(k, _)| self.value_placeholder(*k))
+            .map(|(_, t)| t.clone());
+        let joined = match kind {
+            SyntaxKind::ListExpr => {
+                let (_, t) = kids.first()?;
+                let live = kids
+                    .iter()
+                    .find(|(k, t)| self.live_kid(*k, t))
+                    .map(|(_, t)| t);
+                let t = live.unwrap_or(t).clone();
+                Some(self.join_of(kids, t))
+            }
+            SyntaxKind::IfExpr => {
+                let then = kids.get(1).map_or(Ty::Unknown, |(_, t)| t.clone());
+                let other = kids.get(2).map_or(Ty::Unknown, |(_, t)| t.clone());
+                Some(match first {
+                    Some(t) => self.join_of(vals, t),
+                    None if matches!(self.tab.shallow(&then), Ty::Never) => other,
+                    None => then,
+                })
+            }
+            SyntaxKind::MatchExpr => match first {
+                Some(t) => Some(self.join_of(vals, t)),
+                None => hole,
+            },
+            _ => first.or(hole),
+        };
+        if matches!(kind, SyntaxKind::IfExpr | SyntaxKind::MatchExpr)
+            && vals.iter().any(|(k, _)| self.value_placeholder(*k))
+            && !vals.iter().any(|(k, t)| self.live_kid(*k, t))
+        {
+            self.placeholder_joins.insert(n);
+        }
+        if let Some(j) = &joined
+            && !self.waiting.is_empty()
+        {
+            // Only the placeholders in the values' own types: bounded by
+            // the join, not by the leaves an enclosing join still holds.
+            let mut holes = HashSet::new();
+            for (_, t) in vals {
+                self.holes_in(t, &mut holes, 0);
+            }
+            if !holes.is_empty() {
+                for (_, t) in vals {
+                    self.bind_holes(t, j, &holes, 0);
+                }
+            }
+        }
+        if !owner && joined.is_some() && vals.iter().any(|(k, _)| self.leaf_missed(*k)) {
+            return Some(Ty::Unknown);
+        }
+        joined
+    }
+
+    /// Whether join value `k` is a lambda leaf a bare join holds whose
+    /// placeholder is bound to a type the lambda cannot be: not a
+    /// function, or a function of another arity. Its fit then fails, with
+    /// its E0200 at the lambda, once the leaf is typed; until then it
+    /// counts as a value with its E0200 at a join that reaches it through
+    /// a container's parts ([`Self::join_slot`]). A call's leaves are not
+    /// tested: their joins are the call's (design 523).
+    pub(super) fn leaf_missed(&self, k: u32) -> bool {
+        if self.bare_leaves.is_empty() {
+            return false;
+        }
+        let leaf = self.tail_value(k);
+        if !self.bare_leaves.contains(&leaf) {
+            return false;
+        }
+        let Some(v) = self.leaf_expect.get(&leaf) else {
+            return false;
+        };
+        match self.tab.shallow(v) {
+            Ty::Var(_) | Ty::Unknown | Ty::Never => false,
+            Ty::Fn(ps, _) => {
+                let arity = self
+                    .ast
+                    .node_of(leaf, SyntaxKind::LamParamList)
+                    .map_or(0, |l| self.ast.nodes(l).count());
+                ps.len() != arity
+            }
+            _ => true,
+        }
+    }
+
+    /// Adds to `out` each open placeholder variable in `t`
+    /// ([`Walk::placeholder_vars`](super::Walk)).
+    fn holes_in(&self, t: &Ty, out: &mut HashSet<u32>, depth: usize) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        match self.tab.walk(t) {
+            Ty::Var(v) => {
+                if self.placeholder_vars.contains(v) {
+                    out.insert(*v);
+                }
+            }
+            Ty::Named(_, ts) | Ty::Tuple(ts) | Ty::Union(ts) => {
+                for x in ts {
+                    self.holes_in(x, out, depth + 1);
+                }
+            }
+            Ty::Fn(ps, r) => {
+                for (_, p) in ps {
+                    self.holes_in(p, out, depth + 1);
+                }
+                self.holes_in(r, out, depth + 1);
+            }
+            _ => {}
+        }
+    }
+
+    /// Binds each open placeholder variable among `holes` in value type
+    /// `t` to the type at its position in joined type `j`, by a one-sided
+    /// structural match: nothing else in `t` is unified with `j`. Under a
+    /// position where `j` is `Unknown`, each is bound to `Unknown`.
+    fn bind_holes(&mut self, t: &Ty, j: &Ty, holes: &HashSet<u32>, depth: usize) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        let t = self.tab.shallow(t);
+        let j = self.tab.shallow(j);
+        match (&t, &j) {
+            (Ty::Var(x), _) => {
+                if holes.contains(x) && !matches!(j, Ty::Var(y) if y == *x) {
+                    self.try_unify(&t, &j);
+                    // Still open, it stands for the placeholder now.
+                    if let Ty::Var(r) = self.tab.shallow(&t) {
+                        self.placeholder_vars.insert(r);
+                    }
+                }
+            }
+            (_, Ty::Unknown) => {
+                let mut vars = Vec::new();
+                self.tab.free_vars(&t, &mut vars);
+                for v in vars.into_iter().filter(|v| holes.contains(v)) {
+                    self.try_unify(&Ty::Var(v), &Ty::Unknown);
+                }
+            }
+            (Ty::Tuple(a), Ty::Tuple(b)) if a.len() == b.len() => {
+                for (a, b) in a.iter().zip(b) {
+                    self.bind_holes(a, b, holes, depth + 1);
+                }
+            }
+            (Ty::Named(da, a), Ty::Named(db, b)) if da == db && a.len() == b.len() => {
+                for (a, b) in a.iter().zip(b) {
+                    self.bind_holes(a, b, holes, depth + 1);
+                }
+            }
+            (Ty::Fn(pa, ra), Ty::Fn(pb, rb)) if pa.len() == pb.len() => {
+                for ((_, a), (_, b)) in pa.iter().zip(pb) {
+                    self.bind_holes(a, b, holes, depth + 1);
+                }
+                self.bind_holes(ra, rb, holes, depth + 1);
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether join value `k` is a held leaf's placeholder
+    /// ([`Self::placeholder`]), a `select` arm's through its body.
+    pub(super) fn value_placeholder(&self, k: u32) -> bool {
+        if self.leaf_expect.is_empty() {
+            return false;
+        }
+        match self.ast.kind(k) {
+            Some(SyntaxKind::SelectArm | SyntaxKind::SelectElse) => arm_parts(&self.ast, k)
+                .body
+                .is_some_and(|b| self.placeholder(b)),
+            _ => self.placeholder(k),
+        }
+    }
+
     /// Whether node `n`, through parentheses, is a held lambda leaf's
-    /// placeholder: open, it adds no value to a join (design 523).
+    /// placeholder: open, it adds no value to a join (design 523). A bare
+    /// `if` or `match` whose values are all placeholders is one too
+    /// (design 540).
     pub(super) fn placeholder(&self, n: u32) -> bool {
-        !self.leaf_expect.is_empty() && self.leaf_expect.contains_key(&self.tail_value(n))
+        if self.leaf_expect.is_empty() {
+            return false;
+        }
+        let t = self.tail_value(n);
+        self.leaf_expect.contains_key(&t) || self.placeholder_joins.contains(&t)
     }
 
     /// Whether child `n` of type `t` adds a value to a join: it is not
@@ -1036,7 +1350,7 @@ impl Walk<'_, '_> {
         Some(leaves)
     }
 
-    /// The final value of each branch of value `if` or `match` `x`; a
+    /// The final value of each branch of value `if`, `match` or `select` `x`; a
     /// branch that leaves (`return`, `break`, `continue`, `todo`), is
     /// empty or ends in a statement holds none. `None` for an `if` with no
     /// `else`.
@@ -1054,6 +1368,17 @@ impl Walk<'_, '_> {
                 .nodes(x)
                 .filter(|&m| self.ast.kind(m) == Some(SyntaxKind::MatchArm))
                 .filter_map(|m| self.ast.nodes(m).last())
+                .collect(),
+            SyntaxKind::SelectExpr => self
+                .ast
+                .nodes(x)
+                .filter(|&a| {
+                    matches!(
+                        self.ast.kind(a),
+                        Some(SyntaxKind::SelectArm | SyntaxKind::SelectElse)
+                    )
+                })
+                .filter_map(|a| arm_parts(&self.ast, a).body)
                 .collect(),
             _ => return None,
         };

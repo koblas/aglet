@@ -1,0 +1,88 @@
+module app
+
+// A held lambda leaf that misses the inner `if` it sits in (not the join
+// that holds it): one type-value-mismatch, at the lambda, as in
+// `if c { fn(x) { x } } else { "s" }`; the inner `if` is then `Unknown`,
+// so `g` after it adds no second type-value-mismatch (#578).
+fn string_branch(g: fn(Int) -> Int; c: Bool) -> Int {
+  let _ = [
+    if c {
+      fn(x) { x }
+    } else {
+      "s"
+    },
+    g,
+  ]
+  return 0
+}
+
+// The same with a statement branch: one type-value-mismatch, at the
+// lambda.
+fn statement_branch(g: fn(Int) -> Int; c: Bool) -> Int {
+  let _ = [
+    if c {
+      fn(x) { x }
+    } else {
+      let _ = 1
+    },
+    g,
+  ]
+  return 0
+}
+
+// A function of another arity is a miss too: one type-value-mismatch, at
+// the lambda.
+fn other_arity(g: fn(Int) -> Int, h: fn(Int, Int) -> Int; c: Bool) -> Int {
+  let _ = [
+    if c {
+      fn(x) { x }
+    } else {
+      h
+    },
+    g,
+  ]
+  return 0
+}
+
+// The leaf under a tuple, a call, an inner list and a `match`: one
+// type-value-mismatch each, at the lambda.
+fn under_structure(g: fn(Int) -> Int; c: Bool) -> Int {
+  let _ = [
+    if c {
+      (1, fn(x) { x })
+    } else {
+      (1, "s")
+    },
+    (1, g),
+  ]
+  let _ = [
+    if c {
+      Some(fn(x) { x })
+    } else {
+      Some("s")
+    },
+    Some(g),
+  ]
+  let _ = [[fn(x) { x }, "s"], [g]]
+  let _ = [
+    match c {
+      true => fn(x) { x },
+      false => "s",
+    },
+    g,
+  ]
+  return 0
+}
+
+// A leaf that fits the inner `if` is no miss: nothing reported.
+fn fits(g: fn(Int) -> Int; c: Bool) -> Int {
+  let _ = [
+    if c {
+      fn(x) { x }
+    } else {
+      g
+    },
+    g,
+  ]
+  return 0
+}

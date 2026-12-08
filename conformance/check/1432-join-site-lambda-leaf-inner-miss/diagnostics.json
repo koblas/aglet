@@ -1,0 +1,135 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `()`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(Int, Int) -> Int`, found `fn(Int) -> Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `fn(_) -> _`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 69
+      }
+    }
+  }
+]
