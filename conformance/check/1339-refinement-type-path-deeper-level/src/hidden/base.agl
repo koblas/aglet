@@ -1,0 +1,7 @@
+module app.hidden
+
+pub type Base = String matching "[a-z]+"
+
+impl Base {
+  pub fn make() -> Base { todo }
+}

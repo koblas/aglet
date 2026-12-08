@@ -147,3 +147,28 @@ The reply that ends a slice or a phase is now three lines: `Status`, `Evidence`,
 This is about the user's attention, not tokens: closing replies were already a small share of
 output. Not measured yet: whether sessions keep to the four statuses, and whether anything the
 old summary carried now goes missing from the PR body.
+
+## 2026-12-07: LSP removed
+
+The rule from "what LSP is for" changed nothing. In the three waves after it merged (15 slice
+sessions, 33 builder runs, 30 spec-reviewer runs, 15 rust-reviewer runs, 14 scout runs) no
+agent made an LSP call or mentioned the tool, against 4,364 `rg` or grep calls. Builders made
+64 edits that included a `pub fn name(` line, so the trigger was there (a loose count: it
+includes new functions).
+
+It was not a matter of access. A `slice-builder` and a `rust-reviewer` spawned only to probe
+the tool both had `LSP` in their callable tools, got "No symbols found" on the first call
+while the server indexed, and got correct answers from `workspaceSymbol`, `incomingCalls` and
+`findReferences` on the retry. Agents had the tool and the rule and chose `rg`: one call
+answers, and the clippy loop reports a caller it missed. No missed caller got past the gate in
+those 15 slices.
+
+| Change | Where |
+| --- | --- |
+| Caller rule names `rg`, with clippy as the backstop | `slice-builder`, `rust-reviewer`, `rust-compiler` |
+| `LSP` out of `tools:` | the four agents |
+| `ENABLE_LSP_TOOL` unset, `rust-analyzer-lsp` plugin off | `settings.json` |
+
+`rust-analyzer` stays in `devenv.nix` for editors. Two rewrites of a rule that agents do not
+follow is the signal to stop: a rule earns its place when the tool wins in the agent's own
+loop, not when it is better in principle.

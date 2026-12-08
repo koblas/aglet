@@ -95,6 +95,9 @@ struct Frame {
     expect: Option<Expect>,
     /// Typed child nodes, in order.
     kids: Vec<(u32, Ty)>,
+    /// How many leading `kids` are known not live
+    /// ([`Walk::first_live_kid`]).
+    dead: usize,
     /// A `let`/`var` annotation, a `const` type, a lambda's result.
     ann: Option<Ty>,
     /// A pattern waiting for its value.
@@ -392,6 +395,12 @@ pub(crate) struct Walk<'e, 'a> {
     /// typed after its other arguments, once its joins settle (decision
     /// RC-8e).
     arg_plans: HashMap<u32, Vec<u32>>,
+    /// The lambda leaves of nested arguments a plan holds, not yet
+    /// reached: [`drive`] puts a placeholder where each goes (design 523).
+    held: HashSet<u32>,
+    /// Each held lambda leaf's placeholder: what it is typed against once
+    /// its call's joins settle (design 523).
+    leaf_expect: HashMap<u32, Ty>,
     /// Each `take` whose type a call's type parameter decides: an argument
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
@@ -734,6 +743,8 @@ impl<'e, 'a> Walk<'e, 'a> {
             join_vars: HashSet::new(),
             arg_joins: HashMap::new(),
             arg_plans: HashMap::new(),
+            held: HashSet::new(),
+            leaf_expect: HashMap::new(),
             take_sites: Vec::new(),
             untyped_lits: Vec::new(),
             let_lambdas: HashMap::new(),
@@ -1168,7 +1179,14 @@ impl Walk<'_, '_> {
             self.skip = Some(n);
             return;
         };
-        let expect = match self.child_expect(n, kind) {
+        // A held lambda leaf is typed against its placeholder, not as its
+        // parent's child: that frame is closed (design 523).
+        let leaf = self
+            .leaf_expect
+            .get(&n)
+            .cloned()
+            .map(|v| self.leaf_type(&v));
+        let expect = match leaf.map(Expect::Ty).or_else(|| self.child_expect(n, kind)) {
             Some(e) => self.held_first(kind, e),
             None => {
                 self.skip = Some(n);
@@ -1242,6 +1260,12 @@ impl Walk<'_, '_> {
                 }
             }
         }
+        // A held lambda leaf fills its placeholder, not a child of the
+        // argument list (design 523).
+        if let Some(v) = self.leaf_expect.get(&node).cloned() {
+            self.try_unify(&ty, &v);
+            return;
+        }
         self.child_done(node, kind, ty);
     }
 
@@ -1284,6 +1308,21 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// The open frame's first live child ([`Self::live_kid`]), `None` when
+    /// it has none. A child once dead stays dead, so the frame's `dead`
+    /// count moves past each child once: linear over the frame's children.
+    fn first_live_kid(&mut self) -> Option<(u32, Ty)> {
+        let f = self.frames.last()?;
+        let rest = f.kids.get(f.dead..).unwrap_or_default();
+        let found = rest.iter().position(|(k, t)| self.live_kid(*k, t));
+        let at = f.dead + found.unwrap_or(rest.len());
+        let kid = f.kids.get(at).cloned();
+        if let Some(f) = self.frames.last_mut() {
+            f.dead = at;
+        }
+        kid
+    }
+
     /// What the open parent expects of its child `n`; `None` skips `n`.
     fn child_expect(&mut self, n: u32, kind: SyntaxKind) -> Option<Expect> {
         let Some(parent) = self.frames.last() else {
@@ -1296,12 +1335,6 @@ impl Walk<'_, '_> {
         let p_last = parent.last_expr;
         let p_ann = parent.ann.clone();
         let p_kid0 = parent.kids.first().map(|(_, t)| t.clone());
-        // A list's first element that is not `Never` (DOC-SPEC 4, rule 2).
-        let p_live0 = parent
-            .kids
-            .iter()
-            .find(|(_, t)| !matches!(self.tab.walk(t), Ty::Never))
-            .cloned();
         let p_range = parent.range;
         let p_has_else = parent.has_else;
         let p_first = parent.first.clone();
@@ -1572,7 +1605,14 @@ impl Walk<'_, '_> {
                     },
                     _ => None,
                 };
-                let joined = match (&elem, p_live0) {
+                // Later elements join the first live one (DOC-SPEC 4,
+                // rule 2).
+                let live0 = if elem.is_none() {
+                    self.first_live_kid()
+                } else {
+                    None
+                };
+                let joined = match (&elem, live0) {
                     (None, Some((first, t))) => {
                         self.join_kids.insert(n);
                         Some(self.join_expect(Some(first), &t))
@@ -2058,8 +2098,8 @@ impl Walk<'_, '_> {
                         let live = f
                             .kids
                             .iter()
-                            .map(|(_, t)| t)
-                            .find(|t| !matches!(self.tab.walk(t), Ty::Never));
+                            .find(|(k, t)| self.live_kid(*k, t))
+                            .map(|(_, t)| t);
                         let t = live.unwrap_or(t).clone();
                         Ty::prelude("List", vec![self.join_of(&f.kids, t)])
                     }
@@ -4199,8 +4239,9 @@ impl Walk<'_, '_> {
     /// Opens a join for each of the call's own type variables still
     /// undecided, over its values at the arguments of the parameters that
     /// mention it ([`Self::open_arg_join`]; decisions RC-8b, RC-8h). Every
-    /// deferred lambda of a call with a join is typed after the rest,
-    /// against the settled variables (decision RC-8e).
+    /// deferred lambda of a call with a join, an argument or a leaf of one
+    /// ([`Self::deferred_leaves`]), is typed after the rest, against the
+    /// settled variables, in source order (decisions RC-8e, RC-8l).
     fn open_arg_joins(
         &mut self,
         list: u32,
@@ -4225,11 +4266,18 @@ impl Walk<'_, '_> {
             .into_iter()
             .map(|(a, p)| (a, p.ty.clone()))
             .collect();
-        let deferred: Vec<u32> = args
-            .iter()
-            .copied()
-            .filter(|&a| self.deferred_arg(a))
-            .collect();
+        let mut deferred: Vec<u32> = Vec::new();
+        let mut leaves: Vec<u32> = Vec::new();
+        for &a in args {
+            match self.deferred_leaves(a) {
+                join::Deferred::Whole => deferred.push(a),
+                // A leaf an outer call's plan holds already stays there.
+                join::Deferred::Leaves(l) => {
+                    leaves.extend(l.into_iter().filter(|x| !self.held.contains(x)));
+                }
+                join::Deferred::None => {}
+            }
+        }
         let deferred_set: HashSet<u32> = deferred.iter().copied().collect();
         let joins: Vec<ArgJoin> = vars
             .into_iter()
@@ -4239,9 +4287,77 @@ impl Walk<'_, '_> {
             return;
         }
         self.arg_joins.insert(list, joins);
+        self.held.extend(leaves.iter().copied());
+        deferred.extend(leaves);
+        // Nodes are numbered in source order.
+        deferred.sort_unstable();
         if !deferred.is_empty() {
             self.arg_plans.insert(list, deferred);
         }
+    }
+
+    /// Puts a placeholder where held lambda leaf `n` goes in its parent,
+    /// as [`drive`] reaches it (design 523): a variable bound to what the
+    /// parent expects of it, `Unknown` when that is `Unknown` or lost to
+    /// an error reported elsewhere, open when the parent expects nothing.
+    /// It adds no value to a join ([`Self::placeholder`]); the leaf is
+    /// typed against it after its call's joins settle. Under `skip`, no
+    /// placeholder: the leaf is never entered.
+    fn hold(&mut self, n: u32) {
+        // Unreachable by construction (no skip covers a held leaf); kept
+        // so a skipped subtree can never get a placeholder.
+        if self.skip.is_some() {
+            return;
+        }
+        // A held list's element: its own expected type, so the placeholder
+        // takes the call's join as the list does.
+        let held_elem = self
+            .frames
+            .last()
+            .filter(|f| f.kind == Some(SyntaxKind::ListExpr))
+            .and_then(|f| self.held_joins.get(&f.node))
+            .map(|t| self.tab.resolve(t));
+        let expect = match held_elem {
+            Some(Ty::Named(Def::Prelude("List"), a)) => a.first().cloned().map(Expect::Ty),
+            _ => {
+                let joined = self.join_kids.contains(&n);
+                let e = self.child_expect(n, SyntaxKind::Lambda);
+                if !joined {
+                    self.join_kids.remove(&n);
+                }
+                e
+            }
+        };
+        let probe = Frame {
+            node: n,
+            kind: Some(SyntaxKind::Lambda),
+            expect: expect.clone(),
+            ..Frame::default()
+        };
+        let v = match expect {
+            _ if self.lambda_expect_lost(&probe) => Ty::Unknown,
+            Some(Expect::Ty(t)) => t,
+            _ => self.tab.fresh(Origin::Param),
+        };
+        self.leaf_expect.insert(n, v.clone());
+        self.child_done(n, Some(SyntaxKind::Lambda), v);
+    }
+
+    /// What a held lambda leaf with placeholder `v` is typed against once
+    /// its call's joins settle, the argument list's frame on top: `v`, or
+    /// `Unknown` when `v` is still an open join variable and an E0200 in
+    /// the arguments kept the join from reaching it (the one report).
+    fn leaf_type(&self, v: &Ty) -> Ty {
+        let t = self.tab.resolve(v);
+        let open = matches!(t, Ty::Var(x) if self.join_vars.contains(&x));
+        let mismatch = || {
+            self.frames
+                .last()
+                .and_then(|f| self.out.get(f.errs_at..))
+                .is_some_and(|ds| ds.iter().any(|d| d.code == "E0200"))
+        };
+        // Pinned by check/1316 `statement_branch` and `empty_branch`.
+        if open && mismatch() { Ty::Unknown } else { t }
     }
 
     /// The deferred lambdas of argument list `n`, which [`drive`] enters
@@ -6789,11 +6905,14 @@ fn ordered(t: &Ty) -> bool {
 /// Walks the subtree of `tree` at `root` with `w` in preorder, with an
 /// explicit stack, except that an argument list's deferred lambdas are
 /// entered after its other arguments, once its joins settle (decision
-/// RC-8e). Typing order only: evaluation keeps source order (DOC-SPEC 6,
-/// Order).
+/// RC-8e), and so are the lambda leaves of its nested arguments: where
+/// one is reached it gets a placeholder ([`Walk::hold`]; design 523).
+/// Typing order only: evaluation keeps source order (DOC-SPEC 6, Order).
 fn drive(w: &mut Walk<'_, '_>, tree: &agl_syntax::Tree, root: u32) {
     enum Step {
         Enter(u32),
+        /// A held lambda leaf, entered when it has a placeholder.
+        Leaf(u32),
         Settle(u32),
         Leave(u32),
     }
@@ -6803,7 +6922,15 @@ fn drive(w: &mut Walk<'_, '_>, tree: &agl_syntax::Tree, root: u32) {
     let mut stack = vec![Step::Enter(root)];
     while let Some(step) = stack.pop() {
         let n = match step {
+            Step::Enter(n) if w.held.remove(&n) => {
+                w.hold(n);
+                continue;
+            }
             Step::Enter(n) => n,
+            Step::Leaf(n) if w.leaf_expect.contains_key(&n) => n,
+            // Unreachable by construction: `hold` gives every leaf it
+            // reaches a placeholder before its `Leaf` step pops.
+            Step::Leaf(_) => continue,
             Step::Settle(n) => {
                 w.settle_arg_joins(n);
                 continue;
@@ -6822,7 +6949,13 @@ fn drive(w: &mut Walk<'_, '_>, tree: &agl_syntax::Tree, root: u32) {
         });
         match w.later_args(n) {
             Some(later) => {
-                stack.extend(later.iter().rev().map(|&k| Step::Enter(k)));
+                stack.extend(later.iter().rev().map(|&k| {
+                    if w.held.contains(&k) {
+                        Step::Leaf(k)
+                    } else {
+                        Step::Enter(k)
+                    }
+                }));
                 stack.push(Step::Settle(n));
                 stack.extend(kids.filter(|k| !later.contains(k)).map(Step::Enter));
             }

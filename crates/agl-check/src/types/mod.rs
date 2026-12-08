@@ -9,6 +9,7 @@
 mod bounds;
 mod clash;
 pub(crate) mod consts;
+pub(crate) mod deep_uses;
 mod env;
 mod exposed;
 mod impls;

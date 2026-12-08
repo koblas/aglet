@@ -107,8 +107,8 @@ fn no_else(g: fn(Int) -> Int; c: Bool) -> Int {
 }
 
 // A branch that is empty or ends in a statement holds no value: the `if`
-// stays deferred, so its lambda takes `g`'s type and the branch's `()` is
-// the one E0200.
+// is typed in order, its lambda leaf after the join (decision RC-8l), and
+// the branch's `()` is the one E0200.
 fn statement_branch(g: fn(Int) -> Int; c: Bool) -> Int {
   let xs = spread(
     g,

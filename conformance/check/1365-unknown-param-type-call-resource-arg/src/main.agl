@@ -1,0 +1,13 @@
+module app
+
+// A type parameter its signature never writes keeps its reading when an
+// unrelated parameter's type is unknown (design 520): `S` may stand for
+// a resource, as it may with `z: Int`. E0199 at `Nope` alone, nothing
+// at the call.
+resource type Wrap<S> = { s: S }
+
+fn f<S>(z: Nope) -> Int { 0 }
+
+fn g(w: take Wrap<Int>) -> Int {
+  f<Wrap<Int>>(5)
+}

@@ -4,7 +4,7 @@
 //!
 //! Type syntax nests only inside `< >` and `( )` regions and function-type
 //! return links, which the parser bounds (decision P-16), so lowering may
-//! recurse; it also stops at [`MAX_DEPTH`].
+//! recurse; it also stops at [`MAX_WRITTEN_DEPTH`].
 
 use super::std_sigs::StdShape;
 use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
@@ -42,6 +42,11 @@ fn lookup_work(n: usize) {
 /// The most nodes a refinement's substituted base may have
 /// in its declaration's own parameters ([`Env::chain`]).
 pub(crate) const MAX_BASE_NODES: usize = 1024;
+
+/// How deep [`Env::lower`] follows type syntax: the parser's nesting
+/// limit, so a written type lowers whole however its depth compares with
+/// [`MAX_DEPTH`].
+const MAX_WRITTEN_DEPTH: usize = agl_syntax::MAX_DEPTH as usize;
 
 /// How a refinement declaration's chain of bases ends ([`Env::chain`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,6 +150,10 @@ pub(crate) struct Env<'a> {
     /// parameters put in, passes [`MAX_BASE_NODES`] nodes (E0254), or is
     /// built on one: its base is `Unknown`.
     pub(crate) too_large: std::collections::HashSet<(usize, u32)>,
+    /// Each `PathType` node, by unit and node, whose chain of refinement
+    /// bases is too deep and has its E0254 at its use
+    /// ([`super::deep_uses::check`]): it lowers to `Unknown`.
+    pub(crate) deep_uses: std::cell::RefCell<std::collections::HashSet<(usize, u32)>>,
     /// The member mistakes already reported in each unit's refinement
     /// bounds, so its body does not report one again (N-17).
     pub(crate) bound_members: std::cell::RefCell<std::collections::HashMap<usize, MemberSeen>>,
@@ -1096,7 +1105,7 @@ impl<'a> Env<'a> {
     }
 
     fn lower_at(&self, sc: &Scope, n: u32, depth: usize) -> Ty {
-        if depth > MAX_DEPTH {
+        if depth > MAX_WRITTEN_DEPTH {
             return Ty::Unknown;
         }
         let Some(ast) = self.ast(sc.unit) else {
@@ -1131,6 +1140,10 @@ impl<'a> Env<'a> {
                     .collect();
                 let result = r.map_or(Ty::Unit, |r| self.lower_at(sc, r, depth + 1));
                 Ty::Fn(params, Box::new(result))
+            }
+            // A chain too deep has its E0254 where it is written.
+            Some(SyntaxKind::PathType) if self.deep_uses.borrow().contains(&(sc.unit, n)) => {
+                Ty::Unknown
             }
             // A wrong number of arguments has its E0200 (decision GN-7).
             Some(SyntaxKind::PathType) if self.arity(sc, n).is_some() => Ty::Unknown,
@@ -2311,6 +2324,16 @@ impl<'a> Env<'a> {
             .unwrap_or(Found::Nothing)
     }
 
+    /// The member `name` of `t`'s own level only, inherent first, then
+    /// from the impls for `t`: what a refinement's type path reaches
+    /// (DOC-SPEC 12, decision SB-6b).
+    pub(crate) fn member_here(&self, t: &Ty, name: &str) -> Found {
+        match self.inherent_here(t, name) {
+            Found::Nothing => self.iface_here(t, name),
+            found => found,
+        }
+    }
+
     /// `t`'s own inherent member `name`, or the one its prelude listing
     /// gives; not a type parameter's.
     fn inherent_here(&self, t: &Ty, name: &str) -> Found {
@@ -2468,6 +2491,63 @@ impl<'a> Env<'a> {
         // many.
         seen.len() == MAX_REFINEMENT_LEVELS + 1
             && last.and_then(|l| self.refinement_base(&l)).is_some()
+    }
+
+    /// Whether `t`'s refinement chain is deeper than
+    /// `MAX_REFINEMENT_LEVELS` levels without meeting a cycle of bases, a
+    /// level that is its own base, or a level twice: those have their
+    /// E0254 at their declarations (DOC-SPEC 12). `rooted` holds, for
+    /// types whose chain was found to end at a root, how many refinement
+    /// levels lie above it; this walk adds the ones it finds, so asking
+    /// about each type of a nest costs one level each.
+    pub(crate) fn too_deep(
+        &self,
+        t: &Ty,
+        rooted: &mut std::collections::HashMap<Ty, usize>,
+    ) -> bool {
+        let mut path: Vec<Ty> = Vec::new();
+        let mut l = t.clone();
+        let above = loop {
+            if let Some(&r) = rooted.get(&l) {
+                break r;
+            }
+            // Each level so far has a base: one past the limit is too
+            // deep.
+            if path.len() > MAX_REFINEMENT_LEVELS {
+                return true;
+            }
+            if self.in_cycle(&l) {
+                return false;
+            }
+            let Some(b) = self.refinement_base(&l) else {
+                break 0;
+            };
+            // No level is its own base or met twice: a declaration whose
+            // chain does that is in `cyclic` (`refine_decl`), which
+            // `in_cycle` answers first, and `path`'s length bounds the
+            // walk besides.
+            path.push(l);
+            l = b;
+        };
+        let total = path.len().saturating_add(above);
+        for (i, p) in path.into_iter().enumerate() {
+            rooted.insert(p, total.saturating_sub(i));
+        }
+        total > MAX_REFINEMENT_LEVELS
+    }
+
+    /// The index of the type parameter of refinement declaration
+    /// `(unit, decl)` that its chain, walked in its own parameters, ends
+    /// at as a bare parameter: 0 for `W<T> = T`, `V<T> = W<T>` and
+    /// `Fst<A, B> = A`, none for `L<T> = List<T>`.
+    pub(crate) fn spine_arg(&self, (unit, decl): (usize, u32)) -> Option<usize> {
+        let ast = self.ast(unit)?;
+        let base = crate::lower::refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
+        let base = self.lower(&self.decl_scope(unit, decl), base);
+        match self.levels(&base).last()? {
+            Ty::Param(p) if p.unit == unit && p.owner == decl => Some(p.index),
+            _ => None,
+        }
     }
 
     /// `t`, then each base of its refinement chain in turn, nearest

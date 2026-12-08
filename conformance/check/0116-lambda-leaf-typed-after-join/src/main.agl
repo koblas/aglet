@@ -1,0 +1,17 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn app<T>(p: (T, fn(T) -> T); y: T) -> T { y }
+
+// A lambda leaf is typed after the join, against the type the argument's
+// other leaves gave it: `x` is `Int`, so `x - 200` needs no proof
+// (decision RC-8l).
+fn leaf_takes_join() -> Int {
+  let n = app((big(), fn(x) { x - 200 }), y: fifty())
+  return n
+}

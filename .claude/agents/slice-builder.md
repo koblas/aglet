@@ -1,7 +1,7 @@
 ---
 name: slice-builder
 description: Implements one aglet slice from its reviewed design note and its red conformance cases, in a context of its own, so the edit-and-test loop does not grow the main session. Writes the Rust, blesses the expected files, runs the gate once, commits a WIP commit and reports. Hands back a partial build for a fresh builder to continue when the slice is long. Also applies a reviewer fix pass from a brief that names the findings. Invoke at agl-slice step 5, and as a fresh spawn for a continuation or for the fix pass at step 8. It does not design, review, record decisions or open the PR.
-tools: Read, Edit, Write, Glob, Grep, Bash, LSP
+tools: Read, Edit, Write, Glob, Grep, Bash
 model: opus
 effort: high
 color: green
@@ -34,8 +34,7 @@ Stop and report, no working round it, when: note wrong or silent on something co
 - Don't reread what you edited; Edit fails if text not there.
 - Keep output short: `2>&1 | tail -40` on build, `--status-level fail` on nextest. Never pipe gate itself.
 - Find definitions and outlines with `rg`, several searches in one call.
-- Before changing signature, or when name is shared by several items, list every caller: LSP `workspaceSymbol` with the name, then `incomingCalls` or `findReferences` at line it gives. `rg` misses caller through trait or re-export, hits same-named functions.
-- LSP says "No symbols found" on first call → still indexing; retry once. Never `documentSymbol` on large file: prints every field.
+- Before changing signature, list every caller: `rg -n '\bname\('` across `crates`. Caller it misses shows up in clippy.
 
 ## Checkpoint
 

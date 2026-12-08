@@ -1,0 +1,37 @@
+module app
+
+// An interface path with the wrong number of arguments and no receiver
+// settles nothing: the shape's E0200 is the one report, with no E0210 for
+// `Self` (decision IP-6c). A receiver's `Self` is a cause of its own: `P`
+// not implementing `Show2` stays E0240 beside the arity's E0200.
+interface Mk {
+  fn mk(x: Self, y: Self) -> Int
+}
+
+impl Mk for Int {
+  fn mk(x: Int, y: Int) -> Int {
+    x + y
+  }
+}
+
+fn too_few(a: Int) -> Int {
+  Mk.mk(a)
+}
+
+fn none() -> Int {
+  Mk.mk()
+}
+
+fn too_many(a: Int) -> Int {
+  Mk.mk(a, a, a)
+}
+
+interface Show2 {
+  fn show2(self) -> Int
+}
+
+type P = { x: Int }
+
+fn receiver(p: P) -> Int {
+  Show2.show2(p, 1)
+}

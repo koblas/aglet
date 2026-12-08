@@ -32,6 +32,17 @@ pub(super) struct CallPlan {
     slots: Vec<(ParamId, Vec<u32>)>,
 }
 
+/// What of a call's argument is typed after the call's joins settle
+/// ([`Walk::deferred_leaves`]).
+pub(super) enum Deferred {
+    /// The argument itself, an unannotated lambda.
+    Whole,
+    /// The unannotated lambdas it is built around, in source order.
+    Leaves(Vec<u32>),
+    /// Nothing.
+    None,
+}
+
 /// One value at a position of a join.
 #[derive(Clone)]
 enum Val {
@@ -138,7 +149,7 @@ impl Walk<'_, '_> {
     /// container (decisions RC-8c, RC-8k): each position holds one of the
     /// callee's own type parameters, as `own` names it, unbounded and held
     /// bare by every parameter that mentions it. Shared by a call's typing
-    /// (instantiated types) and [`Self::deferred_arg`] (declared types).
+    /// (instantiated types) and [`Self::deferred_leaves`] (declared types).
     fn container_params(
         &self,
         result: &Ty,
@@ -240,7 +251,7 @@ impl Walk<'_, '_> {
     /// through blocks, parentheses and the branches of an `if` or `match`
     /// each live one of which is a container; `None` for a value not built
     /// at the join.
-    fn parts(&self, n: u32, depth: usize) -> Option<Vec<Vec<(u32, Ty)>>> {
+    pub(super) fn parts(&self, n: u32, depth: usize) -> Option<Vec<Vec<(u32, Ty)>>> {
         if depth > MAX_DEPTH {
             return None;
         }
@@ -303,25 +314,16 @@ impl Walk<'_, '_> {
             return e;
         };
         let t = self.tab.resolve(t);
+        let pkind = parent.kind;
+        let first_none = parent.first.is_none();
         // The first value that is not `Never`, as the join counts them.
-        let piece = match parent.kind {
-            Some(SyntaxKind::ListExpr)
-                if parent
-                    .kids
-                    .iter()
-                    .all(|(_, k)| matches!(self.tab.walk(k), Ty::Never)) =>
-            {
-                match t {
-                    Ty::Named(Def::Prelude("List"), a) => a.into_iter().next(),
-                    _ => None,
-                }
-            }
-            Some(SyntaxKind::IfExpr) if parent.first.is_none() => Some(t),
-            Some(SyntaxKind::MatchExpr)
-                if kind == SyntaxKind::MatchArm && parent.first.is_none() =>
-            {
-                Some(t)
-            }
+        let piece = match pkind {
+            Some(SyntaxKind::ListExpr) if self.first_live_kid().is_none() => match t {
+                Ty::Named(Def::Prelude("List"), a) => a.into_iter().next(),
+                _ => None,
+            },
+            Some(SyntaxKind::IfExpr) if first_none => Some(t),
+            Some(SyntaxKind::MatchExpr) if kind == SyntaxKind::MatchArm && first_none => Some(t),
             _ => None,
         };
         let Some(piece) = piece else {
@@ -491,9 +493,14 @@ impl Walk<'_, '_> {
     }
 
     /// The type of a join with no expected type of values `vals` (design
-    /// 295, §2), `None` when none is live.
+    /// 295, §2), `None` when none is live. A held lambda leaf is not one
+    /// of them (design 523).
     pub(super) fn join_values(&mut self, vals: &[(u32, Ty)]) -> Option<Ty> {
-        let vals = vals.iter().map(|(n, t)| Val::Expr(*n, t.clone())).collect();
+        let vals = vals
+            .iter()
+            .filter(|(n, t)| self.live_kid(*n, t))
+            .map(|(n, t)| Val::Expr(*n, t.clone()))
+            .collect();
         self.join_at(vals, 0)
     }
 
@@ -801,7 +808,14 @@ impl Walk<'_, '_> {
             };
             match self.parts(*n, 0) {
                 Some(slots) => {
-                    let kids = slots.get(i).cloned().unwrap_or_default();
+                    // A held lambda leaf is open there (design 523).
+                    let kids: Vec<(u32, Ty)> = slots
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|(k, t)| self.live_kid(*k, t))
+                        .collect();
                     let live = kids
                         .iter()
                         .any(|(_, k)| !matches!(self.tab.resolve(k), Ty::Never | Ty::Unknown));
@@ -931,17 +945,30 @@ impl Walk<'_, '_> {
         Some(j)
     }
 
-    /// Whether argument `a` is typed after its call's joins settle, adding
-    /// no value to them (decisions RC-8e, RC-8h, RC-8k): a lambda with a
-    /// parameter written without a type, or a value built at the join
-    /// around one (a list, a tuple, a container call, an `if` or `match`
-    /// each of whose branches is built), in parentheses or not.
-    pub(super) fn deferred_arg(&self, a: u32) -> bool {
+    /// What of argument `a` is typed after its call's joins settle, adding
+    /// no value to them (decisions RC-8e, RC-8h, RC-8k, RC-8l): the whole
+    /// argument when it is, in parentheses or not, a lambda with a
+    /// parameter written without a type; else each such lambda reached
+    /// through the values built at the join around it (a list, a tuple, a
+    /// container call, an `if` or `match` each of whose branches is
+    /// built), in source order.
+    pub(super) fn deferred_leaves(&self, a: u32) -> Deferred {
         let mut stack: Vec<u32> = self.ast.nodes(a).last().into_iter().collect();
+        let mut leaves = Vec::new();
+        // Still at the argument's own expression, through parentheses.
+        let mut top = true;
         while let Some(x) = stack.pop() {
             match self.ast.kind(x) {
-                Some(SyntaxKind::Lambda) if self.unannotated(x) => return true,
-                Some(SyntaxKind::ParenExpr) => stack.extend(self.ast.nodes(x)),
+                Some(SyntaxKind::Lambda) if self.unannotated(x) => {
+                    if top {
+                        return Deferred::Whole;
+                    }
+                    leaves.push(x);
+                }
+                Some(SyntaxKind::ParenExpr) => {
+                    stack.extend(self.ast.nodes(x));
+                    continue;
+                }
                 Some(SyntaxKind::ListExpr | SyntaxKind::TupleExpr) => self.held(x, &mut stack),
                 Some(SyntaxKind::IfExpr | SyntaxKind::MatchExpr) => {
                     for leaf in self.built(x).unwrap_or_default() {
@@ -951,8 +978,27 @@ impl Walk<'_, '_> {
                 Some(SyntaxKind::CallExpr) if self.container_call(x) => self.held(x, &mut stack),
                 _ => {}
             }
+            top = false;
         }
-        false
+        if leaves.is_empty() {
+            return Deferred::None;
+        }
+        // Nodes are numbered in source order.
+        leaves.sort_unstable();
+        leaves.dedup();
+        Deferred::Leaves(leaves)
+    }
+
+    /// Whether node `n`, through parentheses, is a held lambda leaf's
+    /// placeholder: open, it adds no value to a join (design 523).
+    pub(super) fn placeholder(&self, n: u32) -> bool {
+        !self.leaf_expect.is_empty() && self.leaf_expect.contains_key(&self.tail_value(n))
+    }
+
+    /// Whether child `n` of type `t` adds a value to a join: it is not
+    /// `Never` (DOC-SPEC 4, rule 2) nor a placeholder (design 523).
+    pub(super) fn live_kid(&self, n: u32, t: &Ty) -> bool {
+        !matches!(self.tab.walk(t), Ty::Never) && !self.placeholder(n)
     }
 
     /// Pushes onto `stack` the values built expression `x` holds: a list's
@@ -1282,9 +1328,10 @@ impl Walk<'_, '_> {
     /// container built at the call, its children at each position of `p`;
     /// any other value, its type at each of `var`'s positions in `p`, as a
     /// fixed value. An open position adds none, nor does a position a
-    /// join found open (decision RC-8g).
+    /// join found open (decision RC-8g), nor a held lambda leaf (design
+    /// 523).
     fn values_at(&mut self, var: u32, p: &Ty, (n, t): (u32, &Ty), at: &mut Vec<Val>, depth: usize) {
-        if depth > MAX_DEPTH {
+        if depth > MAX_DEPTH || !self.live_kid(n, t) {
             return;
         }
         let p = self.tab.resolve(p);
