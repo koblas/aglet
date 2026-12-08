@@ -4,6 +4,7 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+use agl::guide;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -1053,4 +1054,49 @@ fn explain_rejects_an_unknown_name_and_points_an_old_number_at_the_names() {
             "{name}: {err}"
         );
     }
+}
+
+fn guide_cmd(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(args)
+        .output()
+        .expect("run agl")
+}
+
+#[test]
+fn guide_prints_the_source_without_its_comments() {
+    let o = guide_cmd(&["guide"]);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8(o.stdout).expect("utf-8");
+    assert_eq!(out, guide::strip(guide::SOURCE));
+    assert!(!out.contains("<!--"));
+}
+
+#[test]
+fn guide_json_is_one_line_of_sections_in_order() {
+    let o = guide_cmd(&["--json", "guide"]);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8(o.stdout).expect("utf-8");
+    assert_eq!(out.lines().count(), 1, "{out}");
+    let v: serde_json::Value = serde_json::from_str(&out).expect("json");
+    let want = guide::split(&guide::strip(guide::SOURCE)).expect("split");
+    assert_eq!(v["title"], want.title.as_str());
+    let sections = v["sections"].as_array().expect("sections");
+    let ids: Vec<&str> = sections
+        .iter()
+        .map(|s| s["id"].as_str().expect("id"))
+        .collect();
+    let want_ids: Vec<&str> = want.sections.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, want_ids);
+    for (s, w) in sections.iter().zip(&want.sections) {
+        assert_eq!(s["title"], w.title.as_str());
+        assert_eq!(s["body"], w.body.as_str());
+    }
+}
+
+#[test]
+fn guide_with_an_argument_is_a_usage_error() {
+    let o = guide_cmd(&["guide", "extra"]);
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert!(o.stdout.is_empty());
 }

@@ -1,7 +1,8 @@
 //! `agl`: the AGL toolchain (spec section 14).
 //!
 //! Bootstrap state: `lex`, `parse`, `check`, `fix`, `fmt`, `explain`, `api`
-//! and `test` (the core language, design 028) work.
+//! and `test` (the core language, design 028) work, and `guide` prints the
+//! language reference.
 //! `check` on a package (a directory with `agl.toml`) also runs the names
 //! checks; on anything else it runs the lexer, the parser and formatting.
 //! Every other spec command is present and reports that it is not built yet,
@@ -15,6 +16,8 @@ use clap::{Parser, Subcommand};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+use agl::guide;
 
 // `print!` and friends panic when the stream fails, as it does when the
 // reader closes the pipe (`agl check | head`, #249). These drop the error:
@@ -180,8 +183,29 @@ fn run(cli: Cli) -> u8 {
         Command::Query {
             kind: QueryKind::Overflow { func },
         } => query_overflow(Path::new("."), &func, cli.json),
-        Command::Run { .. } | Command::Build { .. } | Command::Guide => {
+        Command::Guide => guide_cmd(cli.json),
+        Command::Run { .. } | Command::Build { .. } => {
             errln!("agl: this command is not implemented yet in the bootstrap compiler");
+            USAGE
+        }
+    }
+}
+
+/// `agl guide`: prints the language reference; with `json`, one object
+/// holding its sections.
+fn guide_cmd(json: bool) -> u8 {
+    let text = guide::strip(guide::SOURCE);
+    if !json {
+        out!("{text}");
+        return OK;
+    }
+    match guide::split(&text) {
+        Ok(g) => {
+            outln!("{}", g.to_json());
+            OK
+        }
+        Err(e) => {
+            errln!("agl: guide: {e}");
             USAGE
         }
     }
