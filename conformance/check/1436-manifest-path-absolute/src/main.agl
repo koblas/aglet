@@ -1,0 +1,6 @@
+module app
+
+// An absolute `path` ties the build to one machine (decision LK-9); an
+// empty one names no directory (decision LK-37).
+
+pub fn one() -> Int { 1 }

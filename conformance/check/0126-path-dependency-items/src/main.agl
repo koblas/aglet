@@ -1,0 +1,17 @@
+module app
+
+import pay.accounts
+
+// The handle `pay` names a package that calls itself `billing` (DOC-SPEC 3,
+// "Handles"; decision LK-12). Its types, variants and functions are real.
+
+fn post(a: accounts.Account) -> Int {
+  match accounts.open(a) {
+    accounts.Opened(cents) => cents + accounts.fee(a),
+    accounts.Closed => 0,
+  }
+}
+
+pub fn first() -> Int {
+  post(accounts.Account(id: 1, cents: 10))
+}

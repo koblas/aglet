@@ -1,0 +1,10 @@
+module app
+
+import billing
+
+// A dependency whose only finding is its formatting still loads: formatting
+// is not checked across packages (decision LK-34).
+
+pub fn fee() -> Int {
+  billing.fee()
+}

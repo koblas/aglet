@@ -1,0 +1,5 @@
+module ledger
+
+pub fn base() -> Int {
+  1
+}

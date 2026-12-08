@@ -1,0 +1,9 @@
+module billing.invoices
+
+pub type Invoice =
+  | Anything(count: Int)
+  | Nothing
+
+pub fn count() -> Int {
+  0
+}

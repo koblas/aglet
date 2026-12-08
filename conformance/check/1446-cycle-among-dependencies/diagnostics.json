@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-cycle-forbidden",
+    "docs": "agl explain package-cycle-forbidden",
+    "fixes": [],
+    "message": "packages depend on each other in a cycle: path+deps/billing → path+deps/ledger → path+deps/billing; no package on it loads",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

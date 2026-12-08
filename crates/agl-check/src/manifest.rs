@@ -13,7 +13,7 @@ use toml::de::{DeTable, DeValue};
 #[derive(Debug)]
 pub(crate) struct Manifest {
     pub(crate) name: String,
-    pub(crate) dependencies: Vec<String>,
+    pub(crate) dependencies: Vec<Dependency>,
     /// The handles `[grants] foreign` lists: packages that may declare
     /// foreign items (spec section 8). `None` when `[grants]` or `foreign`
     /// has the wrong shape, which is its own E0940 (decision SI-16).
@@ -24,6 +24,28 @@ pub(crate) struct Manifest {
     /// `[bootstrap.limits]`: the interpreter's limits for this package,
     /// a toolchain setting the spec does not name (decision TL-9).
     pub(crate) limits: LimitSettings,
+}
+
+/// One `[dependencies]` entry whose handle is valid (decisions PK-5, MF-3).
+#[derive(Clone, Debug)]
+pub(crate) struct Dependency {
+    pub(crate) handle: String,
+    /// The handle's key: where a diagnostic about the package it names
+    /// sits (decision LK-27).
+    pub(crate) span: Span,
+    /// Where the package is; `None` when the entry's shape or a value is
+    /// wrong (its own E0940), so the package does not load.
+    pub(crate) source: Option<DependencySource>,
+}
+
+/// Where a dependency is, as its entry writes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum DependencySource {
+    /// A relative directory (decision LK-9).
+    Path(String),
+    /// A repository and an exact revision, 7 to 40 lowercase hex digits
+    /// (decision LK-8).
+    Git { url: String, rev: String },
 }
 
 /// The limits a package's `[bootstrap.limits]` table sets; each one left
@@ -351,7 +373,7 @@ fn read_dependencies(
     name: Option<&str>,
     repeated: Vec<(Span, String)>,
     diags: &mut Vec<Diagnostic>,
-) -> Vec<String> {
+) -> Vec<Dependency> {
     diags.extend(repeated.into_iter().map(|(span, handle)| {
         Diagnostic::error(
             "package-handle-duplicate",
@@ -386,9 +408,9 @@ fn read_dependencies(
         } else {
             None
         };
-        if let Err(d) = dependency_shape(handle, value) {
-            diags.push(d);
-        }
+        let source = dependency_shape(handle, value)
+            .map_err(|d| diags.push(d))
+            .ok();
         match why {
             Some(why) => {
                 let r = key.span();
@@ -400,16 +422,30 @@ fn read_dependencies(
                     ),
                 ));
             }
-            None => dependencies.push(handle.to_string()),
+            None => {
+                let r = key.span();
+                dependencies.push(Dependency {
+                    handle: handle.to_string(),
+                    span: Span::new(r.start, r.end),
+                    source,
+                });
+            }
         }
     }
+    // The table iterates by key; a build walks entries in manifest order
+    // (decision LK-27).
+    dependencies.sort_by_key(|d| d.span.start);
     dependencies
 }
 
-/// Whether a dependency's value has one of its two shapes, `{ path = … }`
-/// or `{ git = …, rev = … }`, each a string; else the E0940 at the first
-/// thing wrong.
-fn dependency_shape(handle: &str, value: &Spanned<DeValue<'_>>) -> Result<(), Diagnostic> {
+/// Where a dependency is, when its value has one of its two shapes,
+/// `{ path = … }` or `{ git = …, rev = … }`, each a string, with a
+/// relative `path` and a `rev` of 7 to 40 lowercase hex digits (decisions
+/// LK-8, LK-9); else the E0940 at the first thing wrong.
+fn dependency_shape(
+    handle: &str,
+    value: &Spanned<DeValue<'_>>,
+) -> Result<DependencySource, Diagnostic> {
     let h = handle.escape_debug();
     let forms = format!(
         "a dependency is `{h} = {{ path = \"../{h}\" }}` or \
@@ -440,8 +476,48 @@ fn dependency_shape(handle: &str, value: &Spanned<DeValue<'_>>) -> Result<(), Di
     let path = entry(table, "path");
     let git = entry(table, "git");
     let rev = entry(table, "rev");
+    let text = |v: &Spanned<DeValue<'_>>| match v.get_ref() {
+        DeValue::String(s) => s.to_string(),
+        _ => String::new(),
+    };
     let wrong = match (path, git, rev) {
-        (Some(_), None, None) | (None, Some(_), Some(_)) => return Ok(()),
+        (Some((_, p)), None, None) => {
+            let value = text(p);
+            if value.is_empty() {
+                // Decision LK-37: an empty path names no directory.
+                return Err(at(
+                    p,
+                    format!(
+                        "`path` of dependency `{h}` is empty; write the package's directory \
+                         relative to this package's, as `../{h}`"
+                    ),
+                ));
+            }
+            if is_absolute(&value) {
+                return Err(at(
+                    p,
+                    format!(
+                        "`path` of dependency `{h}` is absolute; write it relative to this \
+                         package's directory, as `../{h}`, so the build does not depend on the \
+                         machine"
+                    ),
+                ));
+            }
+            return Ok(DependencySource::Path(value));
+        }
+        (None, Some((_, g)), Some((_, r))) => {
+            let rev = text(r);
+            if !is_revision(&rev) {
+                return Err(at(
+                    r,
+                    format!(
+                        "`rev` of dependency `{h}` must name an exact revision: 7 to 40 \
+                         lowercase hex digits of a commit, not a branch or tag"
+                    ),
+                ));
+            }
+            return Ok(DependencySource::Git { url: text(g), rev });
+        }
         (Some(_), Some((k, _)), _) | (Some(_), None, Some((k, _))) => at(
             k,
             format!("a path dependency takes no `{}`: {forms}", k.get_ref()),
@@ -451,6 +527,19 @@ fn dependency_shape(handle: &str, value: &Spanned<DeValue<'_>>) -> Result<(), Di
         (None, None, None) => at(value, format!("dependency `{h}` names no source: {forms}")),
     };
     Err(wrong)
+}
+
+/// Whether a `path` is absolute: rooted, or with a drive letter.
+fn is_absolute(path: &str) -> bool {
+    let mut chars = path.chars();
+    path.starts_with(['/', '\\'])
+        || (chars.next().is_some_and(|c| c.is_ascii_alphabetic()) && chars.next() == Some(':'))
+}
+
+/// Whether `rev` names an exact revision: 7 to 40 lowercase hex digits
+/// (decision LK-8).
+fn is_revision(rev: &str) -> bool {
+    (7..=40).contains(&rev.len()) && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// Reads `[grants] foreign` (decision SI-16): the names it lists, none
@@ -925,10 +1014,15 @@ mod tests {
         let deps = |body: &str| {
             let text = format!("{head}{body}");
             let (m, d) = read(&SourceFile::new("agl.toml", &text));
-            (m.map(|m| m.dependencies).unwrap_or_default(), d.len())
+            let handles = m
+                .map(|m| m.dependencies.into_iter().map(|d| d.handle).collect())
+                .unwrap_or_default();
+            (handles, d.len())
         };
         assert_eq!(
-            deps("a = { path = \"../a\" }\nb = { git = \"u\", rev = \"r\" }\nc.path = \"../c\"\n"),
+            deps(
+                "a = { path = \"../a\" }\nb = { git = \"u\", rev = \"4f2a9c1\" }\nc.path = \"../c\"\n"
+            ),
             (vec!["a".into(), "b".into(), "c".into()], 0)
         );
         assert_eq!(
@@ -940,6 +1034,11 @@ mod tests {
             ("a = \"../a\"\n", "\"../a\""),
             ("a = { path = 3 }\n", "3"),
             ("a = { path = \"p\", rev = \"r\" }\n", "rev"),
+            ("a = { path = \"/opt/a\" }\n", "\"/opt/a\""),
+            ("a = { path = \"C:\\\\a\" }\n", "\"C:\\\\a\""),
+            ("a = { git = \"g\", rev = \"main\" }\n", "\"main\""),
+            ("a = { git = \"g\", rev = \"4F2A9C1\" }\n", "\"4F2A9C1\""),
+            ("a = { git = \"g\", rev = \"4f2a9c\" }\n", "\"4f2a9c\""),
             ("a.path = \"p\"\na.git = \"g\"\n", "git"),
             ("a = { git = \"g\" }\n", "git"),
             ("a = { rev = \"r\" }\n", "rev"),

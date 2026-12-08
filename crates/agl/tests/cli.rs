@@ -148,6 +148,73 @@ fn test_fmt_removes_a_conversion_to_the_same_type() {
     assert_eq!(code(&o), 0, "{o:?}");
 }
 
+/// A package with a path dependency at `d`: `b.one()` returns `Int`.
+fn package_with_dependency(d: &Path, main: &str) {
+    std::fs::write(
+        d.join("agl.toml"),
+        "[package]\nname = \"app\"\n\n[dependencies]\nb = { path = \"b\" }\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("src/main.agl"), main).unwrap();
+    std::fs::create_dir_all(d.join("b/src/m")).unwrap();
+    std::fs::write(d.join("b/agl.toml"), "[package]\nname = \"b\"\n").unwrap();
+    std::fs::write(
+        d.join("b/src/main.agl"),
+        "module b\n\npub fn one() -> Int { 1 }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("b/src/m/m.agl"),
+        "module b.m\n\npub fn two() -> Int { 2 }\n",
+    )
+    .unwrap();
+}
+
+/// `agl fmt` judges a conversion as `agl check` does, with the package's
+/// dependencies loaded (design 62).
+#[test]
+fn test_fmt_removes_a_conversion_of_a_dependency_call() {
+    let d = dir("fmt_conversion_dependency");
+    let before = "module app\n\nimport b\n\nfn f() -> Int {\n  Int(b.one())\n}\n";
+    let after = "module app\n\nimport b\n\nfn f() -> Int {\n  b.one()\n}\n";
+    package_with_dependency(&d, before);
+    let f = d.join("src/main.agl");
+    let o = agl(&["fmt"], &f);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert_eq!(read(&f), after);
+    let o = agl(&["check"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
+/// A dependency file that exists but cannot be read stops the check, exit
+/// 2, naming it, as a root file does; it is not a missing module.
+#[cfg(unix)]
+#[test]
+fn check_stops_on_an_unreadable_dependency_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = dir("check_unreadable_dependency");
+    package_with_dependency(
+        &d,
+        "module app\n\nimport b.m\n\npub fn f() -> Int {\n  m.two()\n}\n",
+    );
+    let o = agl(&["check"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let f = d.join("b/src/m/m.agl");
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+    // Running as root, the file is still readable: nothing to test.
+    let readable = std::fs::read(&f).is_ok();
+    let o = agl(&["check"], &d);
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+    if readable {
+        return;
+    }
+    assert_eq!(code(&o), 2, "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("m.agl"), "{err}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+}
+
 /// A file in a package but outside `src/` and `spec/`, or in a package
 /// whose manifest does not read, is only formatted: the type pass is best
 /// effort.

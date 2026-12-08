@@ -1,0 +1,13 @@
+module billing
+
+import std.time
+
+/// The fee, in cents.
+///
+/// ```
+/// t.equal(time.ms(5), want: time.ms(5))
+/// t.equal(fee(), want: 1)
+/// ```
+pub fn fee() -> Int {
+  1
+}

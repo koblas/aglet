@@ -1,0 +1,12 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+utils = { git = "https://example.com/utils.git", rev = "main" }
+tools = { git = "https://example.com/tools.git", rev = "4F2A9C1" }
+short = { git = "https://example.com/short.git", rev = "4f2a9c" }
+fine = { git = "https://example.com/fine.git", rev = "4f2a9c1" }
+full = { git = "https://example.com/full.git", rev = "4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39" }
+long = { git = "https://example.com/long.git", rev = "4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a390" }

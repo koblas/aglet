@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-constant-unfinished",
+    "docs": "agl explain type-constant-unfinished",
+    "fixes": [],
+    "message": "the initializer of `z` does not finish within the compile-time evaluation budget of 1,000,000 steps",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 8
+      }
+    }
+  }
+]

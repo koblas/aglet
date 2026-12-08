@@ -1,0 +1,7 @@
+module app
+
+// billing and ledger depend on each other and the root names both: one
+// package-cycle-forbidden, at `billing`, the first root entry from which
+// the cycle is reached (decisions LK-27, LK-38).
+
+pub fn one() -> Int { 1 }

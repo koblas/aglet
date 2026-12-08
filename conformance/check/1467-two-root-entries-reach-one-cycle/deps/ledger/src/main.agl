@@ -1,0 +1,5 @@
+module ledger
+
+pub fn post() -> Int {
+  1
+}

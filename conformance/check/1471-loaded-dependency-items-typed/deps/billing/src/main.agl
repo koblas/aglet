@@ -1,0 +1,23 @@
+module billing
+
+pub type Config = { n: Int }
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn total(self) -> Int {
+    self.cents
+  }
+}
+
+pub fn one() -> Int {
+  1
+}
+
+pub fn items() -> List<Int> {
+  [1]
+}
+
+pub fn maybe() -> Option<Int> {
+  Some(1)
+}

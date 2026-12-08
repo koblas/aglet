@@ -1,0 +1,15 @@
+module app
+
+import billing
+
+// The loaded `billing.apply` never calls the function it is given, so the
+// constant does not reach foreign code (decision LK-36). An unloaded
+// `billing` would make this E0263 through the escaped set (TL-11p).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn sized(x: Int) -> Int {
+  bound(x)
+}
+
+let c: Int = billing.apply(sized)

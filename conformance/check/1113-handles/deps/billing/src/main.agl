@@ -1,0 +1,5 @@
+module billing
+
+pub fn charge(n: Int) -> Int {
+  n
+}

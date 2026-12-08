@@ -1,0 +1,11 @@
+module app
+
+import billing
+import ledger
+
+// `ledger` is billing's dependency, not the root's: "the dependencies of a
+// dependency are not visible to it" (DOC-SPEC 3; E0198).
+
+pub fn total() -> Int {
+  billing.fee() + ledger.base()
+}

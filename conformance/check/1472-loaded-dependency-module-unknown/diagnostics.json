@@ -1,0 +1,21 @@
+[
+  {
+    "code": "import-module-unknown",
+    "docs": "agl explain import-module-unknown",
+    "fixes": [],
+    "message": "no module `billing.nope`: dependency `billing` has no `.agl` file in its `src/nope/`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  }
+]

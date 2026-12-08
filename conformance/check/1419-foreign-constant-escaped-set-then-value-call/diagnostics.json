@@ -1,5 +1,24 @@
 [
   {
+    "code": "package-manifest-missing",
+    "docs": "agl explain package-manifest-missing",
+    "fixes": [],
+    "message": "no `agl.toml` at `../billing` (`path+../billing`), which `billing` names, so the package does not load",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  },
+  {
     "code": "type-constant-foreign-forbidden",
     "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],

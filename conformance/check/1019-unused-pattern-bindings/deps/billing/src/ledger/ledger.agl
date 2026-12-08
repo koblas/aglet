@@ -1,0 +1,6 @@
+module billing.ledger
+
+pub type Value =
+  | Number(x: Int)
+  | Pair(k: Int, v: Int)
+  | Empty

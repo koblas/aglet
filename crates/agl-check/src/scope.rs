@@ -10,7 +10,6 @@
 use crate::deprecate::{Deprecations, FnKey, Home, Replacement};
 use crate::imports::{FileImports, Target, delete_line};
 use crate::items::{Item, ItemKind, ItemTable, Shape};
-use crate::manifest::Manifest;
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
@@ -295,7 +294,6 @@ struct Rename {
 
 /// The package-wide context of one file's walk.
 pub(crate) struct Context<'b> {
-    pub(crate) manifest: &'b Manifest,
     pub(crate) pkg: &'b Package,
     pub(crate) tables: &'b [ItemTable],
     pub(crate) deps: &'b Deprecations,
@@ -308,7 +306,6 @@ struct Walk<'a, 'b> {
     table: &'b ItemTable,
     tables: &'b [ItemTable],
     pkg: &'b Package,
-    manifest: &'b Manifest,
     deps: &'b Deprecations,
     imports: &'b mut FileImports,
     out: &'b mut Vec<Diagnostic>,
@@ -358,6 +355,7 @@ pub(crate) fn check_file(
         .pkg
         .by_path
         .keys()
+        .map(|(_, p)| p)
         .chain(imports.list.iter().map(|imp| &imp.path))
         .map(|p| p.split('.').count())
         .max()
@@ -370,7 +368,6 @@ pub(crate) fn check_file(
         table,
         tables: cx.tables,
         pkg: cx.pkg,
-        manifest: cx.manifest,
         deps: cx.deps,
         imports,
         out,
@@ -1188,9 +1185,10 @@ impl Walk<'_, '_> {
             .get(first)
             .and_then(|&i| self.imports.list.get(i))
             .map(|imp| imp.path.clone());
+        let package = self.pkg.package_of(self.unit);
+        let member = self.pkg.members.get(package);
         let is_root = first == "std"
-            || first == self.manifest.name
-            || self.manifest.dependencies.iter().any(|d| d == first);
+            || member.is_some_and(|m| m.name == first || m.handles.contains_key(first));
         if bound_path.is_none() && !is_root {
             return false;
         }
@@ -1223,7 +1221,7 @@ impl Walk<'_, '_> {
         };
         let is_module = |k: usize| {
             let p = path_of(k);
-            self.pkg.by_path.contains_key(&p)
+            self.pkg.resolve(package, &p).is_some()
                 || p.strip_prefix("std.")
                     .is_some_and(|m| !m.contains('.') && std_lib::module(m).is_some())
         };
@@ -1233,8 +1231,8 @@ impl Walk<'_, '_> {
         let is_item = |j: usize| {
             let p = path_of(j);
             let seg = segs.get(j).copied().unwrap_or_default();
-            match self.pkg.by_path.get(&p) {
-                Some(&m) => self
+            match self.pkg.resolve(package, &p) {
+                Some(m) => self
                     .tables
                     .get(m)
                     .is_some_and(|t| t.lower.contains_key(seg)),
@@ -1254,7 +1252,7 @@ impl Walk<'_, '_> {
         // A dependency's modules are not loaded (N-11): through a handle
         // the file has not imported, the qualifier is every segment before
         // the item.
-        let handle = bound_path.is_none() && self.manifest.dependencies.iter().any(|d| d == first);
+        let handle = bound_path.is_none() && member.is_some_and(|m| m.handles.contains_key(first));
         let k = match found {
             Some(k) => k,
             None if handle && longest >= 2 => longest,
@@ -1687,8 +1685,8 @@ impl Walk<'_, '_> {
                 .imports
                 .list
                 .get(at)
-                .and_then(|imp| self.pkg.by_path.get(&imp.path))
-                .and_then(|&m| self.tables.get(m))
+                .and_then(|imp| self.pkg.resolve(self.pkg.package_of(self.unit), &imp.path))
+                .and_then(|m| self.tables.get(m))
                 .and_then(|table| table.lower.get(name))
         {
             let it = *it;
@@ -2000,12 +1998,7 @@ impl Walk<'_, '_> {
         let path = match home {
             Home::Prelude => return Via::Here,
             Home::Module(m) if *m == self.module => return Via::Here,
-            Home::Module(m) => self
-                .pkg
-                .modules
-                .get(*m)
-                .map(|md| md.path.clone())
-                .unwrap_or_default(),
+            Home::Module(m) => self.pkg.written_path(self.pkg.package_of(self.unit), *m),
             Home::Std(name) => format!("std.{name}"),
             Home::Dependency(path) => path.clone(),
         };

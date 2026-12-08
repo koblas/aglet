@@ -1592,6 +1592,10 @@ fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
     let mut out = Vec::new();
     for (unit, u) in input.units.iter().enumerate() {
         let kind = input.pkg.kind.get(unit).copied();
+        // A dependency's tests, doc examples included, are its own.
+        if u.package != 0 {
+            continue;
+        }
         if !matches!(
             kind,
             Some(FileKind::UnitTest | FileKind::Spec | FileKind::Integration)

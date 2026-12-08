@@ -1,0 +1,5 @@
+module utils
+
+pub fn size() -> Int {
+  1
+}

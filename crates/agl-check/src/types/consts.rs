@@ -143,7 +143,10 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
     // each frame is a node and the index of its next edge.
     let mut state = vec![State::New; nodes.len()];
     let mut path: Vec<usize> = Vec::new();
-    for root in (0..nodes.len()).filter(|&i| nodes.get(i).is_some_and(|n| n.constant)) {
+    // CN-2 in a build starts, and reports, only at the checked package's
+    // constants; a dependency's is a node a cycle passes through (LK-33).
+    let own_constant = |i: usize| nodes.get(i).is_some_and(|n| n.constant && own(env, n));
+    for root in (0..nodes.len()).filter(|&i| own_constant(i)) {
         if state.get(root) != Some(&State::New) {
             continue;
         }
@@ -187,7 +190,7 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
                         .unwrap_or_default()
                         .iter()
                         .rev()
-                        .find(|&&i| nodes.get(i).is_some_and(|n| n.constant));
+                        .find(|&&i| own_constant(i));
                     if let Some(&closer) = closer {
                         report_once(&nodes, &edges, &comp, &mut reported, closer, out);
                     }
@@ -199,10 +202,16 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
     // A cycle through a constant that the search reached only across an
     // edge into a finished part: at the set's first constant.
     for (i, n) in nodes.iter().enumerate() {
-        if n.constant && cyclic(&edges, &comp, &sizes, i) {
+        if n.constant && own(env, n) && cyclic(&edges, &comp, &sizes, i) {
             report_once(&nodes, &edges, &comp, &mut reported, i, out);
         }
     }
+}
+
+/// Whether `n` belongs to the package being checked, not to a dependency
+/// loaded beside it (design 62).
+fn own(env: &Env<'_>, n: &Node) -> bool {
+    env.units.get(n.unit).is_some_and(|u| u.package == 0)
 }
 
 /// Reports constant `closer`'s cycle unless its set was reported.
@@ -753,7 +762,13 @@ fn foreign_reach(
         return;
     }
     let ways = Ways::walk(nodes, edges);
-    for c in nodes.iter().enumerate().filter(|(_, n)| n.constant) {
+    // Only the checked package's constants: a dependency's are judged in
+    // its own run (decision LK-33).
+    for c in nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.constant && own(env, n))
+    {
         let (i, node) = c;
         // The constant's first reference, in source order, that leads to
         // foreign code, and the leg of the way it counts on.

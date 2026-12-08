@@ -1,0 +1,6 @@
+module utils
+
+pub fn pad<T>(x: T) -> Int {
+  let _ = x
+  return 0
+}

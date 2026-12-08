@@ -1,6 +1,7 @@
 module app
 
 import std.string
+import audit.trail
 import billing.invoices
 
 fn glue(parts: List<String>; separator: String) -> String
@@ -28,4 +29,16 @@ fn uses() -> Int {
 
 fn parsed() -> Option<Int> {
   to_int("3")
+}
+
+// `audit` does not load (no agl.toml at deps/audit): its replacement is
+// taken as written, unchecked (N-28).
+fn logged() -> Int
+  deprecated use trail.count
+{
+  trail.count()
+}
+
+fn audited() -> Int {
+  logged()
 }

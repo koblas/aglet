@@ -1,0 +1,9 @@
+module billing
+
+fn secret() -> Int {
+  1
+}
+
+pub fn open() -> Int {
+  secret()
+}

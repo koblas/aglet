@@ -1,0 +1,9 @@
+module app
+
+import billing
+
+// billing depends on the root again: a package cycle (decision LK-7).
+
+pub fn fee() -> Int {
+  billing.fee()
+}

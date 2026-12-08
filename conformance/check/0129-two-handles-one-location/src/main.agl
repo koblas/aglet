@@ -1,0 +1,11 @@
+module app
+
+import billing
+import invoicing
+
+// Two handles name one location: one package, two qualifiers (decision
+// LK-26).
+
+pub fn both() -> Int {
+  billing.fee() + invoicing.fee()
+}

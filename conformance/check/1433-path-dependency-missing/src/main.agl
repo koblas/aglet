@@ -1,0 +1,10 @@
+module app
+
+import billing
+
+// No `agl.toml` at `deps/billing`: one package-manifest-missing, and the
+// root's uses fall back to `Unknown` with no cascade (decisions LK-25, N-11).
+
+pub fn fee() -> Int {
+  billing.fee() + billing.anything(1)
+}

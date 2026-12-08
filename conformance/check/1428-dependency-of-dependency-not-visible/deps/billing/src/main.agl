@@ -1,0 +1,7 @@
+module billing
+
+import ledger
+
+pub fn fee() -> Int {
+  ledger.base()
+}

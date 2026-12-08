@@ -26,3 +26,9 @@ fn d(ledger: Int) -> Int {
 pub fn helper() -> Int {
   time.ms(2).to_ms()
 }
+
+// Through a handle that does not load (no agl.toml at deps/journal): no
+// fix, and the message names both ways to write it (PK-4).
+fn e() -> Int {
+  journal.entries.add(1)
+}

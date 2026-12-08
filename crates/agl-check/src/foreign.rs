@@ -11,9 +11,11 @@ use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
 
 /// Reports E0900, E0901 and E0902 for every unit of the package into `out`,
 /// indexed like `env.units`.
-pub(crate) fn check(env: &Env<'_>, manifest: &Manifest, out: &mut [Vec<Diagnostic>]) {
-    // A malformed `foreign` is its own E0940 (decision SI-16).
-    if let Some(granted) = &manifest.foreign
+pub(crate) fn check(env: &Env<'_>, manifest: &Manifest, grants: bool, out: &mut [Vec<Diagnostic>]) {
+    // A malformed `foreign` is its own E0940 (decision SI-16). A
+    // dependency's grants are not judged in its own run (decision SI-10).
+    if grants
+        && let Some(granted) = &manifest.foreign
         && !granted.contains(&manifest.name)
     {
         grant(env, &manifest.name, out);
@@ -104,6 +106,11 @@ fn grant(env: &Env<'_>, package: &str, out: &mut [Vec<Diagnostic>]) {
     let mut first: Option<(usize, Diagnostic)> = None;
     let mut elsewhere: Vec<(String, Vec<String>)> = Vec::new();
     for (unit, u) in env.units.iter().enumerate() {
+        // Only the checked package's own items: a dependency's grant is
+        // the root's to give (decision SI-10).
+        if u.package != 0 {
+            continue;
+        }
         let Some(ast) = env.ast(unit) else { continue };
         for n in foreign_items(&ast) {
             let Some((noun, name, span)) = named(&ast, n) else {

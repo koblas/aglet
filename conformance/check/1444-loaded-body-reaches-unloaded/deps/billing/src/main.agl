@@ -1,0 +1,7 @@
+module billing
+
+import ledger
+
+pub fn apply(f: fn(Int) -> Int) -> Int {
+  ledger.run(f)
+}

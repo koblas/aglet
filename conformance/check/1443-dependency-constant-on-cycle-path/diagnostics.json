@@ -1,0 +1,36 @@
+[
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `limit` needs its own value: its initializer calls `apply`, which calls `step`, which reads `limit`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  }
+]

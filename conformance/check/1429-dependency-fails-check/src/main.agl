@@ -1,0 +1,10 @@
+module app
+
+import billing
+
+// billing has a type error in its own file: one package-dependency-invalid
+// at its entry, and the root sees no cascade (decision LK-23).
+
+pub fn fee() -> Int {
+  billing.fee() + billing.missing()
+}

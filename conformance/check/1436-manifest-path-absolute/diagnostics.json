@@ -1,0 +1,40 @@
+[
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`path` of dependency `billing` is absolute; write it relative to this package's directory, as `../billing`, so the build does not depend on the machine",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 20,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`path` of dependency `nowhere` is empty; write the package's directory relative to this package's, as `../nowhere`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 20,
+        "line": 8
+      }
+    }
+  }
+]

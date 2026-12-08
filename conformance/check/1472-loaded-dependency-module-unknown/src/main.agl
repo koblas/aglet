@@ -1,0 +1,10 @@
+module app
+
+import billing.nope
+
+// `billing` loads but has no module `nope`: the message names the
+// dependency, not a missing handle (decision LK-12).
+
+pub fn fee() -> Int {
+  nope.fee()
+}

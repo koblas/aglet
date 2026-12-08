@@ -1,0 +1,5 @@
+module billing.accounts
+
+pub fn post(x: Int) -> Int {
+  x
+}

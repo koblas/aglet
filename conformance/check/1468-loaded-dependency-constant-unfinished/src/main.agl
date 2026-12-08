@@ -1,0 +1,8 @@
+module app
+
+import billing
+
+// The constant evaluator runs the loaded `billing.spin`, which does not
+// finish within the root's budget (decision LK-36; E0262).
+
+let z: Int = billing.spin(1)

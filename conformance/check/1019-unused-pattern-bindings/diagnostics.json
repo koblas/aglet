@@ -1,5 +1,24 @@
 [
   {
+    "code": "package-manifest-missing",
+    "docs": "agl explain package-manifest-missing",
+    "fixes": [],
+    "message": "no `agl.toml` at `deps/audit` (`path+deps/audit`), which `audit` names, so the package does not load",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  },
+  {
     "code": "name-binding-unused",
     "docs": "agl explain name-binding-unused",
     "fixes": [
@@ -11,12 +30,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 11
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 11
+                "line": 12
               }
             }
           }
@@ -30,12 +49,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 11
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 11
+        "line": 12
       }
     }
   },
@@ -51,12 +70,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 12
+                "line": 13
               },
               "file": "src/main.agl",
               "start": {
                 "col": 13,
-                "line": 12
+                "line": 13
               }
             }
           }
@@ -70,12 +89,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 12
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 12
+        "line": 13
       }
     }
   },
@@ -91,12 +110,12 @@
             "span": {
               "end": {
                 "col": 12,
-                "line": 17
+                "line": 18
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 17
+                "line": 18
               }
             }
           }
@@ -110,12 +129,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 17
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 17
+        "line": 18
       }
     }
   },
@@ -131,12 +150,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 19
+                "line": 20
               },
               "file": "src/main.agl",
               "start": {
                 "col": 7,
-                "line": 19
+                "line": 20
               }
             }
           }
@@ -150,12 +169,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 19
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 19
+        "line": 20
       }
     }
   },
@@ -171,12 +190,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 22
+                "line": 23
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 22
+                "line": 23
               }
             }
           }
@@ -190,31 +209,52 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 22
+        "line": 23
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 22
+        "line": 23
       }
     }
   },
   {
     "code": "name-binding-unused",
     "docs": "agl explain name-binding-unused",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
     "message": "`x` is never used",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 20,
-        "line": 29
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 29
+        "line": 30
       }
     }
   },
@@ -230,12 +270,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 36
+                "line": 37
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 36
+                "line": 37
               }
             }
           }
@@ -249,12 +289,31 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 36
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 36
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`y` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 46
       }
     }
   }

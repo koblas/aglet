@@ -1,0 +1,15 @@
+module app
+
+import billing
+
+// A function that reaches foreign code, handed to a loaded package: the
+// evaluator judges the loaded call as a root-local one (decision LK-36;
+// E0263).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn sized(x: Int) -> Int {
+  bound(x)
+}
+
+let c: Int = billing.apply(sized)

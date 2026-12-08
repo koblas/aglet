@@ -1,0 +1,15 @@
+module billing.accounts
+
+pub type Account = { id: Int, cents: Int }
+
+pub type Status =
+  | Opened(cents: Int)
+  | Closed
+
+pub fn open(a: Account) -> Status {
+  Opened(a.cents)
+}
+
+pub fn fee(a: Account) -> Int {
+  a.id
+}

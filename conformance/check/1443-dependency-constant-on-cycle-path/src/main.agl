@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// billing's constant `k` shares the taken hub with the root's `limit`; the
+// cycle is reported at the root constant, never in billing's file (decisions
+// LK-33, CN-2).
+
+fn step(x: Int) -> Int {
+  billing.k + limit
+}
+
+let limit: Int = billing.apply(step)

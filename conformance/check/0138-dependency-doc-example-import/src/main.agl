@@ -1,0 +1,11 @@
+module app
+
+import billing
+
+// billing imports `std.time` for its doc-comment example only; the root's
+// run counts that use as its own check does, so billing's file gets no
+// import-name-unused (decision LK-33).
+
+pub fn fee() -> Int {
+  billing.fee()
+}

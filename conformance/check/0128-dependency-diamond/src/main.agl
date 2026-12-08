@@ -1,0 +1,11 @@
+module app
+
+import left
+import right
+
+// `left` and `right` both depend on `base`, which loads once and is not a
+// cycle (decisions LK-7, LK-34).
+
+pub fn sum() -> Int {
+  left.one() + right.two()
+}

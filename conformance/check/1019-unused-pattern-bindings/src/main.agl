@@ -1,5 +1,6 @@
 module app
 
+import audit.entries
 import billing.ledger
 
 type Shape =
@@ -34,6 +35,15 @@ fn kind(v: ledger.Value) -> Int {
 fn first(v: ledger.Value) -> Int {
   match v {
     ledger.Pair(k, ..) => 1,
+    _ => 0,
+  }
+}
+
+// `audit` does not load (no agl.toml at deps/audit): its constructor's
+// field count is unknown, so `y` gets no fix (N-18).
+fn logged(e: entries.Entry) -> Int {
+  match e {
+    entries.Tagged(y) => 1,
     _ => 0,
   }
 }

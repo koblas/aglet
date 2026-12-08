@@ -1,0 +1,6 @@
+module app
+
+// Two entries name the root itself: one cycle, so one
+// package-cycle-forbidden, at the first of them (decisions LK-34, LK-38).
+
+pub fn one() -> Int { 1 }

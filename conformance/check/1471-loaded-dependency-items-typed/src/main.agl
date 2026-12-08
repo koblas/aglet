@@ -1,0 +1,40 @@
+module app
+
+import billing
+
+// A loaded dependency's items are typed and judged as this package's are
+// (design 62): each rule below takes its loaded-dependency branch.
+
+// SI-15: a record type cannot cross to C.
+pub foreign fn send(c: billing.Config) -> Int = "send"
+
+// T-2: `billing.one()` is `Int`.
+pub fn label() -> String {
+  billing.one()
+}
+
+// MB-6: the receiver is a typed `Option<Int>`, so E0028 fires.
+pub fn first() -> Int {
+  billing.maybe().unwrap()
+}
+
+// MB-6: likewise E0040 on a typed `List<Int>`.
+pub fn size() -> Int {
+  billing.items().iter().count()
+}
+
+// N-28: a loaded dependency's replacement is checked.
+pub fn old() -> Int
+  deprecated use billing.nothing
+{ 1 }
+
+pub type Wallet = { m: billing.Money }
+
+impl Wallet {
+  // MD-2: a method's replacement in a loaded dependency is E0171.
+  pub fn sum(self) -> Int
+    deprecated use billing.Money.total
+  {
+    self.m.total()
+  }
+}

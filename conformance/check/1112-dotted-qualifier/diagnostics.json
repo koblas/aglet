@@ -1,5 +1,24 @@
 [
   {
+    "code": "package-manifest-missing",
+    "docs": "agl explain package-manifest-missing",
+    "fixes": [],
+    "message": "no `agl.toml` at `deps/journal` (`path+deps/journal`), which `journal` names, so the package does not load",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  },
+  {
     "code": "name-qualifier-invalid",
     "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
@@ -142,7 +161,7 @@
     "code": "name-qualifier-invalid",
     "docs": "agl explain name-qualifier-invalid",
     "fixes": [],
-    "message": "a qualifier is one name: import `ledger` and write `ledger.accounts.post`, or import `ledger.accounts` and write `accounts.post`",
+    "message": "a qualifier is one name: import `ledger.accounts` and write `accounts.post`",
     "related": [],
     "severity": "error",
     "span": {
@@ -154,6 +173,25 @@
       "start": {
         "col": 3,
         "line": 18
+      }
+    }
+  },
+  {
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
+    "fixes": [],
+    "message": "a qualifier is one name: import `journal` and write `journal.entries.add`, or import `journal.entries` and write `entries.add`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
       }
     }
   },
