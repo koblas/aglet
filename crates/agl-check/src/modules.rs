@@ -61,6 +61,16 @@ impl FileKind {
     pub(crate) fn is_test(self) -> bool {
         self != FileKind::Shipped
     }
+
+    /// Whether a bench may live in a file of this kind: one under `spec/`.
+    pub(crate) fn holds_bench(self) -> bool {
+        matches!(self, FileKind::Spec | FileKind::Integration)
+    }
+}
+
+/// Whether `path` lies in the reserved `src/spec/` tree (decision TS-14).
+pub(crate) fn in_reserved_tree(path: &str) -> bool {
+    root_of(path) == "src" && dir_segments(path).first() == Some(&"spec")
 }
 
 impl Package {
@@ -160,7 +170,7 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
             .chain(segs.iter().copied())
             .collect::<Vec<_>>()
             .join(".");
-        let is_reserved = root_of(name) == "src" && segs.first() == Some(&"spec");
+        let is_reserved = in_reserved_tree(name);
         let table = if is_reserved {
             &mut reserved
         } else {

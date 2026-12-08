@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "a bench belongs in a file under `spec/`, so that its budget is human-owned",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 14
+      }
+    }
+  }
+]

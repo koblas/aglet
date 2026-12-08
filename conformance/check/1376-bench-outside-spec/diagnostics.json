@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "a bench belongs in a file under `spec/`, so that its budget is human-owned",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "a bench belongs in a file under `spec/`, so that its budget is human-owned",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "a bench belongs in a file under `spec/`, so that its budget is human-owned",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "a bench belongs in a file under `spec/`, so that its budget is human-owned",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 8
+      },
+      "file": "src/x_test.agl",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  }
+]

@@ -1,0 +1,10 @@
+module app
+
+fn test_sum(t: Test) {
+  t.equal(sum([1, 2]), want: 3)
+}
+
+// A unit test file is not under `spec/`: a bench here is E0800 too.
+bench "sum in a test file" budget(allocs: 0) {
+  let _ = sum([1])
+}
