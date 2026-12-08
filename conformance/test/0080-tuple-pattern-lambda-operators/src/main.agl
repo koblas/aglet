@@ -1,0 +1,33 @@
+module app
+
+// Operators on the bindings of a tuple-pattern lambda parameter whose type
+// is decided by a generic call's other argument (#595).
+pub fn fib() -> Seq<Int> {
+  Seq.unfold((0, 1), fn((a, b)) { Some((a, (b, a + b))) })
+}
+
+pub fn ops() -> Seq<Int> {
+  Seq.unfold((10, 3), fn((a, b)) {
+    if a < b || a == b {
+      None
+    } else {
+      Some((a * b, (a - b, b)))
+    }
+  })
+}
+
+pub fn shown() -> Seq<String> {
+  Seq.unfold((1, 2), fn((a, b)) { Some((f"{a}-{b}", (b, a + b))) })
+}
+
+pub fn summed() -> Int {
+  var total = 0
+  for (a, b) in [(1, 2), (3, 4)] {
+    total = total + a * b
+  }
+  return total
+}
+
+pub fn plain() -> Seq<Int> {
+  Seq.unfold(1, fn(n) { Some((n, n + n)) })
+}

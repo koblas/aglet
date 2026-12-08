@@ -1,0 +1,7 @@
+ok    app.test_fib
+ok    app.test_ops
+ok    app.test_shown
+ok    app.test_summed
+ok    app.test_plain
+
+5 tests: 5 passed, 0 failed

@@ -1,0 +1,40 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Int` has no field or method `nope`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Int` has no field or method `missing`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 14
+      }
+    }
+  }
+]
