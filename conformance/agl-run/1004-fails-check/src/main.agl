@@ -1,0 +1,10 @@
+module app
+
+// The package does not check, so `agl run` prints the diagnostic and
+// runs nothing: "ran" never appears.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("ran")?
+  let n: Int = "not a number"
+  io.console.print(f"{n}")?
+  return Ok(())
+}

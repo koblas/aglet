@@ -1,0 +1,11 @@
+module app
+
+// The words after `--` are `main`'s `args`, in order; one with a space
+// in it stays one argument, and a word that looks like a flag is kept.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"count: {args.len()}")?
+  for a in args {
+    io.console.print(f"[{a}]")?
+  }
+  return Ok(())
+}

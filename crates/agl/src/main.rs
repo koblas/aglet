@@ -1,7 +1,7 @@
 //! `agl`: the AGL toolchain (spec section 14).
 //!
-//! Bootstrap state: `lex`, `parse`, `check`, `fix`, `fmt`, `explain`, `api`
-//! and `test` (the core language, design 028) work.
+//! Bootstrap state: `lex`, `parse`, `check`, `fix`, `fmt`, `explain`, `api`,
+//! `test` (the core language, design 028) and `run` (design 586) work.
 //! `check` on a package (a directory with `agl.toml`) also runs the names
 //! checks; on anything else it runs the lexer, the parser and formatting.
 //! Every other spec command is present and reports that it is not built yet,
@@ -180,7 +180,8 @@ fn run(cli: Cli) -> u8 {
         Command::Query {
             kind: QueryKind::Overflow { func },
         } => query_overflow(Path::new("."), &func, cli.json),
-        Command::Run { .. } | Command::Build { .. } | Command::Guide => {
+        Command::Run { args } => run_cmd(Path::new("."), &args, cli.json),
+        Command::Build { .. } | Command::Guide => {
             errln!("agl: this command is not implemented yet in the bootstrap compiler");
             USAGE
         }
@@ -650,25 +651,9 @@ struct TestFlags {
 /// that does not check prints its diagnostics and runs nothing. With
 /// `json`, each test is one object per line, then a summary object.
 fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
-    let manifest = root.join("agl.toml");
-    if !manifest.is_file() {
-        errln!("agl: {}: not a package (no agl.toml)", root.display());
-        return USAGE;
-    }
-    let src = match read_package(root, &manifest) {
-        Ok(src) => src,
+    let (report, program) = match lower_root(root, json) {
+        Ok(lowered) => lowered,
         Err(status) => return status,
-    };
-    // The root's tests run against the lowered build, dependency code
-    // included (decision LK-52).
-    let build = match load_with_dependencies(root, src) {
-        Ok(build) => build,
-        Err(status) => return status,
-    };
-    let (report, program) = agl_check::build::lower_build(build);
-    let Some(program) = program else {
-        let status = print_report(&report, json);
-        return if status == OK { REPORTED } else { status };
     };
     // Each result prints as its test ends. A closed pipe (`| head`) is not
     // an error: the run still decides the status.
@@ -707,6 +692,46 @@ fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
         OK
     } else {
         REPORTED
+    }
+}
+
+/// `agl run [-- args]` (spec sections 3 and 14; design 586): checks and
+/// lowers the package as `agl test` does, then runs its `main` with the
+/// real `Io` and `args`, and exits with the status the run gives. A
+/// package that does not check prints its diagnostics and runs nothing;
+/// only those follow `json` (decision AR-12).
+fn run_cmd(root: &Path, args: &[String], json: bool) -> u8 {
+    let (report, program) = match lower_root(root, json) {
+        Ok(lowered) => lowered,
+        Err(status) => return status,
+    };
+    let end = agl_interp::run_main(&program, args, report.limits);
+    for line in &end.lines {
+        errln!("{line}");
+    }
+    end.status
+}
+
+/// The package at `root` checked and lowered with its dependencies, for
+/// `agl test` and `agl run`: the code runs against the lowered build,
+/// dependency code included (decision LK-52). A package that does not
+/// check prints its diagnostics (as JSON with `json`); then, or when the
+/// package cannot be read, the exit status to stop with.
+fn lower_root(root: &Path, json: bool) -> Result<(agl_check::Report, agl_ir::Program), u8> {
+    let manifest = root.join("agl.toml");
+    if !manifest.is_file() {
+        errln!("agl: {}: not a package (no agl.toml)", root.display());
+        return Err(USAGE);
+    }
+    let src = read_package(root, &manifest)?;
+    let build = load_with_dependencies(root, src)?;
+    let (report, program) = agl_check::build::lower_build(build);
+    match program {
+        Some(program) => Ok((report, program)),
+        None => {
+            let status = print_report(&report, json);
+            Err(if status == OK { REPORTED } else { status })
+        }
     }
 }
 

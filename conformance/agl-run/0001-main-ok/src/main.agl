@@ -1,0 +1,9 @@
+module app
+
+// `agl run` calls `main` with the real `Io`: each `print` is a line on
+// standard output, and `Ok(())` exits 0 with nothing on standard error.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("hello from main")?
+  io.console.print(f"no arguments: {args.len() == 0}")?
+  return Ok(())
+}
