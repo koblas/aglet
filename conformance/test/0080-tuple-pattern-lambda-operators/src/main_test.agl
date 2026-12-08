@@ -1,0 +1,21 @@
+module app
+
+fn test_fib(t: Test) {
+  t.equal(fib().limit(6).to_list(), want: [0, 1, 1, 2, 3, 5])
+}
+
+fn test_ops(t: Test) {
+  t.equal(ops().to_list(), want: [30, 21, 12])
+}
+
+fn test_shown(t: Test) {
+  t.equal(shown().limit(3).to_list(), want: ["1-2", "2-3", "3-5"])
+}
+
+fn test_summed(t: Test) {
+  t.equal(summed(), want: 14)
+}
+
+fn test_plain(t: Test) {
+  t.equal(plain().limit(4).to_list(), want: [1, 2, 4, 8])
+}

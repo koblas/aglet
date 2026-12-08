@@ -1,0 +1,40 @@
+[
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `nothing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "match-field-count-mismatch",
+    "docs": "agl explain match-field-count-mismatch",
+    "fixes": [],
+    "message": "`Some` has one field: write one pattern, `Some(p)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 7
+      }
+    }
+  }
+]

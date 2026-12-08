@@ -6226,7 +6226,11 @@ impl Walk<'_, '_> {
                         let t = if self.judge_binding_depth(p, &raw) {
                             Ty::Unknown
                         } else {
-                            self.tab.settle(&ty)
+                            // Unsettled, as a plain parameter's: a part
+                            // still a variable (a literal's, say) is
+                            // decided later, and the binding follows it
+                            // (#595).
+                            ty
                         };
                         self.bindings.insert(id, t);
                     }
@@ -6296,10 +6300,21 @@ impl Walk<'_, '_> {
             unknown(work, &self.ast);
             return;
         };
+        // A value with an error decides none of the parts: they are
+        // `Unknown`, not variables nothing will bind (#595). The fields
+        // are still checked against the pattern.
+        let unknown_value = matches!(self.tab.shallow(&ty), Ty::Unknown);
         let vars: Vec<(ParamId, Ty)> = c
             .tparams
             .iter()
-            .map(|q| (q.clone(), self.tab.fresh(Origin::Param)))
+            .map(|q| {
+                let v = if unknown_value {
+                    Ty::Unknown
+                } else {
+                    self.tab.fresh(Origin::Param)
+                };
+                (q.clone(), v)
+            })
             .collect();
         let map = |q: &ParamId| vars.iter().find(|(r, _)| r == q).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
