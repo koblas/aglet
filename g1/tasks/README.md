@@ -34,6 +34,8 @@ of the solution; in Go any `.go` file but `world.go` and `*_test.go` is.
 
 ## What the harness does (#589)
 
+The harness is `g1/harness/` (its README has the loop in full).
+
 1. Make an empty workspace outside this repository. Copy in `prompt.md`, with the section for the
    other language removed, and the given files of the language under test.
 2. Let the model write its solution there, with `agl check` / `agl test` (or `go vet` /
