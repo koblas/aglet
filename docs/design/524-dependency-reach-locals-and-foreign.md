@@ -77,7 +77,7 @@ The module doc's "not a function value" sentence names the exception.
 
 **Consequence (TL-11o), as #528 asks.** The hub is every function taken as a value anywhere, so a
 constant handing a pure function to a dependency is E0263 when some other function taken as a
-value reaches foreign code (`check/1349`), as E0260 does under TL-11l. Narrowing to the functions
+value reaches foreign code (`check/1369`), as E0260 does under TL-11l. Narrowing to the functions
 named in the call's arguments cannot see a function a record field or type parameter carries.
 
 **Gap kept (deferred).** A package value call stays the evaluator's, and the evaluator stops at
@@ -101,28 +101,28 @@ a dependency call, so no second report.
 - **TL-11n.** Local flow: an untyped local counts for what its initializer and, for a `var`, its
   assignments hand over; a field of an untyped value for its receiver.
 - **TL-11o.** E0263 through a dependency value call reaches every function taken as a value (the
-  hub), as E0260 does (TL-11l), with its over-approximation (`check/1349`); a package value call
+  hub), as E0260 does (TL-11l), with its over-approximation (`check/1369`); a package value call
   stays the evaluator's, which misses a dependency call behind it (deferred).
 
 ## Conformance plan
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/1339-dependency-value-call-cycle-through-local-constructor` | rejects E0260 | `let h = billing.Handler(step)`, `billing.apply(h)` |
-| `check/1351-dependency-value-call-cycle-through-local-copy` | rejects E0260 | `let g = h`, a list, a method call |
-| `check/1352-dependency-value-call-cycle-through-var-assigned-later` | rejects E0260 | `var` assigned after its use in a loop |
-| `check/1353-dependency-value-call-cycle-through-annotated-local` | rejects E0260 | annotated `let h: billing.Handler` |
+| `check/1367-dependency-value-call-cycle-through-local-constructor` | rejects E0260 | `let h = billing.Handler(step)`, `billing.apply(h)` |
+| `check/1373-dependency-value-call-cycle-through-local-copy` | rejects E0260 | `let g = h`, a list, a method call |
+| `check/1374-dependency-value-call-cycle-through-var-assigned-later` | rejects E0260 | `var` assigned after its use in a loop |
+| `check/1375-dependency-value-call-cycle-through-annotated-local` | rejects E0260 | annotated `let h: billing.Handler` |
 | `check/1354-dependency-value-call-cycle-through-constructed-field` | rejects E0260 | field of a constructed value |
 | `check/1355-dependency-value-call-erroneous-local-value` | rejects E0199 only | a local given `Missing(step)`, by `let` and by `var` assignment: a reach through a local is gated |
 | `check/1356-dependency-value-call-cycle-through-local-list` | rejects E0260 | `let hs = [billing.Handler(step)]`: a local whose type holds `Unknown` below the top |
 | `check/1357-dependency-value-call-cycle-through-field-write` | rejects E0260 | `h.cb = step` on a `var` a dependency gave |
 | `check/1358-dependency-value-call-cycle-through-late-receiver` | rejects E0260 | `h.apply(1)` before `h = billing.Handler(step)` in a loop: a receiver judged late |
-| `check/0114-dependency-value-call-local-dependency-value-no-cycle` | accepts | `let c = billing.client()`, `billing.size(c)`, a constructor given no function; a `var` given only dependency values and itself; a function reading the constant taken elsewhere |
-| `check/1347-foreign-constant-through-dependency-value-call` | rejects E0263 ×7 (`bound` is taken, so the first three name it directly) | `billing.apply(step)`; `billing.client().apply(step)`; `billing.apply(bound)`; through a function the constant calls; through a local built by a constructor; through a `var` assigned after its use in a loop; through a field written on a local |
-| `check/0116-foreign-dependency-value-call-pure` | accepts | pure function handed to `billing`; foreign-calling function called, never taken |
+| `check/0118-dependency-value-call-local-dependency-value-no-cycle` | accepts | `let c = billing.client()`, `billing.size(c)`, a constructor given no function; a `var` given only dependency values and itself; a function reading the constant taken elsewhere |
+| `check/1368-foreign-constant-through-dependency-value-call` | rejects E0263 ×7 (`bound` is taken, so the first three name it directly) | `billing.apply(step)`; `billing.client().apply(step)`; `billing.apply(bound)`; through a function the constant calls; through a local built by a constructor; through a `var` assigned after its use in a loop; through a field written on a local |
+| `check/0119-foreign-dependency-value-call-pure` | accepts | pure function handed to `billing`; foreign-calling function called, never taken |
 | `check/0117-foreign-function-in-dependency-constructor-constant` | accepts | `pub let h: billing.Handler = billing.Handler(compress)`: a constructor runs nothing |
-| `check/1349-foreign-constant-through-dependency-value-call-hub` | rejects E0263 | TL-11o hub consequence: pure `double` handed over while `compress` is taken elsewhere |
-| `check/1350-foreign-constant-dependency-value-call-error-elsewhere` | rejects E0199 + E0263 | error gate: `mk().apply(step)` no E0263, path-named `billing.apply(step)` still E0263 |
+| `check/1369-foreign-constant-through-dependency-value-call-hub` | rejects E0263 | TL-11o hub consequence: pure `double` handed over while `compress` is taken elsewhere |
+| `check/1372-foreign-constant-dependency-value-call-error-elsewhere` | rejects E0199 + E0263 | error gate: `mk().apply(step)` no E0263, path-named `billing.apply(step)` still E0263 |
 | `check/1359-foreign-constant-dependency-value-call-local-then-direct` | rejects E0199 + E0263 ×2 | a direct hand-over stays ungated when a gated local argument comes first |
 | `check/1441-foreign-constant-value` | rejects E0263 (unchanged) | package value call stays the evaluator's |
 
