@@ -1,0 +1,19 @@
+module app
+
+import billing
+
+// A dependency call may call only the functions handed to dependency code
+// (decision TL-11p): `reads` is taken as a value, but only into a
+// function-typed place, so `billing.apply(double)` cannot reach it.
+
+fn double(x: Int) -> Int {
+  x * 2
+}
+
+fn reads(x: Int) -> Int {
+  x + limit
+}
+
+let kept: fn(Int) -> Int = reads
+
+let limit: Int = billing.apply(double)

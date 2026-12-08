@@ -523,6 +523,33 @@ impl Table {
         &Ty::Unknown
     }
 
+    /// Whether `t`, its bound variables followed, holds `Unknown`, and if
+    /// not, whether it holds an unbound variable, without copying it. Past
+    /// [`MAX_DEPTH`] it counts as holding `Unknown`, as [`has_unknown`]
+    /// does.
+    pub(crate) fn unknown_or_open(&self, t: &Ty) -> (bool, bool) {
+        let mut open = false;
+        let mut work: Vec<(&Ty, usize)> = vec![(t, 0)];
+        while let Some((t, depth)) = work.pop() {
+            if depth > MAX_DEPTH {
+                return (true, open);
+            }
+            match self.walk(t) {
+                Ty::Unknown => return (true, open),
+                Ty::Var(_) => open = true,
+                Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                    work.extend(a.iter().map(|x| (x, depth + 1)));
+                }
+                Ty::Fn(ps, r) => {
+                    work.extend(ps.iter().map(|(_, x)| (x, depth + 1)));
+                    work.push((r, depth + 1));
+                }
+                _ => {}
+            }
+        }
+        (false, open)
+    }
+
     /// Follows bound variables at the top of `t`.
     pub(crate) fn shallow(&self, t: &Ty) -> Ty {
         self.walk(t).clone()

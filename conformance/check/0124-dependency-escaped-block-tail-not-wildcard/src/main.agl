@@ -1,0 +1,36 @@
+module app
+
+import billing
+
+// A block, `if` or `match` checked against a dependency's type hands over
+// its value, which is its tail, branches or arms: `pick` hands `double` and
+// `triple`, not every function taken as a value (decision TL-11p). `reads`
+// is taken only into a function-typed place, so `billing.size` cannot reach
+// it, and `limit` has no cycle.
+
+fn double(x: Int) -> Int {
+  x * 2
+}
+
+fn triple(x: Int) -> Int {
+  x * 3
+}
+
+fn reads(x: Int) -> Int {
+  x + limit
+}
+
+let kept: fn(Int) -> Int = reads
+
+fn pick(n: Int) -> billing.Callback {
+  if n > 0 {
+    double
+  } else {
+    match n {
+      0 => triple,
+      _ => double,
+    }
+  }
+}
+
+let limit: Int = billing.size(billing.client())

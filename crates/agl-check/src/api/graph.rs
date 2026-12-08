@@ -221,9 +221,7 @@ pub(crate) fn build(
                     taken.insert((it.unit, it.node));
                     vec![(it.unit, it.node)]
                 }
-                Reach::ValueCall | Reach::DependencyValueCall | Reach::OpenValueCall => {
-                    vec![VALUE_HUB]
-                }
+                Reach::ValueCall | Reach::EscapeCall { .. } => vec![VALUE_HUB],
                 Reach::TakenDependency => {
                     own.entry(VALUE_HUB).or_default().join(&dependency);
                     continue;
@@ -242,7 +240,10 @@ pub(crate) fn build(
                 }
                 // `R.of` and a decode run no package code; an instance's
                 // call is its `Item` site, and a proof qualifies one.
-                Reach::Refine { .. }
+                // The escaped set is the constant pass's (decision TL-11p).
+                Reach::Escaped { .. }
+                | Reach::EscapedAll { .. }
+                | Reach::Refine { .. }
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
                 | Reach::BoundDispatch { .. }

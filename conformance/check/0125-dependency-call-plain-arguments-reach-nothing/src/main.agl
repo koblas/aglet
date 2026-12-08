@@ -1,0 +1,25 @@
+module app
+
+import billing
+
+// `compress` and `step` are handed to a dependency, but `n`'s and `k`'s
+// dependency calls are given only an `Int` or nothing: no value they get can
+// hold a function, so they cannot call either (decision TL-11p, INV-1).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+fn step(x: Int) -> Int {
+  x + n + k
+}
+
+pub fn register() -> Int {
+  billing.apply(compress) + billing.apply(step)
+}
+
+pub let n: Int = billing.size(1)
+
+pub let k: Int = billing.ticks()

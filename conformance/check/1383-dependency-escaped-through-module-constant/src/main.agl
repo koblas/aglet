@@ -1,0 +1,19 @@
+module app
+
+import billing
+
+// A module-level constant built by a dependency constructor, read in another
+// item: `step` is in the escaped set, and `billing.apply(handler)` may call
+// it (decision TL-11p).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let handler: billing.Handler = billing.Handler(step)
+
+fn run() -> Int {
+  billing.apply(handler)
+}
+
+let limit: Int = run()

@@ -1,0 +1,28 @@
+module app
+
+import billing
+
+// `c` calls `apply` with `g`, which is pure. `compress` reaches foreign code
+// and is handed to a dependency elsewhere, but not on any path from `c`: the
+// static pass follows a package value call only into a function that makes a
+// dependency value call itself (decision TL-11p). No E0263.
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+fn g(x: Int) -> Int {
+  x * 2
+}
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+pub fn packed() -> Int {
+  billing.apply(compress)
+}
+
+pub let c: Int = apply(g)

@@ -1,0 +1,19 @@
+module app
+
+import billing
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn compress(x: Int) -> Int {
+  bound(x)
+}
+
+pub fn pick() -> fn(Int) -> Int { compress }
+
+// `run` hands a dependency value built from a function value, not a function
+// by name; the dependency may call any function taken as a value, `compress`
+// among them: `run` reaches foreign code.
+pub fn run(f: fn(Int) -> Int) -> Int {
+  let h = billing.Handler(f)
+  return billing.apply(h)
+}

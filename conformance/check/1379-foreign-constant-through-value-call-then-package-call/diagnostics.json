@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `c` is evaluated at compile time, where no foreign code runs: its initializer calls `apply`, which calls a function value, which may be `g`, which calls `h`, which hands a function value to a dependency, which may call `step`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 29
+      }
+    }
+  }
+]

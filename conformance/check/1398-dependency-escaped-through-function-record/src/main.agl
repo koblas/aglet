@@ -1,0 +1,23 @@
+module app
+
+import billing
+
+// A package record that holds a function, handed to a dependency
+// constructor, stands for every function taken as a value (decision TL-11p).
+
+type H = { on: fn(Int) -> Int }
+
+fn step(x: Int) -> Int {
+  x + by_record
+}
+
+fn wrap(x: H) -> billing.Handler {
+  billing.Handler(x)
+}
+
+fn run_record() -> Int {
+  let h = wrap(H(step))
+  return billing.apply(h)
+}
+
+let by_record: Int = run_record()

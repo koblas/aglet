@@ -1,0 +1,26 @@
+module app
+
+import billing
+
+// An unknown type name leaves its place untyped, like a dependency's type, so
+// with an error in the package a function checked against it does not escape
+// (decisions TL-11m, TL-11p): E0199 for each unknown name, no E0260.
+
+fn grab(h: Missing) -> Int { 1 }
+
+fn step(x: Int) -> Int {
+  x + c
+}
+
+fn reads_c(x: Int) -> Int {
+  x + c
+}
+
+fn other(x: Int) -> Int { x }
+
+pub fn entry() -> Int {
+  let _: Absent = reads_c
+  return grab(step)
+}
+
+pub let c: Int = billing.apply(other)

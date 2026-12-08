@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+pub let collected: Int = billing.apply(cl())
+
+fn cl() -> billing.Client {
+  billing.client()
+}
+
+// `billing.apply(cl())` hands a dependency value, not a function, yet the
+// dependency may call `step`, which `main.agl` hands to it: E0263 on
+// `collected`, through a call that hands no function.

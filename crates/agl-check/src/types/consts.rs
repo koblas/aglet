@@ -21,9 +21,12 @@
 //! section 5, "Constants"; ruling #317). It is static too, and follows
 //! interface dispatch, but not a function value: the evaluator reports a
 //! foreign call through one when it meets it. The exception is a call the
-//! evaluator cannot follow, a dependency's handed a function value: it
-//! may call any function taken as a value (decision TL-11o). A path
-//! through another constant is that constant's own E0263.
+//! evaluator cannot follow, a dependency's: it may call any function
+//! handed to dependency code (the escaped hub). A path may pass a call
+//! through a function value into a taken function only if it also passes
+//! a dependency's call, before or after it: past that call the static pass
+//! owns the path (decisions TL-11o, TL-11p). A path through another constant is that
+//! constant's own E0263.
 
 use super::env::fit_params;
 use super::infer::decode_refines;
@@ -58,6 +61,16 @@ struct Node {
 /// unit.
 type Edge = (usize, Span);
 
+/// The calls into the escaped hub that hand a function value by what it
+/// is, by unit and span.
+type Handing = HashSet<(usize, u32, u32)>;
+
+/// The taken hub and the escaped hub, the last two of `nodes`.
+fn hubs(nodes: &[Node]) -> (usize, usize) {
+    let escaped = nodes.len().saturating_sub(1);
+    (escaped.saturating_sub(1), escaped)
+}
+
 /// Finds the cycles and pushes one E0260 per cyclic set into `out[unit]`.
 /// `reach[u]` is what the type pass recorded for unit `u`.
 pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<Diagnostic>]) {
@@ -65,19 +78,23 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
     if !nodes.iter().any(|n| n.constant) {
         return;
     }
-    // One node stands for every function named as a value: what a call
-    // through a function value may run. It sorts last, holds no span, and
-    // is left out of messages.
-    nodes.push(Node {
-        unit: usize::MAX,
-        decl: 0,
-        whole: Span::default(),
-        at: Span::default(),
-        name: String::new(),
-        constant: false,
-        foreign: false,
-        refine: false,
-    });
+    // Two hubs, last: the taken hub stands for every function named as a
+    // value, what a call through a package function value may run; the
+    // escaped hub for every function handed to dependency code, what a
+    // dependency's call may run (decision TL-11p). They hold no span and
+    // are left out of E0260's message.
+    for _ in 0..2 {
+        nodes.push(Node {
+            unit: usize::MAX,
+            decl: 0,
+            whole: Span::default(),
+            at: Span::default(),
+            name: String::new(),
+            constant: false,
+            foreign: false,
+            refine: false,
+        });
+    }
     // A reference whose site already has a diagnostic adds no edge: a call
     // the type pass rejected must not also close a cycle (one diagnostic
     // per root cause).
@@ -109,8 +126,8 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
         .enumerate()
         .map(|(i, c)| ((c.unit, c.decl), i))
         .collect();
-    let (edges, opaque) = edges(env, &nodes, &index, reach, &errors, open);
-    foreign_reach(env, &nodes, &edges, &opaque, out);
+    let (edges, handing) = edges(env, &nodes, &index, reach, &errors, open);
+    foreign_reach(env, &nodes, &edges, &handing, out);
     let comp = components(&edges);
     // How many nodes each set holds, so a cycle is found without a scan.
     let mut sizes = vec![0usize; nodes.len()];
@@ -280,11 +297,10 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
     nodes
 }
 
-/// Each node's edges, in source order, and the spans of its edges to the
-/// hub that the compile-time evaluator cannot follow, in source order: a
-/// dependency value call, and a counted call through a callee with no
-/// signature (decision TL-11o). `open`: whether a call through a callee
-/// with no signature counts (decision TL-11m).
+/// Each node's edges, in source order, and the unit and span of each edge
+/// into the escaped hub whose call hands a package function value by what
+/// it is, for E0263's message. `open`: whether an escaped call that is not
+/// `ungated` counts (decision TL-11m).
 fn edges(
     env: &Env<'_>,
     nodes: &[Node],
@@ -292,11 +308,15 @@ fn edges(
     reach: &[Vec<(Span, Reach)>],
     errors: &[Vec<Span>],
     open: bool,
-) -> (Vec<Vec<Edge>>, Vec<Vec<Span>>) {
-    let hub = nodes.len().saturating_sub(1);
+) -> (Vec<Vec<Edge>>, Handing) {
+    let (hub, escaped_hub) = hubs(nodes);
     let mut edges: Vec<Vec<Edge>> = nodes.iter().map(|_| Vec::new()).collect();
-    let mut opaque: Vec<Vec<Span>> = nodes.iter().map(|_| Vec::new()).collect();
+    let mut handing: Handing = HashSet::new();
     let mut taken: Vec<usize> = Vec::new();
+    // The escaped set, and whether a value of function type escaped: then
+    // every function taken as a value is in it (decision TL-11p).
+    let mut escaped: Vec<usize> = Vec::new();
+    let mut escaped_all = false;
     let mut taken_refines: Vec<usize> = Vec::new();
     // The type parameters each node's own decodes hold, and the generic
     // instances each names (decision TL-11e).
@@ -339,9 +359,24 @@ fn edges(
                     taken.extend(index.get(&(it.unit, it.node)));
                     continue;
                 }
-                Reach::ValueCall | Reach::DependencyValueCall => vec![hub],
-                Reach::OpenValueCall if open => vec![hub],
-                Reach::OpenValueCall => continue,
+                Reach::ValueCall => vec![hub],
+                Reach::EscapeCall { hands, ungated } if open || *ungated => {
+                    if *hands {
+                        handing.insert((u, span.start, span.end));
+                    }
+                    vec![escaped_hub]
+                }
+                Reach::EscapeCall { .. } => continue,
+                Reach::Escaped { item, gated } => {
+                    if open || !gated {
+                        escaped.extend(index.get(&(item.unit, item.node)));
+                    }
+                    continue;
+                }
+                Reach::EscapedAll { gated } => {
+                    escaped_all |= open || !gated;
+                    continue;
+                }
                 // `R.of` reads `R`'s bounds; taken as a value, a call
                 // through a function value may run it (decision TL-6).
                 Reach::Refine { unit, decl, taken } => {
@@ -417,11 +452,6 @@ fn edges(
             let Some(from) = holder(nodes, u, *span) else {
                 continue;
             };
-            if matches!(r, Reach::DependencyValueCall | Reach::OpenValueCall)
-                && let Some(os) = opaque.get_mut(from)
-            {
-                os.push(*span);
-            }
             if let Some(es) = edges.get_mut(from) {
                 es.extend(tos.into_iter().map(|to| (to, *span)));
             }
@@ -437,16 +467,22 @@ fn edges(
     taken.sort_unstable();
     taken.dedup();
     refine_edges(env, nodes, index, &mut edges);
+    if escaped_all {
+        escaped.extend(&taken);
+    }
+    escaped.sort_unstable();
+    escaped.dedup();
+    if let Some(es) = edges.get_mut(escaped_hub) {
+        es.extend(escaped.into_iter().map(|to| (to, Span::default())));
+    }
     if let Some(es) = edges.get_mut(hub) {
         es.extend(taken.into_iter().map(|to| (to, Span::default())));
     }
+    // In source order; of two calls that start together, the outer first.
     for es in &mut edges {
-        es.sort_by_key(|(_, s)| s.start);
+        es.sort_by_key(|(_, s)| (s.start, std::cmp::Reverse(s.end)));
     }
-    for os in &mut opaque {
-        os.sort_by_key(|s| s.start);
-    }
-    (edges, opaque)
+    (edges, handing)
 }
 
 /// An instance of a package generic function, named in node `from`'s
@@ -694,95 +730,53 @@ fn join_decode(own: &mut Decodes, q: ParamId, taken: bool) -> bool {
 }
 
 /// E0263 at each constant whose initializer reaches a foreign function
-/// through function bodies, or through a call the evaluator cannot follow
-/// (`opaque[i]`, node `i`'s spans of those) into the hub. One walk back
-/// from the foreign functions marks each function that reaches one and
-/// the next step on its way, so the cost is one pass over the graph
-/// however many constants there are.
+/// through function bodies, or through a call the evaluator cannot follow:
+/// a dependency's, into the escaped hub. A way may pass a call through a
+/// package function value, into the taken hub, only if it also passes the
+/// escaped hub, before or after it: the evaluator follows a value call
+/// itself until it stops at dependency code (decision TL-11p). One walk
+/// back from the foreign functions ([`Ways`]) marks each function that
+/// reaches one and the next step on its way, so the cost is linear in the
+/// graph however many constants there are. `handing`:
+/// the unit and span of each escaped call that hands a function value by
+/// what it is.
 fn foreign_reach(
     env: &Env<'_>,
     nodes: &[Node],
     edges: &[Vec<Edge>],
-    opaque: &[Vec<Span>],
+    handing: &Handing,
     out: &mut [Vec<Diagnostic>],
 ) {
     if !nodes.iter().any(|n| n.foreign) {
         return;
     }
-    let hub = nodes.len().saturating_sub(1);
-    let mut back: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
-    for (from, es) in edges.iter().enumerate() {
-        for &(to, _) in es {
-            if let Some(b) = back.get_mut(to) {
-                b.push(from);
-            }
-        }
-    }
-    // `next[i]`: the node after `i` on a shortest way to a foreign
-    // function, and the span of the reference that takes it there.
-    let mut next: Vec<Option<(usize, Span)>> = vec![None; nodes.len()];
-    let mut reached = vec![false; nodes.len()];
-    let mut queue: VecDeque<usize> = VecDeque::new();
-    for (i, n) in nodes.iter().enumerate() {
-        if n.foreign
-            && let Some(r) = reached.get_mut(i)
-        {
-            *r = true;
-            queue.push_back(i);
-        }
-    }
-    // A function taken as a value that reaches foreign code reaches the
-    // hub; from the hub, only a call the evaluator cannot follow does.
-    let opaque_at = |p: usize| opaque.get(p).and_then(|os| os.first()).copied();
-    while let Some(n) = queue.pop_front() {
-        for &p in back.get(n).map(Vec::as_slice).unwrap_or_default() {
-            let through = nodes.get(p).is_some_and(|x| !x.constant && !x.foreign);
-            if !through || reached.get(p) != Some(&false) {
-                continue;
-            }
-            let span = if p == hub {
-                Span::default()
-            } else if n == hub {
-                match opaque_at(p) {
-                    Some(s) => s,
-                    None => continue,
-                }
-            } else {
-                edges
-                    .get(p)
-                    .and_then(|es| es.iter().find(|&&(to, _)| to == n))
-                    .map_or(Span::default(), |&(_, s)| s)
-            };
-            if let (Some(r), Some(x)) = (reached.get_mut(p), next.get_mut(p)) {
-                *r = true;
-                *x = Some((n, span));
-            }
-            queue.push_back(p);
-        }
-    }
+    let ways = Ways::walk(nodes, edges);
     for c in nodes.iter().enumerate().filter(|(_, n)| n.constant) {
         let (i, node) = c;
-        let own_opaque = opaque.get(i).map(Vec::as_slice).unwrap_or_default();
         // The constant's first reference, in source order, that leads to
-        // foreign code.
-        let Some(&(first, at)) = edges.get(i).and_then(|es| {
-            es.iter().find(|&&(to, s)| {
-                let ok = if to == hub {
-                    own_opaque.contains(&s)
-                } else {
-                    nodes.get(to).is_some_and(|n| !n.constant)
-                };
-                ok && reached.get(to) == Some(&true)
-            })
+        // foreign code, and the leg of the way it counts on.
+        let Some((first, leg, at)) = edges.get(i).into_iter().flatten().find_map(|&(to, at)| {
+            let leg = ways
+                .counted(to)
+                .filter(|_| nodes.get(to).is_some_and(|n| !n.constant))?;
+            Some((to, leg, at))
         }) else {
             continue;
         };
-        let mut path = vec![first];
-        let mut at_node = first;
-        while let Some(Some((to, _))) = next.get(at_node) {
-            path.push(*to);
-            at_node = *to;
-            if path.len() > nodes.len() {
+        // Each step, and whether the reference into it, made by node
+        // `from`, hands a function value by what it is.
+        let hands = |from: usize, s: Span| {
+            nodes
+                .get(from)
+                .is_some_and(|f| handing.contains(&(f.unit, s.start, s.end)))
+        };
+        // The way follows the leg that counted.
+        let mut path = vec![(first, hands(i, at))];
+        let mut step = (first, leg);
+        while let Some(&Some((to, leg, s))) = ways.next.get(Ways::slot(step.0, step.1)) {
+            path.push((to, hands(step.0, s)));
+            step = (to, leg);
+            if path.len() > ways.next.len() {
                 break;
             }
         }
@@ -808,41 +802,153 @@ fn foreign_reach(
     }
 }
 
+/// How much of the hubs a way from a node to a foreign function passes,
+/// for [`Ways`]: neither (`Direct`), the taken hub but not the escaped one
+/// (`Owed`), or the escaped hub (`Seen`). An `Owed` way is the evaluator's
+/// to follow, so a constant never counts on one (decision TL-11p).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Leg {
+    Direct,
+    Owed,
+    Seen,
+}
+
+/// [`foreign_reach`]'s walk back from the foreign functions, over each
+/// node and [`Leg`]. The way never passes through a constant or a foreign
+/// function.
+struct Ways {
+    /// By [`Ways::slot`]: the node and leg after this one on a shortest
+    /// way to a foreign function, and the span of the reference that takes
+    /// it there.
+    next: Vec<Option<(usize, Leg, Span)>>,
+    /// By [`Ways::slot`]: how many steps that way takes, once reached.
+    dist: Vec<Option<usize>>,
+}
+
+impl Ways {
+    fn slot(node: usize, leg: Leg) -> usize {
+        let leg = match leg {
+            Leg::Direct => 0,
+            Leg::Owed => 1,
+            Leg::Seen => 2,
+        };
+        node.saturating_mul(3).saturating_add(leg)
+    }
+
+    /// Marks every node and leg the foreign functions lead back to,
+    /// breadth first.
+    fn walk(nodes: &[Node], edges: &[Vec<Edge>]) -> Self {
+        let (taken_hub, escaped_hub) = hubs(nodes);
+        let mut back: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+        for (from, es) in edges.iter().enumerate() {
+            for &(to, _) in es {
+                if let Some(b) = back.get_mut(to) {
+                    b.push(from);
+                }
+            }
+        }
+        let slots = Self::slot(nodes.len(), Leg::Direct);
+        let mut ways = Ways {
+            next: vec![None; slots],
+            dist: vec![None; slots],
+        };
+        let mut queue: VecDeque<(usize, Leg)> = VecDeque::new();
+        for (i, _) in nodes.iter().enumerate().filter(|(_, n)| n.foreign) {
+            if let Some(d) = ways.dist.get_mut(Self::slot(i, Leg::Direct)) {
+                *d = Some(0);
+                queue.push_back((i, Leg::Direct));
+            }
+        }
+        while let Some((n, leg)) = queue.pop_front() {
+            let d = ways.dist.get(Self::slot(n, leg)).copied().flatten();
+            for &p in back.get(n).map(Vec::as_slice).unwrap_or_default() {
+                if !nodes.get(p).is_some_and(|x| !x.constant && !x.foreign) {
+                    continue;
+                }
+                // A dependency's call settles the way; a value call owes
+                // one unless the way already passed one.
+                let into = match leg {
+                    _ if p == escaped_hub => Leg::Seen,
+                    Leg::Direct if p == taken_hub => Leg::Owed,
+                    other => other,
+                };
+                let k = Self::slot(p, into);
+                if ways.dist.get(k) != Some(&None) {
+                    continue;
+                }
+                let span = (edges.get(p))
+                    .and_then(|es| es.iter().find(|&&(to, _)| to == n))
+                    .map_or(Span::default(), |&(_, s)| s);
+                if let (Some(dp), Some(x)) = (ways.dist.get_mut(k), ways.next.get_mut(k)) {
+                    *dp = Some(d.unwrap_or(0).saturating_add(1));
+                    *x = Some((n, leg, span));
+                }
+                queue.push_back((p, into));
+            }
+        }
+        ways
+    }
+
+    /// The leg a reference to `node` counts on: the shorter of `Direct`
+    /// and `Seen`, `Direct` on a tie; never `Owed`.
+    fn counted(&self, node: usize) -> Option<Leg> {
+        [Leg::Direct, Leg::Seen]
+            .into_iter()
+            .filter_map(|l| Some((self.dist.get(Self::slot(node, l)).copied().flatten()?, l)))
+            .min_by_key(|&(d, _)| d)
+            .map(|(_, l)| l)
+    }
+}
+
 /// The way from a constant's initializer along `path` to the foreign
-/// function it ends at, for E0263's message. The hub, last among `nodes`,
-/// is the hand-over to a dependency, which may call what follows it; at
-/// most [`PATH_NAMES`] functions are named before the foreign one.
-fn foreign_path(nodes: &[Node], path: &[usize]) -> String {
-    let hub = nodes.len().saturating_sub(1);
+/// function it ends at, for E0263's message: each step, and whether the
+/// reference into it hands a function value by what it is. The taken hub
+/// is a call through a function value, which may be what follows it; the
+/// escaped hub a call of a dependency, which may call what follows it
+/// (decision TL-11p). At most [`PATH_NAMES`] functions are named before
+/// the foreign one.
+fn foreign_path(nodes: &[Node], path: &[(usize, bool)]) -> String {
+    let (taken_hub, escaped_hub) = hubs(nodes);
+    let is_hub = |k: usize| k == taken_hub || k == escaped_hub;
     let name = |k: usize| nodes.get(k).map_or("?", |n| n.name.as_str());
-    let verb = |i: usize| {
-        let after_hub = i.checked_sub(1).and_then(|j| path.get(j)) == Some(&hub);
-        if after_hub { "may call" } else { "calls" }
+    // How a step after `before` reads: its verb, and what follows its name.
+    let lead = |before: Option<&(usize, bool)>| match before {
+        Some(&(k, _)) if k == taken_hub => ("may be", ""),
+        Some(&(k, false)) if k == escaped_hub => {
+            ("may call", ", a function handed to dependency code")
+        }
+        Some(&(k, true)) if k == escaped_hub => ("may call", ""),
+        _ => ("calls", ""),
     };
-    let (last, via) = match path.split_last() {
-        Some((&last, via)) => (last, via),
+    let before = |i: usize| i.checked_sub(1).and_then(|j| path.get(j));
+    let (&(last, _), via) = match path.split_last() {
+        Some(split) => split,
         None => return String::new(),
     };
     let mut text = String::new();
     let mut named = 0;
     let mut more = false;
-    // A hand-over left out of the cut makes the last call a "may".
-    let mut hub_cut = false;
-    for (i, &k) in via.iter().enumerate() {
-        if k == hub {
-            let cut = via
-                .get(i + 1..)
-                .unwrap_or_default()
+    // A hub left out of the cut still decides how the last step reads.
+    let mut hub_cut = None;
+    for (i, step) in via.iter().enumerate() {
+        let k = step.0;
+        if is_hub(k) {
+            let cut = (via.get(i + 1..).unwrap_or_default())
                 .iter()
-                .any(|&j| j != hub);
+                .any(|&(j, _)| !is_hub(j));
             if named < PATH_NAMES || !(cut || more) {
-                text.push_str("hands a function value to a dependency, which ");
+                text.push_str(match *step {
+                    (k, _) if k == taken_hub => "calls a function value, which ",
+                    (_, true) => "hands a function value to a dependency, which ",
+                    (_, false) => "calls a dependency, which ",
+                });
             } else {
-                hub_cut = true;
+                hub_cut = Some(step);
             }
         } else if named < PATH_NAMES {
             named += 1;
-            text.push_str(&format!("{} `{}`, which ", verb(i), name(k)));
+            let (verb, then) = lead(before(i));
+            text.push_str(&format!("{verb} `{}`{then}, which ", name(k)));
         } else {
             more = true;
         }
@@ -850,9 +956,12 @@ fn foreign_path(nodes: &[Node], path: &[usize]) -> String {
     if more {
         text.push_str("…, which ");
     }
-    let last_verb = if hub_cut { "may call" } else { verb(via.len()) };
+    let (verb, then) = match hub_cut {
+        Some(step) => lead(Some(step)),
+        None => lead(before(via.len())),
+    };
     text.push_str(&format!(
-        "{last_verb} the foreign function `{}`",
+        "{verb} the foreign function `{}`{then}",
         name(last)
     ));
     text
@@ -1025,8 +1134,10 @@ fn report(
     let Some((links, first)) = cycle_from(edges, comp, closer) else {
         return;
     };
-    let hub = nodes.len().saturating_sub(1);
-    let links: Vec<usize> = links.into_iter().filter(|&i| i != hub).collect();
+    let (taken_hub, escaped_hub) = hubs(nodes);
+    let links: Vec<usize> = (links.into_iter())
+        .filter(|&i| i != taken_hub && i != escaped_hub)
+        .collect();
     let step = |i: &usize| match nodes.get(*i) {
         Some(n) if n.constant => format!("reads `{}`", n.name),
         Some(n) if n.refine => format!("checks a value against `{}`", n.name),
@@ -1141,7 +1252,12 @@ mod tests {
             .collect()
     }
 
-    /// Functions named `f0`, `f1`, … and, last, the hub.
+    /// Steps of a path, each reached by a call that hands a function value.
+    fn handed(ks: &[usize]) -> Vec<(usize, bool)> {
+        ks.iter().map(|&k| (k, true)).collect()
+    }
+
+    /// Functions named `f0`, `f1`, … and, last, the taken and escaped hubs.
     fn named(n: usize) -> Vec<Node> {
         let node = |name: String| Node {
             unit: 0,
@@ -1155,47 +1271,112 @@ mod tests {
         };
         let mut nodes: Vec<Node> = (0..n).map(|i| node(format!("f{i}"))).collect();
         nodes.push(node(String::new()));
+        nodes.push(node(String::new()));
         nodes
     }
 
     #[test]
     fn a_foreign_path_names_the_hand_over_and_what_may_follow() {
         let nodes = named(8);
-        let hub = 8;
+        let hub = 9;
         assert_eq!(
-            foreign_path(&nodes, &[0, hub, 1, 2]),
+            foreign_path(&nodes, &handed(&[0, hub, 1, 2])),
             "calls `f0`, which hands a function value to a dependency, which may call `f1`, which calls the foreign function `f2`"
         );
         assert_eq!(
-            foreign_path(&nodes, &[hub, 2]),
+            foreign_path(&nodes, &handed(&[hub, 2])),
             "hands a function value to a dependency, which may call the foreign function `f2`"
         );
         assert_eq!(
-            foreign_path(&nodes, &[0, 1, 2]),
+            foreign_path(&nodes, &handed(&[0, 1, 2])),
             "calls `f0`, which calls `f1`, which calls the foreign function `f2`"
+        );
+    }
+
+    #[test]
+    fn a_foreign_path_through_a_value_call_and_a_dependency_call() {
+        let nodes = named(8);
+        let (taken, escaped) = (8, 9);
+        let path = [
+            (0, false),
+            (taken, false),
+            (1, false),
+            (escaped, false),
+            (2, false),
+            (3, false),
+        ];
+        assert_eq!(
+            foreign_path(&nodes, &path),
+            "calls `f0`, which calls a function value, which may be `f1`, which calls a dependency, which may call `f2`, a function handed to dependency code, which calls the foreign function `f3`"
+        );
+        assert_eq!(
+            foreign_path(&nodes, &[(escaped, false), (3, false)]),
+            "calls a dependency, which may call the foreign function `f3`, a function handed to dependency code"
         );
     }
 
     #[test]
     fn a_long_foreign_path_cuts_names_but_not_the_hub_at_its_end() {
         let nodes = named(8);
-        let hub = 8;
+        let hub = 9;
         assert_eq!(
-            foreign_path(&nodes, &[0, 1, 2, 3, 4, 5, 6]),
+            foreign_path(&nodes, &handed(&[0, 1, 2, 3, 4, 5, 6])),
             "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which …, which calls the foreign function `f6`"
         );
         assert_eq!(
-            foreign_path(&nodes, &[0, 1, 2, 3, hub, 6]),
+            foreign_path(&nodes, &handed(&[0, 1, 2, 3, hub, 6])),
             "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which hands a function value to a dependency, which may call the foreign function `f6`"
         );
         assert_eq!(
-            foreign_path(&nodes, &[0, 1, 2, 3, hub, 5, 6]),
+            foreign_path(&nodes, &handed(&[0, 1, 2, 3, hub, 5, 6])),
             "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which …, which may call the foreign function `f6`"
         );
         assert_eq!(
-            foreign_path(&nodes, &[0, 1, 2, 3, 4, hub, 6]),
+            foreign_path(&nodes, &handed(&[0, 1, 2, 3, 4, hub, 6])),
             "calls `f0`, which calls `f1`, which calls `f2`, which calls `f3`, which …, which may call the foreign function `f6`"
         );
+    }
+
+    /// `f0` hands `f1` to a dependency; `f1` calls `f2`, which calls a
+    /// function value; `f3` is taken and calls the foreign `f4`.
+    fn escaped_then_taken() -> (Vec<Node>, Vec<Vec<Edge>>) {
+        let mut nodes = named(5);
+        let (taken, escaped) = (5, 6);
+        if let Some(n) = nodes.get_mut(4) {
+            n.foreign = true;
+        }
+        let edges = graph(&[&[escaped], &[2], &[taken], &[4], &[], &[3], &[1]]);
+        (nodes, edges)
+    }
+
+    #[test]
+    fn a_value_call_after_a_dependency_call_counts() {
+        let (nodes, edges) = escaped_then_taken();
+        let ways = Ways::walk(&nodes, &edges);
+        assert_eq!(ways.counted(0), Some(Leg::Seen));
+        assert_eq!(ways.counted(6), Some(Leg::Seen));
+        // `f1` itself owes a dependency call: the evaluator follows its
+        // value call.
+        assert_eq!(ways.counted(1), None);
+        assert_eq!(ways.counted(2), None);
+        assert_eq!(ways.counted(3), Some(Leg::Direct));
+    }
+
+    #[test]
+    fn a_dependency_call_after_a_value_call_counts() {
+        // `f0` calls a function value; `f3` is taken and hands `f1` to a
+        // dependency; `f1` calls the foreign `f4`. `f2` is taken and pure.
+        let mut nodes = named(5);
+        let (taken, escaped) = (5, 6);
+        if let Some(n) = nodes.get_mut(4) {
+            n.foreign = true;
+        }
+        let edges = graph(&[&[taken], &[4], &[], &[escaped], &[], &[2, 3], &[1]]);
+        let ways = Ways::walk(&nodes, &edges);
+        assert_eq!(ways.counted(0), Some(Leg::Seen));
+        // Without the dependency call the value call is the evaluator's.
+        let edges = graph(&[&[taken], &[4], &[], &[1], &[], &[2, 3], &[]]);
+        assert_eq!(Ways::walk(&nodes, &edges).counted(0), None);
     }
 
     #[test]

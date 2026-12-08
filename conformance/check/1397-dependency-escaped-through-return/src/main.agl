@@ -1,0 +1,14 @@
+module app
+
+import billing
+
+// A function value returned as a dependency type escapes there (decision
+// TL-11p): the block tail is checked against the return type.
+
+fn by_return(x: Int) -> Int {
+  x + d
+}
+
+fn back() -> billing.Callback { by_return }
+
+let d: Int = billing.apply(back())

@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// A lambda handed to dependency code carries the functions its body takes as
+// values (decision TL-11p). Through a dependency constructor is check/1399.
+
+fn step(x: Int) -> Int {
+  x + direct
+}
+
+let direct: Int = billing.apply(fn() { step })

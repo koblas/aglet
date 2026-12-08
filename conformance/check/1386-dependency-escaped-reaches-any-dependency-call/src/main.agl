@@ -1,0 +1,16 @@
+module app
+
+import billing
+
+// The cost of a type-based rule (decision TL-11p): once `reads` is handed to
+// dependency code anywhere, any dependency call given a dependency value may
+// call it, even one that was never given `reads`. `reads` reads `a`, so `a`
+// needs its own value.
+
+fn reads(x: Int) -> Int {
+  x + a
+}
+
+let a: Int = billing.client().apply(1)
+
+let p: Int = billing.Mode.Fast(reads)

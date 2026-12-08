@@ -1,0 +1,24 @@
+module app
+
+import billing
+
+// `put`'s parameter `x: T` holds no dependency type, but this call makes `T`
+// `billing.Handler`: `step` is checked against a type that holds `Unknown`, so
+// it escapes (decision TL-11p). `billing.run` may call it, and `step` reads
+// `a`: E0260.
+
+fn step(x: Int) -> Int {
+  x + a
+}
+
+fn put<T>(xs: mut List<T>, x: T) {
+  xs.push(x)
+}
+
+fn run() -> Int {
+  var hs: List<billing.Handler> = []
+  put(mut hs, step)
+  return billing.run(hs)
+}
+
+let a: Int = run()

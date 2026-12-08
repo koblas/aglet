@@ -1,0 +1,16 @@
+module app
+
+import billing
+
+// A function value checked against an `Option` of a dependency type escapes
+// there (decision TL-11p).
+
+fn by_option(x: Int) -> Int {
+  x + b
+}
+
+fn hold_option(h: Option<billing.Handler>) -> Int {
+  billing.apply(h)
+}
+
+let b: Int = hold_option(Some(by_option))

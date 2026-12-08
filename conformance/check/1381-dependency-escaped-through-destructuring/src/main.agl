@@ -1,0 +1,17 @@
+module app
+
+import billing
+
+// A destructuring `let` does not hide the dependency value: `h` has a type
+// that holds `Unknown`, and `step` is in the escaped set (decision TL-11p).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let (h, n) = (billing.Handler(step), 1)
+  return billing.apply(h) + n
+}
+
+let limit: Int = run()

@@ -143,7 +143,7 @@
     "code": "E0263",
     "docs": "agl explain E0263",
     "fixes": [],
-    "message": "the constant `via_local` is evaluated at compile time, where no foreign code runs: its initializer calls `built`, which hands a function value to a dependency, which may call the foreign function `bound`",
+    "message": "the constant `via_local` is evaluated at compile time, where no foreign code runs: its initializer calls `built`, which calls a dependency, which may call the foreign function `bound`, a function handed to dependency code",
     "related": [
       {
         "message": "the call that leads to foreign code",
@@ -178,7 +178,7 @@
     "code": "E0263",
     "docs": "agl explain E0263",
     "fixes": [],
-    "message": "the constant `via_late_var` is evaluated at compile time, where no foreign code runs: its initializer calls `looped`, which hands a function value to a dependency, which may call the foreign function `bound`",
+    "message": "the constant `via_late_var` is evaluated at compile time, where no foreign code runs: its initializer calls `looped`, which calls a dependency, which may call the foreign function `bound`, a function handed to dependency code",
     "related": [
       {
         "message": "the call that leads to foreign code",
@@ -213,7 +213,7 @@
     "code": "E0263",
     "docs": "agl explain E0263",
     "fixes": [],
-    "message": "the constant `via_field` is evaluated at compile time, where no foreign code runs: its initializer calls `written`, which hands a function value to a dependency, which may call the foreign function `bound`",
+    "message": "the constant `via_field` is evaluated at compile time, where no foreign code runs: its initializer calls `written`, which calls a dependency, which may call the foreign function `bound`, a function handed to dependency code",
     "related": [
       {
         "message": "the call that leads to foreign code",

@@ -1,0 +1,18 @@
+module app
+
+import billing
+
+// `step` is handed to a dependency constructor, so it is in the escaped set
+// (decision TL-11p). `billing.apply` is given a value of dependency type, so
+// it may call every function in that set, whatever path the value took: here
+// the value tail of an `if`.
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn pick(n: Int) -> Int {
+  billing.apply(if n > 0 { billing.Handler(step) } else { billing.Handler(step) })
+}
+
+let limit: Int = pick(1)

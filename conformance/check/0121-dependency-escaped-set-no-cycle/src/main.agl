@@ -1,0 +1,25 @@
+module app
+
+import billing
+
+// Dependency values travel through tails, destructuring and binders, but no
+// package function is ever handed to dependency code: the escaped set is
+// empty, so these dependency calls reach nothing (decision TL-11p). `reads`
+// is taken as a value only into a function-typed place.
+
+fn reads(x: Int) -> Int {
+  x + limit
+}
+
+let kept: fn(Int) -> Int = reads
+
+fn run(n: Int) -> Int {
+  let (h, k) = (billing.client(), 1)
+  let t = if n > 0 { billing.Handler(1) } else { billing.Handler(2) }
+  let m = match billing.client() {
+    c => billing.size(c),
+  }
+  return billing.apply(h) + billing.apply(t) + m + k
+}
+
+let limit: Int = run(1)

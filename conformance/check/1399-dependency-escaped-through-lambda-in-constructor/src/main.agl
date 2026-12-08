@@ -1,0 +1,17 @@
+module app
+
+import billing
+
+// A lambda given to a dependency constructor carries the functions its body
+// takes as values into the escaped set (decision TL-11p).
+
+fn reads(x: Int) -> Int {
+  x + built
+}
+
+fn run() -> Int {
+  let h = billing.Handler(fn() { reads })
+  return billing.apply(h)
+}
+
+let built: Int = run()

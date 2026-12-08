@@ -1,0 +1,19 @@
+module app
+
+import billing
+
+// A `for` binder over a list of dependency values (decision TL-11p).
+
+fn by_for(x: Int) -> Int {
+  x + looped
+}
+
+fn run_for() -> Int {
+  var n = 0
+  for h in [billing.Handler(by_for)] {
+    n = n + billing.apply(h)
+  }
+  return n
+}
+
+let looped: Int = run_for()
