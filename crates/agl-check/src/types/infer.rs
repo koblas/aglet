@@ -310,6 +310,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Callee nodes with no signature that already reach the function
     /// values (decision TL-11m).
     open_called: HashSet<u32>,
+    /// Dependency callees already given a gated reach through a local; an
+    /// argument handing a function directly may still add the ungated one.
+    open_followed: HashSet<u32>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -430,6 +433,40 @@ pub(crate) struct Walk<'e, 'a> {
     may_resource: std::cell::RefCell<HashMap<ParamId, bool>>,
     /// The callee node of every call.
     called: HashSet<u32>,
+    /// The values each local bound by a plain `let` or a `var` is given:
+    /// its initializer and, for a `var`, each value assigned to it or to
+    /// a field of it, in any order (decision TL-11n). Built on first use.
+    local_values: std::cell::OnceCell<HashMap<usize, Vec<u32>>>,
+    /// Calls with no signature, each callee with its call and the
+    /// argument or receiver, whose argument handed no function value by
+    /// the local flow typed so far: judged again at the end of the walk,
+    /// when a later assignment is typed too (decision TL-11n).
+    late_opens: Vec<(u32, u32, u32)>,
+    /// Whether a value of package type `(module, name)` with no type
+    /// arguments may hold a package function value
+    /// ([`Self::holds_fn_value`]), by type, across the unit's bodies.
+    fn_value_heads: std::cell::RefCell<HashMap<(usize, Rc<str>), bool>>,
+    /// Whether the values a local is given may hand a package function
+    /// value, following other locals ([`Self::local_hands`]), by binding
+    /// id, by the types so far: cleared before the late judging.
+    local_hands: std::cell::RefCell<HashMap<usize, bool>>,
+}
+
+/// What an argument or receiver of a callee with no signature may hand it
+/// ([`Infer::passes_fn_value`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hands {
+    /// A package function value, by the expression itself.
+    Yes,
+    /// A package function value found only through a local's values: an
+    /// error at the site that gave it is out of the call's span, so it
+    /// counts under the package-error gate (decisions TL-11m, TL-11n).
+    Followed,
+    /// None yet, but a local was followed: a later assignment, typed
+    /// after the call, may give it one.
+    NotYet,
+    /// None.
+    No,
 }
 
 /// A package function a body reaches (design 026): one item, or every
@@ -471,6 +508,10 @@ pub(crate) enum Reach {
     TakenDependency,
     /// A call through a function value.
     ValueCall,
+    /// A call of a dependency member named by path, handed a package
+    /// function value: it may call any function taken as a value, and
+    /// the compile-time evaluator cannot follow it (decision TL-11o).
+    DependencyValueCall,
     /// A call whose callee has no signature, not a constructor, handed a
     /// package function value as an argument or in its receiver: it may
     /// call it. Since an error also leaves a
@@ -524,6 +565,7 @@ impl Reach {
                 | Reach::Method { .. }
                 | Reach::Taken(_)
                 | Reach::ValueCall
+                | Reach::DependencyValueCall
                 | Reach::OpenValueCall
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
@@ -667,6 +709,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             std_callees: HashSet::new(),
             dep_callees: HashSet::new(),
             open_called: HashSet::new(),
+            open_followed: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
@@ -704,6 +747,10 @@ impl<'e, 'a> Walk<'e, 'a> {
             wrapped_calls: Vec::new(),
             targ_reported: HashMap::new(),
             may_resource: std::cell::RefCell::default(),
+            local_values: std::cell::OnceCell::new(),
+            late_opens: Vec::new(),
+            fn_value_heads: std::cell::RefCell::default(),
+            local_hands: std::cell::RefCell::default(),
         };
         w.sc_written = w.written_second_class();
         // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -725,6 +772,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.late_conversions();
         self.undecided_calls();
         self.linearity();
+        self.late_open_calls();
         self.taken_functions();
         let lits = std::mem::take(&mut self.facts.lits);
         self.facts.lits = lits
@@ -3022,19 +3070,52 @@ impl Walk<'_, '_> {
     /// signature (a method on a value a dependency gave, however it
     /// flowed), handed expression `e` as an argument or receiver: it may
     /// call a package function value `e` holds, unless it is a constructor.
-    /// Each call reaches once (decisions TL-6, TL-11l, TL-11m).
+    /// Each call reaches once (decisions TL-6, TL-11l, TL-11m). One that
+    /// followed a local to no function value is judged again at the end
+    /// of the walk ([`Self::late_open_calls`]).
     fn open_call(&mut self, c: u32, call_node: u32, e: Option<u32>) {
         if self.open_called.contains(&c) || self.names_upper(c) {
             return;
         }
-        if e.is_some_and(|e| self.passes_fn_value(e)) {
-            self.open_called.insert(c);
-            let reach = if self.dep_callees.contains(&c) {
-                Reach::ValueCall
-            } else {
-                Reach::OpenValueCall
-            };
-            self.push_reach(self.ast.span(call_node), reach);
+        let Some(e) = e else { return };
+        match self.passes_fn_value(e) {
+            Hands::NotYet => self.late_opens.push((c, call_node, e)),
+            hands => self.open_reach(c, call_node, hands),
+        }
+    }
+
+    /// Records that call `call_node` of callee `c`, with no signature, may
+    /// call a package function value it is handed, when `hands` says so.
+    /// A dependency's call is ungated unless the value was found only
+    /// through a local (decisions TL-11m, TL-11n). Its gated reach is not
+    /// final: a later argument handing a function directly still adds the
+    /// ungated one (`billing.apply2(h, step)`).
+    fn open_reach(&mut self, c: u32, call_node: u32, hands: Hands) {
+        let dep = self.dep_callees.contains(&c);
+        let reach = match hands {
+            Hands::Yes if dep => Reach::DependencyValueCall,
+            Hands::Followed if dep => {
+                if self.open_followed.insert(c) {
+                    self.push_reach(self.ast.span(call_node), Reach::OpenValueCall);
+                }
+                return;
+            }
+            Hands::Yes | Hands::Followed => Reach::OpenValueCall,
+            Hands::NotYet | Hands::No => return,
+        };
+        self.open_called.insert(c);
+        self.push_reach(self.ast.span(call_node), reach);
+    }
+
+    /// Judges again, with every node typed, each call [`Self::open_call`]
+    /// put off: a `var` may be assigned a function value after its use.
+    fn late_open_calls(&mut self) {
+        self.local_hands.get_mut().clear();
+        for (c, call_node, e) in std::mem::take(&mut self.late_opens) {
+            if !self.open_called.contains(&c) {
+                let hands = self.passes_fn_value(e);
+                self.open_reach(c, call_node, hands);
+            }
         }
     }
 
@@ -3052,9 +3133,68 @@ impl Walk<'_, '_> {
     /// constructor call (a package one, or a dependency's) counts for what
     /// it holds, a lambda literal for nothing (its body counts for the
     /// holder), and any other expression when its type holds one
-    /// ([`Self::holds_fn_value`]; decisions TL-11l, TL-11m).
-    fn passes_fn_value(&self, e: u32) -> bool {
-        let mut work = vec![e];
+    /// ([`Self::holds_fn_value`]; decisions TL-11l, TL-11m). An untyped
+    /// expression counts for where its value came from: a local bound by
+    /// a plain `let` or a `var` for each value it is given, a field of an
+    /// untyped receiver for the receiver (decision TL-11n). A local is
+    /// followed when its type holds an `Unknown` anywhere.
+    fn passes_fn_value(&self, e: u32) -> Hands {
+        let mut locals = Vec::new();
+        if self.hands_directly(vec![e], &mut locals) {
+            return Hands::Yes;
+        }
+        if locals.is_empty() {
+            Hands::No
+        } else if locals.into_iter().any(|id| self.local_hands(id)) {
+            Hands::Followed
+        } else {
+            Hands::NotYet
+        }
+    }
+
+    /// Whether the values local `id` is given may hand a package function
+    /// value, following the locals they name, by the types so far. The
+    /// answer is kept, and a `false` for every local the walk met too.
+    fn local_hands(&self, id: usize) -> bool {
+        let hit = self.local_hands.borrow().get(&id).copied();
+        if let Some(found) = hit {
+            return found;
+        }
+        let mut seen = HashSet::from([id]);
+        let mut queue = vec![id];
+        let mut found = false;
+        while let Some(l) = queue.pop() {
+            let hit = (l != id)
+                .then(|| self.local_hands.borrow().get(&l).copied())
+                .flatten();
+            match hit {
+                Some(true) => {
+                    found = true;
+                    break;
+                }
+                Some(false) => continue,
+                None => {}
+            }
+            let values = self.local_values().get(&l).cloned().unwrap_or_default();
+            let mut met = Vec::new();
+            if self.hands_directly(values, &mut met) {
+                found = true;
+                break;
+            }
+            queue.extend(met.into_iter().filter(|&m| seen.insert(m)));
+        }
+        let mut cache = self.local_hands.borrow_mut();
+        if found {
+            cache.insert(id, true);
+        } else {
+            cache.extend(seen.into_iter().map(|l| (l, false)));
+        }
+        found
+    }
+
+    /// [`Self::passes_fn_value`]'s rules on the expressions in `work`,
+    /// without following a local: each local to follow goes to `locals`.
+    fn hands_directly(&self, mut work: Vec<u32>, locals: &mut Vec<usize>) -> bool {
         while let Some(e) = work.pop() {
             match self.ast.kind(e) {
                 Some(SyntaxKind::Lambda) => {}
@@ -3074,17 +3214,111 @@ impl Walk<'_, '_> {
                         work.extend(self.ast.nodes(l).filter_map(|a| self.ast.nodes(a).next()));
                     }
                 }
-                _ => {
-                    let t = (self.node_ty_at.get(&e)).and_then(|&i| self.node_tys.get(i));
-                    let mut seen = HashSet::new();
-                    if t.is_some_and(|(_, t)| self.holds_fn_value(&self.tab.resolve(t), &mut seen))
-                    {
+                kind => {
+                    let t = self.resolved_ty_of(e);
+                    if t.as_ref().is_some_and(|t| self.fn_value_in(t)) {
                         return true;
+                    }
+                    match kind {
+                        Some(SyntaxKind::NameExpr)
+                            if t.as_ref().is_none_or(|t| super::ty::has_unknown(t, 0)) =>
+                        {
+                            locals.extend(self.res.locals.get(&e));
+                        }
+                        Some(SyntaxKind::FieldExpr)
+                            if t.is_none_or(|t| matches!(t, Ty::Unknown)) =>
+                        {
+                            let recv = self.ast.nodes(e).next();
+                            if let Some(r) = recv
+                                && self
+                                    .resolved_ty_of(r)
+                                    .is_none_or(|t| matches!(t, Ty::Unknown))
+                            {
+                                work.push(r);
+                            }
+                        }
+                        _ => {}
                     }
                 }
             }
         }
         false
+    }
+
+    /// The type node `e` was given, resolved, if it was typed yet.
+    fn resolved_ty_of(&self, e: u32) -> Option<Ty> {
+        let t = (self.node_ty_at.get(&e)).and_then(|&i| self.node_tys.get(i));
+        t.map(|(_, t)| self.tab.resolve(t))
+    }
+
+    /// [`Self::holds_fn_value`] on resolved type `t`, by a fresh walk; the
+    /// answer for a package type with no type arguments depends on the
+    /// type alone, so it is kept for the unit (#529).
+    fn fn_value_in(&self, t: &Ty) -> bool {
+        let head = match t {
+            Ty::Named(Def::Pkg { module, name }, args) if args.is_empty() => {
+                Some((*module, Rc::clone(name)))
+            }
+            _ => None,
+        };
+        if let Some(h) = &head
+            && let Some(&held) = self.fn_value_heads.borrow().get(h)
+        {
+            return held;
+        }
+        let held = self.holds_fn_value(t, &mut HashSet::new());
+        if let Some(h) = head {
+            self.fn_value_heads.borrow_mut().insert(h, held);
+        }
+        held
+    }
+
+    /// The values each local bound by a plain `let` (its pattern a
+    /// `BindPat`) or a `var` is given, by binding id: its initializer and
+    /// each value assigned to it, from one pass over the unit's tree.
+    fn local_values(&self) -> &HashMap<usize, Vec<u32>> {
+        self.local_values.get_or_init(|| {
+            let ast = self.ast;
+            let mut values: HashMap<usize, Vec<u32>> = HashMap::new();
+            let Some(root) = ast.tree().root() else {
+                return values;
+            };
+            for ev in ast.tree().preorder_from(root) {
+                let WalkEvent::Enter(n) = ev else { continue };
+                let kids =
+                    || (ast.nodes(n)).filter(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type));
+                let (id, value) = match ast.kind(n) {
+                    Some(SyntaxKind::LetStmt) => {
+                        let pat = kids().next();
+                        let id = pat
+                            .filter(|&p| ast.kind(p) == Some(SyntaxKind::BindPat))
+                            .and_then(|p| self.res.binds.get(&p));
+                        (id, kids().last().filter(|&v| Some(v) != pat))
+                    }
+                    Some(SyntaxKind::VarStmt) => (self.res.binds.get(&n), kids().last()),
+                    Some(SyntaxKind::AssignStmt) => {
+                        // A field written (`h.cb = step`) is a value the
+                        // place's root local holds.
+                        let target = ast.nodes(n).next();
+                        let mut root = target;
+                        while let Some(f) =
+                            root.filter(|&f| ast.kind(f) == Some(SyntaxKind::FieldExpr))
+                        {
+                            root = ast.nodes(f).next();
+                        }
+                        let id = root
+                            .filter(|&t| ast.kind(t) == Some(SyntaxKind::NameExpr))
+                            .and_then(|t| self.res.locals.get(&t));
+                        (id, ast.nodes(n).last().filter(|&v| Some(v) != target))
+                    }
+                    _ => continue,
+                };
+                if let (Some(&id), Some(v)) = (id, value) {
+                    values.entry(id).or_default().push(v);
+                }
+            }
+            values
+        })
     }
 
     /// Whether callee `c` has no signature and is a constructor by its
@@ -3119,7 +3353,16 @@ impl Walk<'_, '_> {
                     let Def::Pkg { module, name } = def else {
                         continue;
                     };
-                    if !seen.insert((*module, Rc::clone(name))) {
+                    let head = (*module, Rc::clone(name));
+                    if args.is_empty()
+                        && let Some(&held) = self.fn_value_heads.borrow().get(&head)
+                    {
+                        if held {
+                            return true;
+                        }
+                        continue;
+                    }
+                    if !seen.insert(head) {
                         continue;
                     }
                     match self.env.fields(&t) {

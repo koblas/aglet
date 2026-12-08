@@ -1,0 +1,21 @@
+module app
+
+import billing
+
+// With an error in the package, a call on an untyped value is not a
+// dependency value call, for E0263 as for E0260; a dependency member
+// named by path still is (decisions TL-11m, TL-11o).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn mk() -> missing.Client {
+  billing.client()
+}
+
+fn step(x: Int) -> Int {
+  bound(x)
+}
+
+pub let gated: Int = mk().apply(step)
+
+pub let named: Int = billing.apply(step)

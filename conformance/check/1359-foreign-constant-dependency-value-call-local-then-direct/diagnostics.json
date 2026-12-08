@@ -1,0 +1,92 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `local_first` is evaluated at compile time, where no foreign code runs: its initializer calls `first_local`, which hands a function value to a dependency, which may call `step`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 39,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `direct_first` is evaluated at compile time, where no foreign code runs: its initializer calls `first_direct`, which hands a function value to a dependency, which may call `step`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 41,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 32
+      }
+    }
+  }
+]

@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// A field of what a dependency constructor built counts for the whole
+// (decision TL-11n).
+
+fn reads_part(x: Int) -> Int {
+  x + part
+}
+
+let part: Int = billing.apply(billing.Handler(reads_part).inner)

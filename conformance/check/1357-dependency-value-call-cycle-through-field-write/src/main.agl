@@ -1,0 +1,19 @@
+module app
+
+import billing
+
+// A function value written to a field of a local a dependency gave is a
+// value that local holds: the dependency call handed the local may call
+// `step`, which reads `limit` (decisions TL-11l, TL-11n).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  var h = billing.client()
+  h.cb = step
+  return billing.apply(h)
+}
+
+let limit: Int = run()

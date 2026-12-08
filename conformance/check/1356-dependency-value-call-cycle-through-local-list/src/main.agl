@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// A local whose type is a list of an untyped dependency value counts for
+// what its initializer holds, as the list written inline does: the
+// dependency call handed it may call `step`, which reads `limit`
+// (decisions TL-11l, TL-11n). `let hs = Some(billing.Handler(step))`
+// does the same.
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let hs = [billing.Handler(step)]
+  return billing.apply(hs)
+}
+
+let limit: Int = run()

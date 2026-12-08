@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `named` is evaluated at compile time, where no foreign code runs: its initializer hands a function value to a dependency, which may call `step`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 41,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 21
+      }
+    }
+  }
+]

@@ -1,0 +1,34 @@
+module app
+
+import billing
+
+// A local a dependency gave, which was handed no package function value,
+// hands the dependency nothing to call, though a function reading the
+// constant is taken as a value elsewhere: no cycle (decisions TL-11m,
+// TL-11n).
+
+fn reads(x: Int) -> Int {
+  x + limit
+}
+
+fn taker() -> Int {
+  let f = reads
+  return f(1)
+}
+
+fn run() -> Int {
+  let c = billing.client()
+  let d = c
+  let h = billing.Handler(1)
+  return billing.size(c) + billing.apply(d) + billing.apply(h)
+}
+
+// A `var` given only dependency values, itself included, holds none.
+fn by_var() -> Int {
+  var h = billing.client()
+  h = billing.Handler(1)
+  h = h
+  return billing.apply(h)
+}
+
+let limit: Int = run() + by_var()

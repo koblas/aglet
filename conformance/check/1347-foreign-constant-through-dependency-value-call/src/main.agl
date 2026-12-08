@@ -1,0 +1,56 @@
+module app
+
+import billing
+
+// Compile-time evaluation cannot follow a dependency's code: a dependency
+// call handed a function value may call any function taken as a value,
+// and `step` calls a foreign function (decisions TL-11l, TL-11o).
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn step(x: Int) -> Int {
+  bound(x)
+}
+
+pub let applied: Int = billing.apply(step)
+
+pub let through_method: Int = billing.client().apply(step)
+
+pub let direct: Int = billing.apply(bound)
+
+// Through a function the constant calls, and through a local a dependency
+// constructor built (decision TL-11n).
+fn run() -> Int {
+  billing.apply(step)
+}
+
+pub let via_function: Int = run()
+
+fn built() -> Int {
+  let h = billing.Handler(step)
+  return billing.apply(h)
+}
+
+pub let via_local: Int = built()
+
+// Through a `var` assigned after the call in a loop, and through a field
+// written on a local a dependency gave (decision TL-11n).
+fn looped() -> Int {
+  var h = billing.client()
+  var n = 0
+  for _ in [1, 2] {
+    n = n + billing.apply(h)
+    h = billing.Handler(step)
+  }
+  return n
+}
+
+pub let via_late_var: Int = looped()
+
+fn written() -> Int {
+  var h = billing.client()
+  h.cb = step
+  return billing.apply(h)
+}
+
+pub let via_field: Int = written()

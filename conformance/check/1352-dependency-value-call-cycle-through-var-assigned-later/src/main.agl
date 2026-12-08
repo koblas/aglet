@@ -1,0 +1,22 @@
+module app
+
+import billing
+
+// A `var` counts for every value assigned to it, one assigned after the
+// dependency call in a loop included (decision TL-11n).
+
+fn reads_count(x: Int) -> Int {
+  x + count
+}
+
+fn looped() -> Int {
+  var h = billing.client()
+  var n = 0
+  for _ in [1, 2] {
+    n = n + billing.apply(h)
+    h = billing.Handler(reads_count)
+  }
+  return n
+}
+
+let count: Int = looped()
