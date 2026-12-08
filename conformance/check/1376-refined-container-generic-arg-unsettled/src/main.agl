@@ -1,0 +1,193 @@
+module app
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Few<T> = List<T> len 1..=9
+
+fn k<T>(xs: List<T>) -> Int {
+  xs.len()
+}
+
+fn k4<T, U>(xs: List<T>) -> Option<U> { None }
+
+fn tup<T>(p: (List<T>, Int)) -> Int { 0 }
+
+fn root_not_list(w: Word) -> Int {
+  k(w)
+}
+
+fn other_param_open(f: Few<LongWord>) -> Option<Int> {
+  let x = k4(f)
+  return None
+}
+
+fn other_param_open_list(f: List<LongWord>) -> Option<Int> {
+  let y = k4(f)
+  return None
+}
+
+fn nested_carried(t: (Few<LongWord>, Int)) -> Int {
+  tup(t)
+}
+
+fn opt<T>(o: Option<List<T>>) -> Int { 0 }
+
+fn call<T>(h: fn(List<T>) -> Int) -> Int { 0 }
+
+fn k2<T>(a: List<T>; b: List<T>) -> Int { 0 }
+
+fn first<T>(xs: List<T>) -> Option<T> {
+  xs.get(0)
+}
+
+fn m<T>(xs: Few<T>) -> Int {
+  xs.len()
+}
+
+type Fewer<T> = Few<T> len 1..=3
+
+fn mm<T>(xs: Fewer<T>) -> Int {
+  xs.len()
+}
+
+type Ca<T> = Cb<T> len 1..=2
+
+type Cb<T> = Ca<T> len 1..=2
+
+fn option_carried(o: Option<Few<LongWord>>) -> Int {
+  opt(o)
+}
+
+fn fn_carried(h: fn(Few<LongWord>) -> Int) -> Int {
+  call(h)
+}
+
+fn fixed_then_literal(f: Few<LongWord>) -> Int {
+  k2(f, b: ["ab"])
+}
+
+fn literal_then_fixed(f: Few<LongWord>) -> Int {
+  k2(["ab"], b: f)
+}
+
+fn fixed_then_other(f: Few<LongWord>, g: Few<Word>) -> Int {
+  k2(f, b: g)
+}
+
+fn not_widened(f: Few<LongWord>) -> Option<Word> {
+  let x = first(f)
+  return x
+}
+
+fn base_at_refined_param(xs: List<LongWord>) -> Int {
+  m(xs)
+}
+
+fn shallower_at_deeper_param(f: Few<LongWord>) -> Int {
+  mm(f)
+}
+
+fn cyclic(a: Ca<Int>) -> Int {
+  k(a)
+}
+
+fn cyclic_in_tuple_param(a: Ca<Int>) -> Int {
+  tup(a)
+}
+
+fn mc<T>(xs: Ca<T>) -> Int { 0 }
+
+fn cyclic_param(l: List<Int>) -> Int {
+  mc(l)
+}
+
+fn k3<T>(xs: List<T>; ys: List<T>, zs: List<T>) -> Int { 0 }
+
+fn cyclic_beside_conflict(a: Ca<Int>, b: List<Int>, c: List<String>) -> Int {
+  k3(a, ys: b, zs: c)
+}
+
+type Lead<T> = Ca<T> len 1..=2
+
+fn cyclic_lead_in(a: Lead<Int>) -> Int {
+  k(a)
+}
+
+fn opt_of<T>(x: Option<T>) -> Int { 0 }
+
+fn cyclic_at_option(a: Ca<Int>) -> Int {
+  opt_of(a)
+}
+
+type Other<T> = Few<T> len 2..=4
+
+fn sibling_refinement(s: Other<Int>) -> Int {
+  mm(s)
+}
+
+type Pairs<T> = List<(T, Int)> len 1..=3
+
+fn mkp<T>(x: T) -> Pairs<T> {
+  [(x, 1)]
+}
+
+fn built_pairs_not_base(w: Int) -> Int {
+  let r = first(mkp(w))
+  return match r {
+    Some(v) => v + 1,
+    None => 0,
+  }
+}
+
+type Nest<T> = List<List<T>> len 1..=3
+
+fn mkn<T>(x: T) -> Nest<T> {
+  [[x]]
+}
+
+fn k2f<T>(a: Few<T>; b: Few<T>) -> Int { 0 }
+
+fn literal_then_fixed_refined(f: Few<LongWord>) -> Int {
+  k2f(["ab"], b: f)
+}
+
+fn fixed_then_literal_refined(f: Few<LongWord>) -> Int {
+  k2f(f, b: ["ab"])
+}
+
+fn built_nest_not_inner(w: Word) -> Option<Word> {
+  let r = first(mkn(w))
+  return r
+}
+
+fn big() -> Int { 500 }
+
+fn mkf<T>(x: T) -> Few<T> {
+  [x]
+}
+
+fn k2o<U>(a: List<U>; b: List<U>) -> Option<U> {
+  a.get(0)
+}
+
+fn built_refined_then_fixed(xs: List<String>) -> Option<String> {
+  let r = k2o(mkf(big()), b: xs)
+  return r
+}
+
+fn fixed_then_built_refined(xs: List<String>) -> Option<String> {
+  let r = k2o(xs, b: mkf(big()))
+  return r
+}
+
+fn cyclic_param_given_literal() -> Int {
+  mc(5)
+}
+
+fn cyclic_param_given_string(s: String) -> Int {
+  mc(s)
+}
+
+fn main() {}

@@ -1,0 +1,166 @@
+module app
+
+import app.lib
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Few<T> = List<T> len 1..=9
+
+type Fewer<T> = Few<T> len 1..=3
+
+type Pairs<K> = List<(K, Int)> len 1..=4
+
+fn k<T>(xs: List<T>) -> Int {
+  xs.len()
+}
+
+fn first<T>(xs: List<T>) -> Option<T> {
+  xs.get(0)
+}
+
+fn m<T>(xs: Few<T>) -> Int {
+  xs.len()
+}
+
+fn tup<T>(p: (List<T>, Int)) -> Option<T> {
+  let (xs, _) = p
+  return xs.get(0)
+}
+
+fn opt<T>(o: Option<List<T>>) -> Int { 0 }
+
+fn plain(f: Few<LongWord>) -> Int {
+  k(f)
+}
+
+fn two_levels(f: Fewer<LongWord>) -> Int {
+  k(f)
+}
+
+fn result_type(f: Few<LongWord>) -> Option<LongWord> {
+  let x = first(f)
+  return x
+}
+
+fn pairs(p: Pairs<Word>) -> Option<(Word, Int)> {
+  let y = first(p)
+  return y
+}
+
+fn refined_param(f: Fewer<LongWord>) -> Int {
+  m(f)
+}
+
+fn in_tuple(f: Few<LongWord>) -> Option<LongWord> {
+  let b = tup((f, 1))
+  return b
+}
+
+fn in_option(f: Few<LongWord>) -> Int {
+  opt(Some(f))
+}
+
+fn foreign_opaque(b: lib.Bag<Int>) -> Int {
+  k(b)
+}
+
+type Names = List<String> len 1..=9
+
+type Ints = Few<Int> len 1..=3
+
+type Swapped<A, B> = List<(B, A)> len 1..=4
+
+fn not_generic(n: Names) -> Int {
+  k(n)
+}
+
+fn over_instance(n: Ints) -> Int {
+  k(n)
+}
+
+fn call_result() -> Int {
+  k(lib.bag())
+}
+
+fn swapped(s: Swapped<Int, Word>) -> Option<(Word, Int)> {
+  let z = first(s)
+  return z
+}
+
+fn mkp<T>(x: T) -> Pairs<T> {
+  [(x, 1)]
+}
+
+type Nest<T> = List<List<T>> len 1..=3
+
+fn mkn<T>(x: T) -> Nest<T> {
+  [[x]]
+}
+
+fn built_pairs(w: Int) -> Int {
+  let r = first(mkp(w))
+  return match r {
+    Some((a, b)) => a + b,
+    None => 0,
+  }
+}
+
+fn literal_at_refined_param() -> Int {
+  m(["abc"])
+}
+
+fn joined_literal_at_refined_param(w: Word, lw: LongWord) -> Int {
+  m([lw, w])
+}
+
+fn built_nest(w: Word) -> Option<List<Word>> {
+  let r = first(mkn(w))
+  return r
+}
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 500 }
+
+fn mk<T>(x: T) -> List<T> {
+  [x]
+}
+
+fn mkf<T>(x: T) -> Few<T> {
+  [x]
+}
+
+fn k2<U>(a: List<U>; b: List<U>) -> Option<U> {
+  a.get(0)
+}
+
+fn built_base_calls() -> Option<Int> {
+  let r = k2(mk(fifty()), b: mk(big()))
+  return r
+}
+
+fn built_refined_calls() -> Option<Int> {
+  let r = k2(mkf(fifty()), b: mkf(big()))
+  return r
+}
+
+fn built_refined_calls_wide_first() -> Option<Int> {
+  let r = k2(mkf(big()), b: mkf(fifty()))
+  return r
+}
+
+fn built_base_then_refined() -> Option<Int> {
+  let r = k2(mk(fifty()), b: mkf(big()))
+  return r
+}
+
+fn built_refined_then_base() -> Option<Int> {
+  let r = k2(mkf(fifty()), b: mk(big()))
+  return r
+}
+
+fn main() {}

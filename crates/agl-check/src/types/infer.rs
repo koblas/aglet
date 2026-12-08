@@ -370,6 +370,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// `None`'s (decision RC-8g): an enclosing join reads it as open too,
     /// though the inner join has bound it.
     open_slots: HashSet<(u32, usize)>,
+    /// Set while an argument join gathers its values when one of them, or
+    /// the parameter it meets, has a refinement chain with no root
+    /// (E0254): the join's variable then settles at `Unknown` (IV-19).
+    rootless: bool,
     /// The type variables of calls' type parameters bounded by `Add`,
     /// `Sub` or `Mul`, which a refinement does not implement: found from
     /// a value, they settle at its base (DOC-SPEC 12, decision IV-14).
@@ -736,6 +740,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             join_templates: HashMap::new(),
             held_joins: HashMap::new(),
             open_slots: HashSet::new(),
+            rootless: false,
             arith_vars: HashSet::new(),
             var_args: HashMap::new(),
             excused_calls: HashMap::new(),
@@ -6543,7 +6548,10 @@ impl Walk<'_, '_> {
                 continue;
             }
             let chain = self.refinement_chain(&e);
-            if chain.is_empty() || self.refinement_chain_has(&a, &e) {
+            // `a`'s own chain once, so the walk is linear in the two chains.
+            let held = self.refinement_chain(&a);
+            let holds = |level: &Ty| a == *level || held.contains(level);
+            if chain.is_empty() || holds(&e) {
                 continue;
             }
             // Another module's `pub opaque` refinement takes no value of its
@@ -6551,7 +6559,7 @@ impl Walk<'_, '_> {
             // RC-10). A literal has its E0197 already.
             let opaque = chain
                 .iter()
-                .take_while(|level| !self.refinement_chain_has(&a, level))
+                .take_while(|level| !holds(level))
                 .find(|level| self.opaque_elsewhere(level))
                 .cloned();
             if let Some(o) = opaque {

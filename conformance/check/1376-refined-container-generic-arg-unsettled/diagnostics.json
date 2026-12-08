@@ -1,0 +1,666 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<_>`, found `Word`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Option<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`y` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Option<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `(List<_>, Int)`, found `(Few<LongWord>, Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `Cb` lead back to it, so it has no root: it refines `Ca`, which refines `Cb`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`Ca` refines `Cb` here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Option<List<_>>`, found `Option<Few<LongWord>>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(List<_>) -> Int`, found `fn(Few<LongWord>) -> Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(\"ab\")",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "this literal does not fit `LongWord`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(\"ab\")",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 72
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 72
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "this literal does not fit `LongWord`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<LongWord>`, found `Few<Word>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Option<Word>`, found `Option<LongWord>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Few.of(xs)",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 85
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 85
+              }
+            }
+          }
+        ],
+        "title": "check it with `Few.of`, which returns an `Option<Few<LongWord>>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Few<LongWord>`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Fewer.of(f)",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 89
+              }
+            }
+          }
+        ],
+        "title": "check it with `Fewer.of`, which returns an `Option<Fewer<LongWord>>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Fewer<LongWord>`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Int>`, found `List<String>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 109
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 109
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Fewer.of(s)",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 127
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 127
+              }
+            }
+          }
+        ],
+        "title": "check it with `Fewer.of`, which returns an `Option<Fewer<Int>>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Fewer<Int>`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 127
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `(Int, Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(\"ab\")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 153
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 153
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "this literal does not fit `LongWord`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 153
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 153
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(\"ab\")",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 157
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 157
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "this literal does not fit `LongWord`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 157
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 157
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Option<Word>`, found `Option<List<Word>>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 162
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 162
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 176
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 176
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 181
+      }
+    }
+  }
+]

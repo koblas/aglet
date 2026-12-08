@@ -1,0 +1,11 @@
+module app.lib
+
+pub type Word = String matching "[a-z]+"
+
+pub type LongWord = Word len 3..=8
+
+pub type Few<T> = List<T> len 1..=9
+
+pub opaque type Code = String matching "[A-Z]+"
+
+pub fn code() -> Code { "AB" }

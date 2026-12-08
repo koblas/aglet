@@ -478,8 +478,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 let Some(rd) = ast.node_of(decl, SyntaxKind::RefineDef) else {
                     return Level::Unknown;
                 };
-                let int_root = matches!(self.w.env.root(t), Ty::Prim(p) if p.is_int());
-                if ast.has_keyword(rd, Keyword::In) && int_root {
+                // The root, a walk of the whole chain, only for an `in` level.
+                if ast.has_keyword(rd, Keyword::In)
+                    && matches!(self.w.env.root(t), Ty::Prim(p) if p.is_int())
+                {
                     return Level::Int(self.int_level(t));
                 }
                 match crate::lower::refinement(self.w.env, unit, decl) {
@@ -1169,8 +1171,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         if self.bad_chain(&a) || self.tainted(leaf) {
             return self.judge_wide(leaf, &a, chain);
         }
+        // `a`'s own chain once, so the walk is linear in the two chains.
+        let held = self.w.refinement_chain(&a);
         for level in chain {
-            if self.w.refinement_chain_has(&a, level) {
+            if a == *level || held.contains(level) {
                 return None;
             }
             let fail = match self.level(level) {
@@ -1267,8 +1271,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// where its widened interval lies wholly outside an integer level, so
     /// that no fix to the bad bound brings it in (decision IV-19c).
     fn judge_wide(&mut self, leaf: u32, a: &Ty, chain: &[Ty]) -> Option<(Ty, Fail)> {
+        let held = self.w.refinement_chain(a);
         for level in chain {
-            if self.w.refinement_chain_has(a, level) {
+            if a == level || held.contains(level) {
                 return None;
             }
             let Level::Int(Some(range)) = self.level(level) else {
