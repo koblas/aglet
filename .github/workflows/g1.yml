@@ -37,3 +37,6 @@ jobs:
           cache: false
       - run: cargo build --locked -p agl
       - run: python3 g1/check.py -v
+      - run: python3 -m unittest discover -s g1/harness -v
+        env:
+          G1_AGL: target/debug/agl
