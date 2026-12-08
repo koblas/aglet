@@ -1218,6 +1218,7 @@ Part 1 of #159: `testing.host`, `http.get`, `http.send`, `http.text`, `Net.only`
 | GD-5 | What is left to `agl explain <name>` | The rule, example and fix of each diagnostic. The guide gives a name and its one-line form only. Left out entirely: concurrency beyond a sentence, foreign functions, packages and dependencies, `api`, benches, `query`, the full library | `guide.rs` (names resolve) |
 | GD-6 | The idiom table's extra rows | `/* … */` → `foreign-block-comment` is in the registry but not in the DOC-SPEC 14 catalog; the guide lists it. `"${x}"` is its own row, named `name-plain-placeholder-forbidden` (L-26) | hidden `reject=` blocks in `guide.md` |
 | GD-7 | Commands the guide names | `check`, `fix`, `fmt`, `test`, `explain`, `guide`. `run` joins when #586 builds it; `build`, `api`, `query`, `test --all` and `--copies` are left out while not built or not for G1 | `guide.rs` command scan; fixture `unknown-command` |
+
 ## `agl run` and the real `Io` (design 586; #586, DOC-SPEC rev 541)
 
 `agl run [-- args]` runs the root `main` in the interpreter with a real `Io`. The rows below are the choices DOC-SPEC 3, 8, 9, 12 and 14 leave open, and one row for each real-`Io` capability left unbuilt.
