@@ -18,6 +18,7 @@ pub mod tree;
 
 pub use diag::{Applicability, Diagnostic, Severity};
 pub use lexer::{Lexed, MAX_SOURCE_LEN, lex};
+pub use parser::MAX_DEPTH;
 pub use span::{LineCol, SourceFile, Span};
 pub use syntax_kind::SyntaxKind;
 pub use token::{Keyword, Punct, StrForm, Token, TokenKind};

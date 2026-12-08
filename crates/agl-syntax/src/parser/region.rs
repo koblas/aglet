@@ -17,7 +17,9 @@ use crate::diag::Diagnostic;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::TokenKind;
 
-pub(crate) const MAX_DEPTH: u32 = 256;
+/// How deeply the parser nests regions before it stops with a
+/// diagnostic: a tree it builds is never deeper.
+pub const MAX_DEPTH: u32 = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {

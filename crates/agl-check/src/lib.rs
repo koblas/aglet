@@ -317,6 +317,7 @@ fn names(
         cyclic: Default::default(),
         endless: Default::default(),
         too_large: Default::default(),
+        deep_uses: Default::default(),
         bound_members: Default::default(),
     };
     env.index_impls();
@@ -325,6 +326,15 @@ fn names(
     env.cyclic = refined.cyclic;
     env.endless = refined.endless;
     env.too_large = refined.too_large;
+    types::deep_uses::check(&env, &mut extra);
+    // A bound lowered before a written type in it was found too deep
+    // would keep that type, and name it in full in an E0240. `impls` and
+    // `bad_bounds` keep the types they were built with on purpose: no
+    // diagnostic reads a too-deep type out of them, so redoing them
+    // would change nothing a user sees.
+    if !env.deep_uses.borrow().is_empty() {
+        env.bound_memo.borrow_mut().clear();
+    }
     env.mismatched = types::mismatched(&env);
     types::type_bounds(&mut env, &resolved, &refined.untyped, &mut extra);
     foreign::check(&env, manifest, &mut extra);
@@ -528,6 +538,31 @@ mod tests {
 
     fn pair(file: &str, code: &'static str) -> (String, &'static str) {
         (file.to_string(), code)
+    }
+
+    /// Design 520: a bound lowered before the use-site depth pass keeps a
+    /// written type the pass finds too deep unless the memo is cleared;
+    /// the E0240 then names the type that E0254 already reports.
+    #[test]
+    fn a_bound_names_a_too_deep_type_as_unknown() {
+        let deep = format!("{}Int{}", "W<".repeat(130), ">".repeat(130));
+        let src = format!(
+            "module app\n\ntype W<T> = T in ..\n\ninterface Describe {{\n  fn describe(self) -> String\n}}\n\ninterface Box<U> {{\n  fn get(self) -> U\n}}\n\nimpl<T: Box<{deep}>> Describe for W<T> {{\n  fn describe(self) -> String {{ \"x\" }}\n}}\n\nfn use_it(w: W<Int>) -> String {{\n  w.describe()\n}}\n"
+        );
+        let report = check_package(PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.into_bytes())],
+        });
+        let diags: Vec<_> = report.files.iter().flat_map(|f| &f.diagnostics).collect();
+        let e0254 = diags.iter().filter(|d| d.code == "E0254").count();
+        assert_eq!(e0254, 1, "{diags:?}");
+        let e0240: Vec<_> = diags.iter().filter(|d| d.code == "E0240").collect();
+        assert_eq!(e0240.len(), 1, "{diags:?}");
+        assert!(
+            e0240[0].message.contains("`Box<W<_>>`"),
+            "{}",
+            e0240[0].message
+        );
     }
 
     /// Decision MC-4: parentheses in a place are transparent. `agl fmt`
@@ -838,6 +873,41 @@ mod tests {
         assert!(capped);
         let cycle = "module app\n\ntype W<T> = T in ..\n\ntype X = W<X> in 1..=2\n\nfn f(x: X) -> Int {\n  let _ = x\n  return 0\n}\n";
         assert_eq!(run(cycle), (vec![pair("src/main.agl", "E0254")], true));
+    }
+
+    /// Design 520: a written type's chain past 128 levels is E0254 once
+    /// per written type, however deep its syntax, parentheses included,
+    /// and each of two equal types written apart is reported, the second
+    /// found from the first's levels. On a rootless declaration's chain,
+    /// through parentheses, it is that declaration's E0254 alone.
+    #[test]
+    fn a_written_chain_too_deep_is_reported_once_per_type() {
+        let nest = |n: usize| format!("{}Int{}", "W<".repeat(n), ">".repeat(n));
+        let run = |items: &str| {
+            let src = format!("module app\n\ntype W<T> = T in ..\n\n{items}\n");
+            let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+            got.into_iter()
+                .filter(|(_, c)| *c != "E0010")
+                .collect::<Vec<_>>()
+        };
+        let params = |ns: &[usize]| {
+            let ps: Vec<String> = ns
+                .iter()
+                .enumerate()
+                .map(|(i, &n)| format!("x{i}: {}", nest(n)))
+                .collect();
+            run(&format!("fn f({}) -> Int {{\n  0\n}}", ps.join(", ")))
+        };
+        let e0254 = |k: usize| vec![pair("src/main.agl", "E0254"); k];
+        let at_cap = agl_ir::MAX_REFINEMENT_LEVELS;
+        assert_eq!(params(&[at_cap]), e0254(0));
+        assert_eq!(params(&[at_cap + 1]), e0254(1));
+        assert_eq!(params(&[250]), e0254(1));
+        assert_eq!(params(&[at_cap + 1, at_cap + 1]), e0254(2));
+        let parens = format!("fn f(x: W<({})>) -> Int {{\n  0\n}}", nest(at_cap));
+        assert_eq!(run(&parens), e0254(1));
+        let decl = format!("type D = W<({})> in ..", nest(at_cap + 1));
+        assert_eq!(run(&decl), e0254(1));
     }
 
     #[test]
