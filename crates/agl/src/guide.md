@@ -1458,9 +1458,9 @@ A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a 
 
 `Map` and `Set` keep their keys in order: `keys`, `values`, `entries`, `to_list` and a `for`
 loop all go in key order. `Int.parse` takes digits with an optional leading `-` and nothing
-else. `sort` is stable. `sort_by` sorts by a key; the spec does not say whether it keeps equal
-keys in order, and tuples have no `Ord`, so to sort on several keys implement `Ord` for the
-item type and call `sort`, as `schedule` does. The variable of `for i in a..b` is an `Int`; where a
+else. `sort` and `sort_by` are stable: equal items or keys keep their order. Tuples have no `Ord`,
+so to sort on several keys implement `Ord` for the item type and call `sort`, as `schedule`
+does, or chain `sort_by` calls, minor key first. The variable of `for i in a..b` is an `Int`; where a
 `Natural` is needed, as by `xs.get`, loop over `xs.enumerate()`.
 
 <!--

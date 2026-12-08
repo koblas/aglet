@@ -1,0 +1,7 @@
+ok    app.test_sort_keeps_equal_items_in_order
+ok    app.test_sort_by_keeps_equal_keys_in_order
+ok    app.test_chained_sort_by_sorts_on_two_keys
+ok    app.Entry.Ord.antisymmetric.law
+ok    app.Entry.Ord.transitive.law
+
+5 tests: 5 passed, 0 failed
