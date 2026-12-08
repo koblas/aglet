@@ -16,6 +16,7 @@ pub(crate) use labels::check as labels;
 mod patterns;
 mod recover;
 mod region;
+pub use region::MAX_DEPTH;
 mod stmts;
 mod types;
 

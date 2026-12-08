@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 262
+      },
+      "file": "src/deep.agl",
+      "start": {
+        "col": 6,
+        "line": 4
+      }
+    }
+  }
+]

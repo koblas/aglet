@@ -1,0 +1,13 @@
+module app
+
+// A chain of refinement bases, with each level's type arguments put in,
+// may be at most 128 levels deep (DOC-SPEC 12), in a type written at a
+// use too (decision SR-G2h): E0254 once per cause, at the type expression;
+// its uses and the types built on it are silent.
+type W<T> = T in ..
+
+// `deep` is declared in `deep.agl`: its parameter's E0254 is there, and the
+// call is silent.
+fn call() -> String {
+  deep(5)
+}

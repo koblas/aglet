@@ -1,0 +1,10 @@
+module app
+
+// A type parameter its signature never writes keeps its reading when an
+// unrelated parameter's type is unknown (design 520): `S` may stand for
+// a resource, so `List<S>` in the body is still E0422, as it is with
+// `z: Int`, beside the E0199 at `Nope`.
+fn f<S>(z: Nope) -> Int {
+  let xs: List<S> = []
+  return xs.len()
+}

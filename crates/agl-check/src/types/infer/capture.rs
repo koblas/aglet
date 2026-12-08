@@ -7,7 +7,7 @@
 use super::{Expect, Walk, has_type_params};
 use crate::std_lib::holds_capability;
 use crate::types::env::{Env, Scope, Sig};
-use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param, subst};
+use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param, has_unknown, subst};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::HashSet;
@@ -284,20 +284,60 @@ pub(super) fn only_in_resources(env: &Env, sig: &Sig, p: &ParamId) -> bool {
             _ => true,
         }
     }
+    let bounds: Vec<Ty> = sig
+        .tparams
+        .iter()
+        .flat_map(|q| env.bounds(q))
+        .flat_map(|b| b.args)
+        .collect();
+    let types = || {
+        sig.params
+            .iter()
+            .map(|x| &x.ty)
+            .chain(std::iter::once(&sig.result))
+            .chain(sig.receiver.as_ref().map(|(_, t)| t))
+            .chain(&bounds)
+    };
+    // A parameter its declaration writes but its lowered signature does
+    // not use sits only under a type that lowered to `Unknown` (one too
+    // deep, E0254, or given the wrong number of arguments, E0200): it is
+    // not known to sit inside a resource type, and that type's diagnostic
+    // is the one. A parameter the declaration never writes keeps its
+    // reading whatever else in the signature is unknown.
+    let is = |q: &ParamId| q == p;
+    if !types().any(|t| mentions(t, &is, 0))
+        && types().any(|t| has_unknown(t, 0))
+        && written_in_header(env, p)
+    {
+        return false;
+    }
     // A bound's type argument is a use outside a resource type's
     // arguments too: `K: Conv<S>` with a resource for `S` would give an
     // interface a resource (decision GN-27).
-    sig.params.iter().all(|x| walk(env, &x.ty, p, false, 0))
-        && walk(env, &sig.result, p, false, 0)
-        && sig
-            .tparams
-            .iter()
-            .flat_map(|q| env.bounds(q))
-            .all(|b| b.args.iter().all(|a| walk(env, a, p, false, 0)))
-        && sig
-            .receiver
-            .as_ref()
-            .is_none_or(|(_, t)| walk(env, t, p, false, 0))
+    types().all(|t| walk(env, t, p, false, 0))
+}
+
+/// Whether the declaration that owns type parameter `p` names it, unqualified,
+/// in its header: a bound, a parameter type, the result, or an `impl`'s
+/// interface and target. A body is not read.
+fn written_in_header(env: &Env, p: &ParamId) -> bool {
+    let Some(ast) = env.ast(p.unit) else {
+        return false;
+    };
+    ast.nodes(p.owner)
+        .filter(|&c| {
+            ast.kind(c).is_some_and(|k| {
+                k.is_type() || matches!(k, SyntaxKind::TypeParams | SyntaxKind::ParamList)
+            })
+        })
+        .any(|c| {
+            ast.tree().preorder_from(c).any(|ev| {
+                matches!(ev, WalkEvent::Enter(n)
+                    if ast.kind(n) == Some(SyntaxKind::PathType)
+                        && ast.qualifier(n).is_none()
+                        && ast.upper(n).is_some_and(|t| ast.text(t) == &*p.name))
+            })
+        })
 }
 
 /// Whether type parameter `p` sits, somewhere in its function's signature,

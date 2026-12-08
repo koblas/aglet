@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<S>` may be a collection of resources: `S` may be a resource, since every use of it in `f`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 8
+      }
+    }
+  }
+]
