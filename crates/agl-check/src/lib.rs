@@ -19,6 +19,7 @@ mod items;
 mod lower;
 mod manifest;
 mod modules;
+pub mod query;
 mod scope;
 mod std_lib;
 mod syntax;
@@ -210,6 +211,27 @@ pub(crate) fn run_program(
     want: Want,
     grants: Option<Vec<Grant>>,
 ) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
+    let (report, files, program, _) = run_full(src, handles, deps, want, grants, None);
+    (report, files, program)
+}
+
+/// [`run_program`], and with `at`, a source file's path and a byte
+/// offset in it, what the type pass found there for `agl query interval`
+/// (design 633).
+pub(crate) fn run_full(
+    src: PackageSource,
+    handles: HashMap<String, usize>,
+    deps: Vec<Dep>,
+    want: Want,
+    grants: Option<Vec<Grant>>,
+    at: Option<(&str, u32)>,
+) -> (
+    Report,
+    Vec<api::ApiFile>,
+    Option<agl_ir::Program>,
+    Option<query::Answer>,
+) {
+    let mut found = None;
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
     let mut manifest_diags = Vec::new();
@@ -357,6 +379,7 @@ pub(crate) fn run_program(
             want,
             &mut rewrites,
             &mut report.internal,
+            at.map(|at| (at, &mut found)),
         );
         manifest_diags.extend(foreign);
     }
@@ -390,7 +413,7 @@ pub(crate) fn run_program(
             rewrites: Vec::new(),
         });
     }
-    (report, files, program)
+    (report, files, program, found)
 }
 
 /// The `[package] name` of a dependency's manifest; empty when it has
@@ -410,7 +433,10 @@ fn dependency_name(manifest: &[u8]) -> String {
 /// when nothing was reported. Only `Want::Check` judges canonical form.
 /// `grants`, when the `[grants]` are judged, holds the grant facts of
 /// each dependency they judge; the diagnostics returned last belong to
-/// the manifest.
+/// the manifest. With `query`, a path and a byte offset in it, what
+/// `agl query interval` finds there is put in its slot (design 633).
+// reason: each argument is a separate input of the one names pass.
+#[allow(clippy::too_many_arguments)]
 fn names(
     manifest: &manifest::Manifest,
     members: Vec<modules::Member>,
@@ -419,8 +445,20 @@ fn names(
     want: Want,
     rewrites: &mut [Vec<Vec<diag::Edit>>],
     internal: &mut Vec<String>,
+    query: Option<((&str, u32), &mut Option<query::Answer>)>,
 ) -> (Vec<api::ApiFile>, Option<agl_ir::Program>, Vec<Diagnostic>) {
     let api = want == Want::Api;
+    // The unit of the root package with the asked path, and the offset.
+    let (interval_at, found) = match query {
+        Some(((path, off), found)) => (
+            units
+                .iter()
+                .position(|u| u.package == 0 && u.synthetic.is_none() && u.file.name() == path)
+                .map(|i| (i, off)),
+            Some(found),
+        ),
+        None => (None, None),
+    };
     let mut pkg = modules::build(members, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
     for (i, d) in std::mem::take(&mut pkg.diagnostics) {
@@ -478,6 +516,7 @@ fn names(
         too_large: Default::default(),
         deep_uses: Default::default(),
         bound_members: Default::default(),
+        interval_at,
     };
     env.index_impls();
     let refined = types::refine_decl::check(&env, &mut extra);
@@ -514,6 +553,9 @@ fn names(
                 *slot = f;
             }
         }
+    }
+    if let (Some((i, _)), Some(found)) = (interval_at, found) {
+        *found = facts.get_mut(i).and_then(|f| f.interval.take());
     }
     #[cfg(test)]
     tests::API_ONLY.with(|c| {

@@ -99,6 +99,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`99` is a literal",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 34
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -123,7 +139,17 @@
         "title": "clamp it into `http.Status`"
       }
     ],
-    "message": "`http.Status` takes 100..=599, but this value is 99",
+    "known": [
+      {
+        "expr": "99",
+        "range": "99..=99"
+      }
+    ],
+    "message": "this value is 99",
+    "needed": {
+      "for": "`http.Status`",
+      "range": "100..=599"
+    },
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,4 @@
+module app
+
+// A place is `path:line:col`; anything else is a usage error.
+fn f(k: Int) -> Int { k }

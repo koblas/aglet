@@ -583,6 +583,9 @@ impl Lines {
         for r in &mut d.related {
             r.span = self.span(r.span, header, low, high);
         }
+        for r in d.interval.iter_mut().flat_map(|w| &mut w.because) {
+            r.span = self.span(r.span, header, low, high);
+        }
         for f in &mut d.fixes {
             for e in &mut f.edits {
                 e.span = self.span(e.span, header, low, high);

@@ -1,0 +1,14 @@
+module app
+
+// D-54, the DOC-SPEC 12 example: the guard proved 0 or more, and the
+// assignment ended it (D-53).
+fn need(n: Natural) -> Natural { n }
+
+fn f(k: Int) -> Natural {
+  var count = k
+  if count >= 0 {
+    count = count - 1
+    return need(count)
+  }
+  return 0
+}

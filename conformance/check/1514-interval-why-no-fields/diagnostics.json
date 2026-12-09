@@ -1,0 +1,61 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [],
+    "message": "`Capped` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Ratio.of(x)",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 31,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "check it with `Ratio.of`, which returns an `Option<Ratio>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Ratio`, and this value is not one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 16
+      }
+    }
+  }
+]

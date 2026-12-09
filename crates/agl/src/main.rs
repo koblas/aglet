@@ -122,6 +122,11 @@ enum QueryKind {
         /// The function: its qualified name, or the end of one after a `.`.
         func: String,
     },
+    /// Say what the checker knows about an integer expression, and why.
+    Interval {
+        /// The place: `path:line:col`, as diagnostics print it.
+        place: String,
+    },
 }
 
 const OK: u8 = 0;
@@ -183,6 +188,9 @@ fn run(cli: Cli) -> u8 {
         Command::Query {
             kind: QueryKind::Overflow { func },
         } => query_overflow(Path::new("."), &func, cli.json),
+        Command::Query {
+            kind: QueryKind::Interval { place },
+        } => query_interval(Path::new("."), &place, cli.json),
         Command::Run { args } => run_cmd(Path::new("."), &args, cli.json),
         Command::Guide => guide_cmd(cli.json),
         Command::Build { .. } => {
@@ -805,6 +813,48 @@ fn query_overflow(root: &Path, func: &str, json: bool) -> u8 {
         }
         Err(agl_ir::query::QueryError::Ambiguous(names)) => {
             errln!("agl: `{func}` is ambiguous: {}", names.join(", "));
+            USAGE
+        }
+    }
+}
+
+/// `agl query interval <place>` (spec sections 12 and 14; design 633):
+/// what the checker knows about the integer expression at `path:line:col`,
+/// and why (with `json`, one object). A package that does not check prints
+/// its diagnostics; a malformed place, a file not in the package, or a
+/// place with no integer expression in a function body is a usage error.
+fn query_interval(root: &Path, place: &str, json: bool) -> u8 {
+    let (path, line, col) = match agl_check::query::parse_place(place) {
+        Ok(p) => p,
+        Err(e) => {
+            errln!("agl: `{place}`: {e}");
+            return USAGE;
+        }
+    };
+    let manifest = root.join("agl.toml");
+    if !manifest.is_file() {
+        errln!("agl: {}: not a package (no agl.toml)", root.display());
+        return USAGE;
+    }
+    let src = match read_package(root, &manifest) {
+        Ok(src) => src,
+        Err(status) => return status,
+    };
+    match agl_check::query::interval(src, &path, line, col) {
+        Ok(answer) if json => {
+            outln!("{}", answer.to_json());
+            OK
+        }
+        Ok(answer) => {
+            out!("{}", answer.render());
+            OK
+        }
+        Err(agl_check::query::QueryError::Checked(report)) => {
+            let status = print_report(&report, json);
+            if status == OK { REPORTED } else { status }
+        }
+        Err(e) => {
+            errln!("agl: `{place}`: {e}");
             USAGE
         }
     }

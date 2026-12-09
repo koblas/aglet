@@ -1,0 +1,13 @@
+module app
+
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+// The text form of contract-divisor-zero and contract-requires-violated.
+fn f(a: Int; b: Int) -> Int {
+  if b <= 0 {
+    return positive(b) + a / b
+  }
+  return 0
+}

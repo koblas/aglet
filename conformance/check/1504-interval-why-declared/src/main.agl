@@ -1,0 +1,10 @@
+module app
+
+// D-54: the diagnostic states what the checker knew (any Int), what the
+// position needed (0 or more, for `n: Natural` in `need`) and why: `k` is
+// a parameter declared `Int`.
+fn need(n: Natural) -> Natural { n }
+
+fn f(k: Int) -> Natural {
+  need(k)
+}

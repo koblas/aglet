@@ -1,0 +1,192 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 9
+          }
+        }
+      },
+      {
+        "message": "the guard on line 10 proved at most 0",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "k",
+        "range": "..=0"
+      }
+    ],
+    "message": "this call makes `requires n > 0` of `positive` false: `n` is ..=0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 11
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`a` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 23
+          }
+        }
+      },
+      {
+        "message": "the guard on line 24 proved 10 or more",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 24
+          }
+        }
+      },
+      {
+        "message": "`b` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 23
+          }
+        }
+      },
+      {
+        "message": "the guard on line 24 proved at most 0",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "a",
+        "range": "10.."
+      },
+      {
+        "expr": "b",
+        "range": "..=0"
+      }
+    ],
+    "message": "this call makes `requires lo < hi` of `between` false: `lo` is 10.. and `hi` is ..=0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "lo < hi",
+      "for": "the `requires` of `between`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 25
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "the clause reads no parameter",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "code": "contract-requires-violated",
+    "docs": "agl explain contract-requires-violated",
+    "fixes": [],
+    "known": [],
+    "message": "`requires 1 > 2` of `never` reads no parameter and is false at every call, this one included; fix the clause, or remove the call",
+    "needed": {
+      "clause": "1 > 2",
+      "for": "the `requires` of `never`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  }
+]

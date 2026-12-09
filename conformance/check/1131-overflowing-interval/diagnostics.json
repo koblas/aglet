@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`100 + 100` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 9
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 200",
+    "known": [
+      {
+        "expr": "100 + 100",
+        "range": "200..=200"
+      }
+    ],
+    "message": "this value is 200",
+    "needed": {
+      "for": "`S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -60,6 +86,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-(-128)` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 13
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -104,7 +146,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 128",
+    "known": [
+      {
+        "expr": "-(-128)",
+        "range": "128..=128"
+      }
+    ],
+    "message": "this value is 128",
+    "needed": {
+      "for": "`S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -120,6 +172,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`x` is set to `100 + 100`, which is 200",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 17
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -164,7 +232,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 200",
+    "known": [
+      {
+        "expr": "x",
+        "range": "200..=200"
+      }
+    ],
+    "message": "`x` is 200",
+    "needed": {
+      "for": "`S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -180,6 +258,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`100 + 100` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 25
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -224,7 +318,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 200",
+    "known": [
+      {
+        "expr": "100 + 100",
+        "range": "200..=200"
+      }
+    ],
+    "message": "this value is 200",
+    "needed": {
+      "for": "`S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -240,10 +344,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`100 + 100 - 100 - 100` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 31
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "(100 + 100 - 100 - 100)",
+        "range": "0..=0"
+      }
+    ],
+    "message": "the divisor is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -259,6 +389,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`50` is a literal",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 41
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 41
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -303,7 +449,17 @@
         "title": "clamp it into `Low`"
       }
     ],
-    "message": "`Low` takes 0..=10, but this value is 50",
+    "known": [
+      {
+        "expr": "50",
+        "range": "50..=50"
+      }
+    ],
+    "message": "this value is 50",
+    "needed": {
+      "for": "`let y: Low`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -319,6 +475,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`100 + 100` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 50
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -363,7 +535,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 200",
+    "known": [
+      {
+        "expr": "100 + 100",
+        "range": "200..=200"
+      }
+    ],
+    "message": "this value is 200",
+    "needed": {
+      "for": "`let y: S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -379,6 +561,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`y` is set to `100 + 100`, which is 200",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 55
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -423,7 +621,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 200",
+    "known": [
+      {
+        "expr": "y",
+        "range": "200..=200"
+      }
+    ],
+    "message": "`y` is 200",
+    "needed": {
+      "for": "`let z: S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -439,6 +647,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-(-128)` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 61
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -483,7 +707,17 @@
         "title": "clamp it into `S`"
       }
     ],
-    "message": "`S` takes 0..=10, but this value is 128",
+    "known": [
+      {
+        "expr": "-(-128)",
+        "range": "128..=128"
+      }
+    ],
+    "message": "this value is 128",
+    "needed": {
+      "for": "`let y: S`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {

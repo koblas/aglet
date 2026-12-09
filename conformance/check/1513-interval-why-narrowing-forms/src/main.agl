@@ -1,0 +1,26 @@
+module app
+
+// D-54: causes from a `match` arm, and from a deferred read that ends a
+// guard's fact (VN-8).
+type Small = Int in 0..=9
+
+fn small(n: Small) -> Small { n }
+
+fn need(n: Natural) -> Natural { n }
+
+// A `match` arm proved 0 to 20.
+fn arm(k: Int) -> Small {
+  match k {
+    0..=20 => small(k),
+    _ => 0,
+  }
+}
+
+// A deferred call reads `s` at block exit, after the assignment.
+fn deferred(k: Int) {
+  var s = k
+  if s >= 0 {
+    defer need(s)
+    s = -1
+  }
+}

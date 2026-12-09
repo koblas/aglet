@@ -1,0 +1,21 @@
+module app
+
+// D-54: `needed` names the parameter of a method callee, the receiver not
+// counted: a package method (`n: Natural` in `Box.put`) and a std method
+// (`exponent: Natural` in `Int.pow`).
+type Box = { v: Int }
+
+impl Box {
+  fn put(self, n: Natural) -> Natural { n }
+}
+
+fn package_method(b: Box, k: Int) -> Natural {
+  if k <= 5 {
+    return b.put(k)
+  }
+  return 0
+}
+
+fn std_method(k: Int) -> Int {
+  2.pow(k)
+}

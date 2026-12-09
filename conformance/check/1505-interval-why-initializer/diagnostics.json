@@ -1,0 +1,88 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is set to `x.clamp(low: -5, high: 5)`, which is -5 to 5",
+        "span": {
+          "end": {
+            "col": 36,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(k)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.max(0)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "-5..=5"
+      }
+    ],
+    "message": "`k` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 9
+      }
+    }
+  }
+]

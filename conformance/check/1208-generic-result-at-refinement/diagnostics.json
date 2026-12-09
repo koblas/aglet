@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`gadd` returns `Int`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 16
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "gadd(a, b: b)",
+        "range": ".."
+      }
+    ],
+    "message": "`gadd(a, b: b)` may lie outside 0..=100",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -79,6 +105,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`count` returns `Int`",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 28
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -123,7 +165,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "count(t)",
+        "range": ".."
+      }
+    ],
+    "message": "`count(t)` may lie outside 0..=100",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {

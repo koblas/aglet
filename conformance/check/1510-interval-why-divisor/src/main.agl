@@ -1,0 +1,16 @@
+module app
+
+// D-54: a divisor that may be zero states its known interval, that the
+// position needs a value other than 0, and why.
+fn f(a: Int; b: Int) -> Int {
+  if b >= 0 {
+    return a / b
+  }
+  return 0
+}
+
+// A divisor that is always zero says so.
+fn g(a: Int) -> Int {
+  let z = 0
+  return a / z
+}

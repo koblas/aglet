@@ -1,0 +1,14 @@
+module app
+
+// D-54: a live guard proved 0 to 9, but the position needs 0 to 5; the
+// cause is the guard, with its span.
+type Small = Int in 0..=5
+
+fn need(n: Small) -> Small { n }
+
+fn f(k: Int) -> Small {
+  if k >= 0 && k <= 9 {
+    return need(k)
+  }
+  return 0
+}
