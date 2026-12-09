@@ -1,0 +1,409 @@
+{
+ "schema": 1,
+ "task": "12-csv-records",
+ "lang": "go",
+ "run_index": 2,
+ "seed": 2,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0893,
+   0.0768
+  ],
+  "test_s": [
+   0.2974,
+   0.225
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 23.62,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.2964,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.110s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2974,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0893,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0768,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.225,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "people.go",
+  "people_test.go",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3006,
+  "cache_read_input_tokens": 12423,
+  "output_tokens": 2809,
+  "cost_usd": 0.082745
+ },
+ "prompt_sha256": "e543696cd6f1d545c422d016502013c9966fe658deff5399b086781aef8933a2",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# CSV records\n\nWrite `parse_people`, which turns the lines of a small CSV file into person records, or reports\nthe first line that is wrong and why.\n\nEach line holds three fields separated by commas: `name,age,email`. There is no quoting: every\ncomma separates fields.\n\n- Lines are numbered from 1, counting every line, blank ones included.\n- A line that is empty or holds only spaces is skipped.\n- Each field has its surrounding spaces removed before it is checked or stored.\n- **Header.** If the first line that is not skipped has exactly the three fields `name`, `age`\n  and `email` (lower case, in that order, after the spaces are removed), it is a header and is\n  skipped. Only that line can be a header; a later line like it is an ordinary row.\n- A row is checked in this order, and the first problem found is reported:\n  1. It has exactly 3 fields, else `WrongFieldCount(found)`, `found` the number of fields.\n  2. The name is not empty, else `EmptyName`.\n  3. The age is 1 to 3 ASCII digits (`0`\u2013`9`, nothing else, no sign) with a value from 0 to 150,\n     else `BadAge(text)`, `text` the age field.\n  4. The email has exactly one `@`, at least one character before it, and after it a part that\n     contains a `.` that is neither its first nor its last character; else `BadEmail(text)`,\n     `text` the email field.\n- The first wrong row, in line order, is the error, with its line number. Otherwise the result\n  is the people of every row, in line order. No rows gives an empty list.\n\nExample: `[\"name, age, email\", \"\", \"Ann, 34, ann@example.com\", \"Bo,x,bo@example.com\"]` fails\nwith line 4, `BadAge(\"x\")`; without its last line it gives one person, Ann, 34,\n`ann@example.com`.\n\n## Go\n\n```go\ntype Person struct {\n\tName  string\n\tAge   int\n\tEmail string\n}\n\n// Problem is one of WrongFieldCount, EmptyName, BadAge or BadEmail, as a value.\ntype Problem interface{ isProblem() }\n\ntype WrongFieldCount struct{ Found int }\n\ntype EmptyName struct{}\n\ntype BadAge struct{ Text string }\n\ntype BadEmail struct{ Text string }\n\nfunc (WrongFieldCount) isProblem()\nfunc (EmptyName) isProblem()\nfunc (BadAge) isProblem()\nfunc (BadEmail) isProblem()\n\n// CsvError is the error ParsePeople returns, as a value, never a pointer.\ntype CsvError struct {\n\tLine    int\n\tProblem Problem\n}\n\nfunc (e CsvError) Error() string\n\nfunc ParsePeople(lines []string) ([]Person, error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQS4QkKEAgUGAI4AUIIdGhpbmtpbmcSDHDUyP8r+Dr5KmnDbRoMd4BxPX1W+rAwtq5CIjBph2xI0COAoSmTshiAr+HxUC5lj6PbwtGFpH8PL7GA24mBzHAJ8KwwGneHNLSorVcq/gjCAb0uiOeWPAw3iGo7jO6t6k6ZpGXWoAtLlwGerC1IipovFdd1AanjvoC4qJcx6Il7YNsfS4UqMRuhVzfIG7Az/2M4fS2dIwPpxgNRC+Ms0l/EFGYfrHOYB/AziL8PPulzBOc/klijQizIEPjqqqjEHorFLonDF+1DDI2YFFBEAcsF+zPy+yYtjVrZlwknZzcl1riaLs49RpoB9Zsi59lxbcdfCxJLIF5uYdEAAhkQXNojf40KLagVk3dMqTnaI49ndVlLLt31nVcSIQke+cwq5v5lrJYLaVKU2IgcHPxDayWZcfEborf611PT1pa5dIcPVeBztk4HiAmj03SF8X7F7WLB9p/bmxZbCb76Nrw8eQNUVETBOQZevq+7pLZQvnJ4pusXdLatioFrOr5AtBIorqCIUMk9pVhLw4KkA7Hhx9VWh+Knth2yeTJlZEDlg9ISXTGDLrmmZV8Tii6Wn2aqy7w4Qm59O94LeC7N3yYP6kYZfCzYrK9B81dLHn6rkYMlZfL0XxZvqPCG4QK0M84n0hvjl9iyFXjX8rsbyicDjp+sMuuk5NWHS+AlhWFDsRE5O/uR8YvWG+ZQRQ5amTdJTUi87Uws9f1Qah8kRSYnkWDU1VO/q/v+eaBzrtOUWpTXMqhMASOTUB41fT9icSGH1QAR75N4zmn3d9cnMCTMsie39rXS5yF91rohaiwWDOVRV9u1WbaCX1j1JMLYVy9Gh5+n1kbmkshnTKqUTbPagwPQBO3dzoLSyRBN345r1zKXZL6GzgWCpzfjT/QqyWS/o9jFNk2CzkwL1ZhkXy3otgMV+7hTeaVzfi7AZMf5gknl/siOEV/GVZyEweSZmrStnUYRpDO0IzRYj1uu2mfWKQVuwApYy8ySaVgxnfswdiht6Te9Bvjruit4J+BHp2InQU3uo9Q83mZJUhBSqxQZT/7h1aQQ8v1e9V3+AWtIZvjKZnAePf3D7HlGSDQ7y77eGSyPiO0NIPSHC+n6k4MSEMrlyvL8peYSotb1w85LVQCb+kEt0NJL0hfYppv1jvdrxtV9yuBxfteGJMTj2a9O+c3RjnZv+FLJlK0GeBlFoZf6h6Xl0DsOXW63CO8/lsY0/jpi1scQE9J7a9nfAKJEMIXH5w9LvEIiWc9QWi4xnOAisj6fT3OBNHZIaCVFk0/iyEDeCtjuBVnsgw0SPzdmH7dPMqiMKZKpVreT3k1kMVfV6sje7myjnTCm4aPIGQOCu7ytQiqhjAMjrR4smNyUKM3UxrrV7fEQDAUf1GZQiMTmlTqOx743wN8zkZF3uPzgX1Ihwy5qZOf1uqa/NIcGP6L4YgYFppCyxe6zElA+Rj1sECaxcFdeTlodd5XZm5D7InvQzCn4rhoOq0hVlhruqWIpmTVeKroqmj0H0RgqIhdPZcxxmlG700SEpQpAVS7VYtxhx9lOTvxbh9tvOFr7QBnpckCPVS7PEBuSZl21OVq2cqcI6LcMkJZxtlv3VPf+SnDmrQ8pWubJ42R0kfvDx8obou4T023owydz21U3GAE="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_017S8XergXaSrxduWpRHsKhe",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_017S8XergXaSrxduWpRHsKhe",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01RKnbJEWsLY4PyQKFyXsEa2",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "people.go",
+       "content": "package g1task\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\ntype Person struct {\n\tName  string\n\tAge   int\n\tEmail string\n}\n\n// Problem is one of WrongFieldCount, EmptyName, BadAge or BadEmail, as a value.\ntype Problem interface{ isProblem() }\n\ntype WrongFieldCount struct{ Found int }\n\ntype EmptyName struct{}\n\ntype BadAge struct{ Text string }\n\ntype BadEmail struct{ Text string }\n\nfunc (WrongFieldCount) isProblem() {}\nfunc (EmptyName) isProblem()       {}\nfunc (BadAge) isProblem()          {}\nfunc (BadEmail) isProblem()        {}\n\n// CsvError is the error ParsePeople returns, as a value, never a pointer.\ntype CsvError struct {\n\tLine    int\n\tProblem Problem\n}\n\nfunc (e CsvError) Error() string {\n\tvar msg string\n\tswitch p := e.Problem.(type) {\n\tcase WrongFieldCount:\n\t\tmsg = fmt.Sprintf(\"expected 3 fields, found %d\", p.Found)\n\tcase EmptyName:\n\t\tmsg = \"empty name\"\n\tcase BadAge:\n\t\tmsg = fmt.Sprintf(\"bad age %q\", p.Text)\n\tcase BadEmail:\n\t\tmsg = fmt.Sprintf(\"bad email %q\", p.Text)\n\tdefault:\n\t\tmsg = fmt.Sprintf(\"%v\", p)\n\t}\n\treturn fmt.Sprintf(\"line %d: %s\", e.Line, msg)\n}\n\nfunc trimSpaces(s string) string { return strings.Trim(s, \" \") }\n\nfunc parseAge(s string) (int, bool) {\n\tif len(s) < 1 || len(s) > 3 {\n\t\treturn 0, false\n\t}\n\tv := 0\n\tfor i := 0; i < len(s); i++ {\n\t\tc := s[i]\n\t\tif c < '0' || c > '9' {\n\t\t\treturn 0, false\n\t\t}\n\t\tv = v*10 + int(c-'0')\n\t}\n\tif v > 150 {\n\t\treturn 0, false\n\t}\n\treturn v, true\n}\n\nfunc validEmail(s string) bool {\n\tif strings.Count(s, \"@\") != 1 {\n\t\treturn false\n\t}\n\tat := strings.IndexByte(s, '@')\n\tif at < 1 {\n\t\treturn false\n\t}\n\tdomain := s[at+1:]\n\tfor i := 1; i < len(domain)-1; i++ {\n\t\tif domain[i] == '.' {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false\n}\n\nfunc ParsePeople(lines []string) ([]Person, error) {\n\tpeople := []Person{}\n\tfirst := true\n\tfor i, line := range lines {\n\t\tlineNo := i + 1\n\t\tif trimSpaces(line) == \"\" {\n\t\t\tcontinue\n\t\t}\n\t\traw := strings.Split(line, \",\")\n\t\tfields := make([]string, len(raw))\n\t\tfor j, f := range raw {\n\t\t\tfields[j] = trimSpaces(f)\n\t\t}\n\t\tif first {\n\t\t\tfirst = false\n\t\t\tif len(fields) == 3 && fields[0] == \"name\" && fields[1] == \"age\" && fields[2] == \"email\" {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t}\n\t\tif len(fields) != 3 {\n\t\t\treturn nil, CsvError{Line: lineNo, Problem: WrongFieldCount{Found: len(fields)}}\n\t\t}\n\t\tif fields[0] == \"\" {\n\t\t\treturn nil, CsvError{Line: lineNo, Problem: EmptyName{}}\n\t\t}\n\t\tage, ok := parseAge(fields[1])\n\t\tif !ok {\n\t\t\treturn nil, CsvError{Line: lineNo, Problem: BadAge{Text: fields[1]}}\n\t\t}\n\t\tif !validEmail(fields[2]) {\n\t\t\treturn nil, CsvError{Line: lineNo, Problem: BadEmail{Text: fields[2]}}\n\t\t}\n\t\tpeople = append(people, Person{Name: fields[0], Age: age, Email: fields[2]})\n\t}\n\treturn people, nil\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01ABwGWrHhqA2ta3wEoEG9v2",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "people_test.go",
+       "content": "package g1task\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n)\n\nfunc TestExample(t *testing.T) {\n\t_, err := ParsePeople([]string{\"name, age, email\", \"\", \"Ann, 34, ann@example.com\", \"Bo,x,bo@example.com\"})\n\tif !reflect.DeepEqual(err, CsvError{Line: 4, Problem: BadAge{Text: \"x\"}}) {\n\t\tt.Fatalf(\"got %v\", err)\n\t}\n\tp, err := ParsePeople([]string{\"name, age, email\", \"\", \"Ann, 34, ann@example.com\"})\n\tif err != nil || !reflect.DeepEqual(p, []Person{{\"Ann\", 34, \"ann@example.com\"}}) {\n\t\tt.Fatalf(\"got %v %v\", p, err)\n\t}\n\tp, err = ParsePeople(nil)\n\tif err != nil || p == nil || len(p) != 0 {\n\t\tt.Fatal(\"empty\")\n\t}\n\t_, err = ParsePeople([]string{\"name,age,email\", \"name,age,email\"})\n\tif !reflect.DeepEqual(err, CsvError{Line: 2, Problem: BadAge{Text: \"age\"}}) {\n\t\tt.Fatalf(\"got %v\", err)\n\t}\n\t_, err = ParsePeople([]string{\"a,1,b@c.d,\"})\n\tif !reflect.DeepEqual(err, CsvError{Line: 1, Problem: WrongFieldCount{Found: 4}}) {\n\t\tt.Fatalf(\"got %v\", err)\n\t}\n\tfor _, e := range []string{\"@a.b\", \"a@.b\", \"a@b.\", \"a@b\", \"a@b@c.d\"} {\n\t\t_, err = ParsePeople([]string{\"x,1,\" + e})\n\t\tif !reflect.DeepEqual(err, CsvError{Line: 1, Problem: BadEmail{Text: e}}) {\n\t\t\tt.Fatalf(\"%s got %v\", e, err)\n\t\t}\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01Ri9LU28MBx7ybQEw5LXmbL",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01RKnbJEWsLY4PyQKFyXsEa2",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote people.go (2662 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01ABwGWrHhqA2ta3wEoEG9v2",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote people_test.go (1167 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01Ri9LU28MBx7ybQEw5LXmbL",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.111s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_018GLyAEj5iruK5MzY4KzkwQ",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_018GLyAEj5iruK5MzY4KzkwQ",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I wrote `ParsePeople` and the types from your Go block in `people.go`. My tests in `people_test.go` cover the example from the task, an empty input, a repeated header, a row with too many fields and several bad emails. `go test` and `go vet` both pass.\n\nChoices I made where the spec was open:\n- **Spaces only:** blank-line skipping and field trimming remove only the space character, because the spec says \"spaces\". Tabs and other whitespace stay, so a line holding only a tab counts as a row and fails with `WrongFieldCount(1)`. If tabs should be treated as spaces, it's a one-line change.\n- **No rows:** this returns an empty list, not `nil`.\n- **Error text:** the spec doesn't define the message, so `CsvError.Error()` returns things like `line 4: bad age \"x\"`.\n- **Email dot rule:** an email passes if *any* `.` after the `@` is neither the first nor the last character of that part. So `a@b.c.` is accepted, because the first dot is in the middle."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-j1v6_r6k/ws-12-csv-records-go-f2zr65d1",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 3
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "d9ac2984ede21eef767218148dcf5063ccc7914d",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "1d1ca0a0f4c4b8340f8d9d8739d999b6558ed9decf3d24eb75fb9dd23af3bb55",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}

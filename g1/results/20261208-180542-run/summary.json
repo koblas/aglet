@@ -1,0 +1,446 @@
+{
+  "tasks": {
+    "01-word-frequency": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "02-run-length": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "03-roman-numerals": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "04-spiral-order": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "05-balanced-brackets": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "06-merge-intervals": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "07-primes": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "08-anagram-groups": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "09-bank-account": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "10-expression-eval": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "11-inventory": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "12-csv-records": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "13-vending-machine": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "14-rpn-calculator": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "15-unit-quantities": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "16-library-loans": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "17-line-numbers": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "18-config-file": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "19-retry-backoff": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "20-backup-dir": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "21-parallel-map": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "22-pipeline": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "23-worker-pool": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    },
+    "24-rate-limiter": {
+      "agl": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      },
+      "go": {
+        "runs": 3,
+        "successes": 3,
+        "majority": true,
+        "mean_rounds": 1.0,
+        "errors": 0
+      }
+    }
+  },
+  "langs": {
+    "agl": {
+      "tasks": 24,
+      "tasks_passed": 24,
+      "diagnostics": {
+        "format-file-not-canonical": 60,
+        "contract-refinement-not-proved": 43,
+        "call-arguments-mismatch": 17,
+        "call-positional-type-duplicate": 12,
+        "name-member-unknown": 9,
+        "name-shadowing-forbidden": 9,
+        "syntax-loop-label-missing": 4,
+        "call-type-argument-missing": 3,
+        "call-value-unused": 2,
+        "type-bound-not-satisfied": 2,
+        "type-value-mismatch": 2,
+        "import-name-unused": 1,
+        "name-binding-unused": 1
+      },
+      "rate": 1.0,
+      "recheck": {
+        "count": 187,
+        "median_s": 0.0089,
+        "max_s": 0.0211,
+        "over_line": 0,
+        "line_s": 1.0
+      },
+      "test": {
+        "count": 150,
+        "median_s": 0.0093,
+        "max_s": 0.3123,
+        "over_line": 0,
+        "line_s": 10.0
+      }
+    },
+    "go": {
+      "tasks": 24,
+      "tasks_passed": 24,
+      "diagnostics": {},
+      "rate": 1.0,
+      "recheck": {
+        "count": 122,
+        "median_s": 0.08524999999999999,
+        "max_s": 0.5255,
+        "over_line": null,
+        "line_s": null
+      },
+      "test": {
+        "count": 148,
+        "median_s": 0.26615,
+        "max_s": 3.075,
+        "over_line": null,
+        "line_s": null
+      }
+    }
+  },
+  "agl_over_go": 1.0,
+  "verdict": "pass"
+}

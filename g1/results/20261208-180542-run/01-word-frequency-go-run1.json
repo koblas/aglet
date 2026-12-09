@@ -1,0 +1,376 @@
+{
+ "schema": 1,
+ "task": "01-word-frequency",
+ "lang": "go",
+ "run_index": 1,
+ "seed": 1,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0876,
+   0.075
+  ],
+  "test_s": [
+   0.3052,
+   0.2167
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 11.997,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 3,
+   "tool_calls": 4,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.2833,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.102s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.3052,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0876,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.075,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2167,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "prompt.md",
+  "topwords.go",
+  "topwords_test.go"
+ ],
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 1539,
+  "cache_read_input_tokens": 6414,
+  "output_tokens": 1264,
+  "cost_usd": 0.038899
+ },
+ "prompt_sha256": "240da027fcae6dd762abb93fc58333c252cac89df70eceb06ed4ca47e6be5e07",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Word frequency\n\nWrite `top_words`, which finds the most frequent words in a text.\n\n- A word is a maximal run of ASCII letters (`a`\u2013`z`, `A`\u2013`Z`). Every other character separates\n  words. Words are compared in lower case, and returned in lower case.\n- Return the `n` most frequent words with their counts, most frequent first. Words with the same\n  count are ordered alphabetically.\n- Return fewer than `n` pairs when the text has fewer distinct words. `n` of 0 gives an empty\n  list. `n` is never negative.\n\nExamples:\n\n- `top_words(\"the cat and the hat\", 2)` gives `[(\"the\", 2), (\"and\", 1)]`.\n- `top_words(\"Go, go GO!\", 5)` gives `[(\"go\", 3)]`.\n\n## Go\n\n```go\ntype WordCount struct {\n\tWord  string\n\tCount int\n}\n\nfunc TopWords(text string, n int) []WordCount\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQStAUKEAgUGAI4AUIIdGhpbmtpbmcSDGo5v+mFA6skBtcROBoM4R2M5ghv56DoRF9zIjCJF/uaM1bB+T22Q7p3aV/lDM/WD1BdXBI9HbatRgMwmIKg6mnXfpgqlyBOVjFzlfsq0QT9GqbKGFIew75p7eM4pzc9cXpNuxZBjD8jixw0aGoR6j0Lgbs+3LJiC5DvhLqBGxAg7VHMMu8fd3qqxENlApwOxA2+fOTpyrczKdukGnePw7e0qDoFQzmH00cAMqE0YBQ3BnhckJtUX9hLinsuftOkkwmA/K3i4LzqUG+wI1JlOG/QF0KsA5bVSanVf8Nx8aypaU1iuc0YHYSZfZthhdmz3l5DC9/T7e397XqC3d9jZkS10B5ydbQAmN03yA4sHC16WV6orzy+t5sDAv7tH/DBRr75ZaDwhPoMeeNj0jQFIxksyr1u3Bp/kz8mLLUPN3eaOpZYfHjteAHzD/jv1JY69a/1ase8JBzjzfdae3lRAyYGnzczfqd/vmGm240YkvD+RypQ39aTsU0au3DiAhMj0oWQ/ueabBet4ZGcdIYG+Ak7AiCARH+Kz5YduuZmkASWitRawWi3ln36fo6D55tbHp9N5KqctDK7JiYHrrhU7NmRMc9swS1mqfLqi5jSPHqmVL0VWTY4f/w3SQH2iE40rbxt+RzKLpBaNYtt+QrYU+DR3RZsBYYXIsoA2hqD1PEYb4G+023h5ZRLiySaYbyApPZk6uwXlbV4QGO4TdyEQUgvvaysa1RycpLcQgNrNbVg9mFbwK8kmiF3qAUodeSQ+L44914mLnUljutvScTfU9+KTm7Jdh/YU9hwaVeAn43W9VK/gdq/b2/Qzfb6b2L8z+6/o15HDusYo6d9d1/WLp9WgeHGXa1gj+jQHvlcPz/1HoEnSxbVgnDwJwebmHaB3hgB"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01SvkKTNAxm1owFwAuG8TYxZ",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "topwords.go",
+       "content": "package g1task\n\nimport \"sort\"\n\ntype WordCount struct {\n\tWord  string\n\tCount int\n}\n\nfunc TopWords(text string, n int) []WordCount {\n\tcounts := map[string]int{}\n\tbuf := make([]byte, 0, 32)\n\tflush := func() {\n\t\tif len(buf) > 0 {\n\t\t\tcounts[string(buf)]++\n\t\t\tbuf = buf[:0]\n\t\t}\n\t}\n\tfor i := 0; i < len(text); i++ {\n\t\tc := text[i]\n\t\tswitch {\n\t\tcase c >= 'a' && c <= 'z':\n\t\t\tbuf = append(buf, c)\n\t\tcase c >= 'A' && c <= 'Z':\n\t\t\tbuf = append(buf, c+('a'-'A'))\n\t\tdefault:\n\t\t\tflush()\n\t\t}\n\t}\n\tflush()\n\tres := make([]WordCount, 0, len(counts))\n\tfor w, c := range counts {\n\t\tres = append(res, WordCount{w, c})\n\t}\n\tsort.Slice(res, func(i, j int) bool {\n\t\tif res[i].Count != res[j].Count {\n\t\t\treturn res[i].Count > res[j].Count\n\t\t}\n\t\treturn res[i].Word < res[j].Word\n\t})\n\tif n < 0 {\n\t\tn = 0\n\t}\n\tif n < len(res) {\n\t\tres = res[:n]\n\t}\n\treturn res\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01XmfUQLhp8VgrPnrf5yc9R8",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "topwords_test.go",
+       "content": "package g1task\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n)\n\nfunc TestTopWords(t *testing.T) {\n\tgot := TopWords(\"the cat and the hat\", 2)\n\twant := []WordCount{{\"the\", 2}, {\"and\", 1}}\n\tif !reflect.DeepEqual(got, want) {\n\t\tt.Fatal(got)\n\t}\n\tgot = TopWords(\"Go, go GO!\", 5)\n\twant = []WordCount{{\"go\", 3}}\n\tif !reflect.DeepEqual(got, want) {\n\t\tt.Fatal(got)\n\t}\n\tif r := TopWords(\"a b\", 0); r == nil || len(r) != 0 {\n\t\tt.Fatal(r)\n\t}\n\tgot = TopWords(\"don't caf\u00e9 x2y\", 10)\n\twant = []WordCount{{\"caf\", 1}, {\"don\", 1}, {\"t\", 1}, {\"x\", 1}, {\"y\", 1}}\n\tif !reflect.DeepEqual(got, want) {\n\t\tt.Fatal(got)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01McvaPXmKipanwSh2A3stTf",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01SvkKTNAxm1owFwAuG8TYxZ",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote topwords.go (830 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01XmfUQLhp8VgrPnrf5yc9R8",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote topwords_test.go (583 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01McvaPXmKipanwSh2A3stTf",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.122s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_016ceDBnVQzMcti8cs87Fzfo",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_016ceDBnVQzMcti8cs87Fzfo",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written `TopWords` in `topwords.go`, with tests in `topwords_test.go`. `go test` and `go vet` both pass.\n\n- **Splitting words:** a word is a run of ASCII letters, lowercased as it's read. Everything else separates words, so \"don't\" counts as \"don\" and \"t\", and \"caf\u00e9\" becomes \"caf\".\n- **Order:** words are sorted by count, highest first, with ties in alphabetical order. The list is then cut to the first `n`. If there are fewer distinct words than that, you get all of them.\n- **`n` of 0:** this returns an empty list rather than `nil`.\n\nThe tests cover both examples from the spec, the `n` = 0 case, and the splitting behaviour for apostrophes, accented letters and digits."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-j1v6_r6k/ws-01-word-frequency-go-06r3wxc2",
+   "additional_directories": []
+  },
+  "other_events": {},
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "d9ac2984ede21eef767218148dcf5063ccc7914d",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "1d1ca0a0f4c4b8340f8d9d8739d999b6558ed9decf3d24eb75fb9dd23af3bb55",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
