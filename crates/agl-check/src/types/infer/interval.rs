@@ -7,8 +7,9 @@
 //! Every integer expression has an interval over the mathematical
 //! integers, intersected with the range of its type: a value outside it
 //! has trapped with `Overflow` (spec section 4). Where no rule applies the
-//! interval is the type's range, never narrower (IMP-13). An immutable
-//! local is narrowed by the comparisons and patterns that guard it.
+//! interval is the type's range, never narrower (IMP-13). A local is
+//! narrowed by the comparisons and patterns that guard it; a `var` only
+//! until the next thing that can change it (design 612).
 
 use super::{Def, Diagnostic, Keyword, Prim, Punct, SyntaxKind, TokenKind, Ty, Walk, WalkEvent};
 use crate::items::{Item, ItemKind};
@@ -264,6 +265,61 @@ pub(super) struct Prover<'w, 'e, 'a> {
     raw: HashMap<u32, Iv>,
     /// [`Prover::block_guards`] per block.
     guards: HashMap<u32, Rc<Guards>>,
+    /// [`Prover::changes`], built at the first `var` read narrowed.
+    changes: Option<Rc<HashMap<usize, VarChanges>>>,
+    /// A `var` read at this interval, with no narrowing: set while the
+    /// declare-the-type fix tries the type (design 612).
+    assume: Option<(usize, Iv)>,
+    /// Per `var` and refused type, whether declaring the `var` at the
+    /// type leaves every value written to it in range (VN-6).
+    declares: HashMap<(usize, Ty), bool>,
+}
+
+/// One place where a `var` may change (design 612): the point from which
+/// the change has happened, the node that makes it, and the right side
+/// when it is an assignment to the bare name.
+#[derive(Clone, Copy)]
+struct Change {
+    point: u32,
+    node: u32,
+    how: How,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum How {
+    /// An assignment, with its right side when the target is the bare
+    /// name (not a field of it).
+    Assign(Option<u32>),
+    /// A `mut` argument or a `mut self` receiver. A `take` is not one: it
+    /// is refused on an `Int`, the only type narrowed.
+    Pass,
+}
+
+/// Which facts about a `var` read hold (design 612).
+enum Live {
+    /// None: a function literal changes the `var` with no E0420 (VN-3).
+    Never,
+    /// Those of sources that start after this change point; all of them
+    /// when there is none.
+    After(Option<u32>),
+}
+
+/// The changes of one `var`.
+#[derive(Default)]
+struct VarChanges {
+    /// Those outside a function literal that captures the `var`, sorted
+    /// by point.
+    flow: Vec<Change>,
+    /// Those inside one. Each assignment and `mut` pass there is E0420
+    /// at the literal, so narrowing ignores them (VN-3).
+    closure: Vec<Change>,
+    /// Whether one inside a literal carries no E0420: the `var` is then
+    /// never narrowed.
+    unreported: bool,
+    /// Reads where the `var`'s type would flow into another inferred
+    /// type ([`Prover::sealed`]), two at most: the declare-the-type fix
+    /// is offered only when none but the refused read is (VN-6).
+    flowing: Vec<u32>,
 }
 
 /// A block's statements by position, and the condition of each of them
@@ -274,8 +330,9 @@ struct Guards {
     conds: Vec<(usize, u32)>,
 }
 
-/// The memos that depend on [`Prover::widen`]; [`Prover::swap_mode`]
-/// swaps each of them, so a new one is added there too.
+/// The memos that depend on [`Prover::widen`] or [`Prover::assume`];
+/// [`Prover::swap_memos`] swaps each of them, so a new one is added there
+/// too.
 #[derive(Default)]
 struct Memos {
     memo: HashMap<u32, Val>,
@@ -401,6 +458,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             other: Memos::default(),
             raw: HashMap::new(),
             guards: HashMap::new(),
+            changes: None,
+            assume: None,
+            declares: HashMap::new(),
         }
     }
 
@@ -573,9 +633,16 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
 
     fn swap_mode(&mut self) {
         self.widen = !self.widen;
-        std::mem::swap(&mut self.memo, &mut self.other.memo);
-        std::mem::swap(&mut self.bind_memo, &mut self.other.bind_memo);
-        std::mem::swap(&mut self.arm_memo, &mut self.other.arm_memo);
+        let mut other = std::mem::take(&mut self.other);
+        self.swap_memos(&mut other);
+        self.other = other;
+    }
+
+    /// Swaps the prover's [`Memos`] with `m`.
+    fn swap_memos(&mut self, m: &mut Memos) {
+        std::mem::swap(&mut self.memo, &mut m.memo);
+        std::mem::swap(&mut self.bind_memo, &mut m.bind_memo);
+        std::mem::swap(&mut self.arm_memo, &mut m.arm_memo);
     }
 
     /// Whether node `n` is tainted, an interval or not.
@@ -796,14 +863,22 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     fn name(&mut self, n: u32) -> Option<Tiv> {
         let w = self.w;
         if let Some(&id) = w.res.locals.get(&n) {
+            if let Some((a, v)) = self.assume
+                && a == id
+            {
+                return Some((v, false));
+            }
             let ((base, taint), immutable) = self.binding(id);
             let Some(base) = base else {
                 return Some((ALL, taint));
             };
-            if !immutable {
+            // A `var` is narrowed until it changes (D-53); a `mut`
+            // parameter is not (VN-5).
+            let var = !immutable && self.is_var(id);
+            if !immutable && !var {
                 return Some((base, taint));
             }
-            let (v, narrowed) = self.narrow(n, id, base);
+            let (v, narrowed) = self.narrow(n, id, base, var);
             return Some((v, taint || narrowed));
         }
         let it = w.facts.items.get(&n)?;
@@ -979,9 +1054,22 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// tested. The walk looks at no more than `MAX_LOOK` ancestors and
     /// earlier statements: a fact it does not reach only leaves the
     /// interval wider, which stays sound (decision IV-12). Tainted when a
-    /// fact comes from a tainted operand (`if n < r`).
-    fn narrow(&mut self, n: u32, id: usize, base: Iv) -> (Iv, bool) {
+    /// fact comes from a tainted operand (`if n < r`). When `var`, a fact
+    /// holds only while nothing can have changed the `var` since its
+    /// source ran (design 612).
+    fn narrow(&mut self, n: u32, id: usize, base: Iv, var: bool) -> (Iv, bool) {
         let w = self.w;
+        // For a `var`, the facts of a source that starts at or before the
+        // last change that can run before `n` are dead (design 612).
+        let last = if var {
+            match self.last_change(n, id) {
+                Live::After(last) => last,
+                Live::Never => return (base, false),
+            }
+        } else {
+            None
+        };
+        let live = |k: u32| last.is_none_or(|p| w.ast.span(k).start > p);
         let mut facts: Vec<Fact> = Vec::new();
         let mut taint = false;
         let mut child = n;
@@ -994,13 +1082,30 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             match self.kind(p) {
                 Some(SyntaxKind::IfExpr) => {
                     let mut kids = w.ast.nodes(p);
-                    if let (Some(cond), Some(then)) = (kids.next(), kids.next()) {
+                    if let (Some(cond), Some(then)) = (kids.next(), kids.next())
+                        && live(cond)
+                    {
                         if child == then {
                             self.cond(cond, true, id, &mut facts, &mut taint);
                         } else if kids.next() == Some(child) {
                             self.cond(cond, false, id, &mut facts, &mut taint);
                         }
                     }
+                }
+                // A deferred call reads its arguments at block exit, after
+                // whatever follows it (VN-8); a loop that changes the `var`
+                // runs the change before the read on a later pass. A `for`
+                // reads its range once, before its body.
+                Some(SyntaxKind::DeferStmt) if var => break,
+                Some(SyntaxKind::ForStmt)
+                    if var && w.ast.nodes(p).last() == Some(child) && self.changed_in(p, id) =>
+                {
+                    break;
+                }
+                Some(SyntaxKind::WhileStmt | SyntaxKind::WhileLetStmt | SyntaxKind::LoopStmt)
+                    if var && self.changed_in(p, id) =>
+                {
+                    break;
                 }
                 Some(SyntaxKind::BinExpr) => {
                     let side = match self.op(p) {
@@ -1012,6 +1117,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         let mut kids = w.ast.nodes(p);
                         if let (Some(left), Some(right)) = (kids.next(), kids.next())
                             && child == right
+                            && live(left)
                         {
                             self.cond(left, side, id, &mut facts, &mut taint);
                         }
@@ -1021,6 +1127,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     if let Some(m) = self.parent(p)
                         && let Some(s) = w.ast.nodes(m).next()
                         && self.names(s) == Some(id)
+                        && live(s)
                         && w.ast.nodes(p).next() != Some(child)
                         && let (Some(v), t) = self.arm_interval(p)
                     {
@@ -1035,7 +1142,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     let at = g.pos.get(&child).copied().unwrap_or(g.pos.len());
                     let reach = at.min(MAX_LOOK.saturating_sub(look));
                     for &(_, cond) in g.conds.iter().take_while(|&&(i, _)| i < reach) {
-                        self.cond(cond, false, id, &mut facts, &mut taint);
+                        if live(cond) {
+                            self.cond(cond, false, id, &mut facts, &mut taint);
+                        }
                     }
                     look += at;
                 }
@@ -1056,7 +1165,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         let mut g = Guards::default();
         for (i, s) in self.w.ast.nodes(b).enumerate() {
             g.pos.insert(s, i);
-            if let Some(cond) = self.never_guard(s) {
+            if let Some((cond, _)) = self.never_guard(s) {
                 g.conds.push((i, cond));
             }
         }
@@ -1065,9 +1174,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         g
     }
 
-    /// The condition of statement `s` when it is an `if` whose block has
-    /// type `Never`: the rest of the block runs only when it was false.
-    fn never_guard(&self, s: u32) -> Option<u32> {
+    /// The condition and block of statement `s` when it is an `if` whose
+    /// block has type `Never`: the rest of the block runs only when the
+    /// condition was false, and never after the block.
+    fn never_guard(&self, s: u32) -> Option<(u32, u32)> {
         let w = self.w;
         if self.kind(s) != Some(SyntaxKind::ExprStmt) {
             return None;
@@ -1079,7 +1189,257 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         let mut kids = w.ast.nodes(e);
         let cond = kids.next()?;
         let then = kids.next()?;
-        self.is_never(then).then_some(cond)
+        self.is_never(then).then_some((cond, then))
+    }
+
+    /// Whether local `id` is a `var`.
+    fn is_var(&self, id: usize) -> bool {
+        self.binds
+            .get(&id)
+            .is_some_and(|&b| self.kind(b) == Some(SyntaxKind::VarStmt))
+    }
+
+    /// Every `var`'s changes (design 612), found in one walk of the file
+    /// the first time they are asked for: each assignment whose place
+    /// starts at the `var`, from the end of the statement (its right side
+    /// is read before the write, VN-1), and each `mut` argument and `mut
+    /// self` receiver that starts at it, from the start of the place
+    /// (VN-10). With them, each `var`'s first reads that are not
+    /// [`Prover::sealed`].
+    fn changes(&mut self) -> Rc<HashMap<usize, VarChanges>> {
+        if let Some(c) = &self.changes {
+            return Rc::clone(c);
+        }
+        let w = self.w;
+        let mut all: HashMap<usize, VarChanges> = HashMap::new();
+        // `reported`: whether a change inside a literal that captures the
+        // `var` is E0420 there.
+        let mut add = |place: u32, node: u32, point: u32, how: How, reported: bool| {
+            let root = super::capture::root_node(w.ast, place);
+            if w.ast.kind(root) != Some(SyntaxKind::NameExpr) {
+                return;
+            }
+            let Some(&id) = w.res.locals.get(&root) else {
+                return;
+            };
+            if !self.is_var(id) {
+                return;
+            }
+            let how = match how {
+                How::Assign(rhs) => How::Assign(rhs.filter(|_| root == place)),
+                How::Pass => How::Pass,
+            };
+            let c = Change { point, node, how };
+            let e = all.entry(id).or_default();
+            if w.res.captures.contains_key(&root) {
+                e.closure.push(c);
+                e.unreported |= !reported;
+            } else {
+                e.flow.push(c);
+            }
+        };
+        // Each read of a `var` that is not sealed, with the `var`.
+        let mut flowing: Vec<(usize, u32)> = Vec::new();
+        for ev in w.ast.tree().preorder() {
+            let WalkEvent::Enter(n) = ev else { continue };
+            match w.ast.kind(n) {
+                Some(SyntaxKind::AssignStmt) => {
+                    let mut kids = w.ast.nodes(n);
+                    if let Some(target) = kids.next() {
+                        let how = How::Assign(kids.last());
+                        add(target, n, w.ast.span(n).end, how, true);
+                    }
+                }
+                Some(SyntaxKind::Arg) => {
+                    if w.ast.has_keyword(n, Keyword::Mut)
+                        && let Some(e) = w.ast.nodes(n).next()
+                    {
+                        add(e, e, w.ast.span(e).start, How::Pass, true);
+                    }
+                }
+                Some(SyntaxKind::NameExpr) => {
+                    if let Some(&id) = w.res.locals.get(&n)
+                        && self.is_var(id)
+                        && !self.sealed(n)
+                    {
+                        flowing.push((id, n));
+                    }
+                }
+                _ => {}
+            }
+        }
+        for &r in &w.mut_receivers {
+            // A `mut self` call on a captured `var` is E0420 when the name
+            // pass marked it.
+            let root = super::capture::root_node(w.ast, r);
+            let reported = w.res.captured_mut.contains_key(&root);
+            add(r, r, w.ast.span(r).start, How::Pass, reported);
+        }
+        for (id, n) in flowing {
+            let e = all.entry(id).or_default();
+            if e.flowing.len() < 2 {
+                e.flowing.push(n);
+            }
+        }
+        for c in all.values_mut() {
+            c.flow.sort_by_key(|c| (c.point, c.node));
+            c.closure.sort_by_key(|c| (c.point, c.node));
+        }
+        let all = Rc::new(all);
+        self.changes = Some(Rc::clone(&all));
+        all
+    }
+
+    /// For read `u` of `var` `id`, which facts hold: none when a literal
+    /// changes the `var` with no E0420 (VN-3), else those after the last
+    /// change that can run between a fact source and `u`, if any. One
+    /// [`Prover::apart`] from `u` cannot. Past `MAX_LOOK` changes or
+    /// ancestors the change met counts, which only drops facts.
+    fn last_change(&mut self, u: u32, id: usize) -> Live {
+        let all = self.changes();
+        let Some(c) = all.get(&id) else {
+            return Live::After(None);
+        };
+        if c.unreported {
+            return Live::Never;
+        }
+        let w = self.w;
+        let at = w.ast.span(u).start;
+        let before = c.flow.partition_point(|c| c.point < at);
+        let earlier = c.flow.get(..before).unwrap_or_default();
+        if earlier.is_empty() {
+            return Live::After(None);
+        }
+        // Each ancestor of `u`, with its child on the way to `u`.
+        let mut toward: HashMap<u32, u32> = HashMap::new();
+        let mut x = u;
+        while let Some(p) = self.parent(x)
+            && toward.len() < MAX_LOOK
+        {
+            toward.insert(p, x);
+            x = p;
+        }
+        for (i, ch) in earlier.iter().rev().enumerate() {
+            if i >= MAX_LOOK || !self.apart(ch.node, &toward) {
+                return Live::After(Some(ch.point));
+            }
+        }
+        Live::After(None)
+    }
+
+    /// Whether change node `c` sits where it cannot run on the way to the
+    /// read whose ancestors `toward` maps to their child on its side: in
+    /// the other branch of their lowest common `if`, in the body of
+    /// another arm of their lowest common `match` (VN-9), or in the block
+    /// of a [`Prover::never_guard`] statement of their lowest common block,
+    /// which does not reach the statements after it.
+    fn apart(&self, c: u32, toward: &HashMap<u32, u32>) -> bool {
+        let w = self.w;
+        let mut side = c;
+        let mut look = 0usize;
+        let (top, read_side) = loop {
+            let Some(p) = self.parent(side) else {
+                return false;
+            };
+            look += 1;
+            if look > MAX_LOOK {
+                return false;
+            }
+            if let Some(&r) = toward.get(&p) {
+                break (p, r);
+            }
+            side = p;
+        };
+        if side == read_side {
+            return false;
+        }
+        match self.kind(top) {
+            Some(SyntaxKind::IfExpr) => {
+                let cond = w.ast.nodes(top).next();
+                cond != Some(side) && cond != Some(read_side)
+            }
+            Some(SyntaxKind::MatchExpr) => {
+                self.kind(side) == Some(SyntaxKind::MatchArm)
+                    && self.kind(read_side) == Some(SyntaxKind::MatchArm)
+                    && w.ast
+                        .nodes(side)
+                        .last()
+                        .is_some_and(|body| self.holds(body, c))
+            }
+            Some(SyntaxKind::Block) => self
+                .never_guard(side)
+                .is_some_and(|(_, then)| self.holds(then, c)),
+            _ => false,
+        }
+    }
+
+    /// Whether node `outer`'s span holds node `inner`'s.
+    fn holds(&self, outer: u32, inner: u32) -> bool {
+        let (o, i) = (self.w.ast.span(outer), self.w.ast.span(inner));
+        o.start <= i.start && i.end <= o.end
+    }
+
+    /// Whether `var` read `r` sits where its type cannot flow into another
+    /// inferred type (VN-6): an operand of an arithmetic or comparison
+    /// operator, or an argument of a call to a package function that is
+    /// not generic. An assignment's target is a write, so sealed too.
+    fn sealed(&self, r: u32) -> bool {
+        let w = self.w;
+        let mut x = r;
+        let p = loop {
+            match self.parent(x) {
+                Some(p) if self.kind(p) == Some(SyntaxKind::ParenExpr) => x = p,
+                Some(p) => break p,
+                None => return false,
+            }
+        };
+        match self.kind(p) {
+            Some(SyntaxKind::AssignStmt) => w.ast.nodes(p).next() == Some(x),
+            Some(SyntaxKind::BinExpr) => matches!(
+                self.op(p),
+                Some(
+                    Punct::Plus
+                        | Punct::Minus
+                        | Punct::Star
+                        | Punct::Slash
+                        | Punct::Percent
+                        | Punct::EqEq
+                        | Punct::NotEq
+                        | Punct::Lt
+                        | Punct::Le
+                        | Punct::Gt
+                        | Punct::Ge
+                )
+            ),
+            Some(SyntaxKind::PrefixExpr) => self.op(p) == Some(Punct::Minus),
+            Some(SyntaxKind::Arg) => self
+                .parent(p)
+                .and_then(|l| self.parent(l))
+                .filter(|&c| self.kind(c) == Some(SyntaxKind::CallExpr))
+                .and_then(|c| w.ast.nodes(c).next())
+                .is_some_and(|f| w.facts.items.contains_key(&f) && !w.facts.targs.contains_key(&f)),
+            _ => false,
+        }
+    }
+
+    /// Whether loop `l` holds a change of `var` `id` that narrowing does
+    /// not ignore, anywhere in it.
+    fn changed_in(&mut self, l: u32, id: usize) -> bool {
+        let all = self.changes();
+        let Some(c) = all.get(&id) else {
+            return false;
+        };
+        let span = self.w.ast.span(l);
+        let from = c.flow.partition_point(|c| c.point < span.start);
+        c.flow
+            .get(from..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|c| c.point <= span.end)
+            .any(|c| {
+                let s = self.w.ast.span(c.node);
+                span.start <= s.start && s.end <= span.end
+            })
     }
 
     /// The local `e` names, through parentheses.
@@ -1510,6 +1870,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         }
         let message = match fail {
             Fail::Int { range, root, got } => {
+                if let Some(f) = self.declare_fix(leaf, expected) {
+                    fixes.insert(0, f);
+                }
                 let into = match (range.lo > root.lo, range.hi < root.hi) {
                     (true, true) => Some(format!("clamp(low: {}, high: {})", range.lo, range.hi)),
                     (true, false) => Some(format!("max({})", range.lo)),
@@ -1556,6 +1919,101 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         let mut d = Diagnostic::error("contract-refinement-not-proved", span, message);
         d.fixes = fixes;
         d
+    }
+
+    /// The fix that declares `var` `leaf` names at `expected` (design 612,
+    /// VN-6), when the `var` is an `Int` declared with no type or with
+    /// `Int`, and the type leaves no new error: every read but `leaf` is
+    /// [`Prover::sealed`], and [`Prover::fits_all`] holds at `expected`'s
+    /// range, memoized per `var` and type.
+    fn declare_fix(&mut self, leaf: u32, expected: &Ty) -> Option<Fix> {
+        let w = self.w;
+        if self.kind(leaf) != Some(SyntaxKind::NameExpr) {
+            return None;
+        }
+        let id = *w.res.locals.get(&leaf)?;
+        let bn = *self.binds.get(&id)?;
+        if self.kind(bn) != Some(SyntaxKind::VarStmt)
+            || w.bindings.get(&id).map(|t| w.tab.settle(t)) != Some(Ty::Prim(Prim::Int))
+        {
+            return None;
+        }
+        let r = self.type_range(expected)?;
+        let typed = w
+            .ast
+            .tokens(bn)
+            .any(|t| w.ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Colon)));
+        let mut kids = w.ast.nodes(bn);
+        let written = if typed { kids.next() } else { None };
+        let init = kids.next()?;
+        let name = w.name_of(expected);
+        let (span, replace) = match written {
+            Some(t) => {
+                let span = w.ast.span(t);
+                let text = w.ast.src.get(span.start as usize..span.end as usize)?;
+                if text != "Int" {
+                    return None;
+                }
+                (span, name.clone())
+            }
+            None => {
+                let at = w.ast.token_span(w.ast.lower(bn)?).end;
+                (Span { start: at, end: at }, format!(": {name}"))
+            }
+        };
+        let all = self.changes();
+        let changes = all.get(&id);
+        if changes.is_some_and(|c| c.flowing.iter().any(|&r| r != leaf)) {
+            return None;
+        }
+        let key = (id, expected.clone());
+        let fits = match self.declares.get(&key) {
+            Some(&fits) => fits,
+            None => {
+                let fits = self.fits_all(id, r, init, changes);
+                self.declares.insert(key, fits);
+                fits
+            }
+        };
+        let var = w.ast.text(w.ast.lower(bn)?);
+        fits.then(|| fix(format!("declare `{var}` as `{name}`"), span, replace))
+    }
+
+    /// Whether `var` `id`, read at `r`, is only ever given values in `r`:
+    /// its initializer `init` and each assignment's right side, with no
+    /// other change.
+    fn fits_all(&mut self, id: usize, r: Iv, init: u32, changes: Option<&VarChanges>) -> bool {
+        let mut values = vec![init];
+        for c in changes
+            .into_iter()
+            .flat_map(|c| c.flow.iter().chain(&c.closure))
+        {
+            match c.how {
+                How::Assign(Some(rhs)) => values.push(rhs),
+                How::Assign(None) | How::Pass => return false,
+            }
+        }
+        self.assuming(id, r, |p| {
+            values
+                .iter()
+                .all(|&v| matches!(p.ivt(v), (Some(v), false) if v.within(r)))
+        })
+    }
+
+    /// `f` run with `var` `id` read at `v` and fresh memos, which are put
+    /// back after: what it computes depends on the assumption.
+    fn assuming<T>(&mut self, id: usize, v: Iv, f: impl FnOnce(&mut Self) -> T) -> T {
+        let mut saved = Memos::default();
+        self.swap_memos(&mut saved);
+        let other = std::mem::take(&mut self.other);
+        let raw = std::mem::take(&mut self.raw);
+        let assume = self.assume.replace((id, v));
+        let out = f(self);
+        self.swap_memos(&mut saved);
+        self.other = other;
+        self.raw = raw;
+        self.assume = assume;
+        out
     }
 
     /// The operations of `ops` (each `+ - * /` and prefix `-`) and the

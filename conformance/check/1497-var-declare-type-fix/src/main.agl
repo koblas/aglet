@@ -1,0 +1,113 @@
+module app
+
+// D-53: when a `var` of type `Int` is refused at a refined type and
+// declaring the type would clear it, E0700 offers that fix first.
+type Pct = Int in 0..=100
+
+fn need(n: Natural) -> Natural { n }
+
+fn pct(p: Pct) -> Pct { p }
+
+fn counter(xs: List<Int>) -> Natural {
+  var i = 0
+  for _ in xs {
+    i = i + 1
+  }
+  return need(i)
+}
+
+fn annotated() -> Pct {
+  var p: Int = 5
+  return pct(p)
+}
+
+// No fix: `p + 1` would leave `Pct` once `p` is one (VN-6).
+fn grows() -> Pct {
+  var p = 5
+  p = p + 1
+  return pct(p)
+}
+
+fn bump(s: mut Int) {
+  s = s + 1
+}
+
+// No fix: passing a `Natural` as `mut Int` is refused (IV-7).
+fn passed_mut() -> Natural {
+  var i = 0
+  bump(mut i)
+  return need(i)
+}
+
+// No fix: `-1` does not fit `Natural`.
+fn sentinel(k: Int) -> Natural {
+  var start = -1
+  if k > 0 {
+    start = k
+  }
+  return need(start)
+}
+
+// No fix: not a `var`.
+fn immutable(k: Int) -> Natural {
+  let s = k
+  return need(s)
+}
+
+fn plain(n: Int) -> Int { n }
+
+// The fix: every other read is an operand or an argument of a
+// function that is not generic, where `Natural` stays `Natural`.
+fn bounded(xs: List<Int>) -> Natural {
+  var i = 0
+  for _ in xs {
+    if i < 10 {
+      i = i + 1
+    }
+  }
+  let _ = plain(i) + plain(-i)
+  return need(i)
+}
+
+// No fix: `j` would be a `Natural`, and `j - 1` leave it (VN-6).
+fn copied(xs: List<Int>) -> Natural {
+  var i = 0
+  for _ in xs {
+    i = i + 1
+  }
+  var j = i
+  j = j - 1
+  return need(i)
+}
+
+fn total(xs: List<Int>) -> Int { 0 }
+
+// No fix: `[i]` would be a `List<Natural>`, which `total` does not take.
+fn listed(xs: List<Int>) -> Natural {
+  var i = 0
+  for _ in xs {
+    i = i + 1
+  }
+  let ys = [i]
+  let _ = total(ys)
+  return need(i)
+}
+
+fn twice<T: Add>(x: T) -> T {
+  x + x
+}
+
+// No fix: a generic argument takes its type from `i`.
+fn doubled(xs: List<Int>) -> Natural {
+  var i = 0
+  for _ in xs {
+    i = i + 1
+  }
+  let _ = twice(i)
+  return need(i)
+}
+
+fn main() {
+  let _ = counter([1]) + annotated() + grows() + passed_mut() + sentinel(2) + immutable(3)
+  let _ = bounded([1]) + copied([1]) + listed([1]) + doubled([1])
+}

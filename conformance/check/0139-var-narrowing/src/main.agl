@@ -1,0 +1,216 @@
+module app
+
+// D-53: a guard narrows a `var` as it narrows any name, until the
+// next thing that can change the `var`.
+fn need(n: Natural) -> Natural { n }
+
+fn guarded(k: Int) -> Natural {
+  var start = k
+  if start >= 0 {
+    return need(start)
+  }
+  return 0
+}
+
+fn both_sides(k: Int) -> Bool {
+  var s = k
+  return s >= 0 && need(s) > 2
+}
+
+fn early_exit(k: Int) -> Natural {
+  var s = k
+  if s < 0 {
+    return 0
+  }
+  return need(s)
+}
+
+fn by_arm(k: Int) -> Natural {
+  var s = k
+  return match s {
+    0..=9 => need(s),
+    _ => 0,
+  }
+}
+
+// The right side is read before the write (VN-1).
+fn reassigned(k: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    s = need(s)
+  }
+  return 0
+}
+
+// The guard runs again on each pass, after the change below it.
+fn cursor(k: Int) -> Natural {
+  var s = k
+  var total: Natural = 0
+  while total < 10 {
+    if s >= 0 {
+      total = total + need(s)
+    }
+    s = s - 1
+  }
+  return total
+}
+
+// A changed `var` is narrowed again by a later guard.
+fn guard_again(k: Int) -> Natural {
+  var s = k
+  s = s - 5
+  if s > 0 {
+    return need(s)
+  }
+  return 0
+}
+
+// The result of an operation that keeps its overflow check lies in
+// its type's range.
+fn count(xs: List<Int>) -> Natural {
+  var i: Natural = 0
+  for _ in xs {
+    i = i + 1
+  }
+  return i
+}
+
+// A `var` that a literal declares and assigns is its own (VN-4).
+fn inside() -> Natural {
+  let f = fn(k: Int) -> Natural {
+    var s = k
+    s = s + 1
+    if s >= 0 {
+      return need(s)
+    }
+    return 0
+  }
+  return f(3)
+}
+
+// `||` narrows by both negations in the false branch, `!` swaps.
+fn by_or(k: Int) -> Natural {
+  var s = k
+  if s < 0 || s > 100 {
+    return 0
+  }
+  if !(s >= 0) {
+    return 0
+  }
+  return need(s)
+}
+
+fn by_literal(k: Int) -> Natural {
+  var s = k
+  return match s {
+    3 => need(s),
+    _ => 0,
+  }
+}
+
+// A write in the other branch cannot run before the read (VN-9).
+fn other_branch(k: Int) -> Natural {
+  var s = k
+  if s < 0 {
+    s = 0
+  } else {
+    return need(s)
+  }
+  return 0
+}
+
+fn other_arm(k: Int) -> Natural {
+  var s = k
+  return match s {
+    0..=9 => need(s),
+    _ => {
+      s = 0
+      0
+    },
+  }
+}
+
+// A loop whose body never changes the `var` keeps the fact.
+fn steady(k: Int, xs: List<Int>) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    for _ in xs {
+      total = total + need(s)
+    }
+  }
+  return total
+}
+
+// A closure captures the value when it is made.
+fn captured(k: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    let f = fn() -> Natural { need(s) }
+    s = -1
+    return f()
+  }
+  return 0
+}
+
+fn bump(s: mut Int) {
+  s = s - 10
+}
+
+// A change inside an early exit's block never reaches what follows it.
+fn reset_then_return(k: Int) -> Natural {
+  var s = k
+  if s < 0 {
+    s = 0
+    return 0
+  }
+  return need(s)
+}
+
+fn bump_then_return(k: Int) -> Natural {
+  var s = k
+  if s < 0 {
+    bump(mut s)
+    return 0
+  }
+  return need(s)
+}
+
+fn reset_then_continue(k: Int; stop: Bool) -> Natural {
+  var s = k
+  var t: Natural = 0
+  for {
+    if s < 0 {
+      s = 0
+      continue
+    }
+    t = need(s)
+    if stop {
+      break
+    }
+  }
+  return t
+}
+
+// A `for` reads its range once, before the body runs.
+fn in_range(k: Int) -> Int {
+  var s = k
+  var t = 0
+  if s >= 0 {
+    for i in 0..<need(s) {
+      s = s - 1
+      t = t + i
+    }
+  }
+  return t
+}
+
+fn main() {
+  let _ = guarded(1) + early_exit(2) + by_arm(3) + reassigned(4)
+  let _ = cursor(5) + guard_again(6) + count([1, 2]) + inside()
+  let _ = both_sides(7)
+  let _ = by_or(8) + by_literal(9) + other_branch(10) + other_arm(11)
+  let _ = steady(12, [1]) + captured(13)
+  let _ = reset_then_return(14) + bump_then_return(15) + reset_then_continue(16, stop: true)
+  let _ = in_range(17)
+}

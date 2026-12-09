@@ -1,0 +1,89 @@
+[
+  {
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
+    "fixes": [],
+    "message": "`s` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`s` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
+    "fixes": [],
+    "message": "`s` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`s` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
+    "fixes": [],
+    "message": "`s` is captured by this closure, which works on its own copy, so `bump`, which takes `mut self`, cannot change it: return the new value from the closure instead",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 46
+      }
+    }
+  }
+]

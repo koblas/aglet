@@ -1961,7 +1961,7 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "message": "`Pct` takes 0..=100, but this value is only known to lie in ..=49",
     "related": [],
     "severity": "error",
     "span": {

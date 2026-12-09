@@ -1,0 +1,21 @@
+module app
+
+// D-53, VN-9: a write in an earlier branch of an `else if` chain cannot
+// run before a read in a later one, so the guards still narrow it.
+fn need(n: Natural) -> Natural { n }
+
+fn chain(k: Int) -> Natural {
+  var s = k
+  if s < 0 {
+    s = 0
+  } else if s > 100 {
+    s = 100
+  } else {
+    return need(s)
+  }
+  return 0
+}
+
+fn main() {
+  let _ = chain(1)
+}
