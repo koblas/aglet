@@ -1,0 +1,9 @@
+module app.h
+
+// No item of this module is `ht`, so the alias settles nothing (E0158):
+// the E0158 exemption reaches only a module that declares the item.
+import app.ht as hot
+
+fn h() -> Int {
+  hot.one()
+}

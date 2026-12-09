@@ -1426,6 +1426,7 @@ fn test_maps(t: Test) {
   t.equal(m.get("z"), want: None)
   t.check(that: m.has("c"), reason: "has c")
   t.equal(m.len(), want: 3)
+  t.check(that: !m.is_empty(), reason: "not empty")
   t.equal(m.remove("a"), want: Some(1))
   t.equal(m.entries(), want: [("b", 2), ("c", 3)])
   t.equal(m.keys(), want: ["b", "c"])
@@ -1433,6 +1434,7 @@ fn test_maps(t: Test) {
   var s = Set.from([3, 1, 3])
   s.insert(2)
   t.check(that: s.has(1), reason: "has 1")
+  t.check(that: !s.is_empty(), reason: "not empty")
   t.equal(s.to_list(), want: [1, 2, 3])
   t.equal(tally(["x", "y", "x"]).get("x"), want: Some(2))
 }

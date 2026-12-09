@@ -37,8 +37,11 @@ pub(crate) struct Import {
     pub(crate) path: String,
     pub(crate) target: Target,
     /// Whether this import binds its last segment. It does not after
-    /// E0153 or an E0160 against a module item.
+    /// E0153 or E0160.
     pub(crate) binds: bool,
+    /// Whether the last segment is an item of the importing module, so the
+    /// plain import would clash (E0153) and an alias is needed.
+    pub(crate) last_is_item: bool,
     pub(crate) used: bool,
     /// How many names in the file go through this import.
     pub(crate) uses: usize,
@@ -168,6 +171,7 @@ pub(crate) fn resolve(
                 }
                 t => (t, None),
             };
+            let last_is_item = items.is_some_and(|t| t.lower.contains_key(last));
             let mut binds = item_of.is_none();
             if !binds {
                 // E0160 above: the import binds nothing.
@@ -196,10 +200,7 @@ pub(crate) fn resolve(
                 let advice = if alias.is_some() {
                     "choose another alias".to_string()
                 } else {
-                    format!(
-                        "give one of them an alias, as `import {path} as {}`",
-                        suggested_alias(&segs)
-                    )
+                    alias_advice("one of them", &path, &segs)
                 };
                 let mut d = Diagnostic::error(
                     "import-qualifier-duplicate",
@@ -225,21 +226,23 @@ pub(crate) fn resolve(
                 }
                 o.push(d);
             } else if let Some(item) = items.and_then(|t| t.lower.get(bound)) {
+                // E0153 (ruling #618): a qualifier and a module item are two
+                // module-level meanings of one name in one scope.
                 binds = false;
+                let advice = if alias.is_none() {
+                    alias_advice("the import", &path, &segs)
+                } else if !last_is_item && !fi.by_name.contains_key(last) {
+                    format!("remove the alias: the plain `{last}` clashes with nothing")
+                } else {
+                    "choose another alias".to_string()
+                };
                 let mut d = Diagnostic::error(
-                    "name-shadowing-forbidden",
+                    "import-qualifier-duplicate",
                     span,
-                    if alias.is_some() {
-                        format!(
-                            "the alias `{bound}` is already an item of this module; choose \
-                             another alias"
-                        )
-                    } else {
-                        format!(
-                            "this import binds `{bound}`, which is already an item of this \
-                             module; rename the item"
-                        )
-                    },
+                    format!(
+                        "`{bound}` is already an item of this module; an import cannot bind \
+                         it too, so {advice}"
+                    ),
                 );
                 if item.unit == i {
                     d.related.push(Related {
@@ -266,6 +269,7 @@ pub(crate) fn resolve(
                 path: path.clone(),
                 target,
                 binds,
+                last_is_item,
                 used: false,
                 uses: 0,
             });
@@ -275,12 +279,14 @@ pub(crate) fn resolve(
     all
 }
 
-/// An alias to suggest for the path `segs`: its last two segments.
-fn suggested_alias(segs: &[&str]) -> String {
-    let n = segs.len();
-    segs.get(n.saturating_sub(2)..)
-        .unwrap_or_default()
-        .join("_")
+/// The advice to give `who` an alias, suggesting the path's last two
+/// segments joined. A one-segment path has no such alias, and suggesting its
+/// own name would clash again, so it gets the advice alone.
+fn alias_advice(who: &str, path: &str, segs: &[&str]) -> String {
+    match segs {
+        [.., a, b] => format!("give {who} an alias, as `import {path} as {a}_{b}`"),
+        _ => format!("give {who} an alias"),
+    }
 }
 
 /// The module whose lower-case item an import path names, as `app.pricing`
@@ -407,7 +413,6 @@ pub(crate) fn finish(
         if u.synthetic.is_some() {
             continue;
         }
-        let items = tables.get(from);
         // The file's words, read once and only when an alias needs them.
         let mut words: Option<FileWords> = None;
         for (at, imp) in fi.list.iter().enumerate() {
@@ -443,7 +448,8 @@ pub(crate) fn finish(
             if twice {
                 continue;
             }
-            if !needless_alias(fi, at) {
+            // An alias that settles a clash with a module item is needed.
+            if imp.last_is_item || !needless_alias(fi, at) {
                 aliases.push((i, imp));
                 continue;
             }
@@ -462,9 +468,7 @@ pub(crate) fn finish(
             };
             let mut d = Diagnostic::error("import-alias-redundant", alias, message);
             let words = words.get_or_insert_with(|| FileWords::of(u));
-            let taken = imp.name != imp.last
-                && (items.is_some_and(|t| t.lower.contains_key(&imp.last))
-                    || words.taken(&imp.last));
+            let taken = imp.name != imp.last && words.taken(&imp.last);
             if !taken {
                 let mut edits = vec![Edit {
                     span: imp.alias_cut.unwrap_or(alias),

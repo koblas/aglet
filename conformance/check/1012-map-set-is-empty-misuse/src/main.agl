@@ -1,0 +1,19 @@
+module app
+
+// Ruling #617: the nearest-member fix finds `is_empty` on `Map` and `Set`.
+pub fn none_priced(prices: Map<String, Int>) -> Bool {
+  prices.empty()
+}
+
+pub fn untagged(tags: Set<String>) -> Bool {
+  tags.isempty()
+}
+
+// `is_empty` takes no argument and gives a `Bool`.
+pub fn extra(prices: Map<String, Int>) -> Bool {
+  prices.is_empty(1)
+}
+
+pub fn wrong(tags: Set<String>) -> Int {
+  tags.is_empty()
+}

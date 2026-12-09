@@ -1,0 +1,120 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_empty",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "use `is_empty`"
+      }
+    ],
+    "message": "type `Map<String, Int>` has no field or method `empty`; the closest member is `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_empty",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "use `is_empty`"
+      }
+    ],
+    "message": "type `Set<String>` has no field or method `isempty`; the closest member is `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `is_empty()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `Bool`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  }
+]

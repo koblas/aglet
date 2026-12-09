@@ -1,0 +1,13 @@
+module app
+
+// Ruling #618: an import whose last segment is a module item clashes
+// (E0153), so the alias that settles it is needed, not redundant (E0158).
+import app.util as app_util
+
+fn util() -> Int {
+  app_util.one()
+}
+
+pub fn run() -> Int {
+  util()
+}

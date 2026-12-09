@@ -286,7 +286,7 @@ matches the `format-` prefix.
 | E0150 | `src/spec/` directory holds modules | `name-spec-directory-forbidden` | `agl-check/src/modules.rs:reserved_dir` | yes |
 | E0152 | variant name used twice in one module | `name-variant-duplicate` | `agl-check/src/items.rs:duplicate` | yes |
 | E0153 | module imported twice in one file | `import-module-duplicate` | `agl-check/src/imports.rs:resolve` | yes |
-| E0153 | two imports bind the same qualifier | `import-qualifier-duplicate` | `agl-check/src/imports.rs:resolve` | yes |
+| E0153 | import binds a qualifier already bound, by another import or by a module item (ruling #618) | `import-qualifier-duplicate` | `agl-check/src/imports.rs:resolve` | yes |
 | E0154 | import cycle | `import-cycle-forbidden` | `agl-check/src/imports.rs:report_cycles` | yes |
 | E0155 | dotted qualifier at a use | `name-qualifier-invalid` | `agl-syntax/src/parser/types.rs:qualifier`, `agl-check/src/scope.rs:dotted_qualifier` | yes |
 | E0157 | dependency handle declared twice | `package-handle-duplicate` | `agl-check/src/manifest.rs:read_dependencies` | yes |
@@ -295,7 +295,7 @@ matches the `format-` prefix.
 | E0159 | one alias names two modules | `import-alias-ambiguous` | `agl-check/src/imports.rs:report_second_aliases` | yes |
 | E0159 | one module imported under two aliases | `import-alias-duplicate` | `agl-check/src/imports.rs:report_second_aliases` | yes |
 | E0160 | import path names an item, not a module | `import-item-forbidden` | `agl-check/src/imports.rs:resolve` | yes |
-| E0160 | name bound twice in one pattern or parameter list, type parameter reusing a type or prelude name, or alias reusing an item | `name-shadowing-forbidden` | `agl-check/src/scope.rs:activate`, `agl-check/src/scope.rs:signature_repeats`, `agl-check/src/scope.rs:type_param_clash`, `agl-check/src/imports.rs:resolve` | yes |
+| E0160 | name bound twice in one pattern or parameter list, type parameter reusing a type or prelude name | `name-shadowing-forbidden` | `agl-check/src/scope.rs:activate`, `agl-check/src/scope.rs:signature_repeats`, `agl-check/src/scope.rs:type_param_clash` | yes |
 | E0161 | binding never used | `name-binding-unused` | `agl-check/src/scope.rs:pop_scope` | yes |
 | E0162 | import never used | `import-name-unused` | `agl-check/src/imports.rs:finish` | yes |
 | E0163 | `{name}` in a plain string literal | `name-plain-placeholder-forbidden` | `agl-check/src/scope.rs:plain_literal` | yes |

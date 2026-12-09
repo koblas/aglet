@@ -1,0 +1,3 @@
+module app.ht
+
+pub fn one() -> Int { 1 }

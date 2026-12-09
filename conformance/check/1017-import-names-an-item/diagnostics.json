@@ -38,10 +38,10 @@
     }
   },
   {
-    "code": "name-shadowing-forbidden",
-    "docs": "agl explain name-shadowing-forbidden",
+    "code": "import-qualifier-duplicate",
+    "docs": "agl explain import-qualifier-duplicate",
     "fixes": [],
-    "message": "this import binds `math`, which is already an item of this module; rename the item",
+    "message": "`math` is already an item of this module; an import cannot bind it too, so give the import an alias, as `import std.math as std_math`",
     "related": [],
     "severity": "error",
     "span": {

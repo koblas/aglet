@@ -1,0 +1,11 @@
+module app
+
+// DOC-SPEC 13, "Both halves of a pair" (ruling #617): `Map` and `Set` offer
+// `is_empty`, as `List` and `String` do.
+pub fn no_prices(prices: Map<String, Int>) -> Bool {
+  prices.is_empty()
+}
+
+pub fn no_tags(tags: Set<String>) -> Bool {
+  tags.is_empty()
+}

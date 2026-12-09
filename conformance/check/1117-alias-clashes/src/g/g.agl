@@ -1,0 +1,7 @@
+module app.g
+
+// An alias equal to an item where the plain import clashes with nothing
+// (E0153): the advice is to remove the alias.
+import app.gt as gate
+
+fn gate() -> Int { 2 }

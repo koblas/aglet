@@ -72,6 +72,10 @@ impl<T> Ordered<T> {
         self.len
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     /// The items in order.
     pub(crate) fn iter(&self) -> Iter<'_, T> {
         Iter {
@@ -487,7 +491,7 @@ mod tests {
             assert_eq!(o.remove_at(at), Some(model.remove(at)));
         }
         check(&o, &model);
-        assert!(o.chunks.is_empty() && o.len() == 0);
+        assert!(o.chunks.is_empty() && o.is_empty());
     }
 
     #[test]
