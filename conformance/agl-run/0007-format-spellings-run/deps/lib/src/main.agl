@@ -1,0 +1,7 @@
+module lib
+
+// D-49: a dependency's `format` spellings (here `Int(…)` of an `Int`
+// literal) neither print nor stop `agl run`.
+pub fn two() -> Int {
+  return Int(2)
+}

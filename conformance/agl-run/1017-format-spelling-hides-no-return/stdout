@@ -1,0 +1,4 @@
+src/main.agl:8:3-8:9: error[call-return-missing] this `Int` is never used: a body with statements returns its result with `return`
+  fix (safe): return it
+    8:3-8:3 -> "return "
+  docs: agl explain call-return-missing

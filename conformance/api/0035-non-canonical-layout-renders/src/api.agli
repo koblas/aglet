@@ -1,0 +1,5 @@
+module app
+
+pub fn shout(s: String) -> String
+
+pub fn twice(n: Int) -> Int

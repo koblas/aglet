@@ -1,0 +1,5 @@
+module app
+
+fn test_count(t: Test) {
+      t.equal(count(),   want: 3)
+}

@@ -1,0 +1,14 @@
+module app
+
+// D-49: `agl run` does not judge canonical form, so the redundant `Int(n)`
+// is not reported and cannot stand in for the missing `return` before it:
+// `call-return-missing` is reported and `main` never runs.
+fn f(n: Int) -> Int {
+  let _ = n
+  Int(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{f(3)}")?
+  return Ok(())
+}

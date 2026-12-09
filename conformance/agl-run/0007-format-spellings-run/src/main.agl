@@ -1,0 +1,12 @@
+module app
+
+import lib
+
+// D-49: `agl run` never reports a `format` diagnostic, the ones the type
+// pass finds included: the literal conversion `Int8(-5)` and the
+// dependency's `Int(2)` are left to `agl check`, and `main` runs.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let y = Int8(-5)
+  io.console.print(f"y = {y}, two = {lib.two()}")?
+  return Ok(())
+}

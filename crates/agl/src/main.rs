@@ -672,7 +672,8 @@ struct TestFlags {
 
 /// `agl test` (spec sections 12 and 14, designs 028, 033 and 054): checks
 /// the package, lowers it and runs its tests in the interpreter. A package
-/// that does not check prints its diagnostics and runs nothing. With
+/// with a diagnostic other than `format` prints its diagnostics and runs
+/// nothing. With
 /// `json`, each test is one object per line, then a summary object.
 fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
     let (report, program) = match lower_root(root, json) {
@@ -722,7 +723,8 @@ fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
 /// `agl run [-- args]` (spec sections 3 and 14; design 586): checks and
 /// lowers the package as `agl test` does, then runs its `main` with the
 /// real `Io` and `args`, and exits with the status the run gives. A
-/// package that does not check prints its diagnostics and runs nothing;
+/// package with a diagnostic other than `format` prints its diagnostics
+/// and runs nothing;
 /// only those follow `json` (decision AR-12).
 fn run_cmd(root: &Path, args: &[String], json: bool) -> u8 {
     let (report, program) = match lower_root(root, json) {
@@ -738,9 +740,10 @@ fn run_cmd(root: &Path, args: &[String], json: bool) -> u8 {
 
 /// The package at `root` checked and lowered with its dependencies, for
 /// `agl test` and `agl run`: the code runs against the lowered build,
-/// dependency code included (decision LK-52). A package that does not
-/// check prints its diagnostics (as JSON with `json`); then, or when the
-/// package cannot be read, the exit status to stop with.
+/// dependency code included (decision LK-52). Layout is not judged: no
+/// `format` diagnostic prints or stops it (spec section 14). A package
+/// with any other diagnostic prints them (as JSON with `json`); then, or
+/// when the package cannot be read, the exit status to stop with.
 fn lower_root(root: &Path, json: bool) -> Result<(agl_check::Report, agl_ir::Program), u8> {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {

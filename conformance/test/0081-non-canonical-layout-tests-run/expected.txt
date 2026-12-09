@@ -1,0 +1,4 @@
+ok    app.count.example_1
+ok    app.test_count
+
+2 tests: 2 passed, 0 failed

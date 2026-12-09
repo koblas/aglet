@@ -1,0 +1,14 @@
+module app
+
+// D-49: `agl run` reads a file in any layout and never reports a `format`
+// diagnostic: the layout, `while true { }` and `Int(…)` of an `Int` are
+// left to `agl check`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+    var n = 0
+    while true {
+        n = n + 1
+        if n == 2 { break }
+    }
+  io.console.print(f"n = {Int(n)}")?
+    return Ok(())
+}

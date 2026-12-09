@@ -1,0 +1,9 @@
+module app
+
+// D-49: `agl api` does not judge canonical form: the layout and the
+// redundant `Int(…)` are left to `agl check`, and the interface renders.
+pub fn twice(n:Int)->Int { Int(n * 2) }
+
+pub fn shout(s: String) -> String {
+    return s
+}
