@@ -119,12 +119,15 @@ struct Binding {
     /// For a whole `let x = e` or `var x = e`: the node of `e`, whose type
     /// decides whether E0161's fix is safe (decision N-15).
     whole: Option<u32>,
-    /// Dropped by E0160: in its scope only to hide its name's other
-    /// meanings from the type pass.
-    dropped: bool,
+    /// A second binding of its name in its form was dropped by E0160: its
+    /// uses are not typed (`Resolved.shadowed`).
+    twin: bool,
     /// How many closures were open where it was bound: a use inside more
     /// is a capture.
     depth: usize,
+    /// The binding form that introduced it (design 615): a name bound
+    /// twice in one form is E0160; across forms it shadows.
+    form: u32,
 }
 
 /// What the scope walk resolved in one file, for the type pass.
@@ -327,13 +330,15 @@ struct Walk<'a, 'b> {
     unknown_upper: Vec<(String, Vec<(Span, Want)>)>,
     /// Index into `unknown_upper` by name.
     unknown_upper_at: HashMap<String, usize>,
+    /// For an unresolved upper-case name, the imports a local hides at one
+    /// of its value uses: qualifying through one there would name the
+    /// local (design 615).
+    upper_hidden: HashMap<String, HashSet<String>>,
     /// E0170 diagnostics whose fix is settled after the walk.
     renamed: Vec<Rename>,
     res: Resolved,
     /// The open closures' nodes, outermost first.
     lambda_nodes: Vec<u32>,
-    /// Names of dropped bindings still in scope, with their counts.
-    dropped: HashMap<String, u32>,
     /// The most segments in any module path this file can name: a package
     /// module, an import, or `std.<m>`.
     max_depth: usize,
@@ -382,10 +387,10 @@ pub(crate) fn check_file(
         in_test: cx.pkg.is_test(unit),
         unknown_upper: Vec::new(),
         unknown_upper_at: HashMap::new(),
+        upper_hidden: HashMap::new(),
         renamed: Vec::new(),
         res: Resolved::default(),
         lambda_nodes: Vec::new(),
-        dropped: HashMap::new(),
         max_depth,
     };
     // A `deprecated use` clause in `impl I for T` is E0171 as a whole
@@ -521,23 +526,33 @@ impl Walk<'_, '_> {
                     }
                 }
             }
+            SyntaxKind::ParamList => {
+                if self.parent().is_some_and(|p| {
+                    matches!(
+                        self.ast.kind(p),
+                        Some(SyntaxKind::FnSig | SyntaxKind::ForeignDecl)
+                    )
+                }) {
+                    self.signature_repeats(n);
+                }
+            }
             SyntaxKind::Param => {
-                let has_body = self
-                    .open
-                    .iter()
-                    .rev()
-                    .nth(1)
-                    .and_then(|&g| self.ast.kind(g))
-                    .is_some_and(|k| matches!(k, SyntaxKind::FnDecl | SyntaxKind::LawDecl));
-                if has_body && let Some(t) = self.ast.lower(n) {
+                let owner = self.open.iter().rev().nth(1).copied().filter(|&g| {
+                    matches!(
+                        self.ast.kind(g),
+                        Some(SyntaxKind::FnDecl | SyntaxKind::LawDecl)
+                    )
+                });
+                if let (Some(form), Some(t)) = (owner, self.ast.lower(n)) {
                     let mutable = self.ast.has_keyword(n, Keyword::Mut);
-                    self.declare_param(n, t, mutable);
+                    self.declare_param(n, t, mutable, form);
                 }
             }
             SyntaxKind::LamParam => {
                 if let Some(t) = self.ast.lower(n) {
                     let mutable = self.ast.has_keyword(n, Keyword::Mut);
-                    self.declare_param(n, t, mutable);
+                    let form = self.lambda_nodes.last().copied().unwrap_or(n);
+                    self.declare_param(n, t, mutable, form);
                 }
             }
             SyntaxKind::Lambda => {
@@ -670,7 +685,7 @@ impl Walk<'_, '_> {
                         Span::new(var_start as usize, span.end as usize),
                         "let _".into(),
                     );
-                    let id = self.new_binding(n, t, false, fix);
+                    let id = self.new_binding(n, t, false, fix, n);
                     if let Some(b) = self.bindings.get_mut(id) {
                         b.mutable = true;
                         b.whole = self.ast.nodes(n).last();
@@ -709,8 +724,9 @@ impl Walk<'_, '_> {
         }
     }
 
-    fn new_binding(&mut self, node: u32, t: u32, param: bool, fix: Fix) -> usize {
+    fn new_binding(&mut self, node: u32, t: u32, param: bool, fix: Fix, form: u32) -> usize {
         self.bindings.push(Binding {
+            form,
             name: self.ast.text(t).to_string(),
             span: self.ast.token_span(t),
             param,
@@ -718,7 +734,7 @@ impl Walk<'_, '_> {
             fix,
             mutable: false,
             whole: None,
-            dropped: false,
+            twin: false,
             depth: self.lambda_nodes.len(),
         });
         let id = self.bindings.len() - 1;
@@ -726,8 +742,9 @@ impl Walk<'_, '_> {
         id
     }
 
-    fn declare_param(&mut self, node: u32, t: u32, mutable: bool) {
-        let id = self.new_binding(node, t, true, Fix::None);
+    /// Declares a parameter of `form`, its `FnDecl`, `LawDecl` or `Lambda`.
+    fn declare_param(&mut self, node: u32, t: u32, mutable: bool, form: u32) {
+        let id = self.new_binding(node, t, true, Fix::None, form);
         if let Some(b) = self.bindings.get_mut(id) {
             b.mutable = mutable;
         }
@@ -755,8 +772,33 @@ impl Walk<'_, '_> {
         Owner::Now
     }
 
+    /// The binding form a pattern name at `node` belongs to: the nearest
+    /// enclosing statement or arm, or the closure whose parameter holds
+    /// it (design 615, SG-3).
+    fn pattern_form(&self, node: u32) -> u32 {
+        for &n in self.open.iter().rev() {
+            match self.ast.kind(n) {
+                Some(SyntaxKind::LamParam) => {
+                    return self.lambda_nodes.last().copied().unwrap_or(n);
+                }
+                Some(
+                    SyntaxKind::MatchArm
+                    | SyntaxKind::SelectArm
+                    | SyntaxKind::LetStmt
+                    | SyntaxKind::ForStmt
+                    | SyntaxKind::WhileLetStmt
+                    | SyntaxKind::GuardStmt
+                    | SyntaxKind::GuardElse,
+                ) => return n,
+                _ => {}
+            }
+        }
+        node
+    }
+
     fn declare_pattern(&mut self, node: u32, t: u32, fix: Fix, whole: Option<u32>) {
-        let id = self.new_binding(node, t, false, fix);
+        let form = self.pattern_form(node);
+        let id = self.new_binding(node, t, false, fix, form);
         if let Some(b) = self.bindings.get_mut(id) {
             b.whole = whole;
         }
@@ -823,54 +865,43 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Adds a binding to the innermost scope, or reports E0160 and drops it.
+    /// Adds a binding to the innermost scope, where it hides any other
+    /// meaning of its name (DOC-SPEC 7), or reports E0160 and drops it when
+    /// its own binding form already bound the name.
     fn activate(&mut self, id: usize) {
         let Some(b) = self.bindings.get(id) else {
             return;
         };
-        let (name, span) = (b.name.clone(), b.span);
-        let earlier = self.visible.get(&name).and_then(|v| v.last()).copied();
-        let clash = if let Some(e) = earlier {
-            let espan = self.bindings.get(e).map(|b| b.span);
-            Some((
-                format!("`{name}` is already bound here; there is no shadowing"),
-                espan,
-            ))
-        } else if let Some(item) = self.table.lower.get(&name) {
-            let what = item.kind.noun();
-            let related = (item.unit == self.unit).then_some(item.span);
-            Some((
-                format!("`{name}` is already a {what} of this module; there is no shadowing"),
-                related,
-            ))
-        } else if let Some(ispan) = self.imports.span_of(&name) {
-            self.imports.use_name(&name);
-            Some((
-                format!("`{name}` is an imported module; a local cannot share its name"),
-                Some(ispan),
-            ))
-        } else {
-            None
-        };
-        if let Some((message, related)) = clash {
-            let mut d = Diagnostic::error("name-shadowing-forbidden", span, message);
-            if let Some(r) = related {
-                d.related.push(Related {
-                    span: r,
-                    message: format!("`{name}` is bound here"),
-                });
-            }
+        let (name, span, form) = (b.name.clone(), b.span, b.form);
+        let earlier = self
+            .visible
+            .get(&name)
+            .and_then(|v| v.last().copied())
+            .and_then(|e| Some((e, self.bindings.get(e)?)))
+            .filter(|(_, b)| b.form == form)
+            .map(|(e, b)| (e, b.span));
+        if let Some((kept, first)) = earlier {
+            let list = matches!(
+                self.ast.kind(form),
+                Some(SyntaxKind::FnDecl | SyntaxKind::LawDecl | SyntaxKind::Lambda)
+            );
+            let what = if list { "parameter list" } else { "pattern" };
+            let mut d = Diagnostic::error(
+                "name-shadowing-forbidden",
+                span,
+                format!("`{name}` is bound twice in this {what}"),
+            );
+            d.related.push(Related {
+                span: first,
+                message: format!("`{name}` is bound here"),
+            });
             self.out.push(d);
-            // Dropped: later uses resolve to the earlier binding, and the
-            // dropped one is never reported unused. Its scope still holds
-            // it, so the type pass can tell its uses apart.
-            if let Some(b) = self.bindings.get_mut(id) {
-                b.dropped = true;
+            // Dropped: later uses resolve to the earlier binding, which is
+            // marked so the type pass leaves them untyped, and the dropped
+            // one is never reported unused.
+            if let Some(b) = self.bindings.get_mut(kept) {
+                b.twin = true;
             }
-            if let Some(scope) = self.scopes.last_mut() {
-                scope.push(id);
-            }
-            *self.dropped.entry(name).or_default() += 1;
             return;
         }
         if let Some(scope) = self.scopes.last_mut() {
@@ -885,12 +916,6 @@ impl Walk<'_, '_> {
             let Some(b) = self.bindings.get(id) else {
                 continue;
             };
-            if b.dropped {
-                if let Some(c) = self.dropped.get_mut(&b.name) {
-                    *c = c.saturating_sub(1);
-                }
-                continue;
-            }
             if let Some(v) = self.visible.get_mut(&b.name) {
                 v.pop();
             }
@@ -950,9 +975,14 @@ impl Walk<'_, '_> {
 
     fn use_name(&mut self, n: u32, t: u32) {
         let name = self.ast.text(t);
-        // A binding dropped for E0160 still names a local here: that
-        // diagnostic is the one report.
-        let shadowed = self.dropped.get(name).is_some_and(|&c| c > 0);
+        // The name's binding has a twin dropped for E0160, which may be the
+        // one meant: that diagnostic is the one report.
+        let shadowed = self
+            .visible
+            .get(name)
+            .and_then(|v| v.last())
+            .and_then(|&id| self.bindings.get(id))
+            .is_some_and(|b| b.twin);
         if shadowed {
             self.res.shadowed.insert(n);
         }
@@ -966,10 +996,7 @@ impl Walk<'_, '_> {
             return;
         }
         let is_local = self.visible.get(name).is_some_and(|v| !v.is_empty());
-        if !is_local
-            && !shadowed
-            && let Some(&it) = self.table.lower.get(name)
-        {
+        if !is_local && let Some(&it) = self.table.lower.get(name) {
             self.test_item(&it, name, self.ast.token_span(t));
             let reported = self.pkg.test_use(self.unit, it.unit).is_some();
             let discard = self.parent().is_some_and(|p| {
@@ -1000,10 +1027,39 @@ impl Walk<'_, '_> {
         false
     }
 
+    /// E0160 for a name repeated in the parameter list `list` of a
+    /// signature, which binds nothing but is still one list (design 615,
+    /// SG-6).
+    fn signature_repeats(&mut self, list: u32) {
+        let mut seen: HashMap<&str, Span> = HashMap::new();
+        for t in self.ast.nodes(list).filter_map(|p| self.ast.lower(p)) {
+            let name = self.ast.text(t);
+            let span = self.ast.token_span(t);
+            match seen.get(name) {
+                Some(&first) => {
+                    let mut d = Diagnostic::error(
+                        "name-shadowing-forbidden",
+                        span,
+                        format!("`{name}` is bound twice in this parameter list"),
+                    );
+                    d.related.push(Related {
+                        span: first,
+                        message: format!("`{name}` is bound here"),
+                    });
+                    self.out.push(d);
+                }
+                None => {
+                    seen.insert(name, span);
+                }
+            }
+        }
+    }
+
     /// E0160 when type parameter `name` (token `t`) reuses a type name
     /// visible at its declaration: an enclosing or earlier type parameter,
-    /// a type or interface of this module, or a prelude one (decision
-    /// IM-6). The parameter still binds, so its uses do not cascade.
+    /// a type or interface of this module (decision IM-6), or any prelude
+    /// name, constructors included (design 615, SG-5). The parameter still
+    /// binds, so its uses do not cascade.
     fn type_param_clash(&mut self, t: u32, name: &str, earlier: &[String]) {
         let mut related = None;
         let what = if earlier.iter().any(|p| p == name)
@@ -1024,15 +1080,19 @@ impl Walk<'_, '_> {
             format!("{article} {noun} of this module")
         } else if crate::types::PRELUDE_IFACES.contains(&name) {
             "a prelude interface".to_string()
-        } else if std_lib::PRELUDE_TYPES.contains(&name) {
+        } else if std_lib::PRELUDE_TYPES.contains(&name)
+            || std_lib::PRELUDE_REFINEMENTS.contains(&name)
+        {
             "a prelude type".to_string()
+        } else if std_lib::prelude_ctor(name).is_some() {
+            "a prelude constructor".to_string()
         } else {
             return;
         };
         let mut d = Diagnostic::error(
             "name-shadowing-forbidden",
             self.ast.token_span(t),
-            format!("`{name}` is already {what}; there is no shadowing: rename the type parameter"),
+            format!("`{name}` is already {what}: rename the type parameter"),
         );
         if let Some(span) = related {
             d.related.push(Related {
@@ -1271,11 +1331,21 @@ impl Walk<'_, '_> {
         let unbound_import = imported.is_some_and(|imp| !imp.binds);
         let binding = imported.filter(|imp| imp.binds).map(|imp| imp.name.clone());
         let d = match &binding {
+            // A local named `q` would take the rewritten use (design 615).
+            Some(q) if self.visible.get(q).is_some_and(|v| !v.is_empty()) => Diagnostic::error(
+                "name-qualifier-invalid",
+                span,
+                format!(
+                    "a qualifier is one name: `{path}` is imported as `{q}`, which the local \
+                     `{q}` hides here: rename the local"
+                ),
+            ),
             Some(q) => Diagnostic::error(
                 "name-qualifier-invalid",
                 span,
                 format!(
-                    "a qualifier is one name: `{path}` is imported as `{q}`, so write `{q}.{item}`"
+                    "a qualifier is one name: `{path}` is imported as `{q}`, so write \
+                     `{q}.{item}`"
                 ),
             )
             .with_fix(
@@ -1815,6 +1885,23 @@ impl Walk<'_, '_> {
     fn unknown_upper(&mut self, t: u32, want: Want) {
         let name = self.ast.text(t);
         let at = (self.ast.token_span(t), want);
+        if want == Want::CtorOrType {
+            // The open scopes hold exactly the visible bindings.
+            let hidden: Vec<String> = self
+                .scopes
+                .iter()
+                .flatten()
+                .filter_map(|&id| self.bindings.get(id))
+                .filter(|b| self.imports.by_name.contains_key(&b.name))
+                .map(|b| b.name.clone())
+                .collect();
+            if !hidden.is_empty() {
+                self.upper_hidden
+                    .entry(name.to_string())
+                    .or_default()
+                    .extend(hidden);
+            }
+        }
         match self
             .unknown_upper_at
             .get(name)
@@ -1866,7 +1953,34 @@ impl Walk<'_, '_> {
             }
             via.sort_unstable();
             if let [seg] = via.as_slice() {
+                // A local named `seg` at a value use would take the
+                // qualified name there: no fix (design 615).
+                // The import stays unused then.
+                let hidden = self
+                    .upper_hidden
+                    .get(&name)
+                    .is_some_and(|h| h.contains(*seg));
                 let seg = seg.to_string();
+                if hidden {
+                    let path = self
+                        .imports
+                        .by_name
+                        .get(&seg)
+                        .and_then(|&i| self.imports.list.get(i))
+                        .map_or(seg.as_str(), |imp| imp.path.as_str());
+                    let at = if uses.len() == 1 {
+                        "here"
+                    } else {
+                        "at one of its uses"
+                    };
+                    let message = format!(
+                        "unknown name `{name}`: module `{path}` exports it, imported as `{seg}`, \
+                         which a local `{seg}` hides {at}: rename the local"
+                    );
+                    self.out
+                        .push(Diagnostic::error("name-type-unknown", first, message));
+                    continue;
+                }
                 self.imports.use_name(&seg);
                 let edits = uses
                     .iter()
@@ -1948,7 +2062,8 @@ impl Walk<'_, '_> {
 
     /// E0170 when `key` is a deprecated function whose clause is usable.
     /// `node` is the use: a `NameExpr` or a `FieldExpr` path. Its fix is
-    /// put together after the walk, in `settle_renames`.
+    /// put together after the walk, in `settle_renames`, unless a local
+    /// hides the rename's first segment here: then it has none.
     fn deprecated_use(&mut self, key: &FnKey, node: u32, span: Span) {
         let Some(Some(repl)) = self.deps.map.get(key) else {
             return;
@@ -1969,6 +2084,32 @@ impl Walk<'_, '_> {
             Via::Here => tail(repl),
             Via::Import(seg) | Via::Add(_, seg) => format!("{seg}.{}", tail(repl)),
         };
+        // A local named like the rename's first segment would take the
+        // rewritten use: no fix (design 615), and an import it would go
+        // through stays unused.
+        let head = text.split('.').next().unwrap_or_default();
+        if self.visible.get(head).is_some_and(|v| !v.is_empty()) {
+            let name = tail(repl);
+            let path = self.home_path(&repl.home);
+            let message = match (&via, path) {
+                (Via::Import(seg), Some(path)) => format!(
+                    "`{written}` is deprecated in favour of `{name}` in module `{path}`, imported \
+                     as `{seg}`, which the local `{seg}` hides here: rename the local"
+                ),
+                (Via::Add(path, seg), _) => format!(
+                    "`{written}` is deprecated in favour of `{name}` in module `{path}`, whose \
+                     import would be named `{seg}`, which the local `{seg}` hides here: rename \
+                     the local"
+                ),
+                _ => format!(
+                    "`{written}` is deprecated in favour of `{name}`, which the local `{head}` \
+                     hides here: rename the local"
+                ),
+            };
+            self.out
+                .push(Diagnostic::error("name-function-deprecated", span, message));
+            return;
+        }
         if let Via::Import(seg) = &via {
             // The fix makes this import used.
             self.imports.use_name(seg);
@@ -1993,14 +2134,22 @@ impl Walk<'_, '_> {
         ));
     }
 
+    /// The module path of a replacement's home, or `None` when this file
+    /// names it bare: the prelude or this module.
+    fn home_path(&self, home: &Home) -> Option<String> {
+        match home {
+            Home::Prelude => None,
+            Home::Module(m) if *m == self.module => None,
+            Home::Module(m) => Some(self.pkg.written_path(self.pkg.package_of(self.unit), *m)),
+            Home::Std(name) => Some(format!("std.{name}")),
+            Home::Dependency(path) => Some(path.clone()),
+        }
+    }
+
     /// How this file reaches a replacement's home.
     fn via(&self, home: &Home) -> Via {
-        let path = match home {
-            Home::Prelude => return Via::Here,
-            Home::Module(m) if *m == self.module => return Via::Here,
-            Home::Module(m) => self.pkg.written_path(self.pkg.package_of(self.unit), *m),
-            Home::Std(name) => format!("std.{name}"),
-            Home::Dependency(path) => path.clone(),
+        let Some(path) = self.home_path(home) else {
+            return Via::Here;
         };
         // In source order, so the choice never depends on hashing.
         let found = self.imports.list.iter().find(|imp| {
@@ -2075,17 +2224,16 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Why this file cannot import `path` as `seg`, if it cannot: the name
-    /// is taken (the only case where an E0170 keeps no fix). A new import
+    /// Why this file cannot import `path` as `seg`, if it cannot: an
+    /// import, an item or an unresolved name of the file takes it. A new import
     /// cannot close a cycle: the deprecated function's module already
     /// imports the replacement's, and the use site reaches that module.
-    /// The binding check ignores scope, so it may withhold a fix that would
-    /// have been safe, never offer one that is not.
+    /// A local of the name elsewhere hides the import where it is visible,
+    /// so only the one at the use counts, and `deprecated_use` checks it.
     /// `freed` is the import this fix removes: its name becomes free.
     fn cannot_import(&self, path: &str, seg: &str, freed: Option<&str>) -> Option<String> {
         let taken = (self.imports.by_name.contains_key(seg) && freed != Some(seg))
             || self.table.lower.contains_key(seg)
-            || self.bindings.iter().any(|b| b.name == seg)
             || self.unknown_reported.contains(seg);
         taken.then(|| {
             format!("importing `{path}` here would bind `{seg}`, a name this file already uses")

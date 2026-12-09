@@ -1,0 +1,75 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rates.rate",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "\nimport app.rates",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 3
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `rates.rate` and import `app.rates`"
+      }
+    ],
+    "message": "`pricing.lookup` is deprecated: use `rates.rate`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`pricing.lookup` is deprecated in favour of `rate` in module `app.rates`, whose import would be named `rates`, which the local `rates` hides here: rename the local",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  }
+]

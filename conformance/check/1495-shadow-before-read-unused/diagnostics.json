@@ -1,0 +1,82 @@
+[
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`y` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 12
+      }
+    }
+  }
+]

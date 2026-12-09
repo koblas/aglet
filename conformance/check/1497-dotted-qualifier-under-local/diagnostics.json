@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-qualifier-invalid",
+    "docs": "agl explain name-qualifier-invalid",
+    "fixes": [],
+    "message": "a qualifier is one name: `std.string` is imported as `string`, which the local `string` hides here: rename the local",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

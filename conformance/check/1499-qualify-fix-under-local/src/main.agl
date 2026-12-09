@@ -1,0 +1,33 @@
+module app
+
+import app.pricing
+import app.quotes
+import app.rates
+
+// Each fix would write a qualifier that a parameter of the same name
+// hides here: the rename to `rates.rate` and the qualified `quotes.Priced`
+// are not offered.
+fn priced(rates: Int) -> Int {
+  pricing.lookup("a") + rates
+}
+
+fn made(quotes: Int) -> quotes.Quote {
+  Priced(quotes)
+}
+
+fn direct() -> Int {
+  rates.rate("b")
+}
+
+// The rename to the bare `current` would call the parameter.
+fn current() -> Int { 1 }
+
+fn legacy() -> Int
+  deprecated use current
+{
+  current()
+}
+
+fn counted(current: Int) -> Int {
+  legacy() + current
+}

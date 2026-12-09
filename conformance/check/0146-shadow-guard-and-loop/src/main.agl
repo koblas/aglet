@@ -1,0 +1,33 @@
+module app
+
+// A guard's error name may reuse a visible local.
+fn parse(s: String) -> Result<Int, String> {
+  let problem = "none"
+  guard let Ok(n) = to_int(s) else problem {
+    return Err(problem)
+  }
+  return Ok(n + problem.len())
+}
+
+fn to_int(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}
+
+// A loop pattern hides a local inside the body; the local is back after.
+fn sum(xs: List<Int>) -> Int {
+  let x = 100
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return total + x
+}
+
+// The guard's pattern and its error name are two binding forms: `n` is
+// the error in the else block and the value after the guard.
+fn checked(s: String) -> Result<Int, String> {
+  guard let Ok(n) = to_int(s) else n {
+    return Err(n)
+  }
+  return Ok(n)
+}

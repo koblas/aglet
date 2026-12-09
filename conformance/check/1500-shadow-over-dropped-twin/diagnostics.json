@@ -1,0 +1,55 @@
+[
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`x` is bound twice in this pattern",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 9
+      }
+    }
+  }
+]

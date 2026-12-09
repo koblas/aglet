@@ -32,7 +32,7 @@ fn side() -> Int {
   }
 }
 
-// After E0160 the use is the local: no E0801 for the test-file `helper`.
+// The local hides the test-file `helper`: no E0801.
 fn hidden() -> Int {
   let helper = 1
   return helper

@@ -2,4 +2,6 @@ module app
 
 import std.fs
 
+// The parameter hides the import, which nothing else uses: E0162, and no
+// E0160.
 fn size(fs: Int) -> Int { fs }

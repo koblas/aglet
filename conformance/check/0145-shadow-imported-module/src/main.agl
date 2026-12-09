@@ -1,0 +1,16 @@
+module app
+
+import std.string
+
+// A parameter named like an imported module.
+fn size(string: Int) -> Int { string }
+
+// A `let` named like the import: `string.len()` is a method of the local.
+// After the block, `string` is the module again.
+fn joined(parts: List<String>; c: Bool) -> String {
+  if c {
+    let string = "abc"
+    return f"{string.len()}"
+  }
+  return string.join(parts, separator: ",")
+}

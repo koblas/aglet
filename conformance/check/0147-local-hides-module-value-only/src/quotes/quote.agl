@@ -1,0 +1,9 @@
+module app.quotes
+
+pub type Coin =
+  | Heads(n: Int)
+  | Tails
+
+pub fn toss() -> Coin {
+  Heads(1)
+}

@@ -209,25 +209,6 @@
     }
   },
   {
-    "code": "name-shadowing-forbidden",
-    "docs": "agl explain name-shadowing-forbidden",
-    "fixes": [],
-    "message": "`helper` is already a function of this module; there is no shadowing",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 13,
-        "line": 37
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 7,
-        "line": 37
-      }
-    }
-  },
-  {
     "code": "test-shipped-impl-forbidden",
     "docs": "agl explain test-shipped-impl-forbidden",
     "fixes": [],

@@ -211,7 +211,7 @@
     "code": "name-shadowing-forbidden",
     "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
-    "message": "`Group` is already a prelude type; there is no shadowing: rename the type parameter",
+    "message": "`Group` is already a prelude type: rename the type parameter",
     "related": [],
     "severity": "error",
     "span": {

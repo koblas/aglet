@@ -1,5 +1,14 @@
 module app
 
-fn total(total: Int) -> Int { total }
-
+// One name twice in one parameter list.
 fn add(a: Int; a: Int) -> Int { a }
+
+fn pick() -> Int {
+  let f = fn(x: Int, x: Int) -> Int { x }
+  return f(1, 2)
+}
+
+// A signature's parameter list too, though it binds nothing.
+interface Shape {
+  fn scaled(self; by: Int, by: Int) -> Int
+}

@@ -3,7 +3,7 @@
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
     "fixes": [],
-    "message": "`pricing.lookup` is deprecated: use `rates.rate`; importing `app.rates` here would bind `rates`, a name this file already uses",
+    "message": "`pricing.lookup` is deprecated in favour of `rate` in module `app.rates`, whose import would be named `rates`, which the local `rates` hides here: rename the local",
     "related": [],
     "severity": "error",
     "span": {

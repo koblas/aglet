@@ -1,0 +1,17 @@
+module app
+
+import app.pricing
+import app.quotes
+import app.rates
+
+// Each fix would qualify through an import that a parameter of the same
+// name hides here: it is withheld, so neither import is used.
+fn priced(rates: Int) -> Int {
+  pricing.lookup("a") + rates
+}
+
+fn made(quotes: Int) -> Int {
+  match Priced(quotes) {
+    _ => quotes,
+  }
+}

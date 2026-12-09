@@ -1,0 +1,16 @@
+module app
+
+import app.pricing
+
+// A parameter `rates` in another function hides an import of `app.rates`
+// only there: the rename to `rates.rate` and the new import are offered.
+fn other(rates: Int) -> Int { rates }
+
+fn priced() -> Int {
+  pricing.lookup("a")
+}
+
+// Here the parameter would take the rewritten use: no fix.
+fn hidden(rates: Int) -> Int {
+  pricing.lookup("b") + rates
+}

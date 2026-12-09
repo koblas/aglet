@@ -1,0 +1,17 @@
+module app
+
+import app.quotes
+
+// A local hides the module only where a value goes: a type and a
+// constructor pattern still name the module.
+fn score(quotes: Int) -> Int {
+  let c: quotes.Coin = tossed()
+  return match c {
+    quotes.Heads(n) => n + quotes,
+    quotes.Tails => quotes,
+  }
+}
+
+fn tossed() -> quotes.Coin {
+  quotes.toss()
+}

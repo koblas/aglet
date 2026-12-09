@@ -1,0 +1,172 @@
+[
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`a` is bound twice in this parameter list",
+    "related": [
+      {
+        "message": "`a` is bound here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`a` is bound twice in this parameter list",
+    "related": [
+      {
+        "message": "`a` is bound here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`a` is bound twice in this pattern",
+    "related": [
+      {
+        "message": "`a` is bound here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`b` is bound twice in this pattern",
+    "related": [
+      {
+        "message": "`b` is bound here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`c` is bound twice in this pattern",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 31
+      }
+    }
+  }
+]

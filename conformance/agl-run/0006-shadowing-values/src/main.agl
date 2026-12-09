@@ -1,0 +1,21 @@
+module app
+
+fn label() -> String { "item" }
+
+// Each line prints the value the name has at that point.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let x = 1
+  let x = x + 10
+  io.console.print(f"rebound: {x}")?
+  let read = fn() -> Int { x }
+  if args.len() == 0 {
+    let x = 100
+    let label = "local"
+    io.console.print(f"inner: {x} {label}")?
+  }
+  io.console.print(f"after block: {x} {label()}")?
+  let x = 7
+  io.console.print(f"captured before shadow: {read()}")?
+  io.console.print(f"latest: {x}")?
+  return Ok(())
+}

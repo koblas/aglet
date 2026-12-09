@@ -22,19 +22,19 @@
     "code": "name-shadowing-forbidden",
     "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
-    "message": "`x` is already bound here; there is no shadowing",
+    "message": "`x` is bound twice in this pattern",
     "related": [
       {
         "message": "`x` is bound here",
         "span": {
           "end": {
-            "col": 8,
-            "line": 8
+            "col": 9,
+            "line": 10
           },
           "file": "src/main.agl",
           "start": {
-            "col": 7,
-            "line": 8
+            "col": 8,
+            "line": 10
           }
         }
       }
@@ -42,12 +42,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
+        "col": 12,
         "line": 10
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
+        "col": 11,
         "line": 10
       }
     }
@@ -62,12 +62,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 18
+        "line": 15
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 18
+        "line": 15
       }
     }
   },
@@ -81,12 +81,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 23
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 23
+        "line": 20
       }
     }
   }
