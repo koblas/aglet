@@ -55,7 +55,7 @@ func main() {
 <p class="compare-label">Gains</p>
 
 - Goroutines and channels are cheap and easy to read.
-- Bounding the pool is just a matter of starting three workers.
+- Bounding the pool takes three workers and nothing else.
 
 <p class="compare-label">Costs</p>
 
@@ -128,10 +128,13 @@ fn main() {
 
 <div class="compare-row compare-row--agl" markdown>
 
+<div markdown>
+
 ```rust title="AGL"
-module worker_pool
+module app
 
 import std.task
+import std.time
 
 fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
   io.clock.sleep(time.seconds(1))?
@@ -140,31 +143,31 @@ fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let jobs = [1, 2, 3, 4, 5]
-  let results = task.each(
-    io,
-    jobs,
-    fn(t, job) { work(t, job) },
-    limit: 3,
-  )
+  let results = task.each(io, jobs, fn(t, job) { work(t, job) }, limit: 3)
   for (job, outcome) in jobs.zip(results) {
     let doubled = outcome?
     io.console.print(f"job {job} -> {doubled}")?
   }
   return Ok(())
 }
+```
 
-// In the module's test file, beside this one:
+```rust title="src/main_test.agl"
+module app
+
+import std.task
+
 fn test_five_jobs_three_at_a_time_take_two_seconds(t: Test) {
-  let results = task.each(
-    t.io,
-    [1, 2, 3, 4, 5],
-    fn(g, job) { work(g, job) },
-    limit: 3,
-  )
+  let results = task.each(t.io, [1, 2, 3, 4, 5], fn(g, job) { work(g, job) }, limit: 3)
   t.equal(results, want: [Ok(2), Ok(4), Ok(6), Ok(8), Ok(10)])
   t.equal(t.io.elapsed().to_ms(), want: 2000)
 }
 ```
+
+<!-- agl: run check -->
+<!-- agl: run test -->
+
+</div>
 
 <div class="compare-notes" markdown>
 
@@ -176,8 +179,9 @@ fn test_five_jobs_three_at_a_time_take_two_seconds(t: Test) {
   cancelled. A function with no capability parameter is pure.
 - Each blocking call returns `Err(Cancelled)` once its scope is cancelled, so
   stopping work needs no extra plumbing.
-- The test runs on virtual time. It checks the two-second schedule exactly
-  and finishes at once, with the same result on every run.
+- The test, in `src/main_test.agl`, runs on virtual time. It checks the
+  two-second schedule exactly and finishes at once, with the same result on
+  every run. `agl run` on the same program takes two real seconds.
 
 <p class="compare-label">Costs</p>
 
@@ -265,6 +269,10 @@ match rx.recv_timeout(Duration::from_secs(1)) {
 <div class="compare-row compare-row--agl" markdown>
 
 ```rust title="AGL"
+module app
+
+import std.time
+
 fn slow(io: Io) -> Result<String, Cancelled> {
   io.clock.sleep(time.seconds(2))?
   return Ok("result")
@@ -278,6 +286,8 @@ fn fetch(io: Io) -> Result<String, Cancelled> {
 }
 ```
 
+<!-- agl: run check -->
+
 <div class="compare-notes" markdown>
 
 <p class="compare-label">Gains</p>
@@ -290,8 +300,9 @@ fn fetch(io: Io) -> Result<String, Cancelled> {
 
 <p class="compare-label">Costs</p>
 
-- There is no `select`. To wait on several sources, send them all on one
-  channel whose message type is a sum.
+- `io.within` puts a deadline on a body, not on a channel. Waiting on several
+  channels is `select`, whose arms are only `recv` and `send` calls
+  (`select-arm-invalid`).
 - If code ignores cancellation, the timeout waits for it to finish.
 
 </div>

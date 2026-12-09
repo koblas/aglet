@@ -1,25 +1,159 @@
 # aglet
 
-> aglet is the bootstrap compiler, written in Rust, for AGL (a working name): a programming language designed for code that agents write and people review. aglet is a spike aimed at gate G1, the passing Phase 1 conformance suite. The language specification (draft 0.1) is normative and lives outside this repository.
+> aglet is the bootstrap compiler, written in Rust, for AGL (a working name): a statically typed programming language designed for code that agents write and people review. It has no `null`, no exceptions and no hidden effects. The command is `agl`, source files end in `.agl`, and a program is a package with an `agl.toml`.
 
-Status: the lexer, the parser (with error recovery) and the formatter are done, at specification rev 208; types, the interpreter and most tools are not built yet. `agl check` reports syntax and format diagnostics. `agl explain <code>` and `--json` output work.
+This file is for a model that is about to write AGL. Read it before the first line of code.
+The full reference, with every example checked by the toolchain, is printed by `agl guide`.
 
-Do not treat these pages as a language reference for writing AGL. The specification is the reference; `agl guide`, which will print a compact one, is not built yet.
+## Before you write AGL
+
+1. Do not write AGL from the habits of Go, Rust, Python or TypeScript. Most borrowed forms are rejected, each with a diagnostic that names the AGL form.
+2. Run `agl guide` once and keep it in context. It is the reference; these pages explain.
+3. Work in a package: a directory with `agl.toml` and `src/main.agl`. Run `agl check` from that directory. A single-file `agl check file.agl` skips the package checks.
+4. After each edit run `agl check`. No output and exit status 0 means the package is clean.
+5. Read the diagnostic name: it says what is wrong. `agl explain <name>` prints the rule, an example and the fix.
+6. Run `agl fix` to apply the fixes marked `safe`. Apply a fix marked `review` by hand, after reading it.
+7. Run `agl fmt` last. Layout is never a matter of choice.
+
+## A minimal program
+
+`agl.toml`:
+
+```toml
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+```
+
+`src/main.agl`:
+
+```agl
+module app
+
+import std.string
+
+// Words of a line, with runs of spaces skipped.
+fn words(line: String) -> List<String> {
+  line.split(" ")
+    .filter(fn(w) { !w.is_empty() })
+}
+
+fn summary(line: String) -> String {
+  let found = words(line)
+  let joined = string.join(found, separator: ",")
+  return f"{found.len()} words: {joined}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for arg in args {
+    io.console.print(summary(arg))?
+  }
+  return Ok(())
+}
+```
+
+`src/main_test.agl`:
+
+```agl
+module app
+
+fn test_words_skip_extra_spaces(t: Test) {
+  t.equal(words(" a  b "), want: ["a", "b"])
+}
+```
+
+Run it with `agl run` and test it with `agl test`.
+
+## Constructs that do not exist
+
+Write the form on the right. Each form on the left is an error with the diagnostic named.
+
+| Do not write | Write | Diagnostic |
+| --- | --- | --- |
+| `null`, `nil`, `undefined` | `Option`: `Some(x)`, `None` | `foreign-null-value` |
+| `try`/`catch`, `throw` | Return a `Result`, pass it on with `?` | `foreign-try-catch` |
+| `.unwrap()`, `.expect("…")` | `match`, `?` or `.or(fallback)` | `foreign-unwrap-call` |
+| `let mut x` | `var x` | `foreign-let-mut` |
+| `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
+| `for (i = 0; …)`, `range(n)` | `for i in 0..<n` | `foreign-c-for-loop` |
+| `0..n` | `0..<n` or `0..=n` | `syntax-range-end-ambiguous` |
+| `loop { }`, `while (true)` | `for { }` | `foreign-endless-loop` |
+| `c ? a : b` | `if c { a } else { b }` | `foreign-ternary-operator` |
+| `switch`, `case` | `match` | `foreign-switch-case` |
+| `if let Some(x) = e` | `match`, or `guard let Some(x) = e else { … }` | `foreign-if-let` |
+| `class`, `this`, `extends` | `type`, `impl` and `self`; no inheritance | `foreign-class-inheritance` |
+| `new Foo(…)` | `Foo(…)` | `foreign-new-operator` |
+| `func`, `def`, `function` | `fn` | `foreign-function-keyword` |
+| `x => …`, `\|x\| …`, `lambda x:` | `fn(x) { … }` | `foreign-arrow-lambda` |
+| `async fn`, `await x` | A plain call that passes `Io` | `foreign-async-await` |
+| `print(…)`, `println!`, `console.log` | `io.console.print(…)?` | `foreign-print-call` |
+| `"a" + b`, `"${x}"`, `format!(…)` | `f"a{b}"` | `foreign-string-plus`, `name-plain-placeholder-forbidden`, `foreign-interpolation-syntax` |
+| `xs[i]` | `xs.get(i)`, an `Option` | `foreign-bracket-index` |
+| `&x`, `*p`, `&mut x` | `mut` at the parameter and at the call | `foreign-reference-pointer` |
+| `.iter()`, `.collect()`, `.take(n)` | `.seq()`, `.to_list()`, `.limit(n)` | `foreign-iterator-method` |
+| `from x import y`, `use x::*` | `import x`, then `x.name` | `foreign-from-import` |
+| `;` after a statement | Nothing | `foreign-statement-semicolon` |
+| `/* … */` | `//` on each line | `foreign-block-comment` |
+| `#[test]`, `assert_eq!`, `func TestX` | `fn test_name(t: Test)` in a `_test.agl` file | `foreign-test-form` |
+
+Also absent, with no replacement form: truthiness, implicit numeric conversion, type aliases,
+match guards, or-patterns, globals, ambient I/O, warnings, and any way to silence a diagnostic.
+
+## Common mistakes
+
+1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
+2. Writing `main` any other way than `pub fn main(io: Io, args: List<String>) -> Result<(), E>`. (`type-main-signature-invalid`)
+3. Dropping a `Result`. `io.console.print(…)` returns one: follow it with `?` or return it. (`call-value-unused`, `call-discard-forbidden`)
+4. Leaving a `match` short of every value. Add the missing arm; `agl fix` adds `_ => todo` for you to fill in. (`match-arms-not-exhaustive`)
+5. Using a private type in a `pub` signature. Mark the type `pub` too. (`name-private-type-exposed`)
+6. Naming a type or variant after a prelude name such as `Natural`, `Some`, `Add` or `Less`. Choose another name. (`name-prelude-redefinition-forbidden`)
+7. Binding a name twice in one block. Choose a second name, or use `var` and assign. (`name-shadowing-forbidden`)
+8. Calling with positional arguments where the signature has labels. Parameters after `;` are labelled at every call: `string.join(found, separator: ",")`. (`call-arguments-mismatch`)
+9. Leaving `mut` off the call. `mut` is written at the parameter and at the argument: `bump(mut c)`. (`call-mode-marker-mismatch`)
+10. Building a record or variant of two or more fields without labels. Write every label, in declaration order: `Rect(width: 2, height: 3)`. (`call-arguments-mismatch`)
+11. Storing a capability (`Io`, `Clock`, `Fs`) in a field, a collection or a closure. Pass it as a parameter. (`capability-storage-forbidden`, `closure-capability-capture-forbidden`)
+12. Writing a range as a value (`let r = 0..<10`). A range appears only in a `for` header, a pattern or a refinement. (`syntax-range-value-forbidden`)
+13. Writing a number with a unit, or a float exponent with no dot. Write `time.ms(800)`, not `800ms`, and `1.0e9`, not `1e9`. (`lex-number-suffix-invalid`, `lex-number-invalid`)
+14. Naming a value in `camelCase` or a type in `snake_case`. Values, functions and modules are `lower_snake`; types and variants are `UpperCamel`. (`lex-identifier-invalid` for a value name, `syntax-token-unexpected` for a type name)
+15. Leaving a binding unused. Remove it. (`name-binding-unused`)
+16. Checking one file. Run `agl check` in the package directory.
+17. Writing `deprecated use f`, a `noalloc` clause or `bench "n" budget(...)`. Write the attribute on the line above: `@deprecated`, `@noalloc`, `@budget(allocs: 0)`. A `@deprecated` function's body is what `agl fix` puts in place of each call. (`syntax-attribute-spelling-stale`)
 
 ## Docs
 
 - [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
-- [The language in brief](https://koblas.github.io/aglet/language/): types, functions, capabilities, contracts and tests, with pointers into the specification
-- [Ranges](https://koblas.github.io/aglet/language/ranges/): `a..<b` and `a..=b` in `for` headers, patterns and refinements; a bare `a..b` is `syntax-range-end-ambiguous`
-- [Deliberate omissions](https://koblas.github.io/aglet/language/omissions/): the foreign-idiom catalog (the `foreign-*` diagnostics) and what the language leaves out
-- [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command, what aglet builds, exit statuses, the JSON diagnostic shape
-- [Diagnostics](https://koblas.github.io/aglet/toolchain/diagnostics/): code ranges, `agl explain`, provisional codes
-- [Status](https://koblas.github.io/aglet/status/): the Phase 1 build order and where each step stands
-- [Conformance suite](https://koblas.github.io/aglet/contributing/conformance/): case layout, accepting and rejecting cases, expected files
+- [Tour](https://koblas.github.io/aglet/tour/): short lessons, one idea each, with a program to run and a change to make
+- [The language in brief](https://koblas.github.io/aglet/language/): orientation and the list of feature pages
+- [Grammar](https://koblas.github.io/aglet/language/grammar/): lexical and syntactic rules with linked productions
+- [Deliberate omissions](https://koblas.github.io/aglet/language/omissions/): the foreign-idiom catalog and what the language leaves out
+- [Compared with Go and Rust](https://koblas.github.io/aglet/language/compare/): the same programs in three languages
+- [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command, exit statuses, the JSON diagnostic shape
+- [Diagnostics](https://koblas.github.io/aglet/toolchain/diagnostics/): every diagnostic by area, with its rule, example and fix
+- [Status](https://koblas.github.io/aglet/status/): what is built and what is not built yet
+
+## Language
+
+- [Strings](https://koblas.github.io/aglet/language/strings/): the four string forms and escapes
+- [Numbers](https://koblas.github.io/aglet/language/numbers/): integer and float types, overflow traps, conversions
+- [Types](https://koblas.github.io/aglet/language/types/): records, sum types, newtypes, `Option`
+- [Bindings](https://koblas.github.io/aglet/language/bindings/): `let`, `var`, no rebinding
+- [Control flow](https://koblas.github.io/aglet/language/control-flow/): `if`, `for`, `while`, loop labels
+- [Ranges](https://koblas.github.io/aglet/language/ranges/): `a..<b` and `a..=b`; a bare `a..b` is `syntax-range-end-ambiguous`
+- [Functions](https://koblas.github.io/aglet/language/functions/): signatures, labelled parameters, `mut` and `take`
+- [Match and patterns](https://koblas.github.io/aglet/language/match/): patterns and exhaustiveness
+- [Errors and traps](https://koblas.github.io/aglet/language/errors/): `Result`, closed error unions, `?`, `guard let`, traps
+- [Closures and iteration](https://koblas.github.io/aglet/language/closures/): `fn(x) { … }`, captures, `seq()`
+- [Interfaces and generics](https://koblas.github.io/aglet/language/interfaces/): `impl`, bounds, operators
+- [Capabilities](https://koblas.github.io/aglet/language/capabilities/): `Io` and its parts, purity from the signature
+- [Contracts and refinements](https://koblas.github.io/aglet/language/contracts/): `requires`, `ensures`, interval proofs
+- [Tests](https://koblas.github.io/aglet/language/tests/): `_test.agl` files, `Test`, `agl test`
+- [Modules and packages](https://koblas.github.io/aglet/language/modules/): `module`, `import`, `pub`, `agl.toml`
+- [Values and resources](https://koblas.github.io/aglet/language/resources/): `resource type`, linearity, `defer`
+- [Concurrency](https://koblas.github.io/aglet/language/concurrency/): task groups, channels, `select`
 
 ## Source
 
 - [Repository](https://github.com/koblas/aglet)
+- [Language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76): normative; where a page and the specification differ, the specification is right about the language and `agl` is right about what is built
 - [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md): choices made where the specification is silent, each pinned by a conformance case
-- [Design notes](https://github.com/koblas/aglet/tree/main/docs/design)
-- [Language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)

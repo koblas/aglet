@@ -2,14 +2,17 @@
 
 Every diagnostic is identified by a name of three or four words: its area, its
 subject and its problem, such as `match-arms-not-exhaustive`. Names are stable
-once released (DOC-SPEC 14). The compiler prints no numeric codes. Readers of
-older output can map a code such as `E0240` to its name or names in
+once released ([the specification, section
+14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). The compiler prints
+no numeric codes. Readers of older output can map a code such as `E0240` to
+its name or names in
 [diagnostic-names.md](https://github.com/koblas/aglet/blob/main/docs/diagnostic-names.md).
 
 ## Looking up a name
 
 `agl explain` prints the rule, an example and the fix. It is the authority for
-the names aglet emits; this page does not repeat them.
+the names aglet emits, and the area pages below are generated from the same
+text.
 
 ```text
 $ agl explain lex-number-invalid
@@ -29,27 +32,28 @@ defined yet` and exit status 2.
 
 ## Areas
 
-The first word of a name is its area.
+The first word of a name is its area. Each area has a page that lists its
+diagnostics with the text `agl explain` prints.
 
 | Area | Covers |
 | --- | --- |
-| `lex` | Tokens: strings, numbers, identifiers, whitespace, encoding |
-| `format` | A file that `agl fmt` would change |
-| `syntax` | The grammar: delimiters, ranges, loop labels, declarations |
-| `match` | Patterns, exhaustiveness and `guard let` |
-| `name` | Modules, items, visibility, shadowing, unused bindings, deprecation |
-| `import` | Imports, aliases and cycles |
-| `type` | Types, bounds, `impl`s, refinements and constants |
-| `call` | Calls, arguments, `?`, unused values and union methods |
-| `closure` | What a closure may capture |
-| `capability` | Where a capability or task may be stored |
-| `resource` | Linearity: resources finished, given away or lent |
-| `task` | Channels and `Locked` contents |
-| `select` | `select` arms and guards |
-| `contract` | `requires`, `ensures` and interval proofs |
-| `test` | Test files, `test_` functions and simulation |
-| `package` | `agl.toml`, `agl.lock` and `api.agli` |
-| `foreign` | Foreign idioms ([catalog](../language/omissions.md#foreign-idioms)) and foreign code |
+| [`lex`](diagnostics/lex.md) | Tokens: strings, numbers, identifiers, whitespace, encoding |
+| [`format`](diagnostics/format.md) | A file that `agl fmt` would change |
+| [`syntax`](diagnostics/syntax.md) | The grammar: delimiters, ranges, loop labels, declarations |
+| [`match`](diagnostics/match.md) | Patterns, exhaustiveness and `guard let` |
+| [`name`](diagnostics/name.md) | Modules, items, visibility, shadowing, unused bindings, deprecation |
+| [`import`](diagnostics/import.md) | Imports, aliases and cycles |
+| [`type`](diagnostics/type.md) | Types, bounds, `impl`s, refinements and constants |
+| [`call`](diagnostics/call.md) | Calls, arguments, `?`, unused values and union methods |
+| [`closure`](diagnostics/closure.md) | What a closure may capture |
+| [`capability`](diagnostics/capability.md) | Where a capability or task may be stored |
+| [`resource`](diagnostics/resource.md) | Linearity: resources finished, given away or lent |
+| [`task`](diagnostics/task.md) | Channels and `Locked` contents |
+| [`select`](diagnostics/select.md) | `select` arms and guards |
+| [`contract`](diagnostics/contract.md) | `requires`, `ensures` and interval proofs |
+| [`test`](diagnostics/test.md) | Test files, `test_` functions and simulation |
+| [`package`](diagnostics/package.md) | `agl.toml`, `agl.lock` and `api.agli` |
+| [`foreign`](diagnostics/foreign.md) | Foreign idioms ([catalog](../language/omissions.md#foreign-idioms)) and foreign code |
 
 ## Lexical names
 

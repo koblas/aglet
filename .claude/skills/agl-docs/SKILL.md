@@ -22,7 +22,7 @@ One reader question per page. Fact in wrong page type moves, leaves link.
 | Learn by doing | Tour lesson | `docs/tour/` | One idea. ≤2 short paragraphs → one complete program, ≤30 lines → its output → one change for reader to make, and what `agl` prints then → next lesson |
 | Understand one feature | Feature page | `docs/language/<feature>.md` | Shape below |
 | Look up syntax | Reference | `docs/language/grammar.md` | Notation defined once at top. Lexical rules, then syntactic. Every production name links to its definition. Production → accepted and rejected examples → constraints. No motivation |
-| Fix an error | Diagnostic page | `docs/toolchain/diagnostics/` | One rejected program → real output → each fix under own heading → link to feature page. Text comes from code registry (`agl explain`), never retyped |
+| Fix an error | Diagnostic page | `docs/toolchain/diagnostics/<area>.md` | Generated from code registry, one H2 per name, anchor = name. Never edit by hand: change registry text, then `UPDATE_EXPECT=1 cargo test -p agl-syntax --test docs_diagnostics`. Feature pages link `../toolchain/diagnostics/<area>.md#<name>` |
 | Port a habit | Compare page | `docs/language/compare/` | Same program per language, fixed topic order, what AGL gives up |
 | Write AGL (a model) | `docs/llms.txt` | | Before-you-write checklist → minimal program → constructs that do not exist, each with replacement → numbered common mistakes → links |
 
@@ -48,7 +48,19 @@ Headings in this order. Drop one only when it has nothing true to say.
 - Accepted AGL: fence ```` ```rust title="AGL" ````. `docs_examples.rs` parses each. Whole
   file (starts `module`) when page shows output or positions; items only otherwise.
 - Rejected AGL: fence ```` ```rust title="AGL, rejected" ````, whole file, followed by output
-  fence ```` ```text title="agl check" ````. Parse test skips it, so running it is on you.
+  fence ```` ```text title="agl check" ````.
+- `crates/agl/tests/docs_output.rs` re-runs every page: fence titled `AGL` or `AGL, rejected`
+  that starts with `module` = `src/main.agl` of a new package; fence titled with a path = that
+  file; `text` fence titled `agl <args>` = that command run in the package, output compared
+  with fence body. So output fence title is the exact command, never `Output` or `$ agl …`
+  inside the body.
+- What the page cannot show goes in hidden directives, HTML comments on own line
+  (`<!-- agl: file src/main_test.agl -->`, `replace`, `insert`, `delete`, `save`, `restore`,
+  `new`, `exit 1`, `run check`, `skip <reason>`). Full list and syntax: module doc of the
+  test. A "change it" step described in prose needs `replace`/`insert`/`delete` plus `exit 1`
+  before its output fence. Program shown without output needs `run check`.
+- `skip` only for output that differs run to run; give the reason. Never to get past a failure.
+- A page that compares nothing fails unless listed in the test's `PROSE_ONLY`.
 - Run every snippet as package before writing prose around it: scratch dir with `agl.toml`
   and `src/main.agl`, then `agl check`, `agl run`, `agl fix`. Single-file `agl check <file>`
   skips package checks; not enough.
@@ -67,11 +79,15 @@ Headings in this order. Drop one only when it has nothing true to say.
   diagnostic's row where page owns it.
 - Moved page: update every link in repo.
 - `docs/status.md` only when build-order row changes state.
+- New feature page: row in `docs/language/index.md` table, line in `docs/tour/11-next.md`, link from its tour lesson and back.
+- Link text to a page = that page's H1.
 
 ## 6. Check
 
 ```bash
-cargo test -p agl-syntax --test docs_examples
+cargo test -p agl-syntax --test docs_examples --test docs_diagnostics
+DOCS_PAGE=language/ranges.md cargo test -p agl --test docs_output   # one page while writing
+cargo test -p agl --test docs_output
 docs
 ```
 
@@ -81,5 +97,6 @@ status.
 
 ## Finding out page is wrong
 
-Page disagrees with `agl` → `agl` wins, fix page. `agl` disagrees with spec → not a docs
+`docs_output` fails after compiler change → page is stale: run the program, paste new output,
+fix prose that no longer holds. No blessing for pages. Page disagrees with `agl` → `agl` wins, fix page. `agl` disagrees with spec → not a docs
 fix: `agl-spec`, *When the spec is silent, ambiguous or wrong*.

@@ -1,0 +1,65 @@
+<!-- Generated from the diagnostic registry by crates/agl-syntax/tests/docs_diagnostics.rs. Do not edit: run UPDATE_EXPECT=1 cargo test -p agl-syntax --test docs_diagnostics -->
+
+# `contract` diagnostics
+
+The `contract` area covers `requires`, `ensures` and interval proofs. It has 5 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+
+## `contract-impl-requires-forbidden` { #contract-impl-requires-forbidden }
+
+`impl` member adds a `requires` its interface lacks
+
+A caller through an interface sees only the interface's own `requires` clauses. An `impl` function that adds a `requires` clause of its own would tighten the contract in a way a caller through the interface cannot see.
+
+**Example.** `fn get(self, i: Int) -> T requires i >= 0` in an `impl` whose interface declares `get` with no `requires`.
+
+**Fix.** check the condition in the function's body, or add the `requires` to the interface's declaration.
+
+**Look it up.** `agl explain contract-impl-requires-forbidden`
+
+## `contract-refinement-not-proved` { #contract-refinement-not-proved }
+
+value not proved to lie in its refinement
+
+A value accepted at a refined type must be proved to lie in its range, without a solver: the checker computes an interval for every integer expression (literals; parameters, fields and call results take their type's range; a `let` name takes its initializer's; `+ - * / %`, `-`, `min`, `max`, `abs` and `clamp` compute theirs) and narrows a name by the comparisons and patterns that guard it. A `Float`, `len` or `matching` refinement is proved for literals only.
+
+**Example.** `fn to_pct(x: Int) -> Pct { x }` with `type Pct = Int in 0..=100`, or `let p: Pct = n + 1` with `n: Pct`.
+
+**Fix.** check the value with `Pct.of(x)`, which returns an `Option<Pct>`; clamp it into the range with `x.clamp(low: 0, high: 100)`; or guard it, as in `if x >= 0 && x <= 100 { x } else { 0 }`.
+
+**Look it up.** `agl explain contract-refinement-not-proved`
+
+## `contract-requires-violated` { #contract-requires-violated }
+
+a call makes a `requires` clause certainly false
+
+At each call to a function of the package, the checker evaluates the callee's `requires` clauses under the interval rules, with each argument at its interval: a literal is one value, a parameter or call result has its type's range, and a comparison that guards a name narrows it. A clause that no value the arguments can hold makes true is an error. A clause the rules cannot decide, or that its arithmetic makes trap, is checked at run time; so is every clause called through a function value.
+
+**Example.** `positive(0)` where `fn positive(n: Int) -> Int requires n > 0`, or `positive(n)` in the `else` of `if n > 0`.
+
+**Fix.** guard the call, as in `if n > 0 { positive(n) } else { … }`, or pass a value the clause allows.
+
+**Look it up.** `agl explain contract-requires-violated`
+
+## `contract-matching-pattern-invalid` { #contract-matching-pattern-invalid }
+
+`matching` pattern outside the subset
+
+A `matching` pattern must match the whole text. So that matching takes linear time, a pattern allows only literal characters, classes such as `[a-z]` and `[^0-9]`, `.`, groups `( )`, `|`, and the quantifiers `*`, `+`, `?`, `{m}` and `{m,n}` with `m < n`, each repetition with one spelling (`?`, not `{0,1}`). A pattern holds at most 10000 atoms (a literal character, a class or `.`), each repetition counting as many copies of its operand as its upper bound. Backreferences, lookaround, shorthand classes such as `\d`, anchors and lazy or possessive quantifiers are outside it. Outside a class, each of `\ . [ ] ( ) | * + ? { } ^ $` is written with a `\` before it; inside one, each of `\ ] [ - ^`. The pattern is the decoded string, so the escape `\.` is written `"\\."` in source. The message names the first construct outside the subset.
+
+**Example.** `type Code = String matching "\\d{3}"`, or `type Word = String matching "^[a-z]+$"`.
+
+**Fix.** write the construct within the subset: `[0-9]{3}` for `\d{3}`, and `[a-z]+` without the anchors.
+
+**Look it up.** `agl explain contract-matching-pattern-invalid`
+
+## `contract-divisor-zero` { #contract-divisor-zero }
+
+integer divisor may be zero
+
+Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must exclude zero. A parameter, field or call result has its type's range, so a `Positive` divisor is proved and an `Int` one is not; a comparison that guards a name narrows it.
+
+**Example.** `fn ratio(a: Int, b: Natural) -> Int { a / b }`.
+
+**Fix.** take the divisor as `Positive`, or guard it, as in `if b > 0 { a / b } else { 0 }`.
+
+**Look it up.** `agl explain contract-divisor-zero`

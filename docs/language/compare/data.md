@@ -122,7 +122,11 @@ fn click() {
 
 <div class="compare-row compare-row--agl" markdown>
 
+<div markdown>
+
 ```rust title="AGL"
+module app
+
 type WebEvent =
   | PageLoad
   | KeyPress(key: String)
@@ -135,38 +139,50 @@ fn inspect(event: WebEvent) -> String {
     Click(x, y) => f"clicked at x={x}, y={y}.",
   }
 }
+```
 
-// In the module's test file, beside this one:
+```rust title="src/main_test.agl"
+module app
+
 fn test_inspects_events(t: Test) {
   t.equal(inspect(Click(x: 20, y: 80)), want: "clicked at x=20, y=80.")
   t.equal(inspect(KeyPress("x")), want: "pressed 'x'.")
 }
 ```
 
+<!-- agl: run check -->
+<!-- agl: run test -->
+
+</div>
+
 <div class="compare-notes" markdown>
 
 <p class="compare-label">Gains</p>
 
-- Every variant has one shape: named fields, labeled when there are several.
-  `Click(x, y)` binds by field name, so swapping two fields of one type
-  cannot silently swap the values.
+- Every variant has one shape: named fields, labelled when there are several.
+  A pattern names the fields in declaration order: `Click(y, x)` is
+  `match-field-order-invalid` and `Click(a, b)` is `match-field-unknown`, so
+  swapping two fields of one type cannot silently swap the values.
 - `match` must cover every variant (`match-arms-not-exhaustive`), and an arm that can never match
-  is an error (`match-arm-unreachable`). `agl refactor add-variant` adds a `todo` arm to every
-  match on the type.
+  is an error (`match-arm-unreachable`). After a variant is added, `agl fix` adds a `todo` arm
+  to every match that misses it.
 - `==`, `string.debug`, JSON and test generators come for free for any type
   that holds plain data. There is nothing to derive.
 - A type can refer to itself with no `Box`, and values are never references.
 
 <p class="compare-label">Costs</p>
 
-- There are no or-patterns and no guards, so cases that share an arm are
-  written out, and a condition becomes an `if` inside the arm.
+- There are no or-patterns and no guards (both are `syntax-token-unexpected`),
+  so cases that share an arm are written out, and a condition becomes an `if`
+  inside the arm.
 - A variant has no integer value, there is no way to list a type's variants,
-  and `Show` and `Ord` are written by hand
-  ([EX-8](https://github.com/koblas/aglet/blob/main/docs/decisions.md)).
-- There is no `if let`. One case is a `match` with a `_` arm, and
-  `agl query wildcards` lists every such arm, because each one can hide a
-  variant added later.
+  and `Show` and `Ord` are written by hand: without the `impl`, `f"{event}"`
+  is `type-bound-not-satisfied` and `<` is `type-operator-not-defined`.
+- There is no `if let` (`foreign-if-let`). One case is a `match` with a `_`
+  arm or a `guard let`. A `_` arm can hide a variant added later, and
+  `agl query wildcards`, which would list every such arm, is not built yet.
+- The test is in a second file, `src/main_test.agl`. Rust keeps it in the
+  file it checks.
 
 </div>
 </div>

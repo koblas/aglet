@@ -19,6 +19,7 @@ site_dir: out/site
 extra_css:
   - stylesheets/landing.css # the landing page only (docs/index.md)
   - stylesheets/compare.css # language/compare/ pages only
+  - stylesheets/grammar.css # language/grammar.md only
 exclude_docs: |
   design/
   decisions.md
@@ -75,9 +76,44 @@ validation:
 
 nav:
   - Home: index.md
+  - Tour:
+      - tour/index.md
+      - Hello, world: tour/01-hello.md
+      - Values: tour/02-values.md
+      - Functions: tour/03-functions.md
+      - Records: tour/04-records.md
+      - Sum types: tour/05-sum-types.md
+      - Option and Result: tour/06-option-result.md
+      - Loops: tour/07-loops.md
+      - Capabilities: tour/08-capabilities.md
+      - Tests: tour/09-tests.md
+      - Contracts: tour/10-contracts.md
+      - Where to go next: tour/11-next.md
   - Language:
       - language/index.md
-      - Ranges: language/ranges.md
+      - Values:
+          - Strings: language/strings.md
+          - Numbers: language/numbers.md
+          - Types: language/types.md
+          - Bindings: language/bindings.md
+      - Code:
+          - Functions: language/functions.md
+          - Control flow: language/control-flow.md
+          - Ranges: language/ranges.md
+          - Match and patterns: language/match.md
+          - Closures and iteration: language/closures.md
+          - Interfaces and generics: language/interfaces.md
+      - Failure and effects:
+          - Errors and traps: language/errors.md
+          - Capabilities: language/capabilities.md
+          - Values and resources: language/resources.md
+          - Concurrency: language/concurrency.md
+      - Correctness:
+          - Contracts and refinements: language/contracts.md
+          - Tests: language/tests.md
+      - Programs:
+          - Modules and packages: language/modules.md
+      - Grammar: language/grammar.md
       - Deliberate omissions: language/omissions.md
       - Compared with Go and Rust:
           - language/compare/index.md
@@ -86,7 +122,25 @@ nav:
           - Data and matching: language/compare/data.md
   - Toolchain:
       - toolchain/index.md
-      - Diagnostics: toolchain/diagnostics.md
+      - Diagnostics:
+          - toolchain/diagnostics.md
+          - "lex": toolchain/diagnostics/lex.md
+          - "format": toolchain/diagnostics/format.md
+          - "syntax": toolchain/diagnostics/syntax.md
+          - "match": toolchain/diagnostics/match.md
+          - "name": toolchain/diagnostics/name.md
+          - "import": toolchain/diagnostics/import.md
+          - "type": toolchain/diagnostics/type.md
+          - "call": toolchain/diagnostics/call.md
+          - "closure": toolchain/diagnostics/closure.md
+          - "capability": toolchain/diagnostics/capability.md
+          - "resource": toolchain/diagnostics/resource.md
+          - "task": toolchain/diagnostics/task.md
+          - "select": toolchain/diagnostics/select.md
+          - "contract": toolchain/diagnostics/contract.md
+          - "test": toolchain/diagnostics/test.md
+          - "package": toolchain/diagnostics/package.md
+          - "foreign": toolchain/diagnostics/foreign.md
   - Status: status.md
   - Contributing:
       - contributing/index.md
