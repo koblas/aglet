@@ -44,11 +44,17 @@ Tool calls are the harness's per-round count. AGL costs 1.67 times Go, against 1
 - **Missing members.** `is_none`/`is_err` (#613) no longer appear; one `name-member-unknown` is
   left, in 08.
 - **Shadowing.** None, although same-block rebinding is now also forbidden (#629).
-- **W-6 again.** Two positional parameters of one type (`call-positional-type-duplicate`, 04, 06,
-  10, 14) is unchanged. In 10, run 2, the model labelled `Plus(left: Expr, right: Expr)` and then
-  wrote `l` in its patterns and positional calls: 12 `match-field-unknown` and 14
-  `call-arguments-mismatch` from that one run, green in round 1. Each site is its own error, so
-  this is one cause reported at 26 places, as in run 1's 10.
+- **W-6.** Two positional parameters of one type (`call-positional-type-duplicate`, 04, 06, 10,
+  14) is unchanged.
+- **Multi-field variants, written as tuples.** In 10, run 2, the model declared
+  `Plus(left: Expr, right: Expr)` (and `Minus`, `Times`, `Divide`) but matched `Plus(l, r)` and
+  built `Plus(Num(1), x)`. A constructor with two or more fields is labelled at every call, and a
+  bare name in its pattern is a field name (DOC-SPEC 5, 4), so each arm is `match-field-unknown`
+  (12: render, eval, collect, one per arm) and each test call `call-arguments-mismatch` (14). All 26 came
+  from one `agl check`; the next write fixed every site and the run was green in round 1 with
+  10 tool calls. Run 1's 10 (run 0) hit the same with 14 calls. The guide shows
+  `Rect(width, height) =>` without saying the names must be the fields', which reads as
+  positional. No diagnostic offered a fix, though both rewrites are mechanical.
 - **Formatting.** `format-file-not-canonical` rose, 60 to 76 over 21 tasks: files are written by
   hand and checked before `agl fmt` runs, and one `agl fmt` call clears them. The five
   `format-return-redundant` (03, 07, 11, 21) are D-62's rewrite, now reported by `agl check` and
