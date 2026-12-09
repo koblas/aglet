@@ -1,0 +1,11 @@
+src/main.agl:11:17-11:22: error[contract-refinement-not-proved] `count` may be negative
+  known:    any Int
+  needed:   0 or more, for `n: Natural` in `need`
+  because:  `count` is a var of type `Int`
+            the guard on line 9 proved 0 or more
+            the assignment on line 10 ended it
+  fix (review): check it with `Natural.of`, which returns an `Option<Natural>`
+    11:17-11:22 -> "Natural.of(count)"
+  fix (review): clamp it into `Natural`
+    11:17-11:22 -> "count.max(0)"
+  docs: agl explain contract-refinement-not-proved

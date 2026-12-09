@@ -1,0 +1,10 @@
+module app
+
+// `agl query interval` answers what the checker knows about `k` inside
+// the guard, with no error to prompt it (D-54).
+fn f(k: Int) -> Int {
+  if k >= 0 && k <= 9 {
+    return k + 1
+  }
+  return 0
+}

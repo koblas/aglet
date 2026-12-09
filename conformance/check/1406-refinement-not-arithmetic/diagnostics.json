@@ -152,6 +152,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`sub` returns `Int`",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 70
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -196,7 +212,17 @@
         "title": "clamp it into `Neg`"
       }
     ],
-    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "sub(-1, b: -1)",
+        "range": ".."
+      }
+    ],
+    "message": "`sub(-1, b: -1)` may lie outside -5..=-1",
+    "needed": {
+      "for": "`Neg`",
+      "range": "-5..=-1"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -212,6 +238,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`n.sub` returns `Int`",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 76
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 76
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -256,7 +298,17 @@
         "title": "clamp it into `Neg`"
       }
     ],
-    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "n.sub(n)",
+        "range": ".."
+      }
+    ],
+    "message": "`n.sub(n)` may lie outside -5..=-1",
+    "needed": {
+      "for": "`Neg`",
+      "range": "-5..=-1"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -272,6 +324,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`Sub.sub` returns `Int`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 80
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 80
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -316,7 +384,17 @@
         "title": "clamp it into `Neg`"
       }
     ],
-    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "Sub.sub(n, n)",
+        "range": ".."
+      }
+    ],
+    "message": "`Sub.sub(n, n)` may lie outside -5..=-1",
+    "needed": {
+      "for": "`Neg`",
+      "range": "-5..=-1"
+    },
     "related": [],
     "severity": "error",
     "span": {

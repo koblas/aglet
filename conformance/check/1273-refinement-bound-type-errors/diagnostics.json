@@ -114,6 +114,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`200` is a literal",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 64
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -158,7 +174,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value is 200",
+    "known": [
+      {
+        "expr": "200",
+        "range": "200..=200"
+      }
+    ],
+    "message": "this value is 200",
+    "needed": {
+      "for": "`x: Pct` in `g`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {

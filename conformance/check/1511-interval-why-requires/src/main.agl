@@ -1,0 +1,37 @@
+module app
+
+// D-54: a `requires` clause certainly false states each parameter's known
+// interval, the clause needed, and why.
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+fn f(k: Int) -> Int {
+  if k <= 0 {
+    return positive(k)
+  }
+  return k
+}
+
+fn between(lo: Int; hi: Int) -> Int
+  requires lo < hi
+{
+  hi - lo
+}
+
+// The clause reads two parameters: one known entry for each.
+fn two(a: Int; b: Int) -> Int {
+  if a >= 10 && b <= 0 {
+    return between(a, hi: b)
+  }
+  return 0
+}
+
+fn never() -> Int
+  requires 1 > 2
+{ 0 }
+
+// The clause reads no parameter: no known entry.
+fn none() -> Int {
+  never()
+}

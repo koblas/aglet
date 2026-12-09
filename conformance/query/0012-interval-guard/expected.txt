@@ -1,0 +1,4 @@
+src/main.agl:7:12-7:13 `k`
+  known:    0 to 9
+  because:  `k` is a parameter of type `Int`
+            the guard on line 6 proved 0 to 9

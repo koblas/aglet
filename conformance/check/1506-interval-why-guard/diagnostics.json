@@ -1,0 +1,102 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 9
+          }
+        }
+      },
+      {
+        "message": "the guard on line 10 proved 0 to 9",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(k)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 0, high: 5)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "0..=9"
+      }
+    ],
+    "message": "`k` may be more than 5",
+    "needed": {
+      "for": "`n: Small` in `need`",
+      "range": "0..=5"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 11
+      }
+    }
+  }
+]

@@ -1,9 +1,35 @@
 [
   {
+    "because": [
+      {
+        "message": "`b` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 10
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "b",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -19,10 +45,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`b` is a parameter of type `Natural`",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 14
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is only known to lie in 0..; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "b",
+        "range": "0.."
+      }
+    ],
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -38,10 +90,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`b` is a parameter of type `Pct`",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 18
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is only known to lie in 0..=100; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "b",
+        "range": "0..=100"
+      }
+    ],
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -57,10 +135,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`c` is a parameter of type `Pct`",
+        "span": {
+          "end": {
+            "col": 45,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 39,
+            "line": 23
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is only known to lie in 0..=100; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "c",
+        "range": "0..=100"
+      }
+    ],
+    "message": "the divisor `c` may be zero; take it as `Positive`, or guard it, as in `if c > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -76,10 +180,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 28
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -95,10 +225,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 38
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
+    "message": "the divisor is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {

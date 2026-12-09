@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`201` is a literal",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 13
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `Capped`"
       }
     ],
-    "message": "`Capped` takes 0..=200, but this value is 201",
+    "known": [
+      {
+        "expr": "201",
+        "range": "201..=201"
+      }
+    ],
+    "message": "this value is 201",
+    "needed": {
+      "for": "`Capped`",
+      "range": "0..=200"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -345,6 +371,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 92
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -389,7 +431,17 @@
         "title": "clamp it into `RemMin`"
       }
     ],
-    "message": "`RemMin` takes 0, but this value is 1",
+    "known": [
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
+    "message": "this value is 1",
+    "needed": {
+      "for": "`RemMin`",
+      "range": "0..=0"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -443,10 +495,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 107
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 107
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
+    "message": "the divisor is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,47 @@
+[
+  {
+    "because": [
+      {
+        "message": "the `mut self` call on line 17 may write back any `Digit`",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "s",
+        "range": "0..=9"
+      }
+    ],
+    "message": "this `Small` place is the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base, which nothing proves lies in `Small`",
+    "needed": {
+      "for": "`Small`",
+      "range": "0..=5"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  }
+]

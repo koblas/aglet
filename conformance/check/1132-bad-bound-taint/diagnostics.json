@@ -57,6 +57,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`widen` returns `Int`",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 80
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 80
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -101,7 +117,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "widen(r)",
+        "range": ".."
+      }
+    ],
+    "message": "`widen(r)` may lie outside 0..=100",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -117,6 +143,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`r.min(5) + 1000` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 90
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 90
+          }
+        }
+      },
+      {
+        "message": "`r` is a parameter of type `Rec`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 89
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 89
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -161,7 +217,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value is only known to lie in 1000..=1005",
+    "known": [
+      {
+        "expr": "r.min(5) + 1000",
+        "range": "1000..=1005"
+      }
+    ],
+    "message": "this value is always more than 100",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -177,6 +243,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`r.max(-5) - 1000` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 94
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 94
+          }
+        }
+      },
+      {
+        "message": "`r` is a parameter of type `Low`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 93
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 93
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -221,7 +317,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value is only known to lie in -1005..=-990",
+    "known": [
+      {
+        "expr": "r.max(-5) - 1000",
+        "range": "-1005..=-990"
+      }
+    ],
+    "message": "this value is always negative",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -256,6 +362,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 108
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 108
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -300,7 +422,17 @@
         "title": "clamp it into `Octet`"
       }
     ],
-    "message": "`Octet` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may be negative",
+    "needed": {
+      "for": "`Octet`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -335,6 +467,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`r + 1000` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 115
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 115
+          }
+        }
+      },
+      {
+        "message": "`r` is a parameter of type `Wide`",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 114
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -379,7 +541,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value is only known to lie in 1000..",
+    "known": [
+      {
+        "expr": "r + 1000",
+        "range": "1000.."
+      }
+    ],
+    "message": "this value is always more than 100",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {

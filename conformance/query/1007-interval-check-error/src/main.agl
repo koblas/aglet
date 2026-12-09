@@ -1,0 +1,14 @@
+module app
+
+// A package that does not check prints its diagnostics, in text: this
+// pins the text form of known, needed and because (D-54).
+fn need(n: Natural) -> Natural { n }
+
+fn f(k: Int) -> Natural {
+  var count = k
+  if count >= 0 {
+    count = count - 1
+    return need(count)
+  }
+  return 0
+}

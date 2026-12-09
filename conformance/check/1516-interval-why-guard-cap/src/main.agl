@@ -1,0 +1,52 @@
+module app
+
+// D-54 (IX-11): a read cites at most 4 guards, nearest first, then counts
+// the rest; of the guards a change ended, only the one the last change
+// ended is cited; a guard that leaves the interval as it was is not cited.
+fn need(n: Natural) -> Natural { n }
+
+fn capped(k: Int) -> Natural {
+  if k > 100 {
+    return 0
+  }
+  if k > 99 {
+    return 0
+  }
+  if k > 98 {
+    return 0
+  }
+  if k > 97 {
+    return 0
+  }
+  if k > 96 {
+    return 0
+  }
+  if k > 95 {
+    return 0
+  }
+  return need(k)
+}
+
+fn ended(k: Int) -> Natural {
+  var s = k
+  var t: Natural = 0
+  if s > 1000 {
+    return 0
+  }
+  s = s - 1
+  t = need(s)
+  if s > 1000 {
+    return 0
+  }
+  s = s - 1
+  t = need(s)
+  return t
+}
+
+fn initializer() -> Natural {
+  let k = -1
+  if k <= 5 {
+    return need(k)
+  }
+  return 0
+}

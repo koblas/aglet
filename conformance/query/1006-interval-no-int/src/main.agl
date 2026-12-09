@@ -1,0 +1,4 @@
+module app
+
+// No expression of integer type contains the place: a usage error.
+fn f(s: String) -> String { s }

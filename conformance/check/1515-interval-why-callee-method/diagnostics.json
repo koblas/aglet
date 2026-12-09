@@ -1,0 +1,188 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 12
+          }
+        }
+      },
+      {
+        "message": "the guard on line 13 proved at most 5",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(k)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.max(0)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "..=5"
+      }
+    ],
+    "message": "`k` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `Box.put`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 14
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(k)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.max(0)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": ".."
+      }
+    ],
+    "message": "`k` may be negative",
+    "needed": {
+      "for": "`exponent: Natural` in `Int.pow`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 20
+      }
+    }
+  }
+]

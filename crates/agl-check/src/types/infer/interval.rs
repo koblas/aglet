@@ -19,6 +19,10 @@ use agl_syntax::{Applicability, Span};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+mod why;
+
+pub(super) use why::written_back;
+
 /// Deeper nesting than this, other than an operator chain, gets its type's
 /// range (decision IV-12): sound, and the walk cannot overflow the stack.
 const MAX_NEST: usize = 256;
@@ -299,9 +303,9 @@ enum How {
 enum Live {
     /// None: a function literal changes the `var` with no E0420 (VN-3).
     Never,
-    /// Those of sources that start after this change point; all of them
+    /// Those of sources that start after this change's point; all of them
     /// when there is none.
-    After(Option<u32>),
+    After(Option<Change>),
 }
 
 /// The changes of one `var`.
@@ -878,7 +882,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             if !immutable && !var {
                 return Some((base, taint));
             }
-            let (v, narrowed) = self.narrow(n, id, base, var);
+            let (v, narrowed) = self.narrow(n, id, base, var, None);
             return Some((v, taint || narrowed));
         }
         let it = w.facts.items.get(&n)?;
@@ -1057,23 +1061,59 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// fact comes from a tainted operand (`if n < r`). When `var`, a fact
     /// holds only while nothing can have changed the `var` since its
     /// source ran (design 612).
-    fn narrow(&mut self, n: u32, id: usize, base: Iv, var: bool) -> (Iv, bool) {
+    ///
+    /// With `trace`, each source it reads is cited there, and so is each
+    /// dead guard's fact and what ended it; nothing traced is a fact, so
+    /// the interval returned is the same with or without it (IMP-13).
+    fn narrow(
+        &mut self,
+        n: u32,
+        id: usize,
+        base: Iv,
+        var: bool,
+        mut trace: Option<&mut why::Trace>,
+    ) -> (Iv, bool) {
         let w = self.w;
         // For a `var`, the facts of a source that starts at or before the
         // last change that can run before `n` are dead (design 612).
         let last = if var {
             match self.last_change(n, id) {
                 Live::After(last) => last,
+                // Only a function literal's change gives `Never`, and that
+                // is E0420, which leaves no refusal to explain.
                 Live::Never => return (base, false),
             }
         } else {
             None
         };
-        let live = |k: u32| last.is_none_or(|p| w.ast.span(k).start > p);
+        let live = |k: u32| last.is_none_or(|c| w.ast.span(k).start > c.point);
         let mut facts: Vec<Fact> = Vec::new();
         let mut taint = false;
         let mut child = n;
         let mut look = 0usize;
+        // A condition's facts, cited as `what` when tracing; a dead one's
+        // are read only then, into a vector that is thrown away.
+        let guard = |this: &mut Self,
+                     trace: &mut Option<&mut why::Trace>,
+                     facts: &mut Vec<Fact>,
+                     taint: &mut bool,
+                     cond: u32,
+                     truth: bool,
+                     what: &str| {
+            if live(cond) {
+                let from = facts.len();
+                this.cond(cond, truth, id, facts, taint);
+                if let Some(t) = trace.as_deref_mut() {
+                    this.trace_guard(t, cond, what, facts.get(from..).unwrap_or_default(), true);
+                }
+            } else if let Some(t) = trace.as_deref_mut()
+                && t.wants_dead()
+            {
+                let (mut dead, mut dead_taint) = (Vec::new(), false);
+                this.cond(cond, truth, id, &mut dead, &mut dead_taint);
+                this.trace_guard(t, cond, what, &dead, false);
+            }
+        };
         while let Some(p) = self.parent(child) {
             look += 1;
             if look > MAX_LOOK {
@@ -1082,13 +1122,20 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             match self.kind(p) {
                 Some(SyntaxKind::IfExpr) => {
                     let mut kids = w.ast.nodes(p);
-                    if let (Some(cond), Some(then)) = (kids.next(), kids.next())
-                        && live(cond)
-                    {
+                    if let (Some(cond), Some(then)) = (kids.next(), kids.next()) {
                         if child == then {
-                            self.cond(cond, true, id, &mut facts, &mut taint);
+                            guard(
+                                self,
+                                &mut trace,
+                                &mut facts,
+                                &mut taint,
+                                cond,
+                                true,
+                                "the guard",
+                            );
                         } else if kids.next() == Some(child) {
-                            self.cond(cond, false, id, &mut facts, &mut taint);
+                            let what = "the `else` of the guard";
+                            guard(self, &mut trace, &mut facts, &mut taint, cond, false, what);
                         }
                     }
                 }
@@ -1096,15 +1143,26 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 // whatever follows it (VN-8); a loop that changes the `var`
                 // runs the change before the read on a later pass. A `for`
                 // reads its range once, before its body.
-                Some(SyntaxKind::DeferStmt) if var => break,
+                Some(SyntaxKind::DeferStmt) if var => {
+                    if let Some(t) = trace.as_deref_mut() {
+                        self.trace_defer(t, p);
+                    }
+                    break;
+                }
                 Some(SyntaxKind::ForStmt)
                     if var && w.ast.nodes(p).last() == Some(child) && self.changed_in(p, id) =>
                 {
+                    if let Some(t) = trace.as_deref_mut() {
+                        self.trace_loop(t, p);
+                    }
                     break;
                 }
                 Some(SyntaxKind::WhileStmt | SyntaxKind::WhileLetStmt | SyntaxKind::LoopStmt)
                     if var && self.changed_in(p, id) =>
                 {
+                    if let Some(t) = trace.as_deref_mut() {
+                        self.trace_loop(t, p);
+                    }
                     break;
                 }
                 Some(SyntaxKind::BinExpr) => {
@@ -1117,9 +1175,16 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         let mut kids = w.ast.nodes(p);
                         if let (Some(left), Some(right)) = (kids.next(), kids.next())
                             && child == right
-                            && live(left)
                         {
-                            self.cond(left, side, id, &mut facts, &mut taint);
+                            guard(
+                                self,
+                                &mut trace,
+                                &mut facts,
+                                &mut taint,
+                                left,
+                                side,
+                                "the guard",
+                            );
                         }
                     }
                 }
@@ -1127,12 +1192,18 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     if let Some(m) = self.parent(p)
                         && let Some(s) = w.ast.nodes(m).next()
                         && self.names(s) == Some(id)
-                        && live(s)
                         && w.ast.nodes(p).next() != Some(child)
+                        && (live(s) || trace.is_some())
                         && let (Some(v), t) = self.arm_interval(p)
                     {
-                        facts.push(Fact::In(v));
-                        taint |= t;
+                        let pat = w.ast.nodes(p).next().unwrap_or(p);
+                        if live(s) {
+                            facts.push(Fact::In(v));
+                            taint |= t;
+                        }
+                        if let Some(tr) = trace.as_deref_mut() {
+                            self.trace_guard(tr, pat, "the arm", &[Fact::In(v)], live(s));
+                        }
                     }
                 }
                 Some(SyntaxKind::Block) => {
@@ -1141,9 +1212,36 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     let g = self.block_guards(p);
                     let at = g.pos.get(&child).copied().unwrap_or(g.pos.len());
                     let reach = at.min(MAX_LOOK.saturating_sub(look));
-                    for &(_, cond) in g.conds.iter().take_while(|&&(i, _)| i < reach) {
+                    let conds = g
+                        .conds
+                        .get(..g.conds.partition_point(|&(i, _)| i < reach))
+                        .unwrap_or_default();
+                    // Facts are read in source order; a trace cites
+                    // nearest first, so it walks the same guards back.
+                    let mut read = Vec::new();
+                    for &(_, cond) in conds {
                         if live(cond) {
+                            let from = facts.len();
                             self.cond(cond, false, id, &mut facts, &mut taint);
+                            if trace.is_some() {
+                                read.push((from, facts.len()));
+                            }
+                        }
+                    }
+                    if let Some(t) = trace.as_deref_mut() {
+                        let mut read = read.into_iter().rev();
+                        for &(_, cond) in conds.iter().rev() {
+                            if live(cond) {
+                                let Some((from, to)) = read.next() else { break };
+                                let got = facts.get(from..to).unwrap_or_default();
+                                self.trace_guard(t, cond, "the guard", got, true);
+                            } else if t.wants_dead() {
+                                let (mut dead, mut dead_taint) = (Vec::new(), false);
+                                self.cond(cond, false, id, &mut dead, &mut dead_taint);
+                                self.trace_guard(t, cond, "the guard", &dead, false);
+                            } else {
+                                break;
+                            }
                         }
                     }
                     look += at;
@@ -1151,6 +1249,12 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 _ => {}
             }
             child = p;
+        }
+        if let Some(t) = trace {
+            if let Some(c) = last {
+                self.trace_end(t, c);
+            }
+            self.trace_more(t);
         }
         (apply(base, &facts), taint)
     }
@@ -1321,7 +1425,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         }
         for (i, ch) in earlier.iter().rev().enumerate() {
             if i >= MAX_LOOK || !self.apart(ch.node, &toward) {
-                return Live::After(Some(ch.point));
+                return Live::After(Some(*ch));
             }
         }
         Live::After(None)
@@ -1811,7 +1915,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     continue;
                 }
                 if let Some((level, fail)) = self.judge(leaf, chain) {
-                    let d = self.e0700(leaf, chain.first().unwrap_or(&level), &level, fail);
+                    let d = self.e0700(*n, leaf, chain.first().unwrap_or(&level), &level, fail);
                     causes.insert((d.span.start, d.span.end));
                     out.push(d);
                 }
@@ -1829,11 +1933,13 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 .any(|&(_, end)| end <= span.end)
     }
 
-    /// E0700 at `leaf`, a value of type `expected` that no rule proves
-    /// lies in `level`, the level blamed. The message and the `clamp` fix
-    /// name the level; the `.of` fix names `expected`, offered only when
-    /// its `.of` is built (decision IV-19e).
-    fn e0700(&mut self, leaf: u32, expected: &Ty, level: &Ty, fail: Fail) -> Diagnostic {
+    /// E0700 at `leaf`, a value that site `site` passes on at type
+    /// `expected` and that no rule proves lies in `level`, the level
+    /// blamed. The message, the needed range and the `clamp` fix name the
+    /// level; the `.of` fix names `expected`, offered only when its `.of`
+    /// is built (decision IV-19e). An integer failure carries what was
+    /// known, needed and why (design 633).
+    fn e0700(&mut self, site: u32, leaf: u32, expected: &Ty, level: &Ty, fail: Fail) -> Diagnostic {
         let w = self.w;
         let name = w.name_of(level);
         let span = w.ast.span(leaf);
@@ -1868,6 +1974,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 format!("{path}.of({text})"),
             ));
         }
+        let mut why = None;
         let message = match fail {
             Fail::Int { range, root, got } => {
                 if let Some(f) = self.declare_fix(leaf, expected) {
@@ -1886,20 +1993,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         format!("{operand}.{into}"),
                     ));
                 }
-                let shown = show(range, root);
-                match got {
-                    Some(g) if g.lo == g.hi => {
-                        format!("`{name}` takes {shown}, but this value is {}", g.lo)
-                    }
-                    Some(g) if g != root => format!(
-                        "`{name}` takes {shown}, but this value is only known to lie in {}",
-                        show(g, root)
-                    ),
-                    _ => {
-                        let root_name = w.name_of(&w.env.root(level));
-                        format!("`{name}` takes {shown}, but this value may be any `{root_name}`")
-                    }
-                }
+                let (message, iw) = self.why_refused(site, leaf, expected, range, root, got);
+                why = Some(Box::new(iw));
+                message
             }
             Fail::NoRange => {
                 fixes.truncate(1);
@@ -1918,6 +2014,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         };
         let mut d = Diagnostic::error("contract-refinement-not-proved", span, message);
         d.fixes = fixes;
+        d.interval = why;
         d
     }
 
@@ -2066,21 +2163,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             if taint || !d.holds(0) {
                 continue;
             }
-            let root = self.ty(*r).and_then(|t| w.root_range(t)).unwrap_or(d);
-            let known = if d == Iv::point(0) {
-                "it is always zero".to_string()
-            } else if d.within(root) && d != root {
-                format!("it is only known to lie in {}", show(d, root))
-            } else {
-                "it may be any value of its type".to_string()
-            };
-            out.push(Diagnostic::error(
-                "contract-divisor-zero",
-                w.ast.span(*r),
-                format!(
-                    "the divisor may be zero: {known}; take it as `Positive`, or guard it, as in `if d > 0 {{ … }}`"
-                ),
-            ));
+            let (message, why) = self.why_divisor(*r, d);
+            let mut e = Diagnostic::error("contract-divisor-zero", w.ast.span(*r), message);
+            e.interval = Some(Box::new(why));
+            out.push(e);
         }
     }
 
@@ -2135,11 +2221,13 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             let Some(summary) = summary else { continue };
             let mut args: Vec<Option<Iv>> = Vec::with_capacity(summary.params.len());
             let mut tainted: Vec<bool> = Vec::with_capacity(summary.params.len());
+            let mut nodes: Vec<Option<u32>> = Vec::with_capacity(summary.params.len());
             for (name, _) in &summary.params {
                 let arg = site.args.iter().find(|(p, _)| p == name).map(|&(_, a)| a);
                 let (v, t) = arg.map_or((None, false), |a| self.ivt(a));
                 args.push(v);
                 tainted.push(t);
+                nodes.push(arg);
             }
             let mut proved = Vec::with_capacity(summary.clauses.len());
             let mut reported = false;
@@ -2153,13 +2241,19 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 });
                 proved.push(!skip && decide(clause, &args) == Some(true));
                 if !skip && !reported && truth(clause, &args) == Truth::False {
-                    out.push(e0701(
-                        self.w.ast.span(site.call),
-                        summary,
+                    let span = self.w.ast.span(site.call);
+                    let mut e = e0701(span, summary, text, read, &args);
+                    let read_args: Vec<(u32, Option<Iv>)> = read
+                        .iter()
+                        .filter_map(|&i| Some((nodes.get(i).copied()??, args.get(i).copied()?)))
+                        .collect();
+                    e.interval = Some(Box::new(self.why_requires(
+                        span,
+                        &summary.name,
                         text,
-                        read,
-                        &args,
-                    ));
+                        &read_args,
+                    )));
+                    out.push(e);
                     reported = true;
                 }
             }

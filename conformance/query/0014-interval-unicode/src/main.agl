@@ -1,0 +1,7 @@
+module app
+
+// Columns count Unicode scalars, as diagnostics print them: `n` sits at
+// column 16, after a string of two-byte characters.
+fn f(n: Int) -> Int {
+  "éé".len() + n
+}

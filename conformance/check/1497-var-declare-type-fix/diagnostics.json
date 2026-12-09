@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`i` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 12
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -64,7 +80,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -80,6 +106,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`p` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 20
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -144,7 +186,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "p",
+        "range": ".."
+      }
+    ],
+    "message": "`p` may lie outside 0..=100",
+    "needed": {
+      "for": "`p: Pct` in `pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -160,6 +212,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`p` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 26
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -204,7 +272,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "p",
+        "range": ".."
+      }
+    ],
+    "message": "`p` may lie outside 0..=100",
+    "needed": {
+      "for": "`p: Pct` in `pct`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -220,6 +298,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 37
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -264,7 +358,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -280,6 +384,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`start` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 44
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -324,7 +444,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "start",
+        "range": ".."
+      }
+    ],
+    "message": "`start` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -340,6 +470,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`s` is set to `k`, which is any Int",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 53
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -384,7 +530,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -400,6 +556,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 62
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 62
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -464,7 +636,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -480,6 +662,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 74
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -524,7 +722,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -540,6 +748,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 87
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 87
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -584,7 +808,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -600,6 +834,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 102
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 102
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -644,7 +894,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {

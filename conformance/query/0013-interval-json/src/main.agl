@@ -1,0 +1,8 @@
+module app
+
+// The `--json` form of `agl query interval`: one object with `known` and
+// `because`.
+fn f(k: Int) -> Int {
+  var n = k.clamp(low: 0, high: 9)
+  return n + 1
+}

@@ -1,9 +1,53 @@
 [
   {
+    "because": [
+      {
+        "message": "`10` is a literal",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 10
+          }
+        }
+      },
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 10
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "10",
+        "range": "10..=10"
+      },
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 10 and `high` is 1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `requires` of `Seeded.int`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -19,10 +63,54 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`6` is a literal",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 15
+          }
+        }
+      },
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 30,
+            "line": 15
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "6",
+        "range": "6..=6"
+      },
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
     "message": "this call makes `requires low <= high` of `Secure.int` false: `low` is 6 and `high` is 1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `requires` of `Secure.int`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -38,10 +126,68 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`a` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 19
+          }
+        }
+      },
+      {
+        "message": "the `else` of the guard on line 21 proved 6 or more",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 21
+          }
+        }
+      },
+      {
+        "message": "`5` is a literal",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 32,
+            "line": 24
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "a",
+        "range": "6.."
+      },
+      {
+        "expr": "5",
+        "range": "5..=5"
+      }
+    ],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 6.. and `high` is 5 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `requires` of `Seeded.int`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -57,10 +203,54 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-1` is a literal",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 30
+          }
+        }
+      },
+      {
+        "message": "`-5` is a literal",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 30
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "-1",
+        "range": "-1..=-1"
+      },
+      {
+        "expr": "-5",
+        "range": "-5..=-5"
+      }
+    ],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is -1 and `high` is -5 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `requires` of `Seeded.int`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -133,10 +323,54 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`3` is a literal",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 8
+          },
+          "file": "src/main_test.agl",
+          "start": {
+            "col": 22,
+            "line": 8
+          }
+        }
+      },
+      {
+        "message": "`2` is a literal",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 8
+          },
+          "file": "src/main_test.agl",
+          "start": {
+            "col": 31,
+            "line": 8
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "3",
+        "range": "3..=3"
+      },
+      {
+        "expr": "2",
+        "range": "2..=2"
+      }
+    ],
     "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 3 and `high` is 2 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `requires` of `Seeded.int`"
+    },
     "related": [],
     "severity": "error",
     "span": {

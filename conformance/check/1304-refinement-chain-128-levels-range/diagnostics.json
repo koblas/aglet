@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`2000` is a literal",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 263
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 263
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `T126`"
       }
     ],
-    "message": "`T126` takes 0..=1000, but this value is 2000",
+    "known": [
+      {
+        "expr": "2000",
+        "range": "2000..=2000"
+      }
+    ],
+    "message": "this value is 2000",
+    "needed": {
+      "for": "`let a: T126`",
+      "range": "0..=1000"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -60,6 +86,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`2000` is a literal",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 264
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 264
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -104,7 +146,17 @@
         "title": "clamp it into `T127`"
       }
     ],
-    "message": "`T127` takes 0..=1000, but this value is 2000",
+    "known": [
+      {
+        "expr": "2000",
+        "range": "2000..=2000"
+      }
+    ],
+    "message": "this value is 2000",
+    "needed": {
+      "for": "`let b: T127`",
+      "range": "0..=1000"
+    },
     "related": [],
     "severity": "error",
     "span": {

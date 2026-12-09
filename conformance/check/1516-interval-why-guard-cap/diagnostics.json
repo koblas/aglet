@@ -1,0 +1,472 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 8
+          }
+        }
+      },
+      {
+        "message": "the guard on line 24 proved at most 95",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 24
+          }
+        }
+      },
+      {
+        "message": "the guard on line 21 proved at most 96",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 21
+          }
+        }
+      },
+      {
+        "message": "the guard on line 18 proved at most 97",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 18
+          }
+        }
+      },
+      {
+        "message": "the guard on line 15 proved at most 98",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 15
+          }
+        }
+      },
+      {
+        "message": "… and 2 more",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(k)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.max(0)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "..=95"
+      }
+    ],
+    "message": "`k` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 27
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 31
+          }
+        }
+      },
+      {
+        "message": "the guard on line 33 proved at most 1000",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 33
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 36 ended it",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(s)",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 37
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.max(0)",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 37
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 37
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 31
+          }
+        }
+      },
+      {
+        "message": "the guard on line 38 proved at most 1000",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 38
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 41 ended it",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 41
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 41
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(s)",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.max(0)",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 42
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is set to `-1`, which is -1",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 47
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(k)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.max(0)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "-1..=-1"
+      }
+    ],
+    "message": "`k` is -1",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 49
+      }
+    }
+  }
+]

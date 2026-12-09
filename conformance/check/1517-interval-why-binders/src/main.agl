@@ -1,0 +1,22 @@
+module app
+
+// D-54: the base cause of a `mut` parameter and of a name a `match` arm
+// binds; a compound leaf cites only the locals of an integer type it
+// reads, not a `String` nor a function value.
+fn need(n: Natural) -> Natural { n }
+
+fn mut_param(m: mut Int) -> Natural {
+  need(m)
+}
+
+fn arm(k: Int) -> Natural {
+  match k {
+    0 => 0,
+    n => need(n),
+  }
+}
+
+fn not_integers(k: Natural, name: String) -> Natural {
+  let g = fn(x: Int) -> Int { x }
+  return need(name.len() - k + g(1))
+}

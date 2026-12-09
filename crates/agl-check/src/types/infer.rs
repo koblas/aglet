@@ -976,6 +976,9 @@ pub(crate) struct Facts {
     /// Each scoped literal that takes resources from its surroundings: the
     /// bindings it takes (design 048).
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
+    /// What `agl query interval` found at [`Env::interval_at`], in its
+    /// unit (design 633).
+    pub(crate) interval: Option<crate::query::Answer>,
 }
 
 impl Facts {
@@ -6956,18 +6959,26 @@ impl Walk<'_, '_> {
             .map(|(&n, _)| n)
             .collect();
         abs_callees.sort_unstable();
+        // `agl query interval` asks about a point of this file.
+        let query = self
+            .env
+            .interval_at
+            .and_then(|(u, at)| (u == self.unit).then_some(at));
         // A file with nothing to prove builds no prover.
         if !proofs.is_empty()
             || !self.div_sites.is_empty()
             || !self.req_sites.is_empty()
             || !self.arith_sites.is_empty()
             || !abs_callees.is_empty()
+            || query.is_some()
         {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
             let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
             let fits = prover.fits(&self.arith_sites, &abs_callees);
+            let answer = query.map(|at| prover.query(at));
+            self.facts.interval = answer;
             self.facts.proved.extend(proved);
             self.facts.fits.extend(fits);
             if self.env.api {
@@ -7073,6 +7084,7 @@ impl Walk<'_, '_> {
                     &t,
                     &pt,
                     format!("passed as `mut {pn}`, so the call may write back any `{pn}`"),
+                    false,
                 );
             }
         }
@@ -7104,14 +7116,17 @@ impl Walk<'_, '_> {
                     &t,
                     &st,
                     "the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base".to_string(),
+                    true,
                 );
             }
         }
     }
 
     /// E0700 at place `x` of type `t` when a callee may write back any
-    /// value of the wider type `wide` into it (decision IV-7).
-    fn written_back(&mut self, x: u32, t: &Ty, wide: &Ty, how: String) {
+    /// value of the wider type `wide` into it (decision IV-7), `receiver`
+    /// when `x` is a `mut self` receiver; with what was known, needed and
+    /// why when both have an integer range (IX-5).
+    fn written_back(&mut self, x: u32, t: &Ty, wide: &Ty, how: String, receiver: bool) {
         if matches!(wide, Ty::Never | Ty::Unknown | Ty::Var(_) | Ty::Param(_)) {
             return;
         }
@@ -7122,11 +7137,13 @@ impl Walk<'_, '_> {
             return;
         }
         let ln = self.name_of(&level);
-        self.error(
+        let mut d = Diagnostic::error(
             "contract-refinement-not-proved",
             self.ast.span(x),
             format!("this `{ln}` place is {how}, which nothing proves lies in `{ln}`"),
         );
+        d.interval = interval::written_back(self, x, &level, wide, receiver).map(Box::new);
+        self.out.push(d);
     }
 
     /// `t` and each refinement it refines, while each is a refinement.

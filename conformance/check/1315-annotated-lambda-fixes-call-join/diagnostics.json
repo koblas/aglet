@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`big` returns `Int`",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 15
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "big()",
+        "range": ".."
+      }
+    ],
+    "message": "`big()` may lie outside 0..=100",
+    "needed": {
+      "for": "`x: T` in `on`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -60,6 +86,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`big` returns `Int`",
+        "span": {
+          "end": {
+            "col": 52,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 47,
+            "line": 16
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -104,7 +146,17 @@
         "title": "clamp it into `Pct`"
       }
     ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "big()",
+        "range": ".."
+      }
+    ],
+    "message": "`big()` may lie outside 0..=100",
+    "needed": {
+      "for": "`x: T` in `on_last`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
