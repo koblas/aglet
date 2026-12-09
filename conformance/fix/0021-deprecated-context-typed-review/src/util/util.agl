@@ -1,0 +1,7 @@
+module app.util
+
+pub fn blank<T>() -> List<T> {
+  []
+}
+
+pub fn fixed<T>(xs: List<T>) -> List<T> { xs }

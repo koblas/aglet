@@ -8,7 +8,6 @@ use crate::imports::{FileImports, Target};
 use crate::items::ItemTable;
 use crate::modules::Package;
 use crate::syntax::Ast;
-use crate::types::result_type;
 use agl_syntax::diag::{Applicability, Edit};
 use agl_syntax::{Child, Keyword, Punct, Span, SyntaxKind, TokenKind, WalkEvent};
 use std::cell::RefCell;
@@ -102,12 +101,8 @@ pub(crate) struct Migration {
     /// The body is a name, literal, call, field access or bracketed form.
     atomic: bool,
     /// The body holds a context-typed value (`context_typed`): inlined, it
-    /// takes the call site's type, so only a site that fixes that type to
-    /// `result` gets a fix (AT-11).
+    /// may take another type at the call site, so no fix is safe (AT-11b).
     context_typed: bool,
-    /// The declared result type, resolved (`canon`); `None` when there is
-    /// none or the caller cannot name it.
-    result: Option<String>,
     /// The body holds a string literal.
     strings: bool,
     /// The text pieces lost the body's indentation: `plan` puts the call
@@ -129,8 +124,7 @@ pub(crate) struct BodyCx<'x> {
     pub(crate) imports: &'x FileImports,
     /// Fields and methods of the module that other modules cannot reach.
     pub(crate) hidden: &'x HashSet<String>,
-    /// The variants of the package's generic sum types, by name.
-    pub(crate) generic: &'x HashSet<String>,
+    pub(crate) generic: &'x Generic,
 }
 
 /// The migration of function `decl`, when its body is one expression or
@@ -156,7 +150,6 @@ pub(crate) fn migration(ast: &Ast<'_>, decl: u32, cx: &BodyCx<'_>) -> Option<Mig
         binders: HashSet::new(),
         atomic: atomic(ast, body),
         context_typed: false,
-        result: result_type(ast, decl).and_then(|t| canon(ast, t, cx, &tparams)),
         strings: false,
         dedented: false,
         once_in_order: true,
@@ -174,7 +167,7 @@ pub(crate) fn migration(ast: &Ast<'_>, decl: u32, cx: &BodyCx<'_>) -> Option<Mig
     let mut stack = vec![(body, false, false, false)];
     while let Some((n, cond, recv, slot)) = stack.pop() {
         let Some(kind) = ast.kind(n) else { continue };
-        m.context_typed |= context_typed(ast, n, cx.generic);
+        m.context_typed |= context_typed(ast, n, cx.generic, cx.imports);
         match kind {
             SyntaxKind::TryExpr | SyntaxKind::ReturnStmt => m.blocked = true,
             SyntaxKind::StringLit => {
@@ -537,15 +530,79 @@ fn literal(ast: &Ast<'_>, n: u32) -> bool {
     }
 }
 
-/// Whether `n` itself takes its type from where it stands (decision
-/// AT-11): a numeric literal, `[]`, `None` or another variant of a generic
-/// sum type, `Map.empty()` without type arguments, or a call of a variant
-/// constructor of a generic sum type (`Some`, `Ok`, `Err`, or one of
-/// `generic`). A name that only might be one counts.
-fn context_typed(ast: &Ast<'_>, n: u32, generic: &HashSet<String>) -> bool {
+/// The names whose values take their type from where they stand, by name
+/// alone, so that one only ever makes a fix review (decision AT-11).
+#[derive(Default)]
+pub(crate) struct Generic {
+    /// The variants of every generic sum type of the program.
+    pub(crate) variants: HashSet<String>,
+    /// The free functions of the build's packages that declare a type
+    /// parameter their parameter list does not fix (`fn blank<T>() ->
+    /// List<T>`).
+    pub(crate) fns: HashSet<String>,
+    /// The same of the std modules, by module.
+    pub(crate) std_fns: HashMap<&'static str, HashSet<String>>,
+    /// The associated functions (no `self`) of package, prelude and std
+    /// types whose parameters do not fix a type parameter of theirs or of
+    /// their `impl` (`Seq.empty`), by type name alone.
+    pub(crate) assoc: HashMap<String, HashSet<String>>,
+}
+
+impl Generic {
+    /// Whether associated function `name` of a type named `ty` is one of
+    /// [`Self::assoc`].
+    fn is_assoc(&self, ty: &str, name: &str) -> bool {
+        self.assoc.get(ty).is_some_and(|s| s.contains(name))
+    }
+}
+
+/// Whether function `decl`, declared in `imp` when it is an `impl`'s,
+/// declares a type parameter (its own or the `impl`'s) that no parameter's
+/// type names, so a call without type arguments takes it from the expected
+/// type (DOC-SPEC 6). The std side decides the same from lowered
+/// signatures, in `std_sigs::unfixed`; keep the two in step.
+pub(crate) fn unfixed_type_param(ast: &Ast<'_>, decl: u32, imp: Option<u32>) -> bool {
+    let declared: Vec<u32> = imp
+        .into_iter()
+        .chain([decl])
+        .filter_map(|o| ast.node_of(o, SyntaxKind::TypeParams))
+        .flat_map(|list| ast.nodes(list).filter_map(|tp| ast.upper(tp)))
+        .collect();
+    if declared.is_empty() {
+        return false;
+    }
+    let named: HashSet<&str> = ast
+        .node_of(decl, SyntaxKind::ParamList)
+        .map(|ps| {
+            ast.tree()
+                .preorder_from(ps)
+                .filter_map(|ev| match ev {
+                    WalkEvent::Token(t)
+                        if ast.token(t).is_some_and(|k| k.kind == TokenKind::Upper) =>
+                    {
+                        Some(ast.text(t))
+                    }
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    declared.iter().any(|&t| !named.contains(ast.text(t)))
+}
+
+/// Whether `n` itself takes its type from where it stands (decisions
+/// AT-11, AT-11b): a numeric literal, `[]`, `None` or another variant of a
+/// generic sum type, a lambda, a call of a variant constructor of a generic
+/// sum type (`Some`, `Ok`, `Err`, or one of `generic`), or, without type
+/// arguments, a call by name or through a module import (`imports`) of a
+/// function of `generic`, a call `T.f()` of an associated function of
+/// `generic` (`Seq.empty()`), or a call into a dependency that did not load,
+/// whose signature is unknown. A name that only might be one counts; a
+/// method call does not.
+fn context_typed(ast: &Ast<'_>, n: u32, generic: &Generic, imports: &FileImports) -> bool {
     let variant = |t: u32| {
         let name = ast.text(t);
-        matches!(name, "None" | "Some" | "Ok" | "Err") || generic.contains(name)
+        matches!(name, "None" | "Some" | "Ok" | "Err") || generic.variants.contains(name)
     };
     match ast.kind(n) {
         Some(SyntaxKind::Literal) => ast.tokens(n).any(|t| {
@@ -559,77 +616,56 @@ fn context_typed(ast: &Ast<'_>, n: u32, generic: &HashSet<String>) -> bool {
             .filter(|&t| ast.token(t).is_some_and(|k| k.kind == TokenKind::Upper))
             .last()
             .is_some_and(variant),
+        Some(SyntaxKind::Lambda) => true,
         Some(SyntaxKind::CallExpr) => {
             let Some(callee) = ast.nodes(n).next() else {
                 return false;
             };
-            ast.kind(callee) == Some(SyntaxKind::FieldExpr)
-                && ast.node_of(n, SyntaxKind::TypeArgs).is_none()
-                && ast.lower(callee).is_some_and(|t| ast.text(t) == "empty")
-                && ast
-                    .nodes(callee)
-                    .next()
-                    .and_then(|b| ast.upper(b))
-                    .is_some_and(|t| ast.text(t) == "Map")
+            if ast.node_of(n, SyntaxKind::TypeArgs).is_some() {
+                return false;
+            }
+            let base = ast.nodes(callee).next();
+            match ast.kind(callee) {
+                Some(SyntaxKind::NameExpr) => ast
+                    .lower(callee)
+                    .is_some_and(|t| generic.fns.contains(ast.text(t))),
+                Some(SyntaxKind::FieldExpr) => {
+                    let Some(name) = ast.lower(callee).map(|t| ast.text(t)) else {
+                        return false;
+                    };
+                    // `T.f()` or `m.T.f()`: the type is the base's last
+                    // segment.
+                    if let Some(ty) = base.and_then(|b| ast.upper(b)) {
+                        return generic.is_assoc(ast.text(ty), name);
+                    }
+                    let target = base
+                        .filter(|&b| ast.kind(b) == Some(SyntaxKind::NameExpr))
+                        .and_then(|b| ast.lower(b))
+                        .and_then(|q| imports.by_name.get(ast.text(q)))
+                        .and_then(|&i| imports.list.get(i))
+                        .map(|imp| &imp.target);
+                    match target {
+                        Some(Target::Module(_)) => generic.fns.contains(name),
+                        Some(Target::Std(sm)) => generic
+                            .std_fns
+                            .get(sm.name)
+                            .is_some_and(|s| s.contains(name)),
+                        Some(Target::Dependency) => true,
+                        _ => false,
+                    }
+                }
+                _ => false,
+            }
         }
         _ => false,
     }
 }
 
 /// Whether `n` or anything under it is `context_typed`.
-fn holds_context_typed(ast: &Ast<'_>, n: u32, generic: &HashSet<String>) -> bool {
+fn holds_context_typed(ast: &Ast<'_>, n: u32, generic: &Generic, imports: &FileImports) -> bool {
     ast.tree()
         .preorder_from(n)
-        .any(|ev| matches!(ev, WalkEvent::Enter(s) if context_typed(ast, s, generic)))
-}
-
-/// The type at `n` with each named type resolved, so that a type written
-/// in one module compares with one written in another (AT-11). `None` for
-/// `Self`, a type parameter, or a name an import brings in by itself.
-fn canon(ast: &Ast<'_>, n: u32, cx: &BodyCx<'_>, tparams: &HashSet<String>) -> Option<String> {
-    let mut out = String::new();
-    canon_into(ast, n, cx, tparams, &mut out)?;
-    Some(out)
-}
-
-fn canon_into(
-    ast: &Ast<'_>,
-    n: u32,
-    cx: &BodyCx<'_>,
-    tparams: &HashSet<String>,
-    out: &mut String,
-) -> Option<()> {
-    let kind = ast.kind(n)?;
-    if kind == SyntaxKind::PathType {
-        if ast.self_type(n).is_some() {
-            return None;
-        }
-        let name = ast.text(ast.upper(n)?);
-        let home = match ast.qualifier(n) {
-            Some(q) => import_home(cx, ast.text(q))?,
-            None if tparams.contains(name) => return None,
-            None if cx.table.types.contains_key(name) => Home::Module(cx.module),
-            None if cx.imports.by_name.contains_key(name) => return None,
-            None => Home::Prelude,
-        };
-        out.push_str(&format!("{home:?}.{name}"));
-        for c in ast.nodes(n) {
-            canon_into(ast, c, cx, tparams, out)?;
-        }
-        return Some(());
-    }
-    out.push_str(&format!("({kind:?}"));
-    for c in ast.tree().children(n) {
-        match *c {
-            Child::Token(t) => {
-                out.push(' ');
-                out.push_str(ast.text(t));
-            }
-            Child::Node(m) => canon_into(ast, m, cx, tparams, out)?,
-        }
-    }
-    out.push(')');
-    Some(())
+        .any(|ev| matches!(ev, WalkEvent::Enter(s) if context_typed(ast, s, generic, imports)))
 }
 
 /// Whether `n` is `a && b` or `a || b`, whose right side may not run.
@@ -896,12 +932,10 @@ pub(crate) struct Site<'s, 'a> {
     /// The receiver of a method call, which stands for `self`.
     pub(crate) receiver: Option<u32>,
     pub(crate) names: &'s Names,
-    /// The caller's items and its file's imports, which name the type a
-    /// site expects (AT-11).
-    pub(crate) table: &'s ItemTable,
+    /// The caller's file's imports, through which an argument may call a
+    /// generic function (AT-11b).
     pub(crate) imports: &'s FileImports,
-    /// The variants of the package's generic sum types, by name.
-    pub(crate) generic: &'s HashSet<String>,
+    pub(crate) generic: &'s Generic,
 }
 
 /// The edits of an inline fix and how sure it is.
@@ -987,20 +1021,12 @@ pub(crate) fn plan(site: &Site<'_, '_>, mig: &Migration, texts: &[String]) -> Op
             continue;
         }
         // Inlined, a context-typed argument takes its type from where it
-        // lands, not from its parameter; as a receiver nothing fixes it.
-        if holds_context_typed(ast, a, site.generic) {
-            if p.recv {
-                return None;
-            }
-            context = true;
+        // lands, not from its parameter (AT-11b).
+        if !context {
+            context = holds_context_typed(ast, a, site.generic, site.imports);
         }
     }
     let path = ancestors(ast, site.call);
-    // A context-typed migration needs a site that fixes the expected type
-    // to the declared result type (AT-11).
-    if context && (mig.result.is_none() || expected_type(site, &path) != mig.result) {
-        return None;
-    }
     // An argument's free name would be taken by a binder of the body.
     for &(a, _) in &args {
         for ev in ast.tree().preorder_from(a) {
@@ -1130,70 +1156,16 @@ pub(crate) fn plan(site: &Site<'_, '_>, mig: &Migration, texts: &[String]) -> Op
         span: ast.span(site.call),
         replace: text,
     });
+    // A context-typed value labels the fix review at every site, but does
+    // not choose its edits: a safe-shaped call inlines in place (AT-20).
     Some(Planned {
         edits,
-        applicability: if safe {
+        applicability: if safe && !context {
             Applicability::Safe
         } else {
             Applicability::Review
         },
     })
-}
-
-/// The type the site's call is expected to have, resolved (`canon`), where
-/// the site fixes it (AT-11): the annotation of the `let`, `var` or
-/// constant the call initialises, or the result type of the function the
-/// call is returned from or ends. `None` anywhere else, a call argument
-/// included: this pass does not see the callee's parameter types.
-fn expected_type(site: &Site<'_, '_>, path: &[u32]) -> Option<String> {
-    let ast = site.ast;
-    let mut child = site.call;
-    let mut up = path.iter().rev().copied();
-    let mut p = up.next()?;
-    while ast.kind(p) == Some(SyntaxKind::ParenExpr) {
-        child = p;
-        p = up.next()?;
-    }
-    let (ty, f) = match ast.kind(p)? {
-        SyntaxKind::LetStmt | SyntaxKind::VarStmt | SyntaxKind::ConstDecl => {
-            if ast.nodes(p).last() != Some(child) {
-                return None;
-            }
-            let ty = ast
-                .nodes(p)
-                .find(|&t| ast.kind(t).is_some_and(SyntaxKind::is_type))?;
-            (ty, up.find(|&a| ast.kind(a) == Some(SyntaxKind::FnDecl)))
-        }
-        SyntaxKind::ReturnStmt => {
-            let f =
-                up.find(|&a| matches!(ast.kind(a), Some(SyntaxKind::FnDecl | SyntaxKind::Lambda)))?;
-            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
-                return None;
-            }
-            (result_type(ast, f)?, Some(f))
-        }
-        SyntaxKind::ExprStmt => {
-            let (block, f) = (up.next()?, up.next()?);
-            if ast.kind(block) != Some(SyntaxKind::Block)
-                || ast.kind(f) != Some(SyntaxKind::FnDecl)
-                || ast.nodes(block).last() != Some(p)
-            {
-                return None;
-            }
-            (result_type(ast, f)?, Some(f))
-        }
-        _ => return None,
-    };
-    let hidden = HashSet::new();
-    let cx = BodyCx {
-        module: site.module,
-        table: site.table,
-        imports: site.imports,
-        hidden: &hidden,
-        generic: site.generic,
-    };
-    let tparams = f.map(|f| type_params(ast, f)).unwrap_or_default();
-    canon(ast, ty, &cx, &tparams)
 }
 
 /// Where `let` lines go for a call under `path` (outermost first): the
@@ -1393,5 +1365,97 @@ mod tests {
         ));
         let want = format!("{TWICE}pub fn run(x: Int) -> Int {{\n  (x + x) * x\n}}\n");
         assert_eq!(got, vec![Some((Applicability::Safe, want))]);
+    }
+
+    #[test]
+    fn a_context_typed_safe_shaped_call_gets_an_inline_review_fix() {
+        // A literal in the body, under a lambda where no `let` line can go.
+        let bump = "@deprecated\npub fn bump(v: Int) -> Int {\n  v + 1\n}\n\n";
+        let got = fixes(&format!(
+            "{bump}pub fn run(xs: List<Int>) -> List<Int> {{\n  xs.map(fn(x) {{ bump(x) }})\n}}\n"
+        ));
+        let want = format!(
+            "{bump}pub fn run(xs: List<Int>) -> List<Int> {{\n  xs.map(fn(x) {{ x + 1 }})\n}}\n"
+        );
+        assert_eq!(got, vec![Some((Applicability::Review, want))]);
+        // An argument calling a generic function whose type argument comes
+        // from context.
+        let keep = "@deprecated\npub fn keep(xs: List<Int>) -> List<Int> {\n  xs\n}\n\n\
+                    pub fn blank<T>() -> List<T> {\n  []\n}\n\n";
+        let got = fixes(&format!(
+            "{keep}pub fn run() -> List<Int> {{\n  keep(blank())\n}}\n"
+        ));
+        let want = format!("{keep}pub fn run() -> List<Int> {{\n  blank()\n}}\n");
+        assert_eq!(got, vec![Some((Applicability::Review, want))]);
+    }
+
+    #[test]
+    fn an_associated_function_an_impl_parameter_leaves_unfixed_is_context_typed() {
+        let keep = "@deprecated\npub fn keep(s: Seq<Int>) -> Seq<Int> {\n  s\n}\n\n";
+        // A prelude one, as the argument.
+        let got = fixes(&format!(
+            "{keep}pub fn run() -> Seq<Int> {{\n  keep(Seq.empty())\n}}\n"
+        ));
+        let want = format!("{keep}pub fn run() -> Seq<Int> {{\n  Seq.empty()\n}}\n");
+        assert_eq!(got, vec![Some((Applicability::Review, want))]);
+        // In the body.
+        let none = "@deprecated\npub fn none() -> Seq<Int> {\n  Seq.empty()\n}\n\n";
+        let got = fixes(&format!(
+            "{none}pub fn run() -> Seq<Int> {{\n  none()\n}}\n"
+        ));
+        let want = format!("{none}pub fn run() -> Seq<Int> {{\n  Seq.empty()\n}}\n");
+        assert_eq!(got, vec![Some((Applicability::Review, want))]);
+        // A package one, of `impl<T>`; one whose parameter fixes `T` is not.
+        let boxed = "pub type Box<T> = { items: List<T> }\n\n\
+                     impl<T> Box<T> {\n  pub fn make() -> Box<T> {\n    Box([])\n  }\n\n  \
+                     pub fn of(xs: List<T>) -> Box<T> {\n    Box(xs)\n  }\n}\n\n\
+                     @deprecated\npub fn hold(b: Box<Int>) -> Box<Int> {\n  b\n}\n\n";
+        for (arg, kind) in [
+            ("Box.make()", Applicability::Review),
+            ("Box.of(xs)", Applicability::Safe),
+        ] {
+            let got = fixes(&format!(
+                "{boxed}pub fn run(xs: List<Int>) -> Box<Int> {{\n  hold({arg})\n}}\n"
+            ));
+            let want = format!("{boxed}pub fn run(xs: List<Int>) -> Box<Int> {{\n  {arg}\n}}\n");
+            assert_eq!(got, vec![Some((kind, want))], "{arg}");
+        }
+    }
+
+    /// The package side (`unfixed_type_param`, from syntax) and the std
+    /// side (`std_sigs::unfixed`, from signatures) give the same answer for
+    /// the same signature.
+    #[test]
+    fn std_and_package_agree_on_unfixed() {
+        use crate::syntax::Ast;
+        use agl_syntax::SyntaxKind;
+        let std = crate::types::std_sigs::StdSigs::load();
+        let fns = std.unfixed_fns();
+        for (name, sig) in [
+            (
+                "decode",
+                "pub fn decode<T: Json>(text: String) -> Result<T, Error>",
+            ),
+            ("encode", "pub fn encode<T: Json>(value: T) -> String"),
+        ] {
+            let src = format!("{sig}\n");
+            let parsed = agl_syntax::parse_interface(&src);
+            let ast = Ast {
+                src: &src,
+                parsed: &parsed,
+            };
+            let root = ast.tree().root().unwrap();
+            let decl = ast
+                .nodes(root)
+                .find(|&n| ast.kind(n) == Some(SyntaxKind::FnDecl))
+                .unwrap();
+            let std_side = fns.get("json").is_some_and(|s| s.contains(name));
+            assert_eq!(
+                super::unfixed_type_param(&ast, decl, None),
+                std_side,
+                "{name}"
+            );
+        }
+        assert!(fns.get("json").is_some_and(|s| s.contains("decode")));
     }
 }

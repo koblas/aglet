@@ -1,0 +1,153 @@
+module app
+
+import std.json
+import app.util
+
+// Pins AT-11 as ruled on #643 (DOC-SPEC 5, condition 2): the inline fix is never
+// safe when a literal in the body or an inlined argument takes its type from
+// context, at any site. A body and arguments with no such value keep the safe
+// fix. Applied with --review, every fix here type-checks (the untyped `let` and
+// `[].len()` sites, whose review fixes do not, are in check/1520 and fix/1007).
+// Where the call's shape would be safe, the review fix inlines in place,
+// with no `let` lines (AT-20), so it is offered under a lambda too.
+
+@deprecated
+pub fn mul(n: Int32; m: Int32) -> Int {
+  (n * m).to_int()
+}
+
+@deprecated
+pub fn zero() -> Int32 { 0 }
+
+@deprecated
+pub fn add(a: Int; b: Int) -> Int {
+  a + b
+}
+
+@deprecated
+pub fn count(xs: List<Int>) -> Int {
+  xs.len()
+}
+
+@deprecated
+pub fn keep(xs: List<Int32>) -> List<Int32> { xs }
+
+@deprecated
+pub fn apply(f: fn(Int32) -> Int32) -> Int32 {
+  f(1)
+}
+
+@deprecated
+pub fn old(o: Option<Int32>) -> Int32 {
+  pick(o, d: 0)
+}
+
+pub fn pick(o: Option<Int32>; d: Int32) -> Int32 {
+  match o {
+    Some(v) => v,
+    None => d,
+  }
+}
+
+pub fn blank<T>() -> List<T> {
+  []
+}
+
+pub fn takes(v: Int32) -> Int32 { v }
+
+pub fn g() -> Int32 { 2 }
+
+// #653: the literals would become Int. Review.
+pub fn product() -> Int {
+  let p: Int = (7 * 9).to_int()
+  return p
+}
+
+// At a function's tail. Review.
+pub fn tail_zero() -> Int32 { 0 }
+
+// Typed, pure arguments and no literal in the body. Safe.
+pub fn sum(x: Int; y: Int) -> Int {
+  x + y
+}
+
+// Inside a lambda, where no `let` line can go: a review fix, inline.
+pub fn mapped(xs: List<Int32>) -> List<Int32> {
+  xs.map(fn(x) { x + 0 })
+}
+
+// As an argument of a non-generic call (#653). Review.
+pub fn passed() -> Int32 {
+  takes(0)
+}
+
+// A generic call as the argument takes its type argument from context. Review.
+pub fn kept() -> List<Int32> {
+  blank()
+}
+
+// A lambda as the argument takes its parameter types from context. Review.
+pub fn applied() -> Int32 {
+  fn(x) { x }(1)
+}
+
+// A non-pure context-typed argument. Review, inline.
+pub fn olds() -> Int32 {
+  pick(Some(g()), d: 0)
+}
+
+// Right of `&&`. Review, inline.
+pub fn right(n: Int32) -> Bool {
+  n > 0 && 0 > 1
+}
+
+// In a match arm (AT-20). Review, inline, no `let`.
+pub fn arm(o: Option<Int32>) -> Int32 {
+  match o {
+    Some(_) => 0,
+    None => 1,
+  }
+}
+
+@deprecated
+pub fn parse(t: String) -> Result<Int32, json.Error> {
+  json.decode(t)
+}
+
+@deprecated
+pub fn keep_seq(s: Seq<Int32>) -> Seq<Int32> { s }
+
+@deprecated
+pub fn nothing() -> Seq<Int32> {
+  Seq.empty()
+}
+
+// A std function whose parameters do not fix its type parameter, in the
+// body. Review.
+pub fn parsed() -> Result<Int32, json.Error> {
+  json.decode("1")
+}
+
+// A generic function of another module: without type arguments, review;
+// with them, or with a parameter that fixes `T`, safe.
+pub fn kept_util() -> List<Int32> {
+  util.blank()
+}
+
+pub fn kept_typed() -> List<Int32> {
+  util.blank<Int32>()
+}
+
+pub fn kept_fixed(xs: List<Int32>) -> List<Int32> {
+  util.fixed(xs)
+}
+
+// An associated function whose `impl<T>` parameter its parameters do not
+// fix, as the argument and in the body. Review.
+pub fn seq_kept() -> Seq<Int32> {
+  Seq.empty()
+}
+
+pub fn seq_none() -> Seq<Int32> {
+  Seq.empty()
+}

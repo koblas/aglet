@@ -1,0 +1,842 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(7 * 9).to_int()",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 61
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 61
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `mul`"
+      }
+    ],
+    "message": "`mul` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 67
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 67
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 74
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 74
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x + y",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 79
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `add`"
+      }
+    ],
+    "message": "`add` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 89
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "[].len()",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 94
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 94
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `count`"
+      }
+    ],
+    "message": "`count` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "blank()",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 99
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 99
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `keep`"
+      }
+    ],
+    "message": "`keep` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(fn(x) { x })(1)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 104
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 104
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `apply`"
+      }
+    ],
+    "message": "`apply` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "pick(Some(g()), d: 0)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 109
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 109
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `old`"
+      }
+    ],
+    "message": "`old` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 109
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 109
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 114
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 114
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 120
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 120
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `zero`"
+      }
+    ],
+    "message": "`zero` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 120
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "json.decode(\"1\")",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 141
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 141
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `parse`"
+      }
+    ],
+    "message": "`parse` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "util.blank()",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 147
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 147
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `keep`"
+      }
+    ],
+    "message": "`keep` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "util.blank<Int32>()",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 151
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 151
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `keep`"
+      }
+    ],
+    "message": "`keep` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 151
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 151
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "util.fixed(xs)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 155
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 155
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `keep`"
+      }
+    ],
+    "message": "`keep` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 155
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 155
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "lib.blank()",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 160
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 160
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `keep`"
+      }
+    ],
+    "message": "`keep` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 160
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 160
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Seq.empty()",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 166
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 166
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `keep_seq`"
+      }
+    ],
+    "message": "`keep_seq` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 166
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 166
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Seq.empty()",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 170
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 170
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `nothing`"
+      }
+    ],
+    "message": "`nothing` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 170
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 170
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Seq.empty()",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 175
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 175
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `nothing`"
+      }
+    ],
+    "message": "`nothing` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 175
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 175
+      }
+    }
+  }
+]

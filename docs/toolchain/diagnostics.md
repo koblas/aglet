@@ -96,7 +96,8 @@ imports, items, visibility, deprecation and local names:
 | `name-binding-unused` | An unused binding. The fix writes `_` |
 | `import-name-unused` | An unused import. The safe fix removes it |
 | `name-plain-placeholder-forbidden` | `{name}` in a plain literal where `name` is a binding: a missing `f` |
-| `name-function-deprecated` | A use of a `@deprecated` function, method or type outside test files. For a function whose body is one expression, the fix puts the body in place of the call, importing what the file lacks: safe when nothing is evaluated twice, dropped or reordered, review otherwise |
+| `name-function-deprecated` | A use of a `@deprecated` function or method outside test files. For a function whose body is one expression, the fix puts the body in place of the call, importing what the file lacks: safe when nothing is evaluated twice, dropped or reordered and nothing takes its type from context, review otherwise. A body with `?` or a nested `return` gets no fix |
+| `name-type-deprecated` | A use of a `@deprecated` type outside its own declaration, its own `impl` and test files. No fix |
 | `name-attribute-unknown` | An `@name` that is not `deprecated`, `noalloc` or `budget` |
 | `syntax-attribute-forbidden` | An attribute where it cannot sit: on the wrong declaration, a statement, a field or variant, a repeat, or with no declaration after it |
 | `call-attribute-arguments-mismatch` | An attribute's arguments do not fit it, or a bench has no `@budget` |

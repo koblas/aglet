@@ -500,7 +500,8 @@ fn names(
     }
     let item_tables = items::build(&pkg, units, &mut extra);
     let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
-    let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &mut extra);
+    let std = types::std_sigs::StdSigs::load();
+    let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &std, &mut extra);
     let cx = scope::Context {
         pkg: &pkg,
         tables: &item_tables,
@@ -541,7 +542,7 @@ fn names(
         json_home: Default::default(),
         api,
         format: want == Want::Check,
-        std: types::std_sigs::StdSigs::load(),
+        std,
         bad_bounds: Default::default(),
         cyclic: Default::default(),
         endless: Default::default(),

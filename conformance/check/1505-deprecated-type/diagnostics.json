@@ -1,7 +1,7 @@
 [
   {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
+    "code": "name-type-deprecated",
+    "docs": "agl explain name-type-deprecated",
     "fixes": [],
     "message": "`Narrow` is deprecated: use Wide",
     "related": [],
@@ -19,8 +19,8 @@
     }
   },
   {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
+    "code": "name-type-deprecated",
+    "docs": "agl explain name-type-deprecated",
     "fixes": [],
     "message": "`Narrow` is deprecated: use Wide",
     "related": [],
@@ -38,8 +38,8 @@
     }
   },
   {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
+    "code": "name-type-deprecated",
+    "docs": "agl explain name-type-deprecated",
     "fixes": [],
     "message": "`Narrow` is deprecated: use Wide",
     "related": [],
@@ -57,8 +57,8 @@
     }
   },
   {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
+    "code": "name-type-deprecated",
+    "docs": "agl explain name-type-deprecated",
     "fixes": [],
     "message": "`Narrow` is deprecated: use Wide",
     "related": [],
@@ -76,8 +76,8 @@
     }
   },
   {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
+    "code": "name-type-deprecated",
+    "docs": "agl explain name-type-deprecated",
     "fixes": [],
     "message": "`Bare` is deprecated",
     "related": [],
