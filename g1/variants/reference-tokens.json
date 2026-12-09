@@ -5,27 +5,27 @@
   "variants": {
     "a": {
       "rule": "today",
-      "tasks": 24,
+      "tasks": 32,
       "excluded_tasks": [],
-      "solution_tokens": 8543,
-      "solution_bytes": 31432,
-      "hidden_test_tokens": 17180
+      "solution_tokens": 12168,
+      "solution_bytes": 44564,
+      "hidden_test_tokens": 26190
     },
     "b": {
       "rule": "always",
-      "tasks": 24,
+      "tasks": 32,
       "excluded_tasks": [],
-      "solution_tokens": 9208,
-      "solution_bytes": 33574,
-      "hidden_test_tokens": 20029
+      "solution_tokens": 13060,
+      "solution_bytes": 47484,
+      "hidden_test_tokens": 30340
     },
     "c": {
       "rule": "first",
-      "tasks": 24,
+      "tasks": 32,
       "excluded_tasks": [],
-      "solution_tokens": 8642,
-      "solution_bytes": 31778,
-      "hidden_test_tokens": 17726
+      "solution_tokens": 12277,
+      "solution_bytes": 44933,
+      "hidden_test_tokens": 26939
     }
   }
 }

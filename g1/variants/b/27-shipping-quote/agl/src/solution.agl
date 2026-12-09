@@ -1,0 +1,61 @@
+module app
+
+type QuoteError =
+  | InvalidWeight(weight: Int)
+  | InvalidDistance(distance: Int)
+  | TooHeavy(weight: Int, limit: Int)
+
+fn base_cost(; express: Bool, weight: Int, distance: Int) -> Int {
+  let standard = 300 + 40 * weight + 2 * distance
+  return if express { 2 * standard + 500 } else { standard }
+}
+
+fn surcharge(; fragile: Bool, weight: Int, declared_value: Int) -> Int {
+  let insurance = declared_value / 100
+  return if fragile { insurance + 250 + 10 * weight } else { insurance }
+}
+
+fn quote(; express: Bool, fragile: Bool, weight: Int, distance: Int, declared_value: Int)
+  -> Result<Int, QuoteError>
+{
+  if weight < 1 {
+    return Err(InvalidWeight(weight))
+  }
+  if distance < 1 {
+    return Err(InvalidDistance(distance))
+  }
+  let limit = if express { 20 } else { 50 }
+  if weight > limit {
+    return Err(TooHeavy(weight: weight, limit: limit))
+  }
+  let base = base_cost(express: express, weight: weight, distance: distance)
+  return Ok(base + surcharge(fragile: fragile, weight: weight, declared_value: declared_value))
+}
+
+fn best_service(; fragile: Bool, weight: Int, distance: Int, declared_value: Int, budget: Int)
+  -> Result<String, QuoteError>
+{
+  let express = quote(
+    express: true,
+    fragile: fragile,
+    weight: weight,
+    distance: distance,
+    declared_value: declared_value,
+  )
+  match express {
+    Ok(cost) => {
+      if cost <= budget {
+        return Ok("express")
+      }
+    },
+    Err(_) => {},
+  }
+  let standard = quote(
+    express: false,
+    fragile: fragile,
+    weight: weight,
+    distance: distance,
+    declared_value: declared_value,
+  )?
+  return Ok(if standard <= budget { "standard" } else { "none" })
+}

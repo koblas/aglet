@@ -1,0 +1,59 @@
+module app
+
+import std.list
+import std.string
+
+type Canvas = { width: Int, height: Int, rows: List<List<String>> }
+
+fn new_canvas(width: Int; height: Int, fill: String) -> Canvas {
+  let cells = list.repeat(fill, count: width.max(0))
+  return Canvas(width: width, height: height, rows: list.repeat(cells, count: height.max(0)))
+}
+
+impl Canvas {
+  fn set(mut self, x: Int; y: Int, ch: String) {
+    if x < 0 || x >= self.width {
+      return
+    }
+    match self.rows.get(y) {
+      Some(cells) => {
+        var changed = cells
+        let _ = changed.replace(x, item: ch)
+        let _ = self.rows.replace(y, item: changed)
+      },
+      None => {},
+    }
+  }
+
+  fn hline(mut self, x: Int; y: Int, length: Int, ch: String) {
+    for i in 0..<length {
+      self.set(x + i, y: y, ch: ch)
+    }
+  }
+
+  fn vline(mut self, x: Int; y: Int, length: Int, ch: String) {
+    for i in 0..<length {
+      self.set(x, y: y + i, ch: ch)
+    }
+  }
+
+  fn rect(mut self, x: Int; y: Int, width: Int, height: Int, filled: Bool, ch: String) {
+    if width <= 0 || height <= 0 {
+      return
+    }
+    if filled {
+      for i in 0..<height {
+        self.hline(x, y: y + i, length: width, ch: ch)
+      }
+    } else {
+      self.hline(x, y: y, length: width, ch: ch)
+      self.hline(x, y: y + height - 1, length: width, ch: ch)
+      self.vline(x, y: y, length: height, ch: ch)
+      self.vline(x + width - 1, y: y, length: height, ch: ch)
+    }
+  }
+
+  fn render(self) -> List<String> {
+    self.rows.map(fn(cells) { string.concat(cells) })
+  }
+}

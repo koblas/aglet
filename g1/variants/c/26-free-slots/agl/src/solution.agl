@@ -1,0 +1,45 @@
+module app
+
+fn to_minutes(hour: Int; minute: Int) -> Int {
+  hour * 60 + minute
+}
+
+fn overlap(start: Int; end: Int, other_start: Int, other_end: Int) -> Int {
+  let shared = end.min(other_end) - start.max(other_start)
+  return shared.max(0)
+}
+
+fn conflicts(meetings: List<(Int, Int)>; start: Int, end: Int) -> Int {
+  var count = 0
+  for (meeting_start, meeting_end) in meetings {
+    if overlap(start, end: end, other_start: meeting_start, other_end: meeting_end) > 0 {
+      count = count + 1
+    }
+  }
+  return count
+}
+
+fn free_slots(meetings: List<(Int, Int)>; day_start: Int, day_end: Int, min_length: Int)
+  -> List<(Int, Int)>
+{
+  var slots: List<(Int, Int)> = []
+  var cursor = day_start
+  for (start, end) in meetings.sort_by(fn((start, _)) { start }) {
+    if start > cursor && start.min(day_end) - cursor >= min_length {
+      slots.push((cursor, start.min(day_end)))
+    }
+    cursor = cursor.max(end)
+  }
+  if day_end - cursor >= min_length {
+    slots.push((cursor, day_end))
+  }
+  return slots
+}
+
+fn busy_minutes(meetings: List<(Int, Int)>; day_start: Int, day_end: Int) -> Int {
+  var busy = day_end - day_start
+  for (start, end) in free_slots(meetings, day_start: day_start, day_end: day_end, min_length: 1) {
+    busy = busy - (end - start)
+  }
+  return busy
+}

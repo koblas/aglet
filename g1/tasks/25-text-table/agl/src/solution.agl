@@ -1,0 +1,49 @@
+module app
+
+import std.list
+import std.string
+
+fn pad(text: String; width: Int, fill: String, right_align: Bool) -> String {
+  let missing = width - text.len()
+  if missing <= 0 {
+    return text
+  }
+  let padding = string.concat(list.repeat(fill, count: missing))
+  return if right_align { f"{padding}{text}" } else { f"{text}{padding}" }
+}
+
+fn row(cells: List<String>; widths: List<Int>, separator: String, right_align: Bool) -> String {
+  var out: List<String> = []
+  for (cell, width) in cells.zip(widths) {
+    out.push(pad(cell, width: width, fill: " ", right_align: right_align))
+  }
+  return string.join(out, separator: separator)
+}
+
+fn table(
+  header: List<String>,
+  rows: List<List<String>>;
+  separator: String,
+  rule: String,
+  right_align: Bool,
+)
+  -> List<String>
+{
+  var widths: List<Int> = []
+  for (i, name) in header.enumerate() {
+    var width: Int = name.len()
+    for cells in rows {
+      width = width.max(cells.get(i).or("").len())
+    }
+    widths.push(width)
+  }
+  let rules = widths.map(fn(width) { pad("", width: width, fill: rule, right_align: false) })
+  var out = [
+    row(header, widths: widths, separator: separator, right_align: false),
+    string.join(rules, separator: separator),
+  ]
+  for cells in rows {
+    out.push(row(cells, widths: widths, separator: separator, right_align: right_align))
+  }
+  return out
+}

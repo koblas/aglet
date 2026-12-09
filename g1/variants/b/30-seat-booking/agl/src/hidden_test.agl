@@ -1,0 +1,142 @@
+module app
+
+// 3 rows of 8: ann holds row 1 seats 3-5, bob row 1 seats 7-8, cy row 2 seats 1-8.
+fn hidden_hall() -> Hall {
+  var hidden_new = new_hall(rows: 3, seats_per_row: 8)
+  assert book(hall: mut hidden_new, name: "ann", row: 1, first: 3, last: 5) ==
+    Ok(3), "the setup books ann"
+  assert book(hall: mut hidden_new, name: "bob", row: 1, first: 7, last: 8) ==
+    Ok(2), "the setup books bob"
+  assert book(hall: mut hidden_new, name: "cy", row: 2, first: 1, last: 8) ==
+    Ok(8), "the setup books cy"
+  return hidden_new
+}
+
+fn test_is_free(t: Test) {
+  let hidden_h = hidden_hall()
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 1, last: 2), want: true)
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 6, last: 6), want: true)
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 1, last: 3), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 5, last: 6), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 1, last: 8), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 2, first: 4, last: 4), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 1, last: 8), want: true)
+}
+
+fn test_is_free_outside_the_hall(t: Test) {
+  let hidden_h = hidden_hall()
+  t.equal(got: is_free(hall: hidden_h, row: 0, first: 1, last: 2), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 4, first: 1, last: 2), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 0, last: 2), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 7, last: 9), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 5, last: 4), want: false)
+}
+
+fn test_book(t: Test) {
+  var hidden_h = hidden_hall()
+  t.equal(got: book(hall: mut hidden_h, name: "dee", row: 1, first: 1, last: 2), want: Ok(2))
+  t.equal(got: book(hall: mut hidden_h, name: "dee", row: 1, first: 6, last: 6), want: Ok(1))
+  t.equal(got: book(hall: mut hidden_h, name: "eve", row: 3, first: 2, last: 7), want: Ok(6))
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 1, last: 1), want: false)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 1, last: 1), want: true)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 8, last: 8), want: true)
+}
+
+fn test_book_taken(t: Test) {
+  var hidden_h = hidden_hall()
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 1, first: 1, last: 4),
+    want: Err(SeatTaken(seat: 3, holder: "ann")),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 1, first: 4, last: 8),
+    want: Err(SeatTaken(seat: 4, holder: "ann")),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 1, first: 6, last: 8),
+    want: Err(SeatTaken(seat: 7, holder: "bob")),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "ann", row: 2, first: 8, last: 8),
+    want: Err(SeatTaken(seat: 8, holder: "cy")),
+  )
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 1, last: 2), want: true)
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 6, last: 6), want: true)
+}
+
+fn test_book_errors_in_order(t: Test) {
+  var hidden_h = hidden_hall()
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 0, first: 0, last: 9),
+    want: Err(NoSuchRow(0)),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 4, first: 1, last: 2),
+    want: Err(NoSuchRow(4)),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 1, first: 0, last: 4),
+    want: Err(BadRange(first: 0, last: 4)),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 2, first: 5, last: 9),
+    want: Err(BadRange(first: 5, last: 9)),
+  )
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 3, first: 6, last: 5),
+    want: Err(BadRange(first: 6, last: 5)),
+  )
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 1, last: 8), want: true)
+}
+
+fn test_cancel(t: Test) {
+  var hidden_h = hidden_hall()
+  t.equal(got: book(hall: mut hidden_h, name: "ann", row: 3, first: 1, last: 4), want: Ok(4))
+  t.equal(got: cancel(hall: mut hidden_h, name: "ann"), want: 7)
+  t.equal(got: cancel(hall: mut hidden_h, name: "ann"), want: 0)
+  t.equal(got: cancel(hall: mut hidden_h, name: "zed"), want: 0)
+  t.equal(got: is_free(hall: hidden_h, row: 1, first: 1, last: 6), want: true)
+  t.equal(got: is_free(hall: hidden_h, row: 3, first: 1, last: 8), want: true)
+  t.equal(
+    got: book(hall: mut hidden_h, name: "dee", row: 1, first: 5, last: 7),
+    want: Err(SeatTaken(seat: 7, holder: "bob")),
+  )
+}
+
+fn test_find_block(t: Test) {
+  let hidden_h = hidden_hall()
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 1), want: Some(1))
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 2), want: Some(1))
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 3), want: None)
+  t.equal(got: find_block(hall: hidden_h, row: 2, size: 1), want: None)
+  t.equal(got: find_block(hall: hidden_h, row: 3, size: 8), want: Some(1))
+  t.equal(got: find_block(hall: hidden_h, row: 3, size: 9), want: None)
+  t.equal(got: find_block(hall: hidden_h, row: 3, size: 0), want: None)
+  t.equal(got: find_block(hall: hidden_h, row: 4, size: 1), want: None)
+}
+
+fn test_find_block_after_bookings(t: Test) {
+  var hidden_h = hidden_hall()
+  t.equal(got: book(hall: mut hidden_h, name: "dee", row: 1, first: 1, last: 1), want: Ok(1))
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 1), want: Some(2))
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 2), want: None)
+  t.equal(got: cancel(hall: mut hidden_h, name: "ann"), want: 3)
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 5), want: Some(2))
+  t.equal(got: find_block(hall: hidden_h, row: 1, size: 6), want: None)
+}
+
+fn test_book_anywhere(t: Test) {
+  var hidden_h = hidden_hall()
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "dee", size: 2), want: Some((1, 1)))
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "eve", size: 2), want: Some((3, 1)))
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "fay", size: 1), want: Some((1, 6)))
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "gus", size: 6), want: Some((3, 3)))
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "hal", size: 1), want: None)
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "hal", size: 0), want: None)
+  t.equal(got: cancel(hall: mut hidden_h, name: "eve"), want: 2)
+  t.equal(
+    got: book(hall: mut hidden_h, name: "hal", row: 3, first: 2, last: 3),
+    want: Err(SeatTaken(seat: 3, holder: "gus")),
+  )
+  t.equal(got: book_anywhere(hall: mut hidden_h, name: "hal", size: 2), want: Some((3, 1)))
+}

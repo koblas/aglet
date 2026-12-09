@@ -1,0 +1,48 @@
+module app
+
+fn points(from: Int; to: Int, step: Positive) -> List<Int> {
+  var out: List<Int> = []
+  var x = from
+  while x <= to {
+    out.push(x)
+    x = x + step
+  }
+  return out
+}
+
+fn sample(f: fn(Int) -> Int; from: Int, to: Int, step: Positive) -> List<(Int, Int)> {
+  points(from, to: to, step: step).map(fn(x) { (x, f(x)) })
+}
+
+fn count_where(keep: fn(Int) -> Bool; from: Int, to: Int, step: Positive) -> Int {
+  points(from, to: to, step: step).filter(keep).len()
+}
+
+fn first_where(keep: fn(Int) -> Bool; from: Int, to: Int, step: Positive) -> Option<Int> {
+  points(from, to: to, step: step).find(keep)
+}
+
+fn highest(f: fn(Int) -> Int; from: Int, to: Int, step: Positive) -> Option<(Int, Int)> {
+  var best: Option<(Int, Int)> = None
+  for (x, y) in sample(f, from: from, to: to, step: step) {
+    match best {
+      Some((_, top)) => {
+        if y > top {
+          best = Some((x, y))
+        }
+      },
+      None => {
+        best = Some((x, y))
+      },
+    }
+  }
+  return best
+}
+
+fn apply_times(f: fn(Int) -> Int, x: Int; times: Int) -> Int {
+  var value = x
+  for _ in 0..<times {
+    value = f(value)
+  }
+  return value
+}

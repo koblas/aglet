@@ -1,0 +1,136 @@
+module app
+
+fn test_base_cost(t: Test) {
+  t.equal(base_cost(express: false, weight: 1, distance: 1), want: 342)
+  t.equal(base_cost(express: false, weight: 5, distance: 100), want: 700)
+  t.equal(base_cost(express: false, weight: 100, distance: 5), want: 4310)
+  t.equal(base_cost(express: true, weight: 5, distance: 100), want: 1900)
+  t.equal(base_cost(express: true, weight: 1, distance: 1), want: 1184)
+}
+
+fn test_surcharge(t: Test) {
+  t.equal(surcharge(fragile: false, weight: 5, declared_value: 0), want: 0)
+  t.equal(surcharge(fragile: false, weight: 5, declared_value: 2599), want: 25)
+  t.equal(surcharge(fragile: false, weight: 2599, declared_value: 5), want: 0)
+  t.equal(surcharge(fragile: true, weight: 5, declared_value: 0), want: 300)
+  t.equal(surcharge(fragile: true, weight: 5, declared_value: 2599), want: 325)
+  t.equal(surcharge(fragile: true, weight: 12, declared_value: 100), want: 371)
+}
+
+fn test_quote(t: Test) {
+  t.equal(
+    quote(express: false, fragile: false, weight: 5, distance: 100, declared_value: 0),
+    want: Ok(700),
+  )
+  t.equal(
+    quote(express: true, fragile: false, weight: 5, distance: 100, declared_value: 0),
+    want: Ok(1900),
+  )
+  t.equal(
+    quote(express: false, fragile: true, weight: 5, distance: 100, declared_value: 0),
+    want: Ok(1000),
+  )
+  t.equal(
+    quote(express: true, fragile: true, weight: 5, distance: 100, declared_value: 2599),
+    want: Ok(2225),
+  )
+  t.equal(
+    quote(express: false, fragile: false, weight: 10, distance: 30, declared_value: 2000),
+    want: Ok(780),
+  )
+  t.equal(
+    quote(express: false, fragile: false, weight: 30, distance: 10, declared_value: 2000),
+    want: Ok(1540),
+  )
+}
+
+fn test_quote_weight_limits(t: Test) {
+  t.equal(
+    quote(express: true, fragile: false, weight: 20, distance: 1, declared_value: 0),
+    want: Ok(2704),
+  )
+  t.equal(
+    quote(express: true, fragile: false, weight: 21, distance: 1, declared_value: 0),
+    want: Err(TooHeavy(weight: 21, limit: 20)),
+  )
+  t.equal(
+    quote(express: false, fragile: false, weight: 50, distance: 1, declared_value: 0),
+    want: Ok(2302),
+  )
+  t.equal(
+    quote(express: false, fragile: true, weight: 51, distance: 1, declared_value: 0),
+    want: Err(TooHeavy(weight: 51, limit: 50)),
+  )
+}
+
+fn test_quote_errors_in_order(t: Test) {
+  t.equal(
+    quote(express: false, fragile: false, weight: 0, distance: 0, declared_value: 0),
+    want: Err(InvalidWeight(0)),
+  )
+  t.equal(
+    quote(express: true, fragile: false, weight: -3, distance: 10, declared_value: 0),
+    want: Err(InvalidWeight(-3)),
+  )
+  t.equal(
+    quote(express: false, fragile: false, weight: 10, distance: 0, declared_value: 0),
+    want: Err(InvalidDistance(0)),
+  )
+  t.equal(
+    quote(express: true, fragile: false, weight: 99, distance: -7, declared_value: 0),
+    want: Err(InvalidDistance(-7)),
+  )
+}
+
+fn test_best_service(t: Test) {
+  t.equal(
+    best_service(fragile: false, weight: 5, distance: 100, declared_value: 0, budget: 1900),
+    want: Ok("express"),
+  )
+  t.equal(
+    best_service(fragile: false, weight: 5, distance: 100, declared_value: 0, budget: 1899),
+    want: Ok("standard"),
+  )
+  t.equal(
+    best_service(fragile: false, weight: 5, distance: 100, declared_value: 0, budget: 700),
+    want: Ok("standard"),
+  )
+  t.equal(
+    best_service(fragile: false, weight: 5, distance: 100, declared_value: 0, budget: 699),
+    want: Ok("none"),
+  )
+  t.equal(
+    best_service(fragile: true, weight: 5, distance: 100, declared_value: 2599, budget: 2225),
+    want: Ok("express"),
+  )
+  t.equal(
+    best_service(fragile: true, weight: 5, distance: 100, declared_value: 2599, budget: 1025),
+    want: Ok("standard"),
+  )
+}
+
+fn test_best_service_when_express_is_too_heavy(t: Test) {
+  t.equal(
+    best_service(fragile: false, weight: 30, distance: 10, declared_value: 0, budget: 100000),
+    want: Ok("standard"),
+  )
+  t.equal(
+    best_service(fragile: false, weight: 30, distance: 10, declared_value: 0, budget: 1519),
+    want: Ok("none"),
+  )
+}
+
+fn test_best_service_errors(t: Test) {
+  t.equal(
+    best_service(fragile: false, weight: 51, distance: 10, declared_value: 0, budget: 100000),
+    want: Err(TooHeavy(weight: 51, limit: 50)),
+  )
+  t.equal(
+    best_service(fragile: true, weight: 0, distance: 10, declared_value: 0, budget: 100000),
+    want: Err(InvalidWeight(0)),
+  )
+  t.equal(
+    best_service(fragile: false, weight: 5, distance: 0, declared_value: 0, budget: 0),
+    want: Err(InvalidDistance(0)),
+  )
+}

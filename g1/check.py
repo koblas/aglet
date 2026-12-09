@@ -59,6 +59,7 @@ def block(prompt: str, heading: str, lang: str) -> str:
 def stub_lines(src: str, starts: str, body: str) -> str:
     """Give every signature that starts with `starts` the body `body`.
 
+    A signature may be indented: a method inside an `impl` block.
     A signature ends on the first line where its parentheses balance and the
     next line is not more indented continuation of it.
     """
@@ -66,7 +67,7 @@ def stub_lines(src: str, starts: str, body: str) -> str:
     depth = None
     lines = src.splitlines()
     for i, line in enumerate(lines):
-        if depth is None and line.startswith(starts):
+        if depth is None and line.lstrip().startswith(starts):
             depth = 0
         if depth is not None:
             depth += line.count("(") - line.count(")")
