@@ -45,9 +45,9 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 146 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 5 (E0340, E0720, E0730, E0920, E0922) |
 | Codes mapped | 151 |
-| Rows (causes) | 263 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below) |
-| Distinct names | 262 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 256 (the 6 for the five unimplemented codes are not registered) |
+| Rows (causes) | 264 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code) |
+| Distinct names | 263 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 257 (the 6 for the five unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
 
 Retired by #634 (attributes, D-56, D-57): `name-deprecated-replacement-invalid` (the replacement
@@ -307,7 +307,8 @@ matches the `format-` prefix.
 | E0161 | binding never used | `name-binding-unused` | `agl-check/src/scope.rs:pop_scope` | yes |
 | E0162 | import never used | `import-name-unused` | `agl-check/src/imports.rs:finish` | yes |
 | E0163 | `{name}` in a plain string literal | `name-plain-placeholder-forbidden` | `agl-check/src/scope.rs:plain_literal` | yes |
-| E0170 | use of a deprecated function, method or type | `name-function-deprecated` | `agl-check/src/scope.rs:deprecated_use`, `agl-check/src/scope.rs:deprecated_type`, `agl-check/src/types/infer/member.rs:deprecated_method` | yes |
+| E0170 | use of a deprecated function or method | `name-function-deprecated` | `agl-check/src/scope.rs:deprecated_use`, `agl-check/src/types/infer/member.rs:deprecated_method` | yes |
+| — | use of a deprecated type | `name-type-deprecated` | `agl-check/src/scope.rs:deprecated_type` | yes |
 | — | attribute name not in the attribute table | `name-attribute-unknown` | `agl-syntax/src/attrs.rs:attribute` | yes |
 | E0171 | function of an `impl I for T` marked deprecated | `name-impl-deprecation-forbidden` | `agl-check/src/deprecate.rs:build` | yes |
 | E0194 | `self` outside the first parameter of a method | `name-self-misplaced` | `agl-check/src/types/receivers.rs:misplaced_self` | yes |

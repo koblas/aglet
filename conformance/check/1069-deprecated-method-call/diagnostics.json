@@ -21,7 +21,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Box(3)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 64
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 64
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `Box.old`"
+      }
+    ],
     "message": "`Box.old` is deprecated: use made_box",
     "related": [],
     "severity": "error",

@@ -82,7 +82,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `size`"
+      }
+    ],
     "message": "`size` is deprecated: use rates.Table.size_of",
     "related": [],
     "severity": "error",
@@ -101,7 +122,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 51,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 41,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `build`"
+      }
+    ],
     "message": "`build` is deprecated: use Local.make",
     "related": [],
     "severity": "error",

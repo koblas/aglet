@@ -40,7 +40,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "7",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 59
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 59
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `id32`"
+      }
+    ],
     "message": "`id32` is deprecated",
     "related": [],
     "severity": "error",
@@ -59,7 +80,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "[]",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 64
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 64
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `empty`"
+      }
+    ],
     "message": "`empty` is deprecated",
     "related": [],
     "severity": "error",
@@ -78,7 +120,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "None",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 69
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 69
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `nothing`"
+      }
+    ],
     "message": "`nothing` is deprecated",
     "related": [],
     "severity": "error",
@@ -135,7 +198,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Some(1)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 102
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 102
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `one`"
+      }
+    ],
     "message": "`one` is deprecated",
     "related": [],
     "severity": "error",
@@ -154,7 +238,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Ok(x)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 112
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 112
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `ok`"
+      }
+    ],
     "message": "`ok` is deprecated",
     "related": [],
     "severity": "error",

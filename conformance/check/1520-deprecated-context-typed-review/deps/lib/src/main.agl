@@ -1,0 +1,5 @@
+module lib
+
+pub fn blank<T>() -> List<T> {
+  []
+}

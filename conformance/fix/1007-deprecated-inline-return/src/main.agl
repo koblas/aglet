@@ -1,11 +1,11 @@
 module app
 
-// Pins AT-11: a context-typed value, whether in the body (`0`) or substituted
-// from an argument (`pass(3)` into `return base`), gets a fix only where the
-// call site fixes the expected type to the declared result type: a typed
-// constant (`cap`), a typed `let`, a `return` and a function's tail. At an
-// untyped `let` (`w`) the use stays an error with no fix, even with --review.
-// A body and arguments without one (`pass(y)`) are fixed anywhere.
+// Pins AT-11b: a context-typed value, whether in the body (`0`) or substituted
+// from an argument (`pass(3)` into `return base`), makes the fix review at every
+// site: a typed constant (`cap`), a typed `let`, a `return`, a function's tail and
+// an untyped `let` (`w`). Applied with --review, `w` becomes `Int` and `z > w` no
+// longer type-checks, which is why the fix is review. A body and arguments
+// without one (`pass(y)`) keep the safe fix.
 
 @deprecated
 pub fn pass(base: Int) -> Int {

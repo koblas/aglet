@@ -2,7 +2,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `a`"
+      }
+    ],
     "message": "`a` is deprecated: use nope",
     "related": [],
     "severity": "error",
@@ -21,7 +42,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `c`"
+      }
+    ],
     "message": "`c` is deprecated: use Counter.nope",
     "related": [],
     "severity": "error",
@@ -80,7 +122,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `e`"
+      }
+    ],
     "message": "`e` is deprecated: use ghost.f",
     "related": [],
     "severity": "error",

@@ -1330,7 +1330,6 @@ impl Walk<'_, '_> {
             call,
             receiver: Some(receiver),
             names,
-            table,
             imports,
             generic: &self.env.deps.generic,
         };

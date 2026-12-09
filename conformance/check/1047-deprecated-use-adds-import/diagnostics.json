@@ -239,7 +239,7 @@
     "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
-        "applicability": "safe",
+        "applicability": "review",
         "edits": [
           {
             "replace": "string.join([\"a\"], separator: json.encode(1))",

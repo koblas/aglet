@@ -1,13 +1,13 @@
 module app
 
 // Pins where name-function-deprecated carries no fix (fix pass). Inside a placeholder,
-// an inlined string literal or f-string, brace or line break (IMP-7). A context-typed
-// value (a number, `[]`, `None`, a call of `Some`, `Ok` or another generic variant),
-// from the body or an argument, where the site does not fix the expected type to the
-// declared result type: an untyped `let` (AT-11). A parameter the body never uses whose argument is not a literal (AT-18),
-// and a call whose shape does not fit. A review fix where the call sits in a later
-// `else if` condition, right of `&&`, or in a lambda (AT-7). A self-recursive body:
-// its own call is not a use; callers get no fix (AT-19).
+// an inlined string literal or f-string, brace or line break (IMP-7). A parameter the
+// body never uses whose argument is not a literal (AT-18), and a call whose shape does
+// not fit. A review fix with `let` lines where the call sits in a later `else if`
+// condition, right of `&&`, or in a lambda (AT-7). A self-recursive body: its own call
+// is not a use; callers get no fix (AT-19). A context-typed value (a number, `[]`,
+// `None`, a call of `Some`, `Ok` or another generic variant), from the body or an
+// argument, at an untyped `let` does get a fix, labelled review (AT-11b).
 
 pub fn g() -> Int {
   base()

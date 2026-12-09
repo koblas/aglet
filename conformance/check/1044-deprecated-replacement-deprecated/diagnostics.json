@@ -2,7 +2,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `fetch`"
+      }
+    ],
     "message": "`fetch` is deprecated: use lookup",
     "related": [],
     "severity": "error",
@@ -21,7 +42,28 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `spin`"
+      }
+    ],
     "message": "`spin` is deprecated: use spin",
     "related": [],
     "severity": "error",

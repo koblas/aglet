@@ -4,10 +4,11 @@
 
 use crate::Unit;
 use crate::imports::FileImports;
-use crate::inline::{self, BodyCx, Migration};
+use crate::inline::{self, BodyCx, Generic, Migration};
 use crate::items::{ItemTable, inherent_type};
 use crate::modules::Package;
 use crate::syntax::Ast;
+use crate::types::std_sigs::StdSigs;
 use agl_syntax::{Diagnostic, Keyword, SyntaxKind, TokenKind};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -40,9 +41,8 @@ pub(crate) struct Deprecations {
     pub(crate) types: HashMap<(usize, String), Deprecation>,
     /// The `let` names inline fixes have taken, per function (AT-6).
     pub(crate) names: inline::Names,
-    /// The variants of every generic sum type of the program, by name: a
-    /// call of one is context-typed (AT-11).
-    pub(crate) generic: HashSet<String>,
+    /// What is context-typed by name (AT-11b).
+    pub(crate) generic: inline::Generic,
 }
 
 /// Collects every `@deprecated` function, and reports
@@ -52,11 +52,30 @@ pub(crate) fn build(
     units: &[Unit],
     tables: &[ItemTable],
     imports: &[FileImports],
+    std: &StdSigs,
     out: &mut [Vec<Diagnostic>],
 ) -> Deprecations {
     let mut deps = Deprecations::default();
     let hidden = hidden_members(pkg, units, tables);
-    let generic = generic_variants(units);
+    // Only a migration reads these; a build with no `@deprecated` text has
+    // none (a false hit only builds them).
+    let has_deprecated = units
+        .iter()
+        .any(|u| u.ast().is_some_and(|a| a.src.contains("deprecated")));
+    let generic = if has_deprecated {
+        let (fns, mut assoc) = generic_fns(units);
+        for (ty, names) in std.unfixed_assoc() {
+            assoc.entry(ty.to_string()).or_default().extend(names);
+        }
+        Generic {
+            variants: generic_variants(units),
+            fns,
+            std_fns: std.unfixed_fns(),
+            assoc,
+        }
+    } else {
+        Generic::default()
+    };
     let empty_table = ItemTable::default();
     let empty_imports = FileImports::default();
     let empty_hidden = HashSet::new();
@@ -185,6 +204,52 @@ fn generic_variants(units: &[Unit]) -> HashSet<String> {
         }
     }
     out
+}
+
+/// The functions of the build's packages that declare a type parameter
+/// their parameter list does not fix, by name alone, as
+/// `generic_variants` (AT-11b): the free ones, then the associated ones
+/// (no `self`) of each inherent `impl`, by type name, counting the
+/// `impl`'s type parameters (`impl<T> Box<T> { fn make() -> Box<T> }`).
+fn generic_fns(units: &[Unit]) -> (HashSet<String>, HashMap<String, HashSet<String>>) {
+    let mut free = HashSet::new();
+    let mut assoc: HashMap<String, HashSet<String>> = HashMap::new();
+    for u in units {
+        let Some(ast) = u.ast() else { continue };
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        for n in ast.nodes(root) {
+            match ast.kind(n) {
+                Some(SyntaxKind::FnDecl) => {
+                    if inline::unfixed_type_param(&ast, n, None)
+                        && let Some(t) = ast.lower(n)
+                    {
+                        free.insert(ast.text(t).to_string());
+                    }
+                }
+                Some(SyntaxKind::ImplDecl) => {
+                    let Some(ty) = inherent_type(&ast, n) else {
+                        continue;
+                    };
+                    for f in ast.nodes(n) {
+                        if ast.kind(f) == Some(SyntaxKind::FnDecl)
+                            && !takes_self(&ast, f)
+                            && inline::unfixed_type_param(&ast, f, Some(n))
+                            && let Some(t) = ast.lower(f)
+                        {
+                            assoc
+                                .entry(ty.clone())
+                                .or_default()
+                                .insert(ast.text(t).to_string());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    (free, assoc)
 }
 
 /// Per module, the names of the fields and methods other modules cannot

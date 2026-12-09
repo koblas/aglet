@@ -4,7 +4,7 @@
 //! syntax tree is dropped after lowering, so no per-file pass sees it.
 
 use super::env::{Param, Sig};
-use super::ty::{Bound, Def, ParamId, Prim, Ty};
+use super::ty::{Bound, Def, ParamId, Prim, Ty, find_param};
 use crate::std_lib;
 use crate::syntax::Ast;
 use agl_syntax::{Child, Keyword, Punct, SyntaxKind, TokenKind};
@@ -429,6 +429,37 @@ impl StdSigs {
     /// Function `name` of std module `module`.
     pub(crate) fn function(&self, module: &str, name: &str) -> Option<&Rc<Sig>> {
         self.functions.get(module)?.get(name)
+    }
+
+    /// The names, by std module, of each std function that leaves a type
+    /// parameter unfixed (`json.decode`; see [`unfixed`]): a call without
+    /// type arguments takes it from the expected type (AT-11b).
+    pub(crate) fn unfixed_fns(&self) -> HashMap<&'static str, HashSet<String>> {
+        let mut out: HashMap<&'static str, HashSet<String>> = HashMap::new();
+        for (&m, fs) in &self.functions {
+            for (name, sig) in fs {
+                if unfixed(sig) {
+                    out.entry(m).or_default().insert(name.clone());
+                }
+            }
+        }
+        out
+    }
+
+    /// The names, by type name, of each associated function (no receiver)
+    /// of a prelude or std type that leaves a type parameter of its `impl`
+    /// or its own unfixed (`Seq.empty`; see [`unfixed`]), as
+    /// [`Self::unfixed_fns`] (AT-11b).
+    pub(crate) fn unfixed_assoc(&self) -> HashMap<&'static str, HashSet<String>> {
+        let mut out: HashMap<&'static str, HashSet<String>> = HashMap::new();
+        for (&owner, ms) in &self.members {
+            for (name, sig) in ms {
+                if sig.receiver.is_none() && unfixed(sig) {
+                    out.entry(owner.name()).or_default().insert(name.clone());
+                }
+            }
+        }
+        out
     }
 
     /// Constant `name` of std module `module`.
@@ -1145,9 +1176,39 @@ pub(crate) fn std_type(module: &str, name: &str) -> Option<(&'static str, &'stat
     Some((sm.name, x))
 }
 
+/// Whether `sig` declares a type parameter (its `impl`'s or its own) that
+/// no parameter's type names. The package side decides the same from the
+/// syntax, in `inline::unfixed_type_param`; keep the two in step (the
+/// test `std_and_package_agree_on_unfixed` there pairs them).
+pub(crate) fn unfixed(sig: &Sig) -> bool {
+    sig.tparams.iter().any(|tp| {
+        !sig.params
+            .iter()
+            .any(|p| find_param(&p.ty, 0, &|q| q == tp).is_some())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A std function or associated function counts as leaving a type
+    /// parameter unfixed only when no parameter names it (AT-11b).
+    #[test]
+    fn unfixed_functions_are_those_whose_parameters_miss_a_type_parameter() {
+        let std = StdSigs::load();
+        let fns = std.unfixed_fns();
+        let has = |m: &str, f: &str| fns.get(m).is_some_and(|s| s.contains(f));
+        assert!(has("json", "decode"));
+        assert!(!has("json", "encode"));
+        assert!(!has("string", "concat"));
+        let assoc = std.unfixed_assoc();
+        let has = |t: &str, f: &str| assoc.get(t).is_some_and(|s| s.contains(f));
+        assert!(has("Seq", "empty"));
+        assert!(!has("Seq", "repeat"));
+        // A method's type parameter is fixed by its receiver.
+        assert!(!has("Seq", "map"));
+    }
 
     /// Every embedded file parses clean and lowers with no unresolved name.
     #[test]

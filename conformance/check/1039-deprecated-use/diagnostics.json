@@ -117,7 +117,7 @@
     "docs": "agl explain name-function-deprecated",
     "fixes": [
       {
-        "applicability": "safe",
+        "applicability": "review",
         "edits": [
           {
             "replace": "pricing.Money.usd(5)",

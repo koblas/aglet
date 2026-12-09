@@ -399,7 +399,10 @@ Fix: join the delimiter onto the last content line (safe).";
         "A plain literal is a constant, so `{name}` in one is two braces and a word. When `name` is a binding in scope, this is almost always a missing `f`.\n\nExample: `\"hello {name}\"`.\n\nFix: `f\"hello {name}\"` to embed the value, or `\"hello \\{name}\"` to keep the braces.";
     "name-function-deprecated", false,
         "use of a deprecated function",
-        "A function, method or type marked `@deprecated` may not be used, in its own package or in one that depends on it; test files are exempt. A function's body is its migration: when the body is one expression or one `return`, the fix puts it in place of the call, each argument where its parameter stood.\n\nExample: `pricing.lookup(io, source, sku)` where `lookup` is `@deprecated` and its body is `price_of(io, source, sku, currency: Currency.Usd)`.\n\nFix: `pricing.price_of(io, source, sku, currency: Currency.Usd)`, adding any import the file lacks; safe when nothing is evaluated twice, dropped or reordered, otherwise a review fix that binds the arguments with `let` first. A type has no fix: use the type its message names.";
+        "A function or method marked `@deprecated` may not be used, in its own package or in one that depends on it; test files are exempt. A function's body is its migration: when the body is one expression or one `return`, the fix puts it in place of the call, each argument where its parameter stood.\n\nExample: `pricing.lookup(io, source, sku)` where `lookup` is `@deprecated` and its body is `price_of(io, source, sku, currency: Currency.Usd)`.\n\nFix: `pricing.price_of(io, source, sku, currency: Currency.Usd)`, adding any import the file lacks; safe when nothing is evaluated twice, dropped or reordered and nothing inlined takes its type from context (a numeric literal, `[]`, `None`, a lambda), otherwise a review fix, which binds the arguments with `let` first when they would run out of order.";
+    "name-type-deprecated", false,
+        "use of a deprecated type",
+        "A type marked `@deprecated` may not be used outside its own declaration and its own `impl`, in its own package or in one that depends on it; test files are exempt. There is no automatic fix: the language has no type aliases, so the old type and the new one cannot stand for each other.\n\nExample: `fn area(s: Shape) -> Int` where `Shape` is `@deprecated(\"use Figure\")`.\n\nFix: use the type the message names, `fn area(s: Figure) -> Int`.";
     "name-impl-deprecation-forbidden", false,
         "function of an `impl I for T` cannot be deprecated",
         "A function of `impl I for T` cannot carry `@deprecated`. Callers also reach it through the interface (operators, bounds, interpolation), where no migration applies, and the impl must keep it.\n\nExample: `impl Show for Money { @deprecated fn show(self) -> String { … } }`.\n\nFix: remove the attribute, or deprecate a function that is not part of an interface impl.";
@@ -931,6 +934,7 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "import-name-unused",
     "name-plain-placeholder-forbidden",
     "name-function-deprecated",
+    "name-type-deprecated",
     "name-impl-deprecation-forbidden",
     "name-attribute-unknown",
     "name-self-misplaced",

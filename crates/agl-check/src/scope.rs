@@ -2184,7 +2184,6 @@ impl Walk<'_, '_> {
             call,
             receiver: None,
             names: &self.deps.names,
-            table: self.table,
             imports: self.imports,
             generic: &self.deps.generic,
         };
@@ -2205,9 +2204,9 @@ impl Walk<'_, '_> {
         });
     }
 
-    /// `name-function-deprecated` for a use of type `name` of module `m`
-    /// when it is deprecated, outside its own declaration and `impl` blocks
-    /// and outside test files (decision AT-1). There is no fix.
+    /// `name-type-deprecated` for a use of type `name` of module `m` when it
+    /// is deprecated, outside its own declaration and `impl` blocks and
+    /// outside test files (decision AT-1b). There is no fix.
     fn deprecated_type(&mut self, m: usize, name: &str, span: Span) {
         let Some(dep) = self.deps.types.get(&(m, name.to_string())) else {
             return;
@@ -2237,7 +2236,7 @@ impl Walk<'_, '_> {
         let written = self.ast.src.get(span.range()).unwrap_or_default();
         let message = deprecated_message(written, dep.message.as_deref());
         self.out
-            .push(Diagnostic::error("name-function-deprecated", span, message));
+            .push(Diagnostic::error("name-type-deprecated", span, message));
     }
 
     /// The import named by the first segment of a `FieldExpr` path.
