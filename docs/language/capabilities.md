@@ -207,6 +207,54 @@ see [Contracts and refinements](contracts.md). A channel `Sender` or
 `Receiver` is an ordinary value that can be stored, and each operation on one
 takes an `Io`, so a pure function can hold a channel and cannot use it.
 
+## Foreign functions
+
+`foreign fn` binds a C function, and `foreign resource type` a C handle. The
+text after `=` is the C symbol. Foreign code sits outside every guarantee of
+the language, so it is off until a person turns it on: a package may declare
+foreign items only when the root `agl.toml` lists it under
+`[grants] foreign`.
+
+```rust title="AGL, rejected"
+module app
+
+foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
+
+pub fn bound(size: Int) -> Int {
+  compress_bound(size)
+}
+```
+
+```text title="agl check"
+src/main.agl:3:12-3:26: error[foreign-grant-missing] foreign function `compress_bound` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it
+  docs: agl explain foreign-grant-missing
+```
+
+The grant is two lines in the manifest, and a review sees them:
+
+<!-- agl: file agl.toml -->
+```toml title="agl.toml"
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[grants]
+foreign = ["app"]
+```
+
+<!-- agl: run check -->
+
+With the grant, `agl check` accepts the program.
+
+| Rule | Detail |
+| --- | --- |
+| The symbol | A C identifier. Anything else is [`foreign-symbol-invalid`](../toolchain/diagnostics/foreign.md#foreign-symbol-invalid) |
+| What crosses | Integers, floats and `Bool` by value, `Bytes` and `String` lent for the call, and foreign resource types. A record, a sum type or a collection is [`foreign-signature-type-invalid`](../toolchain/diagnostics/foreign.md#foreign-signature-type-invalid) |
+| No receiver | A foreign function is not a method: `self` is [`foreign-receiver-forbidden`](../toolchain/diagnostics/foreign.md#foreign-receiver-forbidden) |
+| Capabilities | A capability parameter is not passed to C. It records the authority the caller must hold |
+| Purity | A foreign function with no capability parameter is trusted to be pure. The checker cannot look inside it |
+
 ## What the compiler rejects
 
 ### A capability that was not passed
@@ -322,6 +370,10 @@ of plain data and functions that take the capability beside it.
 - Under `agl run`, `Fs`, `Net`, `Proc`, `Rand` and `io.console.read_line` are
   not built yet: the program stops with exit status 2 at the first call. All
   of them run under `agl test`, on the simulated `Io`.
+
+- Calling a foreign function is not built yet. `agl check` checks the
+  declaration and every call, and `agl run` stops with exit status 2 at the
+  first call.
 
 ## Look it up
 

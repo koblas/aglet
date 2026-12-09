@@ -120,6 +120,49 @@ not until it has an `impl Show`, and `List`, `Map`, `Set` and tuples do not
 at all: `f"{xs}"` on a list is `type-bound-not-satisfied`, and its message
 names `string.debug(xs)`.
 
+### `Self`
+
+`Self` is a type. In an interface it stands for whichever type implements
+the interface, and in an `impl` for the type the block belongs to. It appears
+wherever a type does: a parameter, a result or a type argument.
+
+```rust title="AGL"
+module app
+
+interface Joined {
+  fn join(self, other: Self) -> Self
+}
+
+type Span = { low: Int, high: Int }
+
+impl Joined for Span {
+  fn join(self, other: Span) -> Span {
+    Span(low: self.low.min(other.low), high: self.high.max(other.high))
+  }
+}
+
+impl Span {
+  fn point(at: Int) -> Self {
+    Span(low: at, high: at)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let both = Span.point(2).join(Span.point(9))
+  io.console.print(f"{both.low} {both.high}")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+2 9
+```
+
+`Self` never names a value. Rust's `Self(…)` and `Self { … }` have no AGL
+form: a value is built by the type's own name, `Span(…)`, and `Self(…)` is
+`syntax-token-unexpected`. The receiver is the lower-case `self`:
+[Functions](functions.md#methods-and-associated-items) covers it.
+
 ## Laws
 
 An interface may state laws. A law is a block that yields `Bool`, and its

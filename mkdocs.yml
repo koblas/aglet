@@ -88,7 +88,9 @@ nav:
       - Capabilities: tour/08-capabilities.md
       - Tests: tour/09-tests.md
       - Contracts: tour/10-contracts.md
-      - Where to go next: tour/11-next.md
+      - Tasks: tour/11-tasks.md
+      - Select: tour/12-select.md
+      - Where to go next: tour/13-next.md
   - Language:
       - language/index.md
       - Values:
@@ -113,6 +115,7 @@ nav:
           - Tests: language/tests.md
       - Programs:
           - Modules and packages: language/modules.md
+      - Keywords: language/keywords.md
       - Grammar: language/grammar.md
       - Deliberate omissions: language/omissions.md
       - Compared with Go and Rust:

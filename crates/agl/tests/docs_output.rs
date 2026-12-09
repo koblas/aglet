@@ -106,7 +106,7 @@ const PROSE_ONLY: &[(&str, &str)] = &[
         "a catalog in tables: no code fences",
     ),
     (
-        "tour/11-next.md",
+        "tour/13-next.md",
         "the tour's last page: links onward, no code",
     ),
     (

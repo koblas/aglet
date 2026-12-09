@@ -1,10 +1,10 @@
 # Where to go next
 
 The tour covered packages, values, functions, records, sum types, `Option`
-and `Result`, loops, capabilities, tests and contracts, each in one program.
-It left out methods and `impl` blocks, interfaces, generics, imports, `Map`
-and `Set`, closures, resources, and tasks and channels. Each has a page
-below.
+and `Result`, loops, capabilities, tests, contracts, tasks and `select`,
+each in one program. It left out methods and `impl` blocks, interfaces,
+generics, imports, `Map` and `Set`, closures, resources, and deadlines and
+shared state between tasks. Each has a page below.
 
 ## Read about one feature
 
@@ -36,8 +36,9 @@ the compiler rejects.
   signature limits what a function can do.
 - [Values and resources](../language/resources.md): how values copy, and
   how a `resource type` owns something such as an open file.
-- [Concurrency](../language/concurrency.md): tasks in groups, deadlines and
-  cancellation.
+- [Concurrency](../language/concurrency.md): why a call that waits is a
+  plain call, then groups, deadlines and cancellation, channels, `select`,
+  shared state and the seeded scheduler that tests run on.
 - [Contracts and refinements](../language/contracts.md): what the checker
   proves about `requires`, `ensures` and refinement types, and what it
   leaves to run time.
@@ -45,6 +46,8 @@ the compiler rejects.
   `Test`, and the simulated world tests run against.
 - [Modules and packages](../language/modules.md): directories as modules,
   `pub` and `import`.
+- [Keywords](../language/keywords.md): every reserved word, with what it
+  does and an example.
 - [Grammar](../language/grammar.md): the lexical rules and every
   production, with accepted and rejected lines.
 

@@ -38,6 +38,11 @@ word_enum! {
     }
 }
 
+/// The contextual words: each has a meaning in one position (`result` and
+/// `old` inside an `ensures` clause, `len` and `matching` after the base type
+/// of a refinement) and lexes as an ordinary name everywhere.
+pub const CONTEXTUAL: [&str; 4] = ["result", "old", "len", "matching"];
+
 word_enum! {
     Punct {
         Plus = "+", Minus = "-", Star = "*", Slash = "/", Percent = "%",

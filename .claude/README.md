@@ -245,6 +245,7 @@ prints with what the page shows.
 | A page that compares nothing fails unless listed | `agl-docs` 4 | The first version of the test passed nine pages with no steps, two of which showed `$ agl` output in untitled fences |
 | No blessing for pages | `agl-docs` 6 | A page is prose around its output: new output usually means a sentence is false too. Attributes landing on `main` changed five pages' prose, not only their output |
 | `run check` on programs shown without output | `agl-docs` 4 | The compare pages' four AGL programs had failed `agl check` unnoticed since the checker was built |
+| Every keyword has descriptive documentation | `agl-docs` 5 | User ruling, 2026-12-09. `select` had a full reference section but no tour lesson, landing mention or `llms.txt` entry. An audit of 46 words found 5 only mentioned (`todo`, `foreign`, `true`, `false`, `Self`). `docs_keywords.rs` reads the word list from the lexer |
 
 The test found two pages wrong on its first full run: `modules.md` never showed the
 `billing` manifest its program needs, and `capabilities.md` showed `src/api.agli` with no
