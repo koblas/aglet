@@ -1,0 +1,42 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "/// Doc below the attribute.\n@deprecated\nfn a() -> Int { 1 }\n\n@noalloc\nfn b() -> Int { 1 }\n\n/// First doc.\n/// Second doc.\n@deprecated\n@noalloc\nfn d() -> Int { 1 }\n\ntype T = { n: Int }\n\nimpl T {\n  /// Method doc.\n  @deprecated\n  @noalloc\n  fn e(self) -> Int {\n    self.n\n  }\n\n  @noalloc\n  fn f(self) -> Int {\n    self.n\n  }\n}\n\n@budget(allocs: 0)\n",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 30
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

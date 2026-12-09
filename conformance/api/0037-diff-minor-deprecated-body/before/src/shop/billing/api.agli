@@ -1,0 +1,3 @@
+module app.shop.billing
+
+pub fn rate() -> Int

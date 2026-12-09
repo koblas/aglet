@@ -10,11 +10,10 @@
     "lower a",
     ["ParamList", "punct (", "punct )"],
     ["Clause",
-      "keyword deprecated",
+      "lower deprecated",
       "lower use",
-      ["FnPath", "lower a", "punct .", "upper B", "punct .", "lower c"]
+      ["FnPath", "lower a", "punct .", "upper B", "punct .", "lower c", "punct .", "lower d"]
     ],
-    ["Error", "punct .", "lower d"],
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",
@@ -24,11 +23,10 @@
     "lower b",
     ["ParamList", "punct (", "punct )"],
     ["Clause",
-      "keyword deprecated",
+      "lower deprecated",
       "lower use",
-      ["FnPath", "upper A", "punct .", "lower b"]
+      ["FnPath", "upper A", "punct .", "lower b", "punct .", "upper C"]
     ],
-    ["Error", "punct .", "upper C"],
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",
@@ -37,11 +35,7 @@
     "keyword fn",
     "lower c",
     ["ParamList", "punct (", "punct )"],
-    ["Clause",
-      "keyword deprecated",
-      "lower use",
-      ["FnPath"]
-    ],
+    ["Clause", "lower deprecated", "lower use"],
     ["Error", "int 1"],
     ["Block", "punct {", "punct }"]
   ],

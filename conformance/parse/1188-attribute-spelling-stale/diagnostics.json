@@ -1,0 +1,326 @@
+[
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "@noalloc\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "write `@noalloc` above the declaration"
+      }
+    ],
+    "message": "`noalloc` is the old spelling; write `@noalloc` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 10
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 9
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use a\")\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 9
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated(\"use a\")` above the declaration"
+      }
+    ],
+    "message": "`deprecated use a` is the old spelling; write `@deprecated(\"use a\")` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 16
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "@deprecated\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 15
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated` above the declaration"
+      }
+    ],
+    "message": "`deprecated` is the old spelling; write `@deprecated` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 23
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 17,
+                "line": 22
+              }
+            }
+          },
+          {
+            "replace": "@noalloc\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 21
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "write `@noalloc` above the declaration"
+      }
+    ],
+    "message": "`noalloc` is the old spelling; write `@noalloc` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 23
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 46,
+                "line": 28
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 28
+              }
+            }
+          },
+          {
+            "replace": "@budget(allocs: 0, time: time.ms(5))\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 28
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "write `@budget` above the bench"
+      }
+    ],
+    "message": "`budget(...)` after a bench's name is the old spelling; write `@budget(...)` on the line above the bench",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 28
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 34
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 20,
+                "line": 33
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use Money.g\")\n  ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 33
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated(\"use Money.g\")` above the declaration"
+      }
+    ],
+    "message": "`deprecated use Money.g` is the old spelling; write `@deprecated(\"use Money.g\")` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 34
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 34
+      }
+    }
+  }
+]

@@ -4,6 +4,7 @@
 //! brief", tab "Language specification" (DOC-SPEC). Section numbers in
 //! comments refer to that tab.
 
+pub mod attrs;
 pub mod codes;
 pub mod diag;
 pub mod doc_examples;
@@ -136,6 +137,7 @@ pub fn parse_root(src: &str, root: Root) -> Parsed {
         parser::Parser::new(src, &view, text_errors, rest_is_string).parse(entry);
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(parse_diags);
+    attrs::check(&tree, &lexed.tokens, src, &mut diagnostics);
     let loops = loops::resolve(&tree, &lexed.tokens, src);
     // The label rules judge whole loops, so a broken parse gets none.
     if !diagnostics.iter().any(|d| d.severity == Severity::Error) {

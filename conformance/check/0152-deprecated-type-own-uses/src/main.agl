@@ -1,0 +1,31 @@
+module app
+
+// Pins AT-1 and AT-10: a deprecated type's own declaration, its own `impl` headers
+// and bodies are exempt from the use error, and a message is optional. Test files
+// are exempt as for functions. No diagnostic in this package.
+
+@deprecated
+pub type Old = { n: Int }
+
+impl Old {
+  pub fn make(n: Int) -> Old {
+    Old(n)
+  }
+
+  pub fn bump(self) -> Old {
+    Old.make(self.n)
+  }
+}
+
+impl Show for Old {
+  fn show(self) -> String { f"old {self.n}" }
+}
+
+@deprecated("use Wide")
+pub type Narrow = { n: Int }
+
+impl Narrow {
+  pub fn first(self) -> Narrow { self }
+}
+
+pub type Wide = { n: Int }

@@ -1,0 +1,59 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`total` is deprecated: use total_v2, which includes the tax",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`total` is deprecated: use total_v2, which includes the tax",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Box.size` is deprecated: use Box.area, w is private soon",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 41
+      }
+    }
+  }
+]

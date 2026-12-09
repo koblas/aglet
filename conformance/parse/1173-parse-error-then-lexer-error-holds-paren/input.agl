@@ -1,7 +1,7 @@
 module m
 
 fn f(x: Int) -> Int {
-  let a = g(x +, @
+  let a = g(x +, ~
   let j = 3
   j
 }

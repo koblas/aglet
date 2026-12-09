@@ -1,14 +1,15 @@
 module app
 
-// The safe fix of E0170 renames the member token inside an interpolation
-// placeholder and inside a closure typed from the expected function type.
+// The safe fix of name-function-deprecated inlines the method's body inside an
+// interpolation placeholder and inside a closure typed from the expected function type.
 
 type Box = { width: Int }
 
 impl Box {
-  fn size(self) -> Int
-    deprecated use Box.area
-  { 0 }
+  @deprecated
+  fn size(self) -> Int {
+    self.area()
+  }
 
   fn area(self) -> Int {
     self.width

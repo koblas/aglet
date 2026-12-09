@@ -1,0 +1,29 @@
+module app
+
+// Pins DOC-SPEC 5 Deprecation: test files are exempt, so a deprecated function or
+// method stays tested until it is removed. No diagnostic in this package.
+
+pub type Gauge = { level: Int }
+
+@deprecated
+pub fn total(n: Int) -> Int {
+  n * 2
+}
+
+@deprecated("use Gauge.reading")
+pub fn legacy(n: Int) -> Int { n }
+
+impl Gauge {
+  @deprecated
+  pub fn peek(self) -> Int {
+    self.level
+  }
+
+  pub fn reading(self) -> Int {
+    self.level
+  }
+}
+
+pub fn plain(g: Gauge) -> Int {
+  g.reading()
+}

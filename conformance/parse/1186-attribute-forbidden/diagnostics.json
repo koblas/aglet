@@ -1,0 +1,154 @@
+[
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@noalloc` cannot sit on a statement; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on an interface member; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on a `let` constant; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 17
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@budget` cannot sit on a function; it sits above a bench",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 20
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@noalloc` cannot sit on a type; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` is written twice on one declaration; keep one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 27
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on an interface; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 30
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@noalloc` cannot sit on a bench; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 35
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 35
+      }
+    }
+  }
+]

@@ -6,29 +6,33 @@
   "newline \n",
   "newline \n",
   ["BenchDecl",
+    ["Attribute",
+      "punct @",
+      "lower budget",
+      "punct (",
+      ["AttrArg",
+        "lower time",
+        "punct :",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower time"],
+            "punct .",
+            "lower ms"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 1"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword bench",
     ["StringLit", "block_start \"\"\"", "string_part \n    a block as a bench name", "string_end \"\"\""],
-    "keyword budget",
-    "punct (",
-    ["Budget",
-      "lower time",
-      "punct :",
-      ["CallExpr",
-        ["FieldExpr",
-          ["NameExpr", "lower time"],
-          "punct .",
-          "lower ms"
-        ],
-        ["ArgList",
-          "punct (",
-          ["Arg",
-            ["Literal", "int 1"]
-          ],
-          "punct )"
-        ]
-      ]
-    ],
-    "punct )",
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",

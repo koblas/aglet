@@ -1,0 +1,3 @@
+module app.pricing
+
+pub fn price_of(sku: Int; qty: Int) -> Int { sku * qty }

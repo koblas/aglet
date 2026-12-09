@@ -31,7 +31,7 @@
           ["ArgList",
             "punct (",
             ["Arg",
-              ["ErrorExpr", "error @"]
+              ["ErrorExpr", "error ~"]
             ],
             "punct ,",
             ["Error", "punct {", "newline \n", "int 2", "newline \n", "punct )", "newline \n", "int 0"]

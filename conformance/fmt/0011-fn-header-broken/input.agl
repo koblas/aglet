@@ -24,8 +24,7 @@ fn withdraw(account: Account, amount: Money) -> Account
   account.debit(amount)
 }
 
-fn sum(xs: List<Int>) -> Int
-  noalloc
-{
+@noalloc
+fn sum(xs: List<Int>) -> Int {
   xs.fold(0, add)
 }

@@ -263,6 +263,29 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
                     owner = Some((n, ty));
                     continue;
                 }
+                Some(SyntaxKind::BenchDecl) => {
+                    // A `@budget` value is evaluated at compile time, as a
+                    // constant's initializer is (DOC-SPEC 5 rule 3): one
+                    // constant per labeled argument, named by its label.
+                    let args = ast
+                        .attribute(n, "budget")
+                        .into_iter()
+                        .flat_map(|a| ast.nodes(a));
+                    for arg in args {
+                        let Some(t) = ast.lower(arg) else { continue };
+                        nodes.push(Node {
+                            unit: u,
+                            decl: arg,
+                            whole: ast.span(arg),
+                            at: ast.token_span(t),
+                            name: ast.text(t).to_string(),
+                            constant: true,
+                            foreign: false,
+                            refine: false,
+                        });
+                    }
+                    continue;
+                }
                 Some(SyntaxKind::ConstDecl) => (true, false),
                 Some(SyntaxKind::FnDecl) => (false, false),
                 Some(SyntaxKind::ForeignDecl) if ast.has_keyword(n, agl_syntax::Keyword::Fn) => {
@@ -797,18 +820,41 @@ fn foreign_reach(
                 break;
             }
         }
-        let message = format!(
-            "the constant `{}` is evaluated at compile time, where no foreign code runs: its initializer {}",
-            node.name,
-            foreign_path(nodes, &path),
-        );
-        let span = env
-            .units
-            .get(node.unit)
-            .and_then(|u| u.ast())
-            .and_then(|ast| crate::lower::const_value(&ast, node.decl).map(|v| ast.span(v)))
+        let ast = env.units.get(node.unit).and_then(|u| u.ast());
+        // A `@budget` argument: its value is not a constant (rule 3).
+        let budget = ast
+            .as_ref()
+            .is_some_and(|ast| ast.kind(node.decl) == Some(SyntaxKind::AttrArg));
+        let (code, message) = if budget {
+            (
+                "call-attribute-arguments-mismatch",
+                format!(
+                    "the `@budget` value `{}:` must be a constant, evaluated at compile time, where no foreign code runs: it {}",
+                    node.name,
+                    foreign_path(nodes, &path),
+                ),
+            )
+        } else {
+            (
+                "type-constant-foreign-forbidden",
+                format!(
+                    "the constant `{}` is evaluated at compile time, where no foreign code runs: its initializer {}",
+                    node.name,
+                    foreign_path(nodes, &path),
+                ),
+            )
+        };
+        let span = ast
+            .and_then(|ast| {
+                let value = if budget {
+                    ast.nodes(node.decl).next()
+                } else {
+                    crate::lower::const_value(&ast, node.decl)
+                };
+                value.map(|v| ast.span(v))
+            })
             .unwrap_or(node.at);
-        let mut d = Diagnostic::error("type-constant-foreign-forbidden", span, message);
+        let mut d = Diagnostic::error(code, span, message);
         d.related.push(Related {
             span: at,
             message: "the call that leads to foreign code".to_string(),

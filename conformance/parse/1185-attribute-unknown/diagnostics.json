@@ -1,0 +1,97 @@
+[
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@deprecate` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@deprecated`?",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@pure` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@Deprecated` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@deprecated`?",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 17
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@bugdet` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@budget`?",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 21
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 21
+      }
+    }
+  }
+]

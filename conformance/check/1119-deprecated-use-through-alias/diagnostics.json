@@ -7,10 +7,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "base_rates.rate",
+            "replace": "base_rates.rate(\"a\")",
             "span": {
               "end": {
-                "col": 17,
+                "col": 22,
                 "line": 9
               },
               "file": "src/main.agl",
@@ -35,10 +35,10 @@
             }
           }
         ],
-        "title": "rename the call to `base_rates.rate`"
+        "title": "replace the call with the body of `pricing.lookup`"
       }
     ],
-    "message": "`pricing.lookup` is deprecated: use `base_rates.rate`",
+    "message": "`pricing.lookup` is deprecated: use rates.rate",
     "related": [],
     "severity": "error",
     "span": {

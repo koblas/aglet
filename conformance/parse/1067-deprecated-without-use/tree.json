@@ -9,7 +9,7 @@
     "keyword fn",
     "lower f",
     ["ParamList", "punct (", "punct )"],
-    ["Clause", "keyword deprecated"],
+    ["Clause", "lower deprecated"],
     ["Error", "lower price_of"],
     ["Block", "punct {", "punct }"]
   ],

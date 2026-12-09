@@ -1,8 +1,7 @@
 module m
 
-pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error>
-  deprecated use price_of
-{
+@deprecated("use price_of")
+pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error> {
   guard let Some(stock) = inventory.get(sku) else {
     return Ok(OutOfStock(sku: sku))
   }

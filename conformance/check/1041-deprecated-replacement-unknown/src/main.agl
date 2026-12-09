@@ -6,25 +6,20 @@ let limit: Int = 3
 
 type Counter = { count: Int }
 
-fn a() -> Int
-  deprecated use nope
-{ 1 }
+@deprecated("use nope")
+fn a() -> Int { 1 }
 
-fn b() -> String
-  deprecated use string.nope
-{ "" }
+@deprecated("use string.nope")
+fn b() -> String { "" }
 
-fn c() -> Int
-  deprecated use Counter.nope
-{ 1 }
+@deprecated("use Counter.nope")
+fn c() -> Int { 1 }
 
-fn d() -> Int
-  deprecated use limit
-{ limit }
+@deprecated("use limit")
+fn d() -> Int { limit }
 
-fn e() -> Int
-  deprecated use ghost.f
-{ 1 }
+@deprecated("use ghost.f")
+fn e() -> Int { 1 }
 
 fn f() -> String {
   string.concat([])

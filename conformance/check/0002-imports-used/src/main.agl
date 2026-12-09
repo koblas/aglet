@@ -29,8 +29,7 @@ fn billed() -> Int {
   invoices.count()
 }
 
-fn old_total() -> Int
-  deprecated use legacy.total
-{
-  radius()
+@deprecated
+fn old_total() -> Int {
+  legacy.total()
 }

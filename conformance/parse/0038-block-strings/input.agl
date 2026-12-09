@@ -1,7 +1,8 @@
 module m
 
+@budget(time: time.ms(1))
 bench """
-    a block as a bench name""" budget(time: time.ms(1)) {}
+    a block as a bench name""" {}
 
 fn f(y: Int) -> List<String> {
   let a = g("""

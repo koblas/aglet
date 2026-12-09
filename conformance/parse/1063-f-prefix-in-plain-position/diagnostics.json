@@ -11,12 +11,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 3
+                "line": 4
               },
               "file": "input.agl",
               "start": {
                 "col": 7,
-                "line": 3
+                "line": 4
               }
             }
           }
@@ -30,12 +30,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 3
+        "line": 4
       },
       "file": "input.agl",
       "start": {
         "col": 7,
-        "line": 3
+        "line": 4
       }
     }
   }

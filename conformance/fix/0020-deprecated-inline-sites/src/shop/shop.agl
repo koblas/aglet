@@ -1,0 +1,19 @@
+module app.shop
+
+import app.pricing
+
+pub type Box = { w: Int }
+
+pub type Tag = { s: String }
+
+impl Box {
+  @deprecated
+  pub fn size(self) -> Int {
+    pricing.price_of(self.w)
+  }
+}
+
+@deprecated
+pub fn tags(t: Tag) -> List<Tag> {
+  [t].map(fn(x: Tag) -> Tag { x })
+}

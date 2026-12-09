@@ -1,0 +1,3 @@
+module app.pricing
+
+pub fn price_of(w: Int) -> Int { w }

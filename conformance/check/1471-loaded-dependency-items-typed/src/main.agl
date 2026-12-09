@@ -24,17 +24,15 @@ pub fn size() -> Int {
 }
 
 // N-28: a loaded dependency's replacement is checked.
-pub fn old() -> Int
-  deprecated use billing.nothing
-{ 1 }
+@deprecated("use billing.nothing")
+pub fn old() -> Int { 1 }
 
 pub type Wallet = { m: billing.Money }
 
 impl Wallet {
   // MD-2: a method's replacement in a loaded dependency is E0171.
-  pub fn sum(self) -> Int
-    deprecated use billing.Money.total
-  {
+  @deprecated("use billing.Money.total")
+  pub fn sum(self) -> Int {
     self.m.total()
   }
 }

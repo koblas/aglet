@@ -3,9 +3,8 @@ module app.kit
 pub type Kit = { n: Int }
 
 impl Kit {
-  pub fn old(self) -> Int
-    deprecated use Kit.fresh
-  {
+  @deprecated("use Kit.fresh")
+  pub fn old(self) -> Int {
     self.n
   }
 

@@ -2,7 +2,8 @@ module m
 
 type P = {}
 
-bench "b" budget() {}
+@budget()
+bench "b" {}
 
 interface I {
   law l() {}

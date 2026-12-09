@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "deprecated use g\n  requires x > 1\n  requires x < 9\n  ensures result > 0\n  noalloc\n{ x }\n\nfn h(x: Int) -> Int\n  // above: moves with the clause below it\n  requires x > 1\n  ensures result > 0 // trailing: moves with its clause\n  noalloc\n{ x ",
+            "replace": "requires x > 1\n  requires x < 9\n  ensures result > 0\n{ x }\n\n@noalloc\nfn h(x: Int) -> Int\n  // above: moves with the clause below it\n  requires x > 1\n  ensures result > 0 // trailing: moves with its clause\n{ x ",
             "span": {
               "end": {
                 "col": 1,
@@ -16,7 +16,7 @@
               "file": "input.agl",
               "start": {
                 "col": 3,
-                "line": 4
+                "line": 6
               }
             }
           }
@@ -29,13 +29,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
-        "line": 4
+        "col": 21,
+        "line": 6
       },
       "file": "input.agl",
       "start": {
         "col": 3,
-        "line": 4
+        "line": 6
       }
     }
   }

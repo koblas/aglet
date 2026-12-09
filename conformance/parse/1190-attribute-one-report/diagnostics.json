@@ -1,0 +1,78 @@
+[
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@Budget` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@budget`?",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "lex-identifier-invalid",
+    "docs": "agl explain lex-identifier-invalid",
+    "fixes": [],
+    "message": "identifier `déprecated` uses characters outside ASCII",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on a variant; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit here: no declaration follows it; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 18
+      }
+    }
+  }
+]

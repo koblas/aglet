@@ -10,7 +10,7 @@
     "lower a",
     ["ParamList", "punct (", "punct )"],
     ["Clause",
-      "keyword deprecated",
+      "lower deprecated",
       "lower use",
       ["FnPath", "lower ledger", "punct .", "lower accounts", "punct .", "lower post"]
     ],
@@ -23,7 +23,7 @@
     "lower b",
     ["ParamList", "punct (", "punct )"],
     ["Clause",
-      "keyword deprecated",
+      "lower deprecated",
       "lower use",
       ["FnPath", "lower app", "punct .", "lower quotes", "punct .", "upper Money", "punct .", "lower usd"]
     ],

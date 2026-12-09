@@ -1,0 +1,93 @@
+[
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the `@budget` value `time:` must be of type `time.Duration`, not `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 33
+      },
+      "file": "spec/perf.spec.agl",
+      "start": {
+        "col": 15,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the `@budget` value `allocs:` must be of type `Int`, not `time.Duration`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 38
+      },
+      "file": "spec/perf.spec.agl",
+      "start": {
+        "col": 17,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the `@budget` value `bytes:` must be of type `Int`, not `Float`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 43
+      },
+      "file": "spec/perf.spec.agl",
+      "start": {
+        "col": 16,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the `@budget` value `copied:` must be a constant, evaluated at compile time, where no foreign code runs: it calls `bound_of`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 48
+          },
+          "file": "spec/perf.spec.agl",
+          "start": {
+            "col": 17,
+            "line": 48
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 48
+      },
+      "file": "spec/perf.spec.agl",
+      "start": {
+        "col": 17,
+        "line": 48
+      }
+    }
+  }
+]

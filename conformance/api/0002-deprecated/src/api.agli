@@ -2,12 +2,16 @@ module app
 
 pub type Money = { cents: Int }
 
-fn double(self) -> Money
-  deprecated use Money.twice
+@deprecated("use Money.twice")
+fn double(self) -> Money {
+  self.twice()
+}
 
 fn twice(self) -> Money
 
-pub fn lookup(sku: String) -> Int
-  deprecated use price_of
+@deprecated("use price_of")
+pub fn lookup(sku: String) -> Int {
+  price_of(sku)
+}
 
 pub fn price_of(sku: String) -> Int

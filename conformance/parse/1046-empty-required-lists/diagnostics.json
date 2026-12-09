@@ -19,20 +19,20 @@
     }
   },
   {
-    "code": "syntax-token-unexpected",
-    "docs": "agl explain syntax-token-unexpected",
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
     "fixes": [],
-    "message": "expected a budget, found `)`",
+    "message": "`@budget()` has empty parentheses; write `@budget` with no parentheses, or give its arguments",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
+        "col": 10,
         "line": 5
       },
       "file": "input.agl",
       "start": {
-        "col": 18,
+        "col": 8,
         "line": 5
       }
     }
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 8
+        "line": 9
       },
       "file": "input.agl",
       "start": {
         "col": 9,
-        "line": 8
+        "line": 9
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 13
+        "line": 14
       },
       "file": "input.agl",
       "start": {
         "col": 7,
-        "line": 13
+        "line": 14
       }
     }
   }

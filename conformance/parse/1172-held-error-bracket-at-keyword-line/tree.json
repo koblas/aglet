@@ -31,7 +31,7 @@
           ["Literal", "int 1"],
           "punct ,",
           ["PrefixExpr",
-            "error @",
+            "error ~",
             ["Literal", "int 2"]
           ]
         ]

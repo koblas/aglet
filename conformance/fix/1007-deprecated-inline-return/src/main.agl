@@ -1,0 +1,45 @@
+module app
+
+// Pins AT-11: a context-typed value, whether in the body (`0`) or substituted
+// from an argument (`pass(3)` into `return base`), gets a fix only where the
+// call site fixes the expected type to the declared result type: a typed
+// constant (`cap`), a typed `let`, a `return` and a function's tail. At an
+// untyped `let` (`w`) the use stays an error with no fix, even with --review.
+// A body and arguments without one (`pass(y)`) are fixed anywhere.
+
+@deprecated
+pub fn pass(base: Int) -> Int {
+  return base
+}
+
+@deprecated
+pub fn zero() -> Int32 { 0 }
+
+let cap: Int = pass(3)
+
+pub fn go(y: Int) -> Int {
+  pass(y)
+}
+
+pub fn use_zero() -> Int32 {
+  let z: Int32 = zero()
+  let w = zero()
+  if z > w {
+    return zero()
+  }
+  return z
+}
+
+pub fn tail_zero() -> Int32 {
+  zero()
+}
+
+@deprecated
+pub fn ok(n: Int) -> Result<Int, String> {
+  Ok(n)
+}
+
+pub fn checked(y: Int) -> Bool {
+  let r: Result<Int, String> = ok(y)
+  return r.is_ok()
+}

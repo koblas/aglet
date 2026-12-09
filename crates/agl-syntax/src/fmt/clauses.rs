@@ -24,6 +24,9 @@ pub(super) fn reorder(src: &str, parsed: &Parsed) -> Option<String> {
     // (start, end, replacement), in source order.
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     for n in 0..len {
+        if let Some(e) = attribute_order(src, parsed, n) {
+            edits.push(e);
+        }
         if tree.kind(n) != Some(SyntaxKind::FnDecl) {
             continue;
         }
@@ -87,14 +90,69 @@ pub(super) fn reorder(src: &str, parsed: &Parsed) -> Option<String> {
     Some(out)
 }
 
+/// DOC-SPEC 5 rule 4 and AT-14: the doc lines and attributes above
+/// declaration `n`, rewritten as the doc lines in written order, then the
+/// attributes in table order, each on its own line; `None` when they are
+/// already so, or when a plain comment sits among them.
+fn attribute_order(src: &str, parsed: &Parsed, n: u32) -> Option<(usize, usize, String)> {
+    let tree = &parsed.tree;
+    // (rank, is attribute, start, end) of each doc line and attribute.
+    let mut lead: Vec<(usize, bool, usize, usize)> = Vec::new();
+    for c in tree.children(n) {
+        match *c {
+            Child::Token(t) => match parsed.tokens.get(t as usize)?.kind {
+                TokenKind::DocComment => {
+                    let s = parsed.tokens.get(t as usize)?.span;
+                    lead.push((0, false, s.start as usize, s.end as usize));
+                }
+                TokenKind::Newline => {}
+                _ => break,
+            },
+            Child::Node(m) if tree.kind(m) == Some(SyntaxKind::Attribute) => {
+                let s = tree.node(m)?.span;
+                let name = tree.children(m).iter().find_map(|c| match *c {
+                    Child::Token(t) => parsed
+                        .tokens
+                        .get(t as usize)
+                        .filter(|t| matches!(t.kind, TokenKind::Lower | TokenKind::Upper))
+                        .and_then(|t| src.get(t.span.start as usize..t.span.end as usize)),
+                    Child::Node(_) => None,
+                })?;
+                lead.push((
+                    1 + crate::attrs::rank(name),
+                    true,
+                    s.start as usize,
+                    s.end as usize,
+                ));
+            }
+            Child::Node(_) => break,
+        }
+    }
+    if !lead.iter().any(|l| l.1) {
+        return None;
+    }
+    let mut sorted = lead.clone();
+    sorted.sort_by_key(|l| l.0);
+    if sorted == lead {
+        return None;
+    }
+    let (lo, hi) = (lead.first()?.2, lead.last()?.3);
+    let stray = parsed.tokens.iter().any(|t| {
+        t.kind == TokenKind::Comment && (t.span.start as usize) >= lo && (t.span.end as usize) <= hi
+    });
+    if stray {
+        return None;
+    }
+    let lines: Option<Vec<&str>> = sorted.iter().map(|l| src.get(l.2..l.3)).collect();
+    Some((lo, hi, lines?.join("\n")))
+}
+
 /// The place of the clause starting at byte `at` in the canonical order.
 fn rank(parsed: &Parsed, at: usize) -> Option<u8> {
     let tok = parsed.tokens.iter().find(|t| t.span.start as usize == at)?;
     Some(match tok.kind {
-        TokenKind::Keyword(Keyword::Deprecated) => 0,
         TokenKind::Keyword(Keyword::Requires) => 1,
         TokenKind::Keyword(Keyword::Ensures) => 2,
-        TokenKind::Keyword(Keyword::Noalloc) => 3,
         _ => return None,
     })
 }

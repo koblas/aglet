@@ -1,0 +1,42 @@
+module app
+
+// Pins DOC-SPEC 5 Deprecation: name-function-deprecated carries the message; a body
+// that is not one expression or one `return` offers no fix (the message is the
+// whole of the advice). Uses inside another deprecated body are not exempt (AT-13).
+
+@deprecated("use total_v2, which includes the tax")
+pub fn total(n: Int) -> Int {
+  let t = n * 2
+  return t + 1
+}
+
+pub fn total_v2(n: Int) -> Int {
+  n * 2 + 1
+}
+
+pub fn caller() -> Int {
+  total(3) // error: name-function-deprecated, message in the text, no fix
+}
+
+@deprecated
+pub fn wrapper(n: Int) -> Int {
+  total(n) // error: name-function-deprecated (AT-13: not exempt inside a deprecated body)
+}
+
+pub type Box = { w: Int }
+
+impl Box {
+  @deprecated("use Box.area, w is private soon")
+  pub fn size(self) -> Int {
+    let a = self.w
+    return a
+  }
+
+  pub fn area(self) -> Int {
+    self.w
+  }
+}
+
+pub fn measure(b: Box) -> Int {
+  b.size() // error: name-function-deprecated for a method, message, no fix
+}

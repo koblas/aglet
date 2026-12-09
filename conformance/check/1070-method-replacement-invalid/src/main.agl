@@ -6,13 +6,13 @@ import app.shapes
 type Pad = { n: Int }
 
 impl Pad {
-  fn joined(self) -> String
-    deprecated use string.join
-  { "" }
+  @deprecated("use string.join")
+  fn joined(self) -> String {
+    string.join([], separator: "")
+  }
 
-  fn grow(self) -> Int
-    deprecated use Pad.step
-  {
+  @deprecated("use Pad.step")
+  fn grow(self) -> Int {
     self.n
   }
 }
@@ -22,9 +22,8 @@ interface Step {
 }
 
 impl Step for Pad {
-  fn step(self) -> Int
-    deprecated use ghost.f
-  { 0 }
+  @deprecated("use ghost.f")
+  fn step(self) -> Int { 0 }
 }
 
 fn first(p: Pad) -> Int {

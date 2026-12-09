@@ -1,0 +1,42 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "deprecated(\"use b\")\n@noalloc\npub fn a() -> Int { 1 }\n\n@deprecated(\"use c\")\ntype Old = { n: Int }\n\n@budget(time: time.ms(5), allocs: 0)\nbench \"adds\" {\n  let _ = 1 + 1\n}\n\n@budget(time: time.ms(1), bytes: 1024",
+            "span": {
+              "end": {
+                "col": 41,
+                "line": 19
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 2,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 7
+      }
+    }
+  }
+]

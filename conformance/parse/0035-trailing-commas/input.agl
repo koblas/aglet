@@ -17,7 +17,8 @@ fn f<T: Ord,>(a: Int, b: List<T,>,; c: Int,) -> Map<Int, Int,> {
   return m
 }
 
-bench "b" budget(time: time.ms(1), allocs: 0,) {
+@budget(time: time.ms(1), allocs: 0)
+bench "b" {
   f()
 }
 

@@ -2,8 +2,10 @@
 //! interface files, labelled patch, minor or major.
 //!
 //! Entries are matched by module and key. A removed entry or a changed one
-//! is major, except a change that only adds a `deprecated use` clause, which
-//! is minor; an added entry is minor; anything else is a patch.
+//! is major, except a change that only adds a `@deprecated` attribute or
+//! changes a deprecated function's shown body, which is minor; an added
+//! entry is minor; anything else is a patch. Attribute
+//! lines, like `///` lines, lead the entry below them.
 
 use super::ApiFile;
 use std::collections::BTreeMap;
@@ -32,7 +34,8 @@ pub enum ChangeKind {
     Added,
     Removed,
     Changed,
-    /// Only a `deprecated use` clause was added.
+    /// Only a `@deprecated` attribute was added, or the body a deprecated
+    /// function shows changed.
     Deprecated,
 }
 
@@ -89,7 +92,7 @@ pub fn entries(text: &str) -> (String, Vec<Entry>) {
             docs.clear();
             continue;
         }
-        if (blank || !docs.is_empty()) && line.starts_with("///") {
+        if (blank || !docs.is_empty()) && (line.starts_with("///") || line.starts_with('@')) {
             docs.push(line);
             blank = false;
             continue;
@@ -224,7 +227,13 @@ pub fn classify(old: &[ApiFile], new: &[ApiFile]) -> (Label, Vec<Change>) {
         let kind = match new.get(&(module.clone(), key.clone(), *n)) {
             None => ChangeKind::Removed,
             Some(t) if without_docs(t) == without_docs(text) => continue,
-            Some(t) if without_deprecation(&without_docs(t)) == without_docs(text) => {
+            // Adding `@deprecated`, or changing a deprecated function's
+            // shown body, is minor; removing the attribute is not.
+            Some(t)
+                if t.lines().any(deprecation_line)
+                    && without_deprecation(&without_docs(t))
+                        == without_deprecation(&without_docs(text)) =>
+            {
                 ChangeKind::Deprecated
             }
             Some(_) => ChangeKind::Changed,
@@ -261,12 +270,82 @@ fn without_docs(text: &str) -> String {
         .join("\n")
 }
 
-/// An entry's text with its `deprecated use` clause lines removed.
+/// Whether `line` is a `@deprecated` attribute line.
+fn deprecation_line(line: &str) -> bool {
+    let l = line.trim_start();
+    l == "@deprecated" || l.starts_with("@deprecated(")
+}
+
+/// An entry's text with its `@deprecated` attribute line removed, and a
+/// function's shown body with it.
 fn without_deprecation(text: &str) -> String {
-    text.lines()
-        .filter(|l| !l.trim_start().starts_with("deprecated use "))
+    let kept = text
+        .lines()
+        .filter(|l| !deprecation_line(l))
         .collect::<Vec<_>>()
-        .join("\n")
+        .join("\n");
+    without_body(&kept)
+}
+
+/// A function entry's text without the body `api.agli` shows for a
+/// deprecated one: the last bracket group at depth 0, when it opens with
+/// `{` and closes the text. Other entries are returned as they are.
+fn without_body(text: &str) -> String {
+    let head = text
+        .lines()
+        .map(str::trim_start)
+        .find(|l| !l.starts_with("///") && !l.starts_with('@'))
+        .unwrap_or_default();
+    let callee = head.split('(').next().unwrap_or_default();
+    let function = head.starts_with("fn ")
+        || head.starts_with("pub fn ")
+        || (head.starts_with(|c: char| c.is_ascii_uppercase())
+            && callee.contains('.')
+            && !callee.contains(' '));
+    if !function {
+        return text.to_string();
+    }
+    let body = text.trim_end();
+    let mut depth = 0usize;
+    // The opening of the group at depth 0 that is open or last closed.
+    let mut last: Option<(usize, char)> = None;
+    let mut closed_at = None;
+    let mut chars = body.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '"' => {
+                // A string's brackets are text: skip to its closing quote.
+                while let Some((_, s)) = chars.next() {
+                    match s {
+                        '\\' => {
+                            chars.next();
+                        }
+                        '"' => break,
+                        _ => {}
+                    }
+                }
+            }
+            '(' | '[' | '{' => {
+                if depth == 0 {
+                    last = Some((i, c));
+                }
+                depth += 1;
+            }
+            ')' | ']' | '}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    closed_at = Some(i + c.len_utf8());
+                }
+            }
+            _ => {}
+        }
+    }
+    match last {
+        Some((at, '{')) if depth == 0 && closed_at == Some(body.len()) => body
+            .get(..at)
+            .map_or_else(|| text.to_string(), |h| h.trim_end().to_string()),
+        _ => text.to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -323,7 +402,7 @@ mod tests {
         let added = format!("{BASE}\npub fn zero() -> Money\n");
         assert_eq!(classify(&[file(BASE)], &[file(&added)]).0, Label::Minor);
         assert_eq!(classify(&[file(&added)], &[file(BASE)]).0, Label::Major);
-        let deprecated = BASE.replace("  -> Money\n", "  -> Money\n  deprecated use cost\n");
+        let deprecated = BASE.replace("pub fn price", "@deprecated(\"use cost\")\npub fn price");
         let (label, changes) = classify(&[file(BASE)], &[file(&deprecated)]);
         assert_eq!(label, Label::Minor);
         assert_eq!(
@@ -341,6 +420,32 @@ mod tests {
         assert!(es.iter().any(|e| e.text.starts_with("/// Price")));
         let changed = BASE.replace("traps Todo", "traps Assertion, Todo");
         assert_eq!(classify(&[file(BASE)], &[file(&changed)]).0, Label::Major);
+    }
+
+    #[test]
+    fn a_deprecated_body_is_minor_and_removing_the_attribute_is_major() {
+        let plain = "module app\n\npub fn lookup(sku: String) -> Int\n\nMoney.usd(cents: Int) -> Money\n\npub type Old = { n: Int }\n";
+        let shown = "module app\n\n@deprecated\npub fn lookup(sku: String) -> Int {\n  price_of(sku, \"}\")\n}\n\n@deprecated\nMoney.usd(cents: Int) -> Money { Money(cents) }\n\npub type Old = { n: Int }\n";
+        let (label, changes) = classify(&[file(plain)], &[file(shown)]);
+        assert_eq!(label, Label::Minor);
+        assert!(changes.iter().all(|c| c.kind == ChangeKind::Deprecated));
+        assert_eq!(changes.len(), 2);
+        let edited = shown.replace("price_of(sku, \"}\")", "cost(sku)");
+        let (label, changes) = classify(&[file(shown)], &[file(&edited)]);
+        assert_eq!(label, Label::Minor);
+        assert_eq!(changes.len(), 1);
+        let traps = shown.replace("-> Int {", "-> Int\n  traps Todo\n{");
+        let (label, changes) = classify(&[file(shown)], &[file(&traps)]);
+        assert_eq!(label, Label::Major);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(classify(&[file(shown)], &[file(plain)]).0, Label::Major);
+        // A deprecated type keeps its fields: changing them is major.
+        let old_type = plain.replace("pub type Old", "@deprecated\npub type Old");
+        let new_type = old_type.replace("{ n: Int }", "{ n: Int, m: Int }");
+        assert_eq!(
+            classify(&[file(&old_type)], &[file(&new_type)]).0,
+            Label::Major
+        );
     }
 
     /// Two entries with one key are both compared: a change to the second

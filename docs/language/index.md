@@ -138,7 +138,7 @@ standard library (13). What 0.1 leaves out on purpose is listed in
 
 One feature at a time, with what the compiler rejects: [Ranges](ranges.md).
 
-aglet parses `guard let` statements and the `deprecated use` clause, and
+aglet parses `guard let` statements and the `@deprecated` attribute, and
 checks what their syntax alone shows (`match-guard-pattern-invalid`: a guard binds `Some(p)` or
 `Ok(p)`). The rules that need types wait for the checker: an `else` block that
 can fall through (`match-guard-not-diverging`), a deprecated call (`name-function-deprecated`), and the sized numeric

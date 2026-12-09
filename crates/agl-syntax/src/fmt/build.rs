@@ -832,7 +832,7 @@ impl<'a> Builder<'a> {
             | K::TupleType
             | K::Variant
             | K::FnType
-            | K::BenchDecl => paren,
+            | K::Attribute => paren,
             K::TypeParams | K::TypeArgs => Layout::List {
                 open: Punct::Lt,
                 close: Punct::Gt,
@@ -979,6 +979,11 @@ impl<'a> Builder<'a> {
         let Some(f) = self.frames.last().copied() else {
             return;
         };
+        // An attribute is its own line above the declaration (`leave`), so
+        // the declaration's layout starts after it.
+        if kind == SyntaxKind::Attribute {
+            return;
+        }
         match f.layout {
             Layout::Root => {
                 let blank = self.stmt_start(n);
@@ -1440,6 +1445,10 @@ impl<'a> Builder<'a> {
             }
             _ => {}
         }
+        if f.kind == SyntaxKind::Attribute {
+            self.push(Doc::HardLine);
+            self.prev = None;
+        }
         if f.kind == SyntaxKind::Interp {
             self.push(Doc::ModeClose);
             self.interp = self.interp.saturating_sub(1);
@@ -1547,7 +1556,7 @@ fn space_between(prev: Prev, next: Prev) -> bool {
     {
         return false;
     }
-    if is_opener(prev) || prev.prefix || prev.kind == p(Punct::Dot) {
+    if is_opener(prev) || prev.prefix || prev.kind == p(Punct::Dot) || prev.kind == p(Punct::At) {
         return false;
     }
     if next.kind == p(Punct::Gt) && angle(next.parent)
@@ -1572,7 +1581,6 @@ fn space_between(prev: Prev, next: Prev) -> bool {
                 || matches!(
                     prev.kind,
                     T::Keyword(Keyword::Fn)
-                        | T::Keyword(Keyword::Budget)
                         | T::Punct(Punct::DotDot | Punct::DotDotLt | Punct::DotDotEq)
                 ));
         }

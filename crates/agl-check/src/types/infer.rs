@@ -1109,6 +1109,34 @@ impl Walk<'_, '_> {
         self.out.push(Diagnostic::error(code, span, message));
     }
 
+    /// `call-attribute-arguments-mismatch` for a `@budget` value `ty` of
+    /// the wrong type: `time:` takes a `Duration`, the other labels an
+    /// `Int` (DOC-SPEC 5 rule 3). An unlabeled or unknown argument is the
+    /// parser's to report.
+    fn budget_value(&mut self, arg: u32, ty: &Ty) {
+        let Some(label) = self.ast.lower(arg) else {
+            return;
+        };
+        let label = self.ast.text(label);
+        let want = match label {
+            "time" => Ty::Named(Def::Std("time", "Duration"), Vec::new()),
+            "allocs" | "bytes" | "copied" => Ty::Prim(Prim::Int),
+            _ => return,
+        };
+        if matches!(self.tab.shallow(ty), Ty::Unknown) || self.fits(ty, &want) {
+            return;
+        }
+        let Some(value) = self.ast.nodes(arg).next() else {
+            return;
+        };
+        let (w, f) = (self.name_of(&want), self.name_of(ty));
+        self.error(
+            "call-attribute-arguments-mismatch",
+            self.ast.span(value),
+            format!("the `@budget` value `{label}:` must be of type `{w}`, not `{f}`"),
+        );
+    }
+
     fn mismatch(&mut self, span: Span, expected: &Ty, found: &Ty) {
         if self.ambiguous_member(span, expected, found) {
             return;
@@ -1492,6 +1520,11 @@ impl Walk<'_, '_> {
             },
             SyntaxKind::BenchDecl => match kind {
                 SyntaxKind::Block => Expect::Discard,
+                // `@budget`'s values are typed with no expectation and
+                // judged when their `AttrArg` closes (DOC-SPEC 5 rule 3).
+                SyntaxKind::Attribute if self.ast.attribute(pnode, "budget") == Some(n) => {
+                    Expect::None
+                }
                 _ => return None,
             },
             SyntaxKind::ConstDecl => Expect::Ty(p_ann.unwrap_or(Ty::Unknown)),
@@ -2336,6 +2369,10 @@ impl Walk<'_, '_> {
                     self.ensures = self.ensures.saturating_sub(1);
                 }
                 self.default_lits();
+                Ty::Unit
+            }
+            SyntaxKind::AttrArg => {
+                self.budget_value(n, &kid(0));
                 Ty::Unit
             }
             _ => Ty::Unit,

@@ -31,9 +31,9 @@ word_enum! {
         Impl = "impl", For = "for", Fn = "fn", Let = "let", Var = "var", Mut = "mut",
         Take = "take", If = "if", Else = "else", Match = "match", Is = "is", In = "in",
         While = "while", Return = "return", Break = "break", Continue = "continue",
-        Assert = "assert", Todo = "todo", Bench = "bench", Budget = "budget",
-        Requires = "requires", Ensures = "ensures", Noalloc = "noalloc", Law = "law",
-        Foreign = "foreign", Guard = "guard", Deprecated = "deprecated", Select = "select",
+        Assert = "assert", Todo = "todo", Bench = "bench",
+        Requires = "requires", Ensures = "ensures", Law = "law",
+        Foreign = "foreign", Guard = "guard", Select = "select",
         Defer = "defer", True = "true", False = "false", SelfValue = "self", SelfType = "Self",
     }
 }
@@ -46,7 +46,7 @@ word_enum! {
         DotDot = "..", DotDotLt = "..<", DotDotEq = "..=", Arrow = "->", FatArrow = "=>", Pipe = "|",
         Dot = ".", Comma = ",", Colon = ":", Semi = ";",
         LParen = "(", RParen = ")", LBracket = "[", RBracket = "]",
-        LBrace = "{", RBrace = "}",
+        LBrace = "{", RBrace = "}", At = "@",
     }
 }
 

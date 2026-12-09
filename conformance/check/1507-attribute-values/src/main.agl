@@ -1,0 +1,15 @@
+module app
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+pub fn bound_of(size: Int) -> Int {
+  bound(size)
+}
+
+pub fn sum(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return total
+}

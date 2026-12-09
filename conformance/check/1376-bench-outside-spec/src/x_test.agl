@@ -5,6 +5,7 @@ fn test_sum(t: Test) {
 }
 
 // A unit test file is not under `spec/`: a bench here is E0800 too.
-bench "sum in a test file" budget(allocs: 0) {
+@budget(allocs: 0)
+bench "sum in a test file" {
   let _ = sum([1])
 }

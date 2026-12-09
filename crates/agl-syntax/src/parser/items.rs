@@ -5,7 +5,8 @@
 //! variant or a record field. Elsewhere it stays trivia and is E0060.
 
 use super::{
-    LineEnd, Marker, Mode, Parser, RegionKind, comma_list, exprs, line_seq, recover, stmts, types,
+    LineEnd, Marker, Mode, Parser, RegionKind, attrs, comma_list, exprs, line_seq, recover, stmts,
+    types,
 };
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
@@ -108,13 +109,16 @@ fn item_seq(p: &mut Parser<'_>) {
 
 fn item(p: &mut Parser<'_>) {
     let m = p.start();
-    let k = p.current();
     // Before `bench` a doc comment has nothing to document (E0060). Before
     // anything else that is not an item, the item's own error stands.
-    if k != TokenKind::Keyword(Keyword::Bench) {
-        p.bump_docs();
+    let bench = attrs::bench_ahead(p);
+    if attrs::lines(p, !bench) && (p.at(TokenKind::Eof) || p.at_any_closer()) {
+        // Attributes with no declaration after them stay in the parent,
+        // where `crate::attrs` reports them.
+        m.abandon(p);
+        return;
     }
-    let k = match k {
+    let k = match p.current() {
         TokenKind::Keyword(Keyword::Pub) => match p.nth(1) {
             TokenKind::Keyword(Keyword::Opaque) => TokenKind::Keyword(Keyword::Type),
             other => other,
@@ -212,7 +216,7 @@ fn type_def(p: &mut Parser<'_>) {
             types::type_(p);
             m.complete(p, SyntaxKind::NewtypeDef);
         }
-        TokenKind::Punct(Punct::Pipe) => {
+        TokenKind::Punct(Punct::Pipe | Punct::At) => {
             sum_def(p);
         }
         TokenKind::Upper if p.nth_p(1, Punct::Pipe) || p.nth_p(1, Punct::LParen) => {
@@ -276,7 +280,7 @@ fn refinement_ahead(p: &mut Parser<'_>) -> bool {
 
 fn field(p: &mut Parser<'_>) {
     let m = p.start();
-    p.bump_docs();
+    attrs::lines(p, true);
     if !p.expect(TokenKind::Lower, "a field name") {
         m.abandon(p);
         return;
@@ -295,6 +299,10 @@ fn sum_def(p: &mut Parser<'_>) -> usize {
     let mut n = 0;
     let mut leading = false;
     loop {
+        // An attribute on a variant is read here and reported later.
+        if p.at_p(Punct::At) {
+            attrs::lines(p, false);
+        }
         let v = p.start();
         let v = if p.bump_docs() {
             Some(v)
@@ -307,6 +315,11 @@ fn sum_def(p: &mut Parser<'_>) -> usize {
             leading = pipe;
         } else if !pipe {
             break;
+        }
+        // An attribute after the `|` with another `|` after it: the variant
+        // follows that one, and the attribute's report is the only one.
+        if v.is_none() && p.at_p(Punct::At) && attrs::lines(p, false) && p.at_p(Punct::Pipe) {
+            continue;
         }
         variant(p, v);
         n += 1;
@@ -450,10 +463,12 @@ fn members(p: &mut Parser<'_>, interface: bool) {
 }
 
 fn member(p: &mut Parser<'_>, interface: bool) {
-    let k = p.current();
     let m = p.start();
-    p.bump_docs();
-    let k = match k {
+    if attrs::lines(p, true) && p.at_any_closer() {
+        m.abandon(p);
+        return;
+    }
+    let k = match p.current() {
         TokenKind::Keyword(Keyword::Pub) if !interface => p.nth(1),
         other => other,
     };
@@ -481,6 +496,7 @@ fn fn_sig(p: &mut Parser<'_>, m: Marker) {
     if p.eat_p(Punct::Arrow) {
         types::type_(p);
     }
+    while stale_clause(p) {}
     m.complete(p, SyntaxKind::FnSig);
 }
 
@@ -516,37 +532,17 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
             if p.eat_p(Punct::Arrow) {
                 types::type_(p);
             }
-            let mut deprecated = false;
             loop {
                 let c = p.start();
                 if p.at_kw(Keyword::Requires) || p.at_kw(Keyword::Ensures) {
                     p.bump();
                     exprs::expr(p);
-                } else if p.at_kw(Keyword::Noalloc) {
-                    p.bump();
-                } else if p.at_kw(Keyword::Deprecated) {
-                    // One replacement per function, so E0170's fix has one
-                    // target (P-28).
-                    if deprecated {
-                        let i = p.cur.current_index();
-                        p.report(Diagnostic::error(
-                            "syntax-deprecated-clause-duplicate",
-                            p.span_at(i),
-                            "a function has at most one `deprecated use` clause",
-                        ));
-                    }
-                    deprecated = true;
-                    // `use` is a keyword only here (section 5).
-                    p.bump();
-                    if p.at_word("use") {
-                        p.bump();
-                        fn_path(p);
-                    } else {
-                        p.error("expected `use` and the replacement, as in `deprecated use f`");
-                    }
                 } else {
                     c.abandon(p);
-                    break;
+                    if !stale_clause(p) {
+                        break;
+                    }
+                    continue;
                 }
                 c.complete(p, SyntaxKind::Clause);
             }
@@ -557,6 +553,26 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
         stmts::block_rest(p, b);
     }
     m.complete(p, SyntaxKind::FnDecl);
+}
+
+/// A stale `noalloc` or `deprecated [ "use" FnPath ]` clause, as a `Clause`
+/// for `crate::attrs` to report. False when none starts here.
+fn stale_clause(p: &mut Parser<'_>) -> bool {
+    let c = p.start();
+    if p.at_word("noalloc") {
+        p.bump();
+    } else if p.at_word("deprecated") {
+        p.bump();
+        if p.at_word("use") {
+            p.bump();
+            fn_path(p);
+        }
+    } else {
+        c.abandon(p);
+        return false;
+    }
+    c.complete(p, SyntaxKind::Clause);
+    true
 }
 
 /// A function in an interface file: `[ "pub" ] "fn" lower [ TypeParams ]
@@ -591,24 +607,19 @@ fn assoc_sig(p: &mut Parser<'_>, m: Marker) {
     m.complete(p, SyntaxKind::AssocSig);
 }
 
-/// `FnPath = [ lower "." ] [ Upper "." ] lower`: `f`, `m.f`, `T.f` or
-/// `m.T.f`.
+/// The path after a stale `deprecated use`: names joined by dots, read
+/// without judging its shape, since the fix keeps only its text
+/// (`@deprecated("use a.B.c")`). Nothing when no name follows.
 fn fn_path(p: &mut Parser<'_>) {
+    let name = |k: TokenKind| matches!(k, TokenKind::Lower | TokenKind::Upper);
+    if !name(p.current()) {
+        return;
+    }
     let m = p.start();
-    if p.at(TokenKind::Lower) && p.nth_p(1, Punct::Dot) {
-        // A dotted qualifier, `a.b.f`, is E0155 there.
-        types::qualifier(p, true);
-        if p.at(TokenKind::Upper) {
-            p.bump();
-            p.expect_p(Punct::Dot);
-        }
-        p.expect(TokenKind::Lower, "a function name");
-    } else if p.at(TokenKind::Lower) {
+    p.bump();
+    while p.at_p(Punct::Dot) && name(p.nth(1)) {
         p.bump();
-    } else {
-        p.expect(TokenKind::Upper, "the replacement function's name");
-        p.expect_p(Punct::Dot);
-        p.expect(TokenKind::Lower, "a method name");
+        p.bump();
     }
     m.complete(p, SyntaxKind::FnPath);
 }
@@ -719,6 +730,7 @@ fn foreign_decl(p: &mut Parser<'_>, m: Marker) {
         if p.eat_p(Punct::Arrow) {
             types::type_(p);
         }
+        while stale_clause(p) {}
     } else {
         p.expect_kw(Keyword::Resource);
         p.expect_kw(Keyword::Type);
@@ -729,37 +741,38 @@ fn foreign_decl(p: &mut Parser<'_>, m: Marker) {
     m.complete(p, SyntaxKind::ForeignDecl);
 }
 
-/// `BenchDecl = "bench" StringLit "budget" "(" Budget { "," Budget } ")" Block`.
+/// `BenchDecl = "bench" StringLit Block`. A stale `budget(...)` before the
+/// block parses as `Budget` nodes, for `crate::attrs` to report.
 fn bench_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
     exprs::plain_string(p, "a bench name");
-    p.expect_kw(Keyword::Budget);
+    if p.at_word("budget") && p.nth_p(1, Punct::LParen) {
+        p.bump();
+        stale_budget(p);
+    }
+    stmts::block(p);
+    m.complete(p, SyntaxKind::BenchDecl);
+}
+
+/// `"(" Budget { "," Budget } ")"` of a stale `bench … budget(...)`.
+fn stale_budget(p: &mut Parser<'_>) {
     p.delimited(
         Punct::LParen,
         TokenKind::Punct(Punct::RParen),
         Mode::Insensitive,
         |p| {
-            let (n, _) = comma_list(p, |p| {
+            // The labels are judged once the fix has written `@budget`.
+            comma_list(p, |p| {
                 let m = p.start();
-                if ["time", "allocs", "bytes", "copied"]
-                    .iter()
-                    .any(|w| p.at_word(w))
-                {
+                if p.at(TokenKind::Lower) && p.nth_p(1, Punct::Colon) {
                     p.bump();
-                } else {
-                    m.abandon(p);
-                    p.error("expected `time`, `allocs`, `bytes` or `copied`");
-                    return;
+                    p.bump();
                 }
-                p.expect_p(Punct::Colon);
                 exprs::expr(p);
                 m.complete(p, SyntaxKind::Budget);
             });
-            p.empty_list(n, TokenKind::Punct(Punct::RParen), "a budget");
         },
     );
-    stmts::block(p);
-    m.complete(p, SyntaxKind::BenchDecl);
 }
 
 #[cfg(test)]

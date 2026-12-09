@@ -1,9 +1,9 @@
 module m
 
+@deprecated("use g")
+@noalloc
 fn f(x: Int) -> Int
-  deprecated use g
   requires x > 1
   requires x < 9
   ensures result > 0
-  noalloc
 { x }

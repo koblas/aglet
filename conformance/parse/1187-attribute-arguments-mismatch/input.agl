@@ -1,0 +1,49 @@
+module m
+
+// Pins rule 3 and AT-3, AT-12: call-attribute-arguments-mismatch, one per attribute.
+// Empty parens are a mismatch for every attribute (one spelling, INV-8).
+
+@deprecated() // error: call-attribute-arguments-mismatch (empty parens)
+fn a() -> Int { 1 }
+
+@deprecated(1) // error: call-attribute-arguments-mismatch (not a string literal)
+fn b() -> Int { 1 }
+
+@deprecated("x", "y") // error: call-attribute-arguments-mismatch (two arguments)
+fn c() -> Int { 1 }
+
+@deprecated(note: "x") // error: call-attribute-arguments-mismatch (a label)
+fn d() -> Int { 1 }
+
+@deprecated(message) // error: call-attribute-arguments-mismatch (AT-12: a name is not a literal)
+fn e() -> Int { 1 }
+
+@noalloc(1) // error: call-attribute-arguments-mismatch (noalloc takes nothing)
+fn f() -> Int { 1 }
+
+@noalloc() // error: call-attribute-arguments-mismatch (empty parens)
+fn g() -> Int { 1 }
+
+@budget(5) // error: call-attribute-arguments-mismatch (unlabeled)
+bench "h" {
+  let _ = 1
+}
+
+@budget(speed: 5) // error: call-attribute-arguments-mismatch (unknown label)
+bench "i" {
+  let _ = 1
+}
+
+@budget(allocs: 0, allocs: 1) // error: call-attribute-arguments-mismatch (label twice)
+bench "j" {
+  let _ = 1
+}
+
+@budget() // error: call-attribute-arguments-mismatch (empty parens)
+bench "k" {
+  let _ = 1
+}
+
+bench "l" { // error: call-attribute-arguments-mismatch (AT-3: a bench without @budget)
+  let _ = 1
+}

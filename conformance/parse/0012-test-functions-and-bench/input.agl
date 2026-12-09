@@ -9,6 +9,7 @@ fn test_handles_the_empty_list(t: Test) -> Result<(), String> {
   return Ok(())
 }
 
-bench "sorting a thousand items" budget(time: time.ms(2), allocs: 1, bytes: 1024, copied: 0) {
+@budget(time: time.ms(2), allocs: 1, bytes: 1024, copied: 0)
+bench "sorting a thousand items" {
   sort(items)
 }

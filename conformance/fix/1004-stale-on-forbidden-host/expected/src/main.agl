@@ -1,0 +1,23 @@
+module app
+
+// Pins the stale-spelling fix rule: no fix where the attribute would be forbidden
+// (an interface member, a `foreign fn`, `@deprecated` in `impl I for T`); where the
+// declaration already carries the attribute the fix only deletes the clause.
+
+interface Shape {
+  fn area(self) -> Int deprecated use Shape.size
+}
+
+foreign fn raw() -> Int noalloc = "raw"
+
+type Box = { w: Int }
+
+impl Show for Box {
+  fn show(self) -> String deprecated use Box.label { "box" }
+}
+
+@deprecated("use b")
+pub fn a() -> Int { 1 }
+
+@noalloc
+pub fn b() -> Int { 1 }

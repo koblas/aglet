@@ -12,7 +12,8 @@ fn largest<T: Ord>(items: List<T>) -> Option<T> {
   todo
 }
 
-fn sum(xs: List<Int>) -> Int noalloc {
+@noalloc
+fn sum(xs: List<Int>) -> Int {
   xs.fold(0, fn(a, b) { a + b })
 }
 

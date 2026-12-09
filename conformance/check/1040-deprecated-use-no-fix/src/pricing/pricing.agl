@@ -2,8 +2,7 @@ module app.pricing
 
 import app.rates
 
-pub fn lookup(sku: String) -> Int
-  deprecated use rates.rate
-{
+@deprecated("use rates.rate")
+pub fn lookup(sku: String) -> Int {
   rates.rate(sku)
 }
