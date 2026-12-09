@@ -1,0 +1,51 @@
+module app
+
+import std.list
+import std.string
+
+fn money(cents: Int) -> String {
+  let units = cents / 100
+  let rest = cents % 100
+  return if rest < 10 { f"{units}.0{rest}" } else { f"{units}.{rest}" }
+}
+
+fn line(label: String; amount: Int, width: Int, fill: String) -> String {
+  let price = money(amount)
+  let gap = (width - label.len() - price.len()).max(1)
+  let filler = string.concat(list.repeat(fill, count: gap))
+  return f"{label}{filler}{price}"
+}
+
+fn print_receipt(
+  console: Console,
+  items: List<(String, Int)>;
+  width: Int,
+  discount_percent: Int,
+  tax_percent: Int,
+  itemized: Bool,
+)
+  -> Result<Int, Cancelled>
+{
+  var subtotal = 0
+  for (name, price) in items {
+    if itemized {
+      console.print(line(name, amount: price, width: width, fill: "."))?
+    }
+    subtotal = subtotal + price
+  }
+  if itemized {
+    console.print(line("subtotal", amount: subtotal, width: width, fill: " "))?
+  }
+  let discount = subtotal * discount_percent / 100
+  if discount_percent > 0 {
+    console.print(line("discount", amount: discount, width: width, fill: " "))?
+  }
+  let tax = (subtotal - discount) * tax_percent / 100
+  if tax_percent > 0 {
+    console.print(line("tax", amount: tax, width: width, fill: " "))?
+  }
+  let total = subtotal - discount + tax
+  console.print(string.concat(list.repeat("=", count: width.max(0))))?
+  console.print(line("total", amount: total, width: width, fill: " "))?
+  return Ok(total)
+}

@@ -1,13 +1,14 @@
 # G1 task set
 
-The tasks gate G1 (#585) runs a model against, in AGL and in Go (#588, harness #589). 24 tasks in
-three bands of 8:
+The tasks gate G1 (#585) runs a model against, in AGL and in Go (#588, harness #589). 32 tasks in
+four bands of 8:
 
 | Band | Tasks | What it exercises |
 | --- | --- | --- |
 | 1 | 01–08 | Pure functions and data: strings, lists, maps, loops |
 | 2 | 09–16 | Records, variants and errors: sum types, `Result`, error values |
 | 3 | 17–24 | Simulated `Io`, tasks and channels: console, files, clock, concurrency |
+| 4 | 25–32 | Wide calls, for the argument-label experiment (#672): three or more parameters, several of one type, `Bool` flags, methods, closures with other arguments |
 
 Run every check with `g1/check.py` (`-v` prints the failing output, a filter argument picks
 tasks). It needs `go` on `PATH` and a built `target/debug/agl`.
@@ -84,6 +85,11 @@ and checks that it compiles against the hidden tests and fails all of them.
   order).
 - **Signature lines.** Keep each signature in the prompt's blocks on one line, or break it only
   before `->`; `g1/check.py` finds where a signature ends from that.
+- **Band 4.** Every function the hidden tests call takes three or more parameters where the task
+  allows, with several of one type, and the reference calls it from more than one place. A
+  method goes in the AGL block inside its `impl` block, one signature per line. The task must be
+  expressible under all three call rules: `g1/variants.py` lists one that is not in `EXCLUDED`,
+  and a band 4 task is redesigned until it lists none.
 - **Band 3.** AGL code takes `io: Io` (or one part: `console: Console`, `clock: Clock`) and the
   tests hand it `t.io`, scripted with `std.testing`. Go code takes the interfaces in the given
   `world.go`; the hidden tests implement them with fakes. Time is virtual on both sides: AGL's

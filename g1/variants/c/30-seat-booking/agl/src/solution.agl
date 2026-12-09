@@ -1,0 +1,107 @@
+module app
+
+type Booking = { name: String, row: Int, first: Int, last: Int }
+
+type Hall = { rows: Int, seats_per_row: Int, bookings: List<Booking> }
+
+type BookingError =
+  | NoSuchRow(row: Int)
+  | BadRange(first: Int, last: Int)
+  | SeatTaken(seat: Int, holder: String)
+
+fn new_hall(rows: Int; seats_per_row: Int) -> Hall {
+  Hall(rows: rows, seats_per_row: seats_per_row, bookings: [])
+}
+
+// The first booked seat of `first..=last` in `row`, with who holds it.
+fn first_taken(hall: Hall, row: Int; first: Int, last: Int) -> Option<(Int, String)> {
+  var found: Option<(Int, String)> = None
+  for booking in hall.bookings {
+    if booking.row == row && booking.first <= last && booking.last >= first {
+      let seat = booking.first.max(first)
+      match found {
+        Some((earlier, _)) => {
+          if seat < earlier {
+            found = Some((seat, booking.name))
+          }
+        },
+        None => {
+          found = Some((seat, booking.name))
+        },
+      }
+    }
+  }
+  return found
+}
+
+fn valid(hall: Hall, row: Int; first: Int, last: Int) -> Result<(), BookingError> {
+  if row < 1 || row > hall.rows {
+    return Err(NoSuchRow(row))
+  }
+  if first < 1 || last > hall.seats_per_row || first > last {
+    return Err(BadRange(first: first, last: last))
+  }
+  return Ok(())
+}
+
+fn is_free(hall: Hall, row: Int; first: Int, last: Int) -> Bool {
+  valid(hall, row: row, first: first, last: last).is_ok() &&
+    first_taken(hall, row: row, first: first, last: last).is_none()
+}
+
+fn book(hall: mut Hall, name: String, row: Int; first: Int, last: Int)
+  -> Result<Int, BookingError>
+{
+  valid(hall, row: row, first: first, last: last)?
+  match first_taken(hall, row: row, first: first, last: last) {
+    Some((seat, holder)) => {
+      return Err(SeatTaken(seat: seat, holder: holder))
+    },
+    None => {},
+  }
+  hall.bookings.push(Booking(name: name, row: row, first: first, last: last))
+  return Ok(last - first + 1)
+}
+
+fn cancel(hall: mut Hall, name: String) -> Int {
+  var seats = 0
+  var kept: List<Booking> = []
+  for booking in hall.bookings {
+    if booking.name == name {
+      seats = seats + booking.last - booking.first + 1
+    } else {
+      kept.push(booking)
+    }
+  }
+  hall.bookings = kept
+  return seats
+}
+
+fn find_block(hall: Hall, row: Int; size: Int) -> Option<Int> {
+  if size < 1 {
+    return None
+  }
+  for first in 1..=hall.seats_per_row - size + 1 {
+    if is_free(hall, row: row, first: first, last: first + size - 1) {
+      return Some(first)
+    }
+  }
+  return None
+}
+
+fn book_anywhere(hall: mut Hall, name: String; size: Int) -> Option<(Int, Int)> {
+  for row in 1..=hall.rows {
+    match find_block(hall, row: row, size: size) {
+      Some(first) => {
+        match book(mut hall, name: name, row: row, first: first, last: first + size - 1) {
+          Ok(_) => {
+            return Some((row, first))
+          },
+          Err(_) => {},
+        }
+      },
+      None => {},
+    }
+  }
+  return None
+}
