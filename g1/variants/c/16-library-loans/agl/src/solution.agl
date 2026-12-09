@@ -1,0 +1,77 @@
+module app
+
+type Book = { isbn: String, title: String, copies: Int }
+
+type Member = { id: String, name: String, max_loans: Int }
+
+type Loan = { isbn: String, member: String, due: Int }
+
+type Library = { books: Map<String, Book>, members: Map<String, Member>, loans: List<Loan> }
+
+type LoanError =
+  | UnknownMember(id: String)
+  | UnknownBook(isbn: String)
+  | AlreadyBorrowed
+  | LoanLimit(limit: Int)
+  | NoCopiesLeft(isbn: String)
+  | NotOnLoan
+
+let loan_days: Int = 14
+
+let fine_per_day: Int = 25
+
+let max_fine: Int = 500
+
+fn new_library(books: List<Book>, members: List<Member>) -> Library {
+  Library(
+    books: Map.from(books.map(fn(b) { (b.isbn, b) })),
+    members: Map.from(members.map(fn(m) { (m.id, m) })),
+    loans: [],
+  )
+}
+
+// The member and the book, both known.
+fn known(library: Library, isbn: String; member: String) -> Result<(Member, Book), LoanError> {
+  let who = library.members.get(member).ok_or(UnknownMember(member))?
+  let book = library.books.get(isbn).ok_or(UnknownBook(isbn))?
+  return Ok((who, book))
+}
+
+fn lend(library: mut Library, isbn: String; member: String, day: Int) -> Result<Loan, LoanError> {
+  let (who, book) = known(library, isbn: isbn, member: member)?
+  let held = library.loans.filter(fn(loan) { loan.member == member })
+  if held.any(fn(loan) { loan.isbn == isbn }) {
+    return Err(AlreadyBorrowed)
+  }
+  if held.len() >= who.max_loans {
+    return Err(LoanLimit(who.max_loans))
+  }
+  let out = library.loans.filter(fn(loan) { loan.isbn == isbn })
+    .len()
+  if out >= book.copies {
+    return Err(NoCopiesLeft(isbn))
+  }
+  let loan = Loan(isbn: isbn, member: member, due: day + loan_days)
+  library.loans.push(loan)
+  return Ok(loan)
+}
+
+fn give_back(library: mut Library, isbn: String; member: String, day: Int)
+  -> Result<Int, LoanError>
+{
+  let _ = known(library, isbn: isbn, member: member)?
+  let mine = fn(loan: Loan) -> Bool { loan.isbn == isbn && loan.member == member }
+  guard let Some(loan) = library.loans.find(mine) else {
+    return Err(NotOnLoan)
+  }
+  library.loans = library.loans.filter(fn(other) { !mine(other) })
+  let late = (day - loan.due).max(0)
+  return Ok((late * fine_per_day).min(max_fine))
+}
+
+fn overdue(library: Library; day: Int) -> List<Loan> {
+  library.loans.filter(fn(loan) { loan.due < day })
+    .sort_by(fn(loan) { loan.member })
+    .sort_by(fn(loan) { loan.isbn })
+    .sort_by(fn(loan) { loan.due })
+}

@@ -1,0 +1,40 @@
+module app
+
+fn is_letter(c: Int) -> Bool {
+  c >= 65 && c <= 90 || c >= 97 && c <= 122
+}
+
+fn words_of(text: String) -> List<String> {
+  var out: List<String> = []
+  var start: Option<Natural> = None
+  for (i, c) in text.scalars().enumerate() {
+    match start {
+      Some(s) => {
+        if !is_letter(c) {
+          out.push(text.slice(s, to: i).lower())
+          start = None
+        }
+      },
+      None => {
+        if is_letter(c) {
+          start = Some(i)
+        }
+      },
+    }
+  }
+  match start {
+    Some(s) => out.push(text.slice(s, to: text.len()).lower()),
+    None => {},
+  }
+  return out
+}
+
+fn top_words(text: String, n: Natural) -> List<(String, Int)> {
+  var counts: Map<String, Int> = Map.from([])
+  for w in words_of(text) {
+    counts.insert(w, value: counts.get(w).or(0) + 1)
+  }
+  let ranked = counts.entries()
+    .sort_by(fn((_, c)) { 0 - c })
+  return ranked.slice(0, to: n.min(ranked.len()))
+}

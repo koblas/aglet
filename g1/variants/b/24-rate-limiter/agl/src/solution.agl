@@ -1,0 +1,34 @@
+module app
+
+import std.time
+
+fn run_limited(clock: Clock, costs: List<time.Duration>; per_second: Positive)
+  -> Result<List<time.Duration>, Cancelled>
+{
+  let start = clock.now()
+  let zero = time.ns(count: 0)
+  // The starts of the last `per_second` requests, oldest first.
+  var recent: List<time.Duration> = []
+  var starts: List<time.Duration> = []
+  for cost in costs {
+    var at = clock.now().since(earlier: start)
+    if recent.len() == per_second {
+      match recent.remove(index: 0) {
+        Some(oldest) => {
+          let open = oldest + time.seconds(count: 1)
+          if open > at {
+            clock.sleep(span: open - at)?
+            at = open
+          }
+        },
+        None => {},
+      }
+    }
+    recent.push(item: at)
+    starts.push(item: at)
+    if cost > zero {
+      clock.sleep(span: cost)?
+    }
+  }
+  return Ok(starts)
+}

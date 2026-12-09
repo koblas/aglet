@@ -1,0 +1,45 @@
+module app
+
+fn test_encode_runs(t: Test) {
+  t.equal(encode("aaabcc"), want: "3a1b2c")
+  t.equal(encode("abab"), want: "1a1b1a1b")
+}
+
+fn test_encode_single_and_punctuation(t: Test) {
+  t.equal(encode("x"), want: "1x")
+  t.equal(encode("  !!"), want: "2 2!")
+}
+
+fn test_encode_long_run_and_empty(t: Test) {
+  t.equal(encode("aaaaaaaaaaaab"), want: "12a1b")
+  t.equal(encode(""), want: "")
+}
+
+fn test_decode_groups(t: Test) {
+  t.equal(decode("3a1b2c"), want: Some("aaabcc"))
+  t.equal(decode("12x1y"), want: Some("xxxxxxxxxxxxy"))
+  t.equal(decode("2 2!"), want: Some("  !!"))
+}
+
+fn test_decode_non_maximal_and_empty(t: Test) {
+  t.equal(decode("2a1a"), want: Some("aaa"))
+  t.equal(decode(""), want: Some(""))
+}
+
+fn test_decode_large_count(t: Test) {
+  t.equal(decode("100z").map(fn(s) { s.len() }), want: Some(100))
+}
+
+fn test_decode_malformed(t: Test) {
+  t.equal(decode("3a2"), want: None)
+  t.equal(decode("ab"), want: None)
+  t.equal(decode("03a"), want: None)
+  t.equal(decode("a3"), want: None)
+  t.equal(decode("0a"), want: None)
+  t.equal(decode("3"), want: None)
+}
+
+fn test_round_trip(t: Test) {
+  t.equal(encode("mississippi"), want: "1m1i2s1i2s1i2p1i")
+  t.equal(decode(encode("mississippi")), want: Some("mississippi"))
+}

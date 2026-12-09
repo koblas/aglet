@@ -1,0 +1,80 @@
+module app
+
+type Unit = | Millimetre | Centimetre | Metre | Kilometre
+
+type Length = { amount: Int, unit: Unit }
+
+type ParseError =
+  | Empty
+  | MissingNumber(text: String)
+  | MissingUnit
+  | UnknownUnit(text: String)
+
+type Inexact = { remainder: Int }
+
+fn factor(unit: Unit) -> Positive {
+  match unit {
+    Millimetre => 1,
+    Centimetre => 10,
+    Metre => 1000,
+    Kilometre => 1000000,
+  }
+}
+
+fn symbol(unit: Unit) -> String {
+  match unit {
+    Millimetre => "mm",
+    Centimetre => "cm",
+    Metre => "m",
+    Kilometre => "km",
+  }
+}
+
+fn unit_named(text: String) -> Option<Unit> {
+  [Millimetre, Centimetre, Metre, Kilometre].find(fn(unit) { symbol(unit) == text })
+}
+
+fn parse_length(text: String) -> Result<Length, ParseError> {
+  let trimmed = text.trim()
+  if trimmed.is_empty() {
+    return Err(Empty)
+  }
+  var digits: Natural = 0
+  for c in trimmed.scalars() {
+    if c < 48 || c > 57 {
+      break
+    }
+    digits = digits + 1
+  }
+  let number = trimmed.slice(0, to: digits)
+  guard let Some(amount) = Int.parse(number) else {
+    return Err(MissingNumber(trimmed))
+  }
+  let rest = trimmed.slice(digits, to: trimmed.len()).trim()
+  if rest.is_empty() {
+    return Err(MissingUnit)
+  }
+  let unit = unit_named(rest).ok_or(UnknownUnit(rest))?
+  return Ok(Length(amount: amount, unit: unit))
+}
+
+fn to_millimetres(length: Length) -> Int {
+  length.amount * factor(length.unit)
+}
+
+fn convert(length: Length; to: Unit) -> Result<Length, Inexact> {
+  let millimetres = to_millimetres(length)
+  let remainder = millimetres % factor(to)
+  if remainder != 0 {
+    return Err(Inexact(remainder))
+  }
+  return Ok(Length(amount: millimetres / factor(to), unit: to))
+}
+
+fn add(a: Length; plus: Length) -> Length {
+  let unit = if factor(a.unit) <= factor(plus.unit) { a.unit } else { plus.unit }
+  let total = to_millimetres(a) + to_millimetres(plus)
+  return Length(amount: total / factor(unit), unit: unit)
+}
+
+fn format_length(length: Length) -> String { f"{length.amount} {symbol(length.unit)}" }

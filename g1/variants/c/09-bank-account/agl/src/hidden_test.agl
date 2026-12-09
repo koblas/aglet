@@ -1,0 +1,128 @@
+module app
+
+fn hidden_acct(id: String, balance: Int; overdraft: Natural) -> Account {
+  Account(id: id, balance: balance, overdraft: overdraft)
+}
+
+fn test_deposit_adds(t: Test) {
+  t.equal(
+    deposit(hidden_acct("a", balance: 100, overdraft: 0), amount: 25),
+    want: Ok(hidden_acct("a", balance: 125, overdraft: 0)),
+  )
+}
+
+fn test_deposit_rejects_non_positive(t: Test) {
+  t.equal(
+    deposit(hidden_acct("a", balance: 100, overdraft: 0), amount: 0),
+    want: Err(InvalidAmount(0)),
+  )
+  t.equal(
+    deposit(hidden_acct("a", balance: 100, overdraft: 0), amount: -5),
+    want: Err(InvalidAmount(-5)),
+  )
+}
+
+fn test_withdraw_subtracts(t: Test) {
+  t.equal(
+    withdraw(hidden_acct("a", balance: 100, overdraft: 0), amount: 30),
+    want: Ok(hidden_acct("a", balance: 70, overdraft: 0)),
+  )
+  t.equal(
+    withdraw(hidden_acct("a", balance: 100, overdraft: 0), amount: 100),
+    want: Ok(hidden_acct("a", balance: 0, overdraft: 0)),
+  )
+}
+
+fn test_withdraw_into_overdraft(t: Test) {
+  t.equal(
+    withdraw(hidden_acct("a", balance: 100, overdraft: 50), amount: 150),
+    want: Ok(hidden_acct("a", balance: -50, overdraft: 50)),
+  )
+  t.equal(
+    withdraw(hidden_acct("a", balance: -20, overdraft: 50), amount: 10),
+    want: Ok(hidden_acct("a", balance: -30, overdraft: 50)),
+  )
+}
+
+fn test_withdraw_insufficient(t: Test) {
+  t.equal(
+    withdraw(hidden_acct("a", balance: 100, overdraft: 50), amount: 180),
+    want: Err(InsufficientFunds(30)),
+  )
+  t.equal(
+    withdraw(hidden_acct("a", balance: 10, overdraft: 0), amount: 11),
+    want: Err(InsufficientFunds(1)),
+  )
+}
+
+fn test_withdraw_checks_amount_first(t: Test) {
+  t.equal(
+    withdraw(hidden_acct("a", balance: 0, overdraft: 0), amount: -3),
+    want: Err(InvalidAmount(-3)),
+  )
+}
+
+fn test_transfer_moves_money(t: Test) {
+  let hidden_got = transfer(
+    hidden_acct("a", balance: 100, overdraft: 0),
+    to: hidden_acct("b", balance: 5, overdraft: 0),
+    amount: 40,
+  )
+  t.equal(
+    hidden_got,
+    want: Ok(
+      (hidden_acct("a", balance: 60, overdraft: 0), hidden_acct("b", balance: 45, overdraft: 0)),
+    ),
+  )
+}
+
+fn test_transfer_errors_in_order(t: Test) {
+  t.equal(
+    transfer(
+      hidden_acct("a", balance: 0, overdraft: 0),
+      to: hidden_acct("a", balance: 0, overdraft: 0),
+      amount: -1,
+    ),
+    want: Err(SameAccount),
+  )
+  t.equal(
+    transfer(
+      hidden_acct("a", balance: 0, overdraft: 0),
+      to: hidden_acct("b", balance: 0, overdraft: 0),
+      amount: 0,
+    ),
+    want: Err(InvalidAmount(0)),
+  )
+  t.equal(
+    transfer(
+      hidden_acct("a", balance: 10, overdraft: 5),
+      to: hidden_acct("b", balance: 0, overdraft: 0),
+      amount: 20,
+    ),
+    want: Err(InsufficientFunds(5)),
+  )
+}
+
+fn test_apply_runs_all(t: Test) {
+  let hidden_ops = [Credit(50), Debit(20), Credit(5)]
+  t.equal(
+    apply(hidden_acct("a", balance: 0, overdraft: 0), ops: hidden_ops),
+    want: Ok(hidden_acct("a", balance: 35, overdraft: 0)),
+  )
+  t.equal(
+    apply(hidden_acct("a", balance: 7, overdraft: 0), ops: []),
+    want: Ok(hidden_acct("a", balance: 7, overdraft: 0)),
+  )
+}
+
+fn test_apply_stops_at_first_failure(t: Test) {
+  let hidden_ops = [Credit(50), Debit(20), Debit(40), Credit(0)]
+  t.equal(
+    apply(hidden_acct("a", balance: 0, overdraft: 0), ops: hidden_ops),
+    want: Err(OpFailed(index: 2, reason: InsufficientFunds(10))),
+  )
+  t.equal(
+    apply(hidden_acct("a", balance: 0, overdraft: 0), ops: [Credit(1), Credit(-2)]),
+    want: Err(OpFailed(index: 1, reason: InvalidAmount(-2))),
+  )
+}

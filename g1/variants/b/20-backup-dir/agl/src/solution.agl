@@ -1,0 +1,22 @@
+module app
+
+import std.fs
+
+fn backup(files: Fs; from: String, to: String) -> Result<List<String>, fs.Error | Cancelled> {
+  let entries = files.list(path: from)?
+  match files.make_dir(path: to) {
+    Ok(_) => {},
+    Err(fs.Exists(_)) => {},
+    Err(e) => return Err(e),
+  }
+  var copied: List<String> = []
+  for entry in entries {
+    if entry.is_dir || !entry.name.ends_with(suffix: ".txt") {
+      continue
+    }
+    let text = files.read_string(path: f"{from}/{entry.name}")?
+    files.write_string(path: f"{to}/{entry.name}", content: text)?
+    copied.push(item: entry.name)
+  }
+  return Ok(copied)
+}

@@ -1,0 +1,57 @@
+module app
+
+fn test_to_roman_small(t: Test) {
+  t.equal(got: to_roman(n: 1), want: Some("I"))
+  t.equal(got: to_roman(n: 4), want: Some("IV"))
+  t.equal(got: to_roman(n: 9), want: Some("IX"))
+  t.equal(got: to_roman(n: 14), want: Some("XIV"))
+  t.equal(got: to_roman(n: 40), want: Some("XL"))
+  t.equal(got: to_roman(n: 90), want: Some("XC"))
+  t.equal(got: to_roman(n: 400), want: Some("CD"))
+}
+
+fn test_to_roman_large(t: Test) {
+  t.equal(got: to_roman(n: 1994), want: Some("MCMXCIV"))
+  t.equal(got: to_roman(n: 2024), want: Some("MMXXIV"))
+  t.equal(got: to_roman(n: 3888), want: Some("MMMDCCCLXXXVIII"))
+  t.equal(got: to_roman(n: 3999), want: Some("MMMCMXCIX"))
+}
+
+fn test_to_roman_out_of_range(t: Test) {
+  t.equal(got: to_roman(n: 0), want: None)
+  t.equal(got: to_roman(n: 4000), want: None)
+  t.equal(got: to_roman(n: -1), want: None)
+}
+
+fn test_from_roman_canonical(t: Test) {
+  t.equal(got: from_roman(text: "I"), want: Some(1))
+  t.equal(got: from_roman(text: "XLII"), want: Some(42))
+  t.equal(got: from_roman(text: "CDXLIV"), want: Some(444))
+  t.equal(got: from_roman(text: "MDCLXVI"), want: Some(1666))
+  t.equal(got: from_roman(text: "MCMXCIV"), want: Some(1994))
+  t.equal(got: from_roman(text: "MMMCMXCIX"), want: Some(3999))
+}
+
+fn test_from_roman_non_canonical(t: Test) {
+  t.equal(got: from_roman(text: "IIII"), want: None)
+  t.equal(got: from_roman(text: "VV"), want: None)
+  t.equal(got: from_roman(text: "IC"), want: None)
+  t.equal(got: from_roman(text: "MMMM"), want: None)
+  t.equal(got: from_roman(text: "IIX"), want: None)
+  t.equal(got: from_roman(text: "XM"), want: None)
+  t.equal(got: from_roman(text: "VX"), want: None)
+}
+
+fn test_from_roman_bad_text(t: Test) {
+  t.equal(got: from_roman(text: ""), want: None)
+  t.equal(got: from_roman(text: "xlii"), want: None)
+  t.equal(got: from_roman(text: "XLIIA"), want: None)
+  t.equal(got: from_roman(text: " X"), want: None)
+}
+
+fn test_round_trip_every_number(t: Test) {
+  for n in 1..=3999 {
+    let hidden_read_back = to_roman(n: n).and_then(f: fn(written) { from_roman(text: written) })
+    t.equal(got: hidden_read_back, want: Some(n))
+  }
+}

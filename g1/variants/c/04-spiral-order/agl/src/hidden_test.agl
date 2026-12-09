@@ -1,0 +1,45 @@
+module app
+
+fn test_square(t: Test) {
+  t.equal(spiral([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), want: Some([1, 2, 3, 6, 9, 8, 7, 4, 5]))
+}
+
+fn test_square_of_four(t: Test) {
+  let hidden_square_grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]
+  t.equal(
+    spiral(hidden_square_grid),
+    want: Some([1, 2, 3, 4, 8, 12, 16, 15, 14, 13, 9, 5, 6, 7, 11, 10]),
+  )
+}
+
+fn test_wide(t: Test) {
+  let hidden_wide_grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]
+  t.equal(spiral(hidden_wide_grid), want: Some([1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]))
+  t.equal(spiral([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]), want: Some([1, 2, 3, 4, 5, 10, 9, 8, 7, 6]))
+}
+
+fn test_tall(t: Test) {
+  let hidden_tall_grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]]
+  t.equal(spiral(hidden_tall_grid), want: Some([1, 2, 3, 6, 9, 12, 11, 10, 7, 4, 5, 8]))
+}
+
+fn test_single_row_column_and_cell(t: Test) {
+  t.equal(spiral([[1, 2, 3]]), want: Some([1, 2, 3]))
+  t.equal(spiral([[1], [2], [3]]), want: Some([1, 2, 3]))
+  t.equal(spiral([[7]]), want: Some([7]))
+}
+
+fn test_empty(t: Test) {
+  t.equal(spiral([]), want: Some([]))
+  t.equal(spiral([[], []]), want: Some([]))
+}
+
+fn test_ragged(t: Test) {
+  t.equal(spiral([[1, 2], [3]]), want: None)
+  t.equal(spiral([[1], [2, 3]]), want: None)
+  t.equal(spiral([[1], []]), want: None)
+}
+
+fn test_repeated_and_negative_values(t: Test) {
+  t.equal(spiral([[0, -1], [-1, 0]]), want: Some([0, -1, 0, -1]))
+}

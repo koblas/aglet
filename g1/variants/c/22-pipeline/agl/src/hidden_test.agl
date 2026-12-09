@@ -1,0 +1,84 @@
+module app
+
+import std.task
+
+// Receives until the channel is closed and drained.
+fn hidden_drain(io: Io, inbox: Receiver<Int>) -> Result<List<Int>, Cancelled> {
+  var got: List<Int> = []
+  while let Some(n) = inbox.recv(io)? {
+    got.push(n)
+  }
+  return Ok(got)
+}
+
+fn hidden_odd_squares(n: Int) -> Option<Int> {
+  if n % 2 == 0 {
+    return None
+  }
+  return Some(n * n)
+}
+
+fn hidden_evens_times_ten(n: Int) -> Option<Int> {
+  if n % 2 != 0 {
+    return None
+  }
+  return Some(n * 10)
+}
+
+fn hidden_same(n: Int) -> Option<Int> {
+  Some(n)
+}
+
+fn hidden_none(n: Int) -> Option<Int> { None }
+
+fn hidden_plus_one(n: Int) -> Option<Int> {
+  Some(n + 1)
+}
+
+fn test_produce_sends_then_closes(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 8)
+  produce(t.io, items: [1, 2, 3], out: tx)?
+  t.equal(hidden_drain(t.io, inbox: rx)?, want: [1, 2, 3])
+  return Ok(())
+}
+
+fn test_produce_nothing(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 8)
+  produce(t.io, items: [], out: tx)?
+  t.equal(hidden_drain(t.io, inbox: rx)?, want: [])
+  return Ok(())
+}
+
+fn test_transform_filters_and_closes(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (in_tx, in_rx) = task.channel<Int>(t.io, capacity: 8)
+  let (out_tx, out_rx) = task.channel<Int>(t.io, capacity: 8)
+  for n in [1, 2, 3, 4] {
+    in_tx.send(t.io, message: n)?
+  }
+  in_tx.close(t.io)
+  transform(t.io, input: in_rx, out: out_tx, step: hidden_evens_times_ten)?
+  t.equal(hidden_drain(t.io, inbox: out_rx)?, want: [20, 40])
+  return Ok(())
+}
+
+fn test_pipeline_odd_squares(t: Test) {
+  t.equal(
+    run_pipeline(t.io, items: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], step: hidden_odd_squares),
+    want: Ok([1, 9, 25, 49, 81]),
+  )
+}
+
+fn test_pipeline_keeps_order(t: Test) {
+  t.equal(run_pipeline(t.io, items: [5, 4, 3], step: hidden_same), want: Ok([5, 4, 3]))
+}
+
+fn test_pipeline_empty(t: Test) {
+  t.equal(run_pipeline(t.io, items: [], step: hidden_same), want: Ok([]))
+  t.equal(run_pipeline(t.io, items: [1, 2, 3], step: hidden_none), want: Ok([]))
+}
+
+fn test_pipeline_many_items(t: Test) {
+  let hidden_items = Seq.range(0, to: 50).to_list()
+  let want = Seq.range(1, to: 51).to_list()
+  t.equal(run_pipeline(t.io, items: hidden_items, step: hidden_plus_one), want: Ok(want))
+}

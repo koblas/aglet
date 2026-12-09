@@ -1,0 +1,81 @@
+module app
+
+fn hidden_env() -> Map<String, Int> {
+  Map.from(pairs: [("x", 5), ("y", -2), ("zero", 0)])
+}
+
+fn test_literals_and_variables(t: Test) {
+  t.equal(got: eval(expr: Num(42), env: hidden_env()), want: Ok(42))
+  t.equal(got: eval(expr: Var("y"), env: hidden_env()), want: Ok(-2))
+  t.equal(got: eval(expr: Negate(Var("x")), env: hidden_env()), want: Ok(-5))
+}
+
+fn test_arithmetic(t: Test) {
+  t.equal(
+    got: eval(
+      expr: Plus(left: Num(1), right: Times(left: Var("x"), right: Num(2))),
+      env: hidden_env(),
+    ),
+    want: Ok(11),
+  )
+  t.equal(got: eval(expr: Minus(left: Var("y"), right: Var("x")), env: hidden_env()), want: Ok(-7))
+}
+
+fn test_division_truncates_toward_zero(t: Test) {
+  t.equal(got: eval(expr: Divide(left: Num(7), right: Num(2)), env: hidden_env()), want: Ok(3))
+  t.equal(got: eval(expr: Divide(left: Num(-7), right: Num(2)), env: hidden_env()), want: Ok(-3))
+  t.equal(got: eval(expr: Divide(left: Num(-7), right: Var("y")), env: hidden_env()), want: Ok(3))
+}
+
+fn test_division_by_zero(t: Test) {
+  t.equal(
+    got: eval(expr: Divide(left: Num(1), right: Var("zero")), env: hidden_env()),
+    want: Err(DivisionByZero),
+  )
+  let hidden_inner = Divide(left: Num(1), right: Minus(left: Var("x"), right: Num(5)))
+  t.equal(
+    got: eval(expr: Plus(left: Num(1), right: hidden_inner), env: hidden_env()),
+    want: Err(DivisionByZero),
+  )
+}
+
+fn test_unknown_variable(t: Test) {
+  t.equal(
+    got: eval(expr: Times(left: Num(2), right: Var("w")), env: hidden_env()),
+    want: Err(UnknownVariable("w")),
+  )
+  t.equal(got: eval(expr: Var("x"), env: Map.from(pairs: [])), want: Err(UnknownVariable("x")))
+}
+
+fn test_left_failure_wins(t: Test) {
+  t.equal(
+    got: eval(expr: Divide(left: Var("q"), right: Num(0)), env: hidden_env()),
+    want: Err(UnknownVariable("q")),
+  )
+  t.equal(
+    got: eval(
+      expr: Plus(left: Divide(left: Num(1), right: Num(0)), right: Var("q")),
+      env: hidden_env(),
+    ),
+    want: Err(DivisionByZero),
+  )
+}
+
+fn test_variables_sorted_and_distinct(t: Test) {
+  t.equal(
+    got: variables(expr: Plus(left: Var("y"), right: Times(left: Var("x"), right: Var("y")))),
+    want: ["x", "y"],
+  )
+  t.equal(got: variables(expr: Negate(Divide(left: Var("b"), right: Var("B")))), want: ["B", "b"])
+  t.equal(got: variables(expr: Num(3)), want: [])
+}
+
+fn test_render(t: Test) {
+  t.equal(
+    got: render(expr: Plus(left: Num(1), right: Times(left: Var("x"), right: Num(2)))),
+    want: "(1 + (x * 2))",
+  )
+  t.equal(got: render(expr: Negate(Minus(left: Var("a"), right: Num(-3)))), want: "(-(a - -3))")
+  t.equal(got: render(expr: Divide(left: Num(0), right: Var("n"))), want: "(0 / n)")
+  t.equal(got: render(expr: Var("abc")), want: "abc")
+}

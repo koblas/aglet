@@ -1,0 +1,62 @@
+module app
+
+type Account = { id: String, balance: Int, overdraft: Int }
+
+type BankError =
+  | InvalidAmount(amount: Int)
+  | InsufficientFunds(shortfall: Int)
+  | SameAccount
+
+type Op =
+  | Credit(amount: Int)
+  | Debit(amount: Int)
+
+type OpFailed = { index: Natural, reason: BankError }
+
+fn deposit(account: Account, amount: Int) -> Result<Account, BankError> {
+  if amount <= 0 {
+    return Err(InvalidAmount(amount))
+  }
+  var next = account
+  next.balance = account.balance + amount
+  return Ok(next)
+}
+
+fn withdraw(account: Account, amount: Int) -> Result<Account, BankError> {
+  if amount <= 0 {
+    return Err(InvalidAmount(amount))
+  }
+  let available = account.balance + account.overdraft
+  if amount > available {
+    return Err(InsufficientFunds(amount - available))
+  }
+  var next = account
+  next.balance = account.balance - amount
+  return Ok(next)
+}
+
+fn transfer(from: Account; to: Account, amount: Int) -> Result<(Account, Account), BankError> {
+  if from.id == to.id {
+    return Err(SameAccount)
+  }
+  let source = withdraw(from, amount: amount)?
+  let target = deposit(to, amount: amount)?
+  return Ok((source, target))
+}
+
+fn apply(account: Account, ops: List<Op>) -> Result<Account, OpFailed> {
+  var current = account
+  for (index, op) in ops.enumerate() {
+    let result = match op {
+      Credit(amount) => deposit(current, amount: amount),
+      Debit(amount) => withdraw(current, amount: amount),
+    }
+    match result {
+      Ok(next) => {
+        current = next
+      },
+      Err(reason) => return Err(OpFailed(index: index, reason: reason)),
+    }
+  }
+  return Ok(current)
+}

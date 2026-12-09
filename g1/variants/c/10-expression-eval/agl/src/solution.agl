@@ -1,0 +1,69 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Var(name: String)
+  | Negate(operand: Expr)
+  | Plus(left: Expr, right: Expr)
+  | Minus(left: Expr, right: Expr)
+  | Times(left: Expr, right: Expr)
+  | Divide(left: Expr, right: Expr)
+
+type EvalError =
+  | DivisionByZero
+  | UnknownVariable(name: String)
+
+fn eval(expr: Expr, env: Map<String, Int>) -> Result<Int, EvalError> {
+  match expr {
+    Num(value) => Ok(value),
+    Var(name) => env.get(name).ok_or(UnknownVariable(name)),
+    Negate(operand) => eval(operand, env: env).map(fn(v) { 0 - v }),
+    Plus(left, right) => Ok(eval(left, env: env)? + eval(right, env: env)?),
+    Minus(left, right) => Ok(eval(left, env: env)? - eval(right, env: env)?),
+    Times(left, right) => Ok(eval(left, env: env)? * eval(right, env: env)?),
+    Divide(left, right) => {
+      let dividend = eval(left, env: env)?
+      let divisor = eval(right, env: env)?
+      return dividend.checked_div(divisor).ok_or(DivisionByZero)
+    },
+  }
+}
+
+fn collect(expr: Expr, names: mut Set<String>) {
+  match expr {
+    Num(_) => {},
+    Var(name) => names.insert(name),
+    Negate(operand) => collect(operand, names: mut names),
+    Plus(left, right) => collect_both(left, right: right, names: mut names),
+    Minus(left, right) => collect_both(left, right: right, names: mut names),
+    Times(left, right) => collect_both(left, right: right, names: mut names),
+    Divide(left, right) => collect_both(left, right: right, names: mut names),
+  }
+}
+
+fn collect_both(left: Expr; right: Expr, names: mut Set<String>) {
+  collect(left, names: mut names)
+  collect(right, names: mut names)
+}
+
+fn variables(expr: Expr) -> List<String> {
+  var names: Set<String> = Set.from([])
+  collect(expr, names: mut names)
+  return names.to_list().sort()
+}
+
+fn binary(left: Expr, op: String; right: Expr) -> String {
+  f"({render(left)} {op} {render(right)})"
+}
+
+fn render(expr: Expr) -> String {
+  match expr {
+    Num(value) => f"{value}",
+    Var(name) => name,
+    Negate(operand) => f"(-{render(operand)})",
+    Plus(left, right) => binary(left, op: "+", right: right),
+    Minus(left, right) => binary(left, op: "-", right: right),
+    Times(left, right) => binary(left, op: "*", right: right),
+    Divide(left, right) => binary(left, op: "/", right: right),
+  }
+}

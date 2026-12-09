@@ -1,0 +1,80 @@
+module app
+
+import std.task
+
+type FileCount =
+  | Counted(path: String, words: Natural)
+  | Unreadable(path: String)
+
+fn count_in(text: String) -> Natural {
+  text.replace("\n", to: " ")
+    .split(" ")
+    .filter(fn(w) { !w.is_empty() })
+    .len()
+}
+
+fn count_file(io: Io, path: String) -> Result<FileCount, Cancelled> {
+  match io.fs.read_string(path) {
+    Ok(text) => Ok(Counted(path: path, words: count_in(text))),
+    Err(e is Cancelled) => Err(e),
+    Err(_) => Ok(Unreadable(path)),
+  }
+}
+
+// Takes jobs until the channel is closed, sending back each result with
+// its job's index.
+fn work(io: Io, jobs: Receiver<(Natural, String)>, results: Sender<(Natural, FileCount)>)
+  -> Result<(), task.Closed | Cancelled>
+{
+  while let Some((index, path)) = jobs.recv(io)? {
+    results.send(io, message: (index, count_file(io, path: path)?))?
+  }
+  return Ok(())
+}
+
+fn feed(io: Io, paths: List<String>, jobs: Sender<(Natural, String)>)
+  -> Result<(), task.Closed | Cancelled>
+{
+  for (index, path) in paths.enumerate() {
+    jobs.send(io, message: (index, path))?
+  }
+  jobs.close(io)
+  return Ok(())
+}
+
+// Receives results until the channel is closed, and puts them in job order.
+fn collect(io: Io, results: Receiver<(Natural, FileCount)>) -> Result<List<FileCount>, Cancelled> {
+  var got: List<(Natural, FileCount)> = []
+  while let Some(r) = results.recv(io)? {
+    got.push(r)
+  }
+  return Ok(
+    got.sort_by(fn((index, _)) { index })
+      .map(fn((_, count)) { count }),
+  )
+}
+
+fn count_words(io: Io, paths: List<String>; workers: Positive)
+  -> Result<List<FileCount>, task.Closed | Cancelled>
+{
+  let (job_tx, job_rx) = task.channel<(Natural, String)>(io, capacity: workers)
+  let (result_tx, result_rx) = task.channel<(Natural, FileCount)>(io, capacity: workers)
+  return io.group(fn(g) -> Result<List<FileCount>, task.Closed | Cancelled> {
+    let feeder = g.spawn(fn(t) { feed(t, paths: paths, jobs: job_tx) })
+    let collector = g.spawn(fn(t) { collect(t, results: result_rx) })
+    let ids = Seq.range(0, to: workers).to_list()
+    let done = task.each(
+      g.io,
+      items: ids,
+      body: fn(t, worker) { work(t, jobs: job_rx, results: result_tx) },
+      limit: workers,
+    )
+    result_tx.close(g.io)
+    feeder.join()?
+    let counts = collector.join()?
+    for r in done {
+      r?
+    }
+    return Ok(counts)
+  })
+}
