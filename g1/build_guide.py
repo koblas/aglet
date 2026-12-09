@@ -366,13 +366,16 @@ def prose_call(span, stub, variant, agl):
 def render_prompt(prompt, variant, agl=None):
     """A task prompt (its AGL copy: the `## Go` section already removed) in `variant`'s form.
 
-    Under b and c the `;` of the signature block is written `,`, and with
-    `agl` given, each call in the running text (`top_words("a b", 2)`) is
-    rewritten by the label fixes the checker offers for it under that rule:
-    the same treatment the guide gets. Under a the prompt is returned as it
-    is. The prompt files are not changed.
+    Under b and c the `;` of the signature block is written `,`. Under all
+    three, with `agl` given, each call in the running text
+    (`top_words("a b", 2)`) is rewritten by the label fixes the checker
+    offers for it under that rule: the same treatment the guide gets. The
+    prose is written without labels, for Go's sake, so under a too it would
+    otherwise show calls the rule rejects while b and c showed legal ones.
+    With no variant (a run outside the experiment) the prompt is returned as
+    it is. The prompt files are not changed.
     """
-    if variant in (None, "a"):
+    if variant is None or (variant == "a" and not agl):
         return prompt
     parts = split(prompt)
     stub = stub_package(prompt) if agl else None
@@ -386,7 +389,7 @@ def render_prompt(prompt, variant, agl=None):
 
     for i, p in enumerate(parts):
         if p[0] == "fence" and p[1] == "agl":
-            parts[i] = ("fence", "agl", comma_declarations(p[2]))
+            parts[i] = ("fence", "agl", p[2] if variant == "a" else comma_declarations(p[2]))
         elif p[0] == "text" and agl:
             parts[i] = ("text", re.sub(r"`([^`\n]+)`", call, p[1]))
     return join(parts)
