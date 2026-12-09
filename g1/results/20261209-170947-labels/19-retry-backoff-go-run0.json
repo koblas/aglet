@@ -1,0 +1,358 @@
+{
+ "schema": 1,
+ "task": "19-retry-backoff",
+ "lang": "go",
+ "run_index": 0,
+ "seed": 0,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.1055
+  ],
+  "test_s": [
+   0.3078,
+   0.2923
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 12.491,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 3,
+   "tool_calls": 4,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.3293,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.141s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.3078,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.1055,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2923,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "prompt.md",
+  "retry.go",
+  "retry_test.go",
+  "world.go"
+ ],
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 2362,
+  "cache_read_input_tokens": 5222,
+  "output_tokens": 1364,
+  "cost_usd": 0.047244
+ },
+ "prompt_sha256": "967ee85330bd8814ba7b249cc791712b02a23bff8c7fb7173066acc235e7355b",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Retry with backoff\n\nWrite `retry`, which runs an operation until it succeeds or a number of attempts is used up,\nwaiting longer after each failure.\n\n- `op` is called with the attempt number: 1 for the first attempt, 2 for the second, and so on.\n  It returns a value on success and an error message on failure.\n- Make at most `attempts` attempts (`attempts` is at least 1). Stop at the first success.\n- Between a failed attempt and the next one, sleep on the clock: 1 second after the first\n  failure, 2 seconds after the second, 4 after the third, doubling each time. Never sleep after\n  the last attempt, nor after a success.\n- Return the outcome of the last attempt made (the success, or the last failure) together with\n  the number of attempts made.\n- A failed sleep stops the work at once, and its error is returned instead.\n\nExample: an operation that fails on attempts 1 and 2 and returns 42 on attempt 3, with\n`attempts` 5, gives the value 42 after 3 attempts, having slept 1 + 2 = 3 seconds.\n\nThe clock is handed to the function. Tests check the result, the number of attempts and the total\ntime slept on the clock.\n\n## Go\n\nThe `Clock` interface is in the given `world.go`. `Retry` returns the last attempt's value or\nerror, the number of attempts, and the clock's error if a sleep failed (then the value and\nattempt count do not matter).\n\n```go\nfunc Retry(clock Clock, attempts int, op func(attempt int) (int, error)) (value int, used int, err error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_0164nFJbDeKDRDSRY2Rw9eww",
+      "name": "mcp__g1__read_file",
+      "input": {
+       "path": "world.go"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_0164nFJbDeKDRDSRY2Rw9eww",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "package g1task\n\nimport \"time\"\n\n// Clock is the clock.\ntype Clock interface {\n\t// Sleep waits for d to pass. It fails when the wait is cut short.\n\tSleep(d time.Duration) error\n}\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01U3StKj167KMwaTfu1qybFa",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "retry.go",
+       "content": "package g1task\n\nimport \"time\"\n\n// Retry runs op until it succeeds or attempts are exhausted, sleeping with\n// exponential backoff (1s, 2s, 4s, ...) between failed attempts.\nfunc Retry(clock Clock, attempts int, op func(attempt int) (int, error)) (value int, used int, err error) {\n\tdelay := time.Second\n\tfor i := 1; ; i++ {\n\t\tvalue, err = op(i)\n\t\tused = i\n\t\tif err == nil || i >= attempts {\n\t\t\treturn value, used, err\n\t\t}\n\t\tif serr := clock.Sleep(delay); serr != nil {\n\t\t\treturn 0, used, serr\n\t\t}\n\t\tdelay *= 2\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_015PaU9aMZ8qiu7upmg85e64",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "retry_test.go",
+       "content": "package g1task\n\nimport (\n\t\"errors\"\n\t\"testing\"\n\t\"time\"\n)\n\ntype fakeClock struct {\n\ttotal time.Duration\n\tfailAt int\n\tn      int\n}\n\nfunc (c *fakeClock) Sleep(d time.Duration) error {\n\tc.n++\n\tif c.failAt == c.n {\n\t\treturn errors.New(\"cut\")\n\t}\n\tc.total += d\n\treturn nil\n}\n\nfunc TestExample(t *testing.T) {\n\tc := &fakeClock{}\n\tv, n, err := Retry(c, 5, func(a int) (int, error) {\n\t\tif a < 3 {\n\t\t\treturn 0, errors.New(\"x\")\n\t\t}\n\t\treturn 42, nil\n\t})\n\tif v != 42 || n != 3 || err != nil || c.total != 3*time.Second {\n\t\tt.Fatal(v, n, err, c.total)\n\t}\n}\n\nfunc TestAllFail(t *testing.T) {\n\tc := &fakeClock{}\n\t_, n, err := Retry(c, 3, func(a int) (int, error) { return 0, errors.New(\"x\") })\n\tif n != 3 || err == nil || err.Error() != \"x\" || c.total != 3*time.Second {\n\t\tt.Fatal(n, err, c.total)\n\t}\n}\n\nfunc TestSleepFail(t *testing.T) {\n\tc := &fakeClock{failAt: 2}\n\t_, _, err := Retry(c, 5, func(a int) (int, error) { return 0, errors.New(\"x\") })\n\tif err == nil || err.Error() != \"cut\" {\n\t\tt.Fatal(err)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01WQbXroCRf9iUYoKoUcgXJt",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01U3StKj167KMwaTfu1qybFa",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote retry.go (515 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_015PaU9aMZ8qiu7upmg85e64",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote retry_test.go (992 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01WQbXroCRf9iUYoKoUcgXJt",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.126s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I wrote `Retry` in `retry.go`, and my three tests pass with `go test`. I didn't run `go vet` separately, but the harness runs it when I finish.\n\nHow it works:\n- **Attempts:** `op` is called with attempt numbers 1, 2, 3 and so on, up to `attempts` times. It stops at the first success.\n- **Waits:** after each failure except the last one, it sleeps 1 second, then 2, then 4, doubling each time. It never sleeps after a success or after the final attempt.\n- **Result:** it returns the last attempt's value or error and the number of attempts made.\n- **Failed sleep:** if the clock's `Sleep` fails, it stops right away and returns the clock's error.\n\nThe tests in `retry_test.go` use a fake clock that adds up the time slept. They cover:\n- **Your example:** fails twice, then returns 42 on attempt 3 out of 5, with 3 seconds slept.\n- **Every attempt fails:** 3 attempts, the last error is returned, and 1 + 2 = 3 seconds are slept.\n- **A sleep fails partway through:** the clock's error is returned instead of the operation's."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-myrcbf6_/ws-19-retry-backoff-go-bcv817ul",
+   "additional_directories": []
+  },
+  "other_events": {},
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/suspicious-bassi-626ed0/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "6f2f48e982ff49762dd7adceefbb339cf09598c2",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "ffb2d5c5eb610fc3b23922fedcff444f96cde8dd8807c0c0381d1cd2f534fa85",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}

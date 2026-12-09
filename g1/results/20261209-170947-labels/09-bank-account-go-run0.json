@@ -1,0 +1,414 @@
+{
+ "schema": 1,
+ "task": "09-bank-account",
+ "lang": "go",
+ "run_index": 0,
+ "seed": 0,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.1118,
+   0.0763
+  ],
+  "test_s": [
+   0.3197,
+   0.23
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 22.489,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.2951,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.111s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.3197,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.1118,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0763,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.23,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "bank.go",
+  "bank_test.go",
+  "go.mod",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4201,
+  "cache_read_input_tokens": 11568,
+  "output_tokens": 2710,
+  "cost_usd": 0.090154
+ },
+ "prompt_sha256": "5b2f04963cf877db00efe2ca0bcb3ddbc042bb7507b4f24dcdef8ee61596910f",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Bank account\n\nWrite the operations of a simple bank account. Every operation returns a new account (or two)\nand never changes its input; a failed operation reports why.\n\nAn account has an `id`, a `balance` and an `overdraft`: the balance may go below zero, but never\nbelow `-overdraft`. `overdraft` is never negative. All amounts are whole numbers of cents.\n\n- `deposit(account, amount)` adds `amount` to the balance.\n- `withdraw(account, amount)` subtracts `amount` from the balance.\n- `transfer(from, to, amount)` withdraws `amount` from `from` and deposits it into `to`, and\n  returns both updated accounts, `from` first.\n- `apply(account, ops)` applies a list of operations in order, each a credit (a deposit) or a\n  debit (a withdrawal). It stops at the first operation that fails and reports its index\n  (counted from 0) and its error; the account is then not returned at all.\n\nErrors:\n\n- `InvalidAmount(amount)`: the amount is zero or negative.\n- `InsufficientFunds(shortfall)`: the withdrawal would take the balance below `-overdraft`.\n  `shortfall` is how many cents are missing: `amount - (balance + overdraft)`.\n- `SameAccount`: `transfer` was given two accounts with the same `id`.\n\n`transfer` checks in this order: same account, then the amount, then the funds of `from`.\n`withdraw` checks the amount before the funds.\n\nExamples, writing an account as `(id, balance, overdraft)`:\n\n- `withdraw((\"a\", 100, 0), 30)` gives `(\"a\", 70, 0)`.\n- `withdraw((\"a\", 100, 50), 180)` fails with `InsufficientFunds(30)`.\n- `apply((\"a\", 0, 0), [credit 50, debit 20, debit 40])` fails at index 2 with\n  `InsufficientFunds(10)`.\n\n## Go\n\n```go\ntype Account struct {\n\tID        string\n\tBalance   int\n\tOverdraft int\n}\n\n// BankError is one of InvalidAmount, InsufficientFunds or SameAccount,\n// always as a value, never a pointer.\ntype BankError interface {\n\terror\n\tisBankError()\n}\n\ntype InvalidAmount struct{ Amount int }\n\ntype InsufficientFunds struct{ Shortfall int }\n\ntype SameAccount struct{}\n\nfunc (InvalidAmount) isBankError()\nfunc (InsufficientFunds) isBankError()\nfunc (SameAccount) isBankError()\nfunc (e InvalidAmount) Error() string\nfunc (e InsufficientFunds) Error() string\nfunc (e SameAccount) Error() string\n\n// Op is Credit or Debit.\ntype Op interface{ isOp() }\n\ntype Credit struct{ Amount int }\n\ntype Debit struct{ Amount int }\n\nfunc (Credit) isOp()\nfunc (Debit) isOp()\n\n// OpFailed is the error of Apply, as a value.\ntype OpFailed struct {\n\tIndex  int\n\tReason BankError\n}\n\nfunc (e OpFailed) Error() string\n\nfunc Deposit(account Account, amount int) (Account, error)\n\nfunc Withdraw(account Account, amount int) (Account, error)\n\nfunc Transfer(from, to Account, amount int) (Account, Account, error)\n\nfunc Apply(account Account, ops []Op) (Account, error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQS3wgKEAgUGAI4AUIIdGhpbmtpbmcSDDfA0rOvZIoCbL3IThoMmTRRg2YUdf1y9OMXIjACqq4gdvNMA8GZqulPYPIoVoFIhB3Kmzx9Aw0/41WVW6wPBplLh9kv2YfPbOGPAWkq/AeVInHj3SJBHPkl8vZzL7N4Mi414Gk9GDmWXP5dOiJTeglkCaGDFgBdiHV+MUI0D52f4t+X9Jjx8yyXUzYRUuJimy6WWeWO2s3LB74GQBJagId04mfGloF8Kx/owII3k1tHDF4cjDgnsFz594dhfmPn+PGNk06/nGel7LyR3BBiIID93sHCehbbS9c9OX6A8KUtguddECN0QZ8UMYZcmhHBkib+mDDta+PtZcvpuDZ3IvOvzKZ0ukUcxkKuOZKaag8y3ryCnnOJxvfZ5ZZ3itK/PTvqHIDMKyb7Ah4wSGwHHyc8fyW4ZzyMtKADS/RFO8cI5InGKqV7mjy43f8uu+2TzOXBWgM7LRldQqqDFuCUUJp2m4aUUwqf12Nj9gHliyparSndaay+nIvVCuhR2UbIxIJzsMbYtl3zW2O3Vn9wyx75xB9/rKtyPNEynsAHRDY4rKlNspRLxXGNTl/rWX7DyusNdHS99DurEe8EkVjtTeooMO7H1spXweIjYyE7TOBglNaMf2CC111Uk3hhVvsa7Yb2p4TC+vUr08L4rHw+w7b97i9+eMcy2pLZ8ePezD3iXimrNQhWCUzGZfmt3ugph7DDjFjuOQItKkQUQwWmi4UQqYVxB0O+kxpsDKLoxnlViw5xBpAA+Qo9bdT1ja9sGloiJDJFKY/NvwdNxmZDzj/jikJ1zDYvPLWAhIi4Q8qI3d5lf+2Be+iqHbF0DQw0IeDkkLXge6rUr9KbLvDdNMwY+dJAmz/bCGY/CrDTmBxPp2QtPMbEsCJl3nFD2dO7L2s2dXltYCIvSU1EsbOLePUW/OYoGUJSKmqeZg3sbnREh5ZuPi/6vAPCz4hAFXHmoXbleyza5NoMx6BmvlFVYhvmVyb3RPLm1Ws/ofa2NBJQzFIqePQClVgSnOs5QXSK1KpgK9DVVWKTxM3E71ct4myViEc796sBXA381Ota8ITkKv7G0zh71VHvktpFCY/DwSyVuHn5uXhXHGYN2hyo/a4Q96KYkhKne4xcL3m/ujAVpPr4ZRYmZc/1Eypz4dXcT9yhQF+nLI2Pdl4sfL58s6GvMUM3iD6FAhl92QR3lXE0za6kdAClVikNsuv2RWjRmkMUS/3MGoFdvkimuScP2RCloZlTvdQYmm/JWQ/vA/ptp1o7jtsJXAjNcNIfg1B02DXMmE6skMpDn/TOhu95h8fFsLdFAr7mAC7uXPhGUb3uAhtse+IuRRl0jIzvBH7SSq6DaKwCTNPye/4FcG3Qq+nOqH7y0jeuxNxHATLvE6vQNcFGn+D/mNapyXqhVFueMPQlKoiB8Vf/b2KTG1fhtot/UxA8hl4fxslIWSNc/YbH+Im/S1mg//5k7rsYAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01EgdemUFFgtv4NNxUhPaTyP",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01EgdemUFFgtv4NNxUhPaTyP",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01JmUsXvD2GRW8pnbE9VQoF5",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "bank.go",
+       "content": "package g1task\n\nimport \"fmt\"\n\ntype Account struct {\n\tID        string\n\tBalance   int\n\tOverdraft int\n}\n\n// BankError is one of InvalidAmount, InsufficientFunds or SameAccount,\n// always as a value, never a pointer.\ntype BankError interface {\n\terror\n\tisBankError()\n}\n\ntype InvalidAmount struct{ Amount int }\n\ntype InsufficientFunds struct{ Shortfall int }\n\ntype SameAccount struct{}\n\nfunc (InvalidAmount) isBankError()     {}\nfunc (InsufficientFunds) isBankError() {}\nfunc (SameAccount) isBankError()       {}\n\nfunc (e InvalidAmount) Error() string {\n\treturn fmt.Sprintf(\"invalid amount: %d\", e.Amount)\n}\n\nfunc (e InsufficientFunds) Error() string {\n\treturn fmt.Sprintf(\"insufficient funds: short by %d\", e.Shortfall)\n}\n\nfunc (e SameAccount) Error() string {\n\treturn \"cannot transfer to the same account\"\n}\n\n// Op is Credit or Debit.\ntype Op interface{ isOp() }\n\ntype Credit struct{ Amount int }\n\ntype Debit struct{ Amount int }\n\nfunc (Credit) isOp() {}\nfunc (Debit) isOp()  {}\n\n// OpFailed is the error of Apply, as a value.\ntype OpFailed struct {\n\tIndex  int\n\tReason BankError\n}\n\nfunc (e OpFailed) Error() string {\n\tif e.Reason == nil {\n\t\treturn fmt.Sprintf(\"operation %d failed\", e.Index)\n\t}\n\treturn fmt.Sprintf(\"operation %d failed: %s\", e.Index, e.Reason.Error())\n}\n\nfunc (e OpFailed) Unwrap() error { return e.Reason }\n\nfunc deposit(account Account, amount int) (Account, BankError) {\n\tif amount <= 0 {\n\t\treturn Account{}, InvalidAmount{Amount: amount}\n\t}\n\taccount.Balance += amount\n\treturn account, nil\n}\n\nfunc withdraw(account Account, amount int) (Account, BankError) {\n\tif amount <= 0 {\n\t\treturn Account{}, InvalidAmount{Amount: amount}\n\t}\n\tavailable := account.Balance + account.Overdraft\n\tif amount > available {\n\t\treturn Account{}, InsufficientFunds{Shortfall: amount - available}\n\t}\n\taccount.Balance -= amount\n\treturn account, nil\n}\n\nfunc Deposit(account Account, amount int) (Account, error) {\n\ta, err := deposit(account, amount)\n\tif err != nil {\n\t\treturn Account{}, err\n\t}\n\treturn a, nil\n}\n\nfunc Withdraw(account Account, amount int) (Account, error) {\n\ta, err := withdraw(account, amount)\n\tif err != nil {\n\t\treturn Account{}, err\n\t}\n\treturn a, nil\n}\n\nfunc Transfer(from, to Account, amount int) (Account, Account, error) {\n\tif from.ID == to.ID {\n\t\treturn Account{}, Account{}, SameAccount{}\n\t}\n\tif amount <= 0 {\n\t\treturn Account{}, Account{}, InvalidAmount{Amount: amount}\n\t}\n\tnewFrom, err := withdraw(from, amount)\n\tif err != nil {\n\t\treturn Account{}, Account{}, err\n\t}\n\tnewTo, err := deposit(to, amount)\n\tif err != nil {\n\t\treturn Account{}, Account{}, err\n\t}\n\treturn newFrom, newTo, nil\n}\n\nfunc Apply(account Account, ops []Op) (Account, error) {\n\tcur := account\n\tfor i, op := range ops {\n\t\tvar next Account\n\t\tvar err BankError\n\t\tswitch o := op.(type) {\n\t\tcase Credit:\n\t\t\tnext, err = deposit(cur, o.Amount)\n\t\tcase *Credit:\n\t\t\tnext, err = deposit(cur, o.Amount)\n\t\tcase Debit:\n\t\t\tnext, err = withdraw(cur, o.Amount)\n\t\tcase *Debit:\n\t\t\tnext, err = withdraw(cur, o.Amount)\n\t\tdefault:\n\t\t\tcontinue\n\t\t}\n\t\tif err != nil {\n\t\t\treturn Account{}, OpFailed{Index: i, Reason: err}\n\t\t}\n\t\tcur = next\n\t}\n\treturn cur, nil\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_017fbnidE7s5QcscQxhkXQRj",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "bank_test.go",
+       "content": "package g1task\n\nimport \"testing\"\n\nfunc TestExamples(t *testing.T) {\n\ta, err := Withdraw(Account{\"a\", 100, 0}, 30)\n\tif err != nil || a != (Account{\"a\", 70, 0}) {\n\t\tt.Fatal(a, err)\n\t}\n\t_, err = Withdraw(Account{\"a\", 100, 50}, 180)\n\tif err != (InsufficientFunds{30}) {\n\t\tt.Fatal(err)\n\t}\n\t_, err = Apply(Account{\"a\", 0, 0}, []Op{Credit{50}, Debit{20}, Debit{40}})\n\tif err != (OpFailed{2, InsufficientFunds{10}}) {\n\t\tt.Fatal(err)\n\t}\n\t_, _, err = Transfer(Account{\"a\", 0, 0}, Account{\"a\", 0, 0}, -1)\n\tif err != (SameAccount{}) {\n\t\tt.Fatal(err)\n\t}\n\tf, g, err := Transfer(Account{\"a\", 10, 5}, Account{\"b\", 0, 0}, 15)\n\tif err != nil || f.Balance != -5 || g.Balance != 15 {\n\t\tt.Fatal(f, g, err)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_019GViEXNaZszaWPpQsPBJFU",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01JmUsXvD2GRW8pnbE9VQoF5",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote bank.go (3122 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_017fbnidE7s5QcscQxhkXQRj",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote bank_test.go (690 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_019GViEXNaZszaWPpQsPBJFU",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.113s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSqgYKEAgUGAI4AUIIdGhpbmtpbmcSDIZClogJvp5Gtv6XaRoMU0PgE0lEZT9iOPtgIjAok3LAWTYdokiAETcB5sKRsDUc64wB30dOWebI45dibz1M4nzZ6a2UZ/MZA4Ws1s8qxwXkuv1kJX7OS3F/2ygF4EQ1qJP7gkzn3VbMfLECIFParY0g4aML9R+IAuWfqP1rh8f4+ef1nPcl9VIVvcpB+r4fDNCqZoWKrPmwlOgXbsHaAyA4JODPv1I4ZZIoiQseW86LkrCDkpNCx3cgBRdOk7oGdtCfqz6/KrEoIYJip7r+8kNkEV9LMGxyKYviK5d60fbuz+utZUwgS8liIDR9Iv3imPbIxRj7m11d0ga6YpsZNKEXyft7sZuCTIs0FVVYCWqHSBqZL8IL3uFEjYH3RJYg6zNllkCsfRGJ3+L9TgFBsIetkDpkcUYkt31Y2pYLmQDyaQwskVuDOlzCRAvJ0Gk1JaynSC4rGZVWRxPKWmkvnxFha63fDr6ZFKkgCCjVVYhiDffYSLGCq43jLVKHAr/2K9UryADxFrXZstOIEqCe6+v2X6tMGEJbVFlH4IhJlUo8HKjlflg9oaiFkBJF+NEdfVizQDF9blpYaQ8fcmeItVCgzJjYHN0jZ5xE1/euJhVQ6vIjlioeQzfuxckrYQt26DlX9UUgWjer8HQaCpzPFa94oGpA7PjIRxOFELelHrmtKj5/LJLGmy2foAg84AgWaaijBWYVKHSZlYpSeoGvJIBVndTNm5hSLJJp+iwwqBAovxCR5SHt0C/Gbl6CTD0yJl/76yOxkigFHKxAXfsNLoLUPiUlr0DPwKRxh4p5WYb9Ce0N8c6Ujmr85Vr/WWjvrjsg1G6Dfmt2XDvXBGl+nsMqbcM8HmkhCzI5SOHKMq+PFstDo/A2c1b95CahIsYNZDRRzKUIOJajoHDDIbYJ/sUiXraBjlsJ9Qvx1dvDghi4jZC03FahWcDlnnchtyHNVuE8A08TCGWRWiX7FU1b0ejcKgbquyLKSZP07xN4J8fNVIlYyazDtZkzMiHK6NgMSBKhSYJLVs/b8gxifNb7zyUbnYlqm6cYAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01MmrC529wk5h6TmEXKJEpX2",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01MmrC529wk5h6TmEXKJEpX2",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written the bank account in `bank.go`, and `go vet` and `go test` both pass. My test in `bank_test.go` covers the three examples from the spec plus two transfer cases: one between two accounts with the same `id`, and one that uses part of the overdraft.\n\n- **Inputs are never changed:** every operation works on a copy of the account it's given.\n- **Failures:** when an operation fails, it returns the error with empty accounts (`Account{}`).\n- **Errors** are returned as plain values, never pointers. `Apply` wraps the failing operation's error in `OpFailed{Index, Reason}`. You can unwrap that to get the original error.\n- **Checks:** `Withdraw` checks the amount, then the funds. `Transfer` checks for the same `id`, then the amount, then the funds of `from`. A withdrawal fails when `amount > balance + overdraft`, and the shortfall is `amount - (balance + overdraft)`.\n\nThree behaviours you might not expect:\n- If `ops` contains anything other than a `Credit` or `Debit` (for example `nil`), `Apply` silently skips it rather than failing. The spec doesn't cover this case.\n- `Apply` also accepts `*Credit` and `*Debit` (pointers), not just plain values.\n- There's no protection against integer overflow on very large amounts."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-myrcbf6_/ws-09-bank-account-go-dkw6srz3",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 3
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/suspicious-bassi-626ed0/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "6f2f48e982ff49762dd7adceefbb339cf09598c2",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "ffb2d5c5eb610fc3b23922fedcff444f96cde8dd8807c0c0381d1cd2f534fa85",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
