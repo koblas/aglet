@@ -1,0 +1,14 @@
+module app
+
+// D-62, D-49: `agl test` reports none of the format rewrites; the tests run.
+pub fn double(n: Int) -> Int {
+  return n * 2
+}
+
+pub fn absent(x: Option<Int>) -> Bool {
+  !x.is_some()
+}
+
+pub fn failed(r: Result<Int, String>) -> Bool {
+  !r.is_ok()
+}

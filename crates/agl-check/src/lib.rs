@@ -52,11 +52,6 @@ pub struct PackageSource {
 pub struct FileReport {
     pub file: SourceFile,
     pub diagnostics: Vec<Diagnostic>,
-    /// The safe fixes, each a list of edits, that put the file's typed
-    /// code into canonical form: `agl fmt` applies them, each whole or not
-    /// at all, then formats (design 050). Empty for a file the type pass
-    /// did not reach.
-    pub rewrites: Vec<Vec<diag::Edit>>,
 }
 
 /// The result of a check: `agl.toml` first, then the source files by path.
@@ -342,7 +337,6 @@ pub(crate) fn run_program(
     }
     let mut files = Vec::new();
     let mut program = None;
-    let mut rewrites = vec![Vec::new(); units.len()];
     if let Some(manifest) = &manifest {
         report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
         report.foreign_build = manifest.foreign_build.clone();
@@ -355,27 +349,23 @@ pub(crate) fn run_program(
             grants.as_deref(),
             &mut units,
             want,
-            &mut rewrites,
             &mut report.internal,
         );
         manifest_diags.extend(foreign);
     }
 
     let dep_units = units.split_off(own.min(units.len()));
-    rewrites.truncate(own);
-    let (units, rewrites) = doc_examples::fold(units, rewrites, example_errors);
+    let units = doc_examples::fold(units, example_errors);
     diag::sort(&mut manifest_diags);
     report.files.push(FileReport {
         file: manifest_file,
         diagnostics: manifest_diags,
-        rewrites: Vec::new(),
     });
-    for (mut u, rewrites) in units.into_iter().zip(rewrites) {
+    for mut u in units {
         diag::sort(&mut u.diagnostics);
         report.files.push(FileReport {
             file: u.file,
             diagnostics: u.diagnostics,
-            rewrites,
         });
     }
     // Kept, never dropped: the root's program has no business here.
@@ -387,7 +377,6 @@ pub(crate) fn run_program(
         report.files.push(FileReport {
             file: SourceFile::new(format!("{dir}/{}", u.file.name()), u.file.text()),
             diagnostics: u.diagnostics,
-            rewrites: Vec::new(),
         });
     }
     (report, files, program)
@@ -417,7 +406,6 @@ fn names(
     grants: Option<&[Grant]>,
     units: &mut [Unit],
     want: Want,
-    rewrites: &mut [Vec<Vec<diag::Edit>>],
     internal: &mut Vec<String>,
 ) -> (Vec<api::ApiFile>, Option<agl_ir::Program>, Vec<Diagnostic>) {
     let api = want == Want::Api;
@@ -533,9 +521,6 @@ fn names(
         kinds.dedup();
         c.replace(kinds);
     });
-    for (slot, f) in rewrites.iter_mut().zip(facts.iter_mut()) {
-        *slot = std::mem::take(&mut f.rewrites);
-    }
     types::consts::check(&env, &reach, &mut extra);
     let grown = types::inst_cycle::check_types(&env, env.units, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &grown, &mut extra);
@@ -688,6 +673,36 @@ mod tests {
         let (report, files) = api_package(source());
         assert!(report.is_clean(), "{report:?}");
         assert!(files.is_some_and(|f| !f.is_empty()));
+    }
+
+    /// D-62: the `format-return-redundant` fix, applied once and alone,
+    /// leaves the file canonical: an atom `fn` body goes on one line, as
+    /// the formatter prints it (F-3), and any other keeps its lines.
+    #[test]
+    fn the_return_fix_alone_leaves_canonical_layout() {
+        let src = "module app\n\ntype User = { n: Int }\n\nimpl User {\n  fn kind(self) -> String {\n    return \"user\"\n  }\n}\n\nfn zero() -> Int {\n  return 0\n}\n\nfn one() -> Int {\n  return ((1))\n}\n\nfn double(n: Int) -> Int {\n  return n * 2\n}\n\nfn kept() -> Int {\n  // why\n  return 0\n}\n\nfn main() {\n  let _ = User(1).kind()\n  let _ = zero() + one() + double(1) + kept()\n}\n";
+        let report = check_package(PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
+        });
+        let mut edits: Vec<_> = report
+            .files
+            .iter()
+            .flat_map(|f| &f.diagnostics)
+            // `return ((1))` has redundant parentheses too: the layout fix's.
+            .filter(|d| d.code == "format-return-redundant")
+            .flat_map(|d| d.fixes.iter().flat_map(|f| f.edits.clone()))
+            .collect();
+        assert_eq!(edits.len(), 5);
+        edits.sort_by_key(|e| std::cmp::Reverse(e.span.start));
+        let mut fixed = src.to_string();
+        for e in edits {
+            fixed.replace_range(e.span.start as usize..e.span.end as usize, &e.replace);
+        }
+        assert_eq!(agl_syntax::fmt::check_file(&fixed), Ok(vec![]), "{fixed}");
+        assert!(fixed.contains("fn zero() -> Int { 0 }\n"), "{fixed}");
+        assert!(fixed.contains("fn one() -> Int { 1 }\n"), "{fixed}");
+        assert!(fixed.contains("String { \"user\" }\n"), "{fixed}");
     }
 
     /// A lowering never produces a `format` diagnostic, so none stands in

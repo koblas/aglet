@@ -18,11 +18,59 @@ agl test
 
 `agl check` prints nothing and exits 0 when the package is clean. Otherwise it prints one
 diagnostic per mistake, each with a name such as `call-return-missing`, and usually a fix.
-`agl fix` applies the fixes marked `safe`, `agl fmt` rewrites files into the one canonical
-layout, and `agl explain <name>` prints the rule behind a
-name. Read the names: they say what is wrong. Only `agl check` reports layout and the other
-`format-…` names; `agl test` and `agl run` read a file in any layout and stop on every other
-diagnostic, so run `agl fmt` before you commit, not while you write.
+`agl fix` applies the fixes marked `safe`, `agl fmt` changes only the layout, and `agl explain
+<name>` prints the rule behind a name. Read the names: they say what is wrong. Only `agl check`
+reports layout and the other `format-…` names: `format-conversion-redundant`,
+`format-literal-conversion-redundant`, `format-loop-condition-redundant` (`while true`),
+`format-return-redundant` (a body that is only `return e`) and `format-negated-test-redundant`
+(`!x.is_some()`). Those five change the code, so `agl fix` rewrites them, never `agl fmt`.
+`agl test` and `agl run` read a file in any layout and stop on every other diagnostic, so run
+`agl fix` before you commit, not while you write.
+
+<!--
+```agl reject=format-conversion-redundant
+module app
+
+fn same(n: Int) -> Int {
+  Int(n)
+}
+```
+
+```agl reject=format-literal-conversion-redundant
+module app
+
+fn three() -> Int32 {
+  let x = Int32(3)
+  return x
+}
+```
+
+```agl reject=format-loop-condition-redundant
+module app
+
+fn spin() {
+  while true {
+    break
+  }
+}
+```
+
+```agl reject=format-return-redundant
+module app
+
+fn double(n: Int) -> Int {
+  return n * 2
+}
+```
+
+```agl reject=format-negated-test-redundant
+module app
+
+fn absent(x: Option<Int>) -> Bool {
+  !x.is_some()
+}
+```
+-->
 
 ## A whole program and its test
 
@@ -1826,7 +1874,7 @@ runs no tests.
 | --- | --- |
 | `agl check [path]` | Parses and checks the package; prints nothing when clean |
 | `agl fix` | Applies every `safe` fix; `agl fix --review` also applies `review` fixes |
-| `agl fmt [paths]` | Rewrites files into canonical form |
+| `agl fmt [paths]` | Rewrites files into the canonical layout; changes no code (`agl fix` does) |
 | `agl test [filter]` | Checks the package, then runs its tests; flags `--seed n`, `--explore n` |
 | `agl run [-- args]` | Checks the package, then runs `main` with the real `Io`; `args` reach `main` |
 | `agl explain <name>` | Prints the rule, an example and the fix for one diagnostic |

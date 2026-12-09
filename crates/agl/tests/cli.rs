@@ -129,24 +129,35 @@ fn check_keeps_its_status_when_the_output_pipe_closes() {
     assert_eq!(code(&o), 1, "{o:?}");
 }
 
-/// `agl fmt` checks the package a file belongs to and removes each
-/// conversion to the type its value already has (E0010, design 050):
-/// nested ones, and one whose argument keeps its parentheses. A
-/// conversion that changes the type stays.
-#[test]
-fn test_fmt_removes_a_conversion_to_the_same_type() {
-    let d = dir("fmt_conversion");
-    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+/// The package at `d` with `src/main.agl` written `before`: `agl fmt`
+/// keeps `kept`, a rewrite of the code, and `agl check` reports it; `agl
+/// fix` writes `after`, which checks clean (spec section 14, D-62).
+fn fix_not_fmt(d: &Path, before: &str, kept: &str, after: &str) {
+    if !d.join("agl.toml").is_file() {
+        std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    }
     std::fs::create_dir_all(d.join("src")).unwrap();
     let f = d.join("src/main.agl");
-    let before = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = Int16(Int16(x))\n  let b = Int16(a - y).wrapping_add(y)\n  return Int(b)\n}\n";
-    let after = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = x\n  let b = (a - y).wrapping_add(y)\n  return Int(b)\n}\n";
     std::fs::write(&f, before).unwrap();
     let o = agl(&["fmt"], &f);
     assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), after);
-    let o = agl(&["check"], &d);
+    assert!(read(&f).contains(kept), "{}", read(&f));
+    assert_eq!(code(&agl(&["check"], d)), 1);
+    let o = agl_in(&["fix"], d);
     assert_eq!(code(&o), 0, "{o:?}");
+    assert_eq!(read(&f), after);
+    let o = agl(&["check"], d);
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
+/// A conversion to the type its value already has is `agl fix`'s to
+/// remove, not `agl fmt`'s: nested ones, and one whose argument keeps its
+/// parentheses. A conversion that changes the type stays.
+#[test]
+fn test_fix_not_fmt_removes_a_conversion_to_the_same_type() {
+    let before = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = Int16(Int16(x))\n  let b = Int16(a - y).wrapping_add(y)\n  return Int(b)\n}\n";
+    let after = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = x\n  let b = (a - y).wrapping_add(y)\n  return Int(b)\n}\n";
+    fix_not_fmt(&dir("fmt_conversion"), before, "Int16(Int16(x))", after);
 }
 
 /// A package with a path dependency at `d`: `b.one()` returns `Int`.
@@ -172,20 +183,15 @@ fn package_with_dependency(d: &Path, main: &str) {
     .unwrap();
 }
 
-/// `agl fmt` judges a conversion as `agl check` does, with the package's
+/// `agl fix` judges a conversion as `agl check` does, with the package's
 /// dependencies loaded (design 62).
 #[test]
-fn test_fmt_removes_a_conversion_of_a_dependency_call() {
+fn test_fix_not_fmt_removes_a_conversion_of_a_dependency_call() {
     let d = dir("fmt_conversion_dependency");
     let before = "module app\n\nimport b\n\nfn f() -> Int {\n  Int(b.one())\n}\n";
     let after = "module app\n\nimport b\n\nfn f() -> Int {\n  b.one()\n}\n";
     package_with_dependency(&d, before);
-    let f = d.join("src/main.agl");
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), after);
-    let o = agl(&["check"], &d);
-    assert_eq!(code(&o), 0, "{o:?}");
+    fix_not_fmt(&d, before, "Int(b.one())", after);
 }
 
 /// A dependency file that exists but cannot be read stops the check, exit
@@ -216,119 +222,57 @@ fn check_stops_on_an_unreadable_dependency_file() {
     assert!(o.stdout.is_empty(), "{o:?}");
 }
 
-/// A file in a package but outside `src/` and `spec/`, or in a package
-/// whose manifest does not read, is only formatted: the type pass is best
-/// effort.
-#[test]
-fn test_fmt_keeps_a_conversion_the_package_does_not_check() {
-    let text = "module app\n\nfn f(x: Int) -> Int {\n  Int(x)\n}\n";
-    let d = dir("fmt_conversion_outside_src");
-    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
-    std::fs::create_dir_all(d.join("examples")).unwrap();
-    let f = d.join("examples/main.agl");
-    std::fs::write(&f, text).unwrap();
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), text);
-
-    let d = dir("fmt_conversion_bad_manifest");
-    std::fs::write(d.join("agl.toml"), "[package\n").unwrap();
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    let f = d.join("src/main.agl");
-    std::fs::write(&f, text).unwrap();
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), text);
-}
-
 /// A comment inside the parentheses keeps them: only the type name goes.
 #[test]
-fn test_fmt_keeps_a_comment_inside_a_conversion() {
-    let d = dir("fmt_conversion_comment");
-    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    let f = d.join("src/main.agl");
+fn test_fix_keeps_a_comment_inside_a_conversion() {
     let before = "module app\n\nfn f(x: Int16) -> Int16 {\n  let a = Int16( // keep me\n    x)\n  return a\n}\n";
-    std::fs::write(&f, before).unwrap();
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    let after = read(&f);
-    assert!(after.contains("// keep me"), "{after}");
-    assert!(!after.contains("Int16("), "{after}");
+    let after = "module app\n\nfn f(x: Int16) -> Int16 {\n  let a = ( // keep me\n    x\n  )\n  return a\n}\n";
+    fix_not_fmt(&dir("fmt_conversion_comment"), before, "Int16(", after);
 }
 
-/// Nested conversions of a literal go in one pass, the type moving onto a
-/// binding that has none: the package then checks clean.
+/// Nested conversions of a literal go, the type moving onto a binding that
+/// has none: the package then checks clean.
 #[test]
-fn test_fmt_removes_nested_literal_conversions_at_once() {
-    let d = dir("fmt_conversion_nested_literal");
-    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    let f = d.join("src/main.agl");
+fn test_fix_removes_nested_literal_conversions() {
     let before = "module app\n\nfn a() -> Int32 {\n  let x: Int32 = Int32(Int32(3))\n  let y = Int32(Int32(4))\n  return x + y\n}\n";
     let after = "module app\n\nfn a() -> Int32 {\n  let x: Int32 = 3\n  let y: Int32 = 4\n  return x + y\n}\n";
-    std::fs::write(&f, before).unwrap();
-    assert_eq!(code(&agl(&["fmt"], &f)), 0);
-    assert_eq!(read(&f), after);
-    let o = agl(&["check"], &d);
-    assert_eq!(code(&o), 0, "{o:?}");
+    fix_not_fmt(
+        &dir("fmt_conversion_nested_literal"),
+        before,
+        "Int32(Int32(4))",
+        after,
+    );
 }
 
 /// A literal conversion inside a doc-comment example goes as it would in
-/// code, with the example's layout (design 428, F-29); a package whose
-/// examples are canonical is left alone.
+/// code, with the example's layout (design 428, F-29).
 #[test]
-fn test_fmt_removes_a_literal_conversion_inside_an_example() {
+fn test_fix_removes_a_literal_conversion_inside_an_example() {
     let d = dir("fmt_conversion_in_example");
     std::fs::write(
         d.join("agl.toml"),
         "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n",
     )
     .unwrap();
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    let f = d.join("src/main.agl");
     let doc = |line: &str| {
         format!(
             "module app\n\n/// Three.\n///\n/// ```\n/// {line}\n/// t.equal(x, want: three())\n\
              /// ```\npub fn three() -> Int32 {{ 3 }}\n"
         )
     };
-    std::fs::write(&f, doc("let x = Int32(3)")).unwrap();
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), doc("let x: Int32 = 3"));
-    let o = agl(&["check"], &d);
-    assert_eq!(code(&o), 0, "{o:?}");
-
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), doc("let x: Int32 = 3"));
+    fix_not_fmt(
+        &d,
+        &doc("let x = Int32(3)"),
+        "Int32(3)",
+        &doc("let x: Int32 = 3"),
+    );
 }
 
-/// A package with a file that does not parse gets no type pass (F-16,
-/// N-1): the other files are only formatted.
+/// A line comment before the `)` of a conversion keeps the parentheses
+/// (CV-F).
 #[test]
-fn test_fmt_keeps_a_conversion_beside_a_broken_file() {
-    let d = dir("fmt_conversion_broken_sibling");
-    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    let text = "module app\n\nfn f(x: Int) -> Int {\n  Int(x)\n}\n";
-    let f = d.join("src/main.agl");
-    std::fs::write(&f, text).unwrap();
-    std::fs::write(d.join("src/broken.agl"), "module app\n\nfn g( {\n").unwrap();
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), text);
-}
-
-/// A line comment before the `)` of a conversion keeps the parentheses,
-/// and `agl fmt` settles in one pass (CV-F).
-#[test]
-fn test_fmt_removes_a_conversion_with_a_comment_before_its_close_in_one_pass() {
+fn test_fix_removes_a_conversion_with_a_comment_before_its_close() {
     let d = dir("fmt_conversion_comment_close");
-    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    let f = d.join("src/main.agl");
     // `////` is a plain comment, as the lexer reads it.
     for (arg, c) in [
         ("x // c\n", "// c"),
@@ -342,12 +286,7 @@ fn test_fmt_removes_a_conversion_with_a_comment_before_its_close_in_one_pass() {
         let before = format!(
             "module app\n\nfn f(x: Int16) -> Int16 {{\n  let a = Int16({arg})\n  return a\n}}\n"
         );
-        std::fs::write(&f, before).unwrap();
-        let o = agl(&["fmt"], &f);
-        assert_eq!(code(&o), 0, "{o:?}");
-        assert_eq!(read(&f), after, "{arg:?}");
-        let o = agl(&["check"], &d);
-        assert_eq!(code(&o), 0, "{arg:?}: {o:?}");
+        fix_not_fmt(&d, &before, "Int16(", &after);
     }
 }
 
@@ -373,18 +312,6 @@ fn fmt_writes_through_a_symlink() {
     assert_eq!(read(&target), CANONICAL);
     assert_eq!(names(&d.join("shared")), ["m.agl"]);
     assert_eq!(names(&d), ["main.agl", "shared"]);
-}
-
-/// Outside a package there are no types: the conversion stays.
-#[test]
-fn test_fmt_keeps_a_conversion_outside_a_package() {
-    let d = dir("fmt_conversion_loose");
-    let f = d.join("a.agl");
-    let text = "module m\n\nfn f(x: Int) -> Int {\n  Int(x)\n}\n";
-    std::fs::write(&f, text).unwrap();
-    let o = agl(&["fmt"], &f);
-    assert_eq!(code(&o), 0, "{o:?}");
-    assert_eq!(read(&f), text);
 }
 
 #[test]

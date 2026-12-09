@@ -1,0 +1,110 @@
+[
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "is_err",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `is_err()`"
+      }
+    ],
+    "message": "`!` over `is_ok()` is written `is_err()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "is_ok",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "write `is_ok()`"
+      }
+    ],
+    "message": "`!` over `is_err()` is written `is_ok()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  }
+]

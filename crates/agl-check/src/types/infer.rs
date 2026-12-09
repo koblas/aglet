@@ -41,6 +41,7 @@ mod linear;
 mod old;
 mod pattern;
 mod reach;
+mod rewrite;
 mod select;
 mod stand_in;
 mod undecided;
@@ -898,10 +899,6 @@ pub(crate) struct Facts {
     /// Each callee `T` of a conversion `T(value)`: the numeric type it
     /// converts to (design 050).
     pub(crate) conversions: HashMap<u32, Prim>,
-    /// The safe edits that put typed code into canonical form, which
-    /// `agl fmt` applies before it formats: each removes a conversion to
-    /// the type its value already has (design 050).
-    pub(crate) rewrites: Vec<Vec<Edit>>,
     /// Each node that names a package function or constant: a callee, a
     /// method, an associated function or constant, a qualified name.
     pub(crate) items: HashMap<u32, crate::items::Item>,
@@ -1298,6 +1295,9 @@ impl Walk<'_, '_> {
             }
         }
         let ty = self.synth(frame);
+        if let Some(k) = kind {
+            self.judge_rewrite(node, k);
+        }
         self.release_join(node, &ty);
         if tail {
             self.missing_return(node, &ty, errs_at);
@@ -2723,10 +2723,18 @@ impl Walk<'_, '_> {
         // would leave them (an unknown name, a bad `?`, an `if` with no
         // `else`). The one exception is the tail's own value not fitting
         // the result: E0200, after which the tail carries the result type.
-        let inside = self.out.get(errs_at..).unwrap_or_default();
-        let mismatched = match inside {
-            [] => false,
-            [d] if agl_syntax::codes::TYPE_MISMATCH.contains(&d.code) => {
+        // A `format` spelling is no cause: `return` keeps it (#621).
+        // The read stops at the second cause, so a tail with many is not
+        // scanned whole; the `format` diagnostics before it are passed over.
+        let mut causes = self
+            .out
+            .get(errs_at..)
+            .unwrap_or_default()
+            .iter()
+            .filter(|d| !agl_syntax::codes::is_format(d.code));
+        let mismatched = match (causes.next(), causes.next()) {
+            (None, _) => false,
+            (Some(d), None) if agl_syntax::codes::TYPE_MISMATCH.contains(&d.code) => {
                 let value = self.ast.nodes(stmt).next().map(|e| self.ast.span(e));
                 match &self.value_mismatch {
                     Some((at, found))

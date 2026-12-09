@@ -1,0 +1,11 @@
+module app
+
+// #621 with D-62's negated test in the tail: both codes are reported.
+fn absent(x: Option<Int>) -> Bool {
+  let y = x
+  !y.is_some()
+}
+
+fn main() {
+  let _ = absent(None)
+}

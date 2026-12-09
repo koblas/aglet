@@ -45,10 +45,10 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 146 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 5 (E0340, E0720, E0730, E0920, E0922) |
 | Codes mapped | 151 |
-| Rows (causes) | 258 (two added by #601, filed under E0050 and E0200) |
-| Distinct names | 257 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 251 (the 6 for the five unimplemented codes are not registered) |
-| Codes split | 42, into 146 names |
+| Rows (causes) | 261 (two added by #601, filed under E0050 and E0200; three by #635, under E0010) |
+| Distinct names | 260 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 254 (the 6 for the five unimplemented codes are not registered) |
+| Codes split | 42, into 149 names |
 | Codes kept whole | 107 |
 
 ## For decision
@@ -210,6 +210,9 @@ matches the `format-` prefix.
 | E0010 | file differs from the canonical form `agl fmt` prints | `format-file-not-canonical` | `agl-syntax/src/fmt/check.rs:check_file` | yes |
 | E0010 | conversion to the type the value already has | `format-conversion-redundant` | `agl-check/src/types/infer/convert.rs:same_type_conversion` | yes |
 | E0010 | conversion of a literal (type belongs on the binding) | `format-literal-conversion-redundant` | `agl-check/src/types/infer/convert.rs:literal_conversion` | yes |
+| E0010 | `while true` instead of `for` | `format-loop-condition-redundant` | `agl-check/src/types/infer/rewrite.rs:loop_condition` | yes |
+| E0010 | body that is only `return e` | `format-return-redundant` | `agl-check/src/types/infer/rewrite.rs:lone_return` | yes |
+| E0010 | negated `Option` or `Result` test | `format-negated-test-redundant` | `agl-check/src/types/infer/rewrite.rs:negated_test` | yes |
 | E0020 | `try`, `catch`, `throw` | `foreign-try-catch` | `agl-syntax/src/parser/idioms.rs:advice`, `agl-syntax/src/parser/idioms.rs:classify`, `agl-check/src/scope.rs:use_name (IDIOMS)` | yes |
 | E0021 | `null`, `nil`, `undefined` | `foreign-null-value` | `agl-check/src/scope.rs:use_name (IDIOMS)` | yes |
 | E0022 | `x += 1`, `x++` | `foreign-compound-assignment` | `agl-syntax/src/lexer.rs:compound` | yes |

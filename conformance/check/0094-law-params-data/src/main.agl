@@ -24,7 +24,7 @@ interface Z<T> {
   }
 
   law with_option(a: Self, o: Option<T>) {
-    o.is_some() || !o.is_some()
+    o.is_some() || o.is_none()
   }
 }
 

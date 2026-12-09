@@ -1,0 +1,20 @@
+module app
+
+// #621: a format spelling in a tail does not hide call-return-missing;
+// `agl check` reports both.
+pub fn f(n: Int) -> Int {
+  let m = n + 1
+  Int(m)
+}
+
+// A tail whose type does not fit the result as well: three causes, one
+// diagnostic each.
+pub fn g(n: Int) -> String {
+  let m = n
+  Int(m)
+}
+
+fn main() {
+  let _ = f(1)
+  let _ = g(1)
+}

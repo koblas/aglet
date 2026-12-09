@@ -1,0 +1,96 @@
+[
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Bool` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "is_none",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `is_none()`"
+      }
+    ],
+    "message": "`!` over `is_some()` is written `is_none()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  }
+]

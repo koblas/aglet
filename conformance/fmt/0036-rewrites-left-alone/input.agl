@@ -1,0 +1,36 @@
+module app
+
+// D-62: `agl fmt` changes layout only. Each spelling below is a fix that
+// `agl fix` applies, so the formatter leaves all five as written.
+fn forever() {
+  while true {
+    break
+  }
+}
+
+fn labelled(xs: List<Int>) {
+  outer: while true {
+    match xs.len() {
+      0 => break outer,
+      _ => {},
+    }
+  }
+}
+
+fn absent(x: Option<Int>) -> Bool {
+  !x.is_some()
+}
+
+fn failed(a: Bool, r: Result<Int, String>) -> Bool {
+  a && !r.is_ok()
+}
+
+fn same(x: Int32) -> Int32 {
+  let y = Int32(x)
+  let z = Int32(3)
+  return y + z
+}
+
+fn double(n: Int) -> Int {
+  return n * 2
+}

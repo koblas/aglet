@@ -7,11 +7,11 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "}\n\nfn g(c: Bool) {\n  if c { // later\n  }\n  for",
+            "replace": "}\n\nfn g(c: Bool) {\n  if c { // later\n",
             "span": {
               "end": {
-                "col": 13,
-                "line": 9
+                "col": 5,
+                "line": 8
               },
               "file": "input.agl",
               "start": {

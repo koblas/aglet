@@ -1,0 +1,28 @@
+module app
+
+type User = { name: String }
+
+impl User {
+  fn kind(self) -> String { "user" }
+}
+
+// D-62: the fix of a body that is only `return e` leaves the layout the
+// formatter gives it: an atom goes on one line (F-3), out of its
+// parentheses; any other body, or one with a comment, keeps its lines.
+fn zero() -> Int { 0 }
+
+fn one() -> Int { 1 }
+
+fn double(n: Int) -> Int {
+  n * 2
+}
+
+fn kept() -> Int {
+  // why
+  0
+}
+
+fn main() {
+  let _ = User("a").kind()
+  let _ = zero() + one() + double(1) + kept()
+}

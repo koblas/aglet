@@ -1,0 +1,19 @@
+module app
+
+// D-62: only the std `Option` and `Result` tests are rewritten. A user
+// type's own `is_some` may be negated.
+type Slot = { full: Bool }
+
+impl Slot {
+  fn is_some(self) -> Bool {
+    self.full
+  }
+}
+
+fn empty(s: Slot) -> Bool {
+  !s.is_some()
+}
+
+fn main() {
+  let _ = empty(Slot(false))
+}

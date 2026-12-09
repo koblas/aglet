@@ -1,0 +1,110 @@
+[
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "is_none",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `is_none()`"
+      }
+    ],
+    "message": "`!` over `is_some()` is written `is_none()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "is_some",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "write `is_some()`"
+      }
+    ],
+    "message": "`!` over `is_none()` is written `is_some()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  }
+]

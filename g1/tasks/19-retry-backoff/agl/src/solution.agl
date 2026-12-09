@@ -10,7 +10,7 @@ fn retry(clock: Clock, op: fn(Positive) -> Result<Int, String>; attempts: Positi
   var delay = time.seconds(1)
   var attempt: Positive = 1
   var result = op(attempt)
-  while !result.is_ok() && attempt < attempts {
+  while result.is_err() && attempt < attempts {
     clock.sleep(delay)?
     delay = delay.times(2)
     attempt = attempt + 1

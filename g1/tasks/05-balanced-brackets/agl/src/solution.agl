@@ -40,5 +40,5 @@ fn first_error(text: String) -> Option<Natural> {
 }
 
 fn is_balanced(text: String) -> Bool {
-  !first_error(text).is_some()
+  first_error(text).is_none()
 }

@@ -1,0 +1,17 @@
+module app
+
+type User = { name: String }
+
+// D-62: `agl fix` removes the `return` of a body that is only `return e`.
+fn double(n: Int) -> Int {
+  return n * 2
+}
+
+fn names(us: List<User>) -> List<String> {
+  us.map(fn(u) { return u.name })
+}
+
+fn main() {
+  let _ = double(1)
+  let _ = names([])
+}

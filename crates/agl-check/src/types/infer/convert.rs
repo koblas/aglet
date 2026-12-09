@@ -312,8 +312,8 @@ impl Walk<'_, '_> {
 
     /// E0010 on `T(x)` where `x` is a `T`. The safe fix deletes `T(` and
     /// `)`, or only `T` when the argument is not a primary, so that it
-    /// keeps its parentheses and nothing re-associates; `agl fmt` drops
-    /// them where they are redundant.
+    /// keeps its parentheses and nothing re-associates; the layout fix
+    /// drops them where they are redundant.
     fn same_type_conversion(&mut self, call: u32, arg: u32, to: Prim) {
         if !self.env.format {
             return;
@@ -357,12 +357,15 @@ impl Walk<'_, '_> {
         self.push_rewrite(d, format!("write `{name}` on the binding"), edits);
     }
 
-    /// Reports `d`, with `edits` as its safe fix and as a rewrite `agl fmt`
-    /// applies.
-    fn push_rewrite(&mut self, mut d: Diagnostic, title: String, edits: Option<Vec<Edit>>) {
+    /// Reports `d`, with `edits`, when there are any, as its safe fix.
+    pub(super) fn push_rewrite(
+        &mut self,
+        mut d: Diagnostic,
+        title: String,
+        edits: Option<Vec<Edit>>,
+    ) {
         if let Some(edits) = edits {
-            d = d.with_fix(title, Applicability::Safe, edits.clone());
-            self.facts.rewrites.push(edits);
+            d = d.with_fix(title, Applicability::Safe, edits);
         }
         self.out.push(d);
     }
@@ -417,7 +420,7 @@ impl Walk<'_, '_> {
     /// The edits that remove the type name `callee` and keep the
     /// parentheses, with the argument's trailing comma, which would make
     /// them a tuple. Line comments may stand between the argument and `)`
-    /// (CV-F): they stay inside the parentheses, so `agl fmt` settles in one
+    /// (CV-F): they stay inside the parentheses, so the layout fix settles in one
     /// pass. `None` when anything else stands there.
     fn keep_parens(&self, callee: Span, value_end: u32, call_end: u32) -> Option<Vec<Edit>> {
         let after = self.ast.src.get(value_end as usize..call_end as usize)?;
