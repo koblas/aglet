@@ -1,0 +1,56 @@
+module app
+
+// D-53: a `var` a function literal assigns is never narrowed. Assigning
+// a captured `var` is already E0420 at the literal, so the guarded read
+// below gets no second report (VN-3).
+fn need(n: Natural) -> Natural { n }
+
+fn closure(k: Int) -> Natural {
+  var s = k
+  let reset = fn() { s = -1 }
+  if s >= 0 {
+    reset()
+    return need(s)
+  }
+  return 0
+}
+
+fn bump(s: mut Int) {
+  s = s - 10
+}
+
+// Passing a captured `var` as `mut` is E0420 at the literal too.
+fn passes_mut(k: Int) -> Natural {
+  var s = k
+  let shrink = fn() { bump(mut s) }
+  if s >= 0 {
+    shrink()
+    return need(s)
+  }
+  return 0
+}
+
+interface Bump {
+  fn bump(mut self)
+}
+
+impl Bump for Int {
+  fn bump(mut self) {
+    self = self - 10
+  }
+}
+
+// So is a `mut self` call on one.
+fn by_receiver(k: Int) -> Natural {
+  var s = k
+  let shrink = fn() { s.bump() }
+  if s >= 0 {
+    shrink()
+    return need(s)
+  }
+  return 0
+}
+
+fn main() {
+  let _ = closure(1) + passes_mut(2) + by_receiver(3)
+}

@@ -1,0 +1,190 @@
+module app
+
+// D-53: what a guard taught about a `var` ends at the next thing that
+// can change it. Each read below is E0700.
+fn need(n: Natural) -> Natural { n }
+
+fn bump(s: mut Int) {
+  s = s - 10
+}
+
+fn after_assignment(k: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    s = s - 1
+    return need(s)
+  }
+  return 0
+}
+
+fn after_mut_call(k: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    bump(mut s)
+    return need(s)
+  }
+  return 0
+}
+
+// A fact from before a loop does not hold in a body that changes the
+// `var`, even where the change comes after the read.
+fn before_loop(k: Int) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    while total < 10 {
+      total = total + need(s)
+      s = s - 1
+    }
+  }
+  return total
+}
+
+fn early_exit_then_assign(k: Int) -> Natural {
+  var s = k
+  if s < 0 {
+    return 0
+  }
+  s = s - 1
+  return need(s)
+}
+
+// The increment's partner: the result can leave the type's range.
+fn decrement() -> Natural {
+  var i: Natural = 0
+  i = i - 1
+  return i
+}
+
+interface Bump {
+  fn bump(mut self)
+}
+
+impl Bump for Int {
+  fn bump(mut self) {
+    self = self - 10
+  }
+}
+
+// A `mut self` receiver changes the `var` with no marker at the call.
+fn after_receiver(k: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    s.bump()
+    return need(s)
+  }
+  return 0
+}
+
+fn shrink(s: mut Int) -> Bool {
+  s = s - 10
+  return true
+}
+
+// The condition of a `while` changes the `var` before each pass.
+fn in_while_condition(k: Int) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    while shrink(mut s) && total < 10 {
+      total = total + need(s)
+    }
+  }
+  return total
+}
+
+// A deferred call reads its arguments at block exit (VN-8).
+fn deferred(k: Int) {
+  var s = k
+  if s >= 0 {
+    defer need(s)
+    s = -1
+  }
+}
+
+// A change in an inner `if` that does not hold the read runs before it.
+fn inner_branch(k: Int; reset: Bool) -> Natural {
+  var s = k
+  if s >= 0 {
+    if reset {
+      s = -1
+    }
+    return need(s)
+  }
+  return 0
+}
+
+// So does one in an arm of a `match` that ends before the read.
+fn earlier_match(k: Int; c: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    match c {
+      1 => {
+        s = -1
+      },
+      _ => {},
+    }
+    return need(s)
+  }
+  return 0
+}
+
+// Each kind of loop: the change comes after the read in the body.
+fn for_each(k: Int, xs: List<Int>) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    for _ in xs {
+      total = total + need(s)
+      s = s - 1
+    }
+  }
+  return total
+}
+
+fn while_let(k: Int, xs: List<Int>) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    while let Some(_) = xs.last() {
+      total = total + need(s)
+      s = s - 1
+    }
+  }
+  return total
+}
+
+fn forever(k: Int; stop: Bool) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    for {
+      total = total + need(s)
+      s = s - 1
+      if stop {
+        break
+      }
+    }
+  }
+  return total
+}
+
+// The right operand of `||` changes `s` before the read: E0410 there,
+// and the read is refused too.
+fn changed_in_condition(k: Int) -> Natural {
+  var s = k
+  if s < 0 || shrink(mut s) {
+    return 0
+  }
+  return need(s)
+}
+
+fn main() {
+  let _ = after_assignment(1) + after_mut_call(2) + before_loop(3)
+  let _ = early_exit_then_assign(4) + decrement()
+  let _ = after_receiver(5) + in_while_condition(6)
+  deferred(7)
+  let _ = inner_branch(8, reset: true) + earlier_match(9, c: 1)
+  let _ = for_each(10, [1]) + while_let(11, [1]) + forever(12, stop: true)
+  let _ = changed_in_condition(13)
+}

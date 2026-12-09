@@ -576,7 +576,10 @@ fn explain_failure(text: String) -> String {
 an `Int` the checker keeps in range. A value it cannot prove in range is
 `contract-refinement-not-proved`; convert with `Percent.of(n)`, which returns an `Option`.
 Dividing by an `Int` that may be zero is `contract-divisor-zero`: divide by a `Positive`.
-`Natural` (0 and up) and `Positive` (1 and up) are built in.
+`Natural` (0 and up) and `Positive` (1 and up) are built in. A comparison or a `match` arm
+narrows a name: after `if n < 0 { return 0 }`, `n` fits a `Natural`. A guard narrows a `var` only
+until the next assignment or call that passes it `mut`, so declare a counter at its type:
+`var i: Natural = 0`, and `i = i + 1` stays a `Natural`.
 
 ```agl file=src/percent.agl
 module app
@@ -593,6 +596,22 @@ fn percent_of(n: Int) -> Option<Percent> {
 
 fn per_item(total: Int, count: Positive) -> Int {
   total / count
+}
+
+fn floor_zero(k: Int) -> Natural {
+  var n = k
+  if n < 0 {
+    return 0
+  }
+  return n
+}
+
+fn tally(xs: List<Int>) -> Natural {
+  var i: Natural = 0
+  for _ in xs {
+    i = i + 1
+  }
+  return i
 }
 ```
 
@@ -1471,7 +1490,9 @@ else. `sort` and `sort_by` are stable: equal items or keys keep their order. Tup
 so to sort on several keys implement `Ord` for the item type and call `sort`, as `schedule`
 does, or chain `sort_by` calls, minor key first. The variable of `for i in a..<b` runs from `a`
 to the last value it takes, and the checker knows it: in `for i in 0..<xs.len()`, `i` is a
-`Natural` with no conversion. A start that may be negative proves nothing.
+`Natural` with no conversion. A start that may be negative proves nothing. A counter kept by
+hand is `var i: Natural = 0`: a guard narrows a `var` only until the next assignment or `mut`
+call.
 
 An index or a position is a plain `Int` wherever the function already answers a value out of
 range: `get`, `replace` and `remove` on `List`, and `get` on `Bytes`, return `None` for a negative
