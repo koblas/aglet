@@ -136,6 +136,8 @@ values, memory and resources (10), structured concurrency (11) and the
 standard library (13). What 0.1 leaves out on purpose is listed in
 [Deliberate omissions](omissions.md).
 
+One feature at a time, with what the compiler rejects: [Ranges](ranges.md).
+
 aglet parses `guard let` statements and the `deprecated use` clause, and
 checks what their syntax alone shows (`match-guard-pattern-invalid`: a guard binds `Some(p)` or
 `Ok(p)`). The rules that need types wait for the checker: an `else` block that

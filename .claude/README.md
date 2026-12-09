@@ -193,3 +193,27 @@ The bar is tied to G1 on purpose: the three kinds that pass it are the ones that
 G1 task wrong or impossible. Not measured yet: a slice run under this text should open no
 issue outside the bar. Compare issues opened per wave against waves 17 and 18 with
 `scripts/session-stats.py`; once G1 passes, revisit the bar and the `post-g1` backlog.
+
+## 2026-12-09: the docs skill and voice rule
+
+Before this the site had 13 pages and no rule for writing one. A survey of the documentation
+of 13 languages (Rust, Go, Swift, Kotlin, TypeScript, Zig, Gleam, Elm, Odin, Aver, Move, Roc,
+Unison), read by four subagents from the live pages, found no site that combines a linked
+grammar, compiler errors shown beside the code, a page per diagnostic and a page written for
+models. The page shapes in `agl-docs` each copy the site that did that one thing best. The
+voice rule is adapted from exemplar's `docs-voice.md` and content_buddy's `ui-voice.md`.
+
+| Rule | In | Evidence |
+| --- | --- | --- |
+| Feature page: problem, form, rules, rejected code with real output, other languages | `agl-docs` 3 | The Rust Book (wrong code, the full error, the fix), the Move Book's abilities page (one heading per variant), Gleam's tour (failing programs on purpose) |
+| Diagnostic page: one rejected program, each fix under a heading | `agl-docs` 2 | Rust's error index is the only per-diagnostic documentation among the 13 |
+| Grammar: notation defined once, linked productions, lexical then syntactic | `agl-docs` 2 | The Rust Reference and the Kotlin specification link every production; the Go specification defines its own notation; Swift's grammar is unlinked and Zig's sits in an appendix with no prose |
+| `llms.txt`: checklist, absent constructs, numbered mistakes | `agl-docs` 2 | Aver's is the only one of the 13 written to be programmed from; 10 of 13 sites have none |
+| Every snippet run as a package, output pasted whole | `agl-docs` 4, `docs-voice` | Writing `docs/language/ranges.md`, the first draft of each program was rejected: `let mut`, a missing `return`, a private type in a `pub` signature, `main` without `args`, a prelude name redefined. Single-file `agl check` reported none of the last four and missed a non-exhaustive `match`. Zig compiles every example in its reference and says so on the page |
+| Positions on the page match the snippet on the page | `agl-docs` 4 | The same draft showed a fragment with line numbers from a longer file |
+| "Not built yet" stated where the reader meets it | `docs-voice` | Roc's tutorial does this; `docs/status.md` listed exhaustiveness as not started while `agl check` reported `match-arms-not-exhaustive` |
+| No exclamation marks, no "we", no marketing adjectives | `docs-voice` | exemplar and content_buddy; the Zig reference and the Go specification are the surveyed sites closest to that register |
+| Specification cited by section, no internal ids | `docs-voice` | exemplar's rule. Pages written before this rule still say `DOC-SPEC n` |
+
+Unproven when written: the tour, grammar and diagnostic page shapes, which no page uses yet.
+The rejected-snippet fence is not tested; `docs_examples.rs` parses accepted snippets only.
