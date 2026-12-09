@@ -330,7 +330,7 @@ matches the `format-` prefix.
 | E0200 | value's type differs from the expected type | `type-value-mismatch` | `agl-check/src/types/infer.rs:mismatch`, `agl-check/src/types/infer.rs:synth`, `agl-check/src/types/refine_decl.rs:fault_diagnostic`, `agl-check/src/types/refine_decl.rs:judge`, `agl-check/src/types/infer/convert.rs:judge_conversion`, `agl-check/src/types/infer/convert.rs:judge_typed`, `agl-check/src/types/infer/old.rs:old_form` | yes |
 | E0200 | wrong number of type arguments on a type | `type-argument-count-mismatch` | `agl-check/src/types/kinds.rs:arity_error` | yes |
 | E0200 | wrong number of type arguments at a call | `call-type-argument-mismatch` | `agl-check/src/types/infer.rs:explicit_type_args`, `agl-check/src/types/infer/member.rs:find_cause`, `agl-check/src/types/infer/member.rs:resolve_iface` | yes |
-| E0200 | arguments do not match the callee's parameters | `call-arguments-mismatch` | `agl-check/src/types/infer.rs:match_args` | yes |
+| E0200 | arguments do not match the callee's parameters | `call-arguments-mismatch` | `agl-check/src/types/infer.rs:match_args`, `agl-check/src/types/infer/old.rs:old_form` | yes |
 | E0200 | `mut`/`take` marker at a call differs from the parameter's mode | `call-mode-marker-mismatch` | `agl-check/src/types/infer.rs:match_args`, `agl-check/src/types/infer/member.rs:forced` | yes |
 | E0200 | value called that is not a function | `call-value-not-callable` | `agl-check/src/types/infer.rs:match_args` | yes |
 | E0200 | operator not defined for the operand type | `type-operator-not-defined` | `agl-check/src/types/infer.rs:prefix_type`, `agl-check/src/types/infer.rs:bin_type_of`, `agl-check/src/types/infer.rs:through_iface` | yes |

@@ -45,7 +45,7 @@ impl Walk<'_, '_> {
         };
         let Some(arg) = arg else {
             self.error(
-                "type-value-mismatch",
+                "call-arguments-mismatch",
                 self.ast.span(n),
                 "`old` takes one expression: the one whose value on entry it reads".to_string(),
             );

@@ -1,7 +1,7 @@
 [
   {
-    "code": "type-value-mismatch",
-    "docs": "agl explain type-value-mismatch",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "`old` takes one expression: the one whose value on entry it reads",
     "related": [],
@@ -19,8 +19,8 @@
     }
   },
   {
-    "code": "type-value-mismatch",
-    "docs": "agl explain type-value-mismatch",
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
     "message": "`old` takes one expression: the one whose value on entry it reads",
     "related": [],
