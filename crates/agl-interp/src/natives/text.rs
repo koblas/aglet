@@ -2,7 +2,7 @@
 //! 13, "Numbers and text"). `slice`, `trim`, `split`, `lines`, `to_bytes`
 //! and `to_string` return views of the source buffer (DOC-SPEC 10).
 
-use super::{Entry, arg, bytes, list, natural, size, text};
+use super::{Entry, arg, bound, bytes, index, list, size, text};
 use crate::eval::{Eval, Interp, internal};
 use crate::value::{self, Text, Value};
 use agl_ir::Loc;
@@ -46,11 +46,10 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["String"], "to_bytes", |_, _, a, _| {
         Ok(Value::Bytes(text(a, 0)?.clone()))
     }),
-    Entry(&["Bytes"], "get", |i, _, a, loc| {
-        let n = natural(a, 1, loc)?;
-        let b = bytes(a, 0)?
-            .bytes()
-            .get(n)
+    Entry(&["Bytes"], "get", |i, _, a, _| {
+        let bs = bytes(a, 0)?.bytes();
+        let b = index(a, 1)?
+            .and_then(|n| bs.get(n))
             .map(|b| Value::int(usize::from(*b)));
         Ok(i.option(b))
     }),
@@ -128,10 +127,10 @@ fn find(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
     Ok(i.option(at))
 }
 
-/// Clamped to the value; `to` below `from` gives an empty one (SR-4). A
-/// view of the same buffer.
-fn slice(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let (from, to) = (natural(a, 1, loc)?, natural(a, 2, loc)?);
+/// Clamped to the value, a negative bound to its start; `to` below `from`
+/// gives an empty one (SR-4, D-52). A view of the same buffer.
+fn slice(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
+    let (from, to) = (bound(a, 1)?, bound(a, 2)?);
     match arg(a, 0)? {
         Value::Str(t) => {
             let start = t.scalar_byte(from);

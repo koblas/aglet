@@ -4,12 +4,13 @@ module app
 // an interval (DOC-SPEC 7, 12; ruling #601).
 
 // The index loop of #601: `i` runs over 0 to `xs.len() - 1`, so it is
-// proved `Natural` and indexes the list with no conversion.
+// proved `Natural` with no conversion: it binds to a `Natural` as it is.
 pub fn evens(xs: List<Int>) -> List<Int> {
   var out: List<Int> = []
   for i in 0..<xs.len() {
-    if i % 2 == 0 {
-      out.push(xs.get(i).or(0))
+    let k: Natural = i
+    if k % 2 == 0 {
+      out.push(xs.get(k).or(0))
     }
   }
   return out

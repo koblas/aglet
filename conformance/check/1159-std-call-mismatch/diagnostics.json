@@ -60,7 +60,7 @@
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
-    "message": "this call does not match `slice(; from: Natural, to: Natural)`",
+    "message": "this call does not match `slice(; from: Int, to: Int)`",
     "related": [],
     "severity": "error",
     "span": {
@@ -136,7 +136,7 @@
     "code": "type-value-mismatch",
     "docs": "agl explain type-value-mismatch",
     "fixes": [],
-    "message": "expected `Natural`, found `String`",
+    "message": "expected `Int`, found `String`",
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,67 @@
+module app
+
+// D-52: `get`, `replace` and `remove` return `None` for a negative or a
+// past-the-end index; `slice` clamps both bounds to the value.
+fn test_list_get(t: Test) {
+  let xs = three()
+  let below = -1
+  t.equal(xs.get(below), want: None)
+  t.equal(xs.get(3), want: None)
+  t.equal(xs.get(2), want: Some(30))
+}
+
+fn test_list_replace_and_remove(t: Test) {
+  var xs = three()
+  t.equal(xs.replace(-1, 0), want: None)
+  t.equal(xs.replace(3, 0), want: None)
+  t.equal(xs.remove(-2), want: None)
+  t.equal(xs.remove(3), want: None)
+  t.equal(xs, want: [10, 20, 30])
+  t.equal(xs.remove(0), want: Some(10))
+  t.equal(xs, want: [20, 30])
+}
+
+fn test_list_slice_clamps(t: Test) {
+  let xs = three()
+  t.equal(xs.slice(from: -5, to: 2), want: [10, 20])
+  t.equal(xs.slice(from: 1, to: 99), want: [20, 30])
+  t.equal(xs.slice(from: -3, to: -1), want: [])
+  t.equal(xs.slice(from: 2, to: 1), want: [])
+}
+
+fn test_string_slice_clamps(t: Test) {
+  t.equal("héllo".slice(from: -1, to: 2), want: "hé")
+  t.equal("héllo".slice(from: 3, to: 50), want: "lo")
+  t.equal("héllo".slice(from: -4, to: -2), want: "")
+}
+
+// A string past 256 bytes, of two-byte scalars, and a view cut from it.
+fn test_long_string_slice_clamps(t: Test) {
+  var long = "é"
+  for _ in 0..<8 {
+    long = f"{long}{long}"
+  }
+  t.equal(long.len(), want: 256)
+  t.equal(long.slice(from: -1, to: 5).len(), want: 5)
+  let view = long.slice(from: 10, to: 20)
+  t.equal(view.slice(from: -1, to: 9223372036854775807).len(), want: 10)
+  t.equal(view.slice(from: 4, to: 9223372036854775807).len(), want: 6)
+}
+
+// The extreme `Int` values are out of range, not an overflow.
+fn test_extreme_indexes(t: Test) {
+  let xs = three()
+  let hi = 9223372036854775807
+  t.equal(xs.get(hi), want: None)
+  t.equal(xs.slice(from: -hi, to: hi), want: [10, 20, 30])
+}
+
+fn test_bytes(t: Test) {
+  let b = "abc".to_bytes()
+  t.equal(b.get(-1), want: None)
+  t.equal(b.get(3), want: None)
+  t.equal(b.get(0), want: Some(97))
+  t.equal(b.slice(from: -2, to: 2).len(), want: 2)
+  t.equal(b.slice(from: 1, to: 9).len(), want: 2)
+  t.equal(b.slice(from: -9, to: -1).len(), want: 0)
+}

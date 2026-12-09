@@ -1,11 +1,13 @@
 module app
 
 // The loop name's interval starts at the lowest value the start can take.
-// A start of -1, or of any `Int`, does not prove `Natural`.
+// A start of -1, or of any `Int`, does not prove `Natural`. `xs.get(i)`
+// takes any `Int` (D-52), so the `Natural` asked for is the annotation.
 pub fn from_minus_one(xs: List<Int>) -> Int {
   var total = 0
   for i in -1..<xs.len() {
-    total = total + xs.get(i).or(0)
+    let k: Natural = i
+    total = total + k + xs.get(i).or(0)
   }
   return total
 }
@@ -13,7 +15,8 @@ pub fn from_minus_one(xs: List<Int>) -> Int {
 pub fn from_param(xs: List<Int>, start: Int) -> Int {
   var total = 0
   for i in start..<xs.len() {
-    total = total + xs.get(i).or(0)
+    let k: Natural = i
+    total = total + k + xs.get(i).or(0)
   }
   return total
 }
