@@ -1493,7 +1493,7 @@ mod tests {
 
     #[test]
     fn contextual_words_are_names() {
-        for w in ["result", "old", "len", "matching", "f"] {
+        for w in crate::token::CONTEXTUAL.into_iter().chain(["f"]) {
             assert_eq!(kinds(w)[0], TokenKind::Lower, "{w}");
         }
     }

@@ -108,8 +108,20 @@ which narrows into `Clock`, `Fs`, `Net`, `Console`, `Log` and others.
 Capabilities are second-class: they can be passed and bound, but never stored
 in a field, a collection or a closure, so authority cannot leak into data.
 
-In full: [Capabilities](capabilities.md),
-[Values and resources](resources.md) and [Concurrency](concurrency.md).
+In full: [Capabilities](capabilities.md) and
+[Values and resources](resources.md).
+
+## Concurrency
+
+The specification, section 11. There is no `async` and no `await`: a call
+that waits is a plain call that takes an `Io` or a capability narrowed from
+it, so the signature says whether a function can block. A task is started
+inside a group with `g.spawn` and cannot outlive it. Channels are bounded,
+`select` makes exactly one of several channel operations, and a timer is a
+channel, so a timeout is an arm. Deadlines and cancellation travel with the
+`Io`. In a test, tasks run on a seeded scheduler and a virtual clock.
+
+In full: [Concurrency](concurrency.md).
 
 ## Contracts, refinements and tests
 
@@ -169,10 +181,11 @@ compiler rejects.
 | [Errors and traps](errors.md) | `Result`, `?`, `guard let`, closed unions of error types, and traps |
 | [Capabilities](capabilities.md) | `Io` and what narrows from it, and pure functions |
 | [Values and resources](resources.md) | Value semantics, `resource type` and linear values |
-| [Concurrency](concurrency.md) | Task groups, channels, deadlines and cancellation |
+| [Concurrency](concurrency.md) | A blocking call as a plain call, task groups, deadlines and cancellation, channels and `select` |
 | [Contracts and refinements](contracts.md) | Refinement types, `requires`, `ensures` and what the checker proves |
 | [Tests](tests.md) | `_test.agl` files, the `Test` value, `t.forall` and the simulated world |
 | [Modules and packages](modules.md) | `agl.toml`, `module`, `import` and `pub` |
+| [Keywords](keywords.md) | The 39 reserved words, the four contextual words and the three attributes, one section each |
 | [Grammar](grammar.md) | The lexical rules and every production, with accepted and rejected lines |
 
 What version 0.1 leaves out on purpose is listed in

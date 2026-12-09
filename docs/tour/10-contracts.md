@@ -70,4 +70,4 @@ does: you write `25` again, or check the value with `Percent.of` as
 
 The full rules are in [Contracts and refinements](../language/contracts.md).
 
-Next: [Where to go next](11-next.md)
+Next: [Tasks](11-tasks.md)

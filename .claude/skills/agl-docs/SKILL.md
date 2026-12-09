@@ -22,6 +22,7 @@ One reader question per page. Fact in wrong page type moves, leaves link.
 | Learn by doing | Tour lesson | `docs/tour/` | One idea. ≤2 short paragraphs → one complete program, ≤30 lines → its output → one change for reader to make, and what `agl` prints then → next lesson |
 | Understand one feature | Feature page | `docs/language/<feature>.md` | Shape below |
 | Look up syntax | Reference | `docs/language/grammar.md` | Notation defined once at top. Lexical rules, then syntactic. Every production name links to its definition. Production → accepted and rejected examples → constraints. No motivation |
+| Look up a word | Keyword reference | `docs/language/keywords.md` | One H3 per word, id `kw-<word>`: what it does and where it may appear, whole-program example, the habit it is not, its diagnostics, link to feature page. `docs_keywords.rs` fails on a missing, stray or thin section |
 | Fix an error | Diagnostic page | `docs/toolchain/diagnostics/<area>.md` | Generated from code registry, one H2 per name, anchor = name. Never edit by hand: change registry text, then `UPDATE_EXPECT=1 cargo test -p agl-syntax --test docs_diagnostics`. Feature pages link `../toolchain/diagnostics/<area>.md#<name>` |
 | Port a habit | Compare page | `docs/language/compare/` | Same program per language, fixed topic order, what AGL gives up |
 | Write AGL (a model) | `docs/llms.txt` | | Before-you-write checklist → minimal program → constructs that do not exist, each with replacement → numbered common mistakes → links |
@@ -79,13 +80,16 @@ Headings in this order. Drop one only when it has nothing true to say.
   diagnostic's row where page owns it.
 - Moved page: update every link in repo.
 - `docs/status.md` only when build-order row changes state.
-- New feature page: row in `docs/language/index.md` table, line in `docs/tour/11-next.md`, link from its tour lesson and back.
+- Every keyword, contextual word and attribute has descriptive documentation: a section in
+  `keywords.md`, and a section with example on its feature page when it is a construct. A word
+  met only in a table row or in pasted output is not documented. New word in lexer → both.
+- New feature page: row in `docs/language/index.md` table, line in `docs/tour/13-next.md`, link from its tour lesson and back.
 - Link text to a page = that page's H1.
 
 ## 6. Check
 
 ```bash
-cargo test -p agl-syntax --test docs_examples --test docs_diagnostics
+cargo test -p agl-syntax --test docs_examples --test docs_diagnostics --test docs_keywords
 DOCS_PAGE=language/ranges.md cargo test -p agl --test docs_output   # one page while writing
 cargo test -p agl --test docs_output
 docs

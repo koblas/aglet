@@ -22,6 +22,86 @@ body and cannot outlive it. The cost is that there is no way to start work
 and walk away. A task that must outlive a request belongs to a group opened
 higher up, and its handle cannot be stored in a list or a field.
 
+## A blocking call is a plain call
+
+AGL has one kind of function. A function that waits is declared with `fn`
+and called with an ordinary call. What marks it is a parameter: an `Io`, or
+a capability narrowed from it, such as a `Clock`. The same function runs in
+the caller's task or in a new one, and nothing in it changes.
+
+```rust title="AGL"
+module app
+
+import std.time
+
+fn load(io: Io, name: String) -> Result<String, Cancelled> {
+  io.clock.sleep(time.ms(20))?
+  return Ok(f"{name}: loaded")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(load(io, "called directly")?)?
+  let in_task = io.group(fn(g) {
+    let job = g.spawn(fn(t) { load(t, "called in a task") })
+    return job.join()
+  })
+  io.console.print(in_task?)?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+called directly: loaded
+called in a task: loaded
+```
+
+In JavaScript, Python, C# and Rust an `async` function is a second kind of
+function: only another `async` function can `await` it. In Go any function
+can block, and no signature says which do. AGL has one kind, and the parameter list says
+whether it can wait: a function with no capability, task or resource
+parameter cannot block, because every operation that blocks is a method of
+one of those or takes one.
+
+Tasks, groups, channels and `select` are part of the language and `std`, so
+a program does not choose a runtime, and two libraries cannot disagree about
+one. A timer is a channel, and deadlines and cancellation travel with the
+`Io`, so every wait made through it can be stopped.
+
+The cost is the parameter. Every function that waits carries an `Io` or a
+narrower capability, and so does each of its callers up to `main`. Making a
+pure function wait changes its signature and every call on the path to it,
+as adding `async` does in Rust: what AGL saves is the second kind of
+function, not the edit. A channel operation takes the whole `Io`, so a
+function that only receives is handed more than it uses.
+[Capabilities](capabilities.md) covers how a capability is passed and
+narrowed.
+
+The keywords are rejected by name:
+
+```rust title="AGL, rejected"
+module app
+
+async fn load(n: Int) -> Int {
+  n
+}
+
+async fn twice(n: Int) -> Int {
+  let got = await load(n)
+  return got * 2
+}
+```
+
+```text title="agl check"
+src/main.agl:3:1-3:6: error[foreign-async-await] there is no `async` or `await`: call the function and pass it `Io`
+  docs: agl explain foreign-async-await
+```
+
+Remove each `async` and `await`, and give a function that waits an `Io`
+parameter. `agl check` reports the first one only: the `async` on line 7 and
+the `await` on line 8 are reported in turn as each one before is removed.
+Two spellings get another diagnostic: the table under
+[Coming from another language](#coming-from-another-language) lists them.
+
 ## The form
 
 ```rust title="AGL"
@@ -642,3 +722,5 @@ is no `async` and no `await`.
   and the scheduler. Section 9 defines what a trap does to a group.
 - [Capabilities](capabilities.md) explains why a channel operation takes an
   `Io`. [Tests](tests.md) covers seeds and the simulated world.
+- Tour lessons: [Tasks](../tour/11-tasks.md) and
+  [Select](../tour/12-select.md).

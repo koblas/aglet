@@ -14,6 +14,7 @@ The full reference, with every example checked by the toolchain, is printed by `
 5. Read the diagnostic name: it says what is wrong. `agl explain <name>` prints the rule, an example and the fix.
 6. Run `agl fix` to apply the fixes marked `safe`. Apply a fix marked `review` by hand, after reading it.
 7. Run `agl fmt` last. Layout is never a matter of choice.
+8. Do not reach for `async`, `await`, threads or a runtime library. A function that waits or does I/O is a plain `fn` that takes `io: Io`, or a narrower capability such as `Clock`, and is called with a plain call. Start a task with `g.spawn` inside `io.group`, pass messages on a `task.channel`, and wait on several channels with `select`. A timeout is a `select` arm on `io.clock.after(span)`, or `io.within(limit, …)` around a call.
 
 ## A minimal program
 
@@ -119,12 +120,21 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 15. Leaving a binding unused. Remove it. (`name-binding-unused`)
 16. Checking one file. Run `agl check` in the package directory.
 17. Writing `deprecated use f`, a `noalloc` clause or `bench "n" budget(...)`. Write the attribute on the line above: `@deprecated`, `@noalloc`, `@budget(allocs: 0)`. A `@deprecated` function's body is what `agl fix` puts in place of each call. (`syntax-attribute-spelling-stale`)
+18. Writing `async fn` or `await x`. Write a plain `fn` with an `io: Io` parameter and call it. (`foreign-async-await`; `pub async fn` is reported as `syntax-token-unexpected` at `pub`, and `x.await` as `name-member-unknown`)
+19. Starting a task with `go f()`, `spawn f()`, `io.spawn(…)` or `task.spawn(…)`. A task starts only in a group: `io.group(fn(g) { let job = g.spawn(fn(t) { f(t) }) … })`. (`syntax-token-unexpected` for `go` and `spawn`, which are read as names; `name-member-unknown` for the two calls)
+20. Calling `g.spawn(…)` without binding the task. Write `let job = g.spawn(…)`, then `job.join()` or `job.cancel()`. (`call-value-unused`; a bound task that is never used is `name-binding-unused`)
+21. Using the outer `io` inside the closure given to `g.spawn`. The closure takes its own `Io` as a parameter: `g.spawn(fn(t) { f(t) })`. (`closure-capability-capture-forbidden`)
+22. Collecting tasks in a list to join them later. Write `task.each(io, items, fn(t, item) { … }, limit: n)`. (`capability-storage-forbidden`)
+23. Leaving `io` out of a channel operation, or `capacity` out of a channel. Write `inbox.recv(io)`, `out.send(io, message)`, `out.close(io)` and `task.channel<T>(io, capacity: n)`. (`call-arguments-mismatch`)
+24. Giving `select` a `default` arm to poll. There is none: add a timer arm. (`foreign-arrow-lambda`, at the `=>` after `default`, which is read as a name. An `else` arm beside an arm with no guard is `select-else-unreachable`)
+25. Writing a sleep, or a helper that receives, as a `select` arm. An arm is a direct `recv` or `send`; a timeout is `_ = io.clock.after(time.ms(200)).recv(io) => …`. (`select-arm-invalid`)
 
 ## Docs
 
 - [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
 - [Tour](https://koblas.github.io/aglet/tour/): short lessons, one idea each, with a program to run and a change to make
 - [The language in brief](https://koblas.github.io/aglet/language/): orientation and the list of feature pages
+- [Keywords](https://koblas.github.io/aglet/language/keywords/): every reserved word, contextual word and attribute, with what it does, an example and what it is not
 - [Grammar](https://koblas.github.io/aglet/language/grammar/): lexical and syntactic rules with linked productions
 - [Deliberate omissions](https://koblas.github.io/aglet/language/omissions/): the foreign-idiom catalog and what the language leaves out
 - [Compared with Go and Rust](https://koblas.github.io/aglet/language/compare/): the same programs in three languages
@@ -150,7 +160,9 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 - [Tests](https://koblas.github.io/aglet/language/tests/): `_test.agl` files, `Test`, `agl test`
 - [Modules and packages](https://koblas.github.io/aglet/language/modules/): `module`, `import`, `pub`, `agl.toml`
 - [Values and resources](https://koblas.github.io/aglet/language/resources/): `resource type`, linearity, `defer`
-- [Concurrency](https://koblas.github.io/aglet/language/concurrency/): task groups, channels, `select`
+- [Concurrency](https://koblas.github.io/aglet/language/concurrency/): a blocking call as a plain call that takes `Io`, task groups, deadlines, channels, `select`, seeded tests
+- [Tour: Tasks](https://koblas.github.io/aglet/tour/11-tasks/): `io.group`, `g.spawn` and `join` in one program
+- [Tour: Select](https://koblas.github.io/aglet/tour/12-select/): a channel, `select` and a timer arm in one program
 
 ## Source
 

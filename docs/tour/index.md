@@ -1,6 +1,6 @@
 # A tour of AGL
 
-The tour is eleven short lessons. Each one introduces one idea, shows one
+The tour is thirteen short lessons. Each one introduces one idea, shows one
 complete program with the output `agl` prints for it, and then asks you to
 make one change and read what `agl` says. Most of the changes are mistakes
 on purpose, because AGL's diagnostics are part of the language: each one
@@ -49,5 +49,8 @@ program and every line of output in the tour comes from running `agl`.
 9. [Tests](09-tests.md): `_test.agl` files, `agl test` and `t.equal`.
 10. [Contracts](10-contracts.md): refinement types, `requires` and
     `ensures`.
-11. [Where to go next](11-next.md): the language pages, the toolchain and
+11. [Tasks](11-tasks.md): `io.group`, `spawn` and `join`, and a call that
+    waits as a plain call.
+12. [Select](12-select.md): a channel, `select` and a timer as an arm.
+13. [Where to go next](13-next.md): the language pages, the toolchain and
     the comparison with Go and Rust.

@@ -180,6 +180,44 @@ its values is `type-data-not-satisfied`. The cost of the rule is that a type
 cannot define a looser equality, such as one that ignores case: that is a
 named function.
 
+## `Bool`
+
+`Bool` has two values, written with the reserved words `true` and `false`.
+The comparison operators give one, and `&&`, `||` and `!` combine them. `if`,
+`while` and `assert` take a `Bool` and nothing else.
+
+```rust title="AGL"
+module app
+
+fn may_ship(order: String; paid: Bool, in_stock: Bool) -> Bool {
+  order != "" && paid && in_stock
+}
+
+fn parity(n: Int) -> String {
+  match n % 2 == 0 {
+    true => "even",
+    false => "odd",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let ready = may_ship("A-1", paid: true, in_stock: false)
+  io.console.print(f"{ready} {!ready} {parity(7)}")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+false true odd
+```
+
+No other value counts as true or false. In C, Python and JavaScript a
+non-zero number or a non-empty list is a condition. In AGL
+`if items.len() { }` is `type-value-mismatch`, and the comparison is written
+out: `items.len() > 0`. A `Bool` parameter is always labelled, so that a call
+reads `paid: true` and never a bare `true`:
+[Functions](functions.md#positional-and-labelled-parameters) covers the rule.
+
 ## Other types
 
 - A tuple, `(Int, String)`, has two or more elements and is taken apart by

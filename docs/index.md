@@ -119,7 +119,67 @@ ok    app.discounted.contract
 
 <p class="landing-caption">The same ideas one lesson at a time, each with a program to run: <a href="tour/">A tour of AGL</a>.</p>
 
-<span class="landing-kicker">02 · Design</span>
+<span class="landing-kicker">02 · Waiting</span>
+
+## A call that waits is a plain call {: .landing-h2 #waiting }
+
+<p class="landing-sub">There is no <code>async</code>, no <code>await</code> and no second kind of function: a function that can wait takes an <code>Io</code>, or a capability narrowed from it, and its signature says so. Tasks, channels and <code>select</code> are part of the language and its standard library, not a runtime chosen later. A timer is a channel and cancellation travels with the <code>Io</code>, so one <code>select</code> covers a message, a timeout and being stopped. <code>agl run</code> prints the output below.</p>
+
+```rust title="src/main.agl" linenums="1"
+module app
+
+import std.task
+import std.time
+
+fn count_down(io: Io, out: Sender<String>) -> Result<(), task.Closed | Cancelled> {
+  for word in ["three", "two", "one"] {
+    io.clock.sleep(time.ms(20))?
+    out.send(io, word)?
+  }
+  return io.clock.sleep(time.hours(1))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<String>(io, capacity: 1)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let counter = g.spawn(fn(t) { count_down(t, tx) })
+    var heard = "listening"
+    while heard != "quiet" {
+      g.io.console.print(heard)?
+      heard = select {
+        word = rx.recv(g.io) => word.or("closed"),
+        _ = g.io.clock.after(time.ms(200)).recv(g.io) => "quiet",
+      }?
+    }
+    counter.cancel()
+    return g.io.console.print("quiet for 200 ms, stopping")
+  })
+}
+```
+
+```text title="agl run"
+listening
+three
+two
+one
+quiet for 200 ms, stopping
+```
+
+<div class="landing-callouts" markdown>
+
+| Lines | What they show |
+| --- | --- |
+| 06 | `count_down` can wait because it takes an `Io`. It is declared and called as any other function is |
+| 08–09 | A sleep and a send are plain calls that return a `Result`. Each ends with `Err(Cancelled)` when its scope is cancelled |
+| 16–17 | A task is started in a group and bound to a name. The group does not return while the task runs, so no task outlives the function that started it |
+| 21–24 | `select` makes exactly one of its arms. The second arm is a timer, which is a channel: a timeout needs no syntax of its own |
+| 26 | `cancel` ends the one-hour sleep on line 11, and the program stops in about a quarter of a second |
+
+</div>
+
+<p class="landing-caption">One lesson each: <a href="tour/11-tasks/">Tasks</a> and <a href="tour/12-select/">Select</a>. The rules, and the seeded scheduler that makes a concurrent test repeatable: <a href="language/concurrency/">Concurrency</a>.</p>
+
+<span class="landing-kicker">03 · Design</span>
 
 ## Deliberate omissions {: .landing-h2 #design }
 
@@ -138,7 +198,7 @@ ok    app.discounted.contract
 
 <p class="landing-caption">The full catalog, and what version 0.1 leaves out: <a href="language/omissions/">Deliberate omissions</a>.</p>
 
-<span class="landing-kicker">03 · Toolchain</span>
+<span class="landing-kicker">04 · Toolchain</span>
 
 ## One binary, and every answer in JSON {: .landing-h2 #toolchain }
 
@@ -179,7 +239,7 @@ demo.agl:6:13-6:16: error[lex-number-invalid] a Float literal needs digits on bo
 
 <p class="landing-caption">Every command, the exit statuses and the JSON shape: <a href="toolchain/">Toolchain</a>.</p>
 
-<span class="landing-kicker">04 · Status</span>
+<span class="landing-kicker">05 · Status</span>
 
 ## Built in the specification's order {: .landing-h2 #status }
 
@@ -197,7 +257,7 @@ flowchart LR
 
 <p class="landing-caption">What each step covers, and the parts of a step that are not built yet: <a href="status/">Status</a>.</p>
 
-<span class="landing-kicker">05 · Install</span>
+<span class="landing-kicker">06 · Install</span>
 
 ## Build from source {: .landing-h2 #install }
 
@@ -215,7 +275,7 @@ agl run                     # in a package directory: checks, then runs main
 <span class="landing-kicker">Documents</span>
 
 - [Design brief and language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76). The "Language specification" tab is normative.
-- [A tour of AGL](tour/index.md): eleven lessons, each with a program to run and one change to make.
+- [A tour of AGL](tour/index.md): thirteen lessons, each with a program to run and one change to make.
 - [The language in brief](language/index.md): types, functions, effects and tests, with a link to the page for each feature.
 - [Diagnostics](toolchain/diagnostics.md): every diagnostic by name, with its rule and its fix.
 - [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md): where the specification was silent, what aglet chose, and the case that pins it.

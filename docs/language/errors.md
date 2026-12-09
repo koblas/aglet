@@ -308,6 +308,47 @@ something. An index the code computed wrongly and a state the code said was
 impossible are traps: no caller can repair them. [Concurrency](concurrency.md)
 covers what a trap does to a task group.
 
+### `todo`
+
+`todo` is an expression that stands for code not written yet. Its type is
+`Never`, so it is accepted wherever a value is expected: as a `match` arm or as
+the last statement of a body. Reaching one is a `Todo` trap.
+
+```rust title="AGL"
+module app
+
+fn fee(plan: String) -> Int {
+  match plan {
+    "free" => 0,
+    "team" => 1200,
+    _ => todo,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for plan in ["team", "solo"] {
+    io.console.print(f"{plan}: {fee(plan)}")?
+  }
+  return Ok(())
+}
+```
+
+<!-- agl: exit 101 -->
+```text title="agl run"
+team: 1200
+src/main.agl:7:10: trap Todo: reached `todo`
+  src/main.agl:7:10
+  src/main.agl:13:33
+  src/main.agl:11:1
+```
+
+`agl fix` writes `todo` in each arm it adds to a `match` that leaves a value
+out, so the program checks again and the unwritten case is marked in the
+source. `todo` is a word, not a call: Rust's `todo!()` is
+[`syntax-token-unexpected`](../toolchain/diagnostics/syntax.md#syntax-token-unexpected).
+The specification has `agl build --release` reject a `todo` that is left.
+`agl build` is not built yet, so nothing rejects one today.
+
 ## What the compiler rejects
 
 ### `?` on an error the function does not list
