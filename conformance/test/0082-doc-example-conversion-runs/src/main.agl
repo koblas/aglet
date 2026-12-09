@@ -1,0 +1,14 @@
+module app
+
+// D-49: `agl test` never reports a `format` diagnostic, the ones the type
+// pass finds included: the doc example's redundant `Int(…)` conversions
+// are left to `agl check`, and the example runs as a test.
+
+/// Doubles `n`.
+///
+/// ```
+/// t.equal(twice(Int(3)), want: Int(6))
+/// ```
+pub fn twice(n: Int) -> Int {
+  return n * 2
+}

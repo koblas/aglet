@@ -166,8 +166,9 @@ pub fn check_package(src: PackageSource) -> Report {
 }
 
 /// Checks one package and lowers it to the intermediate form (design
-/// 028). The program is `None` when the check reports any diagnostic or an
-/// internal error: only a package that checks clean runs. Lowering recurses
+/// 028). Canonical form is not checked: the report holds no `format`
+/// diagnostic (spec section 14). The program is `None` when the check
+/// reports any other diagnostic or an internal error. Lowering recurses
 /// over the syntax, so call this on a large stack (`agl-interp`'s
 /// `STACK_SIZE`).
 pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
@@ -176,8 +177,9 @@ pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
     (report, program.filter(|_| clean))
 }
 
-/// Checks one package and renders its interface files (design 026). The
-/// files are `None` when the check reports any diagnostic or an internal
+/// Checks one package and renders its interface files (design 026).
+/// Canonical form is not checked (spec section 14). The files are `None`
+/// when the check reports any diagnostic or an internal
 /// error: an interface of code that does not check is no oracle.
 pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
     let (report, files, _) = run(src, Want::Api);
@@ -254,12 +256,17 @@ pub(crate) fn run_program(
             });
             continue;
         }
-        let diagnostics = match fmt::check_file(file.text()) {
-            Ok(d) => d,
-            Err(m) => {
-                report.internal.push(format!("{}: {m}", file.name()));
-                Vec::new()
-            }
+        // Canonical form is validation of the text, not part of the
+        // program: only `agl check` reports it (spec section 14).
+        let diagnostics = match want {
+            Want::Lower | Want::Api => Vec::new(),
+            Want::Check => match fmt::check_file(file.text()) {
+                Ok(d) => d,
+                Err(m) => {
+                    report.internal.push(format!("{}: {m}", file.name()));
+                    Vec::new()
+                }
+            },
         };
         units.push(Unit {
             file,
@@ -399,9 +406,10 @@ fn dependency_name(manifest: &[u8]) -> String {
 
 /// The names and type passes over a package whose files all parse. With
 /// `Want::Api`, also the interface files; with `Want::Lower`, the program
-/// when nothing was reported. `grants`, when the `[grants]` are judged,
-/// holds the grant facts of each dependency they judge; the diagnostics
-/// returned last belong to the manifest.
+/// when nothing was reported. Only `Want::Check` judges canonical form.
+/// `grants`, when the `[grants]` are judged, holds the grant facts of
+/// each dependency they judge; the diagnostics returned last belong to
+/// the manifest.
 fn names(
     manifest: &manifest::Manifest,
     members: Vec<modules::Member>,
@@ -461,6 +469,7 @@ fn names(
         lacks_memo: Default::default(),
         json_home: Default::default(),
         api,
+        format: want == Want::Check,
         std: types::std_sigs::StdSigs::load(),
         bad_bounds: Default::default(),
         cyclic: Default::default(),
@@ -651,6 +660,63 @@ mod tests {
         let (_, program) = lower_package(source());
         assert_eq!(program.map(|p| p.law_tests.len()), Some(1));
         assert_eq!(LAW_TESTS.with(std::cell::Cell::get), 1);
+    }
+
+    /// Spec section 14: canonical form is reported by the check alone; a
+    /// lowering neither reports nor stops on a `format` diagnostic.
+    #[test]
+    fn only_the_check_judges_canonical_form() {
+        let src = b"module app\n\nfn f(n:Int)->Int { Int(n) }\n";
+        let source = || PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.to_vec())],
+        };
+        let mut checked: Vec<_> = check_package(source())
+            .files
+            .iter()
+            .flat_map(|f| f.diagnostics.iter().map(|d| d.code))
+            .collect();
+        checked.sort_unstable();
+        assert_eq!(
+            checked,
+            ["format-conversion-redundant", "format-file-not-canonical"]
+        );
+        let (report, program) = lower_package(source());
+        assert!(report.is_clean(), "{report:?}");
+        assert!(program.is_some());
+        let (report, files) = api_package(source());
+        assert!(report.is_clean(), "{report:?}");
+        assert!(files.is_some_and(|f| !f.is_empty()));
+    }
+
+    /// A lowering never produces a `format` diagnostic, so none stands in
+    /// for a later one: a redundant conversion as a block's tail does not
+    /// hide the missing `return` (spec section 14).
+    #[test]
+    fn a_lowering_reports_what_a_format_spelling_would_hide() {
+        let source = |src: &[u8]| PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.to_vec())],
+        };
+        let missing = b"module app\n\nfn f(n: Int) -> Int {\n  let _ = n\n  Int(n)\n}\n";
+        let (report, program) = lower_package(source(missing));
+        let codes: Vec<_> = report
+            .files
+            .iter()
+            .flat_map(|f| f.diagnostics.iter().map(|d| d.code))
+            .collect();
+        assert_eq!(codes, ["call-return-missing"]);
+        assert!(program.is_none());
+        let literal = b"module app\n\nfn f() -> Int8 {\n  let y = Int8(-5)\n  return y\n}\n";
+        let (report, program) = lower_package(source(literal));
+        assert!(report.is_clean(), "{report:?}");
+        assert!(program.is_some());
+        let checked: Vec<_> = check_package(source(literal))
+            .files
+            .iter()
+            .flat_map(|f| f.diagnostics.iter().map(|d| d.code))
+            .collect();
+        assert_eq!(checked, ["format-literal-conversion-redundant"]);
     }
 
     /// Design 350: the report hands the `[foreign]` table on for the build.

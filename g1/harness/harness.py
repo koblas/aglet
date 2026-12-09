@@ -319,9 +319,6 @@ def score(task, lang, ws, env, seed, root):
         (sc / dst).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(task / lang / src, sc / dst)
         if lang == "agl":
-            # `agl test` refuses a file not in canonical form; gofmt is not
-            # enforced on the Go side, so format before scoring (README).
-            env.run([env.agl, "fmt", "src"], sc, "other")
             r = env.run([env.agl, "test", "--seed", str(seed)], sc, "test")
             m = re.search(r"(\d+) passed, (\d+) failed", r["out"])
             passed = r["rc"] == 0 and bool(m) and int(m.group(1)) > 0 and m.group(2) == "0"

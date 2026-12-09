@@ -315,6 +315,9 @@ impl Walk<'_, '_> {
     /// keeps its parentheses and nothing re-associates; `agl fmt` drops
     /// them where they are redundant.
     fn same_type_conversion(&mut self, call: u32, arg: u32, to: Prim) {
+        if !self.env.format {
+            return;
+        }
         let edits = self.removal(call, arg, false);
         let name = to.name();
         let d = Diagnostic::error(
@@ -331,6 +334,9 @@ impl Walk<'_, '_> {
     /// conversion; elsewhere the type has no one place to go, and there is
     /// no fix.
     fn literal_conversion(&mut self, call: u32, arg: u32, to: Prim, bind: Option<u32>) {
+        if !self.env.format {
+            return;
+        }
         let name = to.name();
         let d = Diagnostic::error(
             "format-literal-conversion-redundant",

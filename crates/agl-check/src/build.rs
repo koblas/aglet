@@ -348,10 +348,11 @@ fn run_build(b: Build, want: crate::Want) -> (Report, Option<agl_ir::Program>) {
 
 /// Checks a build as [`check_build`] does and lowers the root's program
 /// (decision LK-52): every loaded package's code, dependency files named
-/// `dir/file`, and the root's tests only. The program is `None` when the
-/// report holds any diagnostic, the build's included, or an internal
-/// error. Lowering recurses over the syntax, so call this on a large stack
-/// (`agl-interp`'s `STACK_SIZE`).
+/// `dir/file`, and the root's tests only. Canonical form is not checked:
+/// the report holds no `format` diagnostic (spec section 14). The program
+/// is `None` when the report holds any other diagnostic, the build's
+/// included, or an internal error. Lowering recurses over the syntax, so
+/// call this on a large stack (`agl-interp`'s `STACK_SIZE`).
 pub fn lower_build(b: Build) -> (Report, Option<agl_ir::Program>) {
     let (report, program) = run_build(b, crate::Want::Lower);
     let clean = report.is_clean();

@@ -120,6 +120,11 @@ pub(crate) struct Env<'a> {
     /// Whether `agl api` asked for the run: the type pass records the
     /// reach sites only the interface files read (design 069).
     pub(crate) api: bool,
+    /// Whether canonical form is judged: only `agl check` reports the
+    /// `format` spellings the type pass finds (spec section 14). A run
+    /// that does not judge them never produces them, so no other pass
+    /// reads one as an earlier report.
+    pub(crate) format: bool,
     /// [`Env::wraps_resources`] per package type, by module and name.
     pub(crate) wraps_memo: std::cell::RefCell<std::collections::HashMap<(usize, Rc<str>), bool>>,
     /// [`Env::holds`]'s answer per question and type: a type that grows

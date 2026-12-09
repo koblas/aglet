@@ -92,7 +92,7 @@ class HarnessTest(unittest.TestCase):
         self.assertTrue(rec["success"])
         self.assertEqual(rec["stop"], "round_limit")
 
-    def test_unformatted_solution_is_formatted_for_scoring(self):
+    def test_unformatted_solution_scores_without_formatting(self):
         rec = self.run_task([turn(*write_files({"src/solution.agl": REF.replace("\n", "\n\n", 3)}))], max_rounds=1)
         self.assertNotEqual(rec["rounds"][0]["check_rc"], 0)
         self.assertIn("format-file-not-canonical", rec["diagnostics"])

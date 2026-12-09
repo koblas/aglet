@@ -1,0 +1,10 @@
+module app
+
+// D-49: `agl run` still stops on every diagnostic outside `format`: the
+// type error is reported, the layout is not, and `main` does not run.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+    io.console.print("never")?
+    let n: Int = "two"
+    io.console.print(f"{n}")?
+  return Ok(())
+}

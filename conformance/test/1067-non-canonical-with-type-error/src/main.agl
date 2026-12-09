@@ -1,0 +1,13 @@
+module app
+
+// D-49: `agl test` still stops on every diagnostic outside `format`. The
+// type error is reported; the layout and `while true { }` are not, and no
+// test runs.
+pub fn count() -> Int {
+    var n = 0
+    while true {
+        n = n + 1
+        if n == 3 { break }
+    }
+    return "three"
+}

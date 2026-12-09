@@ -1,0 +1,136 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "count(), want: 3)\n/// ```\npub fn count() -> Int {\n  var n = 0\n  for {\n    n = n + 1\n    if n == 3 {\n      break\n    }\n  }\n",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 17
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int`"
+      }
+    ],
+    "message": "this value is already `Int`, so `Int(…)` converts nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "t.equal(count(),",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 4
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 3,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 4
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

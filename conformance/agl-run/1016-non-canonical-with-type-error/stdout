@@ -1,0 +1,2 @@
+src/main.agl:7:18-7:23: error[type-value-mismatch] expected `Int`, found `String`
+  docs: agl explain type-value-mismatch

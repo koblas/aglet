@@ -109,8 +109,8 @@ Per task, language and run, a fresh conversation:
    decide when to stop.
 5. **Scoring**, after every round, on a copy the model never sees: its `*_test.*` files are
    deleted, the given files restored, the hidden test copied in, and `agl test` (`go test`)
-   run. AGL is first formatted with `agl fmt`, because `agl test` refuses a file not in
-   canonical form and Go has no such rule. **Success** is the hidden result of the last round.
+   run. Neither side is formatted first: `agl test` reads a file in any layout, as `go test`
+   does; only `agl check` reports canonical form. **Success** is the hidden result of the last round.
 
 Tools: `write_file`, `read_file`, `list_files` (paths stay in the workspace), and for AGL
 `agl_check`, `agl_fix`, `agl_fmt`, `agl_test`, `agl_run`, `agl_explain`; for Go `go_vet`,

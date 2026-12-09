@@ -1,0 +1,18 @@
+module app
+
+// D-49: the package `agl test` runs in test 0081: `agl check` reports its
+// layout, `while true { }` and the redundant `Int(…)` under `format`.
+
+/// Counts to three.
+///
+/// ```
+/// t.equal( count(),want: 3 )
+/// ```
+pub fn count() -> Int {
+    var n = 0
+    while true {
+        n = n + 1
+        if n == 3 { break }
+    }
+    return Int(n)
+}

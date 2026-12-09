@@ -19,8 +19,10 @@ agl test
 `agl check` prints nothing and exits 0 when the package is clean. Otherwise it prints one
 diagnostic per mistake, each with a name such as `call-return-missing`, and usually a fix.
 `agl fix` applies the fixes marked `safe`, `agl fmt` rewrites files into the one canonical
-layout (the checker rejects any other layout), and `agl explain <name>` prints the rule behind a
-name. Read the names: they say what is wrong.
+layout, and `agl explain <name>` prints the rule behind a
+name. Read the names: they say what is wrong. Only `agl check` reports layout and the other
+`format-…` names; `agl test` and `agl run` read a file in any layout and stop on every other
+diagnostic, so run `agl fmt` before you commit, not while you write.
 
 ## A whole program and its test
 

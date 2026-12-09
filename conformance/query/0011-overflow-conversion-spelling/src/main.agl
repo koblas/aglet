@@ -1,0 +1,7 @@
+module app
+
+// D-49: `agl query` does not judge canonical form: the redundant `Int(…)`
+// is not reported, and the query answers.
+fn bump(a: Int) -> Int {
+  return Int(a + 1)
+}

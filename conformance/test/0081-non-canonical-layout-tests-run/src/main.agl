@@ -1,0 +1,20 @@
+module app
+
+// D-49: canonical form is reported only by `agl check`. `agl test` reads
+// this file in any layout: the wrong indentation, `while true { }`, the
+// redundant `Int(…)` and the non-canonical doc example are not reported,
+// and the tests run.
+
+/// Counts to three.
+///
+/// ```
+/// t.equal( count(),want: 3 )
+/// ```
+pub fn count() -> Int {
+    var n = 0
+    while true {
+        n = n + 1
+        if n == 3 { break }
+    }
+    return Int(n)
+}
