@@ -1,0 +1,414 @@
+{
+ "schema": 1,
+ "task": "16-library-loans",
+ "lang": "go",
+ "run_index": 2,
+ "seed": 2,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0947,
+   0.0753
+  ],
+  "test_s": [
+   0.2972,
+   0.2255
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 23.848,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.283,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.095s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2972,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0947,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0753,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2255,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "library.go",
+  "library_test.go",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3157,
+  "cache_read_input_tokens": 13738,
+  "output_tokens": 3061,
+  "cost_usd": 0.089256
+ },
+ "prompt_sha256": "fdc0518f5147648106d74bec67c34dab29419cefb26f18e9a16504cd581ee970",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Library loans\n\nTrack the loans of a small lending library. Days are whole numbers (day 1, day 2, \u2026); fines are\nin cents.\n\nA library has books, each with an ISBN (its key), a title and a number of copies, and members,\neach with an id (its key), a name and the most loans they may hold at once. A loan records the\nISBN, the member's id and the day it is due.\n\n- `new_library(books, members)` builds a library with no loans. ISBNs are distinct, and so are\n  member ids.\n- `lend(library, isbn, member, day)` lends a copy of the book to the member on `day`, due 14\n  days later (`day + 14`), and returns the new loan. It checks, in this order:\n  1. the member exists, else `UnknownMember(id)`;\n  2. the book exists, else `UnknownBook(isbn)`;\n  3. the member does not already have this book on loan, else `AlreadyBorrowed`;\n  4. the member holds fewer loans than their limit, else `LoanLimit(limit)`;\n  5. fewer copies of the book are on loan than it has copies, else `NoCopiesLeft(isbn)`.\n- `give_back(library, isbn, member, day)` ends the member's loan of that book on `day` and\n  returns the fine: 25 cents for each day after the due day, at most 500. Returned on or before\n  the due day, the fine is 0. It checks the member exists (`UnknownMember(id)`), then the book\n  (`UnknownBook(isbn)`), then that the member has it on loan (`NotOnLoan`).\n- `overdue(library, day)` lists the loans whose due day is before `day`, ordered by due day,\n  then ISBN, then member id (both in byte order).\n\n`lend` and `give_back` change the library they are given; when they fail, they leave it\nunchanged.\n\nExample: lent on day 1, a book is due on day 15. Given back on day 15 the fine is 0; on day 18,\n75; on day 60, 500. On day 16, `overdue` lists it; on day 15 it does not.\n\n## Go\n\n```go\ntype Book struct {\n\tIsbn   string\n\tTitle  string\n\tCopies int\n}\n\ntype Member struct {\n\tID       string\n\tName     string\n\tMaxLoans int\n}\n\ntype Loan struct {\n\tIsbn   string\n\tMember string\n\tDue    int\n}\n\ntype Library struct {\n\tBooks   map[string]Book\n\tMembers map[string]Member\n\tLoans   []Loan\n}\n\n// LoanError is one of the variants below, always as a value, never a pointer.\ntype LoanError interface {\n\terror\n\tisLoanError()\n}\n\ntype UnknownMember struct{ ID string }\n\ntype UnknownBook struct{ Isbn string }\n\ntype AlreadyBorrowed struct{}\n\ntype LoanLimit struct{ Limit int }\n\ntype NoCopiesLeft struct{ Isbn string }\n\ntype NotOnLoan struct{}\n\nfunc (UnknownMember) isLoanError()\nfunc (UnknownBook) isLoanError()\nfunc (AlreadyBorrowed) isLoanError()\nfunc (LoanLimit) isLoanError()\nfunc (NoCopiesLeft) isLoanError()\nfunc (NotOnLoan) isLoanError()\nfunc (e UnknownMember) Error() string\nfunc (e UnknownBook) Error() string\nfunc (e AlreadyBorrowed) Error() string\nfunc (e LoanLimit) Error() string\nfunc (e NoCopiesLeft) Error() string\nfunc (e NotOnLoan) Error() string\n\nfunc NewLibrary(books []Book, members []Member) Library\n\nfunc Lend(library *Library, isbn, member string, day int) (Loan, error)\n\nfunc GiveBack(library *Library, isbn, member string, day int) (int, error)\n\nfunc Overdue(library Library, day int) []Loan\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSiwUKEAgUGAI4AUIIdGhpbmtpbmcSDMMNrmtAp2iKBfDu1RoMb3xpyJqZdDNpmVtYIjCRAAN0jlq+Xgo1giqcD+4JhIoo9PRoyMzx3chciFL2gk0jJubA9GCNxOP7Ngd6Ae0qqASceIXN9j1jqaHZpMwhyT9zeB1AlfduN4z1VDRw9+CrGFbu5/b+tGlqTYD50B81MtM+NUkd5X+m9QVKsvPwi9iMJc24lGsegjdPSOlrwRvdQUMDTI7+RvmqJEmjKtAmX7xeSE7so4aBFLubWdKJkkkXLiv/2GLy4VNJeqzAc3gdkr8AXNncWWW1+DFaHJx3QYgs+XRyqYuD9/0Mq2it68edcyn3g+cJEo0ODKi0VnBEYsF2lhn78dPrio2ILApUyyX+I+NIEtTKdNVU82IyxPtBStzEt9O3/QavB0yyqC+E3AV6C2DRIttE7z6VmE+2CyUE4yfBK4uk8QgYe0wamdjXnjy1aBNLTWCqyImnm+A2P8OMh3CjKadZmoDBVKtiUlOh2qZek9IOnZ77Y2M3HiWzqKp1nynojiI+uWcJHjlrxuxcckPQlLuODdvGSuUA6LK9RlXFieRNmchQFLDRbJyB8P5Kbze87tGk4W+4s/k5cMkQb54hvb37ERbwVyXFVEkeT2iKfjwTM0jujcZY0gSpePxQh8x78O/p7Kh/UXMVPtNQOocK21iHwFi/90vBLRiBTEwvULfhhQXkskakwISMjDYaAxXv+2s1szx6/P6U5HhuSx2uJPeKYb3+8MUUELsKnPeck+lHAQYCoWcdkEbEHSQjO9z5XvHNhOwOTI0787nUnJ/KBGYztjBelPGVtd+JB8h8naH8YN0plynR8/T+3DQfmTIAmi4YAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_0196W7L7nJKEsY3JknG1jNcf",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_0196W7L7nJKEsY3JknG1jNcf",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSqgcKEAgUGAI4AUIIdGhpbmtpbmcSDFHhGBSSLP6hAm0hMxoML5aUAGflZ7x/2yjTIjC3gS0qfNmnocaz89e0Jifsfto6+xI1cDiR6I/bJ6BMhMqJ6VPEQCgrEPWAByVNUWAqxwajT33oG3sjf1nengn29V3ehVCa/rk4PyrlIBdkwL30mzkQ0iMSXK4rE9bjzPIOwrwj816sDDxO64ntkZWtWQa0CQ1+ij99EO6NRUewYXNMqFYhGyQLCC432PjFmdsTNKcBOmbtIAM3eeZGCWz1vdawh89eG59UnqYfez07f1MOG7AVtAbngHEQEE/xpzJ+nawWiC/03cD4RXnTek3jK/tWdixDQI0hrjifk1989n1tCTVfIeXW75f4NmKC7GpRghWa/hf+ltthK3W9ryT4TYhZrGIx+nF7ydePWB+79QObgjbrIb1zOKO4E+odLB157DpP40446Jx8E1JsTHxKWpZq6qhlcEoENPLWCElUUbzj0WJfvQYXle9QrKN2Gn0j1BoJ1VnGvo0QgWzhaTvoQ2+f6s7+uJ0KUwhjIQDuZE7dNpvA1NtKBByn3WhkKjDc5KaOZEDs7k41+zvIsZQDhzZAg6zmww31hlSURUryOEEffQLCJUwCaxcwHtEPpIHLp0aufmRwkvt27CjlxiBGyyYGKapeT/Bm5etpLudqEuqorN4YcK1iG4leTD2ynlpzrjPyCbAk1U1/ohtKZ7oGXHaWecjeBkMsc18OwmDfsJr06CCwBTrgQtoERx9fJd68iGwHx9BzNB+lgtsjTLt53I/RJvgpacTUn955JblomIphKcrPTsHwwQEH30QnhrI3OZInzENYE20/XCQ3+/y0SkBLLf37s98QWvRgQ6iOz0GvQ2UZRElL03MkmbD14r/wBPncAD7eoeZMiLHKa9f42y87N38lIho0xWJBeMrP3UHP9t7Uua3v+EjYGC6k5/yngDgiZKLp7xvoDA6XdKNLK3Y6Vt6mK8QLn+g6qHY/RIMCVZvt5O+xnrr0hd68LOJ5rCaCfAXCNebKdARLqBsQdekyzLbX1u8yoFBgVTp1HTXDr/Y3dmQNx6Fxtc8a0Z6Erbd+jI0TBQDsVUnnzu3eeF6GY5um6ZeCRzSaI4jfMZjEkU6VB52YF4RGuuNUMEU5hgUHX63/muZ/+L/4w1Z8bD4ev/2dZQj2I0R3bNDN5k2QAl0QWBljeFqugZVh5nOI3Hds8/mgwIuGvlr0pHBDuFHsRlnIqvX7MBgB"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01MS7q8pEDXeT9dwSkMoxgYs",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "library.go",
+       "content": "package g1task\n\nimport (\n\t\"fmt\"\n\t\"sort\"\n)\n\ntype Book struct {\n\tIsbn   string\n\tTitle  string\n\tCopies int\n}\n\ntype Member struct {\n\tID       string\n\tName     string\n\tMaxLoans int\n}\n\ntype Loan struct {\n\tIsbn   string\n\tMember string\n\tDue    int\n}\n\ntype Library struct {\n\tBooks   map[string]Book\n\tMembers map[string]Member\n\tLoans   []Loan\n}\n\n// LoanError is one of the variants below, always as a value, never a pointer.\ntype LoanError interface {\n\terror\n\tisLoanError()\n}\n\ntype UnknownMember struct{ ID string }\n\ntype UnknownBook struct{ Isbn string }\n\ntype AlreadyBorrowed struct{}\n\ntype LoanLimit struct{ Limit int }\n\ntype NoCopiesLeft struct{ Isbn string }\n\ntype NotOnLoan struct{}\n\nfunc (UnknownMember) isLoanError()   {}\nfunc (UnknownBook) isLoanError()     {}\nfunc (AlreadyBorrowed) isLoanError() {}\nfunc (LoanLimit) isLoanError()       {}\nfunc (NoCopiesLeft) isLoanError()    {}\nfunc (NotOnLoan) isLoanError()       {}\n\nfunc (e UnknownMember) Error() string   { return fmt.Sprintf(\"unknown member: %s\", e.ID) }\nfunc (e UnknownBook) Error() string     { return fmt.Sprintf(\"unknown book: %s\", e.Isbn) }\nfunc (e AlreadyBorrowed) Error() string { return \"book already borrowed by member\" }\nfunc (e LoanLimit) Error() string       { return fmt.Sprintf(\"loan limit reached: %d\", e.Limit) }\nfunc (e NoCopiesLeft) Error() string    { return fmt.Sprintf(\"no copies left: %s\", e.Isbn) }\nfunc (e NotOnLoan) Error() string       { return \"book not on loan to member\" }\n\nconst (\n\tloanDays    = 14\n\tfinePerDay  = 25\n\tmaxFine     = 500\n)\n\nfunc NewLibrary(books []Book, members []Member) Library {\n\tlib := Library{\n\t\tBooks:   make(map[string]Book, len(books)),\n\t\tMembers: make(map[string]Member, len(members)),\n\t\tLoans:   []Loan{},\n\t}\n\tfor _, b := range books {\n\t\tlib.Books[b.Isbn] = b\n\t}\n\tfor _, m := range members {\n\t\tlib.Members[m.ID] = m\n\t}\n\treturn lib\n}\n\nfunc Lend(library *Library, isbn, member string, day int) (Loan, error) {\n\tm, ok := library.Members[member]\n\tif !ok {\n\t\treturn Loan{}, UnknownMember{ID: member}\n\t}\n\tb, ok := library.Books[isbn]\n\tif !ok {\n\t\treturn Loan{}, UnknownBook{Isbn: isbn}\n\t}\n\theld, out := 0, 0\n\tfor _, l := range library.Loans {\n\t\tif l.Member == member {\n\t\t\tif l.Isbn == isbn {\n\t\t\t\treturn Loan{}, AlreadyBorrowed{}\n\t\t\t}\n\t\t\theld++\n\t\t}\n\t\tif l.Isbn == isbn {\n\t\t\tout++\n\t\t}\n\t}\n\tif held >= m.MaxLoans {\n\t\treturn Loan{}, LoanLimit{Limit: m.MaxLoans}\n\t}\n\tif out >= b.Copies {\n\t\treturn Loan{}, NoCopiesLeft{Isbn: isbn}\n\t}\n\tloan := Loan{Isbn: isbn, Member: member, Due: day + loanDays}\n\tlibrary.Loans = append(library.Loans, loan)\n\treturn loan, nil\n}\n\nfunc GiveBack(library *Library, isbn, member string, day int) (int, error) {\n\tif _, ok := library.Members[member]; !ok {\n\t\treturn 0, UnknownMember{ID: member}\n\t}\n\tif _, ok := library.Books[isbn]; !ok {\n\t\treturn 0, UnknownBook{Isbn: isbn}\n\t}\n\tidx := -1\n\tfor i, l := range library.Loans {\n\t\tif l.Isbn == isbn && l.Member == member {\n\t\t\tidx = i\n\t\t\tbreak\n\t\t}\n\t}\n\tif idx < 0 {\n\t\treturn 0, NotOnLoan{}\n\t}\n\tloan := library.Loans[idx]\n\trest := make([]Loan, 0, len(library.Loans)-1)\n\trest = append(rest, library.Loans[:idx]...)\n\trest = append(rest, library.Loans[idx+1:]...)\n\tlibrary.Loans = rest\n\n\tfine := 0\n\tif day > loan.Due {\n\t\tfine = (day - loan.Due) * finePerDay\n\t\tif fine > maxFine {\n\t\t\tfine = maxFine\n\t\t}\n\t}\n\treturn fine, nil\n}\n\nfunc Overdue(library Library, day int) []Loan {\n\tres := []Loan{}\n\tfor _, l := range library.Loans {\n\t\tif l.Due < day {\n\t\t\tres = append(res, l)\n\t\t}\n\t}\n\tsort.Slice(res, func(i, j int) bool {\n\t\ta, b := res[i], res[j]\n\t\tif a.Due != b.Due {\n\t\t\treturn a.Due < b.Due\n\t\t}\n\t\tif a.Isbn != b.Isbn {\n\t\t\treturn a.Isbn < b.Isbn\n\t\t}\n\t\treturn a.Member < b.Member\n\t})\n\treturn res\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01WmfBwinjhDvLmnHQZyA4WT",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "library_test.go",
+       "content": "package g1task\n\nimport \"testing\"\n\nfunc TestExample(t *testing.T) {\n\tlib := NewLibrary([]Book{{\"b\", \"B\", 1}}, []Member{{\"m\", \"M\", 1}, {\"n\", \"N\", 2}})\n\tl, err := Lend(&lib, \"b\", \"m\", 1)\n\tif err != nil || l.Due != 15 {\n\t\tt.Fatal(l, err)\n\t}\n\tif _, err := Lend(&lib, \"b\", \"m\", 1); err != (AlreadyBorrowed{}) {\n\t\tt.Fatal(err)\n\t}\n\tif _, err := Lend(&lib, \"b\", \"n\", 1); err != (NoCopiesLeft{\"b\"}) {\n\t\tt.Fatal(err)\n\t}\n\tif _, err := Lend(&lib, \"x\", \"z\", 1); err != (UnknownMember{\"z\"}) {\n\t\tt.Fatal(err)\n\t}\n\tif len(Overdue(lib, 15)) != 0 || len(Overdue(lib, 16)) != 1 {\n\t\tt.Fatal(\"overdue\")\n\t}\n\tf, err := GiveBack(&lib, \"b\", \"m\", 18)\n\tif err != nil || f != 75 {\n\t\tt.Fatal(f, err)\n\t}\n\tif _, err := GiveBack(&lib, \"b\", \"m\", 18); err != (NotOnLoan{}) {\n\t\tt.Fatal(err)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_017sHRdu2PQWWbyD1k8bevXj",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01MS7q8pEDXeT9dwSkMoxgYs",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote library.go (3654 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01WmfBwinjhDvLmnHQZyA4WT",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote library_test.go (759 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_017sHRdu2PQWWbyD1k8bevXj",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.100s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01NyHg6DJRf1tFxng5KXAHh1",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01NyHg6DJRf1tFxng5KXAHh1",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written the library loans code in `library.go` with the types and four functions from your spec. `go vet` is clean, and my one test in `library_test.go` passes. It covers your example plus the main error cases, but I didn't test the loan-limit error or the 500-cent fine cap.\n\n- **`NewLibrary`** loads the books and members into lookup tables keyed by ISBN and member id, with no loans.\n- **`Lend`** runs the five checks in your order and returns the first that fails. Otherwise it adds a loan due on `day + 14`.\n- **`GiveBack`** checks the member, then the book, then that the loan exists. It then removes the loan and returns the fine: 25 cents a day after the due day, at most 500.\n- **`Overdue`** returns loans due before `day`, sorted by due day, then ISBN, then member id.\n\nErrors are returned as values, never pointers, so callers can compare them directly (for example `err == (AlreadyBorrowed{})`). A failed lend or return checks everything before changing anything, so the library stays as it was.\n\nTwo things the spec didn't settle:\n- **Empty results:** a new library's loan list and an empty overdue result are empty lists rather than nil.\n- **Error messages:** I wrote the error text myself, such as \"unknown member: m\". If your hidden tests check exact wording, it may not match."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-lyp7n_gm/ws-16-library-loans-go-wfrnhc33",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 2
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "b413d76b6a8a9ab01bd7e299847eb0f0a21e7213",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "767dc8ee7226685b9158b72120c4daf4aadd7ba2018b011a20ffb7969669206b",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
