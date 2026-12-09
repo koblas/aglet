@@ -18,6 +18,8 @@ emits for that cause.
 - **Uncited-sibling sweep.** For each split code, any sibling the spec never cites was checked
   against the sentence that cites another sibling, to see whether that sentence also covers the
   sibling's cause.
+- DOC-NOTES (rev 196) names no further choices to check. Its U-55 entries cover the format
+  names of D-62. The only choices flagged as guesses are the two in DOC-SPEC 16.
 - Names that belong to D-54, D-55, D-56, D-57 and D-62 were skipped, because parallel sessions
   are adding them.
 
@@ -71,7 +73,14 @@ These are not wrong citations. DOC-SPEC 14 lists each name, but no rule cites it
   other pattern").
 - `syntax-jump-label-redundant`: a jump that names a label where the bare form is required (L651).
 - `call-mode-marker-mismatch`, `call-value-not-callable`, `type-value-not-iterable`,
-  `type-refinement-range-empty`, `name-temporary-immutable` (`mut self` on a temporary).
+  `type-refinement-range-empty`, `name-temporary-immutable` (a temporary passed as `mut`, or
+  given a `mut self` call).
+
+The E0400 mapping row says `name-temporary-immutable` also covers assignment to a temporary.
+That branch of `scope.rs:check_place` cannot be reached from source, because the parser rejects
+every such target first (`mk().x = 2` and `(mk()).x = 2` both give
+`syntax-assignment-target-invalid`). The row's cause should read "`mut` argument or `mut self`
+call on a temporary".
 
 ### Registry names missing from the spec table
 
