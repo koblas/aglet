@@ -92,8 +92,19 @@ fix.
 
 **`agl fix` as the converter.** Change `labels`, run `agl fix`, then `agl fmt`. Declarations are
 not touched, so the `;` survives and A to B to A restores the file. A source is convertible when
-`agl check` is clean under its own rule. A round-trip test (A-B-A, A-C-A, B-C-B) runs over every
+`agl check` is clean under its own rule and, when the target is A, its declarations pass A's two
+declaration checks (XP-11). A round-trip test (A-B-A, A-C-A, B-C-B) runs over every
 reference solution and hidden test in `g1/tasks` and over the `fix` cases.
+
+As built (second PR): the converter needed no compiler change. The fix cases are a kind of their
+own, `conformance/experiment-fix/`, in the `fix/` layout, because `agl fix` in the default build
+rejects their manifests; `fix_suite.rs` runs it, and the round trip, only in the feature build.
+`format-file-not-canonical` carries a safe fix, so `agl fix` alone already leaves the file
+formatted; the round trip still runs `agl fmt`, as the procedure says. Converting to A also needs
+declarations that pass A's two declaration checks, which B and C do not run: a file first written
+in B or C with `fn f(x: Int, y: Int)` converts its calls and is left with
+`call-positional-type-duplicate` (XP-11, `experiment-fix/1002-labels-b-to-a-declaration-checks`).
+Every file derived from an A source passes them.
 
 **Harness (`g1/harness`), all behind `--labels a|b|c`.**
 
@@ -167,8 +178,10 @@ below is the plan those cases cover.
 | `check/1NNN-labels-impl-names` | rejects | `impl` name mismatch under B and C |
 | `check/1NNN-labels-one-field-shorthand` | rejects | PM-12 `Wrap(value: value)` unchanged under the setting |
 | `check/1NNN-labels-comment-in-label` | rejects | diagnostic with no fix |
-| `fix/0NNN-labels-a-to-b`, `-a-to-c`, `-b-to-a`, `-c-to-a`, `-rename` | accepts | conversion, round trip, safe rename |
-| `fix/0NNN-labels-deprecated-inline` | accepts | `@deprecated` inlining still binds under B |
+| `experiment-fix/0001-labels-a-to-b`, `0002-labels-a-to-c`, `0003-labels-b-to-a`, `0004-labels-c-to-a`, `0005-labels-rename` | accepts | conversion (nested and multi-line calls, `mut` and `take` arguments, chains, std, doc example, `spec/`), safe rename |
+| `experiment-fix/0006-labels-deprecated-inline` | accepts | `@deprecated` inlining still binds, and stays safe, under B |
+| `experiment-fix/1001-labels-comment-kept` | rejects | a comment inside a label: the rest converts, the label is reported, exit 1 |
+| `experiment-fix/1002-labels-b-to-a-declaration-checks` | rejects | converting to A a file whose declarations fail A's checks: calls convert, the declaration is reported (XP-11) |
 
 ## Seen, not filed
 
@@ -179,6 +192,8 @@ below is the plan those cases cover.
 - Under `first`, a `@deprecated` impl member whose `Bool` stands where the interface has `Self`
   loses its inline fix; it never gets a wrong one.
 
+- Under `always`, `Point.shift(p, 1)` gets `call-method-receiver-missing` with no fix; `today`
+  offers a safe one.
 - `harness.py` `safe_path` lets a run overwrite `agl.toml`; filed separately (see Harness).
 
 ## Review
@@ -192,3 +207,8 @@ XP-10. `Bool` is judged as written and impl members take their labeling from the
 - rust-reviewer (review, 9096d8dd): fix-then-ship — 2 MAJOR fixed in d6435e54, 3 MINOR fixed
 - spec-reviewer (review round two, d6435e54): ship once the XP- rows land (they do, in this commit) — no new BLOCKER or MAJOR
 - rust-reviewer (review round two, d6435e54): ship
+
+Built in the second PR: `conformance/experiment-fix/`, its runner and the round trip. Decision XP-11.
+
+- spec-reviewer (review, 8947639d): fix-then-ship — 1 MAJOR fixed (XP-11 and its case)
+- rust-reviewer (review, 8947639d): ship — 3 MINOR fixed

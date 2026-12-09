@@ -1,0 +1,12 @@
+module app
+
+fn move(x: Int; dx: Int, dy: Int) -> Int {
+  x + dx + dy
+}
+
+// `by` and `up` name no parameter of `move`, and `start` none of `slice`: each is
+// renamed to the parameter in its position. A rename is safe because the argument
+// stays where it is.
+fn renamed() -> Int {
+  move(1, dx: 2, dy: 3) + "a-b".slice(from: 0, to: 1).len()
+}

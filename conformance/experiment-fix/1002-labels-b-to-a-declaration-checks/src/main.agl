@@ -1,0 +1,12 @@
+module app
+
+// Written under `always`, where the declaration checks do not run: two positional
+// parameters share a type. Converting to `today` rewrites the call, and the
+// declaration is reported, not rewritten: no fix changes a declaration.
+fn f(x: Int, y: Int) -> Int {
+  x + y
+}
+
+fn g() -> Int {
+  f(x: 1, y: 2)
+}

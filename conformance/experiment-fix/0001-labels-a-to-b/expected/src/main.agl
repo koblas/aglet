@@ -1,0 +1,70 @@
+module app
+
+// A source in today's form in a package whose rule is `always`: `agl fix` rewrites every
+// call below into that rule's form and leaves each declaration, `;` included, alone.
+
+pub type Point = { x: Int, y: Int }
+
+resource type Crate<T> = { item: T }
+
+impl<U> Crate<U> {
+  fn pack(x: take U; padded: Bool) -> Crate<U> {
+    if padded {
+      return Crate(x)
+    }
+    return Crate(x)
+  }
+}
+
+// A `take` argument keeps its marker after the label.
+fn repack<T>(c: take Crate<T>) -> Crate<T> {
+  let x = c.item
+  return Crate.pack(x: take x, padded: true)
+}
+
+pub fn add(a: Int; b: Int) -> Int {
+  a + b
+}
+
+pub fn scale(p: Point, k: Int; flip: Bool) -> Point {
+  if flip {
+    Point(x: p.y * k, y: p.x * k)
+  } else {
+    Point(x: p.x * k, y: p.y * k)
+  }
+}
+
+fn bump(xs: mut List<Int>, by: Int) {
+  xs.push(item: by)
+}
+
+/// Adds three numbers.
+///
+/// ```
+/// t.equal(got: add3(a: 1, b: 2, c: 3), want: 6)
+/// ```
+pub fn add3(a: Int; b: Int, c: Int) -> Int {
+  add(a: add(a: a, b: b), b: c)
+}
+
+// Nested calls, a `mut` argument, a multi-line argument list with comments, method
+// chains, std calls and closures passed as arguments.
+pub fn nested(xs: mut List<Int>) -> Int {
+  bump(xs: mut xs, by: add(a: add(a: 1, b: 2), b: add(a: 3, b: add(a: 4, b: 5))))
+  let p = scale(
+    p: Point(x: add(a: 1, b: 2), y: 2),
+    // how much
+    k: add(
+      a: 1,
+      b: 2, // trailing
+    ),
+    flip: true,
+  )
+  let s = "a,b,c".split(separator: ",")
+    .map(f: fn(part) { part.trim().slice(from: 0, to: 1) })
+    .len()
+  let ys = xs.filter(keep: fn(x) { x > add(a: x, b: 1) })
+    .map(f: fn(x) { add(a: x, b: x) })
+  let f = fn(a: Int, b: Int) -> Int { add(a: a, b: b) }
+  return p.x + s + ys.len() + xs.get(index: 0).or(fallback: add(a: 1, b: 1)) + f(1, 2)
+}

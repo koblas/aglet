@@ -1,0 +1,16 @@
+module app
+
+fn sum(a: Int; b: Int) -> Int {
+  a + b
+}
+
+// The inline fix binds each argument by its label and writes the replacement in
+// the package's form, so a deprecated call migrates under `always` as it does today.
+@deprecated("use sum")
+fn total(first: Int; second: Int) -> Int {
+  sum(a: first, b: second)
+}
+
+fn caller(x: Int; y: Int) -> Int {
+  sum(a: x, b: y)
+}
