@@ -1,0 +1,26 @@
+module app
+
+import app.shop
+
+// D-51: what another module may not use is never the closest member
+// (NM-2). The fields of a `pub opaque` type are private outside its
+// module, and so is a method without `pub`: no list, no fix.
+pub fn value(b: shop.Box) -> Int {
+  b.valu
+}
+
+pub fn secret(a: shop.Bag) -> Int {
+  a.secret_f()
+}
+
+// A type path's call lists the type's associated functions.
+pub fn made() -> shop.Bag {
+  shop.Bag.mak(1)
+}
+
+// Outside a call a type path lists no `self` method (MB-11): `size` is
+// no candidate for `Bag.siz`.
+pub fn sized() -> Int {
+  let _ = shop.Bag.siz
+  return 0
+}

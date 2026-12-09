@@ -1,0 +1,9 @@
+module app
+
+pub fn empty(xs: List<Int>) -> Bool {
+  xs.is_empy()
+}
+
+pub fn both_empty(xs: List<Int>; ys: List<Int>) -> Bool {
+  xs.is_empy() && ys.is_empy()
+}

@@ -117,6 +117,7 @@ fn seq(self) -> Seq<T>
 
 impl<T> Option<T>
 fn is_some(self) -> Bool
+fn is_none(self) -> Bool
 fn or(self, fallback: T) -> T
 fn map<U>(self, f: fn(T) -> U) -> Option<U>
 fn and_then<U>(self, f: fn(T) -> Option<U>) -> Option<U>
@@ -124,6 +125,7 @@ fn ok_or<E>(self, error: E) -> Result<T, E>
 
 impl<T, E> Result<T, E>
 fn is_ok(self) -> Bool
+fn is_err(self) -> Bool
 fn or(self, fallback: T) -> T
 fn ok(self) -> Option<T>
 fn map<U>(self, f: fn(T) -> U) -> Result<U, E>

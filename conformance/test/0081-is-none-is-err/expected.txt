@@ -1,0 +1,4 @@
+ok    app.test_is_none
+ok    app.test_is_err
+
+2 tests: 2 passed, 0 failed

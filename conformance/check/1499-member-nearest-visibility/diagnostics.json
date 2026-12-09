@@ -1,0 +1,99 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `shop.Box` has no field or method `valu`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `shop.Bag` has no field or method `secret_f`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "make",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "use `make`"
+      }
+    ],
+    "message": "type `shop.Bag` has no associated function or constant `mak`; the closest member is `make`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `shop.Bag` has no associated function or constant `siz`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 24
+      }
+    }
+  }
+]

@@ -40,8 +40,29 @@
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `String` has no field or method `lenght`",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "len",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "use `len`"
+      }
+    ],
+    "message": "type `String` has no field or method `lenght`; the closest member is `len`",
     "related": [],
     "severity": "error",
     "span": {
@@ -116,8 +137,29 @@
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `List<Int>` has no field or method `lenght`",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "len",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "use `len`"
+      }
+    ],
+    "message": "type `List<Int>` has no field or method `lenght`; the closest member is `len`",
     "related": [],
     "severity": "error",
     "span": {

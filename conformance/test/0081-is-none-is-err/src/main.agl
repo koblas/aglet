@@ -1,0 +1,11 @@
+module app
+
+// D-51: each test offers its opposite, `is_none` beside `is_some` and
+// `is_err` beside `is_ok`.
+pub fn missing(found: Option<Int>) -> Bool {
+  found.is_none()
+}
+
+pub fn failed(r: Result<Int, String>) -> Bool {
+  r.is_err()
+}

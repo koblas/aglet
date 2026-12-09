@@ -1,0 +1,101 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_empty",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "use `is_empty`"
+      }
+    ],
+    "message": "type `List<Int>` has no field or method `is_empy`; the closest member is `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_empty",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "use `is_empty`"
+      }
+    ],
+    "message": "type `List<Int>` has no field or method `is_empy`; the closest member is `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `List<Int>` has no field or method `frobnicate`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 15
+      }
+    }
+  }
+]

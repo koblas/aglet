@@ -1,0 +1,11 @@
+module app
+
+// D-51 (NM-3): no member is close, so no list and no fix.
+pub fn odd(xs: List<Int>) -> Bool {
+  xs.frobnicate()
+}
+
+// An associated function is no candidate for a call on a value.
+pub fn remade(s: Set<Int>) -> Set<Int> {
+  s.fromm([1])
+}

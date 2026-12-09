@@ -1,0 +1,19 @@
+module app.shop
+
+pub opaque type Box = { value: Int }
+
+pub type Bag = { n: Int }
+
+impl Bag {
+  pub fn make(n: Int) -> Bag {
+    Bag(n)
+  }
+
+  pub fn size(self) -> Int {
+    self.n
+  }
+
+  fn secret_fn(self) -> Int {
+    self.n
+  }
+}

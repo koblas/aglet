@@ -4048,7 +4048,7 @@ impl Walk<'_, '_> {
                 };
                 return self.sig_value(n, format!("{r}.of"), &sig, None);
             } else {
-                self.refinement_path_member(&Ty::prelude(r, Vec::new()), &member, span);
+                self.refinement_path_member(n, &Ty::prelude(r, Vec::new()), &member, span);
                 return Ty::Unknown;
             }
         }

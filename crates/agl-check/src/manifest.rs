@@ -292,32 +292,8 @@ fn closest_table(name: &str) -> &'static str {
             .map(|(_, t)| t)
     };
     pick(&|t| holds(t).then_some(t.len()))
-        .or_else(|| pick(&|t| Some(edit_distance(name, t))))
+        .or_else(|| pick(&|t| Some(crate::closest::levenshtein(name, t))))
         .unwrap_or("package")
-}
-
-/// The Levenshtein distance between `a` and `b`, by characters.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut diag = i;
-        let mut prev = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let above = row.get(j + 1).copied().unwrap_or(usize::MAX);
-            let cost = diag + usize::from(ca != *cb);
-            let next = cost.min(above.saturating_add(1)).min(prev + 1);
-            diag = above;
-            if let Some(slot) = row.get_mut(j + 1) {
-                *slot = next;
-            }
-            prev = next;
-        }
-        if let Some(first) = row.first_mut() {
-            *first = i + 1;
-        }
-    }
-    row.last().copied().unwrap_or(0)
 }
 
 /// Reads `[package]`: `name`, a module name other than `std`, and
@@ -1319,17 +1295,6 @@ mod tests {
         assert_eq!(m.foreign, Some(vec!["app".to_string()]));
         assert_eq!(m.foreign_build, ForeignBuild::default());
         assert_eq!(d.len(), 1, "{d:?}");
-    }
-
-    #[test]
-    fn edit_distance_counts_single_character_edits() {
-        assert_eq!(edit_distance("", ""), 0);
-        assert_eq!(edit_distance("", "abc"), 3);
-        assert_eq!(edit_distance("abc", ""), 3);
-        assert_eq!(edit_distance("foriegn", "foreign"), 2);
-        assert_eq!(edit_distance("pakage", "package"), 1);
-        assert_eq!(edit_distance("kitten", "sitting"), 3);
-        assert_eq!(edit_distance("grants", "grants"), 0);
     }
 
     /// Ruling #439: an unknown top-level table or key is one E0940 at its

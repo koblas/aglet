@@ -1,0 +1,11 @@
+module app
+
+fn test_is_none(t: Test) {
+  t.equal(missing(None), want: true)
+  t.equal(missing(Some(3)), want: false)
+}
+
+fn test_is_err(t: Test) {
+  t.equal(failed(Err("no")), want: true)
+  t.equal(failed(Ok(3)), want: false)
+}

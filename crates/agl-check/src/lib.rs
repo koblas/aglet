@@ -9,6 +9,7 @@
 
 pub mod api;
 pub mod build;
+mod closest;
 mod consts_eval;
 mod deprecate;
 mod doc_examples;

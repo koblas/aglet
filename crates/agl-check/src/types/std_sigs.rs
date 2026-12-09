@@ -388,6 +388,14 @@ impl StdSigs {
         self.members.get(&Owner::of(t)?)?.get(name)
     }
 
+    /// Every member of `t`'s owner, by name.
+    pub(crate) fn members_of(&self, t: &Ty) -> impl Iterator<Item = (&String, &Rc<Sig>)> {
+        Owner::of(t)
+            .and_then(|o| self.members.get(&o))
+            .into_iter()
+            .flatten()
+    }
+
     /// Function `name` of std module `module`.
     pub(crate) fn function(&self, module: &str, name: &str) -> Option<&Rc<Sig>> {
         self.functions.get(module)?.get(name)

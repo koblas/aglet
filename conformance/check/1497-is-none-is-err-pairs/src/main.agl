@@ -1,0 +1,19 @@
+module app
+
+// D-51: the swapped halves of a pair find each other (NM-1).
+pub fn missing(o: Option<Int>) -> Bool {
+  o.is_err()
+}
+
+pub fn failed(r: Result<Int, String>) -> Bool {
+  r.is_none()
+}
+
+// The new methods take no argument and give a `Bool`.
+pub fn extra(o: Option<Int>) -> Bool {
+  o.is_none(1)
+}
+
+pub fn wrong(r: Result<Int, String>) -> Int {
+  r.is_err()
+}
