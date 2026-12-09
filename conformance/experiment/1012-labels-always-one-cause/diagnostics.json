@@ -1,0 +1,177 @@
+[
+  {
+    "code": "call-label-mismatch",
+    "docs": "agl explain call-label-mismatch",
+    "fixes": [],
+    "message": "`end` is not the parameter at this position, `start` is: give the arguments in the order `span` declares them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "call-label-mismatch",
+    "docs": "agl explain call-label-mismatch",
+    "fixes": [],
+    "message": "`a` is not the parameter at this position, `b` is: give the arguments in the order `f` declares them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-label-mismatch",
+    "docs": "agl explain call-label-mismatch",
+    "fixes": [],
+    "message": "the label `start` is written twice: each parameter of `span` takes one argument",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "call-label-mismatch",
+    "docs": "agl explain call-label-mismatch",
+    "fixes": [],
+    "message": "the label `c` is written twice: each parameter of `f` takes one argument",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-label-missing",
+    "docs": "agl explain call-label-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "total: ",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "insert `total: `"
+      }
+    ],
+    "message": "this argument is labeled: write `total: `",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "call-label-missing",
+    "docs": "agl explain call-label-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "h: ",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 51
+              }
+            }
+          }
+        ],
+        "title": "insert `h: `"
+      }
+    ],
+    "message": "this argument is labeled: write `h: `",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `fn(Int, Int) -> Int(Int, Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 58
+      }
+    }
+  }
+]

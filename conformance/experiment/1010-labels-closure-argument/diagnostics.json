@@ -1,0 +1,101 @@
+[
+  {
+    "code": "call-label-missing",
+    "docs": "agl explain call-label-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "f: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "insert `f: `"
+      }
+    ],
+    "message": "this argument is labeled: write `f: `",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "call-label-unknown",
+    "docs": "agl explain call-label-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "rename the label to `f`"
+      }
+    ],
+    "message": "`apply` has no parameter `g`: this argument is `f`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "call-label-mismatch",
+    "docs": "agl explain call-label-mismatch",
+    "fixes": [],
+    "message": "`x` is not the parameter at this position, `f` is: give the arguments in the order `apply` declares them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 18
+      }
+    }
+  }
+]

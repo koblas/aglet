@@ -118,7 +118,11 @@ fn check_unit(
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
 ) -> (Laws, Vec<(agl_syntax::Span, Reach)>, Facts) {
-    sig::check_file(env, unit, out);
+    // Under a label rule other than today's the `;` means nothing, so
+    // nothing about a declaration's sides is judged (design 672).
+    if crate::labels::LabelRule::reads_semicolon(env.labels) {
+        sig::check_file(env, unit, out);
+    }
     clash::check_file(env, unit, out);
     impls::check_file(env, unit, out);
     exposed::check_file(env, unit, out);

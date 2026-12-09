@@ -1,0 +1,42 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "sum(a: 2, b: 1)",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `total`"
+      }
+    ],
+    "message": "`total` is deprecated: use sum",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  }
+]

@@ -1,0 +1,240 @@
+[
+  {
+    "code": "call-label-missing",
+    "docs": "agl explain call-label-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "dx: ",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "insert `dx: `"
+      }
+    ],
+    "message": "this argument is labeled: write `dx: `",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "call-label-forbidden",
+    "docs": "agl explain call-label-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "this argument is positional: remove the label `p`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "call-label-unknown",
+    "docs": "agl explain call-label-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "dx",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "rename the label to `dx`"
+      }
+    ],
+    "message": "`move` has no parameter `dz`: this argument is `dx`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "call-label-mismatch",
+    "docs": "agl explain call-label-mismatch",
+    "fixes": [],
+    "message": "`dy` is not the parameter at this position, `dx` is: give the arguments in the order `move` declares them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `move(Point; dx: Int, dy: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "call-label-missing",
+    "docs": "agl explain call-label-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "dx: ",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "insert `dx: `"
+      }
+    ],
+    "message": "this argument is labeled: write `dx: `",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-label-unknown",
+    "docs": "agl explain call-label-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "dy",
+            "span": {
+              "end": {
+                "col": 36,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "rename the label to `dy`"
+      }
+    ],
+    "message": "`move` has no parameter `dz`: this argument is `dy`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 33
+      }
+    }
+  }
+]

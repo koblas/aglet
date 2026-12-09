@@ -1,0 +1,19 @@
+module app
+
+fn apply(f: fn(Int) -> Int, x: Int) -> Int {
+  f(x)
+}
+
+// A function literal in a call with a label diagnostic is not typed against
+// the parameter: the label is the one root cause.
+fn missing(xs: List<Int>) -> List<Int> {
+  xs.map(fn(k) { k + 1 })
+}
+
+fn unknown() -> Int {
+  apply(g: fn(k) { k + 1 }, x: 1)
+}
+
+fn swapped() -> Int {
+  apply(x: 1, f: fn(k) { k + 1 })
+}

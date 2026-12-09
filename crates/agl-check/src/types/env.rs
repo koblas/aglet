@@ -11,6 +11,7 @@ use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
 use crate::Unit;
 use crate::imports::{FileImports, Target};
 use crate::items::{Item, ItemKind, ItemTable};
+use crate::labels::{self, LabelRule};
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::{Ast, BoundRef};
@@ -165,6 +166,8 @@ pub(crate) struct Env<'a> {
     pub(crate) bound_members: std::cell::RefCell<std::collections::HashMap<usize, MemberSeen>>,
     /// The unit and byte offset `agl query interval` asks about.
     pub(crate) interval_at: Option<(usize, u32)>,
+    /// The package's argument-label rule (design 672); `None` is DOC-SPEC 5's.
+    pub(crate) labels: Option<LabelRule>,
 }
 
 /// Member diagnostics already reported in one file: (type, member,
@@ -945,9 +948,8 @@ impl<'a> Env<'a> {
     pub(crate) fn iface_member(&self, iface: &Def, member: &str) -> IfaceMember {
         lookup_work(1);
         match iface {
-            Def::Prelude(name) => {
-                prelude_iface_sig(name, member).map_or(IfaceMember::Nothing, IfaceMember::Fn)
-            }
+            Def::Prelude(name) => prelude_iface_sig(name, member, self.labels)
+                .map_or(IfaceMember::Nothing, IfaceMember::Fn),
             Def::Pkg { module, name } => self.pkg_iface_member(*module, name, member),
             Def::Std(m, n) => self
                 .std
@@ -1339,16 +1341,20 @@ impl<'a> Env<'a> {
                             .map(|c| self.lower(&sc, c))
                             .unwrap_or(Ty::Unknown);
                         let name = ast.lower(*p).map(|t| ast.text(t)).unwrap_or_default();
+                        let b = labels::written_bool(&ast, *p);
                         params.push(Param {
                             node: *p,
                             name: name.to_string(),
-                            labeled,
+                            labeled: labels::labeled(self.labels, params.len(), b, labeled),
                             mode,
                             ty,
                         });
                     }
                 }
             }
+        }
+        if let Some(imp) = outer.and_then(|o| o.tparams.first()).map(|&(n, _)| n) {
+            self.labels_from_iface(unit, imp, f, &mut params);
         }
         let result = result_type(&ast, f)
             .map(|r| self.lower(&sc, r))
@@ -1358,6 +1364,40 @@ impl<'a> Env<'a> {
             result,
             tparams,
             receiver,
+        }
+    }
+
+    /// Under a label rule that does not read the `;` (design 672), an
+    /// `impl` member's parameters are labeled as the interface declares
+    /// its: `impl Both for Bool { fn both(self, other: Bool) }` writes
+    /// `other` unlabeled first when the interface writes `other: Self`.
+    /// Under today's rule the sides are the declaration's, and IM-4 judges
+    /// them against the interface's.
+    fn labels_from_iface(&self, unit: usize, imp: u32, f: u32, params: &mut [Param]) {
+        if LabelRule::reads_semicolon(self.labels) {
+            return;
+        }
+        let Some(iface) = self
+            .impls
+            .iter()
+            .find(|e| e.unit == unit && e.node == imp)
+            .and_then(|e| e.iface.as_ref())
+        else {
+            return;
+        };
+        let Some(ast) = self.ast(unit) else {
+            return;
+        };
+        let Some(name) = ast.lower(f).map(|t| ast.text(t)) else {
+            return;
+        };
+        let IfaceMember::Fn(want) = self.iface_member(iface, name) else {
+            return;
+        };
+        if want.params.len() == params.len() {
+            for (p, w) in params.iter_mut().zip(&want.params) {
+                p.labeled = w.labeled;
+            }
         }
     }
 
@@ -2321,7 +2361,7 @@ impl<'a> Env<'a> {
     /// call, is reported as such.
     pub(crate) fn member(&self, t: &Ty, name: &str, call: bool) -> Found {
         if let Ty::Named(Def::Prelude(TEST), _) = t {
-            return test_member(name, call);
+            return test_member(name, call, self.labels);
         }
         if !call {
             if let Some(ft) = self.field(t, name) {
@@ -3027,13 +3067,13 @@ pub(crate) enum IfaceMember {
 
 /// The signature of prelude interface `iface`'s `member` (spec section 6),
 /// `Self` free and last of its `tparams`.
-fn prelude_iface_sig(iface: &str, member: &str) -> Option<Sig> {
+fn prelude_iface_sig(iface: &str, member: &str, rule: Option<LabelRule>) -> Option<Sig> {
     let self_id = prelude_param(0, "Self");
     let s = || Ty::Param(self_id.clone());
     let other = |ty: Ty| Param {
         node: 0,
         name: "other".to_string(),
-        labeled: false,
+        labeled: labels::labeled(rule, 0, labels::is_bool(&ty), false),
         mode: Mode::Read,
         ty,
     };
@@ -3097,8 +3137,8 @@ const TEST_OWNER: u32 = PRELUDE_OWNER - 1;
 
 /// Member `name` of a `Test` value: the field `io` and the methods of
 /// DOC-SPEC 12. `Test` is closed, so anything else is [`Found::Nothing`].
-fn test_member(name: &str, call: bool) -> Found {
-    match (test_sig(name), call) {
+fn test_member(name: &str, call: bool, rule: Option<LabelRule>) -> Found {
+    match (test_sig(name, rule), call) {
         (Some(sig), true) => Found::Prelude(sig),
         (Some(_), false) => Found::MethodValue(None),
         (None, false) if name == "io" => Found::Field(Ty::prelude("Io", Vec::new())),
@@ -3108,7 +3148,7 @@ fn test_member(name: &str, call: bool) -> Found {
 }
 
 /// The signature of method `name` of `Test` (DOC-SPEC 12).
-fn test_sig(name: &str) -> Option<Sig> {
+fn test_sig(name: &str, rule: Option<LabelRule>) -> Option<Sig> {
     let t_id = ParamId {
         unit: usize::MAX,
         owner: TEST_OWNER,
@@ -3116,10 +3156,14 @@ fn test_sig(name: &str) -> Option<Sig> {
         name: Rc::from("T"),
     };
     let t = || Ty::Param(t_id.clone());
-    let p = |name: &str, labeled: bool, ty: Ty| Param {
+    // Each method's parameters are written in order, so the first of a
+    // list is the only one at index 0.
+    let first = std::cell::Cell::new(true);
+    let at = || usize::from(!first.replace(false));
+    let p = |name: &str, declared: bool, ty: Ty| Param {
         node: 0,
         name: name.to_string(),
-        labeled,
+        labeled: labels::labeled(rule, at(), labels::is_bool(&ty), declared),
         mode: Mode::Read,
         ty,
     };

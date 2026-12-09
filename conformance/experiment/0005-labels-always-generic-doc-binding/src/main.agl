@@ -1,0 +1,31 @@
+module app
+
+pub interface Mix {
+  fn mix(self, other: Self) -> Int
+}
+
+pub interface Blend {
+  fn mix(self, other: Self) -> Int
+}
+
+// Both bounds declare `mix`, so the call names its interface, and passes
+// the receiver as the first argument, which is not counted: the argument
+// after it carries its label.
+pub fn through_interface<T: Mix + Blend>(p: T, q: T) -> Int {
+  Mix.mix(p, other: q)
+}
+
+/// A doc example's body is checked under the package's rule.
+///
+/// ```
+/// t.equal(got: add(n: 1, to: 2), want: 3)
+/// ```
+pub fn add(n: Int, to: Int) -> Int {
+  n + to
+}
+
+// A call through a closure binding is positional under every rule.
+pub fn through_binding() -> Int {
+  let f = fn(a: Int, b: Int) -> Int { a + b }
+  return f(1, 2)
+}

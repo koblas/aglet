@@ -6,6 +6,7 @@
 use super::{Callee, Walk, arg_label};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
+use crate::labels;
 use crate::types::env::param_mode;
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig, Wanted};
 use crate::types::std_sigs::Owner;
@@ -1555,6 +1556,7 @@ impl Walk<'_, '_> {
             return None;
         }
         let base = self.of_param(t)?;
+        let b = labels::is_bool(&base);
         self.facts
             .refine_of
             .insert(n, super::RefineOf::Pkg { unit, decl });
@@ -1563,7 +1565,7 @@ impl Walk<'_, '_> {
             params: vec![Param {
                 node: 0,
                 name: "value".to_string(),
-                labeled: false,
+                labeled: labels::labeled(self.env.labels, 0, b, false),
                 mode: Mode::Read,
                 ty: base,
             }],

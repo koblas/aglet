@@ -1,0 +1,9 @@
+module app
+
+import billing
+
+// The root package's rule governs every unit of the run: the dependency's
+// signatures are read under it, and its own `labels` is ignored.
+pub fn total() -> Int {
+  billing.fee(cents: 100, rate: 2)
+}

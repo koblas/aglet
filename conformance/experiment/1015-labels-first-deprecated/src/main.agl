@@ -1,0 +1,28 @@
+module app
+
+fn gate(on: Bool, n: Int) -> Int {
+  if on {
+    n
+  } else {
+    0
+  }
+}
+
+fn pick<T>(x: T, n: Int) -> Int { n }
+
+// A leading `Bool` is labeled: the migration binds `on` by its label.
+@deprecated("use gate")
+fn old_gate(on: Bool, n: Int) -> Int {
+  gate(on: on, n: n + 1)
+}
+
+// A leading `T` is not `Bool` as written, even when a `Bool` fills it: the
+// migration reads the declaration as the type pass does.
+@deprecated("use pick")
+fn old_pick<T>(x: T, n: Int) -> Int {
+  pick(x, n: n + 1)
+}
+
+fn caller() -> Int {
+  old_gate(on: true, n: 1) + old_pick(true, n: 2)
+}
