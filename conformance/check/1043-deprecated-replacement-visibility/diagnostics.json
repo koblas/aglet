@@ -1,76 +1,118 @@
 [
   {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "`lookup` is `pub` but its replacement `price` is not, so some callers could not use the replacement; mark it `pub`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 23,
-        "line": 8
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 8
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "price(\"a\")",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `lookup`"
       }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `rates.rate` is private to its module; mark it `pub`",
+    ],
+    "message": "`lookup` is deprecated: use price",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 28,
-        "line": 14
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 14
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `rates.Table.size_of` belongs to type `Table`, which is private to its module, so some callers could not use it; mark the type `pub`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 37,
-        "line": 20
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 20
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `Local.make` belongs to type `Local`, which is private to its module, so some callers could not use it; mark the type `pub`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 28,
+        "col": 9,
         "line": 30
       },
       "file": "src/main.agl",
       "start": {
-        "col": 18,
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rates.quote(\"b\")",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `cost`"
+      }
+    ],
+    "message": "`cost` is deprecated: use rates.rate",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`size` is deprecated: use rates.Table.size_of",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`build` is deprecated: use Local.make",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
         "line": 30
       }
     }

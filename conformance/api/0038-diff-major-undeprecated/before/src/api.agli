@@ -1,0 +1,8 @@
+module app
+
+@deprecated
+pub fn cost(sku: String) -> Int {
+  price(sku)
+}
+
+pub fn price(sku: String) -> Int

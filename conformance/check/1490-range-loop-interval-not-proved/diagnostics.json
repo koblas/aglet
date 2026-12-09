@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`i` runs over the range on line 8: -1 to 9223372036854775806",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 8
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value is only known to lie in -1..=9223372036854775806",
+    "known": [
+      {
+        "expr": "i",
+        "range": "-1..=9223372036854775806"
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`let k: Natural`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -60,6 +86,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` runs over the range on line 17: at most 9223372036854775806",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 17
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -104,7 +146,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value is only known to lie in ..=9223372036854775806",
+    "known": [
+      {
+        "expr": "i",
+        "range": "..=9223372036854775806"
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`let k: Natural`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -120,6 +172,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` runs over the range on line 28: 0 to 9",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 28
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -164,7 +232,17 @@
         "title": "clamp it into `Positive`"
       }
     ],
-    "message": "`Positive` takes 1.., but this value is only known to lie in 0..=9",
+    "known": [
+      {
+        "expr": "i",
+        "range": "0..=9"
+      }
+    ],
+    "message": "`i` may be less than 1",
+    "needed": {
+      "for": "`let k: Positive`",
+      "range": "1.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -180,6 +258,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` runs over the range on line 42: 0 to 10",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 42
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 42
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -224,7 +318,17 @@
         "title": "clamp it into `Below`"
       }
     ],
-    "message": "`Below` takes 0..=9, but this value is only known to lie in 0..=10",
+    "known": [
+      {
+        "expr": "i",
+        "range": "0..=10"
+      }
+    ],
+    "message": "`i` may be more than 9",
+    "needed": {
+      "for": "`let b: Below`",
+      "range": "0..=9"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -240,6 +344,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`i` runs over the range on line 53: any Int",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 53
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -284,7 +404,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "i",
+        "range": ".."
+      }
+    ],
+    "message": "`i` may be negative",
+    "needed": {
+      "for": "`let k: Natural`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {

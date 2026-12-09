@@ -1,17 +1,17 @@
 module m
 
-fn a() noalloc requires y // r
+fn a() ensures z requires y // r
 { 1 }
 
-fn b() noalloc // n
+fn b() ensures z // n
   requires y { 1 }
 
-fn c() noalloc
+fn c() ensures z
   // about requires
   requires x
 { }
 
-fn d() noalloc
+fn d() ensures z
 
   // blank above
   requires x

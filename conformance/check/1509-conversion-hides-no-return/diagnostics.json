@@ -1,0 +1,209 @@
+[
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int`"
+      }
+    ],
+    "message": "this value is already `Int`, so `Int(…)` converts nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this value is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 14
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int`"
+      }
+    ],
+    "message": "this value is already `Int`, so `Int(…)` converts nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  }
+]

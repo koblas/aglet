@@ -1,0 +1,21 @@
+module app
+
+interface Shape {
+  fn area(self) -> Int
+}
+
+interface Named {
+  fn name(self) -> String
+}
+
+type Point = { x: Int, y: Int }
+
+impl Shape for Point {
+  fn area(self) -> Int {
+    self.x * self.y
+  }
+}
+
+impl Named for Point {
+  fn name(self) -> String { "point" }
+}

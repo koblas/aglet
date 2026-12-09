@@ -1,0 +1,19 @@
+module app
+
+// D-54 (IX-5): a `mut self` method of an integer refinement may write
+// back any value of its own type, which is wider than the `var`'s.
+type Digit = Int in 0..=9
+
+impl Digit {
+  fn reset(mut self) {
+    self = 9
+  }
+}
+
+type Small = Digit in 0..=5
+
+fn f() -> Small {
+  var s: Small = 1
+  s.reset()
+  return s
+}

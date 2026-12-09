@@ -1,9 +1,35 @@
 [
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 57
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -19,10 +45,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-3` is a literal",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 61
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "-3",
+        "range": "-3..=-3"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is -3 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -38,10 +90,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Neg`",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 64
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "n",
+        "range": "-5..=-1"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is -5..=-1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -57,10 +135,50 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 69
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 69
+          }
+        }
+      },
+      {
+        "message": "the `else` of the guard on line 70 proved at most 0",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 70
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "n",
+        "range": "..=0"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is ..=0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -76,10 +194,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`3` is a literal",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 78
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "3",
+        "range": "3..=3"
+      }
+    ],
     "message": "this call makes `requires n % 2 == 0` of `halve` false: `n` is 3 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n % 2 == 0",
+      "for": "the `requires` of `halve`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -95,10 +239,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`12` is a literal",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 82
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 82
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "12",
+        "range": "12..=12"
+      }
+    ],
     "message": "this call makes `requires n >= 0 && n <= 9` of `digit` false: `n` is 12 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n >= 0 && n <= 9",
+      "for": "the `requires` of `digit`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -114,10 +284,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`p` is a parameter of type `Pct`",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 85
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 85
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "p",
+        "range": "0..=100"
+      }
+    ],
     "message": "this call makes `requires n < 0 || n > 100` of `outside` false: `n` is 0..=100 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n < 0 || n > 100",
+      "for": "the `requires` of `outside`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -133,10 +329,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 90
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 90
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires !(n == 0)` of `not_zero` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "!(n == 0)",
+      "for": "the `requires` of `not_zero`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -152,10 +374,82 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`a` is a parameter of type `Pct`",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 95
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 95
+          }
+        }
+      },
+      {
+        "message": "the guard on line 96 proved 50 to 60",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 96
+          }
+        }
+      },
+      {
+        "message": "`b` is a parameter of type `Pct`",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 95
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 95
+          }
+        }
+      },
+      {
+        "message": "the guard on line 96 proved 0 to 10",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 96
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "a",
+        "range": "50..=60"
+      },
+      {
+        "expr": "b",
+        "range": "0..=10"
+      }
+    ],
     "message": "this call makes `requires lo <= hi` of `between` false: `lo` is 50..=60 and `hi` is 0..=10 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "lo <= hi",
+      "for": "the `requires` of `between`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -171,10 +465,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`5` is a literal",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 105
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 105
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "5",
+        "range": "5..=5"
+      }
+    ],
     "message": "this call makes `requires n > 10` of `both` false: `n` is 5 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 10",
+      "for": "the `requires` of `both`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -190,10 +510,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-1` is a literal",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 109
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 109
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "-1",
+        "range": "-1..=-1"
+      }
+    ],
     "message": "this call makes `requires by >= 0` of `advance` false: `by` is -1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "by >= 0",
+      "for": "the `requires` of `advance`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -209,10 +555,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 114
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires n >= 1` of `at_least_one` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n >= 1",
+      "for": "the `requires` of `at_least_one`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -228,10 +600,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 150
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 150
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -266,10 +664,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-50` is a literal",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 164
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 164
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "-50",
+        "range": "-50..=-50"
+      }
+    ],
     "message": "this call makes `requires n.abs() < 10` of `small_abs` false: `n` is -50 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n.abs() < 10",
+      "for": "the `requires` of `small_abs`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -285,10 +709,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`9` is a literal",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 164
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 164
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "9",
+        "range": "9..=9"
+      }
+    ],
     "message": "this call makes `requires n.min(3) > 5` of `low_min` false: `n` is 9 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n.min(3) > 5",
+      "for": "the `requires` of `low_min`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -304,10 +754,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 43,
+            "line": 164
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 42,
+            "line": 164
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires n.max(20) < 10` of `high_max` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n.max(20) < 10",
+      "for": "the `requires` of `high_max`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -323,10 +799,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 56,
+            "line": 164
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 55,
+            "line": 164
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
     "message": "this call makes `requires n.clamp(low: 0, high: 5) > 7` of `clamped` false: `n` is 1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n.clamp(low: 0, high: 5) > 7",
+      "for": "the `requires` of `clamped`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -342,10 +844,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`Int.max_value` is 9223372036854775807",
+        "span": {
+          "end": {
+            "col": 83,
+            "line": 164
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 70,
+            "line": 164
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "Int.max_value",
+        "range": "9223372036854775807.."
+      }
+    ],
     "message": "this call makes `requires n < Int.max_value` of `below_top` false: `n` is 9223372036854775807 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n < Int.max_value",
+      "for": "the `requires` of `below_top`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -361,10 +889,50 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`p` is a parameter of type `Pct`",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 168
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 168
+          }
+        }
+      },
+      {
+        "message": "the guard on line 169 proved 51 to 100",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 169
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 169
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "p",
+        "range": "51..=100"
+      }
+    ],
     "message": "this call makes `requires n == 5` of `same` false: `n` is 51..=100 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n == 5",
+      "for": "the `requires` of `same`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -380,10 +948,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`5` is a literal",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 170
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 170
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "5",
+        "range": "5..=5"
+      }
+    ],
     "message": "this call makes `requires n != 5` of `differs` false: `n` is 5 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n != 5",
+      "for": "the `requires` of `differs`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -399,10 +993,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 177
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 177
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `picked` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `picked`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -418,6 +1038,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`x` is set to `0`, which is 0",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 182
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 182
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -462,7 +1098,17 @@
         "title": "clamp it into `Pos`"
       }
     ],
-    "message": "`Pos` takes 1.., but this value is 0",
+    "known": [
+      {
+        "expr": "x",
+        "range": "0..=0"
+      }
+    ],
+    "message": "`x` is 0",
+    "needed": {
+      "for": "`n: Pos` in `pos_big`",
+      "range": "1.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -478,10 +1124,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 192
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 192
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -497,10 +1169,31 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "the clause reads no parameter",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 202
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 202
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [],
     "message": "`requires false` of `never` reads no parameter and is false at every call, this one included; fix the clause, or remove the call",
+    "needed": {
+      "clause": "false",
+      "for": "the `requires` of `never`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -516,10 +1209,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`p` is set to `10`, which is 10",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 213
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 213
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "p",
+        "range": "10..=10"
+      }
+    ],
     "message": "this call makes `requires self > 50` of `big` false: `self` is 10 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "self > 50",
+      "for": "the `requires` of `big`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -554,10 +1273,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-1` is a literal",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 239
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 239
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "-1",
+        "range": "-1..=-1"
+      }
+    ],
     "message": "this call makes `requires n > 0 && xs.len() > 0` of `both_parts` false: `n` is -1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0 && xs.len() > 0",
+      "for": "the `requires` of `both_parts`"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -573,10 +1318,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 4
+          },
+          "file": "src/main_test.agl",
+          "start": {
+            "col": 20,
+            "line": 4
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is 0 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {

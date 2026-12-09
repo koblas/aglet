@@ -1,0 +1,4 @@
+module app
+
+// A place outside any function body (a constant) is a usage error.
+let limit: Int = 100

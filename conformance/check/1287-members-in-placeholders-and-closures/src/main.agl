@@ -10,9 +10,8 @@ module app
 type Box = { width: Int }
 
 impl Box {
-  fn size(self) -> Int
-    deprecated use Box.area
-  { 0 }
+  @deprecated("use Box.area")
+  fn size(self) -> Int { 0 }
 
   fn area(self) -> Int {
     self.width

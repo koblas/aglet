@@ -15,7 +15,6 @@
 use crate::Unit;
 use crate::modules::FileKind;
 use crate::syntax::Ast;
-use agl_syntax::diag::Edit;
 use agl_syntax::doc_examples::{
     self, doc_groups, doc_lines, example_body, example_parses, fences, line_starts,
 };
@@ -428,20 +427,14 @@ pub(crate) fn share_imports(units: &[Unit], imports: &mut [crate::imports::FileI
     }
 }
 
-/// Takes the synthetic units out of `units` (and their slots out of
-/// `rewrites`), reporting the diagnostics of their example lines on their
-/// originals, mapped onto the original text, with `broken`, the examples'
-/// parse errors; their typed rewrites (design 050) join the originals'
-/// likewise. An example of a declaration that has its own errors reports
-/// nothing and rewrites nothing: those errors are the root cause.
-pub(crate) fn fold(
-    units: Vec<Unit>,
-    mut rewrites: Vec<Vec<Vec<Edit>>>,
-    broken: Vec<(usize, Diagnostic)>,
-) -> (Vec<Unit>, Vec<Vec<Vec<Edit>>>) {
+/// Takes the synthetic units out of `units`, reporting the diagnostics of
+/// their example lines on their originals, mapped onto the original text
+/// with their fixes, with `broken`, the examples' parse errors. An example
+/// of a declaration that has its own errors reports nothing: those errors
+/// are the root cause.
+pub(crate) fn fold(units: Vec<Unit>, broken: Vec<(usize, Diagnostic)>) -> Vec<Unit> {
     let mut moved: Vec<(usize, Diagnostic)> = Vec::new();
-    let mut moved_rewrites: Vec<(usize, Vec<Edit>)> = Vec::new();
-    for (i, u) in units.iter().enumerate() {
+    for u in &units {
         let Some(s) = &u.synthetic else { continue };
         let Some(orig) = units.get(s.original) else {
             continue;
@@ -468,27 +461,13 @@ pub(crate) fn fold(
                 moved.push((s.original, lines.remap(d.clone(), e.open, e.open, e.close)));
             }
         }
-        for r in rewrites.get_mut(i).map(std::mem::take).unwrap_or_default() {
-            let Some(e) = r.first().and_then(|first| checked(first.span.start)) else {
-                continue;
-            };
-            let mapped = r
-                .into_iter()
-                .map(|mut edit| {
-                    edit.span = lines.span(edit.span, e.open, e.open, e.close);
-                    edit
-                })
-                .collect();
-            moved_rewrites.push((s.original, mapped));
-        }
     }
     moved.extend(broken);
     let mut kept_units = Vec::with_capacity(units.len());
-    let mut kept_rewrites = Vec::with_capacity(units.len());
     // Originals come before their synthetic units, so indexes below `i`
     // are final when unit `i` is kept.
     let mut new_index = vec![usize::MAX; units.len()];
-    for (i, (u, r)) in units.into_iter().zip(rewrites).enumerate() {
+    for (i, u) in units.into_iter().enumerate() {
         if u.synthetic.is_some() {
             continue;
         }
@@ -496,19 +475,13 @@ pub(crate) fn fold(
             *slot = kept_units.len();
         }
         kept_units.push(u);
-        kept_rewrites.push(r);
     }
     for (orig, d) in moved {
         if let Some(u) = new_index.get(orig).and_then(|&k| kept_units.get_mut(k)) {
             u.diagnostics.push(d);
         }
     }
-    for (orig, r) in moved_rewrites {
-        if let Some(slot) = new_index.get(orig).and_then(|&k| kept_rewrites.get_mut(k)) {
-            slot.push(r);
-        }
-    }
-    (kept_units, kept_rewrites)
+    kept_units
 }
 
 /// The line starts of a synthetic text and of its original, which agree
@@ -581,6 +554,9 @@ impl Lines {
     fn remap(&self, mut d: Diagnostic, header: usize, low: usize, high: usize) -> Diagnostic {
         d.span = self.span(d.span, header, low, high);
         for r in &mut d.related {
+            r.span = self.span(r.span, header, low, high);
+        }
+        for r in d.interval.iter_mut().flat_map(|w| &mut w.because) {
             r.span = self.span(r.span, header, low, high);
         }
         for f in &mut d.fixes {

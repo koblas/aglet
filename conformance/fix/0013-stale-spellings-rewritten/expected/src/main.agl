@@ -1,0 +1,31 @@
+module app
+
+// Pins syntax-attribute-spelling-stale's safe fix (AT-8): each old spelling becomes
+// an attribute line above the item, after the doc lines, at the item's indentation.
+// A `deprecated use R` clause keeps the body.
+
+/// Doc stays above the attribute.
+@noalloc
+pub fn a() -> Int { 1 }
+
+@deprecated("use a")
+pub fn b() -> Int {
+  a()
+}
+
+@deprecated
+pub fn c() -> Int { 1 }
+
+type Money = { cents: Int }
+
+impl Money {
+  @noalloc
+  pub fn d(self) -> Int {
+    self.cents
+  }
+
+  @deprecated("use Money.d")
+  pub fn e(self) -> Int {
+    self.d()
+  }
+}

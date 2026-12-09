@@ -3,7 +3,7 @@
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
     "fixes": [],
-    "message": "`pricing.lookup` is deprecated in favour of `rate` in module `app.rates`, imported as `rates`, which the local `rates` hides here: rename the local",
+    "message": "`pricing.lookup` is deprecated: use rates.rate",
     "related": [],
     "severity": "error",
     "span": {
@@ -41,18 +41,18 @@
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
     "fixes": [],
-    "message": "`legacy` is deprecated in favour of `current`, which the local `current` hides here: rename the local",
+    "message": "`legacy` is deprecated: use current",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 32
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 32
+        "line": 31
       }
     }
   }

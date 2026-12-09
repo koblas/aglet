@@ -1,0 +1,10 @@
+module app.spec
+
+import std.time
+import app
+
+// `budget(...)` moves above the bench as `@budget(...)`.
+@budget(allocs: 0, time: time.ms(5))
+bench "sum" {
+  let _ = app.a()
+}

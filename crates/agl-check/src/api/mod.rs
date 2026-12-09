@@ -1,17 +1,20 @@
 //! Interface files (spec sections 3 and 14; design 026): `agl api` writes
 //! one `api.agli` per module under `src/`, listing every `pub` item as a
 //! declaration with no body, in sorted order, with its contracts, its
-//! `deprecated use` clause and the derived `reaches`, `traps` and
-//! `foreign` lines.
+//! attributes and the derived `reaches`, `traps` and `foreign` lines.
 //!
 //! Layout comes from the formatter, run on a synthetic declaration whose
-//! body is empty, so a body never moves an interface file's text.
+//! body is empty, so a body never moves an interface file's text. The
+//! exception is a `@deprecated` function whose body another module could
+//! put in place of a call (DOC-SPEC 5, "Deprecation"): its body is shown,
+//! after the derived lines.
 
 pub mod diff;
 pub(crate) mod graph;
 pub(crate) mod wire;
 
 use crate::Unit;
+use crate::deprecate::Deprecations;
 use crate::imports::FileImports;
 use crate::modules::Package;
 use crate::syntax::Ast;
@@ -55,6 +58,7 @@ pub(crate) fn render(
     imports: &[FileImports],
     graph: &Graph,
     wire: &BTreeMap<usize, BTreeSet<String>>,
+    deps: &Deprecations,
     internal: &mut Vec<String>,
 ) -> Vec<ApiFile> {
     // A module's canonical qualifier: its package-wide alias, which E0159
@@ -108,6 +112,7 @@ pub(crate) fn render(
                 quals,
                 qual_tokens: qualifier_tokens(ast),
                 faults: RefCell::new(Vec::new()),
+                deps,
             };
             r.items(&mut entries);
             if let Some(w) = wire.get(&m) {
@@ -163,13 +168,15 @@ struct Renderer<'a, 'g> {
     /// Each qualifier the file binds: the module path and the canonical
     /// qualifier for it.
     quals: HashMap<String, (String, String)>,
-    /// The qualifier tokens of the file's written types, bounds and
-    /// replacement paths, which print canonically.
+    /// The qualifier tokens of the file's written types and bounds,
+    /// which print canonically.
     qual_tokens: HashSet<u32>,
     /// Layout steps that could not be done (API-D4): each is a renderer
     /// bug, reported as an internal error rather than written as a
     /// different file.
     faults: RefCell<Vec<String>>,
+    /// The package's deprecated functions, whose bodies may be shown.
+    deps: &'g Deprecations,
 }
 
 /// The types and interfaces the files declare, each with whether it is
@@ -217,17 +224,14 @@ fn package_resources(pkg: &Package, units: &[Unit]) -> HashSet<(String, String)>
     out
 }
 
-/// The module qualifier tokens of every written type, bound and
-/// `deprecated use` path of a file.
+/// The module qualifier tokens of every written type and bound of a
+/// file.
 fn qualifier_tokens(ast: Ast<'_>) -> HashSet<u32> {
     ast.tree()
         .preorder()
         .filter_map(|ev| match ev {
             WalkEvent::Enter(n)
-                if matches!(
-                    ast.kind(n),
-                    Some(SyntaxKind::PathType | SyntaxKind::Bound | SyntaxKind::FnPath)
-                ) =>
+                if matches!(ast.kind(n), Some(SyntaxKind::PathType | SyntaxKind::Bound)) =>
             {
                 ast.qualifier(n)
             }
@@ -353,15 +357,102 @@ impl Renderer<'_, '_> {
                 rename = Some((format!("fn {pad}{name}"), format!("{owner}.{name}")));
             }
         }
-        let mut text = self.layout(&format!("{} {{}}", join(&ps)), " {}");
+        let head = join(&ps);
+        let mut text = self.layout(&format!("{head} {{}}"), " {}");
+        let derived = self.derived(n, "  ", owner);
+        let body = self.shown_body(n).and_then(|b| {
+            let whole = self.layout(&format!("{head} {b}"), "");
+            let rest = whole.strip_prefix(&text).map(str::to_string);
+            if rest.is_none() {
+                self.fault(format!("`{whole}` does not start with its header `{text}`"));
+            }
+            rest
+        });
         if let Some((from, to)) = rename {
             match text.strip_prefix(&from) {
                 Some(rest) => text = format!("{to}{rest}"),
                 None => self.fault(format!("`{to}`: the header does not start `{from}`")),
             }
         }
-        text.push_str(&self.derived(n, "  ", owner));
+        text.push_str(&derived);
+        if let Some(body) = body {
+            // After derived lines the body opens on its own line, as it
+            // does after written clauses.
+            match body.strip_prefix(' ') {
+                Some(b) if !derived.is_empty() => {
+                    text.push('\n');
+                    text.push_str(b);
+                }
+                _ => text.push_str(&body),
+            }
+        }
         text
+    }
+
+    /// The source of function `n`'s body when `api.agli` shows it: the
+    /// function is `@deprecated` and a call from another module can be
+    /// given its body (DOC-SPEC 5, "Deprecation"). As everywhere in the
+    /// file (DOC-SPEC 4), comments are dropped (a comment alone on its line
+    /// with its line) and another module's items take their canonical
+    /// qualifier.
+    fn shown_body(&self, n: u32) -> Option<String> {
+        let dep = self.deps.by_decl.get(&(self.unit, n))?.as_ref()?;
+        if !dep.migration.as_ref()?.shown_outside() {
+            return None;
+        }
+        let ast = self.ast;
+        let src = ast.src;
+        let block = ast.node_of(n, SyntaxKind::Block)?;
+        let span = ast.span(block);
+        // (start, end, replacement), in source order.
+        let mut edits: Vec<(usize, usize, String)> = Vec::new();
+        let canon = |q: u32| {
+            let (_, c) = self.quals.get(ast.text(q))?;
+            (c != ast.text(q)).then(|| {
+                let s = ast.token_span(q);
+                (s.start as usize, s.end as usize, c.clone())
+            })
+        };
+        for ev in ast.tree().preorder_from(block) {
+            match ev {
+                WalkEvent::Token(t)
+                    if ast.token(t).is_some_and(|k| k.kind == TokenKind::Comment) =>
+                {
+                    let s = ast.token_span(t);
+                    let (start, end) = (s.start as usize, s.end as usize);
+                    let line = src.get(..start)?.rfind('\n').map_or(0, |i| i + 1);
+                    let before = src.get(line..start)?;
+                    if before.trim().is_empty() && src.get(end..end + 1) == Some("\n") {
+                        edits.push((line, end + 1, String::new()));
+                    } else {
+                        edits.push((line + before.trim_end().len(), end, String::new()));
+                    }
+                }
+                WalkEvent::Enter(e) => {
+                    let q = match ast.kind(e) {
+                        Some(SyntaxKind::FieldExpr) => ast
+                            .nodes(e)
+                            .next()
+                            .filter(|&b| ast.kind(b) == Some(SyntaxKind::NameExpr))
+                            .and_then(|b| ast.lower(b)),
+                        Some(SyntaxKind::PathType | SyntaxKind::CtorPat) => ast.qualifier(e),
+                        _ => None,
+                    };
+                    edits.extend(q.and_then(canon));
+                }
+                _ => {}
+            }
+        }
+        edits.sort_by_key(|e| e.0);
+        let mut out = String::new();
+        let mut at = span.start as usize;
+        for (start, end, with) in edits {
+            out.push_str(src.get(at..start)?);
+            out.push_str(&with);
+            at = end;
+        }
+        out.push_str(src.get(at..span.end as usize)?);
+        Some(out)
     }
 
     /// The capability std type `qual.name` holds (`rand.Secure` holds
@@ -1009,7 +1100,6 @@ pub fn check(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<crate::FileRepor
         out.push(crate::FileReport {
             file,
             diagnostics: vec![d],
-            rewrites: Vec::new(),
         });
     }
     out

@@ -1,0 +1,6 @@
+module app
+
+// `Pt` is declared by `app.a` and by `app.b`: the shape is ambiguous.
+fn one() -> Int {
+  1
+}

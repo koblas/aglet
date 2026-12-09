@@ -1,0 +1,28 @@
+module app
+
+// Pins AT-9: no fix when the inlined text would resolve differently at the call
+// site. The use is still name-function-deprecated and carries the message, so the
+// source is unchanged.
+
+fn helper() -> Int { 7 }
+
+@deprecated("use helper")
+pub fn base() -> Int {
+  helper()
+}
+
+// A local binding shadows the body's `helper` at the call site (#627).
+pub fn site() -> Int {
+  let helper = 5
+  return base() + helper
+}
+
+@deprecated("use List.map")
+pub fn shift(xs: List<Int>, n: Int) -> List<Int> {
+  xs.map(fn(x) { x + n })
+}
+
+// The argument's free name `x` would be captured by the body's lambda parameter.
+pub fn shifted(xs: List<Int>, x: Int) -> List<Int> {
+  shift(xs, x)
+}

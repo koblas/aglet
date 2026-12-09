@@ -1,0 +1,88 @@
+module app
+
+import app.shop
+
+// Pins the inline fixes of the fix pass. A method body's module is imported
+// (`pricing`). Two review fixes in one function take distinct let names (AT-6),
+// and a let name never takes a binder of the body (`receiver`). A type the body
+// writes is qualified for the caller. A multi-line body is reindented to the call.
+// A call that ends before the last parameter occurrence makes the fix review
+// (AT-17), as does an occurrence under a branch (AT-5). A constant initializer
+// still gets a safe fix (AT-7). Needs --review.
+
+pub type Bag = { n: Int }
+
+pub fn make() -> Bag { Bag(make_n()) }
+
+pub fn make_n() -> Int { base() }
+
+pub fn g() -> Int { base() }
+
+pub fn base() -> Int { 3 }
+
+pub fn tick(x: Int) -> Int { x }
+
+pub fn tock() -> Int { base() }
+
+@deprecated
+pub fn twice(v: Int) -> Int { v + v }
+
+@deprecated
+pub fn pass(x: Int) -> Int { x }
+
+@deprecated
+pub fn pick(a: Int; b: Int) -> Int { if a > b { a } else { b } }
+
+@deprecated
+pub fn combine(x: Int; a: Int) -> Int { tick(x) + a }
+
+@deprecated
+pub fn word(s: String) -> String {
+  match s {
+    "a" => "yes",
+    _ => "no",
+  }
+}
+
+impl Bag {
+  @deprecated
+  pub fn grow(self; k: Int) -> List<Int> {
+    [k].map(fn(receiver) { receiver + self.n })
+  }
+}
+
+let cap: Int = pass(base())
+
+pub fn two() -> Int {
+  let a = twice(g())
+  let b = twice(g())
+  a + b
+}
+
+pub fn grown() -> List<Int> {
+  make().grow(k: make().n)
+}
+
+pub fn sized(b: shop.Box) -> Int {
+  b.size()
+}
+
+pub fn tagged(t: shop.Tag) -> List<shop.Tag> {
+  shop.tags(t)
+}
+
+pub fn words(s: String; t: String) -> String {
+  if s == t {
+    word(s)
+  } else {
+    t
+  }
+}
+
+pub fn larger() -> Int {
+  pick(g(), b: tock())
+}
+
+pub fn ordered(x0: Int) -> Int {
+  combine(x0, a: tock())
+}

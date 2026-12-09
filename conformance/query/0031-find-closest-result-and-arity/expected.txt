@@ -1,0 +1,5 @@
+No exact match. Closest:
+  app
+    fn same(a: String; b: String) -> Bool // returns Bool, not Int
+    fn len(a: String) -> Int // lacks a parameter: String
+    fn pad(a: String; b: String, c: Int) -> Int // takes one more parameter: Int

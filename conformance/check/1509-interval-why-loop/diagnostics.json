@@ -1,0 +1,102 @@
+[
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 8
+          }
+        }
+      },
+      {
+        "message": "the loop on line 11 changes `s`, so a fact from before it does not hold inside",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(s)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.max(0)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 12
+      }
+    }
+  }
+]

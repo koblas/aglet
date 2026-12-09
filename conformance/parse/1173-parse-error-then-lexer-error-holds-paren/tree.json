@@ -38,7 +38,7 @@
             ],
             "punct ,",
             ["Arg",
-              ["ErrorExpr", "error @"]
+              ["ErrorExpr", "error ~"]
             ]
           ]
         ]

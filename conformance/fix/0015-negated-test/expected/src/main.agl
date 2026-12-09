@@ -1,0 +1,36 @@
+module app
+
+// D-62: `agl fix` writes the direct test, for `Option` and `Result`, inside
+// a larger expression, and for a double negation over several passes.
+fn absent(x: Option<Int>) -> Bool {
+  x.is_none()
+}
+
+fn present(x: Option<Int>) -> Bool {
+  x.is_some()
+}
+
+fn failed(r: Result<Int, String>) -> Bool {
+  r.is_err()
+}
+
+fn worked(r: Result<Int, String>) -> Bool {
+  r.is_ok()
+}
+
+fn both(n: Int, x: Option<Int>) -> Bool {
+  n > 0 && x.is_none()
+}
+
+fn twice(x: Option<Int>) -> Bool {
+  x.is_some()
+}
+
+fn main() {
+  let _ = absent(None)
+  let _ = present(Some(1))
+  let _ = failed(Ok(1))
+  let _ = worked(Err("no"))
+  let _ = both(1, None)
+  let _ = twice(None)
+}

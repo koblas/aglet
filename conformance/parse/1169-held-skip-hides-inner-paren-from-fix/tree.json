@@ -42,7 +42,7 @@
                 ["ArgList",
                   "punct (",
                   ["Arg",
-                    ["ErrorExpr", "error @"]
+                    ["ErrorExpr", "error ~"]
                   ],
                   "punct ,",
                   ["Error", "punct |", "lower y", "punct |", "lower h", "punct (", "lower y", "newline \n", "int 0"]

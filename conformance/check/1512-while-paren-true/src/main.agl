@@ -1,0 +1,13 @@
+module app
+
+// D-62: `while (true)` is a foreign spelling (foreign-endless-loop) alone;
+// format-loop-condition-redundant is not reported for it too.
+fn forever() {
+  while (true) {
+    break
+  }
+}
+
+fn main() {
+  forever()
+}

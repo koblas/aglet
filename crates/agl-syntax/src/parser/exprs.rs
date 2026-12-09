@@ -309,6 +309,11 @@ fn primary(p: &mut Parser<'_>) -> Option<Completed> {
         p.bump();
         Some(m.complete(p, kind))
     };
+    // No attribute sits on an expression: it is read, for `crate::attrs`
+    // to report, and the operand after it parses as usual.
+    while p.at_p(Punct::At) {
+        super::attrs::attribute(p);
+    }
     match p.current() {
         TokenKind::Int | TokenKind::Float => leaf(p, SyntaxKind::Literal),
         TokenKind::Keyword(Keyword::True | Keyword::False) => leaf(p, SyntaxKind::Literal),

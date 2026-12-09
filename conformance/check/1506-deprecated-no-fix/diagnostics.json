@@ -1,0 +1,135 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`old` is deprecated: use plain",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`grow` is deprecated: use grow_by",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`parse_one` is deprecated: use parse_all",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`pick` is deprecated: use pick_v2",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`doubled` is deprecated: use twice_of",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`vault.open` is deprecated: use vault.open_v2",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`vault.reveal` is deprecated: use vault.reveal_v2",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 80
+      }
+    }
+  }
+]

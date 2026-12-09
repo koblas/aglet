@@ -15,10 +15,12 @@ mod deprecate;
 mod doc_examples;
 mod foreign;
 mod imports;
+mod inline;
 mod items;
 mod lower;
 mod manifest;
 mod modules;
+pub mod query;
 mod scope;
 mod std_lib;
 mod syntax;
@@ -52,11 +54,6 @@ pub struct PackageSource {
 pub struct FileReport {
     pub file: SourceFile,
     pub diagnostics: Vec<Diagnostic>,
-    /// The safe fixes, each a list of edits, that put the file's typed
-    /// code into canonical form: `agl fmt` applies them, each whole or not
-    /// at all, then formats (design 050). Empty for a file the type pass
-    /// did not reach.
-    pub rewrites: Vec<Vec<diag::Edit>>,
 }
 
 /// The result of a check: `agl.toml` first, then the source files by path.
@@ -159,11 +156,34 @@ enum Want {
     Check,
     Api,
     Lower,
+    /// The index `agl query` answers from (design 632): a file that does
+    /// not decode or parse is left out, and the rest are checked.
+    Query,
+}
+
+/// What [`run_program`] produces.
+pub(crate) struct Ran {
+    pub(crate) report: Report,
+    pub(crate) files: Vec<api::ApiFile>,
+    pub(crate) program: Option<agl_ir::Program>,
+    pub(crate) index: Option<query::Index>,
+    /// What the type pass found at [`Ask::interval_at`].
+    pub(crate) interval: Option<query::interval::Answer>,
+}
+
+/// What a run is asked about beyond `want` (#644): each checker-backed
+/// query that needs a place in the code reads it from here and answers
+/// in its own field of [`Ran`], so none adds a parameter to the passes.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Ask<'a> {
+    /// A root source file's path and a byte offset in it: what `agl
+    /// query interval` finds there (design 633).
+    pub(crate) interval_at: Option<(&'a str, u32)>,
 }
 
 /// Checks one package. Total: every input gives a report.
 pub fn check_package(src: PackageSource) -> Report {
-    run(src, Want::Check).0
+    run(src, Want::Check).report
 }
 
 /// Checks one package and lowers it to the intermediate form (design
@@ -173,7 +193,9 @@ pub fn check_package(src: PackageSource) -> Report {
 /// over the syntax, so call this on a large stack (`agl-interp`'s
 /// `STACK_SIZE`).
 pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
-    let (report, _, program) = run(src, Want::Lower);
+    let Ran {
+        report, program, ..
+    } = run(src, Want::Lower);
     let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }
@@ -183,15 +205,22 @@ pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
 /// when the check reports any diagnostic or an internal
 /// error: an interface of code that does not check is no oracle.
 pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
-    let (report, files, _) = run(src, Want::Api);
+    let Ran { report, files, .. } = run(src, Want::Api);
     let clean = report.is_clean();
     (report, clean.then_some(files))
 }
 
 /// The check, and the interface files or the program when `want` asks
 /// for them and the names pass ran.
-fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
-    run_program(src, HashMap::new(), Vec::new(), want, Some(Vec::new()))
+fn run(src: PackageSource, want: Want) -> Ran {
+    run_program(
+        src,
+        HashMap::new(),
+        Vec::new(),
+        want,
+        Ask::default(),
+        Some(Vec::new()),
+    )
 }
 
 /// The check of `src` as one program with the dependencies in `deps`
@@ -208,8 +237,9 @@ pub(crate) fn run_program(
     handles: HashMap<String, usize>,
     deps: Vec<Dep>,
     want: Want,
+    ask: Ask<'_>,
     grants: Option<Vec<Grant>>,
-) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
+) -> Ran {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
     let mut manifest_diags = Vec::new();
@@ -229,8 +259,14 @@ pub(crate) fn run_program(
     files.sort_by(|a, b| a.0.cmp(&b.0));
     let mut units = Vec::with_capacity(files.len());
     let mut broken = false;
+    // The files a query leaves out, each with why.
+    let mut skipped = Vec::new();
     for (path, bytes) in files {
         let (file, load_error) = load_source(&path, bytes);
+        if load_error.is_some() && want == Want::Query {
+            skipped.push(format!("{path} does not decode"));
+            continue;
+        }
         if let Some(d) = load_error {
             broken = true;
             units.push(Unit {
@@ -244,6 +280,10 @@ pub(crate) fn run_program(
             continue;
         }
         let parsed = parse_file(file.text());
+        if !parsed.diagnostics.is_empty() && want == Want::Query {
+            skipped.push(format!("{path} does not parse"));
+            continue;
+        }
         if !parsed.diagnostics.is_empty() {
             broken = true;
             let diagnostics = parsed.diagnostics.clone();
@@ -260,7 +300,7 @@ pub(crate) fn run_program(
         // Canonical form is validation of the text, not part of the
         // program: only `agl check` reports it (spec section 14).
         let diagnostics = match want {
-            Want::Lower | Want::Api => Vec::new(),
+            Want::Lower | Want::Api | Want::Query => Vec::new(),
             Want::Check => match fmt::check_file(file.text()) {
                 Ok(d) => d,
                 Err(m) => {
@@ -282,7 +322,8 @@ pub(crate) fn run_program(
     // Doc-comment examples are checked once every file parses: a
     // synthetic test unit beside each file that has some.
     let mut example_errors = Vec::new();
-    if !broken {
+    // A query answers from the code, not from its examples.
+    if !broken && want != Want::Query {
         (units, example_errors) = doc_examples::add(units);
     }
     let own = units.len();
@@ -302,6 +343,7 @@ pub(crate) fn run_program(
     for dep in deps {
         let package = members.len();
         dirs.push(dep.dir.clone());
+        let dir = dep.dir.clone();
         members.push(modules::Member {
             name: dependency_name(&dep.source.manifest),
             handles: dep.handles,
@@ -314,10 +356,12 @@ pub(crate) fn run_program(
             // A loaded dependency checked clean, so each file decodes and
             // parses; one that does not is left out.
             let (file, None) = load_source(&path, bytes) else {
+                skipped.push(format!("{dir}/{path} does not decode"));
                 continue;
             };
             let parsed = parse_file(file.text());
             if !parsed.diagnostics.is_empty() {
+                skipped.push(format!("{dir}/{path} does not parse"));
                 continue;
             }
             own_units.push(Unit {
@@ -331,8 +375,13 @@ pub(crate) fn run_program(
         }
         // Its doc-comment examples, as in its own check, so an import only
         // they use counts as used. It checked clean: none fails to parse.
+        // A query loads a dependency unchecked and answers from its code.
         let base = units.len();
-        let (own_units, _) = doc_examples::add(own_units);
+        let own_units = if want == Want::Query {
+            own_units
+        } else {
+            doc_examples::add(own_units).0
+        };
         units.extend(own_units.into_iter().map(|mut u| {
             if let Some(s) = &mut u.synthetic {
                 s.original += base;
@@ -340,42 +389,39 @@ pub(crate) fn run_program(
             u
         }));
     }
-    let mut files = Vec::new();
-    let mut program = None;
-    let mut rewrites = vec![Vec::new(); units.len()];
+    let mut named = Named::default();
     if let Some(manifest) = &manifest {
         report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
         report.foreign_build = manifest.foreign_build.clone();
     }
     if let (Some(manifest), false) = (&manifest, broken) {
-        let foreign;
-        (files, program, foreign) = names(
+        named = names(
             manifest,
             members,
             grants.as_deref(),
             &mut units,
             want,
-            &mut rewrites,
+            ask,
             &mut report.internal,
         );
-        manifest_diags.extend(foreign);
+        manifest_diags.append(&mut named.foreign);
+    }
+    if let Some(index) = &mut named.index {
+        index.skipped = skipped;
     }
 
     let dep_units = units.split_off(own.min(units.len()));
-    rewrites.truncate(own);
-    let (units, rewrites) = doc_examples::fold(units, rewrites, example_errors);
+    let units = doc_examples::fold(units, example_errors);
     diag::sort(&mut manifest_diags);
     report.files.push(FileReport {
         file: manifest_file,
         diagnostics: manifest_diags,
-        rewrites: Vec::new(),
     });
-    for (mut u, rewrites) in units.into_iter().zip(rewrites) {
+    for mut u in units {
         diag::sort(&mut u.diagnostics);
         report.files.push(FileReport {
             file: u.file,
             diagnostics: u.diagnostics,
-            rewrites,
         });
     }
     // Kept, never dropped: the root's program has no business here.
@@ -387,10 +433,26 @@ pub(crate) fn run_program(
         report.files.push(FileReport {
             file: SourceFile::new(format!("{dir}/{}", u.file.name()), u.file.text()),
             diagnostics: u.diagnostics,
-            rewrites: Vec::new(),
         });
     }
-    (report, files, program)
+    Ran {
+        report,
+        files: named.files,
+        program: named.program,
+        index: named.index,
+        interval: named.interval,
+    }
+}
+
+/// What [`names`] produces: the products of [`Ran`] that `want` and the
+/// [`Ask`] call for, and the diagnostics that belong to the manifest.
+#[derive(Default)]
+struct Named {
+    files: Vec<api::ApiFile>,
+    program: Option<agl_ir::Program>,
+    index: Option<query::Index>,
+    interval: Option<query::interval::Answer>,
+    foreign: Vec<Diagnostic>,
 }
 
 /// The `[package] name` of a dependency's manifest; empty when it has
@@ -409,18 +471,26 @@ fn dependency_name(manifest: &[u8]) -> String {
 /// `Want::Api`, also the interface files; with `Want::Lower`, the program
 /// when nothing was reported. Only `Want::Check` judges canonical form.
 /// `grants`, when the `[grants]` are judged, holds the grant facts of
-/// each dependency they judge; the diagnostics returned last belong to
-/// the manifest.
+/// each dependency they judge. With `Want::Query`, the index `agl query`
+/// answers from (design 632); with [`Ask::interval_at`], what `agl query
+/// interval` finds there (design 633).
 fn names(
     manifest: &manifest::Manifest,
     members: Vec<modules::Member>,
     grants: Option<&[Grant]>,
     units: &mut [Unit],
     want: Want,
-    rewrites: &mut [Vec<Vec<diag::Edit>>],
+    ask: Ask<'_>,
     internal: &mut Vec<String>,
-) -> (Vec<api::ApiFile>, Option<agl_ir::Program>, Vec<Diagnostic>) {
+) -> Named {
     let api = want == Want::Api;
+    // The unit of the root package with the asked path, and the offset.
+    let interval_at = ask.interval_at.and_then(|(path, off)| {
+        units
+            .iter()
+            .position(|u| u.package == 0 && u.synthetic.is_none() && u.file.name() == path)
+            .map(|i| (i, off))
+    });
     let mut pkg = modules::build(members, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
     for (i, d) in std::mem::take(&mut pkg.diagnostics) {
@@ -478,6 +548,7 @@ fn names(
         too_large: Default::default(),
         deep_uses: Default::default(),
         bound_members: Default::default(),
+        interval_at,
     };
     env.index_impls();
     let refined = types::refine_decl::check(&env, &mut extra);
@@ -515,6 +586,7 @@ fn names(
             }
         }
     }
+    let interval = interval_at.and_then(|(i, _)| facts.get_mut(i)?.interval.take());
     #[cfg(test)]
     tests::API_ONLY.with(|c| {
         let mut kinds: Vec<String> = reach
@@ -533,9 +605,6 @@ fn names(
         kinds.dedup();
         c.replace(kinds);
     });
-    for (slot, f) in rewrites.iter_mut().zip(facts.iter_mut()) {
-        *slot = std::mem::take(&mut f.rewrites);
-    }
     types::consts::check(&env, &reach, &mut extra);
     let grown = types::inst_cycle::check_types(&env, env.units, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &grown, &mut extra);
@@ -556,7 +625,16 @@ fn names(
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     test_fns::check(&pkg, &item_tables, units, &resolved, &mut extra);
     test_fns::benches(&pkg, units, &mut extra);
-    let clean = units.iter().all(|u| u.diagnostics.is_empty()) && extra.iter().all(Vec::is_empty);
+    let index = (want == Want::Query).then(|| {
+        query::build(&query::Input {
+            resolved: &resolved,
+            facts: &facts,
+            env: &env,
+        })
+    });
+    let clean = units.iter().all(|u| u.diagnostics.is_empty())
+        && extra.iter().all(Vec::is_empty)
+        && want != Want::Query;
     // Constants are evaluated at compile time (E0261, E0262, and an
     // E0260 the static pass cannot follow), which needs the lowered program: only a package that
     // is otherwise clean gets that far (decision TL-5).
@@ -602,9 +680,15 @@ fn names(
         u.diagnostics.extend(d);
     }
     let files = graph
-        .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, internal))
+        .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, &deps, internal))
         .unwrap_or_default();
-    (files, program, manifest_diags)
+    Named {
+        files,
+        program,
+        index,
+        interval,
+        foreign: manifest_diags,
+    }
 }
 
 #[cfg(test)]
@@ -688,6 +772,36 @@ mod tests {
         let (report, files) = api_package(source());
         assert!(report.is_clean(), "{report:?}");
         assert!(files.is_some_and(|f| !f.is_empty()));
+    }
+
+    /// D-62: the `format-return-redundant` fix, applied once and alone,
+    /// leaves the file canonical: an atom `fn` body goes on one line, as
+    /// the formatter prints it (F-3), and any other keeps its lines.
+    #[test]
+    fn the_return_fix_alone_leaves_canonical_layout() {
+        let src = "module app\n\ntype User = { n: Int }\n\nimpl User {\n  fn kind(self) -> String {\n    return \"user\"\n  }\n}\n\nfn zero() -> Int {\n  return 0\n}\n\nfn one() -> Int {\n  return ((1))\n}\n\nfn double(n: Int) -> Int {\n  return n * 2\n}\n\nfn kept() -> Int {\n  // why\n  return 0\n}\n\nfn main() {\n  let _ = User(1).kind()\n  let _ = zero() + one() + double(1) + kept()\n}\n";
+        let report = check_package(PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
+        });
+        let mut edits: Vec<_> = report
+            .files
+            .iter()
+            .flat_map(|f| &f.diagnostics)
+            // `return ((1))` has redundant parentheses too: the layout fix's.
+            .filter(|d| d.code == "format-return-redundant")
+            .flat_map(|d| d.fixes.iter().flat_map(|f| f.edits.clone()))
+            .collect();
+        assert_eq!(edits.len(), 5);
+        edits.sort_by_key(|e| std::cmp::Reverse(e.span.start));
+        let mut fixed = src.to_string();
+        for e in edits {
+            fixed.replace_range(e.span.start as usize..e.span.end as usize, &e.replace);
+        }
+        assert_eq!(agl_syntax::fmt::check_file(&fixed), Ok(vec![]), "{fixed}");
+        assert!(fixed.contains("fn zero() -> Int { 0 }\n"), "{fixed}");
+        assert!(fixed.contains("fn one() -> Int { 1 }\n"), "{fixed}");
+        assert!(fixed.contains("String { \"user\" }\n"), "{fixed}");
     }
 
     /// A lowering never produces a `format` diagnostic, so none stands in

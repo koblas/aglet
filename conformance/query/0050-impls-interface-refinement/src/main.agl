@@ -1,0 +1,15 @@
+module app
+
+// `Digit` is judged by its base: it implements `Describe` through `Int`'s
+// impl, and its row is placed there.
+interface Describe {
+  fn describe(self) -> String
+}
+
+type Digit = Int in 0..=9
+
+impl Describe for Int {
+  fn describe(self) -> String {
+    "int"
+  }
+}

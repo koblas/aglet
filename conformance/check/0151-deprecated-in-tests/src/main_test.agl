@@ -1,0 +1,16 @@
+module app
+
+// A deprecated function declared in a test file is exempt where it is used, too.
+@deprecated
+fn helper(n: Int) -> Int { n }
+
+fn test_deprecated_function_still_works(t: Test) {
+  t.equal(total(2), want: 4)
+  t.equal(legacy(2), want: 2)
+  t.equal(helper(2), want: 2)
+}
+
+fn test_deprecated_method_still_works(t: Test) {
+  let g = Gauge(3)
+  t.equal(g.peek(), want: 3)
+}

@@ -1,20 +1,20 @@
 module m
 
+@deprecated("use g")
+@noalloc
 fn f(x: Int) -> Int
-  noalloc
   ensures result > 0
   requires x > 1
-  deprecated use g
   requires x < 9
 {
   x
 }
 
+@noalloc
 fn h(x: Int) -> Int
   ensures result > 0 // trailing: moves with its clause
   // above: moves with the clause below it
   requires x > 1
-  noalloc
 {
   x
 }

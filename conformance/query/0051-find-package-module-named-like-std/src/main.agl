@@ -1,0 +1,7 @@
+module app
+
+import app.time
+
+fn run() -> Int {
+  time.ticks(time.Stamp(n: 1))
+}

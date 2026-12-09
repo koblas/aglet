@@ -35,6 +35,8 @@ macro_rules! errln {
     ($($a:tt)*) => {{ let _ = writeln!(std::io::stderr().lock(), $($a)*); }};
 }
 
+mod query;
+
 #[derive(Parser)]
 #[command(name = "agl", version, about = "The AGL toolchain")]
 struct Cli {
@@ -61,7 +63,7 @@ enum Command {
         #[arg(long)]
         review: bool,
     },
-    /// Rewrite files into canonical form.
+    /// Rewrite the layout of files into canonical form; `agl fix` applies the code rewrites.
     Fmt { paths: Vec<PathBuf> },
     /// Run the tests of the package in the current directory.
     Test {
@@ -121,6 +123,35 @@ enum QueryKind {
     Overflow {
         /// The function: its qualified name, or the end of one after a `.`.
         func: String,
+    },
+    /// Say what the checker knows about an integer expression, and why.
+    Interval {
+        /// The place: `path:line:col`, as diagnostics print it.
+        place: String,
+    },
+    /// List every member of a type: fields, methods, associated functions
+    /// and the interfaces it implements.
+    Members { name: String },
+    /// Show where a name is declared, with its signature and doc comment.
+    Def { name: String },
+    /// List every use of a function, method or constant.
+    Refs { name: String },
+    /// List every call of a function or method.
+    Callers { name: String },
+    /// List the types that implement an interface, or the interfaces a
+    /// type implements.
+    Impls { name: String },
+    /// List the functions and methods whose signature fits a shape such
+    /// as `String, String -> Int`, or failing those the closest ones.
+    Find {
+        /// The shape: `[types] -> result`; single capitals are type
+        /// parameters, and `...` as the result matches any.
+        #[arg(allow_hyphen_values = true)]
+        shape: String,
+        /// Only items of this module: `prelude`, `std.<m>`, a package
+        /// module path, or a dependency's handle.
+        #[arg(long = "in", value_name = "MODULE")]
+        within: Option<String>,
     },
 }
 
@@ -183,6 +214,27 @@ fn run(cli: Cli) -> u8 {
         Command::Query {
             kind: QueryKind::Overflow { func },
         } => query_overflow(Path::new("."), &func, cli.json),
+        Command::Query {
+            kind: QueryKind::Interval { place },
+        } => query_interval(Path::new("."), &place, cli.json),
+        Command::Query {
+            kind: QueryKind::Members { name },
+        } => query::run(Path::new("."), query::Ask::Members, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Def { name },
+        } => query::run(Path::new("."), query::Ask::Def, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Refs { name },
+        } => query::run(Path::new("."), query::Ask::Refs, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Callers { name },
+        } => query::run(Path::new("."), query::Ask::Callers, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Impls { name },
+        } => query::run(Path::new("."), query::Ask::Impls, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Find { shape, within },
+        } => query::run_find(Path::new("."), &shape, within.as_deref(), cli.json),
         Command::Run { args } => run_cmd(Path::new("."), &args, cli.json),
         Command::Guide => guide_cmd(cli.json),
         Command::Build { .. } => {
@@ -810,6 +862,48 @@ fn query_overflow(root: &Path, func: &str, json: bool) -> u8 {
     }
 }
 
+/// `agl query interval <place>` (spec sections 12 and 14; design 633):
+/// what the checker knows about the integer expression at `path:line:col`,
+/// and why (with `json`, one object). A package that does not check prints
+/// its diagnostics; a malformed place, a file not in the package, or a
+/// place with no integer expression in a function body is a usage error.
+fn query_interval(root: &Path, place: &str, json: bool) -> u8 {
+    let (path, line, col) = match agl_check::query::parse_place(place) {
+        Ok(p) => p,
+        Err(e) => {
+            errln!("agl: `{place}`: {e}");
+            return USAGE;
+        }
+    };
+    let manifest = root.join("agl.toml");
+    if !manifest.is_file() {
+        errln!("agl: {}: not a package (no agl.toml)", root.display());
+        return USAGE;
+    }
+    let src = match read_package(root, &manifest) {
+        Ok(src) => src,
+        Err(status) => return status,
+    };
+    match agl_check::query::interval(src, &path, line, col) {
+        Ok(answer) if json => {
+            outln!("{}", answer.to_json());
+            OK
+        }
+        Ok(answer) => {
+            out!("{}", answer.render());
+            OK
+        }
+        Err(agl_check::query::QueryError::Checked(report)) => {
+            let status = print_report(&report, json);
+            if status == OK { REPORTED } else { status }
+        }
+        Err(e) => {
+            errln!("agl: `{place}`: {e}");
+            USAGE
+        }
+    }
+}
+
 /// `agl api` (spec section 3): writes each module's `api.agli` and removes
 /// one left where no module is; with `--check`, writes nothing and reports
 /// E0930 for each stale, missing or orphaned file; with `--diff <rev>`, labels the change since `rev`. A
@@ -979,10 +1073,8 @@ fn internal(path: &Path, message: &str) -> u8 {
 
 /// `agl fmt`: rewrites each file that is not in canonical form. A file with
 /// syntax errors is left alone and its diagnostics are printed (exit 1); a
-/// formatter failure is reported and gives exit 2 at the end. A file in a
-/// package also loses the conversions to the type their value already
-/// has, when the package can be read and its files parse: that type pass
-/// is best effort, and without it the file is only formatted (design 050).
+/// formatter failure is reported and gives exit 2 at the end. Layout only:
+/// the rewrites that change the code are `agl fix`'s (spec section 14).
 fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
     let default = [PathBuf::from(".")];
     let roots = if paths.is_empty() {
@@ -991,7 +1083,6 @@ fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
         paths
     };
     let mut status = OK;
-    let mut packages = Rewrites::default();
     for root in roots {
         let files = agl_files(root);
         if files.is_empty() {
@@ -999,61 +1090,13 @@ fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
             status = status.max(USAGE);
         }
         for path in files {
-            let edits = packages.of(&path);
-            status = status.max(fmt_file(&path, &edits, json));
+            status = status.max(fmt_file(&path, json));
         }
     }
     status
 }
 
-/// The typed canonical-form edits of the packages `agl fmt` meets (design
-/// 050): each package is checked once, and its files' rewrites kept by
-/// canonical path.
-#[derive(Default)]
-struct Rewrites {
-    checked: std::collections::HashSet<PathBuf>,
-    files: std::collections::HashMap<PathBuf, Vec<Vec<diag::Edit>>>,
-}
-
-impl Rewrites {
-    /// The rewrites of the file at `path`: none for a file outside any
-    /// package or outside its package's `src/` and `spec/`, nor when the
-    /// package cannot be read or does not parse.
-    fn of(&mut self, path: &Path) -> Vec<Vec<diag::Edit>> {
-        let Ok(path) = std::fs::canonicalize(path) else {
-            return Vec::new();
-        };
-        let Some(root) = path
-            .ancestors()
-            .skip(1)
-            .find(|d| d.join("agl.toml").is_file())
-        else {
-            return Vec::new();
-        };
-        if self.checked.insert(root.to_path_buf()) {
-            self.check(root);
-        }
-        self.files.remove(&path).unwrap_or_default()
-    }
-
-    fn check(&mut self, root: &Path) {
-        let Ok(src) = read_package(root, &root.join("agl.toml")) else {
-            return;
-        };
-        // As `agl check` judges it, dependencies loaded: a rewrite must
-        // not leave a diagnostic that `agl check` reports.
-        let Ok(report) = check_with_dependencies(root, src) else {
-            return;
-        };
-        for f in report.files {
-            if !f.rewrites.is_empty() {
-                self.files.insert(root.join(f.file.name()), f.rewrites);
-            }
-        }
-    }
-}
-
-fn fmt_file(path: &Path, rewrites: &[Vec<diag::Edit>], json: bool) -> u8 {
+fn fmt_file(path: &Path, json: bool) -> u8 {
     let (file, load_error) = match read_source(path) {
         Ok(r) => r,
         Err(s) => return s,
@@ -1062,9 +1105,7 @@ fn fmt_file(path: &Path, rewrites: &[Vec<diag::Edit>], json: bool) -> u8 {
         print_diags(&file, &[d], json, true);
         return REPORTED;
     }
-    let fixes: Vec<&[diag::Edit]> = rewrites.iter().map(Vec::as_slice).collect();
-    let rewritten = diag::apply_fixes(file.text(), &fixes);
-    match fmt::format(&rewritten) {
+    match fmt::format(file.text()) {
         Ok(out) if out == file.text() => OK,
         Ok(out) => match replace_file(path, &out) {
             Ok(()) => OK,
@@ -1215,7 +1256,6 @@ mod tests {
                 .map(|(name, text, diagnostics)| agl_check::FileReport {
                     file: SourceFile::new(name, text),
                     diagnostics,
-                    rewrites: Vec::new(),
                 })
                 .collect(),
             ..Default::default()

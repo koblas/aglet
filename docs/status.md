@@ -10,7 +10,7 @@ slice at a time.
 | Step | Covers | State |
 | --- | --- | --- |
 | 1 | Lexer | Done, at specification rev 208 (string forms, no duration literals). Cases in `conformance/lex` |
-| 1 | Parser: a lossless syntax tree that keeps comments | Done, with error recovery and the syntax-level foreign idioms; includes `guard let` and `deprecated use`. Cases in `conformance/parse` |
+| 1 | Parser: a lossless syntax tree that keeps comments | Done, with error recovery and the syntax-level foreign idioms; includes `guard let` and the attributes (`@deprecated`, `@noalloc`, `@budget`). Cases in `conformance/parse` |
 | 1 | Formatter, tested for idempotence | Done (`agl fmt`, `format-file-not-canonical`). Cases in `conformance/fmt` |
 | 2 | Name resolution and modules; types, then generics and interfaces | Modules, imports, local names, items, visibility and deprecation done (`agl check` on a package; cases in `conformance/check`). Types, generics and interfaces not started |
 | 3 | An interpreter for pure code, and `agl test` running test functions | Built: the core language, the std runtime, closures and sequences, interface dispatch, traps and limits |

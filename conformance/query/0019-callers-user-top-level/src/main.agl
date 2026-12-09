@@ -1,0 +1,15 @@
+module app
+
+fn helper(n: Int) -> Int {
+  n + 1
+}
+
+fn first() -> Int {
+  helper(1)
+}
+
+fn second() -> Int {
+  helper(2) + helper(3)
+}
+
+let base: Int = helper(4)

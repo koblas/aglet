@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`101` is a literal",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 47
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `Capped`"
       }
     ],
-    "message": "`Capped` takes 0..=100, but this value is 101",
+    "known": [
+      {
+        "expr": "101",
+        "range": "101..=101"
+      }
+    ],
+    "message": "this value is 101",
+    "needed": {
+      "for": "`Capped`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -60,6 +86,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 49
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -104,7 +146,17 @@
         "title": "clamp it into `Capped`"
       }
     ],
-    "message": "`Capped` takes 0..=100, but this value may be any `Int`",
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may lie outside 0..=100",
+    "needed": {
+      "for": "`Capped`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -120,6 +172,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-6` is a literal",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 52
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -164,7 +232,17 @@
         "title": "clamp it into `Signed`"
       }
     ],
-    "message": "`Signed` takes -5..=-1, but this value is -6",
+    "known": [
+      {
+        "expr": "-6",
+        "range": "-6..=-6"
+      }
+    ],
+    "message": "this value is -6",
+    "needed": {
+      "for": "`Signed`",
+      "range": "-5..=-1"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -180,6 +258,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`101` is a literal",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 55
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -224,7 +318,17 @@
         "title": "clamp it into `Chained`"
       }
     ],
-    "message": "`Chained` takes 0..=100, but this value is 101",
+    "known": [
+      {
+        "expr": "101",
+        "range": "101..=101"
+      }
+    ],
+    "message": "this value is 101",
+    "needed": {
+      "for": "`Chained`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -240,6 +344,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`100` is a literal",
+        "span": {
+          "end": {
+            "col": 34,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 57
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -284,7 +404,17 @@
         "title": "clamp it into `Exclusive`"
       }
     ],
-    "message": "`Exclusive` takes 0..=99, but this value is 100",
+    "known": [
+      {
+        "expr": "100",
+        "range": "100..=100"
+      }
+    ],
+    "message": "this value is 100",
+    "needed": {
+      "for": "`Exclusive`",
+      "range": "0..=99"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -300,6 +430,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`10` is a literal",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 59
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 59
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -344,7 +490,17 @@
         "title": "clamp it into `ByImpl`"
       }
     ],
-    "message": "`ByImpl` takes 0..=9, but this value is 10",
+    "known": [
+      {
+        "expr": "10",
+        "range": "10..=10"
+      }
+    ],
+    "message": "this value is 10",
+    "needed": {
+      "for": "`ByImpl`",
+      "range": "0..=9"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -440,6 +596,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`11` is a literal",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 65
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 65
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -484,7 +656,17 @@
         "title": "clamp it into `Low`"
       }
     ],
-    "message": "`Low` takes 0..=10, but this value is 11",
+    "known": [
+      {
+        "expr": "11",
+        "range": "11..=11"
+      }
+    ],
+    "message": "this value is 11",
+    "needed": {
+      "for": "`Low`",
+      "range": "0..=10"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -629,6 +811,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`r + 0` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 106
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 106
+          }
+        }
+      },
+      {
+        "message": "`r` is a parameter of type `Bad`",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 105
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 105
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -673,7 +885,17 @@
         "title": "clamp it into `Small`"
       }
     ],
-    "message": "`Small` takes 0..=3, but this value is only known to lie in 5..",
+    "known": [
+      {
+        "expr": "r + 0",
+        "range": "5.."
+      }
+    ],
+    "message": "this value is always more than 3",
+    "needed": {
+      "for": "`Small`",
+      "range": "0..=3"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -805,6 +1027,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`101` is a literal",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 150
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 150
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -849,7 +1087,17 @@
         "title": "clamp it into `Paren`"
       }
     ],
-    "message": "`Paren` takes 0..=100, but this value is 101",
+    "known": [
+      {
+        "expr": "101",
+        "range": "101..=101"
+      }
+    ],
+    "message": "this value is 101",
+    "needed": {
+      "for": "`Paren`",
+      "range": "0..=100"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -865,6 +1113,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`8` is a literal",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 152
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 152
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -909,7 +1173,17 @@
         "title": "clamp it into `Seven`"
       }
     ],
-    "message": "`Seven` takes 0..=7, but this value is 8",
+    "known": [
+      {
+        "expr": "8",
+        "range": "8..=8"
+      }
+    ],
+    "message": "this value is 8",
+    "needed": {
+      "for": "`Seven`",
+      "range": "0..=7"
+    },
     "related": [],
     "severity": "error",
     "span": {

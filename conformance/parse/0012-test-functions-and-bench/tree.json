@@ -133,47 +133,51 @@
   "newline \n",
   "newline \n",
   ["BenchDecl",
+    ["Attribute",
+      "punct @",
+      "lower budget",
+      "punct (",
+      ["AttrArg",
+        "lower time",
+        "punct :",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower time"],
+            "punct .",
+            "lower ms"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 2"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["AttrArg",
+        "lower allocs",
+        "punct :",
+        ["Literal", "int 1"]
+      ],
+      "punct ,",
+      ["AttrArg",
+        "lower bytes",
+        "punct :",
+        ["Literal", "int 1024"]
+      ],
+      "punct ,",
+      ["AttrArg",
+        "lower copied",
+        "punct :",
+        ["Literal", "int 0"]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword bench",
     ["StringLit", "string_start \"", "string_part sorting a thousand items", "string_end \""],
-    "keyword budget",
-    "punct (",
-    ["Budget",
-      "lower time",
-      "punct :",
-      ["CallExpr",
-        ["FieldExpr",
-          ["NameExpr", "lower time"],
-          "punct .",
-          "lower ms"
-        ],
-        ["ArgList",
-          "punct (",
-          ["Arg",
-            ["Literal", "int 2"]
-          ],
-          "punct )"
-        ]
-      ]
-    ],
-    "punct ,",
-    ["Budget",
-      "lower allocs",
-      "punct :",
-      ["Literal", "int 1"]
-    ],
-    "punct ,",
-    ["Budget",
-      "lower bytes",
-      "punct :",
-      ["Literal", "int 1024"]
-    ],
-    "punct ,",
-    ["Budget",
-      "lower copied",
-      "punct :",
-      ["Literal", "int 0"]
-    ],
-    "punct )",
     ["Block",
       "punct {",
       "newline \n",

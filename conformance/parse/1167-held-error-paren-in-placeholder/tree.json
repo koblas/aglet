@@ -37,7 +37,7 @@
                 "punct (",
                 ["Arg",
                   ["PrefixExpr",
-                    "error @",
+                    "error ~",
                     ["Literal", "int 1"]
                   ]
                 ]

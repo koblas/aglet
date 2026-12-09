@@ -10,6 +10,7 @@ Do not treat these pages as a language reference for writing AGL. The specificat
 
 - [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
 - [The language in brief](https://koblas.github.io/aglet/language/): types, functions, capabilities, contracts and tests, with pointers into the specification
+- [Ranges](https://koblas.github.io/aglet/language/ranges/): `a..<b` and `a..=b` in `for` headers, patterns and refinements; a bare `a..b` is `syntax-range-end-ambiguous`
 - [Deliberate omissions](https://koblas.github.io/aglet/language/omissions/): the foreign-idiom catalog (the `foreign-*` diagnostics) and what the language leaves out
 - [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command, what aglet builds, exit statuses, the JSON diagnostic shape
 - [Diagnostics](https://koblas.github.io/aglet/toolchain/diagnostics/): code ranges, `agl explain`, provisional codes

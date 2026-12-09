@@ -1,0 +1,34 @@
+module app
+
+// Pins the review inline fix (AT-5, AT-6): impure arguments with a parameter out of
+// order or used twice are bound with `let` in their written order before the
+// statement holding the call. A let name is the parameter's name, suffixed `_2`
+// when that name is visible at the site. Needs --review.
+
+pub fn weigh(n: Int) -> Int { n }
+
+pub fn make() -> Int {
+  weigh(4)
+}
+
+@deprecated
+pub fn pair_sum(a: Int; b: Int) -> Int {
+  weigh(b) + weigh(a)
+}
+
+@deprecated
+pub fn twice(v: Int) -> Int {
+  v + v
+}
+
+pub fn run() -> Int {
+  let a = make()
+  let b = make()
+  let r = weigh(b) + weigh(a)
+  return r
+}
+
+pub fn run2(v: Int) -> Int {
+  let v_2 = make()
+  return v_2 + v_2 + v
+}

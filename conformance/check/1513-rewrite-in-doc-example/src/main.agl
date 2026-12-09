@@ -1,0 +1,21 @@
+module app
+
+// D-62: the rewrites inside a doc example are reported on its doc lines,
+// each with its fix, as in any other code.
+
+/// Says whether nothing is held.
+///
+/// ```
+/// let x: Option<Int> = None
+/// t.check(that: !x.is_some(), reason: "none")
+/// while true {
+///   break
+/// }
+/// ```
+pub fn empty(x: Option<Int>) -> Bool {
+  x.is_none()
+}
+
+fn main() {
+  let _ = empty(None)
+}

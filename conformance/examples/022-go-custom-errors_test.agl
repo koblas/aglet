@@ -2,5 +2,5 @@ module custom_errors
 
 fn test_f_test(t: Test) {
   t.equal(f(1), want: Ok(4))
-  t.check(that: !f(2000).is_ok(), reason: "!f(2000).is_ok()")
+  t.check(that: f(2000).is_err(), reason: "f(2000).is_err()")
 }

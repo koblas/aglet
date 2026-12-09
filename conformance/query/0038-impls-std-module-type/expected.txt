@@ -1,0 +1,6 @@
+Ord  std.time
+Show  std.time
+Add  std.time
+Sub  std.time
+Data  std.time
+Json  std.time

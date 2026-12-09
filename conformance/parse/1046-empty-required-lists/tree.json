@@ -14,11 +14,10 @@
   "newline \n",
   "newline \n",
   ["BenchDecl",
+    ["Attribute", "punct @", "lower budget", "punct (", "punct )"],
+    "newline \n",
     "keyword bench",
     ["StringLit", "string_start \"", "string_part b", "string_end \""],
-    "keyword budget",
-    "punct (",
-    "punct )",
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",

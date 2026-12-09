@@ -1,0 +1,3 @@
+module app.other.text
+
+pub fn size() -> Int { 1 }

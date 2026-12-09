@@ -1,0 +1,6 @@
+module app
+
+// `Bool`'s built-in `Show` gives it `show`.
+fn one() -> Int {
+  1
+}

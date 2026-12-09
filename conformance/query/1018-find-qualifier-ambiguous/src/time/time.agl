@@ -1,0 +1,8 @@
+module app.time
+
+// `std.time` declares `Instant` too: `time.Instant` may mean either.
+pub type Instant = { n: Int }
+
+pub fn ticks(i: Instant) -> Int {
+  i.n
+}

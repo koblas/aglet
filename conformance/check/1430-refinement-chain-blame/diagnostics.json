@@ -19,6 +19,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`7` is a literal",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 20
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -43,7 +59,17 @@
         "title": "clamp it into `Hi`"
       }
     ],
-    "message": "`Hi` takes 1..=4, but this value is 7",
+    "known": [
+      {
+        "expr": "7",
+        "range": "7..=7"
+      }
+    ],
+    "message": "this value is 7",
+    "needed": {
+      "for": "`Hi`",
+      "range": "1..=4"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -78,6 +104,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`Int.min_value` is -9223372036854775808",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 35
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -122,7 +164,17 @@
         "title": "clamp it into `Natural`"
       }
     ],
-    "message": "`Natural` takes 0.., but this value is -9223372036854775808",
+    "known": [
+      {
+        "expr": "Int.min_value",
+        "range": "..=-9223372036854775808"
+      }
+    ],
+    "message": "`Int.min_value` is -9223372036854775808",
+    "needed": {
+      "for": "`Natural`",
+      "range": "0.."
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -138,10 +190,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`Int.max_value.min(0)` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 39
+          }
+        }
+      }
+    ],
     "code": "contract-divisor-zero",
     "docs": "agl explain contract-divisor-zero",
     "fixes": [],
-    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "known": [
+      {
+        "expr": "Int.max_value.min(0)",
+        "range": "0..=0"
+      }
+    ],
+    "message": "the divisor `Int.max_value.min(0)` is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
     "related": [],
     "severity": "error",
     "span": {
@@ -577,6 +655,22 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-128` is a literal",
+        "span": {
+          "end": {
+            "col": 7,
+            "line": 130
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 130
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -621,7 +715,17 @@
         "title": "clamp it into `Above100`"
       }
     ],
-    "message": "`Above100` takes -100.., but this value is -128",
+    "known": [
+      {
+        "expr": "-128",
+        "range": "..=-128"
+      }
+    ],
+    "message": "this value is -128",
+    "needed": {
+      "for": "`Above100`",
+      "range": "-100.."
+    },
     "related": [],
     "severity": "error",
     "span": {

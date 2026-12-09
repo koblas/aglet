@@ -163,6 +163,8 @@ pub(crate) struct Env<'a> {
     /// The member mistakes already reported in each unit's refinement
     /// bounds, so its body does not report one again (N-17).
     pub(crate) bound_members: std::cell::RefCell<std::collections::HashMap<usize, MemberSeen>>,
+    /// The unit and byte offset `agl query interval` asks about.
+    pub(crate) interval_at: Option<(usize, u32)>,
 }
 
 /// Member diagnostics already reported in one file: (type, member,
@@ -1420,7 +1422,7 @@ impl<'a> Env<'a> {
     }
 
     /// A package type with its own parameters as arguments.
-    fn decl_type(&self, module: usize, unit: usize, decl: u32) -> (Ty, Vec<ParamId>) {
+    pub(crate) fn decl_type(&self, module: usize, unit: usize, decl: u32) -> (Ty, Vec<ParamId>) {
         let Some(ast) = self.ast(unit) else {
             return (Ty::Unknown, Vec::new());
         };

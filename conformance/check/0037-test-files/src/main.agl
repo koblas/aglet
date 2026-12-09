@@ -25,9 +25,8 @@ fn parse_digit(text: String) -> Result<Int, String> {
   }
 }
 
-fn total(n: Int) -> Int
-  deprecated use sum
-{ n }
+@deprecated("use sum")
+fn total(n: Int) -> Int { n }
 
 fn sum(n: Int) -> Int { n }
 
@@ -46,9 +45,8 @@ impl Counter {
     Counter(self.count + by)
   }
 
-  pub fn add(self, by: Int) -> Counter
-    deprecated use Counter.bump
-  {
+  @deprecated("use Counter.bump")
+  pub fn add(self, by: Int) -> Counter {
     self.bump(by)
   }
 
@@ -56,9 +54,8 @@ impl Counter {
     Counter(0)
   }
 
-  pub fn empty() -> Counter
-    deprecated use Counter.zero
-  {
+  @deprecated("use Counter.zero")
+  pub fn empty() -> Counter {
     Counter.zero()
   }
 }

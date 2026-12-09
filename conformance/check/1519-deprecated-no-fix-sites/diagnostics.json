@@ -1,0 +1,306 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`tag` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`wrap` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 51,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`id32` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`empty` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`nothing` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`pick` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 53,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`mapped` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 81,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 75,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`one` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 102
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`ok` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`first` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 118
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`first` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 118
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `first(Int; b: String)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 118
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`twice` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`twice` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 132
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 132
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`twice` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 136
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 136
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`rec` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 140
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 140
+      }
+    }
+  }
+]

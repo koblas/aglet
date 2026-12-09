@@ -1,0 +1,3 @@
+module app.shop
+
+pub fn total(sku: String) -> Int

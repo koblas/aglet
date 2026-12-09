@@ -1,0 +1,84 @@
+module app
+
+// D-54 headlines (IX-4) and the causes of leaves that are not a bare
+// local name: a compound expression, a call, a field and a constant.
+type Small = Int in 0..=9
+
+type Pos = Int in 1..=1000
+
+type Point = { x: Int }
+
+let limit: Int = 100
+
+fn small(n: Small) -> Small { n }
+
+fn pos(n: Pos) -> Pos { n }
+
+fn nat(n: Natural) -> Natural { n }
+
+fn ten() -> Int { 10 }
+
+// May be less than 1.
+fn less(k: Int) -> Pos {
+  if k >= 0 && k <= 5 {
+    return pos(k)
+  }
+  return 1
+}
+
+// May be more than 9.
+fn more(k: Natural) -> Small {
+  small(k)
+}
+
+// May lie outside 0..=9.
+fn outside(k: Int) -> Small {
+  small(k)
+}
+
+// Always negative.
+fn always(k: Int) -> Natural {
+  if k < 0 {
+    return nat(k)
+  }
+  return 0
+}
+
+// Always less than 1.
+fn below(k: Int) -> Pos {
+  if k >= -10 && k <= -5 {
+    return pos(k)
+  }
+  return 1
+}
+
+// A single value.
+fn single() -> Small {
+  let v = 12
+  return small(v)
+}
+
+// A compound leaf: this value, from `a` and `b`.
+fn compound(a: Small; b: Small) -> Small {
+  small(a + b)
+}
+
+// A compound leaf reading four locals cites the first three (IX-8).
+fn four(a: Small; b: Small, c: Small, d: Small) -> Small {
+  small(a + b + c + d)
+}
+
+// A call leaf.
+fn call() -> Small {
+  small(ten())
+}
+
+// A field leaf.
+fn field(p: Point) -> Small {
+  small(p.x)
+}
+
+// A constant.
+fn constant() -> Small {
+  small(limit)
+}

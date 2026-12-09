@@ -1,0 +1,1060 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 22
+          }
+        }
+      },
+      {
+        "message": "the guard on line 23 proved 0 to 5",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pos.of(k)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pos.of`, which returns an `Option<Pos>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 1, high: 1000)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pos`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "0..=5"
+      }
+    ],
+    "message": "`k` may be less than 1",
+    "needed": {
+      "for": "`n: Pos` in `pos`",
+      "range": "1..=1000"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 24
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Natural`",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(k)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "0.."
+      }
+    ],
+    "message": "`k` may be more than 9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 31
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(k)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": ".."
+      }
+    ],
+    "message": "`k` may lie outside 0..=9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 40
+          }
+        }
+      },
+      {
+        "message": "the guard on line 41 proved at most -1",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 41
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 41
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(k)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.max(0)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "..=-1"
+      }
+    ],
+    "message": "`k` is always negative",
+    "needed": {
+      "for": "`n: Natural` in `nat`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 42
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 48
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 48
+          }
+        }
+      },
+      {
+        "message": "the guard on line 49 proved -10 to -5",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pos.of(k)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pos.of`, which returns an `Option<Pos>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 1, high: 1000)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pos`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "-10..=-5"
+      }
+    ],
+    "message": "`k` is always less than 1",
+    "needed": {
+      "for": "`n: Pos` in `pos`",
+      "range": "1..=1000"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 50
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`v` is set to `12`, which is 12",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 57
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(v)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "v.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "v",
+        "range": "12..=12"
+      }
+    ],
+    "message": "`v` is 12",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 58
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`a + b` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 63
+          }
+        }
+      },
+      {
+        "message": "`a` is a parameter of type `Small`",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 62
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 62
+          }
+        }
+      },
+      {
+        "message": "`b` is a parameter of type `Small`",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 62
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 62
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(a + b)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 63
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 63
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(a + b).clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 63
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 63
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "a + b",
+        "range": "0..=18"
+      }
+    ],
+    "message": "this value may be more than 9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 63
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`a + b + c + d` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 68
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 68
+          }
+        }
+      },
+      {
+        "message": "`a` is a parameter of type `Small`",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 67
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 67
+          }
+        }
+      },
+      {
+        "message": "`b` is a parameter of type `Small`",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 67
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 67
+          }
+        }
+      },
+      {
+        "message": "`c` is a parameter of type `Small`",
+        "span": {
+          "end": {
+            "col": 37,
+            "line": 67
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 67
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(a + b + c + d)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(a + b + c + d).clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "a + b + c + d",
+        "range": "0..=36"
+      }
+    ],
+    "message": "this value may be more than 9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 68
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`ten` returns `Int`",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 73
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 73
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(ten())",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 73
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "ten().clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 73
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "ten()",
+        "range": ".."
+      }
+    ],
+    "message": "`ten()` may lie outside 0..=9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 73
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "the field `p.x` has type `Int`",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(p.x)",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "p.x.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "p.x",
+        "range": ".."
+      }
+    ],
+    "message": "`p.x` may lie outside 0..=9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 78
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "the constant `limit` is 100",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(limit)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 83
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 83
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "limit.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 83
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 83
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "limit",
+        "range": "100..=100"
+      }
+    ],
+    "message": "`limit` is 100",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 83
+      }
+    }
+  }
+]

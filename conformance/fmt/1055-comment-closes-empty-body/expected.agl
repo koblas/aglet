@@ -6,6 +6,6 @@ fn f() { // nothing yet
 fn g(c: Bool) {
   if c { // later
   }
-  for { // spin
+  while true { // spin
   }
 }

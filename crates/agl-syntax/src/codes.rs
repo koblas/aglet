@@ -114,10 +114,19 @@ Fix: join the delimiter onto the last content line (safe).";
         "Every file has one layout, the one `agl fmt` prints (spec section 14): two-space indent, 100 columns, imports sorted with `std` first, one blank line between items, a list on one line when it fits and otherwise one element per line with a trailing comma, no redundant parentheses. The diagnostic points at the first place the file differs.\n\nExample: `fn f(a:Int)->Int{a}`.\n\nFix: run `agl fmt`, or `agl fix`, which applies this diagnostic's safe fix.";
     "format-conversion-redundant", false,
         "conversion to the type the value already has",
-        "A conversion `T(x)` whose argument already has type `T` converts nothing, and canonical form leaves it out.\n\nExample: `let n: Int = 1\\nlet m = Int(n)`.\n\nFix: remove the conversion, `let m = n`. `agl fmt` and `agl fix` apply this diagnostic's safe fix.";
+        "A conversion `T(x)` whose argument already has type `T` converts nothing, and canonical form leaves it out.\n\nExample: `let n: Int = 1\\nlet m = Int(n)`.\n\nFix: remove the conversion, `let m = n`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only.";
     "format-literal-conversion-redundant", false,
         "conversion of a literal; the type belongs on the binding",
         "A literal is not converted. Where a conversion only gives a literal its type, the type is written on the binding, or the context gives it.\n\nExample: `let x = Float(1)`.\n\nFix: write the type on the binding, `let x: Float = 1`. Where the conversion is the whole value of a binding, the safe fix does so; elsewhere let the context give the literal its type.";
+    "format-loop-condition-redundant", false,
+        "`while true` instead of `for`",
+        "The loop with no condition is `for { }`. A `while` whose condition is the literal `true` says the same thing with a condition that is never false, and canonical form leaves it out.\n\nExample: `while true { … }`.\n\nFix: `for { … }`. `agl fix` applies this diagnostic's safe fix, which keeps a label; `agl fmt` changes layout only.";
+    "format-return-redundant", false,
+        "body that is only `return e`",
+        "A function's or a closure's body that is only `return e` returns `e` without the keyword: the final expression of a body with no other statement is its result.\n\nExample: `fn double(n: Int) -> Int { return n * 2 }`.\n\nFix: `fn double(n: Int) -> Int { n * 2 }`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only. A `return` inside an `if`, a `match` arm or a longer body stays.";
+    "format-negated-test-redundant", false,
+        "negated `Option` or `Result` test",
+        "`Option` has `is_some` and `is_none`, and `Result` has `is_ok` and `is_err`, so a test is never negated with `!`: the other test says it directly.\n\nExample: `!x.is_some()`.\n\nFix: `x.is_none()`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only. A type's own `is_some` is not one of these.";
     "foreign-try-catch", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
@@ -192,7 +201,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A test is an ordinary private function whose name starts with `test_` and whose only parameter has type `Test`, conventionally named `t`, in a test file: a `*_test.agl` file beside the module's other files, or a file under `spec/`. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn test_adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
     "foreign-endless-loop", false,
         "foreign endless loop",
-        "The loop with no condition is `for { }`. It repeats until a `break` or a `return` leaves it. There is no `loop` keyword, no `while (true)` and no `for (;;)`, and `while true` is not canonical (`format-file-not-canonical`).\n\nExample: `loop { … }`.\n\nFix: `for { … }`.";
+        "The loop with no condition is `for { }`. It repeats until a `break` or a `return` leaves it. There is no `loop` keyword, no `while (true)` and no `for (;;)`, and `while true` is not canonical (`format-loop-condition-redundant`).\n\nExample: `loop { … }`.\n\nFix: `for { … }`.";
     "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
@@ -208,9 +217,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "syntax-tuple-element-missing", true,
         "tuple with one element",
         "A tuple has two or more elements. A single element in parentheses takes no trailing comma, and a tuple pattern with one element is written without parentheses.\n\nExample: `(x,)` as an expression, or `let (a) = pair` as a pattern.\n\nFix: write `(x)` or `x`; in a pattern, write the pattern without parentheses. Add the missing element if a tuple was meant.";
-    "syntax-deprecated-clause-duplicate", true,
-        "second `deprecated use` clause on a function",
-        "A function has at most one `deprecated use` clause, so that the fix for a call to it has one replacement.\n\nExample: a function with `deprecated use a` and `deprecated use b` clauses.\n\nFix: keep one `deprecated use` clause and remove the other.";
+    "syntax-attribute-forbidden", false,
+        "attribute where it cannot sit",
+        "An attribute sits only on the declarations its table names: `@deprecated` on a function, a method or a type, `@noalloc` on a function or a method, `@budget` on a bench. It never sits on a statement, an expression, a field, a variant, an interface member, an `impl`, an interface, a `let` constant or a `foreign` item, and a declaration carries each attribute once.\n\nExample: `@noalloc` above `type Pair = { a: Int }`, or `@deprecated` written twice above one function.\n\nFix: move the attribute to a declaration it fits, or remove it.";
+    "syntax-attribute-spelling-stale", false,
+        "old spelling of an attribute",
+        "`deprecated use f`, a `noalloc` clause and `bench \"n\" budget(...)` are the earlier spellings of `@deprecated`, `@noalloc` and `@budget`.\n\nExample: `fn sum(xs: List<Int>) -> Int noalloc { … }`.\n\nFix: `@noalloc` on the line above the function, the clause removed (safe; `agl fix` applies it). `deprecated use f` becomes `@deprecated(\"use f\")` and the body is kept.";
     "syntax-closing-angle-ambiguous", true,
         "`>=` closes type arguments without a space",
         "The lexer reads the longest operator, so `>` followed directly by `=` after type arguments is read as `>=`. A `>` that closes type arguments or parameters needs a space before the `=`.\n\nExample: `let x: List<Int>= xs`.\n\nFix: write a space between `>` and `=`, `let x: List<Int> = xs`. The safe fix does so.";
@@ -387,13 +399,13 @@ Fix: join the delimiter onto the last content line (safe).";
         "A plain literal is a constant, so `{name}` in one is two braces and a word. When `name` is a binding in scope, this is almost always a missing `f`.\n\nExample: `\"hello {name}\"`.\n\nFix: `f\"hello {name}\"` to embed the value, or `\"hello \\{name}\"` to keep the braces.";
     "name-function-deprecated", false,
         "use of a deprecated function",
-        "A function retired with a `deprecated use` clause may not be used. The clause names its replacement, which has the same signature.\n\nExample: `pricing.lookup(io, source, sku)` where `lookup` declares `deprecated use price_of`.\n\nFix: `pricing.price_of(io, source, sku)` (safe), adding the replacement's import when the file lacks it. The inline test of the deprecated function may still use it.";
-    "name-deprecated-replacement-invalid", false,
-        "replacement in a `deprecated use` clause is unusable",
-        "The replacement a `deprecated use` clause names must be a function with the same parameters (names, labels, modes and types) and the same result type, visible wherever the deprecated function is, and not itself deprecated.\n\nExample: `pub fn lookup(sku: Sku) -> Money deprecated use price_of` where `price_of` is not `pub`.\n\nFix: mark the replacement `pub`, or name a replacement that matches.";
+        "A function, method or type marked `@deprecated` may not be used, in its own package or in one that depends on it; test files are exempt. A function's body is its migration: when the body is one expression or one `return`, the fix puts it in place of the call, each argument where its parameter stood.\n\nExample: `pricing.lookup(io, source, sku)` where `lookup` is `@deprecated` and its body is `price_of(io, source, sku, currency: Currency.Usd)`.\n\nFix: `pricing.price_of(io, source, sku, currency: Currency.Usd)`, adding any import the file lacks; safe when nothing is evaluated twice, dropped or reordered, otherwise a review fix that binds the arguments with `let` first. A type has no fix: use the type its message names.";
     "name-impl-deprecation-forbidden", false,
         "function of an `impl I for T` cannot be deprecated",
-        "A function of `impl I for T` cannot carry a `deprecated` clause. Callers also reach it through the interface (operators, bounds, interpolation), where no rename applies, and the impl must keep it.\n\nExample: `impl Show for Money { fn show(self) -> String deprecated use render { … } }`.\n\nFix: remove the clause, or deprecate a function that is not part of an interface impl.";
+        "A function of `impl I for T` cannot carry `@deprecated`. Callers also reach it through the interface (operators, bounds, interpolation), where no migration applies, and the impl must keep it.\n\nExample: `impl Show for Money { @deprecated fn show(self) -> String { … } }`.\n\nFix: remove the attribute, or deprecate a function that is not part of an interface impl.";
+    "name-attribute-unknown", false,
+        "unknown attribute",
+        "The attributes are a closed list: `@deprecated`, `@noalloc` and `@budget`. A program or a library cannot add one, so a misspelled attribute is an error rather than ignored.\n\nExample: `@deprecate` or `@inline` above a function.\n\nFix: correct the name (the message names the nearest attribute when there is one), or remove the line.";
     "name-self-misplaced", false,
         "`self` outside a method's receiver",
         "A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function in an `impl` or an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports `type-main-signature-invalid` instead.\n\nExample: `pub fn area(self) -> Int` at the top of a module; `fn scaled(by: Int, self) -> Point` in an `impl`.\n\nFix: give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or move the function into the type's `impl` with `self` first, `fn scaled(self, by: Int) -> Point`.";
@@ -481,6 +493,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "call-arguments-mismatch", false,
         "arguments do not match the callee's parameters",
         "A call must match its function's parameters in number, label and position: each labeled parameter is named at the call, positional ones are given in order, and no argument is missing or extra. The diagnostic shows the signature the call is checked against.\n\nExample: `area(1, 2)` where `area(side: Int)`, or `area()` with the argument left out.\n\nFix: give one argument for each parameter, with its label if the parameter has one.";
+    "call-attribute-arguments-mismatch", false,
+        "wrong or missing attribute arguments",
+        "Each attribute takes the arguments its table gives, as constants. `@deprecated` takes nothing or one plain string literal, its message. `@noalloc` takes nothing. `@budget` takes one or more of `time:` (a `Duration`), `allocs:`, `bytes:` and `copied:` (each an `Int`), each once, and a bench must have one. Empty parentheses are never written.\n\nExample: `@deprecated()`, `@budget(speed: 5)`, `@budget(time: 5)`, or a bench with no `@budget`.\n\nFix: write the arguments the attribute takes, as in `@budget(time: time.ms(5), allocs: 0)`.";
     "call-mode-marker-mismatch", false,
         "`mut` or `take` marker at a call differs from the parameter's mode",
         "A parameter is taken by read, by `mut` or by `take`, and the call repeats a non-read mode in front of the argument. The marker and the parameter's mode must agree: a marker on an argument for a read parameter, or no marker for a `mut` or `take` parameter, is an error. A method's receiver is written before the dot and takes no marker.\n\nExample: `bump(n)` where `bump(mut n: Int)`, `show(mut n)` where `show(n: Int)`, or `mut xs.push(1)`.\n\nFix: mark the argument as the parameter is declared (`bump(mut n)`), or drop a marker the parameter does not ask for.";
@@ -863,7 +878,8 @@ pub const UNEXPECTED_TOKEN: &[&str] = &[
     "syntax-parser-stalled",
     "syntax-rest-pattern-misplaced",
     "syntax-tuple-element-missing",
-    "syntax-deprecated-clause-duplicate",
+    "syntax-attribute-forbidden",
+    "syntax-attribute-spelling-stale",
     "syntax-closing-angle-ambiguous",
     "syntax-range-value-forbidden",
     "syntax-range-end-ambiguous",
@@ -915,8 +931,8 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "import-name-unused",
     "name-plain-placeholder-forbidden",
     "name-function-deprecated",
-    "name-deprecated-replacement-invalid",
     "name-impl-deprecation-forbidden",
+    "name-attribute-unknown",
     "name-self-misplaced",
     "type-main-signature-invalid",
     "name-item-duplicate",
@@ -1131,6 +1147,9 @@ mod tests {
                 "format-file-not-canonical",
                 "format-conversion-redundant",
                 "format-literal-conversion-redundant",
+                "format-loop-condition-redundant",
+                "format-return-redundant",
+                "format-negated-test-redundant",
             ],
         );
     }

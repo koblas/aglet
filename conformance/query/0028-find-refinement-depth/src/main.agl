@@ -1,0 +1,11 @@
+module app
+
+type Digit = Int in 0..=9
+
+type Tiny = Digit in 0..=3
+
+fn pick(x: Option<Digit>) -> Int { 0 }
+
+fn plain(x: Option<Int>) -> Int { 0 }
+
+fn chain(x: Option<Tiny>) -> Int { 0 }

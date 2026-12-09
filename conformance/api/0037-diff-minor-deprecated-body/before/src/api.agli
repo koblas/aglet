@@ -1,0 +1,6 @@
+module app
+
+@deprecated
+pub fn lookup(sku: String) -> Int {
+  bill.fee(sku.trim())
+}

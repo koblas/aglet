@@ -1,0 +1,6 @@
+app
+  fn size(p: geo.Point) -> Int
+app.geo
+  pub fn norm(p: Point) -> Int
+Point
+  fn sum(self) -> Int

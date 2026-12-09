@@ -45,10 +45,14 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 146 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 5 (E0340, E0720, E0730, E0920, E0922) |
 | Codes mapped | 151 |
-| Rows (causes) | 258 (two added by #601, filed under E0050 and E0200) |
-| Distinct names | 257 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 251 (the 6 for the five unimplemented codes are not registered) |
-| Codes split | 42, into 146 names |
+| Rows (causes) | 263 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below) |
+| Distinct names | 262 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 256 (the 6 for the five unimplemented codes are not registered) |
+| Codes split | 42, into 149 names |
+
+Retired by #634 (attributes, D-56, D-57): `name-deprecated-replacement-invalid` (the replacement
+path is gone; the body is the migration) and `syntax-deprecated-clause-duplicate` (a repeated
+attribute is `syntax-attribute-forbidden`). The four attribute names have no old code (`—`).
 | Codes kept whole | 107 |
 
 ## For decision
@@ -210,6 +214,9 @@ matches the `format-` prefix.
 | E0010 | file differs from the canonical form `agl fmt` prints | `format-file-not-canonical` | `agl-syntax/src/fmt/check.rs:check_file` | yes |
 | E0010 | conversion to the type the value already has | `format-conversion-redundant` | `agl-check/src/types/infer/convert.rs:same_type_conversion` | yes |
 | E0010 | conversion of a literal (type belongs on the binding) | `format-literal-conversion-redundant` | `agl-check/src/types/infer/convert.rs:literal_conversion` | yes |
+| E0010 | `while true` instead of `for` | `format-loop-condition-redundant` | `agl-check/src/types/infer/rewrite.rs:loop_condition` | yes |
+| E0010 | body that is only `return e` | `format-return-redundant` | `agl-check/src/types/infer/rewrite.rs:lone_return` | yes |
+| E0010 | negated `Option` or `Result` test | `format-negated-test-redundant` | `agl-check/src/types/infer/rewrite.rs:negated_test` | yes |
 | E0020 | `try`, `catch`, `throw` | `foreign-try-catch` | `agl-syntax/src/parser/idioms.rs:advice`, `agl-syntax/src/parser/idioms.rs:classify`, `agl-check/src/scope.rs:use_name (IDIOMS)` | yes |
 | E0021 | `null`, `nil`, `undefined` | `foreign-null-value` | `agl-check/src/scope.rs:use_name (IDIOMS)` | yes |
 | E0022 | `x += 1`, `x++` | `foreign-compound-assignment` | `agl-syntax/src/lexer.rs:compound` | yes |
@@ -240,7 +247,8 @@ matches the `format-` prefix.
 | E0050 | parser made no progress (internal guard) | `syntax-parser-stalled` | `agl-syntax/src/parser/mod.rs:parse` | no |
 | E0050 | `..` in a constructor pattern not last, or with no field before it | `syntax-rest-pattern-misplaced` | `agl-syntax/src/parser/patterns.rs:ctor_pat` | no |
 | E0050 | tuple pattern or expression with one element | `syntax-tuple-element-missing` | `agl-syntax/src/parser/patterns.rs:tuple_pat`, `agl-syntax/src/parser/exprs.rs:one_tuple` | no |
-| E0050 | second `deprecated use` clause on a function | `syntax-deprecated-clause-duplicate` | `agl-syntax/src/parser/items.rs:fn_decl` | no |
+| — | attribute on a declaration its table does not name, on no declaration, or repeated | `syntax-attribute-forbidden` | `agl-syntax/src/attrs.rs:attribute` | yes |
+| — | `deprecated use`, `noalloc` or `budget(...)` written in its old clause form | `syntax-attribute-spelling-stale` | `agl-syntax/src/attrs.rs:stale_budget`, `agl-syntax/src/attrs.rs:stale_clause` | yes |
 | E0050 | `>=` closing type arguments without a space | `syntax-closing-angle-ambiguous` | `agl-syntax/src/parser/mod.rs:split_ge` | no |
 | E0050 | range used as a value | `syntax-range-value-forbidden` | `agl-syntax/src/parser/mod.rs:error` | no |
 | E0050 | literal that must be plain embeds values | `syntax-literal-not-plain` | `agl-syntax/src/parser/exprs.rs:plain_string` | no |
@@ -299,8 +307,8 @@ matches the `format-` prefix.
 | E0161 | binding never used | `name-binding-unused` | `agl-check/src/scope.rs:pop_scope` | yes |
 | E0162 | import never used | `import-name-unused` | `agl-check/src/imports.rs:finish` | yes |
 | E0163 | `{name}` in a plain string literal | `name-plain-placeholder-forbidden` | `agl-check/src/scope.rs:plain_literal` | yes |
-| E0170 | use of a deprecated function or method | `name-function-deprecated` | `agl-check/src/scope.rs:deprecated_use`, `agl-check/src/types/infer/member.rs:deprecated_method` | yes |
-| E0171 | `deprecated use` replacement does not match or is not visible | `name-deprecated-replacement-invalid` | `agl-check/src/deprecate.rs:build` | yes |
+| E0170 | use of a deprecated function, method or type | `name-function-deprecated` | `agl-check/src/scope.rs:deprecated_use`, `agl-check/src/scope.rs:deprecated_type`, `agl-check/src/types/infer/member.rs:deprecated_method` | yes |
+| — | attribute name not in the attribute table | `name-attribute-unknown` | `agl-syntax/src/attrs.rs:attribute` | yes |
 | E0171 | function of an `impl I for T` marked deprecated | `name-impl-deprecation-forbidden` | `agl-check/src/deprecate.rs:build` | yes |
 | E0194 | `self` outside the first parameter of a method | `name-self-misplaced` | `agl-check/src/types/receivers.rs:misplaced_self` | yes |
 | E0195 | root `pub fn main` has the wrong signature | `type-main-signature-invalid` | `agl-check/src/types/kinds.rs:main_shape` | yes |
@@ -331,6 +339,7 @@ matches the `format-` prefix.
 | E0200 | wrong number of type arguments on a type | `type-argument-count-mismatch` | `agl-check/src/types/kinds.rs:arity_error` | yes |
 | E0200 | wrong number of type arguments at a call | `call-type-argument-mismatch` | `agl-check/src/types/infer.rs:explicit_type_args`, `agl-check/src/types/infer/member.rs:find_cause`, `agl-check/src/types/infer/member.rs:resolve_iface` | yes |
 | E0200 | arguments do not match the callee's parameters | `call-arguments-mismatch` | `agl-check/src/types/infer.rs:match_args`, `agl-check/src/types/infer/old.rs:old_form` | yes |
+| — | attribute arguments missing, of the wrong shape, type, or not constant; a bench with no `@budget` | `call-attribute-arguments-mismatch` | `agl-syntax/src/attrs.rs:attribute`, `agl-syntax/src/attrs.rs:bench`, `agl-check/src/types/infer.rs:budget_value`, `agl-check/src/types/consts.rs:foreign_reach` | yes |
 | E0200 | `mut`/`take` marker at a call differs from the parameter's mode | `call-mode-marker-mismatch` | `agl-check/src/types/infer.rs:match_args`, `agl-check/src/types/infer/member.rs:forced` | yes |
 | E0200 | value called that is not a function | `call-value-not-callable` | `agl-check/src/types/infer.rs:match_args` | yes |
 | E0200 | operator not defined for the operand type | `type-operator-not-defined` | `agl-check/src/types/infer.rs:prefix_type`, `agl-check/src/types/infer.rs:bin_type_of`, `agl-check/src/types/infer.rs:through_iface` | yes |

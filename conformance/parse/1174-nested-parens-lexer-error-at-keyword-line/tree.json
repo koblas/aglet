@@ -38,7 +38,7 @@
                   ["Arg",
                     ["ErrorExpr",
                       ["NameExpr", "lower x"],
-                      "error @"
+                      "error ~"
                     ]
                   ]
                 ]

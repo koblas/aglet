@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "\n  -> Int\n  // why\n{ x }\n\nfn g()\n  // kept from a dropped result\n{}\n\nfn h()\n  // before the arrow\n{}\n\nfn i() // a\n  // b\n{}\n\nfn p(x: Bool)\n  // c\n  requires x\n{",
+            "replace": "\n  -> Int\n  // why\n{\n  return x\n}\n\nfn g()\n  // kept from a dropped result\n{}\n\nfn h()\n  // before the arrow\n{}\n\nfn i() // a\n  // b\n{}\n\nfn p(x: Bool)\n  // c\n  requires x\n{",
             "span": {
               "end": {
                 "col": 20,

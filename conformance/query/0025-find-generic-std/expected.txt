@@ -1,0 +1,3 @@
+Option<T>
+  fn is_some(self) -> Bool
+  fn is_none(self) -> Bool

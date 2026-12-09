@@ -45,7 +45,7 @@ fn in_a_tuple(io: Io) -> Int {
 }
 
 fn written_option(kept: Option<rand.Secure>) -> Bool {
-  !kept.is_some()
+  kept.is_none()
 }
 
 fn written_tuple(pair: (rand.Secure, Int)) -> Int {

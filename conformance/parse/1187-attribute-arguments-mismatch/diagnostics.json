@@ -1,0 +1,230 @@
+[
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@deprecated()` has empty parentheses; write `@deprecated` with no parentheses, or give its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the argument of `@deprecated` is its message, an unlabeled plain string literal, as in `@deprecated(\"use price_of\")`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@deprecated` takes at most one argument, a message",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 12
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the argument of `@deprecated` is its message, an unlabeled plain string literal, as in `@deprecated(\"use price_of\")`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 15
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "the argument of `@deprecated` is its message, an unlabeled plain string literal, as in `@deprecated(\"use price_of\")`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@noalloc` takes no arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 21
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@noalloc()` has empty parentheses; write `@noalloc` with no parentheses, or give its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 24
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "each argument of `@budget` is labeled `time:`, `allocs:`, `bytes:` or `copied:`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 27
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@budget` has no `speed:`; its labels are `time:`, `allocs:`, `bytes:` and `copied:`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 32
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@budget` gives `allocs:` twice",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 37
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@budget()` has empty parentheses; write `@budget` with no parentheses, or give its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 42
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "a bench must have a `@budget` with its limits, as in `@budget(time: time.ms(5))`, on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 47
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 47
+      }
+    }
+  }
+]

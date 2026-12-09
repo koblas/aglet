@@ -2,7 +2,8 @@ module m
 
 foreign fn now() -> Int = f"clock_{x}"
 
-bench f"sum {n}" budget(time: time.ms(1)) {}
+@budget(time: time.ms(1))
+bench f"sum {n}" {}
 
 type Code = String matching f"[A-Z]{n}"
 

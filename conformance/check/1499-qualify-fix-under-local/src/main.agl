@@ -22,9 +22,8 @@ fn direct() -> Int {
 // The rename to the bare `current` would call the parameter.
 fn current() -> Int { 1 }
 
-fn legacy() -> Int
-  deprecated use current
-{
+@deprecated("use current")
+fn legacy() -> Int {
   current()
 }
 

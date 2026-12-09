@@ -3,7 +3,7 @@
 //! one a line, and its stdout and exit status must equal `expected.txt`
 //! and `status`. A case named `0NNN` accepts (status 0, nothing on
 //! stderr); one named `1NNN` rejects with a non-zero status, which `status`
-//! pins (QY-5).
+//! pins (QY-5), and its stderr must equal `stderr.txt` when that exists.
 //!
 //! Set `UPDATE_EXPECT=1` to rewrite the expected files from current output,
 //! then read every changed file before committing it.
@@ -105,10 +105,21 @@ fn query_suite() {
         }
         let expected = case.join("expected.txt");
         let status_file = case.join("status");
+        let stderr_file = case.join("stderr.txt");
         if update {
             std::fs::write(&expected, &stdout).unwrap();
             std::fs::write(&status_file, format!("{status}\n")).unwrap();
+            if !accepting {
+                std::fs::write(&stderr_file, stderr.as_bytes()).unwrap();
+            }
             continue;
+        }
+        if let Ok(want) = std::fs::read_to_string(&stderr_file)
+            && want != stderr
+        {
+            failures.push(format!(
+                "{name}: stderr differs\n--- expected\n{want}--- actual\n{stderr}"
+            ));
         }
         let want = std::fs::read_to_string(&expected).unwrap_or_default();
         if want != stdout {

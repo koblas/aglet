@@ -1,0 +1,7 @@
+module app
+
+import app.geo
+
+fn size(p: geo.Point) -> Int {
+  geo.norm(p)
+}

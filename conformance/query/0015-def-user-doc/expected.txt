@@ -1,0 +1,4 @@
+src/main.agl:5:4
+fn scale(x: Int; by: Int) -> Int
+/// Scales x by a factor.
+/// Never traps.

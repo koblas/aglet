@@ -1,0 +1,62 @@
+module app
+
+// D-62: the canonical spellings are accepted by `agl check`.
+fn forever() {
+  for {
+    break
+  }
+}
+
+fn absent(x: Option<Int>) -> Bool {
+  x.is_none()
+}
+
+fn failed(r: Result<Int, String>) -> Bool {
+  r.is_err()
+}
+
+fn double(n: Int) -> Int {
+  n * 2
+}
+
+// A body with a statement returns with `return`; that one is required.
+fn twice(n: Int) -> Int {
+  let m = n * 2
+  return m
+}
+
+// A `return` that leaves from inside a body is not the body's only
+// statement: a guard's `else`, an `if` branch, a match arm.
+fn first(m: Option<Int>) -> Int {
+  guard let Some(v) = m else {
+    return 0
+  }
+  if v > 1 {
+    return v
+  }
+  return 1
+}
+
+fn arm(n: Int) -> Int {
+  match n {
+    0 => {
+      return 1
+    },
+    _ => n,
+  }
+}
+
+fn negated_bool(; b: Bool) -> Bool {
+  !b
+}
+
+fn main() {
+  forever()
+  let _ = absent(None)
+  let _ = failed(Ok(1))
+  let _ = double(1)
+  let _ = twice(1)
+  let _ = negated_bool(b: true)
+  let _ = first(None)
+  let _ = arm(0)
+}

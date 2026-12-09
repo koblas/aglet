@@ -27,7 +27,7 @@
         ["BindPat", "lower k"],
         "punct =",
         ["PrefixExpr",
-          "error @",
+          "error ~",
           ["CallExpr",
             ["NameExpr", "lower h"],
             ["ArgList",

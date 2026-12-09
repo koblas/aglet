@@ -1,0 +1,20 @@
+module app.old
+
+import app.pricing
+
+@deprecated("use pricing.price_of")
+pub fn lookup(sku: Int; qty: Int) -> Int {
+  pricing.price_of(sku, qty: qty)
+}
+
+@deprecated
+pub fn reorder(a: Int; b: Int) -> Int {
+  pricing.price_of(b, qty: a)
+}
+
+@deprecated
+pub fn total(a: Int; b: Int) -> Int {
+  a + b
+}
+
+pub fn keep() -> Int { 1 }

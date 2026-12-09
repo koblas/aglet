@@ -1,0 +1,11 @@
+module billing
+
+pub fn price_of(sku: Int) -> Int { sku }
+
+fn secret(n: Int) -> Int { n }
+
+@deprecated("use price_of")
+pub fn lookup(sku: Int) -> Int { price_of(sku) }
+
+@deprecated("internal")
+pub fn hidden(sku: Int) -> Int { secret(sku) }

@@ -1,0 +1,11 @@
+module app
+
+// #621: the missing `return` and the redundant conversion are both fixed.
+pub fn f(n: Int) -> Int {
+  let m = n + 1
+  return m
+}
+
+fn main() {
+  let _ = f(1)
+}

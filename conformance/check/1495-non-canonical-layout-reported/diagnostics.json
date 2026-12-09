@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "count(), want: 3)\n/// ```\npub fn count() -> Int {\n  var n = 0\n  for {\n    n = n + 1\n    if n == 3 {\n      break\n    }\n  }\n",
+            "replace": "count(), want: 3)\n/// ```\npub fn count() -> Int {\n  var n = 0\n  while true {\n    n = n + 1\n    if n == 3 {\n      break\n    }\n  }\n",
             "span": {
               "end": {
                 "col": 3,
@@ -36,6 +36,46 @@
       "start": {
         "col": 13,
         "line": 9
+      }
+    }
+  },
+  {
+    "code": "format-loop-condition-redundant",
+    "docs": "agl explain format-loop-condition-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "for",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "write `for`"
+      }
+    ],
+    "message": "a loop with no condition is written `for { … }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
       }
     }
   },

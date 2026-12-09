@@ -1,0 +1,116 @@
+[
+  {
+    "because": [
+      {
+        "message": "`count` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 8
+          }
+        }
+      },
+      {
+        "message": "the guard on line 9 proved 0 or more",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 9
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 10 ended it",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(count)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "count.max(0)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "count",
+        "range": ".."
+      }
+    ],
+    "message": "`count` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 11
+      }
+    }
+  }
+]

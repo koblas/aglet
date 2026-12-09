@@ -1,0 +1,7 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+fn size(p: Point) -> Int {
+  p.x + p.y
+}

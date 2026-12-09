@@ -2,8 +2,7 @@ module app.text
 
 import std.string
 
-pub fn glue(parts: List<String>; separator: String) -> String
-  deprecated use string.join
-{
+@deprecated("use string.join")
+pub fn glue(parts: List<String>; separator: String) -> String {
   string.join(parts, separator: separator)
 }

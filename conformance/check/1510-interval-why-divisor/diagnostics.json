@@ -1,0 +1,106 @@
+[
+  {
+    "because": [
+      {
+        "message": "`b` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 5
+          }
+        }
+      },
+      {
+        "message": "the guard on line 6 proved 0 or more",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "b",
+        "range": "0.."
+      }
+    ],
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 7
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`z` is set to `0`, which is 0",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "z",
+        "range": "0..=0"
+      }
+    ],
+    "message": "the divisor `z` is always zero; take it as `Positive`, or guard it, as in `if z > 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 15
+      }
+    }
+  }
+]

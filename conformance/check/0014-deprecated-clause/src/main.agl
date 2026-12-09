@@ -8,15 +8,13 @@ type Missing = | Missing
 
 type Late = | Late
 
-pub fn lookup(io: Io, sku: pricing.Sku; currency: String) -> Result<Int, Cancelled>
-  deprecated use pricing.price_of
-{
+@deprecated("use pricing.price_of")
+pub fn lookup(io: Io, sku: pricing.Sku; currency: String) -> Result<Int, Cancelled> {
   pricing.price_of(io, sku, currency: currency)
 }
 
-fn head<T: Ord>(items: List<T>) -> Option<T>
-  deprecated use pricing.first
-{
+@deprecated("use pricing.first")
+fn head<T: Ord>(items: List<T>) -> Option<T> {
   pricing.first(items)
 }
 
@@ -24,9 +22,8 @@ fn check(code: Int) -> Result<(), Missing | Late> {
   Ok(())
 }
 
-fn verify(code: Int) -> Result<(), Late | Missing>
-  deprecated use check
-{
+@deprecated("use check")
+fn verify(code: Int) -> Result<(), Late | Missing> {
   check(code)
 }
 
@@ -37,15 +34,13 @@ impl Counter {
     Counter(self.count + by)
   }
 
-  fn add(self, by: Int) -> Counter
-    deprecated use Counter.bump
-  {
+  @deprecated("use Counter.bump")
+  fn add(self, by: Int) -> Counter {
     self.bump(by)
   }
 
-  fn merged(self, other: Self) -> Self
-    deprecated use Counter.join
-  {
+  @deprecated("use Counter.join")
+  fn merged(self, other: Self) -> Self {
     self.join(other)
   }
 
@@ -57,28 +52,24 @@ impl Counter {
     Counter(0)
   }
 
-  fn empty() -> Counter
-    deprecated use Counter.zero
-  {
+  @deprecated("use Counter.zero")
+  fn empty() -> Counter {
     Counter.zero()
   }
 }
 
-fn glue(parts: List<String>; separator: String) -> String
-  deprecated use string.join
-{
+@deprecated("use string.join")
+fn glue(parts: List<String>; separator: String) -> String {
   string.join(parts, separator: separator)
 }
 
-fn to_int(text: String) -> Option<Int>
-  deprecated use Int.parse
-{
+@deprecated("use Int.parse")
+fn to_int(text: String) -> Option<Int> {
   Int.parse(text)
 }
 
-fn billed() -> Int
-  deprecated use invoices.count
-{
+@deprecated("use invoices.count")
+fn billed() -> Int {
   invoices.count()
 }
 
@@ -86,14 +77,12 @@ fn apply(pair: (Int, String), step: fn(Int) -> Int; seen: Result<(), Missing | L
   step(1)
 }
 
-fn run(pair: (Int, String), step: fn(Int) -> Int; seen: Result<(), Late | Missing>) -> Int
-  deprecated use apply
-{
+@deprecated("use apply")
+fn run(pair: (Int, String), step: fn(Int) -> Int; seen: Result<(), Late | Missing>) -> Int {
   apply(pair, step, seen: seen)
 }
 
-fn top<T: pricing.Scored>(items: List<T>) -> Option<T>
-  deprecated use pricing.best
-{
+@deprecated("use pricing.best")
+fn top<T: pricing.Scored>(items: List<T>) -> Option<T> {
   pricing.best(items)
 }

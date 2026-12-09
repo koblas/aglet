@@ -19,10 +19,36 @@
     }
   },
   {
+    "because": [
+      {
+        "message": "`-1` is a literal",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 18
+          }
+        }
+      }
+    ],
     "code": "contract-requires-violated",
     "docs": "agl explain contract-requires-violated",
     "fixes": [],
+    "known": [
+      {
+        "expr": "-1",
+        "range": "-1..=-1"
+      }
+    ],
     "message": "this call makes `requires n > 0` of `positive` false: `n` is -1 here; guard the call, or pass a value the clause allows",
+    "needed": {
+      "clause": "n > 0",
+      "for": "the `requires` of `positive`"
+    },
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,29 @@
+module app
+
+// D-62: a negated test inside a larger expression, under parentheses, and
+// negated twice through parentheses.
+fn both(n: Int, x: Option<Int>) -> Bool {
+  n > 0 && !x.is_some()
+}
+
+fn in_if(r: Result<Int, String>) -> Int {
+  if !r.is_err() {
+    return 1
+  }
+  return 0
+}
+
+fn grouped(x: Option<Int>) -> Bool {
+  !(x.is_some())
+}
+
+fn twice(x: Option<Int>) -> Bool {
+  !(!x.is_some())
+}
+
+fn main() {
+  let _ = both(1, None)
+  let _ = in_if(Ok(1))
+  let _ = grouped(None)
+  let _ = twice(None)
+}

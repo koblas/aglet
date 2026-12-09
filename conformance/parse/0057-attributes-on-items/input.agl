@@ -1,0 +1,50 @@
+module m
+
+// Pins DOC-SPEC 5 Attributes grammar: an attribute is a line starting with `@`,
+// after the doc lines, above a function, a method or a type, or a bench (rule 4).
+// `deprecated`, `noalloc` and `budget` are ordinary names elsewhere (rule 5).
+
+/// Doc line first, then attributes in table order.
+@deprecated
+@noalloc
+pub fn a() -> Int { 1 }
+
+@deprecated("use a instead")
+fn b() -> Int { 1 }
+
+/// A deprecated type with a message.
+@deprecated("use Wide")
+type Narrow = { n: Int }
+
+@deprecated
+type Plain = { n: Int }
+
+impl Narrow {
+  /// A method.
+  @deprecated
+  @noalloc
+  pub fn get(self) -> Int { self.n }
+
+  @noalloc
+  fn peek(self) -> Int { self.n }
+}
+
+@budget(time: time.ms(5), allocs: 0)
+bench "adds" {
+  let _ = 1 + 1
+}
+
+@budget(time: time.ms(1), allocs: 1, bytes: 1024, copied: 0,)
+bench "trailing comma" {
+  let _ = 1
+}
+
+// The three words are plain names everywhere else (rule 5).
+fn deprecated(budget: Int, noalloc: Int) -> Int {
+  let time = budget + noalloc
+  time
+}
+
+fn use_them() -> Int {
+  deprecated(budget: 1, noalloc: 2)
+}

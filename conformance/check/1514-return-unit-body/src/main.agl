@@ -1,0 +1,31 @@
+module app
+
+// D-62: a body that is only `return`, `return ()` or `return (())` is
+// the formatter's (format-file-not-canonical drops it), never
+// format-return-redundant. `return (e)` is format-return-redundant, and
+// its fix writes the atom without the parentheses.
+fn a() { return () }
+
+fn b() { return (()) }
+
+fn c() { return }
+
+fn d() {
+  return (())
+}
+
+fn e(n: Int) -> Int {
+  return (n)
+}
+
+fn f(n: Int) -> Int {
+  return (n + 1)
+}
+
+fn main() {
+  a()
+  b()
+  c()
+  d()
+  let _ = e(1) + f(1)
+}

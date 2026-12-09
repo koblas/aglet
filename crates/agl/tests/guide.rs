@@ -28,6 +28,7 @@ const COMMANDS: &[(&str, &[&str])] = &[
     ("explain", &[]),
     ("guide", &[]),
     ("run", &["--"]),
+    ("query", &["--in"]),
 ];
 
 /// Flags the guide may show before or after any command.

@@ -13,13 +13,11 @@ impl Box {
 
   pub fn shown(self) -> Int { 1 }
 
-  fn secret(self) -> Int
-    deprecated use Box.shown
-  { 2 }
+  @deprecated("use Box.shown")
+  fn secret(self) -> Int { 2 }
 
-  pub fn tally(self) -> Int
-    deprecated use Box.hidden
-  { 0 }
+  @deprecated("use Box.hidden")
+  pub fn tally(self) -> Int { 0 }
 }
 
 pub fn build(width: Int) -> Box {
@@ -27,13 +25,11 @@ pub fn build(width: Int) -> Box {
 }
 
 impl Walk for Box {
-  fn walk(self) -> Int
-    deprecated use Box.shown
-  { 1 }
+  @deprecated("use Box.shown")
+  fn walk(self) -> Int { 1 }
 
-  fn named(width: Int) -> Box
-    deprecated use build
-  {
+  @deprecated("use build")
+  fn named(width: Int) -> Box {
     Box(width)
   }
 }

@@ -1,0 +1,10 @@
+module app
+
+// D-54: a `let` takes its interval from its initializer, -5 to 5, and the
+// diagnostic says so.
+fn need(n: Natural) -> Natural { n }
+
+fn f(x: Int) -> Natural {
+  let k = x.clamp(low: -5, high: 5)
+  return need(k)
+}

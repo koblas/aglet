@@ -1,0 +1,202 @@
+[
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 12
+          }
+        }
+      },
+      {
+        "message": "the arm on line 14 proved 0 to 20",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(k)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "0..=20"
+      }
+    ],
+    "message": "`k` may be more than 9",
+    "needed": {
+      "for": "`n: Small` in `small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 14
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 21
+          }
+        }
+      },
+      {
+        "message": "a deferred call reads `s` at block exit",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(s)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.max(0)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 23
+      }
+    }
+  }
+]

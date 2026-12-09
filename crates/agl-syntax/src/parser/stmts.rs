@@ -51,6 +51,11 @@ fn stmt_seq(p: &mut Parser<'_>) {
 }
 
 fn stmt(p: &mut Parser<'_>) {
+    // No attribute sits on a statement: it is read, for `crate::attrs` to
+    // report, and the statement after it parses as usual.
+    if super::attrs::lines(p, false) && p.at_any_closer() {
+        return;
+    }
     match p.current() {
         TokenKind::Keyword(Keyword::Let) => let_stmt(p),
         TokenKind::Keyword(Keyword::Var) => var_stmt(p),
@@ -570,7 +575,7 @@ fn while_stmt(p: &mut Parser<'_>, m: Marker) {
 
 /// E0044 for `while (true)`, C's endless loop: the condition at raw tokens
 /// `start..=end` is `true` inside parentheses. Bare `while true` parses, and
-/// the formatter rewrites it (E0010).
+/// the checker reports it (`format-loop-condition-redundant`).
 fn paren_true(p: &mut Parser<'_>, kw: usize, start: usize, end: usize) {
     if p.cur.raw_kind(start) != TokenKind::Punct(Punct::LParen) {
         return;

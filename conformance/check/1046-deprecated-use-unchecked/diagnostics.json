@@ -26,35 +26,35 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "string.join",
+            "replace": "string.join([\"a\"], separator: \",\")",
             "span": {
               "end": {
-                "col": 20,
-                "line": 26
+                "col": 43,
+                "line": 23
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 26
+                "line": 23
               }
             }
           }
         ],
-        "title": "rename the call to `string.join`"
+        "title": "replace the call with the body of `glue`"
       }
     ],
-    "message": "`glue` is deprecated: use `string.join`",
+    "message": "`glue` is deprecated: use string.join",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 20,
-        "line": 26
+        "line": 23
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 26
+        "line": 23
       }
     }
   },
@@ -66,35 +66,35 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "invoices.count",
+            "replace": "invoices.count()",
             "span": {
               "end": {
-                "col": 16,
-                "line": 27
+                "col": 18,
+                "line": 24
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 27
+                "line": 24
               }
             }
           }
         ],
-        "title": "rename the call to `invoices.count`"
+        "title": "replace the call with the body of `billed`"
       }
     ],
-    "message": "`billed` is deprecated: use `invoices.count`",
+    "message": "`billed` is deprecated: use invoices.count",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 27
+        "line": 24
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 27
+        "line": 24
       }
     }
   },
@@ -106,35 +106,35 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "Int.parse",
+            "replace": "Int.parse(\"3\")",
             "span": {
               "end": {
-                "col": 9,
-                "line": 31
+                "col": 14,
+                "line": 28
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 31
+                "line": 28
               }
             }
           }
         ],
-        "title": "rename the call to `Int.parse`"
+        "title": "replace the call with the body of `to_int`"
       }
     ],
-    "message": "`to_int` is deprecated: use `Int.parse`",
+    "message": "`to_int` is deprecated: use Int.parse",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 31
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 31
+        "line": 28
       }
     }
   },
@@ -146,35 +146,35 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "trail.count",
+            "replace": "trail.count()",
             "span": {
               "end": {
-                "col": 9,
-                "line": 43
+                "col": 11,
+                "line": 39
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 43
+                "line": 39
               }
             }
           }
         ],
-        "title": "rename the call to `trail.count`"
+        "title": "replace the call with the body of `logged`"
       }
     ],
-    "message": "`logged` is deprecated: use `trail.count`",
+    "message": "`logged` is deprecated: use trail.count",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 43
+        "line": 39
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 43
+        "line": 39
       }
     }
   }

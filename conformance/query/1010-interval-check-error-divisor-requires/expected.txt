@@ -1,0 +1,12 @@
+src/main.agl:10:12-10:23: error[contract-requires-violated] this call makes `requires n > 0` of `positive` false: `n` is ..=0 here; guard the call, or pass a value the clause allows
+  known:    at most 0
+  needed:   `n > 0`, for the `requires` of `positive`
+  because:  `b` is a parameter of type `Int`
+            the guard on line 9 proved at most 0
+  docs: agl explain contract-requires-violated
+src/main.agl:10:30-10:31: error[contract-divisor-zero] the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`
+  known:    at most 0
+  needed:   `!= 0`, for a divisor
+  because:  `b` is a parameter of type `Int`
+            the guard on line 9 proved at most 0
+  docs: agl explain contract-divisor-zero

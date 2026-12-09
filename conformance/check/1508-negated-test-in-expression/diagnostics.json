@@ -1,0 +1,258 @@
+[
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "is_none",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `is_none()`"
+      }
+    ],
+    "message": "`!` over `is_some()` is written `is_none()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "is_ok",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "write `is_ok()`"
+      }
+    ],
+    "message": "`!` over `is_err()` is written `is_ok()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          },
+          {
+            "replace": "is_none",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "write `is_none()`"
+      }
+    ],
+    "message": "`!` over `is_some()` is written `is_none()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x.is_some(",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 4,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 21
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "remove both `!`"
+      }
+    ],
+    "message": "two `!` over `is_some()` cancel: it is written `is_some()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 21
+      }
+    }
+  }
+]

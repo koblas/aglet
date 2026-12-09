@@ -1,0 +1,12 @@
+module app
+
+// Pins --diff: removing `@deprecated` from a function is major (AT-16), even with
+// its body unchanged.
+
+pub fn price(sku: String) -> Int {
+  sku.len()
+}
+
+pub fn cost(sku: String) -> Int {
+  price(sku)
+}

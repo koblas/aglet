@@ -1,0 +1,22 @@
+module app
+
+// D-62: `agl fix` rewrites `while true` to `for`, keeping the label.
+fn forever() {
+  while true {
+    break
+  }
+}
+
+fn labelled(xs: List<Int>) {
+  outer: while true {
+    match xs.len() {
+      0 => break outer,
+      _ => {},
+    }
+  }
+}
+
+fn main() {
+  forever()
+  labelled([])
+}

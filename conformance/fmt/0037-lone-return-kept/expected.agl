@@ -1,0 +1,17 @@
+module app
+
+// D-62: a body that is only `return e` is `agl fix`'s to change, not the
+// formatter's, in a function, a method and a lambda.
+fn double(n: Int) -> Int {
+  return n * 2
+}
+
+impl User {
+  fn label(self) -> String {
+    return self.name
+  }
+}
+
+fn names(us: List<User>) -> List<String> {
+  us.map(fn(u) { return u.name })
+}

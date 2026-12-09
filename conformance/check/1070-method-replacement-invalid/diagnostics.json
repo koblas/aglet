@@ -1,58 +1,20 @@
 [
   {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "a method must be replaced by a method of its own type, so that `x.m(…)` renames to `x.g(…)`: `string.join` is not one",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 31,
-        "line": 10
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 10
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `Pad.step` does not name a function of type `Pad`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 28,
-        "line": 14
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 14
-      }
-    }
-  },
-  {
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
+    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
-        "line": 26
+        "col": 29,
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 26
+        "col": 3,
+        "line": 25
       }
     }
   },
@@ -66,31 +28,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 35
+        "line": 34
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 35
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "`tally` is `pub` but its replacement `Box.hidden` is not, so some callers could not use the replacement; mark it `pub`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 30,
-        "line": 21
-      },
-      "file": "src/shapes/shapes.agl",
-      "start": {
-        "col": 20,
-        "line": 21
+        "line": 34
       }
     }
   },
@@ -98,18 +41,18 @@
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
+    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 29,
-        "line": 31
+        "col": 31,
+        "line": 28
       },
       "file": "src/shapes/shapes.agl",
       "start": {
-        "col": 5,
-        "line": 31
+        "col": 3,
+        "line": 28
       }
     }
   },
@@ -117,58 +60,56 @@
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
+    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 25,
-        "line": 35
+        "col": 27,
+        "line": 31
       },
       "file": "src/shapes/shapes.agl",
       "start": {
-        "col": 5,
-        "line": 35
+        "col": 3,
+        "line": 31
       }
     }
   },
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "shown",
-            "span": {
-              "end": {
-                "col": 23,
-                "line": 42
-              },
-              "file": "src/shapes/shapes.agl",
-              "start": {
-                "col": 17,
-                "line": 42
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `shown`"
-      }
-    ],
-    "message": "`Box.secret` is deprecated: use `Box.shown`",
+    "fixes": [],
+    "message": "`Box.secret` is deprecated: use Box.shown",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 23,
-        "line": 42
+        "line": 38
       },
       "file": "src/shapes/shapes.agl",
       "start": {
         "col": 17,
-        "line": 42
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Box.tally` is deprecated: use Box.hidden",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 67,
+        "line": 38
+      },
+      "file": "src/shapes/shapes.agl",
+      "start": {
+        "col": 62,
+        "line": 38
       }
     }
   }

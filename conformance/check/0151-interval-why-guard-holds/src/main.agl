@@ -1,0 +1,21 @@
+module app
+
+// D-54's accepting side: the same guards prove what the positions need,
+// so there is nothing to explain.
+type Small = Int in 0..=5
+
+fn need(n: Small) -> Small { n }
+
+fn f(k: Int) -> Small {
+  if k >= 0 && k <= 5 {
+    return need(k)
+  }
+  return 0
+}
+
+fn g(a: Int; b: Int) -> Int {
+  if b > 0 {
+    return a / b
+  }
+  return 0
+}

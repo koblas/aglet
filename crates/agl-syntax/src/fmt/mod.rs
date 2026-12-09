@@ -27,13 +27,30 @@ pub use imports::import_key;
 
 use crate::diag::{Diagnostic, Severity};
 use crate::syntax_kind::SyntaxKind;
-use crate::token::{Keyword, Punct, Token, TokenKind};
+use crate::token::{Punct, Token, TokenKind};
 use crate::tree::{Child, Tree};
 use crate::{Parsed, Root, parse_root};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// The line width.
 pub const WIDTH: usize = 100;
+
+/// Whether an expression of kind `kind`, its redundant parentheses
+/// dropped, is an atom: a `fn`, `law`, `test` or `bench` body whose one
+/// statement is an atom, with no comment, prints on one line (F-3).
+/// `agl check`'s `format-return-redundant` fix writes such a body flat by
+/// the same test.
+pub fn is_atom(kind: Option<SyntaxKind>) -> bool {
+    matches!(
+        kind,
+        Some(
+            SyntaxKind::Literal
+                | SyntaxKind::StringLit
+                | SyntaxKind::NameExpr
+                | SyntaxKind::TodoExpr
+        )
+    )
+}
 
 /// Why a source text was not formatted.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,19 +196,12 @@ pub(crate) fn has_errors(parsed: &Parsed) -> bool {
 /// function type keeps it, and so does a lambda, whose result is otherwise
 /// inferred. A comment inside keeps it too. For a field pattern that binds
 /// the field's own name, `total: total`: the label, the `:` and the
-/// `FieldPat` node, leaving the bare `total` (spec section 7). For a
-/// function or closure body that is only `return x`: the `return` token,
-/// and the `ReturnStmt` in `returns`, which prints and compares as the
-/// `ExprStmt` `x` (spec section 7, "Function results"). For `while true`:
-/// the `while` token in `renames`, printed as `for`, the `true` literal
-/// dropped, and the loop in `loops`, which compares as a `LoopStmt` (spec
-/// section 7, "A loop with no condition").
+/// `FieldPat` node, leaving the bare `total` (spec section 7). For a body
+/// that ends in `return` or `return ()`: those statements (spec section 7,
+/// "Function results").
 pub(crate) struct UnitResults {
     pub(crate) tokens: HashSet<u32>,
     pub(crate) nodes: HashSet<u32>,
-    pub(crate) returns: HashSet<u32>,
-    pub(crate) loops: HashSet<u32>,
-    pub(crate) renames: HashMap<u32, &'static str>,
     /// For each dropped final `return`: its tokens, and the `}` that takes
     /// their comments. For each dropped `-> ()` before a clause or a body:
     /// its `->`, and the clause's or body's first token.
@@ -202,9 +212,6 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
     let mut out = UnitResults {
         tokens: HashSet::new(),
         nodes: HashSet::new(),
-        returns: HashSet::new(),
-        loops: HashSet::new(),
-        renames: HashMap::new(),
         ends: Vec::new(),
     };
     let len = u32::try_from(tree.len()).unwrap_or(u32::MAX);
@@ -214,10 +221,7 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
             continue;
         }
         if matches!(tree.kind(n), Some(SyntaxKind::FnDecl | SyntaxKind::Lambda)) {
-            lone_return(tree, tokens, n, &mut out);
-        }
-        if tree.kind(n) == Some(SyntaxKind::WhileStmt) {
-            while_true(tree, tokens, n, &mut out);
+            final_return(tree, tokens, n, &mut out);
         }
         if !matches!(
             tree.kind(n),
@@ -316,35 +320,6 @@ fn next_start(tree: &Tree, tokens: &[Token], kids: &[Child], result: u32) -> Opt
     })
 }
 
-/// `while true { … }` prints as `for { … }`: the condition is the literal
-/// `true` itself. A parenthesised `true` is E0044, and a comment cannot sit
-/// between `while` and `true`, so neither reaches here.
-fn while_true(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
-    let kind = |t: u32| tokens.get(t as usize).map(|k| k.kind);
-    // A label's two tokens come first.
-    let mut kids = tree.children(n).iter().filter(|c| {
-        !matches!(c, Child::Token(t) if matches!(
-            kind(*t),
-            Some(TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment)
-        ))
-    });
-    if crate::loops::label_of(tree, tokens, n).is_some() {
-        kids.nth(1);
-    }
-    let (Some(Child::Token(kw)), Some(Child::Node(cond))) = (kids.next(), kids.next()) else {
-        return;
-    };
-    if kind(*kw) == Some(TokenKind::Keyword(Keyword::While))
-        && let [Child::Token(lit)] = tree.children(*cond)
-        && kind(*lit) == Some(TokenKind::Keyword(Keyword::True))
-    {
-        out.renames.insert(*kw, "for");
-        out.tokens.insert(*lit);
-        out.nodes.insert(*cond);
-        out.loops.insert(n);
-    }
-}
-
 /// `total: total` with nothing else between: drop the label, the `:` and
 /// the `FieldPat` node, keeping the `BindPat`.
 fn field_shorthand(src: &str, tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
@@ -379,15 +354,15 @@ fn field_shorthand(src: &str, tree: &Tree, tokens: &[Token], n: u32, out: &mut U
     }
 }
 
-/// Drops a redundant `return` at the end of the body of `FnDecl` or
-/// `Lambda` `n` (spec section 7, "Function results"):
-/// - the body is only `return x`: the `return`, so it prints `{ x }`;
-/// - the body ends in `return` or `return ()`: the whole statement, as a
-///   `()` result needs no `return`. Its comments move to the body's `}`.
+/// Drops the trailing `return` and `return ()` statements of the body of
+/// `FnDecl` or `Lambda` `n`, as a `()` result needs no `return` (spec
+/// section 7, "Function results"). Their comments move to the body's `}`.
+/// A body that is only `return x` is `format-return-redundant`, which
+/// `agl fix` rewrites, not the formatter.
 ///
 /// Only a body: in an `if` branch or a `match` arm, `return` leaves the
-/// enclosing function, and the bare value would not.
-fn lone_return(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
+/// enclosing function.
+fn final_return(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
     let node_kids = |m: u32| {
         tree.children(m).iter().filter_map(|c| match c {
             Child::Node(k) => Some(*k),
@@ -436,14 +411,6 @@ fn lone_return(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
         out.nodes.extend(chain);
         out.ends.push((dropped, close));
         kept -= 1;
-    }
-    // What is left is only `return x`: print `{ x }`.
-    if kept == 1
-        && let Some(&stmt) = entries.first()
-        && let Some((kw, _, false)) = return_parts(tree, tokens, stmt)
-    {
-        out.tokens.insert(kw);
-        out.returns.insert(stmt);
     }
 }
 

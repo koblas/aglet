@@ -101,11 +101,18 @@ impl<'a> Ast<'a> {
         let mut out = String::new();
         let mut at = span.start as usize;
         let end = span.end as usize;
-        let comments = self.parsed.tokens.iter().filter(|t| {
-            matches!(t.kind, TokenKind::Comment | TokenKind::DocComment)
-                && t.span.start >= span.start
-                && t.span.end <= span.end
-        });
+        // Tokens are in source order: start at the first in the span.
+        let tokens = &self.parsed.tokens;
+        let first = tokens.partition_point(|t| t.span.start < span.start);
+        let comments = tokens
+            .get(first..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|t| t.span.start < span.end)
+            .filter(|t| {
+                matches!(t.kind, TokenKind::Comment | TokenKind::DocComment)
+                    && t.span.end <= span.end
+            });
         for c in comments {
             out.push_str(self.src.get(at..c.span.start as usize).unwrap_or_default());
             out.push(' ');
@@ -183,6 +190,18 @@ impl<'a> Ast<'a> {
         self.tokens(n).find(|&t| {
             self.token(t)
                 .is_some_and(|tok| tok.kind == TokenKind::Upper)
+        })
+    }
+
+    /// The `@name` attribute of declaration `n` (DOC-SPEC 5 "Attributes").
+    pub(crate) fn attribute(&self, n: u32, name: &str) -> Option<u32> {
+        self.nodes(n).find(|&a| {
+            self.kind(a) == Some(SyntaxKind::Attribute)
+                && self.tokens(a).any(|t| {
+                    self.token(t)
+                        .is_some_and(|tok| tok.kind == TokenKind::Lower)
+                        && self.text(t) == name
+                })
         })
     }
 

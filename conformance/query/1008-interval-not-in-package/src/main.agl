@@ -1,0 +1,4 @@
+module app
+
+// The place names a file that is not in the package: a usage error.
+fn f(k: Int) -> Int { k }

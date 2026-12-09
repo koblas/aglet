@@ -77,18 +77,23 @@ syntax_kinds! {
     ParamList,
     /// `Param = [ Mode ] "self" | lower ":" [ Mode ] Type`.
     Param,
-    /// `Clause = "requires" Expr | "ensures" Expr | "noalloc"
-    /// | "deprecated" "use" FnPath`.
+    /// `Clause = "requires" Expr | "ensures" Expr`, or a stale `noalloc` or
+    /// `deprecated [ use FnPath ]` clause, parsed only to report it.
     Clause,
-    /// `FnPath = [ lower "." ] [ Upper "." ] lower`.
+    /// The dotted names after a stale `deprecated use`, kept for their text.
     FnPath,
+    /// `Attribute = "@" lower [ "(" AttrArg { "," AttrArg } [ "," ] ")" ]`.
+    Attribute,
+    /// `AttrArg = [ lower ":" ] Expr`.
+    AttrArg,
     /// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`.
     ConstDecl,
     /// `ForeignDecl`.
     ForeignDecl,
     /// `BenchDecl`.
     BenchDecl,
-    /// `Budget = ( "time" | "allocs" | "bytes" | "copied" ) ":" Expr`.
+    /// `( "time" | "allocs" | "bytes" | "copied" ) ":" Expr` in a stale
+    /// `bench "n" budget(...)`, parsed only to report it.
     Budget,
 
     /// `TypePath [ TypeArgs ]`, with `TypePath = [ lower "." ] ( Upper | "Self" )`.

@@ -1,5 +1,4 @@
-pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error>
-  deprecated use price_of
-{
-  price_of(io, source, sku)
+@deprecated
+pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error> {
+  price_of(io, source, sku, currency: Currency.Usd)
 }

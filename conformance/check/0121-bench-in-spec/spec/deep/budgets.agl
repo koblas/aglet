@@ -3,6 +3,7 @@ module app.spec.deep
 import app
 
 // Any `spec/**/*.agl` file may hold a bench, not only a `*.spec.agl` (TS-12).
-bench "sum of three" budget(allocs: 0, copied: 0) {
+@budget(allocs: 0, copied: 0)
+bench "sum of three" {
   let _ = app.sum([1, 2, 3])
 }

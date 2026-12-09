@@ -39,7 +39,7 @@ grow from what models actually write.
 | `foreign-yield-statement` | `yield` | Return a `Seq` built with `Seq.unfold` | Built |
 | `foreign-interpolation-syntax` | `${x}`, `\(x)`, `format!(...)`, `"%d" % n`, backtick strings | An `f` literal, `f"{x}"` | Built |
 | `foreign-test-form` | `test name { }`, `expect`, `#[test]`, `assert_eq!`, `func TestX(t *testing.T)` | `fn test_name(t: Test)` in a `_test.agl` file, with `t.equal(got, want: w)` | Built |
-| `foreign-endless-loop` | `loop { }`, `while (true)`, `for (;;)` | `for { }`; `while true` is not canonical (`format-file-not-canonical`) | Built |
+| `foreign-endless-loop` | `loop { }`, `while (true)`, `for (;;)` | `for { }`; `while true` is not canonical (`format-loop-condition-redundant`, which `agl fix` rewrites) | Built |
 
 `foreign-interpolation-syntax` is foreign string interpolation. Block comments, `/* ... */`, which
 DOC-SPEC 1 rules out, are `foreign-block-comment`, a provisional name; aglet builds that one.

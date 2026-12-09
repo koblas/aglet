@@ -3,7 +3,9 @@ module m
 fn f(x: Int)
   -> Int
   // why
-{ x }
+{
+  return x
+}
 
 fn g()
   // kept from a dropped result

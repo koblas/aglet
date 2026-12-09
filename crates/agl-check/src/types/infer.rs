@@ -41,6 +41,7 @@ mod linear;
 mod old;
 mod pattern;
 mod reach;
+mod rewrite;
 mod select;
 mod stand_in;
 mod undecided;
@@ -898,10 +899,6 @@ pub(crate) struct Facts {
     /// Each callee `T` of a conversion `T(value)`: the numeric type it
     /// converts to (design 050).
     pub(crate) conversions: HashMap<u32, Prim>,
-    /// The safe edits that put typed code into canonical form, which
-    /// `agl fmt` applies before it formats: each removes a conversion to
-    /// the type its value already has (design 050).
-    pub(crate) rewrites: Vec<Vec<Edit>>,
     /// Each node that names a package function or constant: a callee, a
     /// method, an associated function or constant, a qualified name.
     pub(crate) items: HashMap<u32, crate::items::Item>,
@@ -979,6 +976,9 @@ pub(crate) struct Facts {
     /// Each scoped literal that takes resources from its surroundings: the
     /// bindings it takes (design 048).
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
+    /// What `agl query interval` found at [`Env::interval_at`], in its
+    /// unit (design 633).
+    pub(crate) interval: Option<crate::query::interval::Answer>,
 }
 
 impl Facts {
@@ -1107,6 +1107,34 @@ impl Walk<'_, '_> {
 
     fn error(&mut self, code: &'static str, span: Span, message: String) {
         self.out.push(Diagnostic::error(code, span, message));
+    }
+
+    /// `call-attribute-arguments-mismatch` for a `@budget` value `ty` of
+    /// the wrong type: `time:` takes a `Duration`, the other labels an
+    /// `Int` (DOC-SPEC 5 rule 3). An unlabeled or unknown argument is the
+    /// parser's to report.
+    fn budget_value(&mut self, arg: u32, ty: &Ty) {
+        let Some(label) = self.ast.lower(arg) else {
+            return;
+        };
+        let label = self.ast.text(label);
+        let want = match label {
+            "time" => Ty::Named(Def::Std("time", "Duration"), Vec::new()),
+            "allocs" | "bytes" | "copied" => Ty::Prim(Prim::Int),
+            _ => return,
+        };
+        if matches!(self.tab.shallow(ty), Ty::Unknown) || self.fits(ty, &want) {
+            return;
+        }
+        let Some(value) = self.ast.nodes(arg).next() else {
+            return;
+        };
+        let (w, f) = (self.name_of(&want), self.name_of(ty));
+        self.error(
+            "call-attribute-arguments-mismatch",
+            self.ast.span(value),
+            format!("the `@budget` value `{label}:` must be of type `{w}`, not `{f}`"),
+        );
     }
 
     fn mismatch(&mut self, span: Span, expected: &Ty, found: &Ty) {
@@ -1298,6 +1326,9 @@ impl Walk<'_, '_> {
             }
         }
         let ty = self.synth(frame);
+        if let Some(k) = kind {
+            self.judge_rewrite(node, k);
+        }
         self.release_join(node, &ty);
         if tail {
             self.missing_return(node, &ty, errs_at);
@@ -1489,6 +1520,11 @@ impl Walk<'_, '_> {
             },
             SyntaxKind::BenchDecl => match kind {
                 SyntaxKind::Block => Expect::Discard,
+                // `@budget`'s values are typed with no expectation and
+                // judged when their `AttrArg` closes (DOC-SPEC 5 rule 3).
+                SyntaxKind::Attribute if self.ast.attribute(pnode, "budget") == Some(n) => {
+                    Expect::None
+                }
                 _ => return None,
             },
             SyntaxKind::ConstDecl => Expect::Ty(p_ann.unwrap_or(Ty::Unknown)),
@@ -2335,6 +2371,10 @@ impl Walk<'_, '_> {
                 self.default_lits();
                 Ty::Unit
             }
+            SyntaxKind::AttrArg => {
+                self.budget_value(n, &kid(0));
+                Ty::Unit
+            }
             _ => Ty::Unit,
         };
         let ty = if is_expr(kind) {
@@ -2723,10 +2763,18 @@ impl Walk<'_, '_> {
         // would leave them (an unknown name, a bad `?`, an `if` with no
         // `else`). The one exception is the tail's own value not fitting
         // the result: E0200, after which the tail carries the result type.
-        let inside = self.out.get(errs_at..).unwrap_or_default();
-        let mismatched = match inside {
-            [] => false,
-            [d] if agl_syntax::codes::TYPE_MISMATCH.contains(&d.code) => {
+        // A `format` spelling is no cause: `return` keeps it (#621).
+        // The read stops at the second cause, so a tail with many is not
+        // scanned whole; the `format` diagnostics before it are passed over.
+        let mut causes = self
+            .out
+            .get(errs_at..)
+            .unwrap_or_default()
+            .iter()
+            .filter(|d| !agl_syntax::codes::is_format(d.code));
+        let mismatched = match (causes.next(), causes.next()) {
+            (None, _) => false,
+            (Some(d), None) if agl_syntax::codes::TYPE_MISMATCH.contains(&d.code) => {
                 let value = self.ast.nodes(stmt).next().map(|e| self.ast.span(e));
                 match &self.value_mismatch {
                     Some((at, found))
@@ -6948,18 +6996,26 @@ impl Walk<'_, '_> {
             .map(|(&n, _)| n)
             .collect();
         abs_callees.sort_unstable();
+        // `agl query interval` asks about a point of this file.
+        let query = self
+            .env
+            .interval_at
+            .and_then(|(u, at)| (u == self.unit).then_some(at));
         // A file with nothing to prove builds no prover.
         if !proofs.is_empty()
             || !self.div_sites.is_empty()
             || !self.req_sites.is_empty()
             || !self.arith_sites.is_empty()
             || !abs_callees.is_empty()
+            || query.is_some()
         {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
             let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
             let fits = prover.fits(&self.arith_sites, &abs_callees);
+            let answer = query.map(|at| prover.query(at));
+            self.facts.interval = answer;
             self.facts.proved.extend(proved);
             self.facts.fits.extend(fits);
             if self.env.api {
@@ -7065,6 +7121,7 @@ impl Walk<'_, '_> {
                     &t,
                     &pt,
                     format!("passed as `mut {pn}`, so the call may write back any `{pn}`"),
+                    false,
                 );
             }
         }
@@ -7096,14 +7153,17 @@ impl Walk<'_, '_> {
                     &t,
                     &st,
                     "the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base".to_string(),
+                    true,
                 );
             }
         }
     }
 
     /// E0700 at place `x` of type `t` when a callee may write back any
-    /// value of the wider type `wide` into it (decision IV-7).
-    fn written_back(&mut self, x: u32, t: &Ty, wide: &Ty, how: String) {
+    /// value of the wider type `wide` into it (decision IV-7), `receiver`
+    /// when `x` is a `mut self` receiver; with what was known, needed and
+    /// why when both have an integer range (IX-5).
+    fn written_back(&mut self, x: u32, t: &Ty, wide: &Ty, how: String, receiver: bool) {
         if matches!(wide, Ty::Never | Ty::Unknown | Ty::Var(_) | Ty::Param(_)) {
             return;
         }
@@ -7114,11 +7174,13 @@ impl Walk<'_, '_> {
             return;
         }
         let ln = self.name_of(&level);
-        self.error(
+        let mut d = Diagnostic::error(
             "contract-refinement-not-proved",
             self.ast.span(x),
             format!("this `{ln}` place is {how}, which nothing proves lies in `{ln}`"),
         );
+        d.interval = interval::written_back(self, x, &level, wide, receiver).map(Box::new);
+        self.out.push(d);
     }
 
     /// `t` and each refinement it refines, while each is a refinement.

@@ -7,10 +7,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "invoices.count",
+            "replace": "invoices.count()",
             "span": {
               "end": {
-                "col": 9,
+                "col": 11,
                 "line": 4
               },
               "file": "src/bill.agl",
@@ -35,10 +35,10 @@
             }
           }
         ],
-        "title": "rename the call to `invoices.count` and import `billing.invoices`"
+        "title": "replace the call with the body of `billed` and import `billing.invoices`"
       }
     ],
-    "message": "`billed` is deprecated: use `invoices.count`",
+    "message": "`billed` is deprecated: use invoices.count",
     "related": [],
     "severity": "error",
     "span": {
@@ -61,10 +61,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "invoices.count",
+            "replace": "invoices.count()",
             "span": {
               "end": {
-                "col": 20,
+                "col": 22,
                 "line": 4
               },
               "file": "src/bill.agl",
@@ -89,10 +89,10 @@
             }
           }
         ],
-        "title": "rename the call to `invoices.count` and import `billing.invoices`"
+        "title": "replace the call with the body of `billed` and import `billing.invoices`"
       }
     ],
-    "message": "`billed` is deprecated: use `invoices.count`",
+    "message": "`billed` is deprecated: use invoices.count",
     "related": [],
     "severity": "error",
     "span": {
@@ -110,43 +110,8 @@
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "rates.rate",
-            "span": {
-              "end": {
-                "col": 15,
-                "line": 6
-              },
-              "file": "src/charge.agl",
-              "start": {
-                "col": 3,
-                "line": 6
-              }
-            }
-          },
-          {
-            "replace": "import app.rates",
-            "span": {
-              "end": {
-                "col": 24,
-                "line": 3
-              },
-              "file": "src/charge.agl",
-              "start": {
-                "col": 1,
-                "line": 3
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `rates.rate` and import `app.rates`"
-      }
-    ],
-    "message": "`rates.charge` is deprecated: use `rates.rate`",
+    "fixes": [],
+    "message": "`rates.charge` is deprecated: use rates.rate",
     "related": [],
     "severity": "error",
     "span": {
@@ -169,10 +134,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "rates.rate",
+            "replace": "rates.rate(\"b\")",
             "span": {
               "end": {
-                "col": 17,
+                "col": 22,
                 "line": 6
               },
               "file": "src/late.agl",
@@ -197,10 +162,10 @@
             }
           }
         ],
-        "title": "rename the call to `rates.rate` and import `app.rates`"
+        "title": "replace the call with the body of `pricing.lookup` and import `app.rates`"
       }
     ],
-    "message": "`pricing.lookup` is deprecated: use `rates.rate`",
+    "message": "`pricing.lookup` is deprecated: use rates.rate",
     "related": [],
     "severity": "error",
     "span": {
@@ -223,16 +188,16 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "rates.rate",
+            "replace": "rates.rate(\"a\")",
             "span": {
               "end": {
-                "col": 17,
-                "line": 13
+                "col": 22,
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 13
+                "line": 12
               }
             }
           },
@@ -251,21 +216,21 @@
             }
           }
         ],
-        "title": "rename the call to `rates.rate` and import `app.rates`"
+        "title": "replace the call with the body of `pricing.lookup` and import `app.rates`"
       }
     ],
-    "message": "`pricing.lookup` is deprecated: use `rates.rate`",
+    "message": "`pricing.lookup` is deprecated: use rates.rate",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 17,
-        "line": 13
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 13
+        "line": 12
       }
     }
   },
@@ -277,10 +242,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "string.join",
+            "replace": "string.join([\"a\"], separator: json.encode(1))",
             "span": {
               "end": {
-                "col": 12,
+                "col": 46,
                 "line": 7
               },
               "file": "src/words.agl",
@@ -305,10 +270,10 @@
             }
           }
         ],
-        "title": "rename the call to `string.join` and import `std.string`"
+        "title": "replace the call with the body of `text.glue` and import `std.string`"
       }
     ],
-    "message": "`text.glue` is deprecated: use `string.join`",
+    "message": "`text.glue` is deprecated: use string.join",
     "related": [],
     "severity": "error",
     "span": {

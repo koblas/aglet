@@ -4,21 +4,18 @@ import std.string
 import audit.trail
 import billing.invoices
 
-fn glue(parts: List<String>; separator: String) -> String
-  deprecated use string.join
-{
+@deprecated("use string.join")
+fn glue(parts: List<String>; separator: String) -> String {
   string.join(parts, separator: separator)
 }
 
-fn to_int(text: String) -> Option<Int>
-  deprecated use Int.parse
-{
+@deprecated("use Int.parse")
+fn to_int(text: String) -> Option<Int> {
   Int.parse(text)
 }
 
-fn billed() -> Int
-  deprecated use invoices.count
-{
+@deprecated("use invoices.count")
+fn billed() -> Int {
   invoices.count()
 }
 
@@ -33,9 +30,8 @@ fn parsed() -> Option<Int> {
 
 // `audit` does not load (no agl.toml at deps/audit): its replacement is
 // taken as written, unchecked (N-28).
-fn logged() -> Int
-  deprecated use trail.count
-{
+@deprecated("use trail.count")
+fn logged() -> Int {
   trail.count()
 }
 

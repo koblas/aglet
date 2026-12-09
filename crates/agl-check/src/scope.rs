@@ -7,8 +7,9 @@
 //! 007 give the scope of each binding form and how upper-case names and
 //! members resolve.
 
-use crate::deprecate::{Deprecations, FnKey, Home, Replacement};
+use crate::deprecate::{Deprecations, FnKey};
 use crate::imports::{FileImports, Target, delete_line};
+use crate::inline;
 use crate::items::{Item, ItemKind, ItemTable, Shape};
 use crate::modules::Package;
 use crate::std_lib;
@@ -281,24 +282,18 @@ enum Want {
     TypeOrCtor,
 }
 
-/// How a file reaches a replacement.
-#[derive(Clone)]
-enum Via {
-    /// By its bare name: the same module, or a prelude type.
-    Here,
-    /// Through an import of the file, by its bound name.
-    Import(String),
-    /// Through a new import: its path and the name it binds.
-    Add(String, String),
-}
-
-/// An E0170 whose fix is settled after the walk.
-struct Rename {
+/// A `name-function-deprecated` whose inline fix gets its import edits
+/// after the walk, when every import's uses are counted.
+struct Inline {
     at: usize,
-    edit: Edit,
-    what: &'static str,
+    planned: inline::Planned,
+    title: String,
+    /// The imports the fix adds: (path, name it binds).
+    adds: Vec<(String, String)>,
+    /// The import the deprecated path was written through.
     qualifier: Option<String>,
-    via: Via,
+    /// The imports of the file the inlined text goes through.
+    through: Vec<String>,
 }
 
 /// The package-wide context of one file's walk.
@@ -341,7 +336,7 @@ struct Walk<'a, 'b> {
     /// local (design 615).
     upper_hidden: HashMap<String, HashSet<String>>,
     /// E0170 diagnostics whose fix is settled after the walk.
-    renamed: Vec<Rename>,
+    renamed: Vec<Inline>,
     res: Resolved,
     /// The open closures' nodes, outermost first.
     lambda_nodes: Vec<u32>,
@@ -399,8 +394,9 @@ pub(crate) fn check_file(
         lambda_nodes: Vec::new(),
         max_depth,
     };
-    // A `deprecated use` clause in `impl I for T` is E0171 as a whole
-    // (decision MD-1): its path is not resolved, so no E0199 joins it.
+    // A stale `deprecated use` clause in `impl I for T` has only its
+    // `syntax-attribute-spelling-stale` (decision MD-1): its path is not
+    // resolved, so no E0199 joins it.
     let mut skipped: Option<u32> = None;
     for ev in ast.tree().preorder() {
         match ev {
@@ -665,7 +661,7 @@ impl Walk<'_, '_> {
                 }
             }
             SyntaxKind::FnPath => {
-                // The rest of the path is checked with the clause (E0171).
+                // A stale clause's path: only its qualifier counts, as a use.
                 if let Some(t) = self.ast.qualifier(n) {
                     self.use_qualifier(t);
                 }
@@ -1204,6 +1200,7 @@ impl Walk<'_, '_> {
         };
         if let Some(&it) = found {
             self.test_item(&it, name, span);
+            self.deprecated_type(self.module, name, span);
         } else if name == "Test" && !ctor && !self.in_test {
             self.out.push(Diagnostic::error(
                 "test-type-forbidden",
@@ -1836,6 +1833,13 @@ impl Walk<'_, '_> {
                 // E0801 already reports it.
                 if let Some(it) = found {
                     self.fn_use(it, self.ast.token_span(t), true, false);
+                    if want != Want::Value {
+                        let span = Span::new(
+                            self.ast.token_span(q).start as usize,
+                            self.ast.token_span(t).end as usize,
+                        );
+                        self.deprecated_type(m, name, span);
+                    }
                 }
                 match found {
                     None => Some((
@@ -2110,12 +2114,11 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// E0170 when `key` is a deprecated function whose clause is usable.
-    /// `node` is the use: a `NameExpr` or a `FieldExpr` path. Its fix is
-    /// put together after the walk, in `settle_renames`, unless a local
-    /// hides the rename's first segment here: then it has none.
+    /// E0170 when `key` is a deprecated function. `node` is the use: a
+    /// `NameExpr` or a `FieldExpr` path. Its inline fix gets its import
+    /// edits after the walk, in `settle_renames`.
     fn deprecated_use(&mut self, key: &FnKey, node: u32, span: Span) {
-        let Some(Some(repl)) = self.deps.map.get(key) else {
+        let Some(repl) = self.deps.map.get(key) else {
             return;
         };
         // `T.m` on a method that takes `self` is the type pass's E0199
@@ -2128,96 +2131,113 @@ impl Walk<'_, '_> {
         if self.in_test {
             return;
         }
-        let written = self.ast.src.get(span.range()).unwrap_or_default();
-        let via = self.via(&repl.home);
-        let text = match &via {
-            Via::Here => tail(repl),
-            Via::Import(seg) | Via::Add(_, seg) => format!("{seg}.{}", tail(repl)),
-        };
-        // A local named like the rename's first segment would take the
-        // rewritten use: no fix (design 615), and an import it would go
-        // through stays unused.
-        let head = text.split('.').next().unwrap_or_default();
-        if self.visible.get(head).is_some_and(|v| !v.is_empty()) {
-            let name = tail(repl);
-            let path = self.home_path(&repl.home);
-            let message = match (&via, path) {
-                (Via::Import(seg), Some(path)) => format!(
-                    "`{written}` is deprecated in favour of `{name}` in module `{path}`, imported \
-                     as `{seg}`, which the local `{seg}` hides here: rename the local"
-                ),
-                (Via::Add(path, seg), _) => format!(
-                    "`{written}` is deprecated in favour of `{name}` in module `{path}`, whose \
-                     import would be named `{seg}`, which the local `{seg}` hides here: rename \
-                     the local"
-                ),
-                _ => format!(
-                    "`{written}` is deprecated in favour of `{name}`, which the local `{head}` \
-                     hides here: rename the local"
-                ),
-            };
-            self.out
-                .push(Diagnostic::error("name-function-deprecated", span, message));
+        // A deprecated function's call to itself is not a use (AT-19).
+        if self.module == key.0
+            && let Some(&f) = self
+                .open
+                .iter()
+                .rev()
+                .find(|&&o| self.ast.kind(o) == Some(SyntaxKind::FnDecl))
+            && self.deps.by_decl.contains_key(&(self.unit, f))
+            && self.ast.lower(f).is_some_and(|t| self.ast.text(t) == key.2)
+        {
             return;
         }
-        if let Via::Import(seg) = &via {
-            // The fix makes this import used.
-            self.imports.use_name(seg);
-        }
-        let is_call = self.parent().is_some_and(|p| {
-            self.ast.kind(p) == Some(SyntaxKind::CallExpr) && self.ast.nodes(p).next() == Some(node)
-        });
-        self.renamed.push(Rename {
-            at: self.out.len(),
-            edit: Edit {
-                span,
-                replace: text.clone(),
-            },
-            what: if is_call { "call" } else { "use" },
-            qualifier: self.qualifier_of(node),
-            via,
-        });
+        let written = self.ast.src.get(span.range()).unwrap_or_default();
+        let at = self.out.len();
         self.out.push(Diagnostic::error(
             "name-function-deprecated",
             span,
-            format!("`{written}` is deprecated: use `{text}`"),
+            deprecated_message(written, repl.message.as_deref()),
         ));
-    }
-
-    /// The module path of a replacement's home, or `None` when this file
-    /// names it bare: the prelude or this module.
-    fn home_path(&self, home: &Home) -> Option<String> {
-        match home {
-            Home::Prelude => None,
-            Home::Module(m) if *m == self.module => None,
-            Home::Module(m) => Some(self.pkg.written_path(self.pkg.package_of(self.unit), *m)),
-            Home::Std(name) => Some(format!("std.{name}")),
-            Home::Dependency(path) => Some(path.clone()),
-        }
-    }
-
-    /// How this file reaches a replacement's home.
-    fn via(&self, home: &Home) -> Via {
-        let Some(path) = self.home_path(home) else {
-            return Via::Here;
+        let Some(mig) = repl.migration.as_deref() else {
+            return;
         };
-        // In source order, so the choice never depends on hashing.
-        let found = self.imports.list.iter().find(|imp| {
-            imp.binds
-                && match (home, imp.target) {
-                    (Home::Module(m), Target::Module(t)) => *m == t,
-                    (Home::Std(a), Target::Std(sm)) => *a == sm.name,
-                    (Home::Dependency(p), Target::Dependency) => *p == imp.path,
-                    _ => false,
-                }
-        });
-        match found {
-            Some(imp) => Via::Import(imp.name.clone()),
-            None => {
-                let seg = path.rsplit('.').next().unwrap_or_default().to_string();
-                Via::Add(path, seg)
-            }
+        // Only a call has a fix (decision AT-7).
+        let Some(call) = self.parent().filter(|&p| {
+            self.ast.kind(p) == Some(SyntaxKind::CallExpr) && self.ast.nodes(p).next() == Some(node)
+        }) else {
+            return;
+        };
+        let caller = inline::Caller {
+            pkg: self.pkg,
+            unit: self.unit,
+            module: self.module,
+            table: self.table,
+            imports: self.imports,
+        };
+        // A local of the name would take the inlined use (AT-9).
+        let Some(inline::Texts {
+            texts,
+            adds,
+            through,
+        }) = inline::texts(&caller, mig, |h| {
+            self.visible.get(h).is_some_and(|v| !v.is_empty())
+        })
+        else {
+            return;
+        };
+        let site = inline::Site {
+            ast: self.ast,
+            unit: self.unit,
+            module: self.module,
+            call,
+            receiver: None,
+            names: &self.deps.names,
+            table: self.table,
+            imports: self.imports,
+            generic: &self.deps.generic,
+        };
+        let Some(planned) = inline::plan(&site, mig, &texts) else {
+            return;
+        };
+        // The fix makes these imports used.
+        for seg in &through {
+            self.imports.use_name(seg);
         }
+        self.renamed.push(Inline {
+            at,
+            planned,
+            title: format!("replace the call with the body of `{written}`"),
+            adds,
+            qualifier: self.qualifier_of(node),
+            through,
+        });
+    }
+
+    /// `name-function-deprecated` for a use of type `name` of module `m`
+    /// when it is deprecated, outside its own declaration and `impl` blocks
+    /// and outside test files (decision AT-1). There is no fix.
+    fn deprecated_type(&mut self, m: usize, name: &str, span: Span) {
+        let Some(dep) = self.deps.types.get(&(m, name.to_string())) else {
+            return;
+        };
+        if self.in_test {
+            return;
+        }
+        let own = m == self.module
+            && self.open.iter().any(|&o| match self.ast.kind(o) {
+                Some(SyntaxKind::TypeDecl) => {
+                    self.ast.upper(o).is_some_and(|t| self.ast.text(t) == name)
+                }
+                // `impl T` and `impl I for T`: the target is the last type.
+                Some(SyntaxKind::ImplDecl) => self
+                    .ast
+                    .nodes(o)
+                    .filter(|&c| self.ast.kind(c) == Some(SyntaxKind::PathType))
+                    .last()
+                    .filter(|&p| self.ast.qualifier(p).is_none())
+                    .and_then(|p| self.ast.upper(p))
+                    .is_some_and(|t| self.ast.text(t) == name),
+                _ => false,
+            });
+        if own {
+            return;
+        }
+        let written = self.ast.src.get(span.range()).unwrap_or_default();
+        let message = deprecated_message(written, dep.message.as_deref());
+        self.out
+            .push(Diagnostic::error("name-function-deprecated", span, message));
     }
 
     /// The import named by the first segment of a `FieldExpr` path.
@@ -2233,41 +2253,41 @@ impl Walk<'_, '_> {
         self.imports.by_name.contains_key(q).then(|| q.to_string())
     }
 
-    /// After the walk, gives each E0170 its safe fix (decision N-29): the
-    /// rename; the import of the replacement's module when the file lacks
-    /// it; and the removal of the path's own import when the rename took its
-    /// only use. Applied alone, the fix leaves no new diagnostic.
+    /// After the walk, gives each E0170 its inline fix: the body in place of
+    /// the call; an import of each module the body names that the file
+    /// lacks (none when its name is taken, decision N-29); and the removal
+    /// of the path's own import when the call was its only use.
     fn settle_renames(&mut self) {
-        for r in std::mem::take(&mut self.renamed) {
-            let mut edits = vec![r.edit.clone()];
+        'fixes: for r in std::mem::take(&mut self.renamed) {
+            let mut edits = r.planned.edits;
             let drop_import = r.qualifier.as_ref().and_then(|q| {
                 let imp = self
                     .imports
                     .by_name
                     .get(q)
                     .and_then(|&i| self.imports.list.get(i))?;
-                // The import stays when the replacement is reached through it.
-                let stays = matches!(&r.via, Via::Import(seg) if seg == q);
+                // The import stays when the inlined text goes through it.
+                let stays = r.through.contains(q) || r.adds.iter().any(|(_, s)| s == q);
                 (imp.uses == 1 && !stays).then_some(imp.span)
             });
-            let mut title = format!("rename the {} to `{}`", r.what, r.edit.replace);
-            if let Via::Add(path, seg) = &r.via {
-                let freed = r.qualifier.as_deref().filter(|_| drop_import.is_some());
-                if let Some(why) = self.cannot_import(path, seg, freed) {
-                    if let Some(d) = self.out.get_mut(r.at) {
-                        d.message = format!("{}; {why}", d.message);
-                    }
-                    continue;
+            let freed = r.qualifier.as_deref().filter(|_| drop_import.is_some());
+            let mut title = r.title;
+            let mut dropping = drop_import;
+            for (path, seg) in &r.adds {
+                // A name the import would bind is taken: no fix (N-29).
+                if self.cannot_import(path, seg, freed).is_some() {
+                    continue 'fixes;
                 }
-                edits.extend(self.add_import(path, drop_import));
+                edits.extend(self.add_import(path, dropping.take()));
                 title = format!("{title} and import `{path}`");
-            } else if let Some(span) = drop_import {
+            }
+            if let Some(span) = dropping {
                 edits.push(delete_line(self.ast.src, span));
             }
             if let Some(d) = self.out.get_mut(r.at) {
                 d.fixes.push(diag::Fix {
                     title,
-                    applicability: Applicability::Safe,
+                    applicability: r.planned.applicability,
                     edits,
                 });
             }
@@ -2277,7 +2297,7 @@ impl Walk<'_, '_> {
     /// Why this file cannot import `path` as `seg`, if it cannot: an
     /// import, an item or an unresolved name of the file takes it. A new import
     /// cannot close a cycle: the deprecated function's module already
-    /// imports the replacement's, and the use site reaches that module.
+    /// imports the body's, and the use site reaches that module.
     /// A local of the name elsewhere hides the import where it is visible,
     /// so only the one at the use counts, and `deprecated_use` checks it.
     /// `freed` is the import this fix removes: its name becomes free.
@@ -2295,51 +2315,66 @@ impl Walk<'_, '_> {
     /// that place, so the edits never overlap. An insert goes at a line's
     /// end, after any trailing comment, or at a line's start.
     fn add_import(&self, path: &str, dropping: Option<Span>) -> Vec<Edit> {
-        let src = self.ast.src;
-        let new_key = import_key(path);
-        let line = format!("import {path}");
-        let imports: Vec<&crate::imports::Import> = self.imports.list.iter().collect();
-        let after = imports.iter().find(|imp| import_key(&imp.path) > new_key);
-        let anchor = after.or(imports.last()).map(|imp| imp.span);
-        if let (Some(a), Some(d)) = (anchor, dropping)
-            && a == d
-        {
-            // The dropped import sits exactly where the new one goes: its
-            // whole line, comment included, becomes the new import.
-            let start = line_start(src, d.start as usize);
-            return vec![Edit {
-                span: Span::new(start, line_end(src, d.end as usize)),
-                replace: line,
-            }];
-        }
-        let mut edits = Vec::new();
-        if let Some(d) = dropping {
-            edits.push(delete_line(src, d));
-        }
-        let (at, replace) = match (after, imports.last()) {
-            (Some(imp), _) => (
-                line_start(src, imp.span.start as usize),
-                format!("{line}\n"),
-            ),
-            (None, Some(last)) => (line_end(src, last.span.end as usize), format!("\n{line}")),
-            (None, None) => (line_end(src, self.module_end()), format!("\n\n{line}")),
-        };
-        edits.push(Edit {
-            span: Span::new(at, at),
-            replace,
-        });
-        edits
+        import_edits(self.ast, self.imports, path, dropping)
     }
+}
 
-    /// The end of the file's `module` declaration.
-    fn module_end(&self) -> usize {
-        self.ast
-            .tree()
-            .root()
-            .and_then(|r| self.ast.node_of(r, SyntaxKind::ModuleDecl))
-            .map_or(0, |m| self.ast.span(m).end as usize)
+/// The edit that adds `import <path>` to the file of `ast` where `agl fmt`
+/// would put it, or replaces the line of the import `dropping` removes when
+/// it holds that place, so the edits never overlap. An insert goes at a
+/// line's end, after any trailing comment, or at a line's start. Both
+/// inline fixes, of a function and of a method call, use it.
+pub(crate) fn import_edits(
+    ast: &Ast<'_>,
+    imports: &FileImports,
+    path: &str,
+    dropping: Option<Span>,
+) -> Vec<Edit> {
+    let src = ast.src;
+    let new_key = import_key(path);
+    let line = format!("import {path}");
+    let imports: Vec<&crate::imports::Import> = imports.list.iter().collect();
+    let after = imports.iter().find(|imp| import_key(&imp.path) > new_key);
+    let anchor = after.or(imports.last()).map(|imp| imp.span);
+    if let (Some(a), Some(d)) = (anchor, dropping)
+        && a == d
+    {
+        // The dropped import sits exactly where the new one goes: its
+        // whole line, comment included, becomes the new import.
+        let start = line_start(src, d.start as usize);
+        return vec![Edit {
+            span: Span::new(start, line_end(src, d.end as usize)),
+            replace: line,
+        }];
     }
+    let mut edits = Vec::new();
+    if let Some(d) = dropping {
+        edits.push(delete_line(src, d));
+    }
+    let (at, replace) = match (after, imports.last()) {
+        (Some(imp), _) => (
+            line_start(src, imp.span.start as usize),
+            format!("{line}\n"),
+        ),
+        (None, Some(last)) => (line_end(src, last.span.end as usize), format!("\n{line}")),
+        (None, None) => (line_end(src, module_end(ast)), format!("\n\n{line}")),
+    };
+    edits.push(Edit {
+        span: Span::new(at, at),
+        replace,
+    });
+    edits
+}
 
+/// The end of the file's `module` declaration.
+fn module_end(ast: &Ast<'_>) -> usize {
+    ast.tree()
+        .root()
+        .and_then(|r| ast.node_of(r, SyntaxKind::ModuleDecl))
+        .map_or(0, |m| ast.span(m).end as usize)
+}
+
+impl Walk<'_, '_> {
     /// E0199, or the idiom's code, once per name per file (decision N-17).
     fn unknown(&mut self, t: u32) {
         let name = self.ast.text(t);
@@ -2646,11 +2681,15 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Whether `n` is a `deprecated use` clause of a function in an
-    /// `impl I for T`, which is rejected whole (decision MD-1).
+    /// Whether `n` is a stale `deprecated use` clause of a function in an
+    /// `impl I for T`, whose path is left unresolved (decision MD-1).
     fn rejected_clause(&self, n: u32) -> bool {
         self.ast.kind(n) == Some(SyntaxKind::Clause)
-            && self.ast.has_keyword(n, Keyword::Deprecated)
+            && self
+                .ast
+                .tokens(n)
+                .next()
+                .is_some_and(|t| self.ast.text(t) == "deprecated")
             && self.open.iter().rev().any(|&o| {
                 self.ast.kind(o) == Some(SyntaxKind::ImplDecl)
                     && self.ast.has_keyword(o, Keyword::For)
@@ -2723,11 +2762,11 @@ fn line_end(src: &str, at: usize) -> usize {
         .map_or(src.len(), |i| at + i)
 }
 
-/// `T.f` or `f`.
-fn tail(r: &Replacement) -> String {
-    match &r.ty {
-        Some(t) => format!("{t}.{}", r.name),
-        None => r.name.clone(),
+/// The text of `name-function-deprecated` for a use written `written`.
+pub(crate) fn deprecated_message(written: &str, message: Option<&str>) -> String {
+    match message {
+        Some(m) => format!("`{written}` is deprecated: {m}"),
+        None => format!("`{written}` is deprecated"),
     }
 }
 

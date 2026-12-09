@@ -1,0 +1,96 @@
+[
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 12
+              }
+            }
+          },
+          {
+            "replace": "is_none",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "write `is_none()`"
+      }
+    ],
+    "message": "`!` over `is_some()` is written `is_none()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  }
+]

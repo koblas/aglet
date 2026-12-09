@@ -1,0 +1,117 @@
+module app
+
+import app.pricing
+import app.shop
+
+// Pins the inline fixes of the fix pass. A method body's module is imported
+// (`pricing`). Two review fixes in one function take distinct let names (AT-6),
+// and a let name never takes a binder of the body (`receiver`). A type the body
+// writes is qualified for the caller. A multi-line body is reindented to the call.
+// A call that ends before the last parameter occurrence makes the fix review
+// (AT-17), as does an occurrence under a branch (AT-5). A constant initializer
+// still gets a safe fix (AT-7). Needs --review.
+
+pub type Bag = { n: Int }
+
+pub fn make() -> Bag {
+  Bag(make_n())
+}
+
+pub fn make_n() -> Int {
+  base()
+}
+
+pub fn g() -> Int {
+  base()
+}
+
+pub fn base() -> Int { 3 }
+
+pub fn tick(x: Int) -> Int { x }
+
+pub fn tock() -> Int {
+  base()
+}
+
+@deprecated
+pub fn twice(v: Int) -> Int {
+  v + v
+}
+
+@deprecated
+pub fn pass(x: Int) -> Int { x }
+
+@deprecated
+pub fn pick(a: Int; b: Int) -> Int {
+  if a > b {
+    a
+  } else {
+    b
+  }
+}
+
+@deprecated
+pub fn combine(x: Int; a: Int) -> Int {
+  tick(x) + a
+}
+
+@deprecated
+pub fn word(s: String) -> String {
+  match s {
+    "a" => "yes",
+    _ => "no",
+  }
+}
+
+impl Bag {
+  @deprecated
+  pub fn grow(self; k: Int) -> List<Int> {
+    [k].map(fn(receiver) { receiver + self.n })
+  }
+}
+
+let cap: Int = base()
+
+pub fn two() -> Int {
+  let v = g()
+  let a = v + v
+  let v_2 = g()
+  let b = v_2 + v_2
+  return a + b
+}
+
+pub fn grown() -> List<Int> {
+  let receiver_2 = make()
+  let k = make().n
+  return [k].map(fn(receiver) { receiver + receiver_2.n })
+}
+
+pub fn sized(b: shop.Box) -> Int {
+  pricing.price_of(b.w)
+}
+
+pub fn tagged(t: shop.Tag) -> List<shop.Tag> {
+  [t].map(fn(x: shop.Tag) -> shop.Tag { x })
+}
+
+pub fn words(s: String; t: String) -> String {
+  if s == t {
+    match s {
+      "a" => "yes",
+      _ => "no",
+    }
+  } else {
+    t
+  }
+}
+
+pub fn larger() -> Int {
+  let a = g()
+  let b = tock()
+  return if a > b { a } else { b }
+}
+
+pub fn ordered(x0: Int) -> Int {
+  let a = tock()
+  return tick(x0) + a
+}

@@ -1,0 +1,141 @@
+module app
+
+// Pins where name-function-deprecated carries no fix (fix pass). Inside a placeholder,
+// an inlined string literal or f-string, brace or line break (IMP-7). A context-typed
+// value (a number, `[]`, `None`, a call of `Some`, `Ok` or another generic variant),
+// from the body or an argument, where the site does not fix the expected type to the
+// declared result type: an untyped `let` (AT-11). A parameter the body never uses whose argument is not a literal (AT-18),
+// and a call whose shape does not fit. A review fix where the call sits in a later
+// `else if` condition, right of `&&`, or in a lambda (AT-7). A self-recursive body:
+// its own call is not a use; callers get no fix (AT-19).
+
+pub fn g() -> Int {
+  base()
+}
+
+pub fn base() -> Int { 3 }
+
+pub fn c() -> Bool {
+  base() > 1
+}
+
+@deprecated
+pub fn tag() -> String { "x" }
+
+@deprecated
+pub fn wrap(s: String) -> String { f"[{s}]" }
+
+@deprecated
+pub fn id32(n: Int32) -> Int32 { n }
+
+@deprecated
+pub fn empty() -> List<Int> {
+  []
+}
+
+@deprecated
+pub fn nothing() -> Option<Int> { None }
+
+@deprecated
+pub fn first(a: Int; b: String) -> Int { a }
+
+@deprecated
+pub fn twice(v: Int) -> Int {
+  v + v
+}
+
+@deprecated
+pub fn rec(n: Int) -> Int {
+  if n == 0 {
+    0
+  } else {
+    rec(n - 1)
+  }
+}
+
+pub fn shown(name: String) -> String { f"<{tag()}{wrap(name)}>" }
+
+pub fn typed() -> Int32 {
+  let y = id32(7)
+  return y
+}
+
+pub fn listed() -> List<Int> {
+  let xs = empty()
+  return xs
+}
+
+pub fn absent() -> Option<Int> {
+  let o = nothing()
+  return o
+}
+
+@deprecated
+pub fn pick(n: Int; flag: Bool) -> Int {
+  if flag {
+    n
+  } else {
+    n
+  }
+}
+
+@deprecated
+pub fn mapped(xs: List<Int>) -> List<Int> {
+  xs.map(fn(x) { x })
+}
+
+pub fn braced(n: Int, xs: List<Int>) -> String { f"{pick(n, flag: true)} {mapped(xs).len()}" }
+
+@deprecated
+pub fn one() -> Option<Int32> {
+  Some(1)
+}
+
+pub fn takes_opt32(o: Option<Int32>) -> Int {
+  match o {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+pub fn wrapped() -> Int {
+  let o = one()
+  return takes_opt32(o)
+}
+
+@deprecated
+pub fn ok(n: Int) -> Result<Int, String> {
+  Ok(n)
+}
+
+pub fn checked(x: Int) -> Bool {
+  let r = ok(x)
+  return r.is_ok()
+}
+
+pub fn dropped() -> Int {
+  let s = "x"
+  first(g(), b: s) + first(g(), s)
+}
+
+pub fn branches() -> Int {
+  if c() {
+    1
+  } else if twice(g()) > 1 {
+    2
+  } else {
+    3
+  }
+}
+
+pub fn sides() -> Bool {
+  c() && twice(g()) > 1
+}
+
+pub fn lambdas() -> List<Int> {
+  [g()].map(fn(x) { twice(g()) + x })
+}
+
+pub fn recursed() -> Int {
+  rec(g())
+}

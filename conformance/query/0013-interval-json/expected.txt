@@ -1,0 +1,1 @@
+{"because":[{"message":"`n` is a var of type `Int`","span":{"end":{"col":8,"line":6},"file":"src/main.agl","start":{"col":7,"line":6}}}],"expr":"n","known":[{"expr":"n","range":".."}],"span":{"end":{"col":11,"line":7},"file":"src/main.agl","start":{"col":10,"line":7}}}

@@ -1,5 +1,21 @@
 [
   {
+    "because": [
+      {
+        "message": "`51` is a literal",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 12
+          }
+        }
+      }
+    ],
     "code": "contract-refinement-not-proved",
     "docs": "agl explain contract-refinement-not-proved",
     "fixes": [
@@ -44,7 +60,17 @@
         "title": "clamp it into `Least`"
       }
     ],
-    "message": "`Least` takes 0..=50, but this value is 51",
+    "known": [
+      {
+        "expr": "51",
+        "range": "51..=51"
+      }
+    ],
+    "message": "this value is 51",
+    "needed": {
+      "for": "`Least`",
+      "range": "0..=50"
+    },
     "related": [],
     "severity": "error",
     "span": {

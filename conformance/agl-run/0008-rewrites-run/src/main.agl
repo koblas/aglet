@@ -1,0 +1,27 @@
+module app
+
+// D-62, D-49: `agl run` reports none of the format rewrites; `main` runs.
+fn double(n: Int) -> Int {
+  return n * 2
+}
+
+fn absent(x: Option<Int>) -> Bool {
+  !x.is_some()
+}
+
+fn failed(r: Result<Int, String>) -> Bool {
+  !r.is_ok()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var n = 0
+  while true {
+    n = n + 1
+    if n == 3 {
+      break
+    }
+  }
+  let k = Int32(4)
+  io.console.print(f"{double(n)} {absent(None)} {failed(Ok(1))} {Int32(k)}")?
+  return Ok(())
+}

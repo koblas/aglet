@@ -1,0 +1,16 @@
+module app
+
+// IX-3: a refusal with no interval failure carries no known, needed or
+// because: a bound that is not a literal, and a non-literal at a type
+// only a literal is proved to fit.
+let cap: Int = ten()
+
+fn ten() -> Int { 10 }
+
+type Capped = Int in 0..=cap
+
+type Ratio = Float in 0.0..=1.0
+
+fn capped(x: Int) -> Capped { x }
+
+fn ratio(x: Float) -> Ratio { x }

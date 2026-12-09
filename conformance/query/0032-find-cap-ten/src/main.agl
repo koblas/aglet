@@ -1,0 +1,49 @@
+module app
+
+fn f01(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f02(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f03(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f04(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f05(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f06(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f07(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f08(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f09(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f10(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f11(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn f12(a: String; b: String) -> Bool {
+  a == b
+}

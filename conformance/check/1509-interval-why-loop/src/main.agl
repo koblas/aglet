@@ -1,0 +1,17 @@
+module app
+
+// D-54: a fact from before a loop does not hold in a body that changes
+// the var; the cause names the loop.
+fn need(n: Natural) -> Natural { n }
+
+fn f(k: Int) -> Natural {
+  var s = k
+  var total: Natural = 0
+  if s >= 0 {
+    while total < 10 {
+      total = total + need(s)
+      s = s - 1
+    }
+  }
+  return total
+}

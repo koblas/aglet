@@ -1,0 +1,122 @@
+[
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 19
+      }
+    }
+  }
+]

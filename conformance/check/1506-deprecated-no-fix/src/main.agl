@@ -1,0 +1,81 @@
+module app
+
+import app.vault
+
+// Pins AT-7, AT-11 and condition 1: each use is name-function-deprecated, and none
+// has a fix. The diagnostic still carries the message.
+
+@deprecated("use plain")
+pub fn old(n: Int) -> Int { n }
+
+pub fn plain(n: Int) -> Int { n }
+
+// AT-7: a non-call use has no fix.
+pub fn mapped(xs: List<Int>) -> List<Int> {
+  xs.map(old) // error: name-function-deprecated (value use, no fix)
+}
+
+// AT-7: a parameter with a mode has no fix.
+@deprecated("use grow_by")
+pub fn grow(n: mut Int) {
+  n = n + 1
+}
+
+pub fn bump() -> Int {
+  var n = plain(0)
+  grow(mut n) // error: name-function-deprecated (moded parameter, no fix)
+  return n
+}
+
+// AT-11: a body with `?` would leave the caller once inlined.
+@deprecated("use parse_all")
+pub fn parse_one(s: String) -> Result<Int, String> {
+  Ok(parse_digit(s)?)
+}
+
+pub fn parse_digit(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}
+
+pub fn use_parse(s: String) -> Result<Int, String> {
+  parse_one(s) // error: name-function-deprecated (body has `?`, no fix)
+}
+
+// AT-11: an inner `return` likewise.
+@deprecated("use pick_v2")
+pub fn pick(n: Int) -> Int {
+  if n > 0 {
+    return n
+  }
+  return plain(n)
+}
+
+pub fn use_pick(n: Int) -> Int {
+  pick(n) // error: name-function-deprecated (inner return, no fix)
+}
+
+// AT-7: a call that is not inside a block statement (a loop condition) gets no
+// review fix; its argument is impure and used twice.
+@deprecated("use twice_of")
+pub fn doubled(n: Int) -> Int {
+  n + n
+}
+
+pub fn count_down() -> Int {
+  var i = plain(3)
+  while doubled(plain(i)) > 0 { // error: name-function-deprecated (loop condition, no review fix)
+    i = i - 1
+  }
+  return i
+}
+
+// Condition 1: the body names a private helper of another module, so there is
+// no fix in this one.
+pub fn use_vault() -> Int {
+  vault.open(1) // error: name-function-deprecated (names a private item of app.vault, no fix)
+}
+
+// Condition 1: an opaque type's field is not visible here either.
+pub fn use_token(t: vault.Token) -> Int {
+  vault.reveal(t) // error: name-function-deprecated (body reads an opaque field, no fix)
+}

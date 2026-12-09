@@ -1,0 +1,7 @@
+fixed src/main.agl
+src/main.agl:8:24-8:49: error[syntax-attribute-spelling-stale] `deprecated use Shape.size` is the old spelling; write `@deprecated("use Shape.size")` on the line above
+  docs: agl explain syntax-attribute-spelling-stale
+src/main.agl:11:25-11:32: error[syntax-attribute-spelling-stale] `noalloc` is the old spelling; write `@noalloc` on the line above
+  docs: agl explain syntax-attribute-spelling-stale
+src/main.agl:16:27-16:51: error[syntax-attribute-spelling-stale] `deprecated use Box.label` is the old spelling; write `@deprecated("use Box.label")` on the line above
+  docs: agl explain syntax-attribute-spelling-stale

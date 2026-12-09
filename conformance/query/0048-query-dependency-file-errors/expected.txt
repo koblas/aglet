@@ -1,0 +1,2 @@
+deps/lib/src/main.agl:3:8
+pub fn twice(n: Int) -> Int

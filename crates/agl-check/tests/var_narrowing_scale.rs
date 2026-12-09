@@ -23,9 +23,9 @@ fn package(n: usize) -> PackageSource {
     }
 }
 
-/// The fastest of three checks of `n` assignments and reads.
+/// The fastest of five checks of `n` assignments and reads.
 fn fastest(n: usize) -> Duration {
-    (0..3)
+    (0..5)
         .map(|_| {
             let pkg = package(n);
             let start = Instant::now();
