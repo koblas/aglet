@@ -1,0 +1,122 @@
+[
+  {
+    "code": "format-loop-condition-redundant",
+    "docs": "agl explain format-loop-condition-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "for",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `for`"
+      }
+    ],
+    "message": "a loop with no condition is written `for { … }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "format-loop-condition-redundant",
+    "docs": "agl explain format-loop-condition-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "for",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "write `for`"
+      }
+    ],
+    "message": "a loop with no condition is written `for { … }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "format-loop-condition-redundant",
+    "docs": "agl explain format-loop-condition-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "for",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "write `for`"
+      }
+    ],
+    "message": "a loop with no condition is written `for { … }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 23
+      }
+    }
+  }
+]

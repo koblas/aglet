@@ -1,0 +1,19 @@
+module app
+
+// D-62: a comment beside a rewrite is kept by its fix. A line comment
+// cannot stand inside the range a fix edits: after `return` it ends the
+// statement, and the negated test's fix edits only the `!` and the name.
+fn double(n: Int) -> Int {
+  // the value
+  return n * 2
+}
+
+fn absent(x: Option<Int>) -> Bool {
+  !x // what is held
+    .is_some()
+}
+
+fn main() {
+  let _ = double(1)
+  let _ = absent(None)
+}

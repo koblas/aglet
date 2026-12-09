@@ -114,10 +114,19 @@ Fix: join the delimiter onto the last content line (safe).";
         "Every file has one layout, the one `agl fmt` prints (spec section 14): two-space indent, 100 columns, imports sorted with `std` first, one blank line between items, a list on one line when it fits and otherwise one element per line with a trailing comma, no redundant parentheses. The diagnostic points at the first place the file differs.\n\nExample: `fn f(a:Int)->Int{a}`.\n\nFix: run `agl fmt`, or `agl fix`, which applies this diagnostic's safe fix.";
     "format-conversion-redundant", false,
         "conversion to the type the value already has",
-        "A conversion `T(x)` whose argument already has type `T` converts nothing, and canonical form leaves it out.\n\nExample: `let n: Int = 1\\nlet m = Int(n)`.\n\nFix: remove the conversion, `let m = n`. `agl fmt` and `agl fix` apply this diagnostic's safe fix.";
+        "A conversion `T(x)` whose argument already has type `T` converts nothing, and canonical form leaves it out.\n\nExample: `let n: Int = 1\\nlet m = Int(n)`.\n\nFix: remove the conversion, `let m = n`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only.";
     "format-literal-conversion-redundant", false,
         "conversion of a literal; the type belongs on the binding",
         "A literal is not converted. Where a conversion only gives a literal its type, the type is written on the binding, or the context gives it.\n\nExample: `let x = Float(1)`.\n\nFix: write the type on the binding, `let x: Float = 1`. Where the conversion is the whole value of a binding, the safe fix does so; elsewhere let the context give the literal its type.";
+    "format-loop-condition-redundant", false,
+        "`while true` instead of `for`",
+        "The loop with no condition is `for { }`. A `while` whose condition is the literal `true` says the same thing with a condition that is never false, and canonical form leaves it out.\n\nExample: `while true { … }`.\n\nFix: `for { … }`. `agl fix` applies this diagnostic's safe fix, which keeps a label; `agl fmt` changes layout only.";
+    "format-return-redundant", false,
+        "body that is only `return e`",
+        "A function's or a closure's body that is only `return e` returns `e` without the keyword: the final expression of a body with no other statement is its result.\n\nExample: `fn double(n: Int) -> Int { return n * 2 }`.\n\nFix: `fn double(n: Int) -> Int { n * 2 }`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only. A `return` inside an `if`, a `match` arm or a longer body stays.";
+    "format-negated-test-redundant", false,
+        "negated `Option` or `Result` test",
+        "`Option` has `is_some` and `is_none`, and `Result` has `is_ok` and `is_err`, so a test is never negated with `!`: the other test says it directly.\n\nExample: `!x.is_some()`.\n\nFix: `x.is_none()`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only. A type's own `is_some` is not one of these.";
     "foreign-try-catch", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
@@ -192,7 +201,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A test is an ordinary private function whose name starts with `test_` and whose only parameter has type `Test`, conventionally named `t`, in a test file: a `*_test.agl` file beside the module's other files, or a file under `spec/`. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn test_adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
     "foreign-endless-loop", false,
         "foreign endless loop",
-        "The loop with no condition is `for { }`. It repeats until a `break` or a `return` leaves it. There is no `loop` keyword, no `while (true)` and no `for (;;)`, and `while true` is not canonical (`format-file-not-canonical`).\n\nExample: `loop { … }`.\n\nFix: `for { … }`.";
+        "The loop with no condition is `for { }`. It repeats until a `break` or a `return` leaves it. There is no `loop` keyword, no `while (true)` and no `for (;;)`, and `while true` is not canonical (`format-loop-condition-redundant`).\n\nExample: `loop { … }`.\n\nFix: `for { … }`.";
     "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
@@ -1131,6 +1140,9 @@ mod tests {
                 "format-file-not-canonical",
                 "format-conversion-redundant",
                 "format-literal-conversion-redundant",
+                "format-loop-condition-redundant",
+                "format-return-redundant",
+                "format-negated-test-redundant",
             ],
         );
     }

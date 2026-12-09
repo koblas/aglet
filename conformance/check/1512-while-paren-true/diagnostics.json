@@ -1,0 +1,42 @@
+[
+  {
+    "code": "foreign-endless-loop",
+    "docs": "agl explain foreign-endless-loop",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "for",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `for`"
+      }
+    ],
+    "message": "the loop with no condition is `for { … }`, not `while (true)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  }
+]

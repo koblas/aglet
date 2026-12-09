@@ -133,8 +133,8 @@ pub fn describe(quote: Quote) -> String {
 | `agl check` | Parses and checks; one diagnostic per root cause | Syntax and format |
 | `agl explain <name>` | Prints the rule, an example and the fix for a diagnostic | Built |
 | `agl lex <file>` | Prints the token stream (a bootstrap aid) | Built |
-| `agl fmt` | Rewrites into canonical form | Built |
-| `agl fix` | Applies fixes | Not yet |
+| `agl fmt` | Rewrites the layout into canonical form; the rewrites that change what code says (`while true`, a lone `return`) are `agl fix`'s | Built |
+| `agl fix` | Applies every `safe` fix, the `format` rewrites included; `--review` also applies `review` fixes | Built |
 | `agl test`, `agl run` | Runs tests and programs in the interpreter | `agl test`: the core language. `agl run`: not yet |
 | `agl build` | Compiles through the Rust backend | Phase 2 |
 

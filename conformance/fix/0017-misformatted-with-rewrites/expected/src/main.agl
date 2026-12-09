@@ -1,0 +1,18 @@
+module app
+
+// D-62: a file out of canonical layout that also holds rewrites: the layout
+// fix and the rewrites may overlap, and `agl fix` settles on both.
+fn forever() {
+  for {
+    break
+  }
+}
+
+fn absent(x: Option<Int>) -> Bool {
+  x.is_none()
+}
+
+fn main() {
+  forever()
+  let _ = absent(None)
+}

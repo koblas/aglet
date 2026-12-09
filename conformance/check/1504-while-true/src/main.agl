@@ -1,0 +1,35 @@
+module app
+
+// D-62: `while true { }` is not canonical (format-loop-condition-redundant);
+// `agl fix` writes `for { }`, keeping a label. `agl fmt` leaves it.
+fn forever() {
+  while true {
+    break
+  }
+}
+
+fn counting(n: Int) -> Int {
+  var i = n
+  while true {
+    i = i + 1
+    if i > 10 {
+      break
+    }
+  }
+  return i
+}
+
+fn labelled(xs: List<Int>) {
+  outer: while true {
+    match xs.len() {
+      0 => break outer,
+      _ => {},
+    }
+  }
+}
+
+fn main() {
+  forever()
+  let _ = counting(1)
+  labelled([])
+}

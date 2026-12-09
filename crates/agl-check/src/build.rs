@@ -796,7 +796,6 @@ mod tests {
                 Span::new(9, 10),
                 "x",
             )],
-            rewrites: Vec::new(),
         });
         assert!(matches!(
             own_failure(&report, None, "b", "path+b"),

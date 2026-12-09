@@ -1,0 +1,122 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "}\n\nfn b() {}\n\nfn c() {}\n\nfn d() {}\n\nfn e(n: Int) -> Int {\n  return n\n}\n\nfn f(n: Int) -> Int {\n  return n + 1",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " n ",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  }
+]

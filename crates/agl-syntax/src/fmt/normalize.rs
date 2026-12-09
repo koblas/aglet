@@ -135,16 +135,7 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     import_at.get_or_insert(items.len());
                 }
                 if !dropped {
-                    // `{ return x }` prints as `{ x }`.
-                    let as_kind = if unit.returns.contains(&n) {
-                        SyntaxKind::ExprStmt
-                    } else if unit.loops.contains(&n) {
-                        // `while true` prints as `for`.
-                        SyntaxKind::LoopStmt
-                    } else {
-                        kind
-                    };
-                    item = Some(Item::Enter(as_kind as u16));
+                    item = Some(Item::Enter(kind as u16));
                 }
             }
             WalkEvent::Leave(_) => {
@@ -168,7 +159,7 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     continue;
                 }
                 let (parent, dropped) = stack.last().copied().unwrap_or((SyntaxKind::Error, false));
-                let raw = unit.renames.get(&t).copied().unwrap_or(text(src, tok));
+                let raw = text(src, tok);
                 item = match tok.kind {
                     TokenKind::Newline | TokenKind::Eof => None,
                     TokenKind::Comment => {

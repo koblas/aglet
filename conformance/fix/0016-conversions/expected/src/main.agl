@@ -1,0 +1,13 @@
+module app
+
+// D-62: `agl fix` removes a conversion to the value's own type and moves a
+// literal's type onto its binding.
+fn same(x: Int32) -> Int32 {
+  let y = x
+  return y + 1
+}
+
+fn main() {
+  let z: Int32 = 3
+  let _ = same(z)
+}

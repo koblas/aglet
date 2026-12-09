@@ -1,0 +1,7 @@
+module app
+
+fn test_rewrites(t: Test) {
+  t.equal(double(2), want: 4)
+  t.check(that: absent(None), reason: "absent")
+  t.check(that: failed(Err("no")), reason: "failed")
+}

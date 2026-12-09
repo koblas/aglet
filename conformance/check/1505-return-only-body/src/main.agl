@@ -1,0 +1,26 @@
+module app
+
+type User = { name: String }
+
+impl User {
+  fn label(self) -> String {
+    return self.name
+  }
+}
+
+// D-62: a body that is only `return e` is not canonical
+// (format-return-redundant); `agl fix` writes `{ e }`. A function, a
+// method and a lambda.
+fn double(n: Int) -> Int {
+  return n * 2
+}
+
+fn names(us: List<User>) -> List<String> {
+  us.map(fn(u) { return u.name })
+}
+
+fn main() {
+  let _ = double(1)
+  let _ = names([])
+  let _ = User("a").label()
+}

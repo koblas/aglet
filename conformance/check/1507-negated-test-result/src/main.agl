@@ -1,0 +1,16 @@
+module app
+
+// D-62: the same for `Result`: `!r.is_ok()` is `r.is_err()`, and
+// `!r.is_err()` is `r.is_ok()`.
+fn failed(r: Result<Int, String>) -> Bool {
+  !r.is_ok()
+}
+
+fn worked(r: Result<Int, String>) -> Bool {
+  !r.is_err()
+}
+
+fn main() {
+  let _ = failed(Ok(1))
+  let _ = worked(Err("no"))
+}

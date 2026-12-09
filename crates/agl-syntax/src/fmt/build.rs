@@ -416,10 +416,9 @@ impl<'a> Builder<'a> {
             return;
         };
         self.leading(t);
-        let doc = match (self.block_part(t), self.unit.renames.get(&t)) {
-            (Some(part), _) => Doc::Block(part),
-            (None, Some(text)) => Doc::Text((*text).to_string()),
-            (None, None) => Doc::Text(canonical(tok.kind, self.slice(tok))),
+        let doc = match self.block_part(t) {
+            Some(part) => Doc::Block(part),
+            None => Doc::Text(canonical(tok.kind, self.slice(tok))),
         };
         self.text_doc(tok.kind, parent, doc);
         for c in self.trivia.take_trailing(t) {
@@ -642,9 +641,7 @@ impl<'a> Builder<'a> {
     fn atom_body(&self, n: u32) -> bool {
         let stmts = self.statements(n);
         let [s] = stmts.as_slice() else { return false };
-        let expr =
-            self.tree.kind(*s) == Some(SyntaxKind::ExprStmt) || self.unit.returns.contains(s);
-        if !expr || self.has_comment(n) {
+        if self.tree.kind(*s) != Some(SyntaxKind::ExprStmt) || self.has_comment(n) {
             return false;
         }
         let parts: Vec<Child> = self
@@ -653,10 +650,7 @@ impl<'a> Builder<'a> {
             .collect();
         matches!(
             parts.as_slice(),
-            [Child::Node(e)] if matches!(
-                self.tree.kind(self.unparen(*e)),
-                Some(SyntaxKind::Literal | SyntaxKind::StringLit | SyntaxKind::NameExpr | SyntaxKind::TodoExpr)
-            )
+            [Child::Node(e)] if super::is_atom(self.tree.kind(self.unparen(*e)))
         )
     }
 
@@ -777,7 +771,6 @@ impl<'a> Builder<'a> {
         while let Some((i, p, _)) = self.logical_parent(below, node) {
             match p.kind {
                 SyntaxKind::ExprStmt => return true,
-                SyntaxKind::ReturnStmt if self.unit.returns.contains(&p.node) => return true,
                 SyntaxKind::TryExpr => {
                     below = i;
                     node = p.node;
