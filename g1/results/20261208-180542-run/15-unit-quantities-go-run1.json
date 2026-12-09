@@ -1,0 +1,409 @@
+{
+ "schema": 1,
+ "task": "15-unit-quantities",
+ "lang": "go",
+ "run_index": 1,
+ "seed": 1,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0909,
+   0.0784
+  ],
+  "test_s": [
+   0.3032,
+   0.234
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 23.673,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.3053,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.116s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.3032,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0909,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0784,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.234,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "length.go",
+  "length_test.go",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3013,
+  "cache_read_input_tokens": 13583,
+  "output_tokens": 2894,
+  "cost_usd": 0.084733
+ },
+ "prompt_sha256": "fde4af1b8f1a52b92e75d6a0ce68769861ad1c796afc9925eeadc2edd847cea5",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Unit quantities\n\nParse, convert, add and print lengths. A length is a whole, non-negative amount of one of four\nunits:\n\n| Unit | Written | Millimetres |\n| --- | --- | --- |\n| `Millimetre` | `mm` | 1 |\n| `Centimetre` | `cm` | 10 |\n| `Metre` | `m` | 1000 |\n| `Kilometre` | `km` | 1000000 |\n\n`parse_length(text)` reads a length such as `\"12km\"`, `\"300 m\"` or `\" 5cm \"`:\n\n1. Surrounding spaces are removed. If nothing is left, the error is `Empty`.\n2. The number is the run of ASCII digits (`0`\u2013`9`) at the start. If there is none, the error is\n   `MissingNumber(text)`, `text` being the input with its surrounding spaces removed. Numbers\n   have at most 9 digits; leading zeros are allowed (`\"007mm\"` is 7 mm).\n3. Spaces after the number are skipped. If nothing is left, the error is `MissingUnit`.\n4. What is left must be exactly one of `mm`, `cm`, `m`, `km` (lower case); otherwise the error\n   is `UnknownUnit(rest)`, `rest` being what is left.\n\nSo `\"-5m\"` fails with `MissingNumber(\"-5m\")`, `\"1.5km\"` with `UnknownUnit(\".5km\")` and\n`\"12 k m\"` with `UnknownUnit(\"k m\")`.\n\n`to_millimetres(length)` gives the length in millimetres.\n\n`convert(length, to)` expresses `length` in the unit `to`. When it is not a whole number of\nthat unit, it fails with `Inexact(remainder)`, `remainder` being the millimetres left over:\n1234 mm to metres fails with `Inexact(234)`.\n\n`add(a, plus)` adds two lengths. The result is in the smaller of their two units: 1 km plus\n250 m is 1250 m.\n\n`format_length(length)` writes the amount, one space and the unit as written above: `\"12 km\"`.\n\n## Go\n\n```go\n// Unit is Millimetre, Centimetre, Metre or Kilometre, as a value.\ntype Unit interface{ isUnit() }\n\ntype Millimetre struct{}\n\ntype Centimetre struct{}\n\ntype Metre struct{}\n\ntype Kilometre struct{}\n\nfunc (Millimetre) isUnit()\nfunc (Centimetre) isUnit()\nfunc (Metre) isUnit()\nfunc (Kilometre) isUnit()\n\ntype Length struct {\n\tAmount int\n\tUnit   Unit\n}\n\n// ParseError is one of the variants below, always as a value, never a pointer.\ntype ParseError interface {\n\terror\n\tisParseError()\n}\n\ntype Empty struct{}\n\ntype MissingNumber struct{ Text string }\n\ntype MissingUnit struct{}\n\ntype UnknownUnit struct{ Text string }\n\nfunc (Empty) isParseError()\nfunc (MissingNumber) isParseError()\nfunc (MissingUnit) isParseError()\nfunc (UnknownUnit) isParseError()\nfunc (e Empty) Error() string\nfunc (e MissingNumber) Error() string\nfunc (e MissingUnit) Error() string\nfunc (e UnknownUnit) Error() string\n\n// Inexact is the error of Convert, as a value.\ntype Inexact struct{ Remainder int }\n\nfunc (e Inexact) Error() string\n\nfunc ParseLength(text string) (Length, error)\n\nfunc ToMillimetres(length Length) int\n\nfunc Convert(length Length, to Unit) (Length, error)\n\nfunc Add(a, plus Length) Length\n\nfunc FormatLength(length Length) string\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSmwgKEAgUGAI4AUIIdGhpbmtpbmcSDEZOzcFTBCUIC8gUCBoMGMLwBm7EmKm+vPYJIjDjpJVx7T1VA85G1Awif7xRGVGOrvAXmRLobcSXop5RlLzUlrY63xFJWOSkanI4IPgquAfQwuShHMWXzb1TJz8+pHOdGL43mmf9slm2sm88MTF0Tk4lcsv1pd4EjhfOPlsTYz+kEgk3q0BAg6O3qkVNj4Z7K7lTTR46/cxZ2J+GNTvNII0Af1Rd6O2ydCQH6fvGZucO1I9hy4qkpwdnLoB8VIoozbgKfrqEgg1Gkf6ED4OSYH/+xiHCzhJgY6Ct+mLzMHKvyyB4fXi38DFd+zHQNVIzBSmM1GIfCH7gRDpPAFor7PnPUpgMt8RwtCctyD4xlqK0oupWZEMPsVJKhLxo8PY0oC7zMi/T8VlhylnVjNL4n6Av7SCXtGUktS/P3DTUiCqAyHJdIACZdhZqMTWAYRm+jRWodGoSy8Ieifda7fNeHzMVs5meeXP7Vmf42Wmq/MsXIYpN9jqhh2gI93ZAyTU427rCxd5M3Z0oRwkyT2ptBS9cSqaLQTotEoWPiPZC0/XHHj7RY92JhY60ptQqZ0k5Y7IV88PZQVzrzC8zTuTd0O3+owHXg5UedKFVTahyBdweO0DaiBZwv3qPl5ZSkF7CjlnTTQVEzg3AkJUBOtGK7jSbo0GKnbPIMLZyPx1xsA+gKSbGMwtaarzbNEWXJ5nTgnZvqAWg1O35rAj55OD3twhPIy35jmeTmYVtoupAfBTQJgfhzC1Gv8/isdrBoG8gB3VERm3tefjczy6xXtyaaWxIDWWn0PGPAOtY8a2d4lFjpeX+yEaYQqcXjoxKLtvPFCm6sAAs2UsKbIE8uoocWpYRJuwEk+/DIHUrzD7Q5MCISCaOAQlupu2fhRq7YepPU1sk5rq1dcvGTZJaBJJsMUjeD0xwK3/KWqLGPIgfi+STzbghGE/1vOmIcx5DoDzHrFlzk8Z3jjYAsTHMZuhF4BJhSyh+y+5+sHvWMABbyLCT1SaEXDnxUeu3dJsdTINYg6KoEGgZDjmIhOMoo27P5hWuObuXoP3wGlXnIFTYgQ6j7zz5zNPl5LM7FJhCfXb87II9IjJfmCiPucihoswMflZ1NU8jRP6W1qSIXTGglvuyhbztmle/GydWbsEQpdqEBhVp7KkPmXLiK1zfZ2z4Hna0bIW8lj7Y6PE6QVRMl2IY1cJkL0glkmeaw3lmRxpayrIyHQi2l+u/CGA05fsCwpg06A5EaAeBiMGfug7D2CecgQl8t/+jgybrV+pRy/RP5KTvqjG+8Ru9znRj/1NBcziEqvYcYFUFs8PqyGucQEt8vBn2eNeDOBzsXSQCt/1cTkhBzmDiItwhGMN2BN2PxdVXxH+3YEVVGAE="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_011CB4XfaXbhCw1ADfUmPBnS",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_011CB4XfaXbhCw1ADfUmPBnS",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01PNq3pQmxm5kduxwBQWhoJL",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "length.go",
+       "content": "package g1task\n\nimport (\n\t\"fmt\"\n\t\"strconv\"\n\t\"strings\"\n)\n\n// Unit is Millimetre, Centimetre, Metre or Kilometre, as a value.\ntype Unit interface{ isUnit() }\n\ntype Millimetre struct{}\n\ntype Centimetre struct{}\n\ntype Metre struct{}\n\ntype Kilometre struct{}\n\nfunc (Millimetre) isUnit() {}\nfunc (Centimetre) isUnit() {}\nfunc (Metre) isUnit()      {}\nfunc (Kilometre) isUnit()  {}\n\ntype Length struct {\n\tAmount int\n\tUnit   Unit\n}\n\n// ParseError is one of the variants below, always as a value, never a pointer.\ntype ParseError interface {\n\terror\n\tisParseError()\n}\n\ntype Empty struct{}\n\ntype MissingNumber struct{ Text string }\n\ntype MissingUnit struct{}\n\ntype UnknownUnit struct{ Text string }\n\nfunc (Empty) isParseError()         {}\nfunc (MissingNumber) isParseError() {}\nfunc (MissingUnit) isParseError()   {}\nfunc (UnknownUnit) isParseError()   {}\n\nfunc (e Empty) Error() string         { return \"empty length\" }\nfunc (e MissingNumber) Error() string { return fmt.Sprintf(\"missing number in %q\", e.Text) }\nfunc (e MissingUnit) Error() string   { return \"missing unit\" }\nfunc (e UnknownUnit) Error() string   { return fmt.Sprintf(\"unknown unit %q\", e.Text) }\n\n// Inexact is the error of Convert, as a value.\ntype Inexact struct{ Remainder int }\n\nfunc (e Inexact) Error() string {\n\treturn fmt.Sprintf(\"inexact conversion: %d mm left over\", e.Remainder)\n}\n\nfunc unitFactor(u Unit) int {\n\tswitch u.(type) {\n\tcase Millimetre, *Millimetre:\n\t\treturn 1\n\tcase Centimetre, *Centimetre:\n\t\treturn 10\n\tcase Metre, *Metre:\n\t\treturn 1000\n\tcase Kilometre, *Kilometre:\n\t\treturn 1000000\n\t}\n\treturn 1\n}\n\nfunc unitName(u Unit) string {\n\tswitch u.(type) {\n\tcase Millimetre, *Millimetre:\n\t\treturn \"mm\"\n\tcase Centimetre, *Centimetre:\n\t\treturn \"cm\"\n\tcase Metre, *Metre:\n\t\treturn \"m\"\n\tcase Kilometre, *Kilometre:\n\t\treturn \"km\"\n\t}\n\treturn \"mm\"\n}\n\nfunc ParseLength(text string) (Length, error) {\n\tt := strings.Trim(text, \" \")\n\tif t == \"\" {\n\t\treturn Length{}, Empty{}\n\t}\n\ti := 0\n\tfor i < len(t) && t[i] >= '0' && t[i] <= '9' {\n\t\ti++\n\t}\n\tif i == 0 {\n\t\treturn Length{}, MissingNumber{Text: t}\n\t}\n\tn, err := strconv.Atoi(t[:i])\n\tif err != nil {\n\t\treturn Length{}, MissingNumber{Text: t}\n\t}\n\trest := strings.TrimLeft(t[i:], \" \")\n\tif rest == \"\" {\n\t\treturn Length{}, MissingUnit{}\n\t}\n\tvar u Unit\n\tswitch rest {\n\tcase \"mm\":\n\t\tu = Millimetre{}\n\tcase \"cm\":\n\t\tu = Centimetre{}\n\tcase \"m\":\n\t\tu = Metre{}\n\tcase \"km\":\n\t\tu = Kilometre{}\n\tdefault:\n\t\treturn Length{}, UnknownUnit{Text: rest}\n\t}\n\treturn Length{Amount: n, Unit: u}, nil\n}\n\nfunc ToMillimetres(length Length) int {\n\treturn length.Amount * unitFactor(length.Unit)\n}\n\nfunc Convert(length Length, to Unit) (Length, error) {\n\tmm := ToMillimetres(length)\n\tf := unitFactor(to)\n\tif r := mm % f; r != 0 {\n\t\treturn Length{}, Inexact{Remainder: r}\n\t}\n\treturn Length{Amount: mm / f, Unit: to}, nil\n}\n\nfunc Add(a, plus Length) Length {\n\tu := a.Unit\n\tif unitFactor(plus.Unit) < unitFactor(a.Unit) {\n\t\tu = plus.Unit\n\t}\n\tf := unitFactor(u)\n\treturn Length{Amount: (ToMillimetres(a) + ToMillimetres(plus)) / f, Unit: u}\n}\n\nfunc FormatLength(length Length) string {\n\treturn fmt.Sprintf(\"%d %s\", length.Amount, unitName(length.Unit))\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01CHLRKBmU1YMezLAFtCEsgV",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "length_test.go",
+       "content": "package g1task\n\nimport \"testing\"\n\nfunc TestParse(t *testing.T) {\n\tcases := []struct {\n\t\tin   string\n\t\twant Length\n\t\terr  error\n\t}{\n\t\t{\"12km\", Length{12, Kilometre{}}, nil},\n\t\t{\"300 m\", Length{300, Metre{}}, nil},\n\t\t{\" 5cm \", Length{5, Centimetre{}}, nil},\n\t\t{\"007mm\", Length{7, Millimetre{}}, nil},\n\t\t{\"   \", Length{}, Empty{}},\n\t\t{\"-5m\", Length{}, MissingNumber{\"-5m\"}},\n\t\t{\"1.5km\", Length{}, UnknownUnit{\".5km\"}},\n\t\t{\"12 k m\", Length{}, UnknownUnit{\"k m\"}},\n\t\t{\" 12  \", Length{}, MissingUnit{}},\n\t}\n\tfor _, c := range cases {\n\t\tgot, err := ParseLength(c.in)\n\t\tif got != c.want || err != c.err {\n\t\t\tt.Errorf(\"%q: got %v %v\", c.in, got, err)\n\t\t}\n\t}\n}\n\nfunc TestOps(t *testing.T) {\n\tif _, err := Convert(Length{1234, Millimetre{}}, Metre{}); err != (Inexact{234}) {\n\t\tt.Error(err)\n\t}\n\tif got := Add(Length{1, Kilometre{}}, Length{250, Metre{}}); got != (Length{1250, Metre{}}) {\n\t\tt.Error(got)\n\t}\n\tif FormatLength(Length{12, Kilometre{}}) != \"12 km\" {\n\t\tt.Error(\"format\")\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_019FrQYa695X4CWTKzCmgXq6",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01PNq3pQmxm5kduxwBQWhoJL",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote length.go (3132 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01CHLRKBmU1YMezLAFtCEsgV",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote length_test.go (976 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_019FrQYa695X4CWTKzCmgXq6",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.110s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_012YCzBqgUg4vxA3JQwKuCR5",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_012YCzBqgUg4vxA3JQwKuCR5",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written the length parser and the convert, add and print functions in `length.go`, with every declaration from your Go block. My own tests in `length_test.go` pass, and `go vet` reports no problems.\n\nThe tests check every example from your spec: `\"12km\"`, `\"300 m\"`, `\" 5cm \"`, `\"007mm\"`, all-spaces input (`Empty`), `\"-5m\"`, `\"1.5km\"`, `\"12 k m\"`, a number with no unit, 1234 mm to metres (`Inexact(234)`), 1 km + 250 m = 1250 m, and printing `\"12 km\"`.\n\nA few choices where the spec left room:\n- **Spaces:** only the ordinary space character is trimmed or skipped. Tabs and newlines count as part of the text, so `\"\\t5cm\"` fails with `MissingNumber`.\n- **More than 9 digits:** the spec says numbers have at most 9 digits but doesn't say what happens if there are more. Longer numbers are still accepted as long as they fit in an `int`. One too big to fit fails with `MissingNumber`.\n- **Error messages:** the spec doesn't give wording, so I made up short ones, such as `unknown unit \"k m\"` and `inexact conversion: 234 mm left over`."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-j1v6_r6k/ws-15-unit-quantities-go-fysxoo07",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 2
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "d9ac2984ede21eef767218148dcf5063ccc7914d",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "1d1ca0a0f4c4b8340f8d9d8739d999b6558ed9decf3d24eb75fb9dd23af3bb55",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}

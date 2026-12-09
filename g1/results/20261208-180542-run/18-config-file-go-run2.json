@@ -1,0 +1,417 @@
+{
+ "schema": 1,
+ "task": "18-config-file",
+ "lang": "go",
+ "run_index": 2,
+ "seed": 2,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0916,
+   0.0737
+  ],
+  "test_s": [
+   0.2847,
+   0.2178
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 18.863,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.3098,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.124s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2847,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0916,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0737,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2178,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "config.go",
+  "config_test.go",
+  "go.mod",
+  "prompt.md",
+  "world.go"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 2266,
+  "cache_read_input_tokens": 10857,
+  "output_tokens": 2112,
+  "cost_usd": 0.062571
+ },
+ "prompt_sha256": "0fc042bc3b1f808740ba2588a77d9de0aab6e85410d03c81ad0a0d4f7bb6d6f4",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Config file\n\nWrite `load_config`, which reads a configuration file from the file system and returns its\nsettings as a map from key to value.\n\nThe file is text, one setting per line. Lines are separated by `\\n`; a `\\n` at the very end of\nthe file does not start another line. Lines are numbered from 1, and every line counts, comments\nand blank lines included.\n\n- Spaces at the start and end of a line are ignored.\n- A line that is then empty is blank and is skipped. A line that then starts with `#` is a\n  comment and is skipped.\n- Every other line is a setting, `key=value`. It is split at its first `=`. The key is the text\n  before it and the value the text after it, each with spaces at the start and end removed. The\n  value may be empty and may itself contain `=`.\n- A setting line with no `=`, or whose key is empty, is a bad line.\n- When a key appears more than once, the last value wins.\n\nErrors, checked in this order, end the work:\n\n- The file does not exist: `Missing`, holding the path as given.\n- The file exists but cannot be read (it is a directory, for example): `Unreadable`, holding the\n  path as given.\n- The first bad line in the file: `BadLine`, holding its line number. Settings before it do not\n  matter.\n\nExample: the file\n\n```\n# server\nhost = example.com\n\nport=8080\nurl = http://x/?a=b\n```\n\ngives `host` \u2192 `example.com`, `port` \u2192 `8080`, `url` \u2192 `http://x/?a=b`. Had its fourth\nline been `port 8080`, the result would be `BadLine` with line 4.\n\nThe file system is handed to the function.\n\n## Go\n\nThe `FS` interface is in the given `world.go`. An empty file gives an empty, non-nil map.\n\n```go\n// ConfigError is a Missing, an Unreadable or a BadLine.\ntype ConfigError interface {\n\terror\n\tconfigError()\n}\n\ntype Missing struct{ Path string }\n\ntype Unreadable struct{ Path string }\n\ntype BadLine struct{ Line int }\n\nfunc (Missing) Error() string\nfunc (Missing) configError()\nfunc (Unreadable) Error() string\nfunc (Unreadable) configError()\nfunc (BadLine) Error() string\nfunc (BadLine) configError()\n\nfunc LoadConfig(files FS, path string) (map[string]string, error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01J8jfPQUL2WfDCkLbv2D9gr",
+      "name": "mcp__g1__read_file",
+      "input": {
+       "path": "world.go"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01J8jfPQUL2WfDCkLbv2D9gr",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "package g1task\n\n// FS is the file system.\ntype FS interface {\n\t// ReadString returns the whole content of the file at path. When no\n\t// file exists there, the error satisfies errors.Is(err, fs.ErrNotExist).\n\tReadString(path string) (string, error)\n}\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQShwgKEAgUGAI4AUIIdGhpbmtpbmcSDBnIT2lweeNO6WMnqhoMJ9z3FfaUEwoBJrEnIjCvleSupRcyxefn5v8khOpa9CZPcaYd/RgNszDtjqwAd11iOA4FGzZFoNx8jNw4xp0qpAfQ/HBBP+jdiqLywNPK/Gtn1QWSSdJAcjTkRCXKa6OidisAja8b6G5tDUpmkdk5zB4YcIpvOCvmkV8n3Aynb6EvEADyfscScHzm+FVUUu9HDIu42rsL+Vd6fG1KMnsLUNf8lH0LrgOAkiI2O8J7YEHtFNPwyojs8i5bcwOViYkTL+4t2ctlnufPfaq1LfQv3V/56VqhYC5ZmbbYBZi5GIiKJbbQp/4uucM32IXJqscrnr4eUkiropPAVwRpCGzWAJ7n0Y6vWcZc1lBOiO5TFCFTY6e/skDKfrqtg5LDvuS8+/9vWqW8mZsxxoyJUOvYoh51h+XmgqRaIoPsJ/EAg1ZnQo8/F7zoKR7wtPadOmZPeYiBYIC6ILATMB8YZYH3wlxi+0taI/ZuCxZ+PKgz1NDfAWfDnSw5dEHtiEt63h9UCkQDRXzdG8o6lC6b+FHy1zmJN/bMkqpABlVril2N1YX637IKhlaOp4iWmIZvHHTyJX48b14smujngZDN8fUXplrwlP97w8jVcYZgAp2UWabUFedGQEL2egpYhLFbY4nGkP0mY0sj3kiakCbuhVwJKDAOiuMCWlgBsice7rAAROttFdQXwfLqPUQWr+5m1/NegLL2SEQKOgOIwXCe85kWaQ7b+cwEb1pKlV2fhC2zdoAQkV0NB6mn+qXBDvCFarWef0PhRdB0Yb/3iWnI2fkGMxjFm+nQH5r3xyAOiOkUMvwVAUCNiqp1UktFpEpz7GnApe4IWvIOtU4oLP7Dfm4Zv/jZC1g92GG6LbxQ5jKf0oPp7NiLpCo2DQqCbJ1d2nG2VSg44mtKuGy6CUcCfoqoW3xG6XYANLUrY5Lr6CFPagqkDDxagj6r2+/T3WS7ali2GojgOt4gM4e01xdMZeluMosiSk4k5v0Xe05VtN2AB0V6szxQLCQ17Bn2OAO0kDnzMNIGTyG2qoZHzC6Hsn+f7spK+I+0miw4sPBgy3414jRyz7noDuk33NbZpJS4ZdQoodZUuM9ja67AuGgbmhlCTSng8pv84rbk2YtryY+xnTALcIyftNBT/tGFYvRFkG4yQPvKFeXDoaRr6+e9b5zQ716uffh2VM3SGUxlR4yyks9NzPSQDhpG5SeG+YasJmx+iKQyfo6DFtQUR88bzmG+lfXMbN+XwDEA7Q8w6R5iOgCmV5eOjd/pK40AB2Iv5/U4hOck8DlUIz3oMABKOlI2+50njIVayynDPsPqs2CjhIbsUyrh8RgB"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01KGL6HZ74Ldm6eqWQATDX9P",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "config.go",
+       "content": "package g1task\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"io/fs\"\n\t\"strings\"\n)\n\n// ConfigError is a Missing, an Unreadable or a BadLine.\ntype ConfigError interface {\n\terror\n\tconfigError()\n}\n\ntype Missing struct{ Path string }\n\ntype Unreadable struct{ Path string }\n\ntype BadLine struct{ Line int }\n\nfunc (e Missing) Error() string    { return fmt.Sprintf(\"config file missing: %s\", e.Path) }\nfunc (Missing) configError()       {}\nfunc (e Unreadable) Error() string { return fmt.Sprintf(\"config file unreadable: %s\", e.Path) }\nfunc (Unreadable) configError()    {}\nfunc (e BadLine) Error() string    { return fmt.Sprintf(\"bad config line: %d\", e.Line) }\nfunc (BadLine) configError()       {}\n\nfunc trimSpaces(s string) string { return strings.Trim(s, \" \") }\n\nfunc LoadConfig(files FS, path string) (map[string]string, error) {\n\tcontent, err := files.ReadString(path)\n\tif err != nil {\n\t\tif errors.Is(err, fs.ErrNotExist) {\n\t\t\treturn nil, Missing{Path: path}\n\t\t}\n\t\treturn nil, Unreadable{Path: path}\n\t}\n\tresult := map[string]string{}\n\tif content == \"\" {\n\t\treturn result, nil\n\t}\n\tcontent = strings.TrimSuffix(content, \"\\n\")\n\tfor i, raw := range strings.Split(content, \"\\n\") {\n\t\tline := trimSpaces(raw)\n\t\tif line == \"\" || strings.HasPrefix(line, \"#\") {\n\t\t\tcontinue\n\t\t}\n\t\tidx := strings.Index(line, \"=\")\n\t\tif idx < 0 {\n\t\t\treturn nil, BadLine{Line: i + 1}\n\t\t}\n\t\tkey := trimSpaces(line[:idx])\n\t\tif key == \"\" {\n\t\t\treturn nil, BadLine{Line: i + 1}\n\t\t}\n\t\tresult[key] = trimSpaces(line[idx+1:])\n\t}\n\treturn result, nil\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01EEBq9CnSG47fYCqhDQXsCv",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "config_test.go",
+       "content": "package g1task\n\nimport (\n\t\"errors\"\n\t\"io/fs\"\n\t\"testing\"\n)\n\ntype mapFS map[string]string\n\nfunc (m mapFS) ReadString(p string) (string, error) {\n\tif p == \"dir\" {\n\t\treturn \"\", errors.New(\"is a directory\")\n\t}\n\ts, ok := m[p]\n\tif !ok {\n\t\treturn \"\", fs.ErrNotExist\n\t}\n\treturn s, nil\n}\n\nfunc TestExample(t *testing.T) {\n\tf := mapFS{\"a\": \"# server\\nhost = example.com\\n\\nport=8080\\nurl = http://x/?a=b\\n\", \"b\": \"# server\\nhost = example.com\\n\\nport 8080\\n\", \"e\": \"\"}\n\tm, err := LoadConfig(f, \"a\")\n\tif err != nil || m[\"host\"] != \"example.com\" || m[\"port\"] != \"8080\" || m[\"url\"] != \"http://x/?a=b\" || len(m) != 3 {\n\t\tt.Fatal(m, err)\n\t}\n\t_, err = LoadConfig(f, \"b\")\n\tif err != (BadLine{4}) {\n\t\tt.Fatal(err)\n\t}\n\tm, err = LoadConfig(f, \"e\")\n\tif err != nil || m == nil {\n\t\tt.Fatal(err)\n\t}\n\tif _, err = LoadConfig(f, \"x\"); err != (Missing{\"x\"}) {\n\t\tt.Fatal(err)\n\t}\n\tif _, err = LoadConfig(f, \"dir\"); err != (Unreadable{\"dir\"}) {\n\t\tt.Fatal(err)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01CSktpbTkwVsqUE1xvhGjHu",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01KGL6HZ74Ldm6eqWQATDX9P",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote config.go (1493 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01EEBq9CnSG47fYCqhDQXsCv",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote config_test.go (932 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01CSktpbTkwVsqUE1xvhGjHu",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.097s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSlQYKEAgUGAI4AUIIdGhpbmtpbmcSDBajoHmd/7SbTZgslxoMxicp5yqyBr4xR6QAIjAU/a3JAaMZjUIQMfMRuY8pqw9JM5PSVE3d7CpLhT0VQEKo1t8z68Ek3H1zMTuN+TAqsgViDt+GDFWMBK3xUEOdRRr3ODVNDWPV74+VlLlHna2KbaETanP6JBviJ1/qpLTKi8AwdA0k7w+eD1s7hmoRVpdblNzBzsNJLZgpoJpFqnekfm1Hc8W4nLoGWSCK/gOGMYhMW/fGloj+hd9eS/st0FVygrogdmvS49zkxA8hkGRuE1BqzUREuYOqpl2OytpbSfsnQaFD1qWi6PqczD2MF3zM0ViauAu/QaGZb5BlWBY07XEMvSax2KIzc4VOkkW9IKEo2e52YHIWa4E4SH242PoCnK7N4+UvbQjCnj05hTc/IOkfJOvHFwTH7CXJhN5UKX0nSuH/d+9oEprJdsbIRccvADFUnOzaLVRKuSC6g9yEw7+jmf9O0OPLIfLzto6dYsejGsJ1krQLBFRRrkqK4OOtCiZbfMZAoajRTJSOpX663Vr98rX3ByED3lRKivmK7BAY3j0zoVJja9OCBk+zGjvHHK4L1DK4KMutnluyS45unP/Jb4v6B1sxct2GPpmmDZd5HvC4mc7xUMwc3MrjRe4bapquuiSfhwvkZ8TdrHM+IGPOXbOqNhEm/5K/lrZy2seow8NzM5Fa1E2AKrWIDeqqr5iPc5TGAlxwitO2JWuaOs2S2dxD5lIbaMh2mGR3LT2W8+PR8vzFF43E+WNz92OQ7RFNAKHLLcAU3EWRqkFJoXKxgvgla+QjQVYiF8t/KYzGUJ2nt+nrdOSRB7tS+0it7FUdVQi5VtdVV27obAo+oMkd7VugwjfuhKjVTqJDSbp0D1OGA64MIjmVn9SRjIQ5oxD9GHewSXvy4LkunN/Es8mDD/QYw79rqNUe9lGxCrYgXr7Q7E+idIPgKyXIkalN7cJfC1/US7WvBuJe9O/Nzdlqw1Ljcpoi+aXHTXmLc8MuSwxF+fyH0Y2/ePxQFqB2XRsYAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01N7vP16PdLSew5FUMbignev",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01N7vP16PdLSew5FUMbignev",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written `LoadConfig` in `config.go` with a small test file. `go vet` and `go test` both pass; the test covers the example from the spec, the `port 8080` case that gives `BadLine` with line 4, an empty file, a missing file and an unreadable one.\n\nHow it behaves:\n- **Read errors:** if the file system's error matches `fs.ErrNotExist`, the function returns `Missing` with the path as given. Any other read error returns `Unreadable`.\n- **Lines:** the content is split on `\\n`, and a single `\\n` at the very end doesn't add another line. Every line counts toward the line number, including blank lines and comments.\n- **Settings:** blank lines and lines starting with `#` are skipped. Every other line is split at its first `=`. A line with no `=` or an empty key stops the work with `BadLine` and that line number. If a key appears more than once, the last value wins.\n- **Empty file:** returns an empty, non-nil map.\n\nTwo choices where the spec could be read more than one way:\n- **Only space characters are trimmed.** Tabs at the start or end of a line, key or value are kept, and so is a `\\r` from Windows-style line endings. I read \"spaces\" literally; if the hidden tests expect all whitespace to be trimmed, this is the line to change.\n- **The error messages are my own wording** (for example, `bad config line: 4`), since the spec doesn't define them."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-j1v6_r6k/ws-18-config-file-go-ointu8lg",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 3
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "d9ac2984ede21eef767218148dcf5063ccc7914d",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "1d1ca0a0f4c4b8340f8d9d8739d999b6558ed9decf3d24eb75fb9dd23af3bb55",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}

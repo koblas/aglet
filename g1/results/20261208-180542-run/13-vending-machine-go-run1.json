@@ -1,0 +1,414 @@
+{
+ "schema": 1,
+ "task": "13-vending-machine",
+ "lang": "go",
+ "run_index": 1,
+ "seed": 1,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0915,
+   0.0755
+  ],
+  "test_s": [
+   0.2972,
+   0.2327
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 23.342,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.3025,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.100s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2972,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0915,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0755,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2327,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "prompt.md",
+  "vending.go",
+  "vending_test.go"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 2962,
+  "cache_read_input_tokens": 14391,
+  "output_tokens": 2838,
+  "cost_usd": 0.083366
+ },
+ "prompt_sha256": "d1e2daa60888fb9c9a8e73550690183e05f193605321ccc9f71430b87dfc790b",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Vending machine\n\nModel a vending machine as a state machine. `step(state, event)` gives the next state and one\noutput, or an error; on an error the machine stays in the state it was in.\n\nThe machine sells three products:\n\n| Code | Price (cents) |\n| --- | --- |\n| `A1` | 65 |\n| `A2` | 100 |\n| `B1` | 150 |\n\nIt accepts coins of 5, 10, 25 and 100 cents. Its states are `Idle` (no credit),\n`Collecting(credit)` (some coins inserted; `credit` is at least 5) and `Broken`.\n\nIn `Broken`, `Repair` gives `Idle` with output `Ready`; every other event fails with\n`OutOfOrder`. In `Idle` or `Collecting`, with `credit` 0 for `Idle`:\n\n- `Insert(coin)`: a coin that is not accepted fails with `InvalidCoin(coin)`. Otherwise the\n  state becomes `Collecting(credit + coin)` and the output is `Credit(credit + coin)`.\n- `Choose(code)`: an unknown code fails with `UnknownProduct(code)`; then, if the price is more\n  than the credit, it fails with `NotEnoughCredit(price - credit)`. Otherwise the state becomes\n  `Idle` and the output is `Vend(code, credit - price)`, the second value being the change.\n- `Cancel`: in `Idle` it fails with `NothingToCancel`; otherwise the state becomes `Idle` and\n  the output is `Refund(credit)`.\n- `Fault`: the state becomes `Broken` and the output is `Refund(credit)` (so `Refund(0)` from\n  `Idle`).\n- `Repair`: fails with `NotBroken`.\n\n`run(events)` starts in `Idle` and steps through `events` in order. An event that fails is\nskipped: it changes nothing and has no output. It returns the final state and the outputs in\norder.\n\nExample: `run([Insert(100), Choose(\"A1\"), Insert(3), Cancel])` gives `Idle` and\n`[Credit(100), Vend(\"A1\", 35)]`.\n\n## Go\n\n```go\n// State, Event, Output and VendError are sums: each variant is a struct\n// type, always used as a value, never a pointer.\ntype State interface{ isState() }\n\ntype Idle struct{}\n\ntype Collecting struct{ Credit int }\n\ntype Broken struct{}\n\nfunc (Idle) isState()\nfunc (Collecting) isState()\nfunc (Broken) isState()\n\ntype Event interface{ isEvent() }\n\ntype Insert struct{ Coin int }\n\ntype Choose struct{ Code string }\n\ntype Cancel struct{}\n\ntype Fault struct{}\n\ntype Repair struct{}\n\nfunc (Insert) isEvent()\nfunc (Choose) isEvent()\nfunc (Cancel) isEvent()\nfunc (Fault) isEvent()\nfunc (Repair) isEvent()\n\ntype Output interface{ isOutput() }\n\ntype Credit struct{ Total int }\n\ntype Vend struct {\n\tCode   string\n\tChange int\n}\n\ntype Refund struct{ Amount int }\n\ntype Ready struct{}\n\nfunc (Credit) isOutput()\nfunc (Vend) isOutput()\nfunc (Refund) isOutput()\nfunc (Ready) isOutput()\n\ntype VendError interface {\n\terror\n\tisVendError()\n}\n\ntype InvalidCoin struct{ Coin int }\n\ntype UnknownProduct struct{ Code string }\n\ntype NotEnoughCredit struct{ Short int }\n\ntype NothingToCancel struct{}\n\ntype OutOfOrder struct{}\n\ntype NotBroken struct{}\n\nfunc (InvalidCoin) isVendError()\nfunc (UnknownProduct) isVendError()\nfunc (NotEnoughCredit) isVendError()\nfunc (NothingToCancel) isVendError()\nfunc (OutOfOrder) isVendError()\nfunc (NotBroken) isVendError()\nfunc (e InvalidCoin) Error() string\nfunc (e UnknownProduct) Error() string\nfunc (e NotEnoughCredit) Error() string\nfunc (e NothingToCancel) Error() string\nfunc (e OutOfOrder) Error() string\nfunc (e NotBroken) Error() string\n\n// Step returns the error alone when the event fails; the state and output are then ignored.\nfunc Step(state State, event Event) (State, Output, error)\n\nfunc Run(events []Event) (State, []Output)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSlgcKEAgUGAI4AUIIdGhpbmtpbmcSDIwXyB4B/2pxaqYWpxoMgtSoxNbvcwN+H5wQIjDYv+5ffu9itG8q1HinEe0vwV6o/fzYRGd+swnRT277uXi9zmZWhgBg9VjrzCK+T0MqswYKf9wCqe9NdDKwfb+aqrLiDRQxN/t0ykoVctLV0DO+QvgHJau19gVuvMcj1zyVelqp6e8Jpq5EoHRvGEh76YTUYq2Rl5cthBlpUiPfEelrPtrMMalsggg6v8Di1quEPn8MqG88JYEZChoynIrPkXzxOR5OT0ocFhU22laZliNon+mHZ6HD5zt01ltUlzpnp3GVGtSUVEkIZUW25bZLjtQArkmqnHqwpiG0IRVCmQ1egt3vZ9FwUIkYcv/mzLlXpy+PNa/+kLS8GTa5S5uGn5QIJag0dCZu5NNsaFC6hFddXRXS3lbHgrZG0bUjsFLbQt25m49nZzKolyBvY2EDm5e3zBwq6Ha/P96e+dX/dCRkbwGQMjgkF04c4mdhTCXZCVKZ3V4f6ETPqvM6FWSUwNRJh2pp0YkPbNcqmQpQVu8e913kPEYepfvfAnKodiwbZxRcAURJSbY17q9PLD8ccnAQNXS+C2lKieQOzUfm4iptzgFgrP5C4LzVV7Lss50EyhyMqJuOwI+/6DQ6SZjqfYTPErTmU+J7DSpcT7kAYiK+lwUJoLhZ2EXAEKPbWZ7DsCEz93I1p5NsHWV2FxRoZylQp9UKAjUOjqCEi+5PhWpINqVSVA5CFd2Py9Omj0S3+SgN/Tt+w5ExVc7zJudsBUg7jh/uRkDEEVmpQaYPON7tw5YuXdUkQMsxgzTPjvIJSOdpa0QBRanemWnLFrOB0JPwiKtsutamq8eCSzBeZMCOEK4cUFkOY5k22k+EQMCUtPkju9od3oe+/jPFLhmi4KDYFb8CeXTT7fwt4WoeRnqJ6Gg5zrSKYOaDI57Y+m5ivGvfkSj3k5QxCjtKaLS28FjyG/ajxQs2XsaVpsoUeyqpy0lYysBP/T9R5Wcw/M4C06rWq62BFPKyYfPECkMR4WaXgn94iE6DVOcxSliIl/J6XFEVC3rrBWax2cx+rlxvJtLJR2XjR2atP6nfUdef1pI9XqEPwAGM5LW794/oVdHoyFd/LdotSBhNQG58lff/eZnt6NvfpAUUzMICaCb0Np8DdC7kHOu6PblUsXRY4I0zyrnJGMbvY+7hGA2/ym1DXP8ZQcQYAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01WXd8JmSrz5btvaFqC9uBN6",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01WXd8JmSrz5btvaFqC9uBN6",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01CeSX1tFhH9Ha4RApuea7KT",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "vending.go",
+       "content": "package g1task\n\nimport \"fmt\"\n\n// State, Event, Output and VendError are sums: each variant is a struct\n// type, always used as a value, never a pointer.\ntype State interface{ isState() }\n\ntype Idle struct{}\n\ntype Collecting struct{ Credit int }\n\ntype Broken struct{}\n\nfunc (Idle) isState()       {}\nfunc (Collecting) isState() {}\nfunc (Broken) isState()     {}\n\ntype Event interface{ isEvent() }\n\ntype Insert struct{ Coin int }\n\ntype Choose struct{ Code string }\n\ntype Cancel struct{}\n\ntype Fault struct{}\n\ntype Repair struct{}\n\nfunc (Insert) isEvent() {}\nfunc (Choose) isEvent() {}\nfunc (Cancel) isEvent() {}\nfunc (Fault) isEvent()  {}\nfunc (Repair) isEvent() {}\n\ntype Output interface{ isOutput() }\n\ntype Credit struct{ Total int }\n\ntype Vend struct {\n\tCode   string\n\tChange int\n}\n\ntype Refund struct{ Amount int }\n\ntype Ready struct{}\n\nfunc (Credit) isOutput() {}\nfunc (Vend) isOutput()   {}\nfunc (Refund) isOutput() {}\nfunc (Ready) isOutput()  {}\n\ntype VendError interface {\n\terror\n\tisVendError()\n}\n\ntype InvalidCoin struct{ Coin int }\n\ntype UnknownProduct struct{ Code string }\n\ntype NotEnoughCredit struct{ Short int }\n\ntype NothingToCancel struct{}\n\ntype OutOfOrder struct{}\n\ntype NotBroken struct{}\n\nfunc (InvalidCoin) isVendError()     {}\nfunc (UnknownProduct) isVendError()  {}\nfunc (NotEnoughCredit) isVendError() {}\nfunc (NothingToCancel) isVendError() {}\nfunc (OutOfOrder) isVendError()      {}\nfunc (NotBroken) isVendError()       {}\n\nfunc (e InvalidCoin) Error() string { return fmt.Sprintf(\"invalid coin: %d\", e.Coin) }\nfunc (e UnknownProduct) Error() string {\n\treturn fmt.Sprintf(\"unknown product: %q\", e.Code)\n}\nfunc (e NotEnoughCredit) Error() string {\n\treturn fmt.Sprintf(\"not enough credit: short by %d\", e.Short)\n}\nfunc (e NothingToCancel) Error() string { return \"nothing to cancel\" }\nfunc (e OutOfOrder) Error() string      { return \"out of order\" }\nfunc (e NotBroken) Error() string       { return \"not broken\" }\n\nvar prices = map[string]int{\n\t\"A1\": 65,\n\t\"A2\": 100,\n\t\"B1\": 150,\n}\n\nfunc validCoin(c int) bool {\n\tswitch c {\n\tcase 5, 10, 25, 100:\n\t\treturn true\n\t}\n\treturn false\n}\n\n// Step returns the error alone when the event fails; the state and output are then ignored.\nfunc Step(state State, event Event) (State, Output, error) {\n\tvar credit int\n\tswitch s := state.(type) {\n\tcase Broken:\n\t\tif _, ok := event.(Repair); ok {\n\t\t\treturn Idle{}, Ready{}, nil\n\t\t}\n\t\treturn state, nil, OutOfOrder{}\n\tcase Idle:\n\t\tcredit = 0\n\tcase Collecting:\n\t\tcredit = s.Credit\n\tcase nil:\n\t\tcredit = 0\n\t\tstate = Idle{}\n\tdefault:\n\t\treturn state, nil, fmt.Errorf(\"unknown state %T\", state)\n\t}\n\n\tswitch e := event.(type) {\n\tcase Insert:\n\t\tif !validCoin(e.Coin) {\n\t\t\treturn state, nil, InvalidCoin{Coin: e.Coin}\n\t\t}\n\t\ttotal := credit + e.Coin\n\t\treturn Collecting{Credit: total}, Credit{Total: total}, nil\n\tcase Choose:\n\t\tprice, ok := prices[e.Code]\n\t\tif !ok {\n\t\t\treturn state, nil, UnknownProduct{Code: e.Code}\n\t\t}\n\t\tif price > credit {\n\t\t\treturn state, nil, NotEnoughCredit{Short: price - credit}\n\t\t}\n\t\treturn Idle{}, Vend{Code: e.Code, Change: credit - price}, nil\n\tcase Cancel:\n\t\tif credit == 0 {\n\t\t\tif _, isIdle := state.(Idle); isIdle {\n\t\t\t\treturn state, nil, NothingToCancel{}\n\t\t\t}\n\t\t}\n\t\treturn Idle{}, Refund{Amount: credit}, nil\n\tcase Fault:\n\t\treturn Broken{}, Refund{Amount: credit}, nil\n\tcase Repair:\n\t\treturn state, nil, NotBroken{}\n\tdefault:\n\t\treturn state, nil, fmt.Errorf(\"unknown event %T\", event)\n\t}\n}\n\nfunc Run(events []Event) (State, []Output) {\n\tvar state State = Idle{}\n\toutputs := []Output{}\n\tfor _, ev := range events {\n\t\tnext, out, err := Step(state, ev)\n\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n\t\tstate = next\n\t\toutputs = append(outputs, out)\n\t}\n\treturn state, outputs\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01KJTH8Eb9p98a9zdwti4wS1",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "vending_test.go",
+       "content": "package g1task\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n)\n\nfunc TestExample(t *testing.T) {\n\ts, outs := Run([]Event{Insert{100}, Choose{\"A1\"}, Insert{3}, Cancel{}})\n\tif s != (Idle{}) {\n\t\tt.Fatalf(\"state %v\", s)\n\t}\n\twant := []Output{Credit{100}, Vend{\"A1\", 35}}\n\tif !reflect.DeepEqual(outs, want) {\n\t\tt.Fatalf(\"outs %v\", outs)\n\t}\n\t_, _, err := Step(Collecting{50}, Choose{\"A1\"})\n\tif err != (NotEnoughCredit{15}) {\n\t\tt.Fatal(err)\n\t}\n\ts, o, _ := Step(Idle{}, Fault{})\n\tif s != (Broken{}) || o != (Refund{0}) {\n\t\tt.Fatal(s, o)\n\t}\n\t_, _, err = Step(Broken{}, Insert{5})\n\tif err != (OutOfOrder{}) {\n\t\tt.Fatal(err)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_016JuGcuzMiHJmt5DMY5VfcE",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01CeSX1tFhH9Ha4RApuea7KT",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote vending.go (3688 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01KJTH8Eb9p98a9zdwti4wS1",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote vending_test.go (604 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_016JuGcuzMiHJmt5DMY5VfcE",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.105s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSrgYKEAgUGAI4AUIIdGhpbmtpbmcSDBtJ2CeO/dzeHih5lBoMu2hTxxUcsmx1GEfGIjAqGlP0x88gkH4oOs/MtE6J0EjfKipN+VxZhDV1OGk8kXOKXNnaQyeagsnzf2Amj5AqywURuoTQH0Xmta3p+p74iUiv0jgJ8WsMsBf34sVRaCHmHbOCmkU0s2SHKJfKEb8QF3ZL3WHisSek25tpWBKMeAfEXwjrxltpVOozcFBbof/GlrsWuMeSgRpkottS6sw5BEoy2DWX9tkeQWajB7HnA5/f3sXJbQTc7EtRnzGbpKGy7xPXRtMmYBD/GxCp+A3EWFKT0NfDY7B4MMuaACOAjZvLKIQ7+uaJBCNR354XakR51MxBPTGt8ahkx68OdO+3s5Xf5uqT76dnkmKkNApuiA56IfhD1KdpZkBckWKEfaInJjj+BYMaEFMZmVJ661L+pX1MVBJL4INzFECnCKEHzFv1zSLINtRnKoc1d6l8yTfhrI748JCWesckWho+a1bzmnraZQgs5pG7HWSgGDNtowYZvPeecjh/65yqz1tTxGMtBtKhDRDtGADPQisnopOBjpydEhXa0WhTUYzFB+OOFAx4bZMyCSFzkevOI8l6atrZlnAQbsxmxrYdBOIG9kqrtxrv5JflsQArLbAn2it8V50hwJVyUDXg7TMN1sJzgds6na0VCB3zsn0l9nOVR1M4EpCzlMdfOB+lYE/Tq4Va15dYS0Z8ag6vBcq+vzYxy3VAIzJnKgdWKoNcaoo2VRk6kpn+WY0anwv8gT9mz6Hz+D6ehEQ6pPnKncgdocg7pMH5GfXopSbxoi2LsCIcTmBGVeXGrxK4MVyjkXQBsSaYwAhV6u9jyggz2tIjIU9jsY79aoKGsHNYDGF/VlpstbV9WTb763DigF40HkZ6+7eSxPIsZeDOdTS28N/ZtTUJo7ae23pjaj1GVSoyqmmyo1S2m6UHKZbCUV/A1FZm9xB3T28WgjjFI+UT3vYHhHF1VojlHPWRABFBZWpDrUr3wg1XfhweqFf6GzWPt6xnw3b03srPJde7ufHWiQHjZT2jzTYNsfSQM9ysXk3TyxiEGAE="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01RibvY4EQCYP69MLK2gzEn2",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01RibvY4EQCYP69MLK2gzEn2",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written the vending machine in `vending.go` with the declarations from the spec. `go test` and `go vet` both pass.\n\n- **`Step`** follows the rules as written. In `Broken`, only `Repair` works (to `Idle` with `Ready`) and every other event fails with `OutOfOrder`. In `Idle` the credit counts as 0, and `Collecting` uses its stored credit.\n- **When an event fails**, `Step` returns the current state unchanged, a nil output and the error. The spec says callers ignore the state and output then, so returning the old state is just a safe default.\n- **`Run`** starts in `Idle`, skips any event that fails, and collects the outputs in order. It returns an empty list rather than nil when nothing succeeds.\n\nTwo extras the spec didn't ask for:\n- A nil state is treated as `Idle`.\n- An unrecognised state or event type returns an ordinary error, not one of the six vending error types.\n\nMy test in `vending_test.go` is small. It checks the example from the spec (`Idle` and `[Credit(100), Vend(\"A1\", 35)]`), plus three single steps: not enough credit, `Fault` from `Idle`, and inserting a coin while `Broken`. It doesn't cover every rule one by one."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-j1v6_r6k/ws-13-vending-machine-go-6rfwhk99",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 2
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "d9ac2984ede21eef767218148dcf5063ccc7914d",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "1d1ca0a0f4c4b8340f8d9d8739d999b6558ed9decf3d24eb75fb9dd23af3bb55",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}

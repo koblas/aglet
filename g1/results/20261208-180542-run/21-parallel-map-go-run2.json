@@ -1,0 +1,376 @@
+{
+ "schema": 1,
+ "task": "21-parallel-map",
+ "lang": "go",
+ "run_index": 2,
+ "seed": 2,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0949,
+   0.0821
+  ],
+  "test_s": [
+   0.3261,
+   0.2618
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 14.347,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 3,
+   "tool_calls": 4,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.2974,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.101s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.3261,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0949,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0821,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2618,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "parallel_map.go",
+  "parallel_map_test.go",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 1739,
+  "cache_read_input_tokens": 6794,
+  "output_tokens": 1602,
+  "cost_usd": 0.047335
+ },
+ "prompt_sha256": "df31d56bbd02cb560ab7f252d81a2cb011af70d6a87e6ae3a313ab59095717e0",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Parallel map\n\nWrite `parallel_map`, which applies a function to every item of a list in concurrent tasks and\nreturns the results in input order.\n\n- Call `f` once for each item, in tasks, with at most `workers` calls running at once\n  (`workers` is at least 1; it may be larger than the number of items).\n- `f` returns a value or an error message. When every call succeeds, return the values in the\n  order of the items they came from, whatever order the tasks finish in.\n- When any call fails, return the error of the failing item that comes first in the input, even\n  if a later item failed first.\n- An empty list gives an empty result.\n\n`f` is pure: it depends only on its argument. Tests check results, never the order in which\ntasks ran.\n\nExample: with `f` doubling a number and failing on a negative one with the message\n`negative <n>`, `[1, 2, 3]` gives `[2, 4, 6]` and `[1, -2, 3, -4]` gives the error\n`negative -2`.\n\n## Go\n\nAn empty result may be nil or empty.\n\n```go\nfunc ParallelMap(items []int, workers int, f func(int) (int, error)) ([]int, error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01EWfZXnjQGaHHDK7akGU8ij",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "parallel_map.go",
+       "content": "package g1task\n\nimport \"sync\"\n\n// ParallelMap applies f to every item using at most workers concurrent calls,\n// returning results in input order or the error of the first failing item.\nfunc ParallelMap(items []int, workers int, f func(int) (int, error)) ([]int, error) {\n\tn := len(items)\n\tif n == 0 {\n\t\treturn []int{}, nil\n\t}\n\tif workers < 1 {\n\t\tworkers = 1\n\t}\n\tif workers > n {\n\t\tworkers = n\n\t}\n\tresults := make([]int, n)\n\terrs := make([]error, n)\n\tjobs := make(chan int)\n\tvar wg sync.WaitGroup\n\tfor w := 0; w < workers; w++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tfor i := range jobs {\n\t\t\t\tresults[i], errs[i] = f(items[i])\n\t\t\t}\n\t\t}()\n\t}\n\tfor i := 0; i < n; i++ {\n\t\tjobs <- i\n\t}\n\tclose(jobs)\n\twg.Wait()\n\tfor _, err := range errs {\n\t\tif err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t}\n\treturn results, nil\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01AjA4CiaKNYPHDqYkyvc7NP",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "parallel_map_test.go",
+       "content": "package g1task\n\nimport (\n\t\"fmt\"\n\t\"sync/atomic\"\n\t\"testing\"\n\t\"time\"\n)\n\nfunc dbl(n int) (int, error) {\n\tif n < 0 {\n\t\treturn 0, fmt.Errorf(\"negative %d\", n)\n\t}\n\treturn 2 * n, nil\n}\n\nfunc TestBasic(t *testing.T) {\n\tr, err := ParallelMap([]int{1, 2, 3}, 2, dbl)\n\tif err != nil || fmt.Sprint(r) != \"[2 4 6]\" {\n\t\tt.Fatal(r, err)\n\t}\n\t_, err = ParallelMap([]int{1, -2, 3, -4}, 10, func(n int) (int, error) {\n\t\tif n == -2 {\n\t\t\ttime.Sleep(20 * time.Millisecond)\n\t\t}\n\t\treturn dbl(n)\n\t})\n\tif err == nil || err.Error() != \"negative -2\" {\n\t\tt.Fatal(err)\n\t}\n\tr, err = ParallelMap(nil, 3, dbl)\n\tif err != nil || len(r) != 0 {\n\t\tt.Fatal(r, err)\n\t}\n}\n\nfunc TestLimit(t *testing.T) {\n\tvar cur, max int32\n\titems := make([]int, 50)\n\t_, err := ParallelMap(items, 3, func(n int) (int, error) {\n\t\tc := atomic.AddInt32(&cur, 1)\n\t\tfor {\n\t\t\tm := atomic.LoadInt32(&max)\n\t\t\tif c <= m || atomic.CompareAndSwapInt32(&max, m, c) {\n\t\t\t\tbreak\n\t\t\t}\n\t\t}\n\t\ttime.Sleep(time.Millisecond)\n\t\tatomic.AddInt32(&cur, -1)\n\t\treturn n, nil\n\t})\n\tif err != nil || max > 3 {\n\t\tt.Fatal(err, max)\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_013GPcEZ1XBToiQSepGHeomS",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01EWfZXnjQGaHHDK7akGU8ij",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote parallel_map.go (811 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01AjA4CiaKNYPHDqYkyvc7NP",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote parallel_map_test.go (1048 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_013GPcEZ1XBToiQSepGHeomS",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.137s\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSlwUKEAgUGAI4AUIIdGhpbmtpbmcSDI0UNqDrgJZodCzPxRoMRaf1SwwesPYsgl0fIjCoJ43LrTi0QcSJL3iKyiLq3dvpEqB1y61EwVhMG0RjlMePSC+/jIONoNvuNFQLIfYqtASGY3Zvu8HmInMEi63X7xwDOQ5UkscL+WebAiyKMUw3B7x31ET0dKi/HyaH1EG31iBV98EtfdKfwduZP8boRLr09eCbLo0YNxSwEinp4nrXv/56ll8+Gw24Afn+AYEwWIdo+FayBINCmLHIxTRLlrIZ9bMyFEKoq90oXI04XzMijoALCIPJbPVarrTHWOyE0NibktcgmWpQ95NeC2T/oHyi+dwiO/9l+TxL7fZkl08cN+zL1M+XiZAn8iEemhOE8rNCtse6OCS+mElrc73XIV5ktGV6NYgeshpQPYWi+B3Sb2KRlCc0wW0XVtsj170xHVwuhtGIs+y+JJf54NM0gSN6kn+va3+rubiHUj2+iL4cy36FhXySjiX06yh0OgcZqx5OkoUKL9y/BdlPu3Z0O5yrbpuXdFZtyWOGHGNAhIhCpLRukxAMBdCekbXG5B59se4Jsq/qy419B4X+q07iR4ZQu3F2r6DrCRKVoZSf5Ty4YQsppYIBsaMHgJ0aHFlBLRR70eV2fli+VFfQxfTnbRcE8Ld+n5YWyylq4UMtQ9+Eld8N0AgtieOqai297YHkPvfLwD1lQw5m9yfhqo+JtDpkdyR0PjqqrnxhjiJdz83GQVT4e1+OFtS61meN4wiX9vO+u/vaNOcJjKo1rCjD2I9cSGf69mipYSsHqbFneTnY/4LeB7udngj2BJxrHG9GlJCKQ9HFRhhWSTNcvjcJJVnUkuseEtKvJeaNUpAmD2z40Q4O0uIYAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_017DkyUG42rkguFkYhrvwkF7",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_017DkyUG42rkguFkYhrvwkF7",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I wrote `ParallelMap` in `parallel_map.go`. `go test` and `go vet` both pass.\n\n**How it works:** a fixed set of `workers` goroutines takes item positions from a channel and calls `f`. The worker count drops to the number of items when there are fewer items. Each result and error is saved at its item's position, so the output stays in input order however the calls finish.\n\n**Errors:** after all calls finish, it goes through the saved errors in input order and returns the first one it finds. That means the earliest failing item's error is returned even if a later item failed sooner.\n\n**Edge cases:** an empty list returns an empty result with no error. A `workers` value below 1 is treated as 1.\n\n**One behaviour to know:** when an item fails, it doesn't cancel the remaining calls; every item is still processed before the error is returned. This keeps it simple and always gives the right error. But with a slow `f`, a failure won't make it return sooner.\n\n**Tests (`parallel_map_test.go`):**\n- the two examples from the spec, with the `-2` failure delayed so `-4` fails first\n- the empty list\n- a check that no more than 3 calls run at once when `workers` is 3 and there are 50 items"
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-j1v6_r6k/ws-21-parallel-map-go-l3ks92g2",
+   "additional_directories": []
+  },
+  "other_events": {},
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "d9ac2984ede21eef767218148dcf5063ccc7914d",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "1d1ca0a0f4c4b8340f8d9d8739d999b6558ed9decf3d24eb75fb9dd23af3bb55",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
