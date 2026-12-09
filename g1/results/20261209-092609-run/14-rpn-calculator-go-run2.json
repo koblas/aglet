@@ -1,0 +1,409 @@
+{
+ "schema": 1,
+ "task": "14-rpn-calculator",
+ "lang": "go",
+ "run_index": 2,
+ "seed": 2,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0852,
+   0.0748
+  ],
+  "test_s": [
+   0.2906,
+   0.2181
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 21.933,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 4,
+   "tool_calls": 5,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.3116,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.119s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2906,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0852,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "model"
+  },
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0748,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.2181,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "prompt.md",
+  "rpn.go",
+  "rpn_test.go"
+ ],
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 2737,
+  "cache_read_input_tokens": 12405,
+  "output_tokens": 2621,
+  "cost_usd": 0.076829
+ },
+ "prompt_sha256": "3c27e46d1707a5a02ca7102b70a13236530f029840d48cd9cda1c7a669e4efff",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# RPN calculator\n\nWrite `eval_rpn`, which evaluates an integer expression in reverse Polish notation.\n\nThe input is a list of tokens separated by one or more spaces; leading and trailing spaces are\nignored. Tokens are numbered from 0 in order. Each token works on a stack of integers that\nstarts empty:\n\n| Token | Needs | Does |\n| --- | --- | --- |\n| a number | 0 | Pushes it. A number is an optional `-` followed by one or more ASCII digits: `42`, `-7`, `007`. Numbers have at most 9 digits |\n| `+` `-` `*` `/` | 2 | Pops `b`, then `a`, and pushes `a + b`, `a - b`, `a * b` or `a / b` |\n| `neg` | 1 | Pops `a` and pushes `-a` |\n| `dup` | 1 | Pushes a copy of the top value |\n| `swap` | 2 | Exchanges the top two values |\n| `drop` | 1 | Pops the top value and discards it |\n\n`/` truncates toward zero: `-7 2 /` is `-3`. Values stay small: nothing overflows.\n\nEvaluation stops at the first token that fails:\n\n- `UnknownToken(index, token)`: the token is none of the above (`+5`, `x`, `--1`, `DUP`).\n- `StackUnderflow(index)`: the stack holds fewer values than the token needs.\n- `DivisionByZero(index)`: `/` with `b` equal to 0.\n\nWhen every token succeeds, the result is the single value left on the stack. If the stack is\nempty (no tokens, or everything was dropped) the error is `NoResult`; if it holds more than one\nvalue the error is `LeftoverValues(count)`, `count` the number of values on it.\n\nExamples:\n\n- `eval_rpn(\"3 4 + 2 *\")` gives `14`.\n- `eval_rpn(\"1 +\")` fails with `StackUnderflow(1)`.\n- `eval_rpn(\"1 2 3 +\")` fails with `LeftoverValues(2)`.\n\n## Go\n\n```go\n// RpnError is one of the variants below, always as a value, never a pointer.\ntype RpnError interface {\n\terror\n\tisRpnError()\n}\n\ntype UnknownToken struct {\n\tIndex int\n\tToken string\n}\n\ntype StackUnderflow struct{ Index int }\n\ntype DivisionByZero struct{ Index int }\n\ntype NoResult struct{}\n\ntype LeftoverValues struct{ Count int }\n\nfunc (UnknownToken) isRpnError()\nfunc (StackUnderflow) isRpnError()\nfunc (DivisionByZero) isRpnError()\nfunc (NoResult) isRpnError()\nfunc (LeftoverValues) isRpnError()\nfunc (e UnknownToken) Error() string\nfunc (e StackUnderflow) Error() string\nfunc (e DivisionByZero) Error() string\nfunc (e NoResult) Error() string\nfunc (e LeftoverValues) Error() string\n\nfunc EvalRpn(text string) (int, error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQS6AgKEAgUGAI4AUIIdGhpbmtpbmcSDHYs/KzPxbK7CdpxHBoMt8xjoPFAZc9DC74uIjBBq/iia48GLpuYcCEwKJnDfJGKzPNmF/AHjvHV2UQNRLfz5CH9yJWSDhyz0gfu2EIqhQj3H+h4I1GR3aCloUBIWHRjM6/ZznBje9NcsBW0aF637aH+/ueRkEfbPiRuzXuJqv9Uu7+g9qvVlGuhuopqD+pUKDIMQ6q94gm0kv02cMm8HXCtsrcsofXr+z1jjZ19iW7ZScBgE2isL8HCTP28p8VCI4ZOwJMUAyZolZuxiIGUb+eQgDaq3OztLhvkGzAK8Nzks84oGycEakbxbwb8SzBCbNGaDJQuhYi+Y3FNPhtWyX6P5lV7aZof7BmALmHky1y0cSmmiC2q0UOFTidk1GWR8ArKHryh1iTq6+fvredR49v/DAxARQB2zyMjJWB1W0XRShPTDh2PEZJsU18CmQjSlVDx7RZvcFOgbYqdiNEUH3H+a7Pr+UgNkw7nuuieqA00I4zFS04JajYLyQeC1uN3Z31kTVsIpDxtJRIIXdhs3kFGnj87ueUkCfjOZJFAv9DPbCmtLcguyYKSs/ko2P6XacW1LJ6+iR5vHsFDFGFot0Qs/Lu6Xk93oKrMFz5+ofEEUVaEC+zU4nTej6laDSsEKMmIMGY2GFllDx/gig4ALyT95h3svxwcEcyv/WVBpw/jtNATlNMQ+1FViVwFWstnZynSUUynKZxITxpzq9LZ6q+2Lrs82qAiEYZbkTXbMHSEPzIRRuGf5iuXNZhuqpTgB4qDtc6jezHrnj/DdaE0Bouq3DkvN+1TFiKY3YWz+lBJmr6HS/t47GghoIf926xLvMK+VSeLlnw5+aaa3mzrrOSnW72I+hEipR8TWEKL7ox4ZVONfAb6wVLDzT5/ODBV0dNAdToA8/UWuSAbmkc5sC6cdJqHrZFjkEvQEdoM3oUVUzQELCPqGl20NxGM5JF0+Ng60Du+2UVjSz0fEO+uCo253dVjLuDHNatloZA41Z5A2cf1rSbtFmSUwh0+7lCc1486mtYx4sRFhYAt6/iAWWaEl/M79nAyBJzfJoZ7r20ZyADYqmPmfGn7YfzWrsogwUhEBjxTKsZKa/B28b+9uz2wt0u8X63ipcRJrojj2I0T+B0jF8Jr+AC8ZGzOtbvjoLc942nwcidydMpdjR2Uj6vFq41sShGI0jU7wrvUJ6JOaK8wYeG9mdB/9o4EJ2uwX9ibEa6GkcgBkbiO6kaamwe7ZcRz8CNEv+5zyeg227APSv/bsBYOXCwAcokfTg4YqqS7X3mUko6ftJBasHnQJubMP7VoKal9sKPMI70yFj8A+pOYDYRgLIeH5w88o/OKL7FnCNaBd/EoSQgCNxTCNs8FVmhHF83eR4KuQX60c+xyXEytXTLMJzNwsShXYddRXi+fz9hDEYQo3mU2jM2GEaj4+064JJYthIiJ5LUmWiru8XqzZF6OHXq5p5ZxKi8Vqh2EvuYYAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01Hu2NfpMuqbXsBhtzkeVrYj",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01Hu2NfpMuqbXsBhtzkeVrYj",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_0119EoDEJCZuqPkBL5AvVLda",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "rpn.go",
+       "content": "package g1task\n\nimport (\n\t\"fmt\"\n\t\"strconv\"\n\t\"strings\"\n)\n\n// RpnError is one of the variants below, always as a value, never a pointer.\ntype RpnError interface {\n\terror\n\tisRpnError()\n}\n\ntype UnknownToken struct {\n\tIndex int\n\tToken string\n}\n\ntype StackUnderflow struct{ Index int }\n\ntype DivisionByZero struct{ Index int }\n\ntype NoResult struct{}\n\ntype LeftoverValues struct{ Count int }\n\nfunc (UnknownToken) isRpnError()   {}\nfunc (StackUnderflow) isRpnError() {}\nfunc (DivisionByZero) isRpnError() {}\nfunc (NoResult) isRpnError()       {}\nfunc (LeftoverValues) isRpnError() {}\n\nfunc (e UnknownToken) Error() string {\n\treturn fmt.Sprintf(\"unknown token %q at index %d\", e.Token, e.Index)\n}\nfunc (e StackUnderflow) Error() string {\n\treturn fmt.Sprintf(\"stack underflow at index %d\", e.Index)\n}\nfunc (e DivisionByZero) Error() string {\n\treturn fmt.Sprintf(\"division by zero at index %d\", e.Index)\n}\nfunc (e NoResult) Error() string { return \"no result\" }\nfunc (e LeftoverValues) Error() string {\n\treturn fmt.Sprintf(\"%d values left on the stack\", e.Count)\n}\n\nfunc parseNumber(tok string) (int, bool) {\n\tdigits := tok\n\tif strings.HasPrefix(digits, \"-\") {\n\t\tdigits = digits[1:]\n\t}\n\tif len(digits) == 0 {\n\t\treturn 0, false\n\t}\n\tfor i := 0; i < len(digits); i++ {\n\t\tif digits[i] < '0' || digits[i] > '9' {\n\t\t\treturn 0, false\n\t\t}\n\t}\n\tn, err := strconv.ParseInt(tok, 10, 64)\n\tif err != nil {\n\t\treturn 0, false\n\t}\n\treturn int(n), true\n}\n\nfunc EvalRpn(text string) (int, error) {\n\tvar tokens []string\n\tfor _, t := range strings.Split(text, \" \") {\n\t\tif t != \"\" {\n\t\t\ttokens = append(tokens, t)\n\t\t}\n\t}\n\tstack := []int{}\n\tfor i, tok := range tokens {\n\t\tneed := 0\n\t\tswitch tok {\n\t\tcase \"+\", \"-\", \"*\", \"/\", \"swap\":\n\t\t\tneed = 2\n\t\tcase \"neg\", \"dup\", \"drop\":\n\t\t\tneed = 1\n\t\tdefault:\n\t\t\tn, ok := parseNumber(tok)\n\t\t\tif !ok {\n\t\t\t\treturn 0, UnknownToken{Index: i, Token: tok}\n\t\t\t}\n\t\t\tstack = append(stack, n)\n\t\t\tcontinue\n\t\t}\n\t\tif len(stack) < need {\n\t\t\treturn 0, StackUnderflow{Index: i}\n\t\t}\n\t\ttop := len(stack) - 1\n\t\tswitch tok {\n\t\tcase \"+\", \"-\", \"*\", \"/\":\n\t\t\ta, b := stack[top-1], stack[top]\n\t\t\tvar r int\n\t\t\tswitch tok {\n\t\t\tcase \"+\":\n\t\t\t\tr = a + b\n\t\t\tcase \"-\":\n\t\t\t\tr = a - b\n\t\t\tcase \"*\":\n\t\t\t\tr = a * b\n\t\t\tcase \"/\":\n\t\t\t\tif b == 0 {\n\t\t\t\t\treturn 0, DivisionByZero{Index: i}\n\t\t\t\t}\n\t\t\t\tr = a / b\n\t\t\t}\n\t\t\tstack = stack[:top]\n\t\t\tstack[top-1] = r\n\t\tcase \"swap\":\n\t\t\tstack[top], stack[top-1] = stack[top-1], stack[top]\n\t\tcase \"neg\":\n\t\t\tstack[top] = -stack[top]\n\t\tcase \"dup\":\n\t\t\tstack = append(stack, stack[top])\n\t\tcase \"drop\":\n\t\t\tstack = stack[:top]\n\t\t}\n\t}\n\tswitch len(stack) {\n\tcase 0:\n\t\treturn 0, NoResult{}\n\tcase 1:\n\t\treturn stack[0], nil\n\tdefault:\n\t\treturn 0, LeftoverValues{Count: len(stack)}\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01Uxd6wa6c8phKkfPEZ1Ncqe",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "rpn_test.go",
+       "content": "package g1task\n\nimport \"testing\"\n\nfunc TestEval(t *testing.T) {\n\tcases := []struct {\n\t\tin  string\n\t\tv   int\n\t\terr error\n\t}{\n\t\t{\"3 4 + 2 *\", 14, nil},\n\t\t{\"1 +\", 0, StackUnderflow{1}},\n\t\t{\"1 2 3 +\", 0, LeftoverValues{2}},\n\t\t{\"-7 2 /\", -3, nil},\n\t\t{\"  007   neg \", -7, nil},\n\t\t{\"\", 0, NoResult{}},\n\t\t{\"1 drop\", 0, NoResult{}},\n\t\t{\"1 +5\", 0, UnknownToken{1, \"+5\"}},\n\t\t{\"--1\", 0, UnknownToken{0, \"--1\"}},\n\t\t{\"-\", 0, StackUnderflow{0}},\n\t\t{\"1 0 /\", 0, DivisionByZero{2}},\n\t\t{\"1 2 swap -\", 1, nil},\n\t\t{\"3 dup *\", 9, nil},\n\t\t{\"DUP\", 0, UnknownToken{0, \"DUP\"}},\n\t}\n\tfor _, c := range cases {\n\t\tv, err := EvalRpn(c.in)\n\t\tif v != c.v || err != c.err {\n\t\t\tt.Errorf(\"%q: got %v %v want %v %v\", c.in, v, err, c.v, c.err)\n\t\t}\n\t}\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_0119EoDEJCZuqPkBL5AvVLda",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote rpn.go (2670 characters)"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_01Uxd6wa6c8phKkfPEZ1Ncqe",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote rpn_test.go (716 characters)"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01TtasiHYRNNnaYEht68TkVe",
+      "name": "mcp__g1__go_test",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_0154HUUe8Ug9uBHMQWetpNrX",
+      "name": "mcp__g1__go_vet",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-opus-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01TtasiHYRNNnaYEht68TkVe",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\nok  \tg1task\t0.093s\n"
+       }
+      ]
+     },
+     {
+      "tool_use_id": "toolu_0154HUUe8Ug9uBHMQWetpNrX",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "exit status: 0\n"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I've written `EvalRpn` in `rpn.go`, and my tests pass, as does `go vet`.\n\nIt evaluates the tokens left to right on a stack. At the first token that fails it stops and returns that error as a value, never a pointer. Once all tokens succeed, it returns `NoResult` if the stack is empty, the single value if there is exactly one, and `LeftoverValues(count)` otherwise.\n\nMy tests in `rpn_test.go` cover the three examples from the task and these other cases:\n- `-7 2 /` gives `-3`, and division by zero is caught.\n- `007` with extra leading and trailing spaces works.\n- `+5`, `--1` and `DUP` are rejected as unknown tokens.\n- Empty input, and input whose values are all dropped, both give `NoResult`.\n- A lone `-` is treated as subtraction, so it gives `StackUnderflow(0)`.\n- `swap` and `dup` behave as specified.\n\nTwo choices about input the spec doesn't cover:\n- **Only plain spaces separate tokens.** The spec says \"one or more spaces\", so a tab inside the input becomes part of a token, which is then reported as unknown.\n- **The 9-digit limit isn't checked.** I took it as a promise about the input rather than a rule to enforce, so a 10-digit number is accepted. Only a number too big to parse at all is reported as an unknown token."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-opus-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-opus-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-opus-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-opus-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-lyp7n_gm/ws-14-rpn-calculator-go-_mhqxgb9",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 3
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/df-63-overflow-503355/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "b413d76b6a8a9ab01bd7e299847eb0f0a21e7213",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "767dc8ee7226685b9158b72120c4daf4aadd7ba2018b011a20ffb7969669206b",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
