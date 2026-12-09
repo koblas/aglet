@@ -1,0 +1,8 @@
+module app.pricing
+
+import app.rates
+
+// The deprecation path names the module `rates`, not the parameter.
+pub fn lookup(sku: String, rates: Int) -> Int
+  deprecated use rates.rate
+{ rates }

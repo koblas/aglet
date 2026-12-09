@@ -1,0 +1,3 @@
+module app.rates
+
+pub fn rate(sku: String, rates: Int) -> Int { rates }

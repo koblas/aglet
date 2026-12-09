@@ -1,3 +1,5 @@
 module app
 
 fn helper() -> Int { 1 }
+
+fn twice() -> Int { 2 }

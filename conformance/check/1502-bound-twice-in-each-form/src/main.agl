@@ -1,0 +1,35 @@
+module app
+
+// A name bound twice in one binding form is E0160, once per repeat, in
+// every form that binds.
+foreign fn k(a: Int32, a: Int) -> Int32 = "k"
+
+interface Sized {
+  fn size(self) -> Int
+
+  law bounded(a: Self, a: Self) {
+    a.size() >= 0
+  }
+}
+
+fn looped(xs: List<(Int, Int)>) -> Int {
+  var n = 0
+  for (a, a) in xs {
+    n = n + a
+  }
+  return n
+}
+
+fn waited(o: Option<(Int, Int)>) -> Int {
+  while let Some((b, b)) = o {
+    return b
+  }
+  return 0
+}
+
+fn guarded(r: Result<(Int, Int), Int>) -> Int {
+  guard let Ok((c, c)) = r else e {
+    return e
+  }
+  c
+}

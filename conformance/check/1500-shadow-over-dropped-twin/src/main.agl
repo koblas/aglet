@@ -1,0 +1,12 @@
+module app
+
+// `x` twice in one pattern is E0160. An inner `let x` is a binding of
+// its own: its uses are typed as usual.
+fn f(; c: Bool) -> Int {
+  let (x, x) = (1, 2)
+  if c {
+    let x = "s"
+    return x
+  }
+  return x
+}

@@ -1,0 +1,13 @@
+module app
+
+import std.string
+
+// The qualifier fix would write `string.debug`, which a parameter named
+// `string` hides here: no safe fix.
+pub fn shown(xs: List<Int>, string: Int) -> String {
+  std.string.debug(xs)
+}
+
+pub fn joined(xs: List<String>) -> String {
+  string.join(xs, separator: ",")
+}

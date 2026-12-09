@@ -1,0 +1,36 @@
+[
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  }
+]

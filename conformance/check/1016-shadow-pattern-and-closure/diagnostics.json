@@ -3,87 +3,19 @@
     "code": "name-shadowing-forbidden",
     "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
-    "message": "`n` is already bound here; there is no shadowing",
-    "related": [
-      {
-        "message": "`n` is bound here",
-        "span": {
-          "end": {
-            "col": 11,
-            "line": 3
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 10,
-            "line": 3
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
-        "line": 5
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 10,
-        "line": 5
-      }
-    }
-  },
-  {
-    "code": "name-shadowing-forbidden",
-    "docs": "agl explain name-shadowing-forbidden",
-    "fixes": [],
-    "message": "`x` is already bound here; there is no shadowing",
-    "related": [
-      {
-        "message": "`x` is bound here",
-        "span": {
-          "end": {
-            "col": 8,
-            "line": 11
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 7,
-            "line": 11
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 21,
-        "line": 12
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 12
-      }
-    }
-  },
-  {
-    "code": "name-shadowing-forbidden",
-    "docs": "agl explain name-shadowing-forbidden",
-    "fixes": [],
-    "message": "`a` is already bound here; there is no shadowing",
+    "message": "`a` is bound twice in this pattern",
     "related": [
       {
         "message": "`a` is bound here",
         "span": {
           "end": {
             "col": 9,
-            "line": 16
+            "line": 6
           },
           "file": "src/main.agl",
           "start": {
             "col": 8,
-            "line": 16
+            "line": 6
           }
         }
       }
@@ -92,12 +24,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 16
+        "line": 6
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 16
+        "line": 6
       }
     }
   },
@@ -105,19 +37,19 @@
     "code": "name-shadowing-forbidden",
     "docs": "agl explain name-shadowing-forbidden",
     "fixes": [],
-    "message": "`problem` is already bound here; there is no shadowing",
+    "message": "`n` is bound twice in this pattern",
     "related": [
       {
-        "message": "`problem` is bound here",
+        "message": "`n` is bound here",
         "span": {
           "end": {
-            "col": 14,
-            "line": 21
+            "col": 12,
+            "line": 12
           },
           "file": "src/main.agl",
           "start": {
-            "col": 7,
-            "line": 21
+            "col": 11,
+            "line": 12
           }
         }
       }
@@ -125,13 +57,81 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 43,
-        "line": 22
+        "col": 15,
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
-        "col": 36,
-        "line": 22
+        "col": 14,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`b` is bound twice in this parameter list",
+    "related": [
+      {
+        "message": "`b` is bound here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`a` is bound twice in this parameter list",
+    "related": [
+      {
+        "message": "`a` is bound here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 23
       }
     }
   }

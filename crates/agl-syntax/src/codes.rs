@@ -374,8 +374,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "import path names an item, not a module",
         "An import names a module. A path that names an item of a module, such as a function or a type, binds nothing.\n\nExample: `import std.string.join`, where `join` is a function of `std.string`.\n\nFix: import the module, `import std.string`, and write `string.join`.";
     "name-shadowing-forbidden", false,
-        "binding reuses a visible name",
-        "There is no shadowing. A binding must not reuse a name visible at that point: a local, a parameter, a module item or an imported module. This covers `let`, `var`, pattern bindings, closure parameters, type parameters, and the names an import binds.\n\nExample: `let x = 1` and later, inside a block, `let x = 2`.\n\nFix: give the new binding its own name, or assign with `var` if the value was meant to change. For an import, choose another alias or rename the item.";
+        "name bound twice, or a type parameter reusing a type's name",
+        "A binding may shadow any visible name, but a name is reused where it must not be in three cases: one name bound twice in a single binding form (one pattern, or one parameter list, a signature's included); a type parameter named like a visible type or any prelude name; an import alias named like an item of the module.\n\nExample: `let (a, a) = pair`, `fn add(a: Int, a: Int)`, or `fn pick<Some>(x: Some)`.\n\nFix: give each binding its own name, rename the type parameter, or choose another alias.";
     "name-binding-unused", false,
         "unused binding",
         "A local binding that is never used is an error. Write `_` where a value is matched but not needed.\n\nExample: `let (a, b) = pair` where `b` is never read.\n\nFix: `let (a, _) = pair`. A field written in shorthand becomes `b: _`.";

@@ -132,9 +132,9 @@ fn opposite(side: String) -> String {
 ```
 
 - `let` binds once; `var` can be assigned, and so can its fields: `p.x = 3`. Assigning to a
-  `let` is `name-binding-immutable`. A binding may not reuse a name already visible, a
-  parameter's included (`name-shadowing-forbidden`), and an unused local is
-  `name-binding-unused`; name it `_`.
+  `let` is `name-binding-immutable`. A binding may shadow a visible name until its block ends,
+  but one pattern or parameter list may not bind a name twice (`name-shadowing-forbidden`),
+  and an unused local is `name-binding-unused`; name it `_`.
 - A type annotation is needed only where nothing else gives the type: `var xs: List<Int> = []`.
 - `if`, `match` and blocks are expressions. An `if` used as a value needs `else`. A `match` must
   cover every case, with no guards; `_` matches anything. Literals (`"left"`, `3`, `true`)
@@ -402,9 +402,9 @@ fn f() -> Shape {
 ```agl reject=name-shadowing-forbidden
 module app
 
-fn f(n: Int) -> Int {
-  let n = 2
-  return n
+fn f() -> Int {
+  let (a, a) = (1, 2)
+  return a
 }
 ```
 

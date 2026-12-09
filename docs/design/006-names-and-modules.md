@@ -114,6 +114,8 @@ and a binding arena (`name`, span, kind, `used`, `errored`).
 `FnSig` and `ForeignDecl` parameters have no body and bind nothing (N-10). A binding is a
 `BindPat` name, a `VarStmt` name, an `IsPat` name, or a parameter.
 
+Amended by 615: a binding shadows; activation clashes only within one binding form.
+
 **Activation** checks `visible`, then the module's lower-case items, then the file's imports.
 A hit is E0160 at the new name, with `related` on the earlier binding when it is in the same
 file; the new binding is marked `errored` and not added, so later uses resolve to the earlier

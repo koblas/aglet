@@ -1,0 +1,28 @@
+module app
+
+// An inner block's `let x` hides the outer one until the block ends.
+fn inner(; c: Bool) -> Int {
+  let x = 1
+  if c {
+    let x = 2
+    return x
+  }
+  return x
+}
+
+// Rebinding in one block: each initializer reads the binding before it.
+fn rebind(n: Int) -> Int {
+  let x = n
+  let x = x + 1
+  let x = x * 2
+  return x
+}
+
+// A `var` may take the name of a `let`, and the other way round.
+fn mixed(n: Int) -> Int {
+  let total = n
+  var total = total + 1
+  total = total * 2
+  let total = total - 1
+  return total
+}

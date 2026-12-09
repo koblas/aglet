@@ -63,13 +63,6 @@ impl FileImports {
             None => false,
         }
     }
-
-    pub(crate) fn span_of(&self, name: &str) -> Option<Span> {
-        self.by_name
-            .get(name)
-            .and_then(|&i| self.list.get(i))
-            .map(|imp| imp.span)
-    }
 }
 
 /// Resolves every file's imports, reporting into `out`.

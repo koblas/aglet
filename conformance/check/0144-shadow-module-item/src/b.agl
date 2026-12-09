@@ -1,0 +1,28 @@
+module app
+
+// A local named like a function of a sibling file.
+fn run() -> Int {
+  let helper = 2
+  return helper
+}
+
+// The initializer still sees the function; the local hides it after.
+fn again() -> Int {
+  let helper = helper() + 1
+  return helper
+}
+
+// Inside the block the name is the local; after it, the function.
+fn scoped(; c: Bool) -> Int {
+  if c {
+    let twice = 5
+    return twice
+  }
+  return twice()
+}
+
+// A local closure named like a function: the call is to the closure.
+fn called() -> Int {
+  let twice = fn(n: Int) -> Int { n * 2 }
+  return twice(4)
+}

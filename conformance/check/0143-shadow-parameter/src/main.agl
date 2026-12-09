@@ -1,0 +1,32 @@
+module app
+
+// A parameter may take the name of its own function.
+fn total(total: Int) -> Int { total }
+
+// A `let` over a parameter.
+fn count(n: Int) -> Int {
+  let n = n + 1
+  return n
+}
+
+// A match arm's binding hides the parameter in that arm only.
+fn first(n: Int, xs: List<Int>) -> Int {
+  match xs.first() {
+    Some(n) => n,
+    None => n,
+  }
+}
+
+// A lambda parameter hides a local inside the lambda only.
+fn bump(xs: List<Int>) -> List<Int> {
+  let x = 1
+  return xs.map(fn(x) { x + 1 })
+    .map(fn(y) { y + x })
+}
+
+// A parameter shadowed before it is read: parameters are never reported
+// unused (decision N-5).
+fn reset(x: Int) -> Int {
+  let x = 2
+  return x
+}

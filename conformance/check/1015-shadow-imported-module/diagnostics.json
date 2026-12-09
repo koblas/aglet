@@ -1,35 +1,41 @@
 [
   {
-    "code": "name-shadowing-forbidden",
-    "docs": "agl explain name-shadowing-forbidden",
-    "fixes": [],
-    "message": "`fs` is an imported module; a local cannot share its name",
-    "related": [
+    "code": "import-name-unused",
+    "docs": "agl explain import-name-unused",
+    "fixes": [
       {
-        "message": "`fs` is bound here",
-        "span": {
-          "end": {
-            "col": 14,
-            "line": 3
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 3
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
           }
-        }
+        ],
+        "title": "remove the import"
       }
     ],
+    "message": "`import std.fs` is never used",
+    "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 5
+        "col": 14,
+        "line": 3
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
-        "line": 5
+        "col": 1,
+        "line": 3
       }
     }
   }

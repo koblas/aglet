@@ -1,30 +1,24 @@
 module app
 
-fn first(n: Int, xs: List<Int>) -> Int {
-  match xs.first() {
-    Some(n) => n,
-    None => 0,
-  }
-}
-
-fn bump(xs: List<Int>) -> List<Int> {
-  let x = 1
-  return xs.map(fn(x) { x + 1 })
-}
-
+// One name twice in one pattern: a `let`, a match arm, a lambda's tuple
+// parameter. Shadowing a name bound by another form is allowed.
 fn pair() -> Int {
   let (a, a) = (1, 2)
   return a
 }
 
-fn parse(s: String) -> Result<Int, String> {
-  let problem = "none"
-  guard let Ok(n) = to_int(s) else problem {
-    return Err(problem)
+fn both(p: Option<(Int, Int)>) -> Int {
+  match p {
+    Some((n, n)) => n,
+    None => 0,
   }
-  return Ok(n)
 }
 
-fn to_int(s: String) -> Result<Int, String> {
-  Ok(s.len())
+fn firsts(ps: List<(Int, Int)>) -> List<Int> {
+  ps.map(fn((b, b)) { b })
+}
+
+// A lambda's tuple parameter and its plain parameters are one list.
+fn mixed(ps: List<(Int, Int)>) -> Int {
+  ps.fold(0, fn(a, (a, b)) { a + b })
 }

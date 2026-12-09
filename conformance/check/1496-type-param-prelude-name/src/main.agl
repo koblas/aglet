@@ -1,0 +1,7 @@
+module app
+
+// A type parameter is a binding, and a prelude name cannot be redefined,
+// whether it is a type or a constructor.
+fn pick<Some>(x: Some) -> Some { x }
+
+type Box<Ok> = { v: Ok }

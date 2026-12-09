@@ -1,0 +1,25 @@
+module app
+
+// Shadowed in its own block before any read: E0161.
+fn twice() -> Int {
+  let x = 1
+  let x = 2
+  return x
+}
+
+// Shadowed in an inner block and never read outside it: E0161.
+fn inner(; c: Bool) -> Int {
+  let y = 1
+  if c {
+    let y = 2
+    return y
+  }
+  return 0
+}
+
+// Read before it is shadowed: used, no E0161.
+fn read_first() -> Int {
+  let z = 1
+  let z = z + 1
+  return z
+}
