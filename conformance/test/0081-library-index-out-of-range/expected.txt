@@ -1,0 +1,9 @@
+ok    app.test_list_get
+ok    app.test_list_replace_and_remove
+ok    app.test_list_slice_clamps
+ok    app.test_string_slice_clamps
+ok    app.test_long_string_slice_clamps
+ok    app.test_extreme_indexes
+ok    app.test_bytes
+
+7 tests: 7 passed, 0 failed

@@ -177,6 +177,20 @@ pub(crate) fn natural(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
     Ok(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
+/// An `Int` index argument (D-52): `None` when negative or past what a
+/// `usize` holds, so the native answers `None` as for any index past the end.
+pub(crate) fn index(args: &[Value], i: usize) -> Eval<Option<usize>> {
+    let (n, _) = int_arg(args, i)?;
+    Ok(usize::try_from(n).ok())
+}
+
+/// An `Int` slice bound (D-52): a negative one is the start, one past what
+/// a `usize` holds is `usize::MAX`; the native then clamps it to the end.
+pub(crate) fn bound(args: &[Value], i: usize) -> Eval<usize> {
+    let (n, _) = int_arg(args, i)?;
+    Ok(usize::try_from(n.max(0)).unwrap_or(usize::MAX))
+}
+
 /// A `Natural` count of items of `item` bytes each that a native is about
 /// to allocate: `OutOfMemory` when they would pass the heap limit.
 pub(crate) fn size(
@@ -210,4 +224,27 @@ pub(crate) fn cap(args: &[Value], i: usize) -> Eval<&Cap> {
 /// The scope of the capability argument `i`.
 pub(crate) fn scope(args: &[Value], i: usize) -> Eval<u32> {
     cap(args, i).map(|c| c.scope)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ints(n: i128) -> Vec<Value> {
+        vec![Value::Unit, Value::Int(n, IntTy::Int)]
+    }
+
+    #[test]
+    fn index_is_none_below_zero_and_past_usize() {
+        assert_eq!(index(&ints(-1), 1).ok(), Some(None));
+        assert_eq!(index(&ints(3), 1).ok(), Some(Some(3)));
+        assert_eq!(index(&ints(i128::from(u64::MAX) + 1), 1).ok(), Some(None));
+    }
+
+    #[test]
+    fn bound_clamps_below_zero_and_past_usize() {
+        assert_eq!(bound(&ints(-5), 1).ok(), Some(0));
+        assert_eq!(bound(&ints(3), 1).ok(), Some(3));
+        assert_eq!(bound(&ints(i128::MAX), 1).ok(), Some(usize::MAX));
+    }
 }

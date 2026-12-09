@@ -3,7 +3,7 @@
 //! [`owned`]: in place when the caller's value has one owner.
 
 use super::order::{dedup, search, sort};
-use super::{Entry, arg, list, natural, receiver, size};
+use super::{Entry, arg, bound, index, list, receiver, size};
 use crate::eval::{Eval, Interp, internal};
 use crate::ordered::Ordered;
 use crate::value::{Value, equal};
@@ -23,9 +23,10 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["List"], "is_empty", |_, _, a, _| {
         Ok(Value::Bool(list(a, 0)?.is_empty()))
     }),
-    Entry(&["List"], "get", |i, _, a, loc| {
-        let n = natural(a, 1, loc)?;
-        Ok(i.option(list(a, 0)?.get(n).cloned()))
+    Entry(&["List"], "get", |i, _, a, _| {
+        let xs = list(a, 0)?;
+        let x = index(a, 1)?.and_then(|n| xs.get(n).cloned());
+        Ok(i.option(x))
     }),
     Entry(&["List"], "first", |i, _, a, _| {
         Ok(i.option(list(a, 0)?.first().cloned()))
@@ -53,8 +54,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         items_mut(a)?.extend(more.iter().cloned());
         Ok(Value::Unit)
     }),
-    Entry(&["List"], "slice", |_, _, a, loc| {
-        let (from, to) = (natural(a, 1, loc)?, natural(a, 2, loc)?);
+    Entry(&["List"], "slice", |_, _, a, _| {
+        let (from, to) = (bound(a, 1)?, bound(a, 2)?);
         let xs = list(a, 0)?;
         let from = from.min(xs.len());
         let to = to.clamp(from, xs.len());
@@ -330,24 +331,27 @@ fn owned<T: Clone>(buf: &mut Arc<T>) -> &mut T {
     Arc::make_mut(buf)
 }
 
-/// The old item, or `None` and no change out of range (SR-13).
-fn list_replace(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let n = natural(a, 1, loc)?;
-    let item = arg(a, 2)?.clone();
-    if n >= list(a, 0)?.len() {
+/// The old item, or `None` and no change when the index is negative or
+/// past the end (SR-13, D-52).
+fn list_replace(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
+    let len = list(a, 0)?.len();
+    let Some(n) = index(a, 1)?.filter(|&n| n < len) else {
         return Ok(i.option(None));
-    }
+    };
+    let item = arg(a, 2)?.clone();
     let old = items_mut(a)?
         .get_mut(n)
         .map(|slot| std::mem::replace(slot, item));
     Ok(i.option(old))
 }
 
-fn list_remove(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
-    let n = natural(a, 1, loc)?;
-    if n >= list(a, 0)?.len() {
+/// The removed item, or `None` and no change when the index is negative
+/// or past the end (SR-13, D-52).
+fn list_remove(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
+    let len = list(a, 0)?.len();
+    let Some(n) = index(a, 1)?.filter(|&n| n < len) else {
         return Ok(i.option(None));
-    }
+    };
     let old = items_mut(a)?.remove(n);
     Ok(i.option(Some(old)))
 }

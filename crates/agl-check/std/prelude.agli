@@ -36,7 +36,7 @@ fn contains(self, part: String) -> Bool
 fn starts_with(self, prefix: String) -> Bool
 fn ends_with(self, suffix: String) -> Bool
 fn find(self, part: String) -> Option<Natural>
-fn slice(self; from: Natural, to: Natural) -> String
+fn slice(self; from: Int, to: Int) -> String
 fn compact(self) -> String
 fn split(self, separator: String) -> List<String>
 fn lines(self) -> List<String>
@@ -49,8 +49,8 @@ fn to_bytes(self) -> Bytes
 
 impl Bytes
 fn len(self) -> Natural
-fn get(self, index: Natural) -> Option<Byte>
-fn slice(self; from: Natural, to: Natural) -> Bytes
+fn get(self, index: Int) -> Option<Byte>
+fn slice(self; from: Int, to: Int) -> Bytes
 fn compact(self) -> Bytes
 Bytes.empty() -> Bytes
 Bytes.zeroed(size: Natural) -> Bytes
@@ -59,15 +59,15 @@ fn to_string(self) -> Option<String>
 impl<T> List<T>
 fn len(self) -> Natural
 fn is_empty(self) -> Bool
-fn get(self, index: Natural) -> Option<T>
+fn get(self, index: Int) -> Option<T>
 fn first(self) -> Option<T>
 fn last(self) -> Option<T>
 fn push(mut self, item: T)
 fn pop(mut self) -> Option<T>
-fn replace(mut self, index: Natural, item: T) -> Option<T>
-fn remove(mut self, index: Natural) -> Option<T>
+fn replace(mut self, index: Int, item: T) -> Option<T>
+fn remove(mut self, index: Int) -> Option<T>
 fn append(mut self, more: List<T>)
-fn slice(self; from: Natural, to: Natural) -> List<T>
+fn slice(self; from: Int, to: Int) -> List<T>
 fn map<U>(self, f: fn(T) -> U) -> List<U>
 fn filter(self, keep: fn(T) -> Bool) -> List<T>
 fn fold<A>(self, start: A, step: fn(A, T) -> A) -> A

@@ -1,0 +1,42 @@
+module app
+
+import std.list
+import std.stream
+
+// D-52: a count, a size or an exponent stays `Natural` or `Positive`,
+// because a negative one has no answer.
+pub fn exponent(x: Int; e: Int) -> Int {
+  x.pow(e)
+}
+
+pub fn first_few(xs: List<Int>, n: Int) -> List<Int> {
+  xs.seq().limit(n).to_list()
+}
+
+pub fn drop_few(xs: List<Int>, n: Int) -> List<Int> {
+  xs.seq().skip(n).to_list()
+}
+
+pub fn copies(n: Int) -> List<Int> {
+  list.repeat(0, count: n)
+}
+
+pub fn blank(n: Int) -> Bytes {
+  Bytes.zeroed(n)
+}
+
+pub fn shifted(x: Int; n: Int) -> Int {
+  x.shift_left(n)
+}
+
+// A `max:` limit stays `Positive`.
+pub fn read_some(r: stream.Reader<stream.Memory>; n: Int)
+  -> Result<Option<Bytes>, stream.Error | Cancelled>
+{
+  r.read(max: n)
+}
+
+// A result that cannot be negative is a `Natural`, not a `Positive`.
+pub fn not_positive(xs: List<Int>) -> Positive {
+  xs.len()
+}

@@ -1300,7 +1300,7 @@ fn tally(words: List<String>) -> Map<String, Int> {
   return counts
 }
 
-// `List.get` takes a `Natural`, and `enumerate` gives one.
+// `List.get` takes any `Int` and answers `None` outside the list.
 fn gaps(xs: List<Int>) -> List<Int> {
   var out: List<Int> = []
   for (i, x) in xs.enumerate() {
@@ -1370,6 +1370,7 @@ fn test_lists(t: Test) {
   t.equal(xs.len(), want: 3)
   t.equal(xs.get(0), want: Some(3))
   t.equal(xs.get(5), want: None)
+  t.equal(xs.get(-1), want: None)
   t.equal(xs.first(), want: Some(3))
   t.equal(xs.map(fn(x) { x * 10 }), want: [30, 10, 20])
   t.equal(xs.filter(fn(x) { x > 1 }), want: [3, 2])
@@ -1465,9 +1466,15 @@ loop all go in key order. `Int.parse` takes digits with an optional leading `-` 
 else. `sort` and `sort_by` are stable: equal items or keys keep their order. Tuples have no `Ord`,
 so to sort on several keys implement `Ord` for the item type and call `sort`, as `schedule`
 does, or chain `sort_by` calls, minor key first. The variable of `for i in a..<b` runs from `a`
-to the last value it takes, and the checker knows it: in `for i in 0..<xs.len() { xs.get(i) }`,
-`i` is a `Natural` and indexes the list with no conversion. A start that may be negative proves
-nothing.
+to the last value it takes, and the checker knows it: in `for i in 0..<xs.len()`, `i` is a
+`Natural` with no conversion. A start that may be negative proves nothing.
+
+An index or a position is a plain `Int` wherever the function already answers a value out of
+range: `get`, `replace` and `remove` on `List`, and `get` on `Bytes`, return `None` for a negative
+or past-the-end index, and `slice` on `String`, `Bytes` and `List` clamps both bounds. A count, a
+size or an exponent stays `Natural` or `Positive`, since a negative one has no answer: `limit`,
+`skip`, `repeat`, `pow`. Results that cannot be negative, such as `len`, `count`, `find` and
+`enumerate`'s index, are `Natural`.
 
 <!--
 ```agl reject=type-bound-not-satisfied
@@ -1486,7 +1493,8 @@ module app
 fn total(xs: List<Int>, start: Int) -> Int {
   var sum = 0
   for i in start..<xs.len() {
-    sum = sum + xs.get(i).or(0)
+    let k: Natural = i
+    sum = sum + k
   }
   return sum
 }
