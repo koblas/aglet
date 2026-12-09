@@ -1,0 +1,151 @@
+# `agl check`
+
+`agl check` parses and checks AGL source and prints every diagnostic it finds,
+one per root cause. On a package, a directory with an `agl.toml`, it checks
+names, imports, types, flow, contracts, layout and the manifest. On a single
+file, or a directory with no `agl.toml`, it runs the lexer, the parser and the
+layout check only. It writes nothing: [`agl fix`](fix.md) and
+[`agl fmt`](fmt.md) change files.
+
+## Synopsis
+
+```text
+agl check [--json] [PATH]
+```
+
+## A package
+
+`agl check` with no path checks the package in the current directory: its
+`agl.toml` and every `.agl` file under `src/` and `spec/`.
+
+```rust title="AGL"
+module app
+
+import std.string
+
+pub fn total(prices: List<Int>) -> Int {
+  var sum = 0
+  for price in prices {
+    sum = sum + price
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"total: {total([120, 80, 45])}")
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl check"
+src/main.agl:3:1-3:18: error[import-name-unused] `import std.string` is never used
+  fix (safe): remove the import
+    3:1-5:1 -> ""
+  docs: agl explain import-name-unused
+```
+
+Each diagnostic starts with its file and span, its severity and its name in
+brackets, then the message. A `fix` line gives a repair and whether it is
+`safe` or `review`, with each edit under it as a span and the text that
+replaces it. The `docs` line is the command that prints the rule.
+[Diagnostics](diagnostics.md#reading-a-diagnostic) describes every part.
+
+With line 3 and the blank line after it removed, the package is clean.
+`agl check` prints nothing and exits with status 0.
+
+<!-- agl: save unused -->
+<!-- agl: delete src/main.agl:3 -->
+<!-- agl: delete src/main.agl:3 -->
+<!-- agl: run check -->
+
+## A single file
+
+Given a file, `agl check` runs the lexer, the parser and the layout check on
+that file alone. It does not resolve names or types, so it accepts the file
+that the package check above rejects:
+
+<!-- agl: restore unused -->
+<!-- agl: exit 0 -->
+```text title="agl check src/main.agl"
+```
+
+A directory with no `agl.toml` is checked the same way, file by file, for
+every `.agl` file under it. Hidden directories and `target` are skipped. A
+clean single-file check says that the file parses, not that the program is
+correct: the package check is the one to run before `agl test`.
+
+## Order of checks
+
+A package with a lexical or syntax diagnostic reports those alone. Names and
+types are checked once every file parses, so a repair can uncover diagnostics
+that the run before it did not print. Here a second file has a syntax error,
+and the unused import of `src/main.agl` is no longer reported:
+
+<!-- agl: restore unused -->
+<!-- agl: file src/grow.agl -->
+```rust title="AGL, rejected"
+module app
+
+fn grow(n: Int) -> Int {
+  var total = n
+  total += 1
+  return total
+}
+```
+
+```text title="agl check"
+src/grow.agl:5:9-5:11: error[foreign-compound-assignment] there is no `+=`; write `x = x + y`
+  docs: agl explain foreign-compound-assignment
+```
+
+The loop is: run `agl check`, repair, run it again until it prints nothing.
+
+`agl check` also evaluates every constant's initialiser of a package that has
+no other diagnostic, under the [limits](index.md#limits) of the interpreter.
+
+## Arguments and flags
+
+| Argument or flag | Does |
+| --- | --- |
+| `PATH` | What to check. Default `.`. A directory that holds an `agl.toml` is checked as a package. A file, or any other directory, gets the lexer, parser and layout checks for each `.agl` file |
+| `--json` | Prints each diagnostic as one JSON object per line: [JSON output](json.md#diagnostic) |
+
+`agl check` has no flag that silences a diagnostic or lowers its severity.
+
+## Exit status
+
+| Status | When |
+| --- | --- |
+| 0 | No diagnostic. Nothing is printed |
+| 1 | At least one diagnostic was printed |
+| 2 | `PATH` holds no `.agl` file, a file could not be read, or the arguments are not valid |
+
+A path with nothing to check:
+
+<!-- agl: exit 2 -->
+```text title="agl check docs"
+agl: no .agl files under docs
+```
+
+## With `--json`
+
+Each diagnostic is one line. The package with the unused import:
+
+<!-- agl: restore unused -->
+<!-- agl: exit 1 -->
+```text title="agl --json check"
+{"code":"import-name-unused","docs":"agl explain import-name-unused","fixes":[{"applicability":"safe","edits":[{"replace":"","span":{"end":{"col":1,"line":5},"file":"src/main.agl","start":{"col":1,"line":3}}}],"title":"remove the import"}],"message":"`import std.string` is never used","related":[],"severity":"error","span":{"end":{"col":18,"line":3},"file":"src/main.agl","start":{"col":1,"line":3}}}
+```
+
+`code` is the diagnostic's name, `span` its place, `fixes` its repairs with
+their edits, and `related` the other places the message refers to. A clean
+check prints no line. The fields are listed under
+[JSON output](json.md#diagnostic).
+
+## See also
+
+- [`agl fix`](fix.md) applies the fixes that `agl check` prints.
+- [`agl fmt`](fmt.md) repairs `format-file-not-canonical`.
+- [`agl explain`](explain.md) prints the rule behind a name.
+- [Diagnostics](diagnostics.md): how names are built, and every name by area.
+- [The specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76).

@@ -292,7 +292,7 @@ src/geometry/api.agli:8:1-8:1: error[package-interface-stale] `src/geometry/api.
 ```
 
 `agl api --diff <rev>` labels the change since a git revision as `major`,
-`minor` or `patch`.
+`minor` or `patch`. The three forms are on [`agl api`](../toolchain/api.md).
 
 ## What the compiler rejects
 

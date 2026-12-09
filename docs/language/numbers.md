@@ -124,7 +124,7 @@ Code that wants another behaviour says so by name.
 
 The check has a cost: one test per operation. Where the checker proves from
 the types that a result fits, it leaves the test out, and
-`agl query overflow <fn>` lists the operations of a function that keep it.
+[`agl query overflow <fn>`](../toolchain/query.md#agl-query-overflow) lists the operations of a function that keep it.
 
 Floats do not trap. They follow IEEE 754 and produce infinities and NaN.
 

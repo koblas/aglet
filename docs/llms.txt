@@ -138,7 +138,8 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 - [Grammar](https://koblas.github.io/aglet/language/grammar/): lexical and syntactic rules with linked productions
 - [Deliberate omissions](https://koblas.github.io/aglet/language/omissions/): the foreign-idiom catalog and what the language leaves out
 - [Compared with Go and Rust](https://koblas.github.io/aglet/language/compare/): the same programs in three languages
-- [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command, exit statuses, the JSON diagnostic shape
+- [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command with a link to its page, the usual loop, exit statuses, limits
+- [JSON output](https://koblas.github.io/aglet/toolchain/json/): the `--json` flag and every object a command prints
 - [Diagnostics](https://koblas.github.io/aglet/toolchain/diagnostics/): every diagnostic by area, with its rule, example and fix
 - [Status](https://koblas.github.io/aglet/status/): what is built and what is not built yet
 
@@ -163,6 +164,20 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 - [Concurrency](https://koblas.github.io/aglet/language/concurrency/): a blocking call as a plain call that takes `Io`, task groups, deadlines, channels, `select`, seeded tests
 - [Tour: Tasks](https://koblas.github.io/aglet/tour/11-tasks/): `io.group`, `g.spawn` and `join` in one program
 - [Tour: Select](https://koblas.github.io/aglet/tour/12-select/): a channel, `select` and a timer arm in one program
+
+## Toolchain
+
+- [`agl check`](https://koblas.github.io/aglet/toolchain/check/): package and single-file checks, the order of checks, exit statuses
+- [`agl fix`](https://koblas.github.io/aglet/toolchain/fix/): `safe` and `review` fixes, what is applied and what is left
+- [`agl fmt`](https://koblas.github.io/aglet/toolchain/fmt/): the canonical layout; it has no check mode
+- [`agl test`](https://koblas.github.io/aglet/toolchain/test/): the filter, `--seed`, `--explore`, `--integration`, the JSON result
+- [`agl run`](https://koblas.github.io/aglet/toolchain/run/): `-- args`, exit statuses 0, 1, 2 and 101
+- [`agl build`](https://koblas.github.io/aglet/toolchain/build/): not built yet
+- [`agl api`](https://koblas.github.io/aglet/toolchain/api/): interface files, `--check`, `--diff <rev>`
+- [`agl query`](https://koblas.github.io/aglet/toolchain/query/): `members`, `find`, `def`, `refs`, `callers`, `impls`, `overflow`, `interval`
+- [`agl explain`](https://koblas.github.io/aglet/toolchain/explain/): the rule behind a diagnostic name
+- [`agl guide`](https://koblas.github.io/aglet/toolchain/guide/): the language reference, and its sections as JSON
+- [`agl lex` and `agl parse`](https://koblas.github.io/aglet/toolchain/lex-parse/): tokens and the syntax tree of one file
 
 ## Source
 
