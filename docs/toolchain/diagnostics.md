@@ -8,14 +8,59 @@ no numeric codes. Readers of older output can map a code such as `E0240` to
 its name or names in
 [diagnostic-names.md](https://github.com/koblas/aglet/blob/main/docs/diagnostic-names.md).
 
+## Reading a diagnostic
+
+`agl check` on a file with two mistakes:
+
+<!-- agl: new -->
+<!-- agl: file demo.agl -->
+```rust title="AGL, rejected"
+module app
+
+fn grow(n: Int) -> Int {
+  var total = n
+  total += 1
+  let max = 1e9
+  total
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl check demo.agl"
+demo.agl:5:9-5:11: error[foreign-compound-assignment] there is no `+=`; write `x = x + y`
+  docs: agl explain foreign-compound-assignment
+demo.agl:6:13-6:16: error[lex-number-invalid] a Float literal needs digits on both sides of the dot
+  fix (safe): write `1.0e9`
+    6:13-6:16 -> "1.0e9"
+  docs: agl explain lex-number-invalid
+```
+
+| Part | Example | Holds |
+| --- | --- | --- |
+| Place | `demo.agl:6:13-6:16` | The file, then the start and the end of the span as `line:col`. The end is exclusive |
+| Severity | `error` | `error` or `note`. There are no warnings and no way to silence a diagnostic |
+| Name | `[lex-number-invalid]` | The diagnostic's name, the argument of `agl explain` |
+| Message | `a Float literal needs…` | What is wrong, and often the form to write. Its wording may change between versions; the name does not |
+| `related` lines | `related 3:15-3:20: …` | Other places the message refers to, when there are any |
+| `fix` lines | ``fix (safe): write `1.0e9` `` | A repair, marked `safe` or `review`, and under it each edit: the span and the text that replaces it |
+| `docs` line | `docs: agl explain lex-number-invalid` | The command that prints the rule |
+
+- Lines and columns start at 1. Columns count Unicode scalar values.
+- A `safe` fix removes its diagnostic and cannot change the meaning of code
+  that already compiled. A `review` fix changes behaviour or guesses intent.
+  [`agl fix`](fix.md) applies the first kind, and the second with `--review`.
+- Output is ordered by file, then position, and is the same on every run.
+- With `--json` each diagnostic is one object with the same fields:
+  [JSON output](json.md#diagnostic).
+
 ## Looking up a name
 
-`agl explain` prints the rule, an example and the fix. It is the authority for
-the names aglet emits, and the area pages below are generated from the same
-text.
+[`agl explain`](explain.md) prints the rule, an example and the fix. It is the
+authority for the names aglet emits, and the area pages below are generated
+from the same text.
 
-```text
-$ agl explain lex-number-invalid
+<!-- agl: exit 0 -->
+```text title="agl explain lex-number-invalid"
 lex-number-invalid: malformed number literal
 
 Int literals have no octal form, and the only radix prefixes are `0x` and `0b`. A prefix is followed by digits of its radix, and a binary literal has only `0` and `1`. Float literals need digits on both sides of the dot, so an exponent follows a fraction.

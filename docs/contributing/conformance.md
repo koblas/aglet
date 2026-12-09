@@ -36,7 +36,7 @@ named, and cited, by its whole directory name.
   diagnostics.
 - A case whose number starts with `1` **rejects**: it must produce at least
   one, recorded in `diagnostics.json` in the full JSON shape that
-  [`--json`](../toolchain/index.md#diagnostics) prints, sorted by position.
+  [`--json`](../toolchain/json.md#diagnostic) prints, sorted by position.
 
 Every lex and parse case is also checked for losslessness: the tokens, in
 order, cover the whole input, and only spaces, tabs and carriage returns lie

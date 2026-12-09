@@ -376,7 +376,8 @@ attribute rules and `@deprecated`.
 ## `agl test`
 
 `agl test` checks the package first. A package with diagnostics runs no
-tests.
+tests. Every flag, the exit statuses and the JSON output are on
+[`agl test`](../toolchain/test.md).
 
 | Command | Does |
 | --- | --- |

@@ -685,5 +685,5 @@ Constraints:
 - [The specification, section 1](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76):
   lexical structure. Section 2: the grammar.
 - `agl parse <file>` prints the syntax tree of one file, and `agl lex <file>`
-  its tokens: [Toolchain](../toolchain/index.md).
+  its tokens: [`agl lex` and `agl parse`](../toolchain/lex-parse.md).
 - [Diagnostics](../toolchain/diagnostics.md) lists every name on this page.

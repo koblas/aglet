@@ -1,0 +1,382 @@
+# `agl query`
+
+`agl query` answers a question about the package in the current directory from
+the checked code, not from its text: a comment, a string or a shadowed name
+does not mislead it. It covers the package, the prelude, the standard library
+and the public interface of each dependency. It writes nothing. Eight
+questions are built.
+
+A writer who knows what it has and what it wants, and not what AGL calls the
+function, asks `agl query find` or `agl query members`. A method name guessed
+from Go or Rust costs a round of `agl check` for each wrong guess; a query
+costs one call.
+
+## Synopsis
+
+```text
+agl query [--json] <QUESTION> <ARGUMENT>
+```
+
+| Question | Answers |
+| --- | --- |
+| [`agl query members <type>`](#agl-query-members) | Every member of a type: fields, methods, associated functions and the interfaces it implements |
+| [`agl query find "<shape>"`](#agl-query-find) | The functions and methods whose signature fits a shape, or failing those the closest ones |
+| [`agl query def <name>`](#agl-query-def) | Where a name is declared, with its signature and doc comment |
+| [`agl query refs <name>`](#agl-query-refs) | Every use of a function, method or constant |
+| [`agl query callers <fn>`](#agl-query-callers) | Every call of a function or method |
+| [`agl query impls <name>`](#agl-query-impls) | The types that implement an interface, or the interfaces a type implements |
+| [`agl query overflow <fn>`](#agl-query-overflow) | Each integer operation of a function that keeps its overflow check |
+| [`agl query interval <place>`](#agl-query-interval) | What the checker knows about an integer expression, and why |
+
+## The package
+
+Every example on this page asks about this package, named `app`.
+`src/pricing/price.agl`:
+
+<!-- agl: new -->
+<!-- agl: file src/pricing/price.agl -->
+```rust title="AGL" linenums="1"
+module app.pricing
+
+pub type Percent = Int in 0..=100
+
+pub type Line = { price: Int, count: Int }
+
+impl Show for Line {
+  fn show(self) -> String { f"{self.count} at {self.price}" }
+}
+
+impl Line {
+  /// The price of the whole line, in cents.
+  pub fn total(self) -> Int {
+    self.price * self.count
+  }
+}
+
+/// Takes `pct` percent off a price.
+pub fn discounted(price: Int, pct: Percent) -> Int {
+  price * (100 - pct) / 100
+}
+```
+
+`src/main.agl`:
+
+<!-- agl: file src/main.agl -->
+```rust title="AGL" linenums="1"
+module app
+
+import app.pricing
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let line = pricing.Line(price: 250, count: 4)
+  let due = pricing.discounted(line.total(), 10)
+  return io.console.print(f"{line}: {due} due")
+}
+```
+
+<!-- agl: run check -->
+<!-- agl: save shop -->
+
+## Naming an item
+
+`members`, `def`, `refs`, `callers`, `impls` and `overflow` take a name. A
+name is the item's own name (`discounted`, `total`), or enough of its
+qualified name to tell it apart (`pricing.Line`, `Line.total`). A name that
+fits two items of the kind the question takes is a usage error that lists
+them, and a name of the wrong kind says what the question takes:
+
+<!-- agl: exit 2 -->
+```text title="agl query members discounted"
+agl: `discounted` is a function; `members` takes a type
+```
+
+## `agl query members`
+
+Lists a type's fields, its methods and associated functions, and one `impl`
+line for each interface it implements, derived ones included. For a
+refinement it goes on to list the members of each type down its chain.
+
+<!-- agl: exit 0 -->
+```text title="agl query members Line"
+Line
+  price: Int
+  count: Int
+  fn total(self) -> Int
+  impl Show
+  impl Data
+  impl Json
+```
+
+It works for the prelude and the standard library too:
+`agl query members String` lists every method of `String`.
+
+## `agl query find`
+
+Lists the functions and methods whose signature fits a shape. A shape is a
+list of parameter types, `->` and a result type, in one argument: quoted in a
+shell when it has spaces, as in `agl query find "Line -> Int"`, or written
+without them, as here.
+
+<!-- agl: exit 0 -->
+```text title="agl query find Line->Int"
+Line
+  fn total(self) -> Int
+```
+
+Each answer is printed under its owner: a type for a method, a module for a
+function. The rules of the match:
+
+1. The order of the parameters and their labels do not matter. A receiver
+   counts as a parameter.
+2. A single capital letter in the shape stands for any type, and a generic
+   function matches the types that fit it.
+3. A refinement matches its base type: `Int` finds a `Natural` or a `Percent`
+   parameter.
+4. A capability is a type like any other: `Fs, String -> ...` finds what may
+   read a file. A result of `...` matches any result.
+5. When nothing fits, the closest signatures are listed, each with a note on
+   how it differs.
+
+Rule 3, with a `Percent` found by `Int`, and the function found in its module:
+
+<!-- agl: exit 0 -->
+```text title="agl query find Int,Int->Int --in app.pricing"
+app.pricing
+  pub fn discounted(price: Int, pct: Percent) -> Int
+```
+
+Rule 5:
+
+<!-- agl: exit 0 -->
+```text title="agl query find Int,Percent->String --in app.pricing"
+No exact match. Closest:
+  app.pricing
+    pub fn discounted(price: Int, pct: Percent) -> Int // returns Int, not String
+```
+
+`--in <MODULE>` narrows the search to one module: `prelude`, `std.<name>`, a
+module path of the package such as `app.pricing`, or a dependency's handle.
+A shape with nothing close prints `No match.` and exits with status 1:
+
+<!-- agl: exit 1 -->
+```text title="agl query find Percent->Line --in app.pricing"
+No match.
+```
+
+A shape with no `->`, or an unknown module, is a usage error:
+
+<!-- agl: exit 2 -->
+```text title="agl query find Line"
+agl: shape `Line` has no `->`; write `[types] -> result`
+```
+
+## `agl query def`
+
+Prints where a name is declared as `path:line:col`, then its signature, then
+its doc comment. It takes any item: a function, method, type, interface,
+field or constant.
+
+<!-- agl: exit 0 -->
+```text title="agl query def discounted"
+src/pricing/price.agl:19:8
+pub fn discounted(price: Int, pct: Percent) -> Int
+/// Takes `pct` percent off a price.
+```
+
+An item of the prelude or the standard library has no place in the package;
+its module is printed instead.
+
+## `agl query refs`
+
+Lists every use of a function, method or constant, one place per line, sorted
+by file and position. A use is found by what the name refers to, not by its
+spelling.
+
+<!-- agl: exit 0 -->
+```text title="agl query refs discounted"
+src/main.agl:7:21
+```
+
+## `agl query callers`
+
+Lists every call of a function or method, each with the function that holds
+the call. A use that is not a call, such as passing the function as a value,
+is in `refs` and not in `callers`.
+
+<!-- agl: exit 0 -->
+```text title="agl query callers total"
+src/main.agl:7:37 in main
+```
+
+A function that nothing calls prints nothing and exits with status 0.
+
+## `agl query impls`
+
+For a type, lists the interfaces it implements, each with the place of the
+`impl`. For an interface, lists the types that implement it.
+
+<!-- agl: exit 0 -->
+```text title="agl query impls Line"
+Show  src/pricing/price.agl:7:1
+Data  src/pricing/price.agl:5:1
+Json  src/pricing/price.agl:5:1
+```
+
+`Show` is the `impl` block on line 7. `Data` and `Json` are derived from the
+record on line 5.
+
+## `agl query overflow`
+
+Lists each integer operation of a function that keeps its overflow check at
+run time: the place and the operator. An operation whose result the checker
+proves to fit keeps no check and is not listed.
+
+<!-- agl: exit 0 -->
+```text title="agl query overflow discounted"
+src/pricing/price.agl:20:9 *
+```
+
+Of the three operations on line 20, only the multiplication is listed. `price`
+is any `Int`, so `price * …` can overflow. `100 - pct` is from 0 to 100, and a
+division by 100 cannot overflow. [Numbers](../language/numbers.md) describes
+the checks.
+
+## `agl query interval`
+
+Prints what the checker knows about the integer expression at a place, and
+why. The place is `path:line:col`, as a diagnostic prints it; the innermost
+integer expression that covers the column is the one answered.
+
+<!-- agl: exit 0 -->
+```text title="agl query interval src/pricing/price.agl:20:16"
+src/pricing/price.agl:20:12-20:21 `100 - pct`
+  known:    0 to 100
+  because:  `100 - pct` is computed from its operands
+            `pct` is a parameter of type `Percent`
+```
+
+Column 16 is the `-`, so the answer is for `100 - pct`. Column 9, the `*`,
+gives the whole product:
+
+<!-- agl: exit 0 -->
+```text title="agl query interval src/pricing/price.agl:20:9"
+src/pricing/price.agl:20:3-20:22 `price * (100 - pct)`
+  known:    any Int
+  because:  `price * (100 - pct)` is computed from its operands
+            `price` is a parameter of type `Int`
+            `pct` is a parameter of type `Percent`
+```
+
+[Contracts and refinements](../language/contracts.md) describes how intervals
+prove a refinement.
+
+## A package that does not check
+
+`members`, `find`, `def`, `refs`, `callers` and `impls` need the package's
+files to parse and its declarations to resolve; they answer when a body has a
+type error. `overflow` and `interval` read the checked bodies, so they print
+the package's diagnostics and exit with status 1. With the call on line 7 of
+`src/main.agl` given a third argument:
+
+<!-- agl: replace src/main.agl:7 `, 10)` with `, 10, 3)` -->
+<!-- agl: exit 0 -->
+```text title="agl query def total"
+src/pricing/price.agl:13:10
+fn total(self) -> Int
+/// The price of the whole line, in cents.
+```
+
+<!-- agl: exit 1 -->
+```text title="agl query overflow discounted"
+src/main.agl:7:31-7:52: error[call-arguments-mismatch] this call does not match `discounted(Int, pricing.Percent)`
+  docs: agl explain call-arguments-mismatch
+```
+
+## Arguments and flags
+
+| Argument or flag | Of | Does |
+| --- | --- | --- |
+| `NAME` | `members`, `def`, `refs`, `callers`, `impls` | The item asked about |
+| `FUNC` | `overflow` | The function: its qualified name, or the end of one after a `.` |
+| `PLACE` | `interval` | `path:line:col`, with the path as diagnostics print it |
+| `SHAPE` | `find` | `[types] -> result`, as one argument |
+| `--in <MODULE>` | `find` | Searches one module only |
+| `--json` | Every question | Prints one object per answer: [JSON output](json.md#query-answers) |
+
+## Exit status
+
+| Status | When |
+| --- | --- |
+| 0 | The question was answered, with any number of lines, none included |
+| 1 | The package has diagnostics that stop the question, or `find` has no match and nothing close |
+| 2 | The current directory is not a package; the name is unknown, ambiguous or of the wrong kind; the shape, place or module is not valid; the question is not one of the eight |
+
+## With `--json`
+
+Each answer is one object per line, in the same order as the text, and the
+header lines of the text form are left out.
+
+<!-- agl: restore shop -->
+<!-- agl: exit 0 -->
+```text title="agl --json query members Line"
+{"col":19,"kind":"field","line":5,"module":"app.pricing","name":"price","owner":"Line","path":"src/pricing/price.agl","signature":"price: Int"}
+{"col":31,"kind":"field","line":5,"module":"app.pricing","name":"count","owner":"Line","path":"src/pricing/price.agl","signature":"count: Int"}
+{"col":10,"kind":"method","line":13,"module":"app.pricing","name":"total","owner":"Line","path":"src/pricing/price.agl","signature":"fn total(self) -> Int"}
+{"col":1,"kind":"impl","line":7,"module":"app.pricing","name":"Show","owner":"Line","path":"src/pricing/price.agl","signature":"impl Show"}
+{"col":1,"kind":"impl","line":5,"module":"app.pricing","name":"Data","owner":"Line","path":"src/pricing/price.agl","signature":"impl Data"}
+{"col":1,"kind":"impl","line":5,"module":"app.pricing","name":"Json","owner":"Line","path":"src/pricing/price.agl","signature":"impl Json"}
+```
+
+An item object has `kind`, `name`, `owner`, `module` and `signature`, and its
+place as `path`, `line` and `col`, which are `null` for an item of the prelude
+or the standard library. `def` adds `doc`, and `find` adds `note` to a close
+answer. `refs` and `callers` print places:
+
+<!-- agl: exit 0 -->
+```text title="agl --json query callers total"
+{"col":37,"from":"main","line":7,"path":"src/main.agl"}
+```
+
+`overflow` prints a place and its `op`. `interval` prints one object with the
+`span`, the `expr`, what is `known` and `because`, in the shape a diagnostic
+uses for an interval:
+
+<!-- agl: exit 0 -->
+```text title="agl --json query interval src/pricing/price.agl:20:16"
+{"because":[{"message":"`100 - pct` is computed from its operands","span":{"end":{"col":21,"line":20},"file":"src/pricing/price.agl","start":{"col":12,"line":20}}},{"message":"`pct` is a parameter of type `Percent`","span":{"end":{"col":43,"line":19},"file":"src/pricing/price.agl","start":{"col":31,"line":19}}}],"expr":"100 - pct","known":[{"expr":"100 - pct","range":"0..=100"}],"span":{"end":{"col":21,"line":20},"file":"src/pricing/price.agl","start":{"col":12,"line":20}}}
+```
+
+Every shape is listed under [JSON output](json.md#query-answers).
+
+## Not built yet
+
+- `agl query refs` of a type, an interface or a field:
+
+<!-- agl: exit 2 -->
+```text title="agl query refs Line"
+agl: refs of a type is not supported yet (#640)
+```
+
+- The other questions of the specification are not in the binary:
+  `type-at`, `callees`, `reaches`, `errors`, `tests`, `untested`, `wildcards`,
+  `todos`, `copies`, `package` and `foreign`. Each is an unrecognised
+  subcommand, with status 2:
+
+<!-- agl: exit 2 -->
+```text title="agl query wildcards"
+error: unrecognized subcommand 'wildcards'
+
+Usage: agl query [OPTIONS] <COMMAND>
+
+For more information, try '--help'.
+```
+
+- `agl refactor` is not in the binary.
+
+## See also
+
+- [`agl explain`](explain.md) answers what a diagnostic means.
+- [`agl guide`](guide.md) prints the language reference.
+- [`agl api`](api.md) writes a module's interface to a file.
+- [The specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+  "Finding things with `agl query`" and "Queries and refactors".

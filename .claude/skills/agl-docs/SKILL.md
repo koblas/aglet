@@ -23,6 +23,7 @@ One reader question per page. Fact in wrong page type moves, leaves link.
 | Understand one feature | Feature page | `docs/language/<feature>.md` | Shape below |
 | Look up syntax | Reference | `docs/language/grammar.md` | Notation defined once at top. Lexical rules, then syntactic. Every production name links to its definition. Production → accepted and rejected examples → constraints. No motivation |
 | Look up a word | Keyword reference | `docs/language/keywords.md` | One H3 per word, id `kw-<word>`: what it does and where it may appear, whole-program example, the habit it is not, its diagnostics, link to feature page. `docs_keywords.rs` fails on a missing, stray or thin section |
+| Use a command | Command page | `docs/toolchain/<cmd>.md` | H1 `` `agl <cmd>` ``; lead, Synopsis, example, Arguments and flags, Exit status, With `--json`, Not built yet, See also. `docs_commands.rs` fails on a missing page, flag, subcommand section or nav entry |
 | Fix an error | Diagnostic page | `docs/toolchain/diagnostics/<area>.md` | Generated from code registry, one H2 per name, anchor = name. Never edit by hand: change registry text, then `UPDATE_EXPECT=1 cargo test -p agl-syntax --test docs_diagnostics`. Feature pages link `../toolchain/diagnostics/<area>.md#<name>` |
 | Port a habit | Compare page | `docs/language/compare/` | Same program per language, fixed topic order, what AGL gives up |
 | Write AGL (a model) | `docs/llms.txt` | | Before-you-write checklist → minimal program → constructs that do not exist, each with replacement → numbered common mistakes → links |
@@ -60,6 +61,8 @@ Headings in this order. Drop one only when it has nothing true to say.
   `new`, `exit 1`, `run check`, `skip <reason>`). Full list and syntax: module doc of the
   test. A "change it" step described in prose needs `replace`/`insert`/`delete` plus `exit 1`
   before its output fence. Program shown without output needs `run check`.
+- Fence title is split on spaces: write an argument without them (`Line->Int`). Command that
+  prints nothing: empty `text` fence with `exit 0`.
 - `skip` only for output that differs run to run; give the reason. Never to get past a failure.
 - A page that compares nothing fails unless listed in the test's `PROSE_ONLY`.
 - Run every snippet as package before writing prose around it: scratch dir with `agl.toml`
@@ -83,6 +86,7 @@ Headings in this order. Drop one only when it has nothing true to say.
 - Every keyword, contextual word and attribute has descriptive documentation: a section in
   `keywords.md`, and a section with example on its feature page when it is a construct. A word
   met only in a table row or in pasted output is not documented. New word in lexer → both.
+- New command or flag: its command page and `docs/toolchain/json.md` in the same change.
 - New feature page: row in `docs/language/index.md` table, line in `docs/tour/13-next.md`, link from its tour lesson and back.
 - Link text to a page = that page's H1.
 
@@ -91,7 +95,7 @@ Headings in this order. Drop one only when it has nothing true to say.
 ```bash
 cargo test -p agl-syntax --test docs_examples --test docs_diagnostics --test docs_keywords
 DOCS_PAGE=language/ranges.md cargo test -p agl --test docs_output   # one page while writing
-cargo test -p agl --test docs_output
+cargo test -p agl --test docs_output --test docs_commands
 docs
 ```
 

@@ -206,15 +206,15 @@ quiet for 200 ms, stopping
 
 | Command | Does | In aglet |
 | --- | --- | --- |
-| `agl check` | Parses and checks; one diagnostic per root cause | Built. A package gets names, types, flow, refinements and layout; a single file gets the lexer and parser checks |
-| `agl explain <name>` | Prints the rule, an example and the fix for a diagnostic | Built |
-| `agl lex <file>` | Prints the token stream (a bootstrap aid) | Built |
-| `agl fmt` | Rewrites the layout into canonical form; the rewrites that change what code says (`while true`, a lone `return`) are `agl fix`'s | Built |
-| `agl fix` | Applies every `safe` fix, the `format` rewrites included; `--review` also applies `review` fixes | Built |
-| `agl test` | Checks the package, then runs its tests, doc-comment examples and laws in a simulated world | Built without the test cache: every test runs each time |
-| `agl run` | Checks the package, then runs `main` in the interpreter | Built for the console and the clock. `Fs`, `Net`, `Proc` and `Rand` are not built yet under the real `Io` |
-| `agl api`, `agl query`, `agl guide` | Writes the interface files, answers questions about the checked code, prints a language reference sized for a model | Built |
-| `agl build` | Compiles through the Rust backend | Not built yet (Phase 2); exits with status 2 |
+| [`agl check`](toolchain/check.md) | Parses and checks; one diagnostic per root cause | Built. A package gets names, types, flow, refinements and layout; a single file gets the lexer, parser and layout checks |
+| [`agl explain <name>`](toolchain/explain.md) | Prints the rule, an example and the fix for a diagnostic | Built |
+| [`agl lex <file>`](toolchain/lex-parse.md) | Prints the token stream (a bootstrap aid) | Built |
+| [`agl fmt`](toolchain/fmt.md) | Rewrites the layout into canonical form; the rewrites that change what code says (`while true`, a lone `return`) are `agl fix`'s | Built |
+| [`agl fix`](toolchain/fix.md) | Applies every `safe` fix, the `format` rewrites included; `--review` also applies `review` fixes | Built |
+| [`agl test`](toolchain/test.md) | Checks the package, then runs its tests, doc-comment examples and laws in a simulated world | Built without the test cache: every test runs each time |
+| [`agl run`](toolchain/run.md) | Checks the package, then runs `main` in the interpreter | Built for the console and the clock. `Fs`, `Net`, `Proc` and `Rand` are not built yet under the real `Io` |
+| [`agl api`](toolchain/api.md), [`agl query`](toolchain/query.md), [`agl guide`](toolchain/guide.md) | Writes the interface files, answers questions about the checked code, prints a language reference sized for a model | Built |
+| [`agl build`](toolchain/build.md) | Compiles through the Rust backend | Not built yet (Phase 2); exits with status 2 |
 
 <!-- agl: new -->
 <!-- agl: file demo.agl
@@ -237,7 +237,7 @@ demo.agl:6:13-6:16: error[lex-number-invalid] a Float literal needs digits on bo
   docs: agl explain lex-number-invalid
 ```
 
-<p class="landing-caption">Every command, the exit statuses and the JSON shape: <a href="toolchain/">Toolchain</a>.</p>
+<p class="landing-caption">Every command with its flags and exit statuses: <a href="toolchain/">Toolchain</a>. Every JSON object: <a href="toolchain/json/">JSON output</a>.</p>
 
 <span class="landing-kicker">05 · Status</span>
 

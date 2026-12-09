@@ -65,7 +65,8 @@ the compiler rejects.
 ## Use the tools
 
 - [Toolchain](../toolchain/index.md) lists every `agl` command, the exit
-  statuses and the limits.
+  statuses and the limits. Each command has a page, such as
+  [`agl test`](../toolchain/test.md) and [`agl query`](../toolchain/query.md).
 - [Diagnostics](../toolchain/diagnostics.md) explains how diagnostic names
   are built.
 - `agl explain <name>` prints the rule, an example and the fix for one

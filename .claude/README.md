@@ -246,6 +246,7 @@ prints with what the page shows.
 | No blessing for pages | `agl-docs` 6 | A page is prose around its output: new output usually means a sentence is false too. Attributes landing on `main` changed five pages' prose, not only their output |
 | `run check` on programs shown without output | `agl-docs` 4 | The compare pages' four AGL programs had failed `agl check` unnoticed since the checker was built |
 | Every keyword has descriptive documentation | `agl-docs` 5 | User ruling, 2026-12-09. `select` had a full reference section but no tour lesson, landing mention or `llms.txt` entry. An audit of 46 words found 5 only mentioned (`todo`, `foreign`, `true`, `false`, `Self`). `docs_keywords.rs` reads the word list from the lexer |
+| Every command and flag has a page | `agl-docs` 1, 5 | User report, 2026-12-09: the Toolchain tab was one overview and 18 diagnostics pages. Writing the pages found four flags that do nothing and eleven spec queries absent from the binary. `docs_commands.rs` reads the list from `agl --help` |
 
 The test found two pages wrong on its first full run: `modules.md` never showed the
 `billing` manifest its program needs, and `capabilities.md` showed `src/api.agli` with no

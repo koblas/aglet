@@ -125,6 +125,19 @@ nav:
           - Data and matching: language/compare/data.md
   - Toolchain:
       - toolchain/index.md
+      - Commands:
+          - "agl check": toolchain/check.md
+          - "agl fix": toolchain/fix.md
+          - "agl fmt": toolchain/fmt.md
+          - "agl test": toolchain/test.md
+          - "agl run": toolchain/run.md
+          - "agl build": toolchain/build.md
+          - "agl api": toolchain/api.md
+          - "agl query": toolchain/query.md
+          - "agl explain": toolchain/explain.md
+          - "agl guide": toolchain/guide.md
+          - "agl lex and agl parse": toolchain/lex-parse.md
+      - JSON output: toolchain/json.md
       - Diagnostics:
           - toolchain/diagnostics.md
           - "lex": toolchain/diagnostics/lex.md

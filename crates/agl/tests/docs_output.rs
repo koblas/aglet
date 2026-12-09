@@ -6,7 +6,8 @@
 //! # Pages
 //!
 //! Every `.md` under `docs/tour/` and `docs/language/`, `docs/index.md` and
-//! `docs/toolchain/index.md`, and every one of them is checked. A page must
+//! the pages directly in `docs/toolchain/` (not the generated pages under
+//! `docs/toolchain/diagnostics/`), and every one of them is checked. A page must
 //! compare at least one output with what `agl` prints, unless it is in
 //! [`PROSE_ONLY`], which says why it shows nothing to compare; a listed page
 //! that does compare something fails until it leaves the list.
@@ -1083,15 +1084,24 @@ fn difference(expected: &str, found: &str) -> Option<String> {
     Some(d)
 }
 
-/// The pages this test reads, as paths under `docs/`, sorted.
+/// The pages this test reads, as paths under `docs/`, sorted: the landing
+/// page, every page under `tour/` and `language/`, and the pages directly
+/// in `toolchain/` (`toolchain/diagnostics/` is generated from the code
+/// registry, which `docs_diagnostics.rs` checks).
 fn pages(docs: &Path) -> Vec<String> {
-    let mut out = vec!["index.md".to_string(), "toolchain/index.md".to_string()];
-    let mut stack = vec![docs.join("tour"), docs.join("language")];
-    while let Some(d) = stack.pop() {
+    let mut out = vec!["index.md".to_string()];
+    let mut stack = vec![
+        (docs.join("tour"), true),
+        (docs.join("language"), true),
+        (docs.join("toolchain"), false),
+    ];
+    while let Some((d, deep)) = stack.pop() {
         for entry in std::fs::read_dir(&d).expect("docs directory") {
             let path = entry.expect("directory entry").path();
             if path.is_dir() {
-                stack.push(path);
+                if deep {
+                    stack.push((path, true));
+                }
             } else if path.extension().is_some_and(|e| e == "md") {
                 let rel = path.strip_prefix(docs).expect("under docs");
                 out.push(rel.to_string_lossy().replace('\\', "/"));

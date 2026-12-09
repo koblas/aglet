@@ -2,63 +2,139 @@
 
 One binary, `agl`, holds every tool, and every command can answer in JSON
 ([the specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). The tools are part of the language:
-an implementation without them does not conform. This page lists what the
-specification defines and what aglet builds today.
+an implementation without them does not conform. There is no separate
+formatter, test runner, language server or build tool to install or to keep in
+step. Each command has a page with its arguments, its exit statuses and its
+JSON output.
 
 ## Commands
 
-| Command | Does | In aglet |
+| Command | Does | Built |
 | --- | --- | --- |
-| `agl check [path]` | Parses and checks `path` (default `.`). Reports every diagnostic it can, one per root cause, and prints nothing when the code is clean | Built. A directory with an `agl.toml` is checked as a package: names, types, flow, refinements and layout. A single file, or a directory with no `agl.toml`, gets the lexer and parser checks only |
-| `agl explain <name>` | Prints the rule, an example and the fix for one diagnostic | Built. An unknown name exits with status 2 |
-| `agl fix [--review]` | Applies every `safe` fix of the package in the current directory; with `--review`, also every `review` fix | Built. It prints `fixed <file>` for each file it changes, then the diagnostics that remain |
-| `agl fmt [paths]` | Rewrites files into the canonical layout. It changes no code: `agl fix` applies the code rewrites | Built. A file with a syntax error is reported and left as it is |
-| `agl test [filter]` | Checks the package, then runs the tests whose cache key changed | Built without the cache: it runs every test whose qualified name contains `filter`, doc-comment examples and laws included. `--seed <n>` seeds each test's simulated world, `--explore <n>` reruns each test under `n` further seeds, and `--integration` adds the tests of `spec/*.integration.agl` files. `--all` and `--copies` are not built yet and exit with status 2 |
-| `agl run [-- args]` | Checks the package, then runs `main` in the interpreter with the real `Io` | Built for the console and the clock. `Fs`, `Net`, `Proc`, `Rand` and `io.console.read_line` are not built yet under the real `Io` and stop with exit status 2 |
-| `agl build [--release]` | Compiles through the Rust backend | Not built yet (Phase 2) |
-| `agl api [path] [--check] [--diff <rev>]` | Writes the `api.agli` interface files, verifies them, or labels the change since a git revision as patch, minor or major | Built |
-| `agl guide` | Prints a compact language reference sized for a model's context | Built: at most 40,000 bytes, every code block checked by `crates/agl/tests/guide.rs`; `--json` gives its sections |
-| `agl query <question>` | Answers a question about the package in the current directory from the checked code | Built for eight questions, listed below |
-| `agl lex <file>` | Prints the token stream of one file. A bootstrap aid, not in the specification | Built |
-| `agl parse <file>` | Prints the syntax tree of one file. A bootstrap aid, not in the specification | Built |
-| `agl lock`, `agl oracle-diff`, `agl refactor`, `agl mutate`, `agl bench` | Dependency locking, protected-path review, semantic edits, mutation testing, benchmarks | Not built yet, and not in the binary: `agl` reports an unrecognised subcommand and exits with status 2 |
-
-`agl build` is in the binary and not built yet. It prints
-`agl: this command is not implemented yet in the bootstrap compiler` and exits
-with status 2.
+| [`agl check`](check.md) | Parses and checks a package or a file, and prints every diagnostic, one per root cause | Yes |
+| [`agl fix`](fix.md) | Applies the `safe` fixes of a package; with `--review`, the `review` fixes too | Yes |
+| [`agl fmt`](fmt.md) | Rewrites files into the canonical layout | Yes |
+| [`agl test`](test.md) | Checks a package, then runs its tests in a simulated world | Yes, without the test cache: `--all` and `--copies` are not built yet |
+| [`agl run`](run.md) | Checks a package, then runs `main` in the interpreter with the real `Io` | Yes, for the console and the clock |
+| [`agl build`](build.md) | Compiles a package to native code | Not built yet: exits with status 2 |
+| [`agl api`](api.md) | Writes the `api.agli` interface files, verifies them, or labels the change since a git revision | Yes |
+| [`agl query`](query.md) | Answers a question about a package from the checked code | Yes, for eight questions |
+| [`agl explain`](explain.md) | Prints the rule, an example and the fix for one diagnostic | Yes |
+| [`agl guide`](guide.md) | Prints a compact language reference sized for a model's context | Yes |
+| [`agl lex`, `agl parse`](lex-parse.md) | Print the token stream and the syntax tree of one file. Aids of the bootstrap compiler, not in the specification | Yes |
 
 `--json` is a global flag: it goes before or after the command, and makes the
-command print one JSON object per line.
+command print one JSON object per line. [JSON output](json.md) lists every
+object. `agl --help` and `agl <command> --help` print the usage, and
+`agl --version` the version.
 
-### `agl query`
+The specification also defines `agl lock`, `agl oracle-diff`, `agl refactor`,
+`agl mutate` and `agl bench`. They are not built yet, and not in the binary:
+`agl` reports an unrecognised subcommand and exits with status 2.
 
-| Question | Answers |
-| --- | --- |
-| `agl query members <type>` | Every member of a type: fields, methods, associated functions and the interfaces it implements |
-| `agl query find "<shape>"` | The functions and methods whose signature fits a shape such as `String, String -> Int`, or failing those the closest ones |
-| `agl query def <name>` | Where a name is declared, with its signature and doc comment |
-| `agl query refs <name>` | Every use of a function, method or constant |
-| `agl query callers <fn>` | Every call of a function or method |
-| `agl query impls <name>` | The types that implement an interface, or the interfaces a type implements |
-| `agl query overflow <fn>` | Each integer operation of a function that keeps its overflow check |
-| `agl query interval <path:line:col>` | What the checker knows about an integer expression, and why |
+## The loop
+
+`check`, `fix`, `test`, `run`: four commands, run from the package directory.
+A package named `app`, with `src/main.agl`:
+
+```rust title="AGL, rejected"
+module app
+
+import std.string
+
+pub fn total(prices: List<Int>) -> Int {
+  var sum = 0
+  for price in prices {
+    sum = sum + price
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let scale = 100
+  return io.console.print(f"total: {total([120, 80, 45])}")
+}
+```
+
+and `src/main_test.agl`:
+
+<!-- agl: file src/main_test.agl -->
+```rust title="AGL"
+module app
+
+fn test_total_adds_every_price(t: Test) {
+  t.equal(total([1, 2, 3]), want: 6)
+}
+```
+
+[`agl check`](check.md) prints what is wrong, and for each diagnostic whether
+a fix is known:
+
+<!-- agl: exit 1 -->
+```text title="agl check"
+src/main.agl:3:1-3:18: error[import-name-unused] `import std.string` is never used
+  fix (safe): remove the import
+    3:1-5:1 -> ""
+  docs: agl explain import-name-unused
+src/main.agl:14:7-14:12: error[name-binding-unused] `scale` is never used
+  fix (safe): replace with `_`
+    14:7-14:12 -> "_"
+  docs: agl explain name-binding-unused
+```
+
+[`agl fix`](fix.md) applies the `safe` fixes and prints what remains, here
+nothing:
+
+<!-- agl: exit 0 -->
+```text title="agl fix"
+fixed src/main.agl
+```
+
+[`agl test`](test.md) runs the tests:
+
+<!-- agl: exit 0 -->
+```text title="agl test"
+ok    app.test_total_adds_every_price
+
+1 test: 1 passed, 0 failed
+```
+
+[`agl run`](run.md) runs `main`:
+
+<!-- agl: exit 0 -->
+```text title="agl run"
+total: 245
+```
+
+A diagnostic with no `safe` fix is repaired by hand, with
+[`agl explain`](explain.md) for the rule, and the loop starts again at
+`agl check`. `agl test` and `agl run` check the package themselves, so a run
+never executes code that does not check. [`agl fmt`](fmt.md) is needed only
+when layout is the one thing to change: `agl fix` repairs layout too.
 
 ## Exit status
 
+Every command uses the same three statuses
+([the specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)):
+
 | Status | Meaning |
 | --- | --- |
-| 0 | Clean |
+| 0 | Clean: nothing to report, or the answer was printed |
 | 1 | Diagnostics or failures were reported |
-| 2 | A usage or internal error |
+| 2 | A usage or internal error, or something that is not built yet |
 
-A program under `agl run` exits 0 when `main` returns
-`Ok`, 1 when it returns `Err`, and 101 on a trap. `agl run` also exits 1 when
-the package fails to check.
+`agl run` exits with the program's status: 0 when `main` returns `Ok`, 1 when
+it returns `Err`, and 101 on a trap. Each command's page says when it gives
+each status. Two cases to know: `agl query find` exits with status 1 when
+nothing matches, and `agl api --diff` exits with status 0 whatever label it
+prints.
 
 ## Limits
 
-The interpreter that runs tests and evaluates constants enforces these limits
-([the specification, section 15](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). A test that passes one traps and fails alone; the run goes on.
+The interpreter that runs tests, runs `main` and evaluates constants enforces
+these limits
+([the specification, section 15](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). A test that passes one traps and fails alone; the run goes on. A program under
+`agl run` that passes one stops with status 101.
 
 | Limit | Value | Past it |
 | --- | --- | --- |
@@ -66,7 +142,7 @@ The interpreter that runs tests and evaluates constants enforces these limits
 | Nesting | The interpreter's stack, 1 GiB less 64 MiB | Trap `StackOverflow` |
 | Heap | 512 MiB per test, or per constant | Trap `OutOfMemory` |
 | Compile-time evaluation | 100,000,000 steps per constant initialiser | Error `type-constant-unfinished` from `agl check`, not a trap |
-| Test steps | 1,000,000,000 steps per test, across all its tasks | The test fails, kind `steps`; not a trap |
+| Test steps | 1,000,000,000 steps per test, across all its tasks | The test fails, kind `steps`; not a trap. `agl run` has no step budget |
 
 `agl check` evaluates every constant's initialiser of a package that has no
 other diagnostic. A step is one expression evaluated, or one item a sequence
@@ -77,7 +153,8 @@ naming the task that was running. `isolate` does not catch it.
 
 A package can lower these limits in `agl.toml`. This is a setting of aglet,
 the bootstrap toolchain, not of the language; its conformance cases use it to
-reach each limit without using much memory:
+reach each limit without using much memory. The limits apply to `agl test`,
+`agl run` and the constants of `agl check`:
 
 ```toml
 [bootstrap.limits]
@@ -92,92 +169,7 @@ other key in the table makes `agl.toml` unreadable (`package-manifest-invalid`).
 
 ## Diagnostics
 
-Text output, from `agl check` on a file with two mistakes:
-
-<!-- agl: new -->
-<!-- agl: file demo.agl
-module app
-
-fn grow(n: Int) -> Int {
-  var total = n
-  total += 1
-  let max = 1e9
-  total
-}
--->
-<!-- agl: exit 1 -->
-```text title="agl check demo.agl"
-demo.agl:5:9-5:11: error[foreign-compound-assignment] there is no `+=`; write `x = x + y`
-  docs: agl explain foreign-compound-assignment
-demo.agl:6:13-6:16: error[lex-number-invalid] a Float literal needs digits on both sides of the dot
-  fix (safe): write `1.0e9`
-    6:13-6:16 -> "1.0e9"
-  docs: agl explain lex-number-invalid
-```
-
-The same second diagnostic with `--json`, pretty-printed here:
-
-```json
-{
-  "code": "lex-number-invalid",
-  "severity": "error",
-  "message": "a Float literal needs digits on both sides of the dot",
-  "span": {
-    "file": "demo.agl",
-    "start": { "line": 6, "col": 13 },
-    "end": { "line": 6, "col": 16 }
-  },
-  "related": [],
-  "fixes": [
-    {
-      "title": "write `1.0e9`",
-      "applicability": "safe",
-      "edits": [
-        {
-          "span": {
-            "file": "demo.agl",
-            "start": { "line": 6, "col": 13 },
-            "end": { "line": 6, "col": 16 }
-          },
-          "replace": "1.0e9"
-        }
-      ]
-    }
-  ],
-  "docs": "agl explain lex-number-invalid"
-}
-```
-
-- `severity` is `error` or `note`. There are no warnings and no way to
-  silence a diagnostic.
-- Lines and columns start at 1. Columns count Unicode scalar values.
-- A `safe` fix removes its diagnostic and cannot change the meaning of code
-  that already compiled. A `review` fix changes behaviour or guesses intent.
-- Output is ordered by file, then position, and is the same on every run.
-
-Diagnostic names, their areas and `agl explain`: [Diagnostics](diagnostics.md).
-
-## Token stream
-
-`agl lex` prints one token per line: position, kind, source text, and the
-cooked value when it differs from the text.
-
-<!-- agl: file total.agl
-let s = f"n: {n}"
--->
-```text title="agl lex total.agl"
-    1:1 keyword      "let"
-    1:5 lower        "s"
-    1:7 punct        "="
-    1:9 fstring_start "f\""
-   1:11 string_part  "n: "
-   1:14 interp_open  "{"
-   1:15 lower        "n"
-   1:16 interp_close "}"
-   1:17 string_end   "\""
-   1:18 newline      "\n"
-    2:1 eof          ""
-```
-
-With `--json` it prints the array that the lexer's conformance cases record in
-`tokens.json`.
+Every diagnostic has a name, a span and, where one is known, a fix marked
+`safe` or `review`. [Diagnostics](diagnostics.md) explains how to read one and
+how names are built, and lists every name by area with the text
+`agl explain` prints.
