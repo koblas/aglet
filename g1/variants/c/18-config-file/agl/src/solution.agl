@@ -1,0 +1,33 @@
+module app
+
+import std.fs
+
+type ConfigError =
+  | Missing(path: String)
+  | Unreadable(path: String)
+  | BadLine(line: Positive)
+
+fn load_config(files: Fs, path: String) -> Result<Map<String, String>, ConfigError | Cancelled> {
+  let text = match files.read_string(path) {
+    Ok(s) => s,
+    Err(fs.NotFound(_)) => return Err(Missing(path)),
+    Err(e is Cancelled) => return Err(e),
+    Err(_) => return Err(Unreadable(path)),
+  }
+  var settings: Map<String, String> = Map.from([])
+  for (i, raw) in text.lines().enumerate() {
+    let line = raw.trim()
+    if line.is_empty() || line.starts_with("#") {
+      continue
+    }
+    guard let Some(at) = line.find("=") else {
+      return Err(BadLine(i + 1))
+    }
+    let key = line.slice(0, to: at).trim()
+    if key.is_empty() {
+      return Err(BadLine(i + 1))
+    }
+    settings.insert(key, value: line.slice(at + 1, to: line.len()).trim())
+  }
+  return Ok(settings)
+}

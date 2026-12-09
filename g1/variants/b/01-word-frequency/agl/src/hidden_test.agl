@@ -1,0 +1,35 @@
+module app
+
+fn test_counts_and_orders(t: Test) {
+  t.equal(got: top_words(text: "the cat and the hat", n: 2), want: [("the", 2), ("and", 1)])
+}
+
+fn test_case_and_punctuation(t: Test) {
+  t.equal(got: top_words(text: "Go, go GO!", n: 5), want: [("go", 3)])
+}
+
+fn test_ties_are_alphabetical(t: Test) {
+  t.equal(got: top_words(text: "b a c b a c d", n: 3), want: [("a", 2), ("b", 2), ("c", 2)])
+}
+
+fn test_digits_and_underscores_separate(t: Test) {
+  t.equal(got: top_words(text: "x1x_y y-y", n: 10), want: [("y", 3), ("x", 2)])
+}
+
+fn test_zero_and_empty(t: Test) {
+  t.equal(got: top_words(text: "a b c", n: 0), want: [])
+  t.equal(got: top_words(text: "", n: 3), want: [])
+  t.equal(got: top_words(text: " ,.!? ", n: 3), want: [])
+}
+
+fn test_fewer_words_than_asked(t: Test) {
+  t.equal(got: top_words(text: "one two two", n: 10), want: [("two", 2), ("one", 1)])
+}
+
+fn test_long_text(t: Test) {
+  let hidden_text = "It was the best of times, it was the worst of times; it was the age of wisdom."
+  t.equal(
+    got: top_words(text: hidden_text, n: 4),
+    want: [("it", 3), ("of", 3), ("the", 3), ("was", 3)],
+  )
+}

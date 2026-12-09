@@ -1,0 +1,62 @@
+module app
+
+import std.list
+import std.string
+
+fn test_balanced_texts(t: Test) {
+  t.equal(got: first_error(text: ""), want: None)
+  t.equal(got: first_error(text: "abc"), want: None)
+  t.equal(got: first_error(text: "()[]{}"), want: None)
+  t.equal(got: first_error(text: "a(b[c]d)e"), want: None)
+  t.equal(got: first_error(text: "{[()()]}"), want: None)
+}
+
+fn test_closer_of_another_pair(t: Test) {
+  t.equal(got: first_error(text: "(]"), want: Some(1))
+  t.equal(got: first_error(text: "([)]"), want: Some(2))
+  t.equal(got: first_error(text: "{(})"), want: Some(2))
+}
+
+fn test_closer_with_nothing_open(t: Test) {
+  t.equal(got: first_error(text: ")"), want: Some(0))
+  t.equal(got: first_error(text: "ab)"), want: Some(2))
+  t.equal(got: first_error(text: "()}"), want: Some(2))
+  t.equal(got: first_error(text: "](("), want: Some(0))
+}
+
+fn test_unclosed_gives_earliest_open(t: Test) {
+  t.equal(got: first_error(text: "("), want: Some(0))
+  t.equal(got: first_error(text: "x(()"), want: Some(1))
+  t.equal(got: first_error(text: "a(b[c"), want: Some(1))
+  t.equal(got: first_error(text: "{}(("), want: Some(2))
+}
+
+fn test_first_failure_wins(t: Test) {
+  t.equal(got: first_error(text: "(]]"), want: Some(1))
+  t.equal(got: first_error(text: "(()]"), want: Some(3))
+}
+
+fn test_other_characters_ignored(t: Test) {
+  t.equal(got: first_error(text: "<(>)"), want: None)
+  t.equal(got: first_error(text: "<<"), want: None)
+  t.equal(got: first_error(text: "f(x) = [1, 2] / {y}"), want: None)
+}
+
+fn test_deep_nesting(t: Test) {
+  let hidden_fifty_deep = string.concat(
+    parts: [
+      string.concat(parts: list.repeat(item: "(", count: 50)),
+      string.concat(parts: list.repeat(item: ")", count: 50)),
+    ],
+  )
+  t.equal(got: first_error(text: hidden_fifty_deep), want: None)
+  t.equal(got: first_error(text: f"{hidden_fifty_deep}("), want: Some(100))
+}
+
+fn test_is_balanced(t: Test) {
+  t.check(that: is_balanced(text: "{[()()]}"), reason: "nested pairs")
+  t.check(that: is_balanced(text: "no brackets"), reason: "no brackets")
+  t.check(that: !is_balanced(text: "("), reason: "unclosed")
+  t.check(that: !is_balanced(text: ")("), reason: "closed before opened")
+  t.check(that: !is_balanced(text: "{(})"), reason: "crossed pairs")
+}

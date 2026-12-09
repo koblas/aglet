@@ -1,0 +1,87 @@
+module app
+
+type Person = { name: String, age: Int, email: String }
+
+type Problem =
+  | WrongFieldCount(found: Int)
+  | EmptyName
+  | BadAge(text: String)
+  | BadEmail(text: String)
+
+type CsvError = { line: Int, problem: Problem }
+
+fn fields_of(line: String) -> List<String> {
+  line.split(",")
+    .map(fn(field) { field.trim() })
+}
+
+fn parse_age(text: String) -> Option<Int> {
+  if text.is_empty() || text.len() > 3 {
+    return None
+  }
+  if !text.scalars()
+    .all(fn(c) { c >= 48 && c <= 57 }) {
+    return None
+  }
+  return Int.parse(text)
+    .and_then(fn(age) {
+      if age <= 150 {
+        Some(age)
+      } else {
+        None
+      }
+    })
+}
+
+fn valid_email(text: String) -> Bool {
+  let parts = text.split("@")
+  guard let Some(local) = parts.get(0) else {
+    return false
+  }
+  guard let Some(domain) = parts.get(1) else {
+    return false
+  }
+  return parts.len() == 2 &&
+    !local.is_empty() &&
+    domain.contains(".") &&
+    !domain.starts_with(".") &&
+    !domain.ends_with(".")
+}
+
+fn parse_row(fields: List<String>) -> Result<Person, Problem> {
+  if fields.len() != 3 {
+    return Err(WrongFieldCount(fields.len()))
+  }
+  let name = fields.get(0).or("")
+  let age_text = fields.get(1).or("")
+  let email = fields.get(2).or("")
+  if name.is_empty() {
+    return Err(EmptyName)
+  }
+  let age = parse_age(age_text).ok_or(BadAge(age_text))?
+  if !valid_email(email) {
+    return Err(BadEmail(email))
+  }
+  return Ok(Person(name: name, age: age, email: email))
+}
+
+fn parse_people(lines: List<String>) -> Result<List<Person>, CsvError> {
+  var people: List<Person> = []
+  var first = true
+  for (index, line) in lines.enumerate() {
+    if line.trim().is_empty() {
+      continue
+    }
+    let fields = fields_of(line)
+    let is_header = first && fields == ["name", "age", "email"]
+    first = false
+    if is_header {
+      continue
+    }
+    match parse_row(fields) {
+      Ok(person) => people.push(person),
+      Err(problem) => return Err(CsvError(line: index + 1, problem: problem)),
+    }
+  }
+  return Ok(people)
+}

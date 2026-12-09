@@ -1,0 +1,127 @@
+module app
+
+fn hidden_stocked() -> Inventory {
+  var hidden_inventory = new_inventory()
+  let hidden_items = [
+    Item(sku: "C-3", name: "washer", quantity: 0, reorder_at: 10, restock_to: 50),
+    Item(sku: "A-1", name: "bolt", quantity: 100, reorder_at: 20, restock_to: 200),
+    Item(sku: "B-2", name: "nut", quantity: 5, reorder_at: 5, restock_to: 20),
+  ]
+  for item in hidden_items {
+    assert add_item(
+      inventory: mut hidden_inventory,
+      item: item,
+    ).is_ok(), "the setup adds every item"
+  }
+  return hidden_inventory
+}
+
+fn test_add_and_report(t: Test) {
+  t.equal(got: reorder_report(inventory: hidden_stocked()), want: [("B-2", 15), ("C-3", 50)])
+  t.equal(got: reorder_report(inventory: new_inventory()), want: [])
+}
+
+fn test_add_item_errors(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  let hidden_again = Item(sku: "A-1", name: "bolt", quantity: -1, reorder_at: 0, restock_to: 1)
+  t.equal(
+    got: add_item(inventory: mut hidden_inventory, item: hidden_again),
+    want: Err(DuplicateSku("A-1")),
+  )
+  let hidden_negative = Item(sku: "D-4", name: "pin", quantity: -1, reorder_at: 0, restock_to: 1)
+  t.equal(
+    got: add_item(inventory: mut hidden_inventory, item: hidden_negative),
+    want: Err(InvalidQuantity(-1)),
+  )
+  t.equal(got: reorder_report(inventory: hidden_inventory), want: [("B-2", 15), ("C-3", 50)])
+}
+
+fn test_receive(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(got: receive(inventory: mut hidden_inventory, sku: "A-1", quantity: 50), want: Ok(150))
+  t.equal(got: receive(inventory: mut hidden_inventory, sku: "C-3", quantity: 10), want: Ok(10))
+  t.equal(got: reorder_report(inventory: hidden_inventory), want: [("B-2", 15), ("C-3", 40)])
+}
+
+fn test_receive_errors(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(
+    got: receive(inventory: mut hidden_inventory, sku: "Z-9", quantity: 0),
+    want: Err(UnknownSku("Z-9")),
+  )
+  t.equal(
+    got: receive(inventory: mut hidden_inventory, sku: "A-1", quantity: 0),
+    want: Err(InvalidQuantity(0)),
+  )
+  t.equal(
+    got: receive(inventory: mut hidden_inventory, sku: "A-1", quantity: -4),
+    want: Err(InvalidQuantity(-4)),
+  )
+}
+
+fn test_ship(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(got: ship(inventory: mut hidden_inventory, sku: "A-1", quantity: 80), want: Ok(20))
+  t.equal(got: ship(inventory: mut hidden_inventory, sku: "B-2", quantity: 5), want: Ok(0))
+  t.equal(
+    got: reorder_report(inventory: hidden_inventory),
+    want: [("A-1", 180), ("B-2", 20), ("C-3", 50)],
+  )
+}
+
+fn test_ship_errors(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(
+    got: ship(inventory: mut hidden_inventory, sku: "B-2", quantity: 6),
+    want: Err(InsufficientStock(sku: "B-2", available: 5)),
+  )
+  t.equal(
+    got: ship(inventory: mut hidden_inventory, sku: "C-3", quantity: 1),
+    want: Err(InsufficientStock(sku: "C-3", available: 0)),
+  )
+  t.equal(
+    got: ship(inventory: mut hidden_inventory, sku: "b-2", quantity: 1),
+    want: Err(UnknownSku("b-2")),
+  )
+  t.equal(
+    got: ship(inventory: mut hidden_inventory, sku: "B-2", quantity: -1),
+    want: Err(InvalidQuantity(-1)),
+  )
+  t.equal(got: ship(inventory: mut hidden_inventory, sku: "B-2", quantity: 5), want: Ok(0))
+}
+
+fn test_ship_order(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(
+    got: ship_order(inventory: mut hidden_inventory, lines: [("A-1", 30), ("B-2", 2), ("A-1", 50)]),
+    want: Ok(()),
+  )
+  t.equal(
+    got: reorder_report(inventory: hidden_inventory),
+    want: [("A-1", 180), ("B-2", 17), ("C-3", 50)],
+  )
+  t.equal(got: ship_order(inventory: mut hidden_inventory, lines: []), want: Ok(()))
+}
+
+fn test_ship_order_is_all_or_nothing(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(
+    got: ship_order(inventory: mut hidden_inventory, lines: [("B-2", 1), ("A-1", 60), ("A-1", 50)]),
+    want: Err(InsufficientStock(sku: "A-1", available: 40)),
+  )
+  t.equal(got: reorder_report(inventory: hidden_inventory), want: [("B-2", 15), ("C-3", 50)])
+  t.equal(got: ship(inventory: mut hidden_inventory, sku: "A-1", quantity: 100), want: Ok(0))
+}
+
+fn test_ship_order_first_error_wins(t: Test) {
+  var hidden_inventory = hidden_stocked()
+  t.equal(
+    got: ship_order(inventory: mut hidden_inventory, lines: [("A-1", 1), ("Q", 1), ("B-2", 0)]),
+    want: Err(UnknownSku("Q")),
+  )
+  t.equal(
+    got: ship_order(inventory: mut hidden_inventory, lines: [("B-2", 0), ("Q", 1)]),
+    want: Err(InvalidQuantity(0)),
+  )
+  t.equal(got: ship(inventory: mut hidden_inventory, sku: "A-1", quantity: 100), want: Ok(0))
+}

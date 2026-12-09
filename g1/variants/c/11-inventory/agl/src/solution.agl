@@ -1,0 +1,73 @@
+module app
+
+type Item = { sku: String, name: String, quantity: Int, reorder_at: Int, restock_to: Int }
+
+type Inventory = { items: Map<String, Item> }
+
+type StockError =
+  | DuplicateSku(sku: String)
+  | UnknownSku(sku: String)
+  | InvalidQuantity(quantity: Int)
+  | InsufficientStock(sku: String, available: Int)
+
+fn new_inventory() -> Inventory {
+  Inventory(Map.from([]))
+}
+
+fn add_item(inventory: mut Inventory, item: Item) -> Result<(), StockError> {
+  if inventory.items.has(item.sku) {
+    return Err(DuplicateSku(item.sku))
+  }
+  if item.quantity < 0 {
+    return Err(InvalidQuantity(item.quantity))
+  }
+  inventory.items.insert(item.sku, value: item)
+  return Ok(())
+}
+
+// The item for `sku`, once the SKU and the quantity have been checked.
+fn checked(inventory: Inventory, sku: String; quantity: Int) -> Result<Item, StockError> {
+  guard let Some(item) = inventory.items.get(sku) else {
+    return Err(UnknownSku(sku))
+  }
+  if quantity < 1 {
+    return Err(InvalidQuantity(quantity))
+  }
+  return Ok(item)
+}
+
+fn receive(inventory: mut Inventory, sku: String; quantity: Int) -> Result<Int, StockError> {
+  var item = checked(inventory, sku: sku, quantity: quantity)?
+  item.quantity = item.quantity + quantity
+  inventory.items.insert(sku, value: item)
+  return Ok(item.quantity)
+}
+
+fn ship(inventory: mut Inventory, sku: String; quantity: Int) -> Result<Int, StockError> {
+  var item = checked(inventory, sku: sku, quantity: quantity)?
+  if quantity > item.quantity {
+    return Err(InsufficientStock(sku: sku, available: item.quantity))
+  }
+  item.quantity = item.quantity - quantity
+  inventory.items.insert(sku, value: item)
+  return Ok(item.quantity)
+}
+
+fn ship_order(inventory: mut Inventory, lines: List<(String, Int)>) -> Result<(), StockError> {
+  var draft = inventory
+  for (sku, quantity) in lines {
+    let _ = ship(mut draft, sku: sku, quantity: quantity)?
+  }
+  inventory = draft
+  return Ok(())
+}
+
+fn reorder_report(inventory: Inventory) -> List<(String, Int)> {
+  var out: List<(String, Int)> = []
+  for (sku, item) in inventory.items {
+    if item.quantity <= item.reorder_at {
+      out.push((sku, item.restock_to - item.quantity))
+    }
+  }
+  return out.sort_by(fn((sku, _)) { sku })
+}

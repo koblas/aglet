@@ -36,7 +36,10 @@ jobs:
           go-version: stable
           cache: false
       - run: cargo build --locked -p agl
-      - run: python3 g1/check.py -v
+      # The argument-label experiment's build (design 672): g1/variants and g1/guide are checked with it.
+      - run: cargo build --locked -p agl --features experiment --target-dir target/experiment
+      - run: python3 g1/check.py -v --agl-experiment target/experiment/debug/agl
       - run: python3 -m unittest discover -s g1/harness -v
         env:
           G1_AGL: target/debug/agl
+          G1_AGL_EXPERIMENT: target/experiment/debug/agl

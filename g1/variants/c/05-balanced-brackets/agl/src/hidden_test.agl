@@ -1,0 +1,59 @@
+module app
+
+import std.list
+import std.string
+
+fn test_balanced_texts(t: Test) {
+  t.equal(first_error(""), want: None)
+  t.equal(first_error("abc"), want: None)
+  t.equal(first_error("()[]{}"), want: None)
+  t.equal(first_error("a(b[c]d)e"), want: None)
+  t.equal(first_error("{[()()]}"), want: None)
+}
+
+fn test_closer_of_another_pair(t: Test) {
+  t.equal(first_error("(]"), want: Some(1))
+  t.equal(first_error("([)]"), want: Some(2))
+  t.equal(first_error("{(})"), want: Some(2))
+}
+
+fn test_closer_with_nothing_open(t: Test) {
+  t.equal(first_error(")"), want: Some(0))
+  t.equal(first_error("ab)"), want: Some(2))
+  t.equal(first_error("()}"), want: Some(2))
+  t.equal(first_error("](("), want: Some(0))
+}
+
+fn test_unclosed_gives_earliest_open(t: Test) {
+  t.equal(first_error("("), want: Some(0))
+  t.equal(first_error("x(()"), want: Some(1))
+  t.equal(first_error("a(b[c"), want: Some(1))
+  t.equal(first_error("{}(("), want: Some(2))
+}
+
+fn test_first_failure_wins(t: Test) {
+  t.equal(first_error("(]]"), want: Some(1))
+  t.equal(first_error("(()]"), want: Some(3))
+}
+
+fn test_other_characters_ignored(t: Test) {
+  t.equal(first_error("<(>)"), want: None)
+  t.equal(first_error("<<"), want: None)
+  t.equal(first_error("f(x) = [1, 2] / {y}"), want: None)
+}
+
+fn test_deep_nesting(t: Test) {
+  let hidden_fifty_deep = string.concat(
+    [string.concat(list.repeat("(", count: 50)), string.concat(list.repeat(")", count: 50))],
+  )
+  t.equal(first_error(hidden_fifty_deep), want: None)
+  t.equal(first_error(f"{hidden_fifty_deep}("), want: Some(100))
+}
+
+fn test_is_balanced(t: Test) {
+  t.check(that: is_balanced("{[()()]}"), reason: "nested pairs")
+  t.check(that: is_balanced("no brackets"), reason: "no brackets")
+  t.check(that: !is_balanced("("), reason: "unclosed")
+  t.check(that: !is_balanced(")("), reason: "closed before opened")
+  t.check(that: !is_balanced("{(})"), reason: "crossed pairs")
+}

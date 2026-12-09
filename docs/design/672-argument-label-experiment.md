@@ -121,6 +121,44 @@ Every file derived from an A source passes them.
 - Each prompt's `## AGL` block is rendered the same way at run time.
 - A task that cannot be expressed in a variant is reported and left out of that variant's counts.
 
+As built (third PR): `g1/variants.py`, `g1/build_guide.py`, `harness.py run --labels` and
+`reference-tokens`, checked by `g1/check.py` and `g1/harness/test_labels.py`. All 24 tasks
+convert to B and C. Departures from the list above, each recorded in the harness README:
+
+- `agl guide` prints no A-only `reject=` fence (both are hidden in `guide.md`), so dropping them
+  changes nothing today; the one printed `reject=` fence gets the label fixes alone, not `agl fix`,
+  which would repair what it shows.
+- Calls in the guide's running text (`t.equal(got, want: w)`, 18 forms) are converted by a table
+  in `build_guide.py`, since `agl fix` reads no prose; the build fails on a prose call the table
+  does not list. The guide's manifest fence shows the staged manifest, key included, in all three.
+- The calls section of A is rewritten too, to the shape of B and C, and its example gains
+  `scale(p, 3)` so that A, B and C each differ from the other two in it.
+- No tokenizer for the run's model is reachable offline: `reference-tokens` falls back to a named
+  lexeme count and records that. The run PR recounts with the API's token-count endpoint.
+- A hidden-test failure whose only diagnostics are labels in the hidden test's own calls is
+  detected in the scoring copy and reported on its own line (spec gap 3).
+- The label counts cover every check of a run, the model's and the harness's, as the first run's
+  diagnostic counts did; the per-call and distinct-call lines are beside them.
+
+- The calls in a prompt's running text (`top_words("the cat", 2)`) are rendered too, in the AGL
+  copy of the prompt only, by the label fixes the checker offers for each against the prompt's
+  signatures: 61 of 113 change under B and 21 under C. Two stay in today's form under B because
+  they are not AGL (`apply(("a", 0, 0), [credit 50, …])`, `eval(…, {x: 5})`).
+- The two declaration names are counted as declarations, not as calls.
+
+Further skews found here, for the triage:
+
+- `agl explain` has one text per name in every variant (as designed above), and its examples are
+  in today's form: under B, `agl explain foreign-test-form` shows `t.equal(add(1, 2), want: 3)`.
+  The model's own tool can teach a form its rule rejects. Not converted: the texts are the
+  compiler's. The triage reports how often `agl_explain` was called per variant.
+- B's guide is longer than A's and C's by about 300 words, all of it labels.
+- The model has no `agl query`, so under B it learns a std parameter's name from the guide's
+  fences and from `call-label-missing`, which names it.
+- A changed number of parameters in the solution fails the hidden test as
+  `call-arguments-mismatch` and is reported under "other labels", not as a renamed parameter.
+- `arg_type_mismatches` counts any argument of the wrong type, not only a swap, and a swap is two.
+
 **Tasks and run.** Eight tasks `g1/tasks/25..32`, written in A. 32 tasks x 3 variants x 5 runs,
 with model, effort and backend read from run 20261208-180542's `summary.json`; isolation probe
 first; Go once. Reference tokens are counted with the run model's own tokenizer through the API's
@@ -212,3 +250,7 @@ Built in the second PR: `conformance/experiment-fix/`, its runner and the round 
 
 - spec-reviewer (review, 8947639d): fix-then-ship — 1 MAJOR fixed (XP-11 and its case)
 - rust-reviewer (review, 8947639d): ship — 3 MINOR fixed
+
+Built in the third PR: the harness side (`g1/variants.py`, `g1/build_guide.py`, `harness.py run --labels`).
+
+- spec-reviewer (review, e23a63e9): fix-then-ship — 3 MAJOR (prompt prose now rendered per variant; the renamed-parameter check ignores layout; the `agl explain` skew recorded above), 3 MINOR fixed

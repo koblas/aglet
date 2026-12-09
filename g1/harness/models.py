@@ -345,6 +345,8 @@ class ClaudeCodeModel:
         self.log.touch()
         server = [str(TOOLS_MCP), "--lang", lang, "--ws", str(self.ws), "--agl", env.agl, "--root", str(env.root),
                   "--seed", str(seed), "--log", str(self.log), "--limit", str(self.tool_calls)]  # fmt: skip
+        if getattr(env, "labels", None):
+            server += ["--labels", env.labels]  # the server records label diagnostics by call
         # Inline, so there is no config file to rewrite between rounds.
         self.mcp = json.dumps({"mcpServers": {SERVER: {"type": "stdio", "command": sys.executable, "args": ["-I", *server]}}})
         self.env, self.auth = cli_env(os.environ, self.dir)

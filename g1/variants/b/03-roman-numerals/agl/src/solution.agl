@@ -1,0 +1,71 @@
+module app
+
+import std.string
+
+// Each value with its symbols, largest first; the subtractive pairs make
+// the greedy choice canonical.
+let symbols: List<(Int, String)> = [
+  (1000, "M"),
+  (900, "CM"),
+  (500, "D"),
+  (400, "CD"),
+  (100, "C"),
+  (90, "XC"),
+  (50, "L"),
+  (40, "XL"),
+  (10, "X"),
+  (9, "IX"),
+  (5, "V"),
+  (4, "IV"),
+  (1, "I"),
+]
+
+fn to_roman(n: Int) -> Option<String> {
+  if n < 1 || n > 3999 {
+    return None
+  }
+  var rest = n
+  var parts: List<String> = []
+  for (value, symbol) in symbols {
+    while rest >= value {
+      parts.push(item: symbol)
+      rest = rest - value
+    }
+  }
+  return Some(string.concat(parts: parts))
+}
+
+fn symbol_value(symbol: String) -> Option<Int> {
+  match symbol {
+    "I" => Some(1),
+    "V" => Some(5),
+    "X" => Some(10),
+    "L" => Some(50),
+    "C" => Some(100),
+    "D" => Some(500),
+    "M" => Some(1000),
+    _ => None,
+  }
+}
+
+// Reads any string of symbols, subtracting a symbol smaller than the one
+// after it, then keeps the value only when writing it back gives the same
+// text: that rejects every non-canonical form.
+fn from_roman(text: String) -> Option<Int> {
+  var values: List<Int> = []
+  for (i, _) in text.scalars().enumerate() {
+    guard let Some(v) = symbol_value(symbol: text.slice(from: i, to: i + 1)) else {
+      return None
+    }
+    values.push(item: v)
+  }
+  var total = 0
+  for (i, v) in values.enumerate() {
+    let next = values.get(index: i + 1).or(fallback: 0)
+    total = if v < next { total - v } else { total + v }
+  }
+  return match to_roman(n: total) {
+    Some(back) => if back == text { Some(total) } else { None },
+    None => None,
+  }
+}

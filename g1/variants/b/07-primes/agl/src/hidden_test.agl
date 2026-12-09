@@ -1,0 +1,44 @@
+module app
+
+fn test_primes_below_twenty(t: Test) {
+  t.equal(got: primes_below(n: 20), want: [2, 3, 5, 7, 11, 13, 17, 19])
+}
+
+fn test_primes_below_small_bounds(t: Test) {
+  t.equal(got: primes_below(n: 0), want: [])
+  t.equal(got: primes_below(n: 1), want: [])
+  t.equal(got: primes_below(n: 2), want: [])
+  t.equal(got: primes_below(n: 3), want: [2])
+  t.equal(got: primes_below(n: 4), want: [2, 3])
+}
+
+fn test_primes_below_excludes_bound(t: Test) {
+  t.equal(got: primes_below(n: 13), want: [2, 3, 5, 7, 11])
+  t.equal(got: primes_below(n: 14), want: [2, 3, 5, 7, 11, 13])
+}
+
+fn test_primes_below_ten_thousand(t: Test) {
+  let hidden_below_ten_thousand = primes_below(n: 10000)
+  t.equal(got: hidden_below_ten_thousand.len(), want: 1229)
+  t.equal(got: hidden_below_ten_thousand.last(), want: Some(9973))
+}
+
+fn test_factors_of_small_numbers(t: Test) {
+  t.equal(got: prime_factors(n: 1), want: [])
+  t.equal(got: prime_factors(n: 2), want: [2])
+  t.equal(got: prime_factors(n: 12), want: [2, 2, 3])
+  t.equal(got: prime_factors(n: 97), want: [97])
+}
+
+fn test_factors_with_multiplicity(t: Test) {
+  t.equal(got: prime_factors(n: 360), want: [2, 2, 2, 3, 3, 5])
+  t.equal(got: prime_factors(n: 1024), want: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2])
+  t.equal(got: prime_factors(n: 49), want: [7, 7])
+  t.equal(got: prime_factors(n: 99460729), want: [9973, 9973])
+}
+
+fn test_factors_of_large_numbers(t: Test) {
+  t.equal(got: prime_factors(n: 600851475143), want: [71, 839, 1471, 6857])
+  t.equal(got: prime_factors(n: 999983), want: [999983])
+  t.equal(got: prime_factors(n: 1999966), want: [2, 999983])
+}

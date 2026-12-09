@@ -1,0 +1,31 @@
+{
+  "model": "claude-opus-5-5",
+  "tokenizer": "g1-lexemes-1 (the harness's lexeme count, pattern LEXEME in g1/harness/harness.py; not a model tokenizer)",
+  "model_tokenizer_unreachable": "no tokenizer for claude-opus-5-5 could be reached: ModuleNotFoundError: No module named 'anthropic'",
+  "variants": {
+    "a": {
+      "rule": "today",
+      "tasks": 24,
+      "excluded_tasks": [],
+      "solution_tokens": 8543,
+      "solution_bytes": 31432,
+      "hidden_test_tokens": 17180
+    },
+    "b": {
+      "rule": "always",
+      "tasks": 24,
+      "excluded_tasks": [],
+      "solution_tokens": 9208,
+      "solution_bytes": 33574,
+      "hidden_test_tokens": 20029
+    },
+    "c": {
+      "rule": "first",
+      "tasks": 24,
+      "excluded_tasks": [],
+      "solution_tokens": 8642,
+      "solution_bytes": 31778,
+      "hidden_test_tokens": 17726
+    }
+  }
+}

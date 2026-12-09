@@ -1,0 +1,75 @@
+module app
+
+fn hidden_env() -> Map<String, Int> {
+  Map.from([("x", 5), ("y", -2), ("zero", 0)])
+}
+
+fn test_literals_and_variables(t: Test) {
+  t.equal(eval(Num(42), env: hidden_env()), want: Ok(42))
+  t.equal(eval(Var("y"), env: hidden_env()), want: Ok(-2))
+  t.equal(eval(Negate(Var("x")), env: hidden_env()), want: Ok(-5))
+}
+
+fn test_arithmetic(t: Test) {
+  t.equal(
+    eval(Plus(left: Num(1), right: Times(left: Var("x"), right: Num(2))), env: hidden_env()),
+    want: Ok(11),
+  )
+  t.equal(eval(Minus(left: Var("y"), right: Var("x")), env: hidden_env()), want: Ok(-7))
+}
+
+fn test_division_truncates_toward_zero(t: Test) {
+  t.equal(eval(Divide(left: Num(7), right: Num(2)), env: hidden_env()), want: Ok(3))
+  t.equal(eval(Divide(left: Num(-7), right: Num(2)), env: hidden_env()), want: Ok(-3))
+  t.equal(eval(Divide(left: Num(-7), right: Var("y")), env: hidden_env()), want: Ok(3))
+}
+
+fn test_division_by_zero(t: Test) {
+  t.equal(
+    eval(Divide(left: Num(1), right: Var("zero")), env: hidden_env()),
+    want: Err(DivisionByZero),
+  )
+  let hidden_inner = Divide(left: Num(1), right: Minus(left: Var("x"), right: Num(5)))
+  t.equal(
+    eval(Plus(left: Num(1), right: hidden_inner), env: hidden_env()),
+    want: Err(DivisionByZero),
+  )
+}
+
+fn test_unknown_variable(t: Test) {
+  t.equal(
+    eval(Times(left: Num(2), right: Var("w")), env: hidden_env()),
+    want: Err(UnknownVariable("w")),
+  )
+  t.equal(eval(Var("x"), env: Map.from([])), want: Err(UnknownVariable("x")))
+}
+
+fn test_left_failure_wins(t: Test) {
+  t.equal(
+    eval(Divide(left: Var("q"), right: Num(0)), env: hidden_env()),
+    want: Err(UnknownVariable("q")),
+  )
+  t.equal(
+    eval(Plus(left: Divide(left: Num(1), right: Num(0)), right: Var("q")), env: hidden_env()),
+    want: Err(DivisionByZero),
+  )
+}
+
+fn test_variables_sorted_and_distinct(t: Test) {
+  t.equal(
+    variables(Plus(left: Var("y"), right: Times(left: Var("x"), right: Var("y")))),
+    want: ["x", "y"],
+  )
+  t.equal(variables(Negate(Divide(left: Var("b"), right: Var("B")))), want: ["B", "b"])
+  t.equal(variables(Num(3)), want: [])
+}
+
+fn test_render(t: Test) {
+  t.equal(
+    render(Plus(left: Num(1), right: Times(left: Var("x"), right: Num(2)))),
+    want: "(1 + (x * 2))",
+  )
+  t.equal(render(Negate(Minus(left: Var("a"), right: Num(-3)))), want: "(-(a - -3))")
+  t.equal(render(Divide(left: Num(0), right: Var("n"))), want: "(0 / n)")
+  t.equal(render(Var("abc")), want: "abc")
+}

@@ -1,0 +1,107 @@
+module app
+
+import std.testing
+import std.time
+
+fn hidden_check(
+  t: Test,
+  costs: List<time.Duration>;
+  per_second: Positive,
+  want: List<time.Duration>,
+  elapsed: time.Duration,
+)
+{
+  t.equal(run_limited(t.io.clock, costs: costs, per_second: per_second), want: Ok(want))
+  t.equal(t.io.elapsed(), want: elapsed)
+}
+
+fn hidden_ms(n: Int) -> time.Duration {
+  time.ms(n)
+}
+
+fn test_instant_requests_fill_each_second(t: Test) {
+  hidden_check(
+    t,
+    costs: [hidden_ms(0), hidden_ms(0), hidden_ms(0), hidden_ms(0), hidden_ms(0)],
+    per_second: 2,
+    want: [hidden_ms(0), hidden_ms(0), hidden_ms(1000), hidden_ms(1000), hidden_ms(2000)],
+    elapsed: hidden_ms(2000),
+  )
+}
+
+fn test_slow_requests_wait_for_the_window(t: Test) {
+  hidden_check(
+    t,
+    costs: [hidden_ms(300), hidden_ms(300), hidden_ms(300)],
+    per_second: 2,
+    want: [hidden_ms(0), hidden_ms(300), hidden_ms(1000)],
+    elapsed: hidden_ms(1300),
+  )
+}
+
+fn test_the_window_slides(t: Test) {
+  hidden_check(
+    t,
+    costs: [hidden_ms(0), hidden_ms(0), hidden_ms(400), hidden_ms(0), hidden_ms(0), hidden_ms(0)],
+    per_second: 2,
+    want: [
+      hidden_ms(0),
+      hidden_ms(0),
+      hidden_ms(1000),
+      hidden_ms(1400),
+      hidden_ms(2000),
+      hidden_ms(2400),
+    ],
+    elapsed: hidden_ms(2400),
+  )
+}
+
+fn test_a_long_request_needs_no_wait(t: Test) {
+  hidden_check(
+    t,
+    costs: [hidden_ms(1500), hidden_ms(200), hidden_ms(0)],
+    per_second: 1,
+    want: [hidden_ms(0), hidden_ms(1500), hidden_ms(2500)],
+    elapsed: hidden_ms(2500),
+  )
+}
+
+fn test_under_the_limit(t: Test) {
+  hidden_check(
+    t,
+    costs: [hidden_ms(100), hidden_ms(100), hidden_ms(100)],
+    per_second: 5,
+    want: [hidden_ms(0), hidden_ms(100), hidden_ms(200)],
+    elapsed: hidden_ms(300),
+  )
+}
+
+fn test_no_requests(t: Test) {
+  hidden_check(t, costs: [], per_second: 3, want: [], elapsed: hidden_ms(0))
+}
+
+fn test_offsets_are_from_the_call(t: Test) {
+  testing.advance(t.io, span: hidden_ms(5000))
+  hidden_check(
+    t,
+    costs: [hidden_ms(250), hidden_ms(0), hidden_ms(0)],
+    per_second: 2,
+    want: [hidden_ms(0), hidden_ms(250), hidden_ms(1000)],
+    elapsed: hidden_ms(6000),
+  )
+}
+
+fn test_a_failed_sleep_stops(t: Test) {
+  let r = t.io
+    .within(hidden_ms(1500), body: fn(inner) {
+      let hidden_offsets = run_limited(
+        inner.clock,
+        costs: [hidden_ms(0), hidden_ms(0), hidden_ms(0)],
+        per_second: 1,
+      )
+      inner.log.info(if hidden_offsets.is_ok() { "ok" } else { "err" })
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(t.io.elapsed(), want: hidden_ms(1500))
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"err\"}"])
+}

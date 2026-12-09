@@ -1,0 +1,42 @@
+module app
+
+import std.task
+
+fn produce(io: Io, items: List<Int>, out: Sender<Int>) -> Result<(), task.Closed | Cancelled> {
+  for n in items {
+    out.send(io: io, message: n)?
+  }
+  out.close(io: io)
+  return Ok(())
+}
+
+fn transform(io: Io, input: Receiver<Int>, out: Sender<Int>, step: fn(Int) -> Option<Int>)
+  -> Result<(), task.Closed | Cancelled>
+{
+  while let Some(n) = input.recv(io: io)? {
+    match step(n) {
+      Some(m) => out.send(io: io, message: m)?,
+      None => {},
+    }
+  }
+  out.close(io: io)
+  return Ok(())
+}
+
+fn run_pipeline(io: Io, items: List<Int>, step: fn(Int) -> Option<Int>)
+  -> Result<List<Int>, task.Closed | Cancelled>
+{
+  let (raw_tx, raw_rx) = task.channel<Int>(io: io, capacity: 1)
+  let (done_tx, done_rx) = task.channel<Int>(io: io, capacity: 1)
+  return io.group(body: fn(g) -> Result<List<Int>, task.Closed | Cancelled> {
+    let producer = g.spawn(body: fn(t) { produce(io: t, items: items, out: raw_tx) })
+    let stage = g.spawn(body: fn(t) { transform(io: t, input: raw_rx, out: done_tx, step: step) })
+    var out: List<Int> = []
+    while let Some(n) = done_rx.recv(io: g.io)? {
+      out.push(item: n)
+    }
+    producer.join()?
+    stage.join()?
+    return Ok(out)
+  })
+}

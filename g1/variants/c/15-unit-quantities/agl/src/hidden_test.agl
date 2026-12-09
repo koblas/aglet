@@ -1,0 +1,97 @@
+module app
+
+fn test_parse_lengths(t: Test) {
+  t.equal(parse_length("12km"), want: Ok(Length(amount: 12, unit: Kilometre)))
+  t.equal(parse_length("300 m"), want: Ok(Length(amount: 300, unit: Metre)))
+  t.equal(parse_length(" 5cm "), want: Ok(Length(amount: 5, unit: Centimetre)))
+  t.equal(parse_length("007mm"), want: Ok(Length(amount: 7, unit: Millimetre)))
+  t.equal(parse_length("0 m"), want: Ok(Length(amount: 0, unit: Metre)))
+  t.equal(parse_length("1   km"), want: Ok(Length(amount: 1, unit: Kilometre)))
+}
+
+fn test_parse_empty(t: Test) {
+  t.equal(parse_length(""), want: Err(Empty))
+  t.equal(parse_length("   "), want: Err(Empty))
+}
+
+fn test_parse_missing_number(t: Test) {
+  t.equal(parse_length("km"), want: Err(MissingNumber("km")))
+  t.equal(parse_length(" -5m"), want: Err(MissingNumber("-5m")))
+  t.equal(parse_length("+5 m"), want: Err(MissingNumber("+5 m")))
+}
+
+fn test_parse_missing_unit(t: Test) {
+  t.equal(parse_length("12"), want: Err(MissingUnit))
+  t.equal(parse_length(" 12   "), want: Err(MissingUnit))
+}
+
+fn test_parse_unknown_unit(t: Test) {
+  t.equal(parse_length("1.5km"), want: Err(UnknownUnit(".5km")))
+  t.equal(parse_length("12 k m"), want: Err(UnknownUnit("k m")))
+  t.equal(parse_length("3 KM"), want: Err(UnknownUnit("KM")))
+  t.equal(parse_length("4 mm2"), want: Err(UnknownUnit("mm2")))
+  t.equal(parse_length("5 metres"), want: Err(UnknownUnit("metres")))
+}
+
+fn test_to_millimetres(t: Test) {
+  t.equal(to_millimetres(Length(amount: 12, unit: Kilometre)), want: 12000000)
+  t.equal(to_millimetres(Length(amount: 5, unit: Centimetre)), want: 50)
+  t.equal(to_millimetres(Length(amount: 3, unit: Millimetre)), want: 3)
+  t.equal(to_millimetres(Length(amount: 0, unit: Metre)), want: 0)
+}
+
+fn test_convert_exact(t: Test) {
+  t.equal(
+    convert(Length(amount: 3, unit: Kilometre), to: Metre),
+    want: Ok(Length(amount: 3000, unit: Metre)),
+  )
+  t.equal(
+    convert(Length(amount: 2, unit: Metre), to: Centimetre),
+    want: Ok(Length(amount: 200, unit: Centimetre)),
+  )
+  t.equal(
+    convert(Length(amount: 5, unit: Centimetre), to: Millimetre),
+    want: Ok(Length(amount: 50, unit: Millimetre)),
+  )
+  t.equal(
+    convert(Length(amount: 7, unit: Kilometre), to: Kilometre),
+    want: Ok(Length(amount: 7, unit: Kilometre)),
+  )
+  t.equal(
+    convert(Length(amount: 3000, unit: Metre), to: Kilometre),
+    want: Ok(Length(amount: 3, unit: Kilometre)),
+  )
+}
+
+fn test_convert_inexact(t: Test) {
+  t.equal(convert(Length(amount: 1234, unit: Millimetre), to: Metre), want: Err(Inexact(234)))
+  t.equal(convert(Length(amount: 1250, unit: Metre), to: Kilometre), want: Err(Inexact(250000)))
+  t.equal(convert(Length(amount: 15, unit: Millimetre), to: Centimetre), want: Err(Inexact(5)))
+  t.equal(convert(Length(amount: 120, unit: Centimetre), to: Metre), want: Err(Inexact(200)))
+}
+
+fn test_add_uses_the_smaller_unit(t: Test) {
+  t.equal(
+    add(Length(amount: 1, unit: Kilometre), plus: Length(amount: 250, unit: Metre)),
+    want: Length(amount: 1250, unit: Metre),
+  )
+  t.equal(
+    add(Length(amount: 5, unit: Centimetre), plus: Length(amount: 3, unit: Millimetre)),
+    want: Length(amount: 53, unit: Millimetre),
+  )
+  t.equal(
+    add(Length(amount: 2, unit: Metre), plus: Length(amount: 2, unit: Metre)),
+    want: Length(amount: 4, unit: Metre),
+  )
+  t.equal(
+    add(Length(amount: 0, unit: Kilometre), plus: Length(amount: 7, unit: Centimetre)),
+    want: Length(amount: 7, unit: Centimetre),
+  )
+}
+
+fn test_format_length(t: Test) {
+  t.equal(format_length(Length(amount: 12, unit: Kilometre)), want: "12 km")
+  t.equal(format_length(Length(amount: 0, unit: Millimetre)), want: "0 mm")
+  t.equal(format_length(Length(amount: 300, unit: Metre)), want: "300 m")
+  t.equal(format_length(Length(amount: 5, unit: Centimetre)), want: "5 cm")
+}
