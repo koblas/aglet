@@ -2,25 +2,30 @@
 
 aglet is a spike. Its goal is gate G1: the Phase 1 conformance suite passes,
 with enough of the language running to measure whether the design works for
-agent-authored code. It is built in the order DOC-SPEC 15 gives, one reviewed
-slice at a time.
+agent-authored code. It is built in the order that
+[the specification, section 15](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76), gives, one reviewed slice at a time.
 
 ## Phase 1 build order
 
+Each state below was observed by running `agl` on a small package.
+
 | Step | Covers | State |
 | --- | --- | --- |
-| 1 | Lexer | Done, at specification rev 208 (string forms, no duration literals). Cases in `conformance/lex` |
-| 1 | Parser: a lossless syntax tree that keeps comments | Done, with error recovery and the syntax-level foreign idioms; includes `guard let` and the attributes (`@deprecated`, `@noalloc`, `@budget`). Cases in `conformance/parse` |
-| 1 | Formatter, tested for idempotence | Done (`agl fmt`, `format-file-not-canonical`). Cases in `conformance/fmt` |
-| 2 | Name resolution and modules; types, then generics and interfaces | Modules, imports, local names, items, visibility and deprecation done (`agl check` on a package; cases in `conformance/check`). Types, generics and interfaces not started |
-| 3 | An interpreter for pure code, and `agl test` running test functions | Built: the core language, the std runtime, closures and sequences, interface dispatch, traps and limits |
-| 4 | Flow checks: exhaustiveness, second-class values, exclusivity, linearity, intervals | Not started |
-| 5 | The simulated `Io`, tasks, channels and the seeded scheduler | Not started |
-| 6 | Intervals, refinements, contracts, generators, `t.forall` and laws | Not started |
-| 7 | Diagnostics in full: fixes, the foreign-idiom catalog, `agl explain`, `agl guide` | `agl explain` and JSON output built |
-| 8 | `agl api`, `agl query` and the test cache | Not started |
+| 1 | Lexer | Built, `@` included. `agl lex` prints the tokens. Cases in `conformance/lex` |
+| 1 | Parser: a lossless syntax tree that keeps comments | Built, with error recovery and the `foreign-…` diagnostics for forms from other languages. `agl parse` prints the tree. The attributes `@deprecated`, `@noalloc` and `@budget` are parsed, and the older `deprecated use`, `noalloc` and `budget(...)` spellings are `syntax-attribute-spelling-stale` with a `safe` fix. Cases in `conformance/parse`; the productions are in [Grammar](language/grammar.md) |
+| 1 | Formatter, tested for idempotence | Built. `agl fmt` rewrites layout only, and `agl check` reports a file that is not in canonical form as `format-file-not-canonical`. Cases in `conformance/fmt` |
+| 2 | Name resolution and modules; types, then generics and interfaces | Built. `agl check` on a package reports the `name`, `import`, `type` and `call` diagnostics, checks bounds and `impl` blocks (`type-impl-member-missing`, `type-operator-not-defined`), and types calls into the standard library. Cases in `conformance/check` |
+| 3 | An interpreter for pure code, and `agl test` running test functions | Built. `agl test [filter]` runs `test_…` functions, doc-comment examples and laws, and `agl run` runs `main`. Traps and limits are enforced |
+| 4 | Flow checks: exhaustiveness, second-class values, exclusivity, linearity, intervals | Built: `match-arms-not-exhaustive`, `capability-storage-forbidden`, `call-arguments-overlapping`, `resource-value-not-finished`, `contract-refinement-not-proved` and `contract-divisor-zero` |
+| 5 | The simulated `Io`, tasks, channels and the seeded scheduler | Built for tests: `t.io` is a simulated world with files, a virtual clock, console, groups, tasks and channels, and `agl test --seed n` and `--explore n` choose the schedule. Under `agl run`, the real `Io` has the console and the clock; `Fs`, `Net`, `Proc`, `Rand` and `read_line` are not built yet and stop with exit status 2 |
+| 6 | Intervals, refinements, contracts, generators, `t.forall` and laws | Built. Refinements are proved at check time, a `requires` that a call breaks is `contract-requires-violated`, `t.forall<T>` generates and shrinks values, and each law of an interface runs as a test for every `impl` |
+| 7 | Diagnostics in full: fixes, the foreign-idiom catalog, `agl explain`, `agl guide` | Built: `agl fix` and `agl fix --review`, the `foreign-…` diagnostics, `agl explain <name>` and `agl guide`. Diagnostics have names, not numeric codes: [Diagnostics](toolchain/diagnostics.md) |
+| 8 | `agl api`, `agl query` and the test cache | `agl api`, `agl api --check` and `agl query` (eight questions) are built. The test cache is not built yet: `agl test` runs every test, and `--all` and `--copies` exit with status 2 |
 
-Phase 2 is the Rust backend behind `agl build`.
+Phase 2 is the Rust backend behind `agl build`. It is not built yet:
+`agl build` prints
+`agl: this command is not implemented yet in the bootstrap compiler` and
+exits with status 2.
 
 ## How a slice lands
 

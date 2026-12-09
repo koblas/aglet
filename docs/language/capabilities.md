@@ -1,0 +1,340 @@
+# Capabilities
+
+A function affects the world only through a capability value passed to it.
+`main` receives the one `Io`, and every other function gets what its caller
+hands it. A function with no capability parameter is pure: the same arguments
+give the same result.
+
+## The problem
+
+In Go, Rust, Python and TypeScript any function may read the clock, open a
+file or make a network call, and its signature does not say so. A reader
+cannot tell what `parse(text)` touches without reading its body and the body
+of everything it calls. A dependency three levels down can open a socket. A
+test of code that reads the real clock or the real disk gives a different
+answer on another day or another machine.
+
+AGL has no globals, no ambient I/O and no way to construct a capability in
+ordinary code. The cost is one more parameter on every function that has an
+effect, threaded from `main` down to the call that needs it.
+
+## The form
+
+```rust title="AGL"
+module app
+
+import std.time
+
+fn greeting(name: String) -> String { f"hello, {name}" }
+
+fn greet(console: Console, name: String) -> Result<(), Cancelled> {
+  console.print(greeting(name))
+}
+
+fn pause(clock: Clock) -> Result<(), Cancelled> {
+  clock.sleep(time.ms(5))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  greet(io.console, "Ada")?
+  pause(io.clock)?
+  greet(io.console, "Grace")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+hello, Ada
+hello, Grace
+```
+
+`greeting` takes no capability, so it cannot print, sleep or read anything.
+`greet` takes a `Console` and can do nothing but use the console. `pause`
+takes a `Clock` and can do nothing but read the time and sleep. Only `main`
+holds the whole `Io`.
+
+## `main` receives `Io`
+
+The entry point is always
+`pub fn main(io: Io, args: List<String>) -> Result<(), E>`. The runtime makes
+the `Io`, and no program can make another. Each part of `Io` is a field, and
+each field is a capability of its own.
+
+| Type | Obtained from | Grants |
+| --- | --- | --- |
+| `Io` | `main`, and the parameter of a closure given to `g.spawn`, `io.within`, `io.isolate` or `io.shielded` | Everything below, plus task groups and deadlines |
+| `Console` | `io.console` | Standard input and output |
+| `Log` | `io.log` | Structured log lines on standard error |
+| `Clock` | `io.clock` | Reading the time, sleeping and timers |
+| `Fs` | `io.fs` | Files |
+| `Net` | `io.net` | Network connections |
+| `Env` | `io.env` | Environment variables and the platform |
+| `Rand` | `io.rand` | Secure random bytes |
+| `Proc` | `io.proc` | Running other programs |
+| `Group` | `io.group` | Spawning tasks into one group |
+
+An operation that can block returns a `Result` whose error includes
+`Cancelled`, printing included, so `console.print(text)` is followed by `?` or
+returned. [Concurrency](concurrency.md) explains when `Cancelled` arrives.
+
+## A function takes the narrowest capability it needs
+
+A parameter of type `Console` says more than a parameter of type `Io`: the
+reader of the signature knows the function prints and does nothing else.
+`agl api` writes that fact into the module's interface file as a `reaches`
+line, so a change in what a public function reaches shows in review. For the
+program above:
+
+```text title="agl api"
+wrote src/api.agli
+```
+
+```text title="src/api.agli"
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled>
+  reaches Io
+```
+
+A capability can also be narrowed in place. The narrowed value has the same
+type and less authority.
+
+| Call | Result |
+| --- | --- |
+| `files.dir("data")` | An `Fs` that sees only that directory |
+| `files.read_only()` | An `Fs` that cannot write |
+| `net.only(hosts: ["api.example.com"])` | A `Net` limited to those hosts |
+
+An operation outside the limit returns a `Denied` error.
+
+```rust title="AGL"
+module app
+
+import std.fs
+
+pub fn load(files: Fs, name: String) -> Result<String, fs.Error | Cancelled> {
+  let data = files.dir("data").read_only()
+  return data.read_string(name)
+}
+
+pub fn save(files: Fs, name: String) -> Result<(), fs.Error | Cancelled> {
+  let frozen = files.read_only()
+  return frozen.write_string(name, content: "changed")
+}
+```
+
+<!-- agl: file src/main_test.agl -->
+```rust title="AGL"
+module app
+
+import std.fs
+import std.testing
+
+fn test_a_narrowed_fs_refuses_the_rest(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "data/a.txt", content: "hello")
+  testing.file(t.io, "b.txt", content: "secret")
+  t.equal(load(t.io.fs, "a.txt")?, want: "hello")
+  t.equal(load(t.io.fs, "../b.txt"), want: Err(fs.Denied("../b.txt")))
+  t.equal(save(t.io.fs, "b.txt"), want: Err(fs.Denied("b.txt")))
+  return Ok(())
+}
+```
+
+```text title="agl test"
+ok    app.test_a_narrowed_fs_refuses_the_rest
+
+1 test: 1 passed, 0 failed
+```
+
+`load` cannot leave `data/`, and `save` cannot write at all, whatever path
+the caller passes. The test runs on the simulated `Io` that every test gets:
+see [Tests](tests.md).
+
+## A capability cannot be stored
+
+Capability values are second-class. Tasks are too.
+
+| A capability may be | A capability must not be |
+| --- | --- |
+| A parameter | A field of a record or a variant |
+| A `let` binding | A `var` |
+| An argument | An element of a tuple or a collection |
+| The direct result of a named function | A type argument, as in `Option<Clock>` |
+| | The result of a closure, or a channel message |
+| | Captured by a closure |
+
+These rules keep every capability on the stack of the scope that created it.
+Nothing can put authority into stored data, so a value that arrives from
+anywhere, a record, a list, a message, carries none. The cost is that an
+object holding its own logger or its own client, a common shape in Go and
+Java, cannot be written: the capability is passed to each call that uses it.
+
+A closure that needs a capability declares a parameter for it. That is how a
+spawned task gets its own `Io`: `g.spawn(fn(t) { fetch(t, url) })`.
+
+## Purity is read from the signature
+
+A function is pure when no parameter, the receiver included, is a capability,
+a task or a resource. Nothing is declared and nothing is inferred: the
+parameter list is the whole answer. A pure function may still trap, and it
+may fail to terminate.
+
+Library functions that decide how often their argument runs, such as `map`,
+`filter`, `fold` and `sort_by`, accept only pure functions. Effectful
+iteration uses a `for` loop.
+
+```rust title="AGL"
+module app
+
+fn greeting(name: String) -> String { f"hello, {name}" }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let lines = ["Ada", "Grace"].map(fn(name) { greeting(name) })
+  for line in lines {
+    io.console.print(line)?
+  }
+  return Ok(())
+}
+```
+
+```text title="agl run"
+hello, Ada
+hello, Grace
+```
+
+Contracts, refinements, constants and operator methods must be pure as well:
+see [Contracts and refinements](contracts.md). A channel `Sender` or
+`Receiver` is an ordinary value that can be stored, and each operation on one
+takes an `Io`, so a pure function can hold a channel and cannot use it.
+
+## What the compiler rejects
+
+### A capability that was not passed
+
+```rust title="AGL, rejected"
+module app
+
+fn greet(name: String) -> Result<(), Cancelled> {
+  io.console.print(f"hello, {name}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  greet("Ada")
+}
+```
+
+```text title="agl check"
+src/main.agl:4:3-4:5: error[name-value-unknown] unknown name `io`: not a local, a parameter, an item of this module, or a module imported in this file
+  docs: agl explain name-value-unknown
+```
+
+`io` is a parameter of `main` and nothing more. Add a `console: Console`
+parameter to `greet` and pass `io.console` at the call.
+
+### A print with no capability
+
+```rust title="AGL, rejected"
+module app
+
+pub fn greet(name: String) {
+  print(f"hello, {name}")
+}
+```
+
+```text title="agl check"
+src/main.agl:4:3-4:8: error[foreign-print-call] printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`
+  docs: agl explain foreign-print-call
+```
+
+There is no global `print`. Take a `Console` or a `Log` and call its method.
+
+### A capability in a field
+
+```rust title="AGL, rejected"
+module app
+
+type App = { name: String, console: Console }
+
+fn start(app: App) -> Result<(), Cancelled> {
+  app.console.print(app.name)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  start(App(name: "demo", console: io.console))
+}
+```
+
+```text title="agl check"
+src/main.agl:3:37-3:44: error[capability-storage-forbidden] `Console` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field
+  docs: agl explain capability-storage-forbidden
+```
+
+Remove the field and pass the `Console` to `start` as its own parameter.
+`var out = io.console` is the same diagnostic: bind a capability with `let`.
+
+### A closure that captures a capability
+
+```rust title="AGL, rejected"
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let names = ["Ada", "Grace"]
+  let lengths = names.map(fn(name) {
+    io.log.info(name)
+    return name.len()
+  })
+  io.console.print(f"{lengths.len()}")?
+  return Ok(())
+}
+```
+
+```text title="agl check"
+src/main.agl:6:5-6:7: error[closure-capability-capture-forbidden] this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter
+  related 5:27-5:29: the closure
+  docs: agl explain closure-capability-capture-forbidden
+```
+
+The function given to `map` must be pure, and a capture would make it
+impure without changing its type. Write the loop as `for name in names { }`
+and log inside it.
+
+## Coming from another language
+
+| Language | Printing a line | Who may do it |
+| --- | --- | --- |
+| AGL | `console.print(line)?` | A function that was passed a `Console` or an `Io` |
+| Go | `fmt.Println(line)` | Any function that imports `fmt` |
+| Rust | `println!("{line}")` | Any function |
+| Python | `print(line)` | Any function |
+| Haskell | `putStrLn line` | A function whose type is in `IO` |
+
+Haskell also reads effects from the type, as one `IO` for everything. AGL
+splits the authority into parts, so a signature says which effect. A Go
+`context.Context` parameter is the nearest habit: AGL's `Io` is threaded the
+same way, and carries the deadline and cancellation as well as the authority.
+
+An object that stores its dependencies, such as a Go struct with a
+`*log.Logger` field or a Java class with an injected client, becomes a record
+of plain data and functions that take the capability beside it.
+
+## Not built yet
+
+- Under `agl run`, `Fs`, `Net`, `Proc`, `Rand` and `io.console.read_line` are
+  not built yet: the program stops with exit status 2 at the first call. All
+  of them run under `agl test`, on the simulated `Io`.
+
+## Look it up
+
+- `agl explain capability-storage-forbidden` and
+  `closure-capability-capture-forbidden` print each rule with an example and
+  its fix. [`capability` diagnostics](../toolchain/diagnostics/capability.md)
+  lists the area.
+- `test-simulation-forbidden` and `test-system-io-forbidden` keep the
+  simulated and the real `Io` apart: see [Tests](tests.md).
+- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+  section 8, defines the capability types, purity, narrowing and foreign
+  functions. Section 13 lists the methods of each capability.
+- [Values and resources](resources.md) covers the values that carry authority over one
+  thing, such as an open file. [Concurrency](concurrency.md) covers groups,
+  tasks and deadlines.
+- Tour lesson: [Capabilities](../tour/08-capabilities.md).

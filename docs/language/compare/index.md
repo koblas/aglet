@@ -20,12 +20,20 @@ and a person reviews it. That changes what matters most.
   scheduler, so they give the same result every time.
 
 AGL gives things up for this, and each page says what. It has fewer shortcuts
-than either language: no `unwrap`, no `select`, no or-patterns, and no closures
+than either language: no `unwrap`, no match guards, no or-patterns, and no closures
 that change captured state. Its signatures are longer than Go's. Its compiler
-is also young. Today it parses these programs but does not yet check or run
-them, so the AGL here shows the language as the
-[specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76) defines it.
-A test parses every AGL snippet on these pages.
+is also young: aglet checks AGL and runs it in an interpreter, and the Rust
+backend is not built yet ([Status](../../status.md)).
+
+The AGL on these pages shows the language as the
+[specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76) defines it,
+and as aglet builds it today. Every AGL program here passes `agl check` as a
+package: the block titled AGL is `src/main.agl`, and the block titled
+`src/main_test.agl` is the test file beside it. Each test file shown passes
+under `agl test`. The Errors program and the bounded pool have a `main` and
+were run with `agl run`. The deadline example and the Data program are
+functions with no `main`, and the deadline example has no test on its page. A
+test also parses every AGL block.
 
 ## The comparisons
 

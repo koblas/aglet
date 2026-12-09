@@ -217,3 +217,39 @@ voice rule is adapted from exemplar's `docs-voice.md` and content_buddy's `ui-vo
 
 Unproven when written: the tour, grammar and diagnostic page shapes, which no page uses yet.
 The rejected-snippet fence is not tested; `docs_examples.rs` parses accepted snippets only.
+
+## 2026-12-09: building the site with the docs skill
+
+The site went from 14 pages to 65: a tour of 12, 18 feature pages, a grammar page and 17
+generated diagnostic pages. Six writers ran in parallel from the skill, one reviewer re-ran
+148 snippets, and one fix pass followed.
+
+| Rule | In | Evidence |
+| --- | --- | --- |
+| Diagnostic pages are generated per area and checked by a test | `agl-docs` 2 | 254 diagnostics; the registry text is what `agl explain` prints, so a page typed by hand is a second copy. The skill's first shape (a page per diagnostic with a rejected program) was not used |
+| Link text is the target's H1; a feature page links its tour lesson and back | `agl-docs` 5 | The reviewer found 35 links with a shortened title, 9 of 10 lessons with no link to their feature page and no feature page linking its lesson |
+| Run as a package, not from the specification or `agl guide` | `agl-docs` 1, 4 | Pages written before the checker existed had rotted: all four AGL programs on the compare pages and the landing page's example failed `agl check`, `docs/status.md` listed four built steps as not started, and the compare pages said there is no `select`. The reviewer's 23 findings included 9 claims taken from the specification that `agl` contradicts |
+
+Unproven when written: whether pages stay true as `agl` changes. Only accepted snippets are
+parsed by a test; rejected snippets and pasted output are checked by nobody after the page
+is written.
+
+## 2026-12-09: pages re-run by a test
+
+`crates/agl/tests/docs_output.rs` runs the programs on every page and compares what `agl`
+prints with what the page shows.
+
+| Rule | In | Evidence |
+| --- | --- | --- |
+| Output fence title is the command; hidden directives say the rest | `agl-docs` 4 | 26 of 38 pages passed with no annotation because the writers had already titled output fences `agl check`, `agl run`, `agl test`. With the edit steps, hidden test files and programs shown without output covered, 22 pages carry 91 directives |
+| A page that compares nothing fails unless listed | `agl-docs` 4 | The first version of the test passed nine pages with no steps, two of which showed `$ agl` output in untitled fences |
+| No blessing for pages | `agl-docs` 6 | A page is prose around its output: new output usually means a sentence is false too. Attributes landing on `main` changed five pages' prose, not only their output |
+| `run check` on programs shown without output | `agl-docs` 4 | The compare pages' four AGL programs had failed `agl check` unnoticed since the checker was built |
+
+The test found two pages wrong on its first full run: `modules.md` never showed the
+`billing` manifest its program needs, and `capabilities.md` showed `src/api.agli` with no
+command that writes it.
+
+Unproven when written: the cost of keeping 38 pages green as slices change diagnostics, and
+whether a builder fixes the prose or only pastes the output. The grammar page's one-line
+`// ok` and `// rejected:` examples are still checked by nobody.

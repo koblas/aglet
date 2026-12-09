@@ -164,8 +164,10 @@ fn main() {
 
 <div class="compare-row compare-row--agl" markdown>
 
+<div markdown>
+
 ```rust title="AGL"
-module errors_demo
+module app
 
 type ParseError = { input: String }
 
@@ -183,17 +185,9 @@ fn f(arg: Int) -> Result<Int, ArgError | TooBig> {
   }
 }
 
-fn load(text: String)
-  -> Result<Int, ParseError | ArgError | TooBig>
-{
+fn load(text: String) -> Result<Int, ParseError | ArgError | TooBig> {
   let n = Int.parse(text).ok_or(ParseError(text))?
   return f(n)
-}
-
-// In the module's test file, beside this one:
-fn test_loads(t: Test) {
-  t.equal(load("7"), want: Ok(10))
-  t.equal(load("x"), want: Err(ParseError("x")))
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -206,6 +200,20 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   }
 }
 ```
+
+```rust title="src/main_test.agl"
+module app
+
+fn test_loads(t: Test) {
+  t.equal(load("7"), want: Ok(10))
+  t.equal(load("x"), want: Err(ParseError("x")))
+}
+```
+
+<!-- agl: run check -->
+<!-- agl: run test -->
+
+</div>
 
 <div class="compare-notes" markdown>
 
@@ -220,20 +228,24 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 - `e is ArgError` picks out one member with its own type, and `match` must
   cover them all (`match-arms-not-exhaustive`).
 - Ignoring a `Result` is a compile error, whether as a bare statement (`call-value-unused`)
-  or as `let _ =` (`call-discard-forbidden`). There is no `unwrap`, so the only ways in are
-  `match`, `?` and `.or(...)`.
-- The test sits next to the code it checks.
+  or as `let _ =` (`call-discard-forbidden`). There is no `unwrap` (`foreign-unwrap-call`),
+  so the only ways in are `match`, `?` and `.or(...)`.
+- The test is in `src/main_test.agl`, a second file of the same module, so it calls the
+  private `load` with no `pub`.
 
 <p class="compare-label">Costs</p>
 
 - Signatures get long. A module that fails in many ways wraps its errors in
   one type to keep them short.
-- Unrelated errors don't convert implicitly. Changing one error into another
-  needs an explicit `map_err`.
+- Unrelated errors don't convert implicitly. A `?` whose error is outside the
+  function's set is `call-propagate-error-mismatch`, and changing one error
+  into another needs an explicit `map_err`.
 - An error value carries no stack trace.
-- `main`'s error type must implement `Show`, and the spec does not yet say
-  how `Cancelled` does
-  ([EX-4](https://github.com/koblas/aglet/blob/main/docs/decisions.md)).
+- `main`'s error type must implement `Show`. `Cancelled` does. A record such
+  as `ParseError` needs a hand-written `impl Show` before `main` can return it
+  (`type-bound-not-satisfied`).
+- A test cannot sit in the file it checks: `Test` is named only in a
+  `_test.agl` file (`test-type-forbidden`).
 
 </div>
 </div>

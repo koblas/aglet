@@ -3,8 +3,10 @@
 AGL is designed for code that a model writes and a person reviews. This page
 is an orientation, not a definition: the
 [language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)
-(DOC-SPEC, draft 0.1) is normative, and each section below names the part of
-it that it summarizes.
+(draft 0.1) is normative. Each section below names the section of the
+specification that it summarizes and ends with the pages that cover it in
+full. [A tour of AGL](../tour/index.md) teaches the same ground one program
+at a time.
 
 !!! note "Working name"
     AGL is a working name. Source files end in `.agl`, the command is `agl`
@@ -18,8 +20,8 @@ it that it summarizes.
 - **Effects are visible in signatures.** A function touches the world only
   through a capability it was given. A function with no capability
   parameter is pure, and that is read from its signature.
-- **Mistakes come with the fix.** Every diagnostic has a stable code and a
-  rule name, and most carry a fix. Constructs borrowed from other languages
+- **Mistakes come with the fix.** Every diagnostic has a stable name, and
+  many carry a fix marked `safe` or `review`. Constructs borrowed from other languages
   get a diagnostic that names the local form.
 - **Tests are part of the source.** Tests sit next to the function they
   check, run against a simulated world, and give the same result on every
@@ -27,16 +29,18 @@ it that it summarizes.
 
 ## Source text
 
-DOC-SPEC 1. Source is UTF-8 with LF line endings and no tabs. Identifiers have
+The specification, section 1. Source is UTF-8 with LF line endings and no tabs. Identifiers have
 two shapes: `lower_snake` for values, functions and modules, and `UpperCamel`
 for types and variants. Any other shape is an error. Comments are `//` and
 `///` (a doc comment, whose fenced examples run as tests); there are no block
 comments.
 
-Literals include integers of any size (`1_000`, `0xFF`), floats with digits on
-both sides of the dot (`1.0e9`) and strings. There are no duration literals:
-a number followed directly by a letter is error `lex-number-suffix-invalid`, and a duration is the
-library type `time.Duration`, built with `time.ms(800)` or `time.minutes(15)`.
+Literals include integers (`1_000`, `0xFF`), floats with digits on both sides
+of the dot (`1.0e9`) and strings. An integer literal takes its type from the
+context, and one that the type cannot hold is `type-literal-unrepresentable`.
+There are no duration literals: a number followed directly by a letter is
+`lex-number-suffix-invalid`, and a duration is the library type
+`time.Duration`, built with `time.ms(800)` or `time.minutes(15)`.
 A newline ends a statement unless
 the line plainly continues: it ends in an operator or an opening bracket, or
 the next line starts with `.`, `|` or `else`.
@@ -53,12 +57,15 @@ The string type is `String`, and there are four string forms:
 `f` is the only prefix and it must touch the quote. There are no raw or byte
 strings. The escapes, in every form, are `\n \t \r \\ \" \{ \} \u{HEX}`.
 
+In full: [Strings](strings.md) and [Grammar](grammar.md).
+
 ## Types
 
-DOC-SPEC 4. Every value has one static type. There is no `null`, no `any` and
-no cast, and no implicit numeric conversion. `Int` is a 64-bit integer
-and overflow traps. The sized types `Int8` to `UInt64` and `Float32` are coming;
-aglet does not implement them yet.
+The specification, section 4. Every value has one static type. There is no
+`null`, no `any` and no cast, and no implicit numeric conversion. `Int` is a
+64-bit signed integer and `Float` is a 64-bit float. The sized types are
+`Int8`, `Int16`, `Int32`, `UInt8` to `UInt64` and `Float32`. An integer
+operation whose result does not fit its type traps.
 
 User types take four forms:
 
@@ -72,10 +79,14 @@ type Percent = Int in 0..=100                           // refinement
 Absence is `Option<T>` and failure is `Result<T, E>`, where `E` may be a
 closed union of error types such as `inventory.Error | Cancelled`.
 
+In full: [Types](types.md), [Numbers](numbers.md),
+[Match and patterns](match.md) and [Errors and traps](errors.md).
+
 ## Functions
 
-DOC-SPEC 5. Every signature is fully annotated; types are inferred only inside
-a body. Parameters before `;` are positional and those after it are labeled at
+The specification, section 5. Every signature is fully annotated; types are
+inferred only inside a body. Parameters before `;` are positional and those
+after it are labelled at
 every call. A parameter is read by default, `mut` when the callee may change
 it in place, and `take` when the callee consumes it; the marker is written at
 the call too, so a reader sees every mutation.
@@ -86,16 +97,23 @@ pub fn transfer(io: Io, ledger: mut Ledger; from: AccountId, to: AccountId, amou
   requires amount > Money.zero
 ```
 
+In full: [Functions](functions.md), [Bindings](bindings.md),
+[Control flow](control-flow.md), [Ranges](ranges.md) and
+[Closures and iteration](closures.md).
+
 ## Capabilities and purity
 
-DOC-SPEC 8. There are no globals and no ambient I/O. `main` receives an `Io`,
+The specification, section 8. There are no globals and no ambient I/O. `main` receives an `Io`,
 which narrows into `Clock`, `Fs`, `Net`, `Console`, `Log` and others.
 Capabilities are second-class: they can be passed and bound, but never stored
 in a field, a collection or a closure, so authority cannot leak into data.
 
+In full: [Capabilities](capabilities.md),
+[Values and resources](resources.md) and [Concurrency](concurrency.md).
+
 ## Contracts, refinements and tests
 
-DOC-SPEC 12. The checker proves what interval arithmetic can prove, and the
+The specification, section 12. The checker proves what interval arithmetic can prove, and the
 test runner checks the rest; no solver runs in the loop. `requires` and
 `ensures` clauses that are not proved statically are checked at run time.
 
@@ -103,8 +121,9 @@ A test is an ordinary private function whose name starts with `test_` and
 whose only parameter has type `Test`, conventionally named `t`, in a test file:
 `quote_test.agl` beside `quote.agl`, sharing its module's namespace. There is
 no test keyword. A `test_` function with another signature, or a call to one,
-is `test-signature-invalid` (or `test-call-forbidden` for a call). Every other function in a test file is a helper, and a helper that
-nothing calls is `test-helper-unused`, so a test whose prefix was forgotten does not go unrun
+is `test-signature-invalid` (or `test-call-forbidden` for a call). Every
+other function in a test file is a helper, and a helper that nothing calls is
+`test-helper-unused`, so a test whose prefix was forgotten does not go unrun
 in silence. Test files are left out of builds.
 
 Specification tests live in `spec/*.spec.agl`, and integration tests, which may
@@ -128,18 +147,38 @@ fn test_discount_never_raises_the_price(t: Test) {
 `t.forall` runs its body with generated values that respect refinements, and
 shrinks a failure to a seed that replays it. `t.io` is a simulated `Io`.
 
+In full: [Contracts and refinements](contracts.md) and [Tests](tests.md).
+
 ## Beyond this page
 
-The specification also covers modules and packages (DOC-SPEC 3), interfaces
-and generics (6), statements and expressions (7), errors and traps (9),
-values, memory and resources (10), structured concurrency (11) and the
-standard library (13). What 0.1 leaves out on purpose is listed in
-[Deliberate omissions](omissions.md).
+Each feature has a page of its own, with the form, the rules and what the
+compiler rejects.
 
-One feature at a time, with what the compiler rejects: [Ranges](ranges.md).
+| Page | Covers |
+| --- | --- |
+| [Strings](strings.md) | The four string forms, placeholders and escapes |
+| [Numbers](numbers.md) | `Int`, `Float`, the sized types, overflow traps and conversions |
+| [Types](types.md) | Records, sum types, newtypes, `Option` and structural equality |
+| [Bindings](bindings.md) | `let`, `var`, constants, and the rule that every binding is used |
+| [Functions](functions.md) | Signatures, labelled parameters, `mut` and `take` |
+| [Control flow](control-flow.md) | `if`, `for`, `while`, `for { }`, `break` and `continue` |
+| [Ranges](ranges.md) | `a..<b` and `a..=b`, and why `a..b` is an error |
+| [Match and patterns](match.md) | Patterns, exhaustive `match`, and why there are no guards or or-patterns |
+| [Closures and iteration](closures.md) | `fn(n) { … }`, capture by copy, and `Seq` |
+| [Interfaces and generics](interfaces.md) | `interface`, `impl … for`, bounds and laws |
+| [Errors and traps](errors.md) | `Result`, `?`, `guard let`, closed unions of error types, and traps |
+| [Capabilities](capabilities.md) | `Io` and what narrows from it, and pure functions |
+| [Values and resources](resources.md) | Value semantics, `resource type` and linear values |
+| [Concurrency](concurrency.md) | Task groups, channels, deadlines and cancellation |
+| [Contracts and refinements](contracts.md) | Refinement types, `requires`, `ensures` and what the checker proves |
+| [Tests](tests.md) | `_test.agl` files, the `Test` value, `t.forall` and the simulated world |
+| [Modules and packages](modules.md) | `agl.toml`, `module`, `import` and `pub` |
+| [Grammar](grammar.md) | The lexical rules and every production, with accepted and rejected lines |
 
-aglet parses `guard let` statements and the `@deprecated` attribute, and
-checks what their syntax alone shows (`match-guard-pattern-invalid`: a guard binds `Some(p)` or
-`Ok(p)`). The rules that need types wait for the checker: an `else` block that
-can fall through (`match-guard-not-diverging`), a deprecated call (`name-function-deprecated`), and the sized numeric
-types `Int8` to `UInt64` and `Float32` with overflow traps.
+What version 0.1 leaves out on purpose is listed in
+[Deliberate omissions](omissions.md), and the same programs in Go, Rust and
+AGL are in [Compared with Go and Rust](compare/index.md). The standard
+library is in the specification, section 13.
+
+What aglet builds today, and each part that is not built yet, is in
+[Status](../status.md).

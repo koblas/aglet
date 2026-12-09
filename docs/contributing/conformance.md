@@ -1,6 +1,7 @@
 # Conformance suite
 
-The suite is the contract between implementations of AGL (DOC-SPEC 15). It is
+The suite is the contract between implementations of AGL
+([the specification, section 15](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). It is
 written with the specification, not after it: every numbered rule and every
 error code has at least one accepting case and one rejecting case.
 
@@ -16,19 +17,20 @@ conformance/
   run/XNNN-name/     a package, seed, expected stdout, exit status and trace.json
 ```
 
-aglet has the `lex` and `parse` suites so far.
+aglet has eleven suites: `lex`, `parse`, `fmt`, `check`, `fix`, `test`,
+`agl-run`, `api`, `query`, `examples` and `spec-examples`.
 
 ## Case kinds
 
 A case is named `XNNN-name`: four digits, then a dash and a short name. The
 first digit `X` is the case's kind, and the other three number it within that
-kind, so each kind has room for 1000 cases. DOC-SPEC 15 writes `NNN-name`;
-aglet widens it because three digits left room for only 99 rejecting cases
-(decision C-4).
+kind, so each kind has room for 1000 cases. The specification, section 15,
+writes `NNN-name`; aglet widens it because three digits left room for only 99
+rejecting cases.
 
 The number orders the cases and says which kind a case is; it does not have to
 be unique. Two cases written at the same time may share one, so a case is
-named, and cited, by its whole directory name (decision C-6).
+named, and cited, by its whole directory name.
 
 - A case whose number starts with `0` **accepts**: it must produce no
   diagnostics.

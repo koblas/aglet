@@ -1,0 +1,18 @@
+/* language/grammar.md only. The theme lays a code block out as a grid, one
+   row per child element, which would put every linked production name on a
+   line of its own. A grammar block is plain preformatted text with links. */
+.md-typeset pre.grammar > code {
+  display: block;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* A production reached by its link stops below the sticky header. */
+.md-typeset pre.grammar span[id] {
+  scroll-margin-top: 6rem;
+  font-weight: 700;
+}
+
+.md-typeset pre.grammar span[id]:target {
+  background: var(--md-code-hl-color--light, rgba(255, 213, 0, 0.3));
+}

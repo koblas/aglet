@@ -70,6 +70,8 @@ pub fn grade(score: Percent) -> String {
 }
 ```
 
+<!-- agl: save grade -->
+
 The three arms cover every `Percent`, so the `match` needs no `_` arm.
 
 A refinement may leave the upper bound off: `type Backlog = Int in 0..` holds
@@ -106,6 +108,9 @@ Write `..=` by hand where the end belongs in the range.
 
 Change the last arm of `grade` to `80..<100`, and 100 has no arm:
 
+<!-- agl: restore grade -->
+<!-- agl: replace src/main.agl:9 `80..=100` with `80..<100` -->
+<!-- agl: exit 1 -->
 ```text title="agl check"
 src/main.agl:6:3-10:4: error[match-arms-not-exhaustive] match does not cover `100`
   fix (safe): add arm _ => todo
@@ -157,3 +162,4 @@ borrowed forms are listed in [Deliberate omissions](omissions.md).
   section 7, defines the bound types and the order of evaluation.
 - [Diagnostics](../toolchain/diagnostics.md) explains how diagnostic names are
   built.
+- Tour lesson: [Loops](../tour/07-loops.md).
