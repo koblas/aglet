@@ -347,8 +347,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "module imported twice in one file",
         "A file imports a module once, whatever the aliases. A second import of the same module binds nothing.\n\nExample: `import app.item` and, later in the same file, `import app.item as it`.\n\nFix: remove the second import. When it is written exactly like the first, the fix is safe.";
     "import-qualifier-duplicate", false,
-        "two imports bind the same qualifier",
-        "An import binds one qualifier: its alias, or else the last segment of its path. Two imports of different modules in one file cannot bind the same one.\n\nExample: `import app.left.item` and `import app.right.item`.\n\nFix: give one an alias, `import app.right.item as right_item`, or choose another alias if both already have one.";
+        "import binds a qualifier already bound",
+        "An import binds one qualifier: its alias, or else the last segment of its path. Two imports of different modules in one file cannot bind the same one, and an import cannot bind the name of an item of its own module: either would give one name two module-level meanings.\n\nExample: `import app.left.item` and `import app.right.item`; or `import std.math` in a module that declares `fn math()`.\n\nFix: give the import an alias, `import app.right.item as right_item`, or choose another alias if it already has one.";
     "import-cycle-forbidden", false,
         "import cycle",
         "The import graph of a package's modules is acyclic.\n\nExample: `app.a` imports `app.b`, and `app.b` imports `app.a`.\n\nFix: move what both need into a third module that neither imports, or merge the two.";
@@ -375,7 +375,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "An import names a module. A path that names an item of a module, such as a function or a type, binds nothing.\n\nExample: `import std.string.join`, where `join` is a function of `std.string`.\n\nFix: import the module, `import std.string`, and write `string.join`.";
     "name-shadowing-forbidden", false,
         "name bound twice, or a type parameter reusing a type's name",
-        "A binding may shadow any visible name, but a name is reused where it must not be in three cases: one name bound twice in a single binding form (one pattern, or one parameter list, a signature's included); a type parameter named like a visible type or any prelude name; an import alias named like an item of the module.\n\nExample: `let (a, a) = pair`, `fn add(a: Int, a: Int)`, or `fn pick<Some>(x: Some)`.\n\nFix: give each binding its own name, rename the type parameter, or choose another alias.";
+        "A binding may shadow any visible name, but a name is reused where it must not be in two cases: one name bound twice in a single binding form (one pattern, or one parameter list, a signature's included); a type parameter named like a visible type or any prelude name.\n\nExample: `let (a, a) = pair`, `fn add(a: Int, a: Int)`, or `fn pick<Some>(x: Some)`.\n\nFix: give each binding its own name, or rename the type parameter.";
     "name-binding-unused", false,
         "unused binding",
         "A local binding that is never used is an error. Write `_` where a value is matched but not needed.\n\nExample: `let (a, b) = pair` where `b` is never read.\n\nFix: `let (a, _) = pair`. A field written in shorthand becomes `b: _`.";

@@ -1,6 +1,6 @@
 module app.a
 
-// An alias that is a module item's name (E0160).
+// An alias that is a module item's name (E0153, ruling #618).
 import app.left.item
 import app.right.item as helper
 

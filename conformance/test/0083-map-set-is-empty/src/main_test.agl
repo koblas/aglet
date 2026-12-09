@@ -1,0 +1,11 @@
+module app
+
+fn test_map_is_empty(t: Test) {
+  t.equal(no_prices(Map.from([])), want: true)
+  t.equal(no_prices(Map.from([("tea", 3)])), want: false)
+}
+
+fn test_set_is_empty(t: Test) {
+  t.equal(no_tags(Set.from([])), want: true)
+  t.equal(no_tags(Set.from(["new"])), want: false)
+}

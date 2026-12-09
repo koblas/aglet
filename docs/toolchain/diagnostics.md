@@ -83,7 +83,7 @@ imports, items, visibility, deprecation and local names:
 | `name-module-directory-invalid` | A directory under `src/` is not a module name |
 | `name-variant-duplicate` | A variant name used twice in one module |
 | `import-module-duplicate` | Two imports in one file import the same module. Give one an alias |
-| `import-qualifier-duplicate` | Two imports in one file bind the same qualifier. Give one an alias |
+| `import-qualifier-duplicate` | An import binds a qualifier that another import of the file, or an item of the module, already binds. Give the import an alias |
 | `import-cycle-forbidden` | An import cycle between the package's modules |
 | `name-qualifier-invalid` | A dotted qualifier at a use, as `ledger.accounts.post(e)`. Safe fix to the file's qualifier for that module |
 | `package-handle-duplicate` | A dependency handle in `agl.toml` that is repeated |
@@ -91,7 +91,7 @@ imports, items, visibility, deprecation and local names:
 | `import-alias-redundant` | An alias where the plain import would not clash. The safe fix removes it and renames its uses |
 | `import-alias-ambiguous` | One alias for two modules, in one package |
 | `import-alias-duplicate` | One module under two aliases, in one package. The safe fix writes the first alias; an alias that already names another module has no fix |
-| `name-shadowing-forbidden` | A name is bound twice in one pattern or parameter list, or a type parameter or import alias reuses a name it must not |
+| `name-shadowing-forbidden` | A name is bound twice in one pattern or parameter list, or a type parameter reuses a name it must not |
 | `import-item-forbidden` | An import names an item, not a module |
 | `name-binding-unused` | An unused binding. The fix writes `_` |
 | `import-name-unused` | An unused import. The safe fix removes it |

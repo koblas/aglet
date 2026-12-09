@@ -1,0 +1,7 @@
+module app.f
+
+// A one-segment import beside an item of its name (E0153): the advice
+// suggests no alias, since `import app as app` would clash again.
+import app
+
+fn app() -> Int { 1 }

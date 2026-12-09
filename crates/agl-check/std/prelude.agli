@@ -92,6 +92,7 @@ Map.from(pairs: List<(K, V)>) -> Map<K, V>
 
 impl<K, V> Map<K, V>
 fn len(self) -> Natural
+fn is_empty(self) -> Bool
 fn get(self, key: K) -> Option<V>
 fn has(self, key: K) -> Bool
 fn insert(mut self, key: K, value: V)
@@ -106,6 +107,7 @@ Set.from(items: List<T>) -> Set<T>
 
 impl<T> Set<T>
 fn len(self) -> Natural
+fn is_empty(self) -> Bool
 fn has(self, item: T) -> Bool
 fn insert(mut self, item: T)
 fn remove(mut self, item: T)

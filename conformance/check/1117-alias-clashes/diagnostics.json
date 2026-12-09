@@ -1,9 +1,9 @@
 [
   {
-    "code": "name-shadowing-forbidden",
-    "docs": "agl explain name-shadowing-forbidden",
+    "code": "import-qualifier-duplicate",
+    "docs": "agl explain import-qualifier-duplicate",
     "fixes": [],
-    "message": "the alias `helper` is already an item of this module; choose another alias",
+    "message": "`helper` is already an item of this module; an import cannot bind it too, so choose another alias",
     "related": [
       {
         "message": "`helper` is declared here",
@@ -131,6 +131,128 @@
       "file": "src/e/e.agl",
       "start": {
         "col": 1,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "import-qualifier-duplicate",
+    "docs": "agl explain import-qualifier-duplicate",
+    "fixes": [],
+    "message": "`app` is already an item of this module; an import cannot bind it too, so give the import an alias",
+    "related": [
+      {
+        "message": "`app` is declared here",
+        "span": {
+          "end": {
+            "col": 7,
+            "line": 7
+          },
+          "file": "src/f/f.agl",
+          "start": {
+            "col": 4,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/f/f.agl",
+      "start": {
+        "col": 1,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "import-qualifier-duplicate",
+    "docs": "agl explain import-qualifier-duplicate",
+    "fixes": [],
+    "message": "`gate` is already an item of this module; an import cannot bind it too, so remove the alias: the plain `gt` clashes with nothing",
+    "related": [
+      {
+        "message": "`gate` is declared here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 7
+          },
+          "file": "src/g/g.agl",
+          "start": {
+            "col": 4,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 5
+      },
+      "file": "src/g/g.agl",
+      "start": {
+        "col": 1,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "import-alias-redundant",
+    "docs": "agl explain import-alias-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 5
+              },
+              "file": "src/h/h.agl",
+              "start": {
+                "col": 14,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "ht",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 8
+              },
+              "file": "src/h/h.agl",
+              "start": {
+                "col": 3,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "remove the alias and write `ht`"
+      }
+    ],
+    "message": "no other import of this file binds `ht`, so `app.ht` needs no alias",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 5
+      },
+      "file": "src/h/h.agl",
+      "start": {
+        "col": 18,
         "line": 5
       }
     }

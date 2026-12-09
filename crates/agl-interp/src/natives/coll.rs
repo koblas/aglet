@@ -20,8 +20,13 @@ pub(super) const ENTRIES: &[Entry] = &[
             _ => return internal("`len` of a value that is no collection"),
         }))
     }),
-    Entry(&["List"], "is_empty", |_, _, a, _| {
-        Ok(Value::Bool(list(a, 0)?.is_empty()))
+    Entry(&["List", "Map", "Set"], "is_empty", |_, _, a, _| {
+        Ok(Value::Bool(match arg(a, 0)? {
+            Value::List(xs) => xs.is_empty(),
+            Value::Set(xs) => xs.is_empty(),
+            Value::Map(es) => es.is_empty(),
+            _ => return internal("`is_empty` of a value that is no collection"),
+        }))
     }),
     Entry(&["List"], "get", |i, _, a, _| {
         let xs = list(a, 0)?;
