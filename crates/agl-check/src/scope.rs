@@ -128,6 +128,12 @@ struct Binding {
     /// The binding form that introduced it (design 615): a name bound
     /// twice in one form is E0160; across forms it shadows.
     form: u32,
+    /// The scope it was activated into, as the scope stack's length then:
+    /// while it is visible, that scope is still open.
+    level: usize,
+    /// A later binding of its block rebound its name (E0160, design 629):
+    /// its E0161 fix is review only, since `_` guesses the intent.
+    rebound: bool,
 }
 
 /// What the scope walk resolved in one file, for the type pass.
@@ -736,6 +742,8 @@ impl Walk<'_, '_> {
             whole: None,
             twin: false,
             depth: self.lambda_nodes.len(),
+            level: 0,
+            rebound: false,
         });
         let id = self.bindings.len() - 1;
         self.res.binds.insert(node, id);
@@ -865,21 +873,38 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Whether `form` is a statement binding (`let`, `var`, a guard's
+    /// pattern) rather than a header one, which belongs to the enclosing
+    /// scope (design 629, SG-10).
+    fn statement_form(&self, form: u32) -> bool {
+        matches!(
+            self.ast.kind(form),
+            Some(SyntaxKind::LetStmt | SyntaxKind::VarStmt | SyntaxKind::GuardStmt)
+        )
+    }
+
     /// Adds a binding to the innermost scope, where it hides any other
-    /// meaning of its name (DOC-SPEC 7), or reports E0160 and drops it when
-    /// its own binding form already bound the name.
+    /// meaning of its name (DOC-SPEC 7). Reports E0160 and drops it when
+    /// its own binding form already bound the name; reports E0160 and keeps
+    /// it when a statement binding rebinds a name a statement binding of
+    /// the same block holds (design 629).
     fn activate(&mut self, id: usize) {
         let Some(b) = self.bindings.get(id) else {
             return;
         };
         let (name, span, form) = (b.name.clone(), b.span, b.form);
-        let earlier = self
+        let hidden = self
             .visible
             .get(&name)
             .and_then(|v| v.last().copied())
-            .and_then(|e| Some((e, self.bindings.get(e)?)))
+            .and_then(|e| Some((e, self.bindings.get(e)?)));
+        let earlier = hidden
             .filter(|(_, b)| b.form == form)
             .map(|(e, b)| (e, b.span));
+        let same_block = hidden
+            .filter(|(_, b)| b.level == self.scopes.len() && self.statement_form(b.form))
+            .map(|(e, b)| (e, b.span))
+            .filter(|_| self.statement_form(form));
         if let Some((kept, first)) = earlier {
             let list = matches!(
                 self.ast.kind(form),
@@ -903,6 +928,27 @@ impl Walk<'_, '_> {
                 b.twin = true;
             }
             return;
+        }
+        if let Some((before, first)) = same_block {
+            let mut d = Diagnostic::error(
+                "name-shadowing-forbidden",
+                span,
+                format!("`{name}` is already bound in this block"),
+            );
+            d.related.push(Related {
+                span: first,
+                message: format!("`{name}` is bound here"),
+            });
+            self.out.push(d);
+            // Kept: the new binding hides the earlier one, which is still
+            // E0161 if never read (DOC-SPEC 7).
+            if let Some(b) = self.bindings.get_mut(before) {
+                b.rebound = true;
+            }
+        }
+        let level = self.scopes.len();
+        if let Some(b) = self.bindings.get_mut(id) {
+            b.level = level;
         }
         if let Some(scope) = self.scopes.last_mut() {
             scope.push(id);
@@ -931,7 +977,11 @@ impl Walk<'_, '_> {
                 Fix::None => d,
                 Fix::Safe(s, r) => d.with_fix(
                     format!("replace with `{r}`"),
-                    Applicability::Safe,
+                    if b.rebound {
+                        Applicability::Review
+                    } else {
+                        Applicability::Safe
+                    },
                     vec![Edit {
                         span: *s,
                         replace: r.clone(),
@@ -946,7 +996,7 @@ impl Walk<'_, '_> {
                     }],
                 ),
             };
-            if let Some(value) = b.whole {
+            if let Some(value) = b.whole.filter(|_| !b.rebound) {
                 self.res.wholes.push((self.out.len(), value));
             }
             self.out.push(d);

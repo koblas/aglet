@@ -374,8 +374,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "import path names an item, not a module",
         "An import names a module. A path that names an item of a module, such as a function or a type, binds nothing.\n\nExample: `import std.string.join`, where `join` is a function of `std.string`.\n\nFix: import the module, `import std.string`, and write `string.join`.";
     "name-shadowing-forbidden", false,
-        "name bound twice, or a type parameter reusing a type's name",
-        "A binding may shadow any visible name, but a name is reused where it must not be in two cases: one name bound twice in a single binding form (one pattern, or one parameter list, a signature's included); a type parameter named like a visible type or any prelude name.\n\nExample: `let (a, a) = pair`, `fn add(a: Int, a: Int)`, or `fn pick<Some>(x: Some)`.\n\nFix: give each binding its own name, or rename the type parameter.";
+        "name rebound in one block or bound twice, or a type parameter reusing a type's name",
+        "A binding may shadow a name of an enclosing scope, but a name is reused where it must not be in three cases: a name already bound by a `let`, `var` or guard pattern earlier in the same block (a parameter belongs to the enclosing scope, so a function's top block may rebind it); one name bound twice in a single binding form (one pattern, or one parameter list, a signature's included); a type parameter named like a visible type or any prelude name.\n\nExample: `let x = 1` then `let x = x + 1` in one block, `let (a, a) = pair`, `fn add(a: Int, a: Int)`, or `fn pick<Some>(x: Some)`.\n\nFix: give each binding its own name, use a `var` and assign to it, or rename the type parameter.";
     "name-binding-unused", false,
         "unused binding",
         "A local binding that is never used is an error. Write `_` where a value is matched but not needed.\n\nExample: `let (a, b) = pair` where `b` is never read.\n\nFix: `let (a, _) = pair`. A field written in shorthand becomes `b: _`.";

@@ -1,0 +1,103 @@
+module app
+
+import std.string
+
+// #629: a binding may shadow a name of an enclosing scope.
+fn helper() -> Int { 1 }
+
+fn to_int(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}
+
+// A parameter is the enclosing scope: the top block may rebind it.
+fn param(x: Int) -> Int {
+  let x = x + 1
+  return x
+}
+
+// An inner block may shadow an outer local.
+fn inner(; c: Bool) -> Int {
+  let x = 1
+  if c {
+    let x = x + 2
+    return x
+  }
+  return x
+}
+
+// A loop body may shadow the loop variable and an outer local.
+fn loops(xs: List<Int>) -> Int {
+  let y = 3
+  var total = 0
+  for x in xs {
+    let x = x * 2
+    let y = x + y
+    total = total + y
+  }
+  return total + y
+}
+
+// A match arm's pattern, and its body, may shadow an outer local.
+fn arms(o: Option<Int>) -> Int {
+  let n = 5
+  match o {
+    Some(n) => {
+      let n = n + 1
+      return n
+    },
+    None => return n,
+  }
+}
+
+// A closure's parameter, and its body, may shadow an outer local.
+fn closures() -> Int {
+  let k = 2
+  let add = fn(k: Int) -> Int {
+    let k = k + 1
+    return k
+  }
+  return add(k)
+}
+
+// A guard's error name is the else block's enclosing scope.
+fn parse(s: String) -> Result<Int, String> {
+  guard let Ok(n) = to_int(s) else e {
+    let e = f"bad: {e}"
+    return Err(e)
+  }
+  return Ok(n)
+}
+
+// A local may shadow a module item and an imported module.
+fn over_item() -> Int {
+  let helper = helper() + 1
+  return helper
+}
+
+fn over_import(parts: List<String>) -> Natural {
+  let string = string.join(parts, separator: ",")
+  return string.len()
+}
+
+// A `while let` pattern is the body's enclosing scope.
+fn drained(xs: List<Int>) -> Int {
+  var total = 0
+  while let Some(v) = xs.last() {
+    let v = v + 1
+    total = total + v
+    break
+  }
+  return total
+}
+
+// So is a select arm's binder.
+pub fn pump(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
+  var total = 0
+  select {
+    line = a.recv(io) => {
+      let line = line.or(0)
+      total = total + line
+    },
+  }?
+  return Ok(total)
+}

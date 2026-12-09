@@ -1,0 +1,70 @@
+module app
+
+// #629: a pattern may not bind a name its block already bound.
+fn to_int(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}
+
+fn pair(p: (Int, Int)) -> Int {
+  let x = 1
+  let (x, y) = p
+  return x + y
+}
+
+// A guard's pattern binds in the guard's block, after a `let` …
+fn guarded(s: String) -> Result<Int, String> {
+  let n = 0
+  guard let Ok(n) = to_int(s) else e {
+    return Err(e)
+  }
+  return Ok(n)
+}
+
+// … and before one.
+fn guarded_then_let(s: String) -> Result<Int, String> {
+  guard let Ok(n) = to_int(s) else e {
+    return Err(e)
+  }
+  let n = n + 1
+  return Ok(n)
+}
+
+// A loop body is a block like any other.
+fn looped(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    let d = x * 2
+    let d = d + 1
+    total = total + d
+  }
+  return total
+}
+
+// Both causes at once: the first `x` of the pattern rebinds the block's
+// `x`, the second repeats the pattern's own.
+fn both(p: (Int, Int)) -> Int {
+  let x = 1
+  let (x, x) = p
+  return x + 1
+}
+
+// A closure's body and a match arm's body are blocks too.
+fn in_closure() -> Int {
+  let f = fn(k: Int) -> Int {
+    let j = k + 1
+    let j = j + 1
+    return j
+  }
+  return f(1)
+}
+
+fn in_arm(o: Option<Int>) -> Int {
+  match o {
+    Some(v) => {
+      let w = v + 1
+      let w = w + 1
+      return w
+    },
+    None => return 0,
+  }
+}
