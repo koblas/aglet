@@ -1402,4 +1402,34 @@ mod tests {
             ]
         );
     }
+
+    /// Design 629: a binding rebound in its block before any read is E0161
+    /// as well as E0160, and its `_` fix stays review even when the value's
+    /// type would make it safe, since applying it also clears the E0160.
+    #[test]
+    fn an_unread_rebound_binding_has_a_review_fix() {
+        for body in ["let z = 1\n  let z = 2", "var z = 1\n  var z = 2"] {
+            let src = format!("module app\n\nfn f() -> Int {{\n  {body}\n  return z\n}}\n");
+            let report = check_package(PackageSource {
+                manifest: MANIFEST.to_vec(),
+                files: vec![("src/main.agl".to_string(), src.into_bytes())],
+            });
+            let diags: Vec<_> = report.files.iter().flat_map(|f| &f.diagnostics).collect();
+            let codes: Vec<_> = diags.iter().map(|d| d.code).collect();
+            assert!(codes.contains(&"name-shadowing-forbidden"), "{diags:?}");
+            let unused: Vec<_> = diags
+                .iter()
+                .filter(|d| d.code == "name-binding-unused")
+                .collect();
+            assert_eq!(unused.len(), 1, "{diags:?}");
+            let fixes: Vec<_> = unused.iter().flat_map(|d| &d.fixes).collect();
+            assert!(!fixes.is_empty(), "{diags:?}");
+            assert!(
+                fixes
+                    .iter()
+                    .all(|f| f.applicability == agl_syntax::Applicability::Review),
+                "{diags:?}"
+            );
+        }
+    }
 }

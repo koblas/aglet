@@ -91,7 +91,7 @@ imports, items, visibility, deprecation and local names:
 | `import-alias-redundant` | An alias where the plain import would not clash. The safe fix removes it and renames its uses |
 | `import-alias-ambiguous` | One alias for two modules, in one package |
 | `import-alias-duplicate` | One module under two aliases, in one package. The safe fix writes the first alias; an alias that already names another module has no fix |
-| `name-shadowing-forbidden` | A name is bound twice in one pattern or parameter list, or a type parameter reuses a name it must not |
+| `name-shadowing-forbidden` | A name is rebound in the block that already binds it, or bound twice in one pattern or parameter list, or a type parameter reuses a name it must not |
 | `import-item-forbidden` | An import names an item, not a module |
 | `name-binding-unused` | An unused binding. The fix writes `_` |
 | `import-name-unused` | An unused import. The safe fix removes it |

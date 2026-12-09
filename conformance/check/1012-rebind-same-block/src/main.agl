@@ -1,0 +1,51 @@
+module app
+
+// #629: a name bound earlier in a block may not be bound again in that
+// block. Each rebinding below is E0160; the new binding is kept, so its
+// uses are typed. The hidden one, if never read, is also E0161, with a
+// review fix.
+fn twice() -> Int {
+  let x = 1
+  let x = x + 1
+  return x
+}
+
+// The ruling's example: a `var` may not take the name of a `let`. The
+// `var` is kept, so assigning to it is not E0400.
+fn mixed(n: Int) -> Int {
+  let total = n
+  var total = total + 1
+  total = total * 2
+  return total
+}
+
+// Nor a `let` the name of a `var`.
+fn back(n: Int) -> Int {
+  var count = n
+  count = count + 1
+  let count = count * 2
+  return count
+}
+
+// Each further rebinding is its own error, related to the one before.
+fn thrice() -> Int {
+  let y = 1
+  let y = y + 1
+  let y = y + 1
+  return y
+}
+
+// The hidden binding is never read: E0160, and E0161 with a review fix.
+fn unread() -> Int {
+  let z = 1
+  let z = 2
+  return z
+}
+
+// A `var` may not take the name of a `var`.
+fn vars() -> Int {
+  var c = 0
+  var c = c + 1
+  c = c + 1
+  return c
+}

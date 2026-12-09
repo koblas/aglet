@@ -295,7 +295,7 @@ matches the `format-` prefix.
 | E0159 | one alias names two modules | `import-alias-ambiguous` | `agl-check/src/imports.rs:report_second_aliases` | yes |
 | E0159 | one module imported under two aliases | `import-alias-duplicate` | `agl-check/src/imports.rs:report_second_aliases` | yes |
 | E0160 | import path names an item, not a module | `import-item-forbidden` | `agl-check/src/imports.rs:resolve` | yes |
-| E0160 | name bound twice in one pattern or parameter list, type parameter reusing a type or prelude name | `name-shadowing-forbidden` | `agl-check/src/scope.rs:activate`, `agl-check/src/scope.rs:signature_repeats`, `agl-check/src/scope.rs:type_param_clash` | yes |
+| E0160 | name rebound in the same block, name bound twice in one pattern or parameter list, type parameter reusing a type or prelude name | `name-shadowing-forbidden` | `agl-check/src/scope.rs:activate`, `agl-check/src/scope.rs:signature_repeats`, `agl-check/src/scope.rs:type_param_clash` | yes |
 | E0161 | binding never used | `name-binding-unused` | `agl-check/src/scope.rs:pop_scope` | yes |
 | E0162 | import never used | `import-name-unused` | `agl-check/src/imports.rs:finish` | yes |
 | E0163 | `{name}` in a plain string literal | `name-plain-placeholder-forbidden` | `agl-check/src/scope.rs:plain_literal` | yes |

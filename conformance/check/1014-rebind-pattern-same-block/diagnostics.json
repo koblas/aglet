@@ -1,0 +1,394 @@
+[
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`x` is already bound in this block",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`n` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`n` is already bound in this block",
+    "related": [
+      {
+        "message": "`n` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`n` is already bound in this block",
+    "related": [
+      {
+        "message": "`n` is bound here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`d` is already bound in this block",
+    "related": [
+      {
+        "message": "`d` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 46
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 46
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`x` is already bound in this block",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`x` is bound twice in this pattern",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 47
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`j` is already bound in this block",
+    "related": [
+      {
+        "message": "`j` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 54
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`w` is already bound in this block",
+    "related": [
+      {
+        "message": "`w` is bound here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 64
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 65
+      }
+    }
+  }
+]

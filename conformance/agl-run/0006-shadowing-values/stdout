@@ -1,5 +1,4 @@
-rebound: 11
+parameter shadowed: 11
 inner: 100 local
-after block: 11 item
 captured before shadow: 11
-latest: 7
+after block: 11 item
