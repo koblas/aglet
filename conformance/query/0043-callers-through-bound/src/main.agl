@@ -1,0 +1,5 @@
+module app
+
+fn label<T: Show>(x: T) -> String {
+  x.show()
+}

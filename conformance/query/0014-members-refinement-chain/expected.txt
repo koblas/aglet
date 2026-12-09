@@ -1,0 +1,35 @@
+Low
+  impl Data
+  impl Json
+  impl Ord
+  impl Show
+  impl Add
+  impl Sub
+  impl Mul
+Digit
+  fn double(self) -> Int
+Int
+  fn abs(self) -> Natural
+  fn min(self, other: Int) -> Int
+  fn max(self, other: Int) -> Int
+  fn clamp(self; low: Int, high: Int) -> Int
+  fn pow(self, exponent: Natural) -> Int
+  fn checked_div(self, divisor: Int) -> Option<Int>
+  fn checked_rem(self, divisor: Int) -> Option<Int>
+  fn to_float(self) -> Float
+  fn checked_add(self, other: Int) -> Option<Int>
+  fn checked_sub(self, other: Int) -> Option<Int>
+  fn checked_mul(self, other: Int) -> Option<Int>
+  fn wrapping_add(self, other: Int) -> Int
+  fn wrapping_sub(self, other: Int) -> Int
+  fn wrapping_mul(self, other: Int) -> Int
+  fn bit_and(self, other: Int) -> Int
+  fn bit_or(self, other: Int) -> Int
+  fn bit_xor(self, other: Int) -> Int
+  fn bit_not(self) -> Int
+  fn shift_left(self, count: Natural) -> Int
+  fn shift_right(self, count: Natural) -> Int
+  fn to_int(self) -> Int
+  Int.parse(text: String) -> Option<Int>
+  Int.of(value: Int) -> Option<Int>
+  Int.truncate(value: Int) -> Int

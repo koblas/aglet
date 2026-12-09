@@ -1,0 +1,4 @@
+find
+List<fn(Int) -> Int>, fn(Int) -> Int -> Bool
+--in
+app

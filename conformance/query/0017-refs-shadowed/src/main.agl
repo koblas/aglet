@@ -1,0 +1,8 @@
+module app
+
+import app.other.text
+import app.text as t
+
+fn run() -> Int {
+  t.parse("a") + text.size()
+}

@@ -1,0 +1,6 @@
+Bool
+  fn show(self) -> String
+std.json
+  pub fn encode<T: Json>(value: T) -> String
+std.string
+  pub fn debug<T: Data>(value: T) -> String

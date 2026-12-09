@@ -1422,7 +1422,7 @@ impl<'a> Env<'a> {
     }
 
     /// A package type with its own parameters as arguments.
-    fn decl_type(&self, module: usize, unit: usize, decl: u32) -> (Ty, Vec<ParamId>) {
+    pub(crate) fn decl_type(&self, module: usize, unit: usize, decl: u32) -> (Ty, Vec<ParamId>) {
         let Some(ast) = self.ast(unit) else {
             return (Ty::Unknown, Vec::new());
         };

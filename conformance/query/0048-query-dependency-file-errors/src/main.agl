@@ -1,0 +1,7 @@
+module app
+
+import lib
+
+fn run() -> Int {
+  lib.twice(1)
+}

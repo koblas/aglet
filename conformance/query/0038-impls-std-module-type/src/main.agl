@@ -1,0 +1,9 @@
+module app
+
+import std.time
+
+// `impls` of a std module type lists the interfaces its listing names,
+// with the module as their location.
+fn twice(d: time.Duration) -> time.Duration {
+  d + d
+}

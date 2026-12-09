@@ -1,0 +1,2 @@
+lib
+  pub fn twice(n: Int) -> Int

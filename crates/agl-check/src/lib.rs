@@ -155,11 +155,34 @@ enum Want {
     Check,
     Api,
     Lower,
+    /// The index `agl query` answers from (design 632): a file that does
+    /// not decode or parse is left out, and the rest are checked.
+    Query,
+}
+
+/// What [`run_program`] produces.
+pub(crate) struct Ran {
+    pub(crate) report: Report,
+    pub(crate) files: Vec<api::ApiFile>,
+    pub(crate) program: Option<agl_ir::Program>,
+    pub(crate) index: Option<query::Index>,
+    /// What the type pass found at [`Ask::interval_at`].
+    pub(crate) interval: Option<query::interval::Answer>,
+}
+
+/// What a run is asked about beyond `want` (#644): each checker-backed
+/// query that needs a place in the code reads it from here and answers
+/// in its own field of [`Ran`], so none adds a parameter to the passes.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Ask<'a> {
+    /// A root source file's path and a byte offset in it: what `agl
+    /// query interval` finds there (design 633).
+    pub(crate) interval_at: Option<(&'a str, u32)>,
 }
 
 /// Checks one package. Total: every input gives a report.
 pub fn check_package(src: PackageSource) -> Report {
-    run(src, Want::Check).0
+    run(src, Want::Check).report
 }
 
 /// Checks one package and lowers it to the intermediate form (design
@@ -169,7 +192,9 @@ pub fn check_package(src: PackageSource) -> Report {
 /// over the syntax, so call this on a large stack (`agl-interp`'s
 /// `STACK_SIZE`).
 pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
-    let (report, _, program) = run(src, Want::Lower);
+    let Ran {
+        report, program, ..
+    } = run(src, Want::Lower);
     let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }
@@ -179,15 +204,22 @@ pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
 /// when the check reports any diagnostic or an internal
 /// error: an interface of code that does not check is no oracle.
 pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
-    let (report, files, _) = run(src, Want::Api);
+    let Ran { report, files, .. } = run(src, Want::Api);
     let clean = report.is_clean();
     (report, clean.then_some(files))
 }
 
 /// The check, and the interface files or the program when `want` asks
 /// for them and the names pass ran.
-fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
-    run_program(src, HashMap::new(), Vec::new(), want, Some(Vec::new()))
+fn run(src: PackageSource, want: Want) -> Ran {
+    run_program(
+        src,
+        HashMap::new(),
+        Vec::new(),
+        want,
+        Ask::default(),
+        Some(Vec::new()),
+    )
 }
 
 /// The check of `src` as one program with the dependencies in `deps`
@@ -204,29 +236,9 @@ pub(crate) fn run_program(
     handles: HashMap<String, usize>,
     deps: Vec<Dep>,
     want: Want,
+    ask: Ask<'_>,
     grants: Option<Vec<Grant>>,
-) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
-    let (report, files, program, _) = run_full(src, handles, deps, want, grants, None);
-    (report, files, program)
-}
-
-/// [`run_program`], and with `at`, a source file's path and a byte
-/// offset in it, what the type pass found there for `agl query interval`
-/// (design 633).
-pub(crate) fn run_full(
-    src: PackageSource,
-    handles: HashMap<String, usize>,
-    deps: Vec<Dep>,
-    want: Want,
-    grants: Option<Vec<Grant>>,
-    at: Option<(&str, u32)>,
-) -> (
-    Report,
-    Vec<api::ApiFile>,
-    Option<agl_ir::Program>,
-    Option<query::Answer>,
-) {
-    let mut found = None;
+) -> Ran {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
     let mut manifest_diags = Vec::new();
@@ -246,8 +258,14 @@ pub(crate) fn run_full(
     files.sort_by(|a, b| a.0.cmp(&b.0));
     let mut units = Vec::with_capacity(files.len());
     let mut broken = false;
+    // The files a query leaves out, each with why.
+    let mut skipped = Vec::new();
     for (path, bytes) in files {
         let (file, load_error) = load_source(&path, bytes);
+        if load_error.is_some() && want == Want::Query {
+            skipped.push(format!("{path} does not decode"));
+            continue;
+        }
         if let Some(d) = load_error {
             broken = true;
             units.push(Unit {
@@ -261,6 +279,10 @@ pub(crate) fn run_full(
             continue;
         }
         let parsed = parse_file(file.text());
+        if !parsed.diagnostics.is_empty() && want == Want::Query {
+            skipped.push(format!("{path} does not parse"));
+            continue;
+        }
         if !parsed.diagnostics.is_empty() {
             broken = true;
             let diagnostics = parsed.diagnostics.clone();
@@ -277,7 +299,7 @@ pub(crate) fn run_full(
         // Canonical form is validation of the text, not part of the
         // program: only `agl check` reports it (spec section 14).
         let diagnostics = match want {
-            Want::Lower | Want::Api => Vec::new(),
+            Want::Lower | Want::Api | Want::Query => Vec::new(),
             Want::Check => match fmt::check_file(file.text()) {
                 Ok(d) => d,
                 Err(m) => {
@@ -299,7 +321,8 @@ pub(crate) fn run_full(
     // Doc-comment examples are checked once every file parses: a
     // synthetic test unit beside each file that has some.
     let mut example_errors = Vec::new();
-    if !broken {
+    // A query answers from the code, not from its examples.
+    if !broken && want != Want::Query {
         (units, example_errors) = doc_examples::add(units);
     }
     let own = units.len();
@@ -319,6 +342,7 @@ pub(crate) fn run_full(
     for dep in deps {
         let package = members.len();
         dirs.push(dep.dir.clone());
+        let dir = dep.dir.clone();
         members.push(modules::Member {
             name: dependency_name(&dep.source.manifest),
             handles: dep.handles,
@@ -331,10 +355,12 @@ pub(crate) fn run_full(
             // A loaded dependency checked clean, so each file decodes and
             // parses; one that does not is left out.
             let (file, None) = load_source(&path, bytes) else {
+                skipped.push(format!("{dir}/{path} does not decode"));
                 continue;
             };
             let parsed = parse_file(file.text());
             if !parsed.diagnostics.is_empty() {
+                skipped.push(format!("{dir}/{path} does not parse"));
                 continue;
             }
             own_units.push(Unit {
@@ -348,8 +374,13 @@ pub(crate) fn run_full(
         }
         // Its doc-comment examples, as in its own check, so an import only
         // they use counts as used. It checked clean: none fails to parse.
+        // A query loads a dependency unchecked and answers from its code.
         let base = units.len();
-        let (own_units, _) = doc_examples::add(own_units);
+        let own_units = if want == Want::Query {
+            own_units
+        } else {
+            doc_examples::add(own_units).0
+        };
         units.extend(own_units.into_iter().map(|mut u| {
             if let Some(s) = &mut u.synthetic {
                 s.original += base;
@@ -357,24 +388,25 @@ pub(crate) fn run_full(
             u
         }));
     }
-    let mut files = Vec::new();
-    let mut program = None;
+    let mut named = Named::default();
     if let Some(manifest) = &manifest {
         report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
         report.foreign_build = manifest.foreign_build.clone();
     }
     if let (Some(manifest), false) = (&manifest, broken) {
-        let foreign;
-        (files, program, foreign) = names(
+        named = names(
             manifest,
             members,
             grants.as_deref(),
             &mut units,
             want,
+            ask,
             &mut report.internal,
-            at.map(|at| (at, &mut found)),
         );
-        manifest_diags.extend(foreign);
+        manifest_diags.append(&mut named.foreign);
+    }
+    if let Some(index) = &mut named.index {
+        index.skipped = skipped;
     }
 
     let dep_units = units.split_off(own.min(units.len()));
@@ -402,7 +434,24 @@ pub(crate) fn run_full(
             diagnostics: u.diagnostics,
         });
     }
-    (report, files, program, found)
+    Ran {
+        report,
+        files: named.files,
+        program: named.program,
+        index: named.index,
+        interval: named.interval,
+    }
+}
+
+/// What [`names`] produces: the products of [`Ran`] that `want` and the
+/// [`Ask`] call for, and the diagnostics that belong to the manifest.
+#[derive(Default)]
+struct Named {
+    files: Vec<api::ApiFile>,
+    program: Option<agl_ir::Program>,
+    index: Option<query::Index>,
+    interval: Option<query::interval::Answer>,
+    foreign: Vec<Diagnostic>,
 }
 
 /// The `[package] name` of a dependency's manifest; empty when it has
@@ -421,32 +470,26 @@ fn dependency_name(manifest: &[u8]) -> String {
 /// `Want::Api`, also the interface files; with `Want::Lower`, the program
 /// when nothing was reported. Only `Want::Check` judges canonical form.
 /// `grants`, when the `[grants]` are judged, holds the grant facts of
-/// each dependency they judge; the diagnostics returned last belong to
-/// the manifest. With `query`, a path and a byte offset in it, what
-/// `agl query interval` finds there is put in its slot (design 633).
-// reason: each argument is a separate input of the one names pass.
-#[allow(clippy::too_many_arguments)]
+/// each dependency they judge. With `Want::Query`, the index `agl query`
+/// answers from (design 632); with [`Ask::interval_at`], what `agl query
+/// interval` finds there (design 633).
 fn names(
     manifest: &manifest::Manifest,
     members: Vec<modules::Member>,
     grants: Option<&[Grant]>,
     units: &mut [Unit],
     want: Want,
+    ask: Ask<'_>,
     internal: &mut Vec<String>,
-    query: Option<((&str, u32), &mut Option<query::Answer>)>,
-) -> (Vec<api::ApiFile>, Option<agl_ir::Program>, Vec<Diagnostic>) {
+) -> Named {
     let api = want == Want::Api;
     // The unit of the root package with the asked path, and the offset.
-    let (interval_at, found) = match query {
-        Some(((path, off), found)) => (
-            units
-                .iter()
-                .position(|u| u.package == 0 && u.synthetic.is_none() && u.file.name() == path)
-                .map(|i| (i, off)),
-            Some(found),
-        ),
-        None => (None, None),
-    };
+    let interval_at = ask.interval_at.and_then(|(path, off)| {
+        units
+            .iter()
+            .position(|u| u.package == 0 && u.synthetic.is_none() && u.file.name() == path)
+            .map(|i| (i, off))
+    });
     let mut pkg = modules::build(members, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
     for (i, d) in std::mem::take(&mut pkg.diagnostics) {
@@ -542,9 +585,7 @@ fn names(
             }
         }
     }
-    if let (Some((i, _)), Some(found)) = (interval_at, found) {
-        *found = facts.get_mut(i).and_then(|f| f.interval.take());
-    }
+    let interval = interval_at.and_then(|(i, _)| facts.get_mut(i)?.interval.take());
     #[cfg(test)]
     tests::API_ONLY.with(|c| {
         let mut kinds: Vec<String> = reach
@@ -583,7 +624,16 @@ fn names(
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     test_fns::check(&pkg, &item_tables, units, &resolved, &mut extra);
     test_fns::benches(&pkg, units, &mut extra);
-    let clean = units.iter().all(|u| u.diagnostics.is_empty()) && extra.iter().all(Vec::is_empty);
+    let index = (want == Want::Query).then(|| {
+        query::build(&query::Input {
+            resolved: &resolved,
+            facts: &facts,
+            env: &env,
+        })
+    });
+    let clean = units.iter().all(|u| u.diagnostics.is_empty())
+        && extra.iter().all(Vec::is_empty)
+        && want != Want::Query;
     // Constants are evaluated at compile time (E0261, E0262, and an
     // E0260 the static pass cannot follow), which needs the lowered program: only a package that
     // is otherwise clean gets that far (decision TL-5).
@@ -631,7 +681,13 @@ fn names(
     let files = graph
         .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, internal))
         .unwrap_or_default();
-    (files, program, manifest_diags)
+    Named {
+        files,
+        program,
+        index,
+        interval,
+        foreign: manifest_diags,
+    }
 }
 
 #[cfg(test)]

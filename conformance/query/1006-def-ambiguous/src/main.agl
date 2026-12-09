@@ -1,0 +1,17 @@
+module app
+
+type Box = { n: Int }
+
+type Bag = { n: Int }
+
+impl Box {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+impl Bag {
+  fn size(self) -> Int {
+    self.n
+  }
+}

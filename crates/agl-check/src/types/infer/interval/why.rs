@@ -6,7 +6,7 @@
 
 use super::{ALL, Change, Fact, How, Iv, MAX_LOOK, Prover, apply, clip};
 use crate::items::{Item, ItemKind};
-use crate::query::{Answer, Found, Miss};
+use crate::query::interval::{Answer, Found, Miss};
 use crate::types::infer::{Punct, SyntaxKind, Ty, Walk, WalkEvent};
 use crate::types::std_sigs::Owner;
 use agl_syntax::Span;

@@ -1,0 +1,8 @@
+Data  src/main.agl:7:1
+Json  src/main.agl:7:1
+Describe  src/main.agl:9:1
+Ord  prelude
+Show  prelude
+Add  prelude
+Sub  prelude
+Mul  prelude

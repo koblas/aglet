@@ -1,0 +1,2 @@
+app.time
+  pub fn ticks(s: Stamp) -> Int

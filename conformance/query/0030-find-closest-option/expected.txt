@@ -1,0 +1,4 @@
+No exact match. Closest:
+  app
+    fn index_of(text: String; part: String) -> Option<Int> // returns Option, not Int
+    fn find_pos(text: String; part: String) -> Result<Int, String> // returns Result, not Int

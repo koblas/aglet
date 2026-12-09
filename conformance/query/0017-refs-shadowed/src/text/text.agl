@@ -1,0 +1,17 @@
+module app.text
+
+pub fn parse(s: String) -> Int {
+  s.len()
+}
+
+fn twice(s: String) -> Int {
+  parse(s) + parse(s)
+}
+
+fn local() -> Int {
+  let parse = 1
+  return parse + parse
+}
+
+// parse the text
+fn quoted() -> String { "parse" }

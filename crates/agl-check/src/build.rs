@@ -144,6 +144,14 @@ pub struct Build {
     whole: bool,
 }
 
+impl Build {
+    /// The root package's source, which `agl query find` adds its shape
+    /// file to.
+    pub(crate) fn root_mut(&mut self) -> &mut PackageSource {
+        &mut self.root
+    }
+}
+
 /// Reads the build of `root`, whose directory is `root_abs`. `read` is
 /// called once per identity the walk reaches, with the `rev` that first
 /// names it; `None` means no `agl.toml` there, or a git package (not
@@ -227,11 +235,12 @@ fn identity_of(nodes: &[Node], n: usize) -> String {
 /// E0900 in its `agl.toml`, each at the root entry through which the
 /// package is reached (decision LK-27).
 pub fn check_build(b: Build) -> Report {
-    run_build(b, crate::Want::Check).0
+    run_build(b, crate::Want::Check).report
 }
 
-/// [`check_build`], with the root's program when `want` asks for it.
-fn run_build(b: Build, want: crate::Want) -> (Report, Option<agl_ir::Program>) {
+/// [`check_build`], with the root's program or index when `want` asks
+/// for it.
+pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
     let Build { root, nodes, whole } = b;
     let root_edges: &[(Requirement, usize)] = nodes.first().map_or(&[], |n| &n.edges);
     let via = entries(&nodes);
@@ -297,8 +306,24 @@ fn run_build(b: Build, want: crate::Want) -> (Report, Option<agl_ir::Program>) {
         let Some(package) = nodes.get(n).and_then(|node| node.package.clone()) else {
             continue;
         };
+        // A query answers from each dependency file that parses, whatever
+        // the rest of the dependency reports (QD-8).
+        if want == crate::Want::Query {
+            if let Some(slot) = ok.get_mut(n) {
+                *slot = true;
+            }
+            continue;
+        }
         let (handles, deps, _) = program(&nodes, &ok, n);
-        let (report, _, _) = crate::run_program(package, handles, deps, crate::Want::Check, None);
+        let report = crate::run_program(
+            package,
+            handles,
+            deps,
+            crate::Want::Check,
+            crate::Ask::default(),
+            None,
+        )
+        .report;
         match own_failure(
             &report,
             span_of(n),
@@ -337,13 +362,20 @@ fn run_build(b: Build, want: crate::Want) -> (Report, Option<agl_ir::Program>) {
                 .collect(),
         });
     }
-    let (mut report, _, lowered) = crate::run_program(root, handles, deps, want, Some(grants));
-    report.internal.extend(internal);
-    if let Some(manifest) = report.files.first_mut() {
+    let mut ran = crate::run_program(
+        root,
+        handles,
+        deps,
+        want,
+        crate::Ask::default(),
+        Some(grants),
+    );
+    ran.report.internal.extend(internal);
+    if let Some(manifest) = ran.report.files.first_mut() {
         manifest.diagnostics.extend(diags);
         diag::sort(&mut manifest.diagnostics);
     }
-    (report, lowered)
+    ran
 }
 
 /// Checks a build as [`check_build`] does and lowers the root's program
@@ -354,7 +386,9 @@ fn run_build(b: Build, want: crate::Want) -> (Report, Option<agl_ir::Program>) {
 /// included, or an internal error. Lowering recurses over the syntax, so
 /// call this on a large stack (`agl-interp`'s `STACK_SIZE`).
 pub fn lower_build(b: Build) -> (Report, Option<agl_ir::Program>) {
-    let (report, program) = run_build(b, crate::Want::Lower);
+    let crate::Ran {
+        report, program, ..
+    } = run_build(b, crate::Want::Lower);
     let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }

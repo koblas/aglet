@@ -1,0 +1,4 @@
+Data  src/main.agl:3:1
+Json  src/main.agl:3:1
+Ord  prelude
+Show  prelude

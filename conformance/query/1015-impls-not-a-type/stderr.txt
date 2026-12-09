@@ -1,0 +1,1 @@
+agl: `norm` is a method; `impls` takes a type or an interface

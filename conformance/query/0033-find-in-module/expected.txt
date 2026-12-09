@@ -1,0 +1,2 @@
+app.geo
+  pub fn dist(a: Int; b: Int) -> Int

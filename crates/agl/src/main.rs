@@ -35,6 +35,8 @@ macro_rules! errln {
     ($($a:tt)*) => {{ let _ = writeln!(std::io::stderr().lock(), $($a)*); }};
 }
 
+mod query;
+
 #[derive(Parser)]
 #[command(name = "agl", version, about = "The AGL toolchain")]
 struct Cli {
@@ -127,6 +129,30 @@ enum QueryKind {
         /// The place: `path:line:col`, as diagnostics print it.
         place: String,
     },
+    /// List every member of a type: fields, methods, associated functions
+    /// and the interfaces it implements.
+    Members { name: String },
+    /// Show where a name is declared, with its signature and doc comment.
+    Def { name: String },
+    /// List every use of a function, method or constant.
+    Refs { name: String },
+    /// List every call of a function or method.
+    Callers { name: String },
+    /// List the types that implement an interface, or the interfaces a
+    /// type implements.
+    Impls { name: String },
+    /// List the functions and methods whose signature fits a shape such
+    /// as `String, String -> Int`, or failing those the closest ones.
+    Find {
+        /// The shape: `[types] -> result`; single capitals are type
+        /// parameters, and `...` as the result matches any.
+        #[arg(allow_hyphen_values = true)]
+        shape: String,
+        /// Only items of this module: `prelude`, `std.<m>`, a package
+        /// module path, or a dependency's handle.
+        #[arg(long = "in", value_name = "MODULE")]
+        within: Option<String>,
+    },
 }
 
 const OK: u8 = 0;
@@ -191,6 +217,24 @@ fn run(cli: Cli) -> u8 {
         Command::Query {
             kind: QueryKind::Interval { place },
         } => query_interval(Path::new("."), &place, cli.json),
+        Command::Query {
+            kind: QueryKind::Members { name },
+        } => query::run(Path::new("."), query::Ask::Members, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Def { name },
+        } => query::run(Path::new("."), query::Ask::Def, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Refs { name },
+        } => query::run(Path::new("."), query::Ask::Refs, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Callers { name },
+        } => query::run(Path::new("."), query::Ask::Callers, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Impls { name },
+        } => query::run(Path::new("."), query::Ask::Impls, &name, cli.json),
+        Command::Query {
+            kind: QueryKind::Find { shape, within },
+        } => query::run_find(Path::new("."), &shape, within.as_deref(), cli.json),
         Command::Run { args } => run_cmd(Path::new("."), &args, cli.json),
         Command::Guide => guide_cmd(cli.json),
         Command::Build { .. } => {

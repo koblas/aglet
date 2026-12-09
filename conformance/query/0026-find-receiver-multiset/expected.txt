@@ -1,0 +1,2 @@
+List<T>
+  fn contains(self, item: T) -> Bool

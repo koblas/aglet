@@ -1,0 +1,1 @@
+{"col":4,"kind":"fn","line":3,"module":"app","name":"add","owner":null,"path":"src/main.agl","signature":"fn add(a: Int; b: Int) -> Int"}

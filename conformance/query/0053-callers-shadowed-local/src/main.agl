@@ -1,0 +1,14 @@
+module app
+
+// The parameter `helper` shadows the function: its call is not listed.
+fn helper(n: Int) -> Int {
+  n + 1
+}
+
+fn run(helper: fn(Int) -> Int) -> Int {
+  helper(2)
+}
+
+fn plain() -> Int {
+  helper(3)
+}

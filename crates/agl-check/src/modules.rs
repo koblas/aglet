@@ -209,13 +209,22 @@ fn root_of(path: &str) -> &str {
 
 /// The module segments of a path: `src/a/b/x.agl` gives `["a", "b"]`, and
 /// `spec/a/x.spec.agl` gives `["spec", "a"]`.
-fn dir_segments(path: &str) -> Vec<&str> {
+pub(crate) fn dir_segments(path: &str) -> Vec<&str> {
     let mut parts: Vec<&str> = path.split('/').collect();
     parts.pop();
     if parts.first() == Some(&"src") {
         parts.remove(0);
     }
     parts
+}
+
+/// The path of the module that file `path` of package `package` is in:
+/// `app` for `src/main.agl`, `app.a.b` for `src/a/b/x.agl`.
+pub(crate) fn module_path(package: &str, path: &str) -> String {
+    std::iter::once(package)
+        .chain(dir_segments(path))
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// Groups the units into modules and checks each `module` line. A directory
@@ -245,10 +254,7 @@ pub(crate) fn build(members: Vec<Member>, units: &[Unit]) -> Package {
         let segs = dir_segments(name);
         let valid = segs.iter().all(|s| is_module_name(s));
         let package = pkg.members.get(u.package).map_or("", |m| m.name.as_str());
-        let path = std::iter::once(package)
-            .chain(segs.iter().copied())
-            .collect::<Vec<_>>()
-            .join(".");
+        let path = module_path(package, name);
         let is_reserved = in_reserved_tree(name);
         let table = if is_reserved {
             &mut reserved

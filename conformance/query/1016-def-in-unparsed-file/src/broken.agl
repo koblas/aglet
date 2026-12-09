@@ -1,0 +1,4 @@
+module app
+
+// Does not parse: `foo` is not found, and the message says why.
+pub fn foo( {

@@ -1,0 +1,23 @@
+module app
+
+interface Shape {
+  fn area(self) -> Int
+}
+
+type Square = { side: Int }
+
+type Rect = { w: Int, h: Int }
+
+type Blob = { n: Int }
+
+impl Shape for Square {
+  fn area(self) -> Int {
+    self.side * self.side
+  }
+}
+
+impl Shape for Rect {
+  fn area(self) -> Int {
+    self.w * self.h
+  }
+}
