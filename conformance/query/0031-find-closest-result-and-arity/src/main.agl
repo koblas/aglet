@@ -1,0 +1,11 @@
+module app
+
+fn same(a: String; b: String) -> Bool {
+  a == b
+}
+
+fn len(a: String) -> Int {
+  Int(a.len())
+}
+
+fn pad(a: String; b: String, c: Int) -> Int { c }

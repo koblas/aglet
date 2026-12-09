@@ -1881,6 +1881,13 @@ runs no tests.
 | `agl run [-- args]` | Checks the package, then runs `main` with the real `Io`; `args` reach `main` |
 | `agl explain <name>` | Prints the rule, an example and the fix for one diagnostic |
 | `agl guide` | Prints this guide |
+| `agl query <kind> ...` | Answers from the checked code, not its text; see below |
+
+Unsure what a function is called? Ask `agl query` instead of guessing a name from another
+language: `members <type>` lists fields, methods and interfaces; `find "String, String -> Int"`
+lists functions by signature shape (order and labels ignored, `T` stands for any type, `...`
+for any result, `--in <module>` narrows) and the closest ones when none fits; `def <name>`,
+`refs <name>`, `callers <fn>` and `impls <name>` locate declarations and uses.
 
 Exit status: 0 clean, 1 when diagnostics or test failures were reported, 2 for a usage or
 internal error. `agl run` exits 0 when `main` returns `Ok`, 1 when it returns `Err` (printed on

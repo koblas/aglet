@@ -1,0 +1,9 @@
+module app
+
+let ceiling: Int = 10
+
+let doubled: Int = ceiling * 2
+
+fn cap(n: Int) -> Int {
+  n.min(ceiling)
+}

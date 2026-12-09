@@ -978,7 +978,7 @@ pub(crate) struct Facts {
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
     /// What `agl query interval` found at [`Env::interval_at`], in its
     /// unit (design 633).
-    pub(crate) interval: Option<crate::query::Answer>,
+    pub(crate) interval: Option<crate::query::interval::Answer>,
 }
 
 impl Facts {

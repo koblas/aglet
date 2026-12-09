@@ -1,0 +1,5 @@
+module app.typed
+
+fn wrong() -> Int {
+  "text"
+}

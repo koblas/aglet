@@ -101,11 +101,18 @@ impl<'a> Ast<'a> {
         let mut out = String::new();
         let mut at = span.start as usize;
         let end = span.end as usize;
-        let comments = self.parsed.tokens.iter().filter(|t| {
-            matches!(t.kind, TokenKind::Comment | TokenKind::DocComment)
-                && t.span.start >= span.start
-                && t.span.end <= span.end
-        });
+        // Tokens are in source order: start at the first in the span.
+        let tokens = &self.parsed.tokens;
+        let first = tokens.partition_point(|t| t.span.start < span.start);
+        let comments = tokens
+            .get(first..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|t| t.span.start < span.end)
+            .filter(|t| {
+                matches!(t.kind, TokenKind::Comment | TokenKind::DocComment)
+                    && t.span.end <= span.end
+            });
         for c in comments {
             out.push_str(self.src.get(at..c.span.start as usize).unwrap_or_default());
             out.push(' ');

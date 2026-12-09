@@ -1,0 +1,21 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+type Other = { n: Int }
+
+impl Point {
+  fn norm(self) -> Int {
+    self.x + self.y
+  }
+}
+
+impl Other {
+  fn norm(self) -> Int {
+    self.n
+  }
+}
+
+fn run(p: Point, o: Other) -> Int {
+  p.norm() + o.norm() + p.norm()
+}

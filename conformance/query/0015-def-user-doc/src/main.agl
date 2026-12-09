@@ -1,0 +1,7 @@
+module app
+
+/// Scales x by a factor.
+/// Never traps.
+fn scale(x: Int; by: Int) -> Int {
+  x * by
+}

@@ -1,0 +1,23 @@
+module app
+
+// A call on a `Point` is a call of `Point.area`; one through the bound
+// `T: Shape` is a call of `Shape.area` only.
+type Point = { x: Int, y: Int }
+
+interface Shape {
+  fn area(self) -> Int
+}
+
+impl Shape for Point {
+  fn area(self) -> Int {
+    self.x * self.y
+  }
+}
+
+fn size(p: Point) -> Int {
+  p.area()
+}
+
+fn any<T: Shape>(s: T) -> Int {
+  s.area()
+}

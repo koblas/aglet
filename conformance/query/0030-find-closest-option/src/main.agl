@@ -1,0 +1,11 @@
+module app
+
+fn index_of(text: String; part: String) -> Option<Int> { None }
+
+fn find_pos(text: String; part: String) -> Result<Int, String> {
+  Err("none")
+}
+
+fn unrelated(n: Int) -> Bool {
+  n > 0
+}

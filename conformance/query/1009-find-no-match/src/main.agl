@@ -1,0 +1,5 @@
+module app
+
+fn only(n: Int) -> Bool {
+  n > 0
+}

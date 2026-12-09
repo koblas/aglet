@@ -1,0 +1,3 @@
+app
+  fn pick(x: Option<Digit>) -> Int
+  fn chain(x: Option<Tiny>) -> Int

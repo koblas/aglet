@@ -1,0 +1,4 @@
+module lib
+
+// Does not parse: left out, and the rest of the dependency still answers.
+pub fn broken( {

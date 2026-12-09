@@ -276,6 +276,36 @@ pub(crate) struct StdSigs {
     /// The `(owner, name)` keys of [`Self::listing`] whose file the
     /// interpreter does not run yet.
     unbuilt: HashMap<&'static str, HashSet<String>>,
+    /// Every declaration of the embedded files, in file and source order,
+    /// as `agl query` lists them (design 632).
+    pub(crate) decls: Vec<StdDecl>,
+}
+
+/// One declaration of an embedded file, in the notation of `api.agli`.
+#[derive(Clone, Debug)]
+pub(crate) struct StdDecl {
+    /// The std module whose file holds it; `None` for the prelude's.
+    pub(crate) module: Option<&'static str>,
+    /// The type it is a member of, or the type it declares or heads.
+    pub(crate) owner: Option<Owner>,
+    pub(crate) kind: StdDeclKind,
+    /// Its name; for a [`StdDeclKind::Head`], the owner as the header
+    /// writes it (`Option<T>`).
+    pub(crate) name: String,
+    /// Its text on one line, comments left out.
+    pub(crate) text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StdDeclKind {
+    /// An `impl` header line naming its owner.
+    Head,
+    Method,
+    AssocFn,
+    Function,
+    Constant,
+    Type,
+    Interface,
 }
 
 impl StdSigs {
@@ -572,7 +602,16 @@ impl Lower<'_, '_> {
                     header = None;
                     self.impl_line(item);
                 }
-                Some(SyntaxKind::ImplDecl) => header = self.header(item),
+                Some(SyntaxKind::ImplDecl) => {
+                    header = self.header(item);
+                    let target = ast
+                        .nodes(item)
+                        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type));
+                    if let (Some(h), Some(t)) = (&header, target) {
+                        let head = ast.one_line(ast.span(t));
+                        self.decl(Some(h.owner), StdDeclKind::Head, head, item);
+                    }
+                }
                 Some(SyntaxKind::FnDecl) if ast.has_keyword(item, Keyword::Pub) => {
                     header = None;
                     let Some(m) = module else {
@@ -580,6 +619,7 @@ impl Lower<'_, '_> {
                         continue;
                     };
                     if let Some((name, sig)) = self.function(item, None) {
+                        self.decl(None, StdDeclKind::Function, name.clone(), item);
                         if !self.built {
                             self.out.unbuilt.entry(m).or_default().insert(name.clone());
                         }
@@ -591,6 +631,7 @@ impl Lower<'_, '_> {
                     Some(h) => {
                         let owner = h.owner;
                         if let Some((name, sig)) = self.function(item, Some(h)) {
+                            self.member_decl(owner, &name, &sig, item);
                             self.add_member(owner, name, sig);
                         }
                     }
@@ -599,10 +640,24 @@ impl Lower<'_, '_> {
                 Some(SyntaxKind::TypeDecl) => {
                     header = None;
                     self.type_decl(item);
+                    let key = module
+                        .zip(ast.upper(item))
+                        .and_then(|(m, t)| std_type(m, ast.text(t)));
+                    if let Some((m, n)) = key {
+                        let owner = Some(Owner::Std(m, n));
+                        self.decl(owner, StdDeclKind::Type, n.to_string(), item);
+                    }
                 }
                 Some(SyntaxKind::InterfaceDecl) => {
                     header = None;
                     self.interface(item);
+                    let key = module
+                        .zip(ast.upper(item))
+                        .and_then(|(m, t)| std_type(m, ast.text(t)));
+                    if let Some((m, n)) = key {
+                        let owner = Some(Owner::Std(m, n));
+                        self.decl(owner, StdDeclKind::Interface, n.to_string(), item);
+                    }
                 }
                 Some(SyntaxKind::AssocSig) => {
                     let Some(h) = &header else {
@@ -616,17 +671,47 @@ impl Lower<'_, '_> {
                     }
                     let owner = h.owner;
                     if let Some((name, sig)) = self.function(item, Some(h)) {
+                        self.member_decl(owner, &name, &sig, item);
                         self.add_member(owner, name, sig);
                     }
                 }
                 Some(SyntaxKind::ConstDecl) => match self.module {
-                    Some(m) => self.constant(m, item),
+                    Some(m) => {
+                        self.constant(m, item);
+                        let name = ast.lower(item).map(|t| ast.text(t).to_string());
+                        if let Some(name) = name {
+                            self.decl(None, StdDeclKind::Constant, name, item);
+                        }
+                    }
                     None => self.unknown = true,
                 },
                 Some(SyntaxKind::ModuleDecl) => {}
                 _ => self.unknown = true,
             }
         }
+    }
+
+    /// Records declaration `item` for `agl query`.
+    fn decl(&mut self, owner: Option<Owner>, kind: StdDeclKind, name: String, item: u32) {
+        let text = self.ast.one_line(self.ast.span(item));
+        self.out.decls.push(StdDecl {
+            module: self.module,
+            owner,
+            kind,
+            name,
+            text,
+        });
+    }
+
+    /// Records member `name` of `owner`, a method when `sig` takes a
+    /// receiver.
+    fn member_decl(&mut self, owner: Owner, name: &str, sig: &Sig, item: u32) {
+        let kind = if sig.receiver.is_some() {
+            StdDeclKind::Method
+        } else {
+            StdDeclKind::AssocFn
+        };
+        self.decl(Some(owner), kind, name.to_string(), item);
     }
 
     /// A bodiless `pub let name: Type` of module `m`.

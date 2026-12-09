@@ -1,0 +1,9 @@
+module lib
+
+pub fn twice(n: Int) -> Int {
+  n * 2
+}
+
+fn secret(n: Int) -> Int {
+  n + 1
+}

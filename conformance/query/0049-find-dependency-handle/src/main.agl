@@ -1,0 +1,8 @@
+module app
+
+// The dependency is named by its handle `util`, not its package name `lib`.
+import util
+
+fn run() -> Int {
+  util.twice(1)
+}

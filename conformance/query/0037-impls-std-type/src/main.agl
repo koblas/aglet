@@ -1,0 +1,7 @@
+module app
+
+// `impls` of a prelude type lists the interfaces it implements, with the
+// prelude as their location.
+fn first(xs: List<Int>) -> Ordering {
+  xs.len().cmp(1)
+}

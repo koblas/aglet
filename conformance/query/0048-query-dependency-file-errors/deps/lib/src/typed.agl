@@ -1,0 +1,6 @@
+module lib
+
+// A type error: the file is still answered from.
+pub fn wrong() -> Int {
+  "no"
+}

@@ -1,0 +1,5 @@
+module app
+
+pub fn kept() -> Int {
+  1
+}

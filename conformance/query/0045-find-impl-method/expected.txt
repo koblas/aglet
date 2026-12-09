@@ -1,0 +1,3 @@
+Point
+  fn norm(self) -> Int
+  fn area(self) -> Int

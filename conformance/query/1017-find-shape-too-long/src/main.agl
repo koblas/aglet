@@ -1,0 +1,6 @@
+module app
+
+// A shape with more than 16 top-level `->` is refused before it is split.
+fn one() -> Int {
+  1
+}

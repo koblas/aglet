@@ -1,0 +1,8 @@
+module app.time
+
+// `time` names `std.time` too; only this module declares `Stamp`.
+pub type Stamp = { n: Int }
+
+pub fn ticks(s: Stamp) -> Int {
+  s.n
+}

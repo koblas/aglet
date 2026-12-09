@@ -1,0 +1,8 @@
+Point
+  x: Int
+  y: Int
+  fn norm(self) -> Int
+  Point.origin() -> Point
+  impl Shape
+  impl Data
+  impl Json

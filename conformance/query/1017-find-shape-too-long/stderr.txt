@@ -1,0 +1,1 @@
+agl: shape `Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int` has 17 top-level `->`; a shape has at most 16

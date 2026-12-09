@@ -1,0 +1,9 @@
+module app
+
+fn has<T: Data>(xs: List<T>, x: T) -> Bool {
+  xs.contains(x)
+}
+
+fn keep(xs: List<fn(Int) -> Int>) -> Bool {
+  xs.is_empty()
+}

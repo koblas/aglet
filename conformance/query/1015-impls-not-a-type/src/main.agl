@@ -1,0 +1,10 @@
+module app
+
+// `impls` takes a type or an interface, not a method.
+type Point = { x: Int, y: Int }
+
+impl Point {
+  fn norm(self) -> Int {
+    self.x * self.x + self.y * self.y
+  }
+}

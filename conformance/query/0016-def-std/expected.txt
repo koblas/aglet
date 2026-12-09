@@ -1,0 +1,2 @@
+prelude
+fn is_some(self) -> Bool

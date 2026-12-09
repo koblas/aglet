@@ -1,0 +1,20 @@
+module app
+
+// `area` comes from `impl Shape for Point`: it is `Point`'s, and found.
+type Point = { x: Int, y: Int }
+
+interface Shape {
+  fn area(self) -> Int
+}
+
+impl Point {
+  fn norm(self) -> Int {
+    self.x * self.x + self.y * self.y
+  }
+}
+
+impl Shape for Point {
+  fn area(self) -> Int {
+    self.x * self.y
+  }
+}

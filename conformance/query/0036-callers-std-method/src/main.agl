@@ -1,0 +1,19 @@
+module app
+
+// Only calls that resolve to `String.len` are listed: `Bag.len` has the
+// same spelling, and so does the comment `len`.
+type Bag = { items: List<Int> }
+
+impl Bag {
+  fn len(self) -> Natural {
+    self.items.len()
+  }
+}
+
+fn total(a: String, b: Bag) -> Int {
+  a.len() + b.len()
+}
+
+fn twice(a: String) -> Int {
+  a.len() + a.len()
+}

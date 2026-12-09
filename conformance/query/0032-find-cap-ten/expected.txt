@@ -1,0 +1,12 @@
+No exact match. Closest:
+  app
+    fn f01(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f02(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f03(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f04(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f05(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f06(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f07(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f08(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f09(a: String; b: String) -> Bool // returns Bool, not Int
+    fn f10(a: String; b: String) -> Bool // returns Bool, not Int

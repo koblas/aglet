@@ -1,0 +1,8 @@
+module app
+
+type Tag = String len 1..=10
+
+// `String` has no `Mul`: the impl never runs, and gives no row.
+impl Mul for Tag {
+  fn mul(self, other: Tag) -> Tag { self }
+}

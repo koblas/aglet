@@ -1,0 +1,4 @@
+find
+T, List<T> -> Bool
+--in
+prelude

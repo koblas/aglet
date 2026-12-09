@@ -1,0 +1,13 @@
+module app.geo
+
+pub type Point = { x: Int, y: Int }
+
+pub fn norm(p: Point) -> Int {
+  p.x + p.y
+}
+
+impl Point {
+  pub fn sum(self) -> Int {
+    self.x + self.y
+  }
+}

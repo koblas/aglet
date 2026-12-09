@@ -1,0 +1,7 @@
+Int  src/main.agl:11:1
+Natural  src/main.agl:11:1
+Positive  src/main.agl:11:1
+Byte  src/main.agl:11:1
+Status  src/main.agl:11:1
+Port  src/main.agl:11:1
+Digit  src/main.agl:11:1
