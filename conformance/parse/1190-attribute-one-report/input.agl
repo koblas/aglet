@@ -1,0 +1,18 @@
+// Pins one diagnostic per root cause for attributes (fix pass): a misspelt @budget
+// above a bench does not also report the missing budget; a name with a lexical
+// error is not also unknown; an attribute between variants does not also cost a
+// missing variant; unclosed arguments at the end of the file are only unclosed.
+
+module app
+
+@Budget(time: 1)
+bench "b" {
+  let _ = 1
+}
+
+@déprecated
+fn f() {}
+
+type T = | A | @deprecated | B
+
+@deprecated(

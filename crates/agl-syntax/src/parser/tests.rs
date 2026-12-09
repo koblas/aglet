@@ -262,7 +262,7 @@ fn recovery_reports_one_cause() {
             &["syntax-token-unexpected"],
         ),
         (
-            "module m\nimpl Foo\nfn f() {}\nbench \"t\" budget(time: 1) {}\n",
+            "module m\nimpl Foo\nfn f() {}\n@budget(time: 1)\nbench \"t\" {}\n",
             &["syntax-token-unexpected"],
         ),
         // Doc comments in skipped text add no E0060.
@@ -322,17 +322,17 @@ fn recovery_reports_one_cause() {
             &["syntax-literal-not-plain"],
         ),
         (
-            "module m\nbench f\"a{b}\" budget(time: 1) {}\n",
+            "module m\n@budget(time: 1)\nbench f\"a{b}\" {}\n",
             &["syntax-literal-not-plain"],
         ),
         ("module m\nfn t() {\n  assert x, f\"m{y}\"\n}\n", &[]),
         // Without a placeholder, E0006 alone covers an `f` there.
         (
-            "module m\nbench f\"a\" budget(time: 1) {}\n",
+            "module m\n@budget(time: 1)\nbench f\"a\" {}\n",
             &["lex-placeholder-missing"],
         ),
         // Braces in a plain literal are characters.
-        ("module m\nbench \"a{b}\" budget(time: 1) {}\n", &[]),
+        ("module m\n@budget(time: 1)\nbench \"a{b}\" {}\n", &[]),
         // A test in another language's form is E0043, once per site.
         ("module m\ntest t {}\n", &["foreign-test-form"]),
         (
@@ -398,7 +398,6 @@ fn empty_lists_are_rejected() {
         "fn f(;) {}",
         "fn f(a: Int;) {}",
         "type P = {}",
-        "bench \"b\" budget() {}",
         "interface I {\n  law l() {}\n}",
     ];
     let wrong: Vec<String> = cases
@@ -474,10 +473,6 @@ fn every_message_is_reachable() {
         (
             "module m\ntype X = Int in 5\n",
             "expected `..<`, `..=` or `..`",
-        ),
-        (
-            "module m\nbench \"b\" budget(speed: 1) {}\n",
-            "expected `time`, `allocs`, `bytes` or `copied`",
         ),
         ("module m\nfn f() 5 {}\n", "expected `{`"),
         ("let x = a.(b)\n", "expected a field or method name"),

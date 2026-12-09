@@ -1,0 +1,19 @@
+module app.vault
+
+pub opaque type Token = { secret: Int }
+
+fn hidden(n: Int) -> Int { n }
+
+@deprecated("use vault.open_v2")
+pub fn open(n: Int) -> Int {
+  hidden(n)
+}
+
+pub fn make_token() -> Token {
+  Token(1)
+}
+
+@deprecated("use vault.reveal_v2")
+pub fn reveal(t: Token) -> Int {
+  t.secret
+}

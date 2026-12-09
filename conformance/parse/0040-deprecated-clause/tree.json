@@ -6,6 +6,16 @@
   "newline \n",
   "newline \n",
   ["FnDecl",
+    ["Attribute",
+      "punct @",
+      "lower deprecated",
+      "punct (",
+      ["AttrArg",
+        ["StringLit", "string_start \"", "string_part use price_of", "string_end \""]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword pub",
     "keyword fn",
     "lower lookup",
@@ -42,12 +52,6 @@
       ]
     ],
     "newline \n",
-    ["Clause",
-      "keyword deprecated",
-      "lower use",
-      ["FnPath", "lower price_of"]
-    ],
-    "newline \n",
     ["Block",
       "punct {",
       "newline \n",
@@ -78,6 +82,16 @@
   "newline \n",
   "newline \n",
   ["FnDecl",
+    ["Attribute",
+      "punct @",
+      "lower deprecated",
+      "punct (",
+      ["AttrArg",
+        ["StringLit", "string_start \"", "string_part use pricing.b", "string_end \""]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword fn",
     "lower a",
     ["ParamList",
@@ -101,12 +115,6 @@
       ]
     ],
     "newline \n",
-    ["Clause",
-      "keyword deprecated",
-      "lower use",
-      ["FnPath", "lower pricing", "punct .", "lower b"]
-    ],
-    "newline \n",
     ["Block",
       "punct {",
       "newline \n",
@@ -120,27 +128,37 @@
   "newline \n",
   "newline \n",
   ["FnDecl",
+    ["Attribute",
+      "punct @",
+      "lower deprecated",
+      "punct (",
+      ["AttrArg",
+        ["StringLit", "string_start \"", "string_part use Money.zero", "string_end \""]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword fn",
     "lower c",
     ["ParamList", "punct (", "punct )"],
-    ["Clause",
-      "keyword deprecated",
-      "lower use",
-      ["FnPath", "upper Money", "punct .", "lower zero"]
-    ],
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",
   "newline \n",
   ["FnDecl",
+    ["Attribute",
+      "punct @",
+      "lower deprecated",
+      "punct (",
+      ["AttrArg",
+        ["StringLit", "string_start \"", "string_part use pricing.Money.zero", "string_end \""]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword fn",
     "lower d",
     ["ParamList", "punct (", "punct )"],
-    ["Clause",
-      "keyword deprecated",
-      "lower use",
-      ["FnPath", "lower pricing", "punct .", "upper Money", "punct .", "lower zero"]
-    ],
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",

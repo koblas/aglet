@@ -1,39 +1,163 @@
 [
   {
-    "code": "syntax-token-unexpected",
-    "docs": "agl explain syntax-token-unexpected",
-    "fixes": [],
-    "message": "expected `{`, found `.`",
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 3
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use a.B.c.d\")\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated(\"use a.B.c.d\")` above the declaration"
+      }
+    ],
+    "message": "`deprecated use a.B.c.d` is the old spelling; write `@deprecated(\"use a.B.c.d\")` on the line above",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 29,
+        "col": 30,
         "line": 3
       },
       "file": "input.agl",
       "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use A.b.C\")\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated(\"use A.b.C\")` above the declaration"
+      }
+    ],
+    "message": "`deprecated use A.b.C` is the old spelling; write `@deprecated(\"use A.b.C\")` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
         "col": 28,
-        "line": 3
-      }
-    }
-  },
-  {
-    "code": "syntax-token-unexpected",
-    "docs": "agl explain syntax-token-unexpected",
-    "fixes": [],
-    "message": "expected `{`, found `.`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 27,
         "line": 5
       },
       "file": "input.agl",
       "start": {
-        "col": 26,
+        "col": 8,
         "line": 5
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "@deprecated\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated` above the declaration"
+      }
+    ],
+    "message": "`deprecated use` is the old spelling; write `@deprecated` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 7
       }
     }
   },
@@ -41,7 +165,7 @@
     "code": "syntax-token-unexpected",
     "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
-    "message": "expected the replacement function's name, found `1`",
+    "message": "expected `{`, found `1`",
     "related": [],
     "severity": "error",
     "span": {

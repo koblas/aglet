@@ -74,43 +74,5 @@
         "line": 23
       }
     }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `billing.nothing` does not name a function",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 33,
-        "line": 28
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 28
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `billing.Money.total` must have the same signature: `self` has type `Self` where the deprecated function has `Self`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 39,
-        "line": 36
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 36
-      }
-    }
   }
 ]

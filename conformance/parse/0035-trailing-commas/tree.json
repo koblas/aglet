@@ -328,36 +328,39 @@
   "newline \n",
   "newline \n",
   ["BenchDecl",
+    ["Attribute",
+      "punct @",
+      "lower budget",
+      "punct (",
+      ["AttrArg",
+        "lower time",
+        "punct :",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower time"],
+            "punct .",
+            "lower ms"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 1"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["AttrArg",
+        "lower allocs",
+        "punct :",
+        ["Literal", "int 0"]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword bench",
     ["StringLit", "string_start \"", "string_part b", "string_end \""],
-    "keyword budget",
-    "punct (",
-    ["Budget",
-      "lower time",
-      "punct :",
-      ["CallExpr",
-        ["FieldExpr",
-          ["NameExpr", "lower time"],
-          "punct .",
-          "lower ms"
-        ],
-        ["ArgList",
-          "punct (",
-          ["Arg",
-            ["Literal", "int 1"]
-          ],
-          "punct )"
-        ]
-      ]
-    ],
-    "punct ,",
-    ["Budget",
-      "lower allocs",
-      "punct :",
-      ["Literal", "int 0"]
-    ],
-    "punct ,",
-    "punct )",
     ["Block",
       "punct {",
       "newline \n",

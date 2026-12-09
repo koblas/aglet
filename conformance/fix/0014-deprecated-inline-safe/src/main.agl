@@ -1,0 +1,29 @@
+module app
+
+import app.old
+
+// Pins the safe inline fix. Every call below is safe: pure arguments (reorder, AT-4),
+// or each parameter once in declared order (lookup, total). A non-atomic argument is
+// wrapped in parens; so is a non-atomic body inside an operator. The fix adds the
+// `app.pricing` import this file lacks and qualifies the body's names for it.
+
+type Box = { w: Int }
+
+impl Box {
+  @deprecated
+  fn size(self) -> Int { self.area() }
+
+  fn area(self) -> Int { self.w }
+}
+
+fn tally(x: Int; y: Int) -> Int {
+  old.reorder(x, b: y) + old.lookup(x + y, qty: y * x) + old.keep()
+}
+
+fn scaled(x: Int; y: Int) -> Int {
+  old.total(x, b: y) * old.keep()
+}
+
+fn measure(b: Box) -> Int {
+  b.size()
+}

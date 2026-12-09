@@ -6,6 +6,7 @@
 //! marker API, and [`crate::tree::build`] turns them into the tree after the
 //! parse, adding trivia.
 
+mod attrs;
 mod cursor;
 mod exprs;
 mod idioms;

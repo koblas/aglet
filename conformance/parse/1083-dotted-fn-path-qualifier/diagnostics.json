@@ -1,80 +1,108 @@
 [
   {
-    "code": "name-qualifier-invalid",
-    "docs": "agl explain name-qualifier-invalid",
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
-            "replace": "accounts",
+            "replace": "",
             "span": {
               "end": {
-                "col": 38,
+                "col": 43,
                 "line": 3
               },
               "file": "input.agl",
               "start": {
-                "col": 23,
+                "col": 7,
+                "line": 3
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use ledger.accounts.post\")\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
                 "line": 3
               }
             }
           }
         ],
-        "title": "write `accounts`"
+        "title": "write `@deprecated(\"use ledger.accounts.post\")` above the declaration"
       }
     ],
-    "message": "a qualifier is one name: import `ledger.accounts` and write `accounts.post`, or its alias in place of `accounts`",
+    "message": "`deprecated use ledger.accounts.post` is the old spelling; write `@deprecated(\"use ledger.accounts.post\")` on the line above",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 38,
+        "col": 43,
         "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 23,
+        "col": 8,
         "line": 3
       }
     }
   },
   {
-    "code": "name-qualifier-invalid",
-    "docs": "agl explain name-qualifier-invalid",
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
-            "replace": "quotes",
+            "replace": "",
             "span": {
               "end": {
-                "col": 33,
+                "col": 43,
                 "line": 5
               },
               "file": "input.agl",
               "start": {
-                "col": 23,
+                "col": 7,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use app.quotes.Money.usd\")\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
                 "line": 5
               }
             }
           }
         ],
-        "title": "write `quotes`"
+        "title": "write `@deprecated(\"use app.quotes.Money.usd\")` above the declaration"
       }
     ],
-    "message": "a qualifier is one name: import `app.quotes` and write `quotes.Money`, or its alias in place of `quotes`",
+    "message": "`deprecated use app.quotes.Money.usd` is the old spelling; write `@deprecated(\"use app.quotes.Money.usd\")` on the line above",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 33,
+        "col": 43,
         "line": 5
       },
       "file": "input.agl",
       "start": {
-        "col": 23,
+        "col": 8,
         "line": 5
       }
     }

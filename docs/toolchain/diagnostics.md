@@ -96,8 +96,11 @@ imports, items, visibility, deprecation and local names:
 | `name-binding-unused` | An unused binding. The fix writes `_` |
 | `import-name-unused` | An unused import. The safe fix removes it |
 | `name-plain-placeholder-forbidden` | `{name}` in a plain literal where `name` is a binding: a missing `f` |
-| `name-function-deprecated` | A use of a deprecated function. The safe fix renames it to the replacement its `deprecated use` clause names, importing that module when the file does not yet |
-| `name-deprecated-replacement-invalid` | A `deprecated use` replacement that does not exist, is not visible where the deprecated function is, has another signature, or is itself deprecated |
+| `name-function-deprecated` | A use of a `@deprecated` function, method or type outside test files. For a function whose body is one expression, the fix puts the body in place of the call, importing what the file lacks: safe when nothing is evaluated twice, dropped or reordered, review otherwise |
+| `name-attribute-unknown` | An `@name` that is not `deprecated`, `noalloc` or `budget` |
+| `syntax-attribute-forbidden` | An attribute where it cannot sit: on the wrong declaration, a statement, a field or variant, a repeat, or with no declaration after it |
+| `call-attribute-arguments-mismatch` | An attribute's arguments do not fit it, or a bench has no `@budget` |
+| `syntax-attribute-spelling-stale` | An old spelling (`noalloc`, `deprecated use f`, `budget(...)` after a bench's name). The safe fix writes the attribute |
 | `name-self-misplaced` | A `self` parameter outside a method's receiver: in a free function, or after another parameter |
 | `type-main-signature-invalid` | A root-module `pub fn main` not of the shape `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, at the first part that differs |
 | `name-item-duplicate` | An item declared twice in one module |

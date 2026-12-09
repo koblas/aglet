@@ -1,0 +1,32 @@
+module m
+
+// Pins AT-14: doc lines and attributes may interleave, an attribute may share its
+// declaration's line; the formatter prints doc lines, then attributes, one per
+// line, at the declaration's indentation.
+
+@deprecated
+/// Doc below the attribute.
+fn a() -> Int { 1 }
+
+@noalloc fn b() -> Int { 1 }
+
+@noalloc
+/// First doc.
+@deprecated
+/// Second doc.
+fn d() -> Int { 1 }
+
+type T = { n: Int }
+
+impl T {
+    @deprecated
+    /// Method doc.
+    @noalloc
+    fn e(self) -> Int { self.n }
+
+  @noalloc fn f(self) -> Int { self.n }
+}
+
+@budget(allocs: 0) bench "g" {
+  let _ = 1
+}

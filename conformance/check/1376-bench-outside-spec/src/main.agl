@@ -9,16 +9,19 @@ pub fn sum(xs: List<Int>) -> Int {
 }
 
 // A bench outside `spec/` is E0800, once per bench, at `bench`.
-bench "sum" budget(allocs: 0) {
+@budget(allocs: 0)
+bench "sum" {
   let _ = sum([1, 2])
 }
 
-bench "sum again" budget(allocs: 0) {
+@budget(allocs: 0)
+bench "sum again" {
   let _ = sum([3])
 }
 
 // `Test` inside a misplaced bench is the bench's root cause: E0800 once,
 // at `bench`.
-bench "with a test value" budget(allocs: 0) {
+@budget(allocs: 0)
+bench "with a test value" {
   let _ = fn(t: Test) {}
 }

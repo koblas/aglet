@@ -1,0 +1,3 @@
+fixed src/main.agl
+src/main.agl:22:11-22:15: error[name-function-deprecated] `zero` is deprecated
+  docs: agl explain name-function-deprecated

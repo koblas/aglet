@@ -12,6 +12,5 @@ pub fn total(n: Int) -> Int {
   private_total(n)
 }
 
-pub fn old_total(n: Int) -> Int
-  deprecated use total
-{ n }
+@deprecated("use total")
+pub fn old_total(n: Int) -> Int { n }

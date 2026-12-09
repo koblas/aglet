@@ -1,0 +1,31 @@
+module app
+
+pub type Money = { cents: Int }
+
+@deprecated
+@noalloc
+fn double(self) -> Money {
+  self.twice()
+}
+
+fn twice(self) -> Money
+
+@deprecated("use Wide")
+pub type Narrow = { n: Int }
+
+@noalloc
+pub fn fast(n: Int) -> Int
+
+@deprecated
+pub fn internal(sku: String) -> Int
+
+/// Old lookup.
+@deprecated("use price_of")
+pub fn lookup(sku: String) -> Int {
+  price_of(sku)
+}
+
+pub fn price_of(sku: String) -> Int
+
+@deprecated
+pub fn two_stmts(sku: String) -> Int

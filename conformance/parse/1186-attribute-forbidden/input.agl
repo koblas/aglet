@@ -1,0 +1,39 @@
+module m
+
+// Pins rule 2 and AT-2: syntax-attribute-forbidden when the host is not in the
+// table, or the same attribute is repeated on one declaration.
+
+fn statement() -> Int {
+  @noalloc // error: syntax-attribute-forbidden (statement)
+  let x = 1
+  x
+}
+
+interface Shape {
+  @deprecated // error: syntax-attribute-forbidden (interface member)
+  fn area(self) -> Int
+}
+
+@deprecated // error: syntax-attribute-forbidden (let constant)
+let limit: Int = 3
+
+@budget(allocs: 0) // error: syntax-attribute-forbidden (@budget on a function)
+fn on_fn() -> Int { 1 }
+
+@noalloc // error: syntax-attribute-forbidden (@noalloc on a type)
+type Pair = { a: Int, b: Int }
+
+@deprecated // error: syntax-attribute-forbidden (the second @deprecated, AT-2)
+@deprecated
+fn twice() -> Int { 1 }
+
+@deprecated // error: syntax-attribute-forbidden (@deprecated on an interface)
+interface Marker {
+  fn mark(self) -> Int
+}
+
+@noalloc // error: syntax-attribute-forbidden (@noalloc on a bench)
+@budget(allocs: 0)
+bench "b" {
+  let _ = 1
+}

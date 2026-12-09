@@ -1079,7 +1079,7 @@ impl Walk<'_, '_> {
                 self.mut_self_call(n, &sig, member);
             }
             self.take_receiver(n, &sig);
-            self.deprecated_method(bt, it, member, span);
+            self.deprecated_method(n, bt, it, member, span);
             self.note_requires(n, it, true);
             return self.sig_value(n, member.to_string(), &sig, Some(bt));
         }
@@ -1249,7 +1249,7 @@ impl Walk<'_, '_> {
     /// E0170 when method `it`, reached through a method call, is
     /// deprecated and its clause is usable; the safe fix renames the
     /// member (design 012).
-    fn deprecated_method(&mut self, t: &Ty, it: &Item, member: &str, span: Span) {
+    fn deprecated_method(&mut self, n: u32, t: &Ty, it: &Item, member: &str, span: Span) {
         let Some(Some(repl)) = self.env.deps.by_decl.get(&(it.unit, it.node)) else {
             return;
         };
@@ -1257,23 +1257,95 @@ impl Walk<'_, '_> {
         if self.env.pkg.is_test(self.unit) {
             return;
         }
+        // A deprecated method's call to itself is not a use (AT-19).
+        let (own, at) = (self.ast.span(it.node), self.ast.span(n));
+        if self.unit == it.unit && own.start <= at.start && at.end <= own.end {
+            return;
+        }
         // A private method used from another module already has its E0197.
         if !it.public && self.env.module_of(it.unit) != Some(self.module) {
             return;
         }
-        let to = repl.name.clone();
         let tn = self.head_name(t);
-        let d = Diagnostic::error(
+        let written = format!("{tn}.{member}");
+        let mut d = Diagnostic::error(
             "name-function-deprecated",
             span,
-            format!("`{tn}.{member}` is deprecated: use `{tn}.{to}`"),
-        )
-        .with_fix(
-            format!("rename the call to `{to}`"),
-            Applicability::Safe,
-            vec![Edit { span, replace: to }],
+            crate::scope::deprecated_message(&written, repl.message.as_deref()),
         );
+        if let Some((p, added)) = repl
+            .migration
+            .as_deref()
+            .and_then(|mig| self.method_inline(n, mig))
+        {
+            let mut title = format!("replace the call with the body of `{written}`");
+            for path in added {
+                title = format!("{title} and import `{path}`");
+            }
+            d.fixes.push(agl_syntax::diag::Fix {
+                title,
+                applicability: p.applicability,
+                edits: p.edits,
+            });
+        }
         self.out.push(d);
+    }
+
+    /// The inline fix of a deprecated method call at `n` (the call or its
+    /// `x.m` callee), with the imports it adds, as the function path's
+    /// (`scope.rs` `deprecated_use`) does. A name the body would import is
+    /// checked against the file's imports and items, not against the
+    /// unresolved names the scope walk saw.
+    fn method_inline(
+        &self,
+        n: u32,
+        mig: &crate::inline::Migration,
+    ) -> Option<(crate::inline::Planned, Vec<String>)> {
+        use crate::inline;
+        let ast = &self.ast;
+        let (call, field) = match ast.kind(n)? {
+            SyntaxKind::CallExpr => (n, ast.nodes(n).next()?),
+            SyntaxKind::FieldExpr => (*inline::ancestors(ast, n).last()?, n),
+            _ => return None,
+        };
+        if ast.kind(call) != Some(SyntaxKind::CallExpr) || ast.nodes(call).next() != Some(field) {
+            return None;
+        }
+        let receiver = ast.nodes(field).next()?;
+        let imports = self.env.imports.get(self.unit)?;
+        let table = self.env.table(self.module)?;
+        let caller = inline::Caller {
+            pkg: self.env.pkg,
+            unit: self.unit,
+            module: self.module,
+            table,
+            imports,
+        };
+        let names = &self.env.deps.names;
+        let t = inline::texts(&caller, mig, |h| names.bound_at(ast, self.unit, call, h))?;
+        let site = inline::Site {
+            ast,
+            unit: self.unit,
+            module: self.module,
+            call,
+            receiver: Some(receiver),
+            names,
+            table,
+            imports,
+            generic: &self.env.deps.generic,
+        };
+        let mut planned = inline::plan(&site, mig, &t.texts)?;
+        let mut added = Vec::new();
+        for (path, seg) in &t.adds {
+            if imports.by_name.contains_key(seg) || table.lower.contains_key(seg) {
+                return None;
+            }
+            planned
+                .edits
+                .extend(crate::scope::import_edits(ast, imports, path, None));
+            added.push(path.clone());
+        }
+        Some((planned, added))
     }
 
     /// The type of `T.member` for package type `ty` of module `m`.

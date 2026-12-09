@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 12
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
         "col": 1,
-        "line": 12
+        "line": 13
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 16
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
         "col": 1,
-        "line": 16
+        "line": 18
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 22
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
         "col": 1,
-        "line": 22
+        "line": 25
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 8
+        "line": 9
       },
       "file": "src/x_test.agl",
       "start": {
         "col": 1,
-        "line": 8
+        "line": 9
       }
     }
   }

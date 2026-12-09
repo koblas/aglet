@@ -1,0 +1,8 @@
+module app.shop
+
+import app.billing as bill
+import app.shop.billing
+
+pub fn total(sku: String) -> Int {
+  bill.fee(sku) + billing.rate()
+}

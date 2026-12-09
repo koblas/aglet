@@ -120,7 +120,7 @@ fn is_combining_mark(c: char) -> bool {
 /// block spreads over lines (L-23).
 const PLACEHOLDER_LINES: usize = 8;
 
-const PUNCT_CHARS: &str = "+-*/%=!<>&|.?,:;()[]{}";
+const PUNCT_CHARS: &str = "+-*/%=!<>&|.?,:;()[]{}@";
 
 /// Whether `c` can begin a token, or is whitespace the lexer handles.
 fn starts_token(c: char) -> bool {
@@ -586,6 +586,7 @@ impl<'a> Lexer<'a> {
             ('.', Some('.')) => (2, DotDot),
             ('.', _) => (1, Dot),
             ('?', _) => (1, Question),
+            ('@', _) => (1, At),
             (',', _) => (1, Comma),
             (':', _) => (1, Colon),
             (';', _) => (1, Semi),
@@ -1755,7 +1756,7 @@ mod tests {
 
     #[test]
     fn unexpected_runs_report_once() {
-        assert_eq!(codes("@@@@ x"), ["lex-character-invalid"]);
+        assert_eq!(codes("~~~~ x"), ["lex-character-invalid"]);
         assert_eq!(codes("x = 'a'"), ["lex-single-quote-forbidden"]);
     }
 

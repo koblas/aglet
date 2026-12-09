@@ -1,14 +1,89 @@
 [
   {
-    "code": "syntax-deprecated-clause-duplicate",
-    "docs": "agl explain syntax-deprecated-clause-duplicate",
-    "fixes": [],
-    "message": "a function has at most one `deprecated use` clause",
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 3
+              }
+            }
+          },
+          {
+            "replace": "@deprecated(\"use a\")\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated(\"use a\")` above the declaration"
+      }
+    ],
+    "message": "`deprecated use a` is the old spelling; write `@deprecated(\"use a\")` on the line above",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 35,
+        "col": 24,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 41,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 24,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated(\"use b\")` above the declaration"
+      }
+    ],
+    "message": "`deprecated use b` is the old spelling; write `@deprecated(\"use b\")` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
         "line": 3
       },
       "file": "input.agl",

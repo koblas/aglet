@@ -1,0 +1,51 @@
+module app.spec
+
+import std.time
+import app
+
+// Pins DOC-SPEC 5 rule 3 for @budget values: `time:` is a Duration, the others are
+// Int, each a constant: a value the compile-time evaluator can evaluate, as
+// a `let` constant's initializer (decision AT-15), so a call to a pure
+// function is one and a call that reaches foreign code is not. A wrong or
+// non-constant value is call-attribute-arguments-mismatch, not a type error.
+
+let limit: time.Duration = time.ms(5)
+
+fn slow() -> time.Duration {
+  time.ms(5)
+}
+
+@budget(time: time.ms(5), allocs: 0)
+bench "accepted call" {
+  let _ = app.sum([1])
+}
+
+@budget(time: limit, allocs: 2, bytes: 1024, copied: 0)
+bench "accepted names" {
+  let _ = app.sum([1])
+}
+
+@budget(time: slow(), copied: app.sum([1]))
+bench "accepted pure calls" {
+  let _ = app.sum([1])
+}
+
+@budget(time: 5) // error: call-attribute-arguments-mismatch (Int where a Duration is wanted)
+bench "wrong type time" {
+  let _ = app.sum([1])
+}
+
+@budget(allocs: time.ms(1)) // error: call-attribute-arguments-mismatch (Duration where an Int is wanted)
+bench "wrong type allocs" {
+  let _ = app.sum([1])
+}
+
+@budget(bytes: 1.5) // error: call-attribute-arguments-mismatch (Float where an Int is wanted)
+bench "float bytes" {
+  let _ = app.sum([1])
+}
+
+@budget(copied: app.bound_of(1)) // error: call-attribute-arguments-mismatch (reaches foreign code)
+bench "foreign value" {
+  let _ = app.sum([1])
+}

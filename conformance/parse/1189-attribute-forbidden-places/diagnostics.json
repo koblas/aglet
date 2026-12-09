@@ -1,0 +1,135 @@
+[
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on a record field; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on a variant; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 12
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on a `foreign` item; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit on an `impl`; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@noalloc` cannot sit on an expression; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 25
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@noalloc` cannot sit here: no declaration follows it; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 31
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@deprecated` cannot sit here: no declaration follows it; it sits above a function, a method or a type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 34
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 34
+      }
+    }
+  }
+]

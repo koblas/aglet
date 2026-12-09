@@ -10,12 +10,12 @@
     "lower f",
     ["ParamList", "punct (", "punct )"],
     ["Clause",
-      "keyword deprecated",
+      "lower deprecated",
       "lower use",
       ["FnPath", "lower a"]
     ],
     ["Clause",
-      "keyword deprecated",
+      "lower deprecated",
       "lower use",
       ["FnPath", "lower b"]
     ],

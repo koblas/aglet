@@ -7,9 +7,8 @@ pub interface Walk {
 pub type Box = { width: Int }
 
 impl Box {
-  pub fn size(self) -> Int
-    deprecated use Box.area
-  {
+  @deprecated("use Box.area")
+  pub fn size(self) -> Int {
     self.width
   }
 

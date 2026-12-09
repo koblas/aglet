@@ -1,33 +1,14 @@
 [
   {
-    "code": "syntax-token-unexpected",
-    "docs": "agl explain syntax-token-unexpected",
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
     "fixes": [],
-    "message": "expected a pattern, found `deprecated`",
+    "message": "`deprecated use push` is the old spelling; write `@deprecated(\"use push\")` on the line above",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 4
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 7,
-        "line": 4
-      }
-    }
-  },
-  {
-    "code": "syntax-token-unexpected",
-    "docs": "agl explain syntax-token-unexpected",
-    "fixes": [],
-    "message": "expected the end of the member, found `deprecated`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 26,
+        "col": 35,
         "line": 9
       },
       "file": "input.agl",
@@ -38,15 +19,15 @@
     }
   },
   {
-    "code": "syntax-token-unexpected",
-    "docs": "agl explain syntax-token-unexpected",
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
     "fixes": [],
-    "message": "expected `=`, found `deprecated`",
+    "message": "`deprecated use h` is the old spelling; write `@deprecated(\"use h\")` on the line above",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 26,
+        "col": 32,
         "line": 12
       },
       "file": "input.agl",

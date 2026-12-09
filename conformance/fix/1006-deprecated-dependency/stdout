@@ -1,0 +1,3 @@
+fixed src/main.agl
+src/main.agl:14:3-14:17: error[name-function-deprecated] `billing.hidden` is deprecated: internal
+  docs: agl explain name-function-deprecated

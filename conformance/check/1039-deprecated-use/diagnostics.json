@@ -7,10 +7,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "rates.rate",
+            "replace": "rates.rate(\"a\")",
             "span": {
               "end": {
-                "col": 11,
+                "col": 16,
                 "line": 7
               },
               "file": "src/cost.agl",
@@ -35,10 +35,10 @@
             }
           }
         ],
-        "title": "rename the call to `rates.rate`"
+        "title": "replace the call with the body of `old.rate`"
       }
     ],
-    "message": "`old.rate` is deprecated: use `rates.rate`",
+    "message": "`old.rate` is deprecated: use rates.rate",
     "related": [],
     "severity": "error",
     "span": {
@@ -61,115 +61,54 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "sum",
+            "replace": "pricing.price_of(\"a\")",
             "span": {
               "end": {
-                "col": 10,
-                "line": 13
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 5,
-                "line": 13
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `sum`"
-      }
-    ],
-    "message": "`total` is deprecated: use `sum`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 10,
-        "line": 13
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 5,
-        "line": 13
-      }
-    }
-  },
-  {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "pricing.price_of",
-            "span": {
-              "end": {
-                "col": 17,
-                "line": 18
+                "col": 22,
+                "line": 17
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 18
+                "line": 17
               }
             }
           }
         ],
-        "title": "rename the call to `pricing.price_of`"
+        "title": "replace the call with the body of `pricing.lookup`"
       }
     ],
-    "message": "`pricing.lookup` is deprecated: use `pricing.price_of`",
+    "message": "`pricing.lookup` is deprecated: use price_of",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 17,
-        "line": 18
+        "line": 17
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 18
+        "line": 17
       }
     }
   },
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "sum",
-            "span": {
-              "end": {
-                "col": 30,
-                "line": 18
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 25,
-                "line": 18
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `sum`"
-      }
-    ],
-    "message": "`total` is deprecated: use `sum`",
+    "fixes": [],
+    "message": "`total` is deprecated: use sum",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 30,
-        "line": 18
+        "line": 17
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 18
+        "line": 17
       }
     }
   },
@@ -181,75 +120,54 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "pricing.Money.usd",
+            "replace": "pricing.Money.usd(5)",
             "span": {
               "end": {
-                "col": 24,
-                "line": 22
+                "col": 27,
+                "line": 21
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 22
+                "line": 21
               }
             }
           }
         ],
-        "title": "rename the call to `pricing.Money.usd`"
+        "title": "replace the call with the body of `pricing.Money.dollars`"
       }
     ],
-    "message": "`pricing.Money.dollars` is deprecated: use `pricing.Money.usd`",
+    "message": "`pricing.Money.dollars` is deprecated: use Money.usd",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 24,
-        "line": 22
+        "line": 21
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 22
+        "line": 21
       }
     }
   },
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "sum",
-            "span": {
-              "end": {
-                "col": 16,
-                "line": 26
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 11,
-                "line": 26
-              }
-            }
-          }
-        ],
-        "title": "rename the use to `sum`"
-      }
-    ],
-    "message": "`total` is deprecated: use `sum`",
+    "fixes": [],
+    "message": "`total` is deprecated: use sum",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 26
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 26
+        "line": 25
       }
     }
   },
@@ -263,12 +181,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 15
+        "line": 14
       },
       "file": "src/pricing/pricing.agl",
       "start": {
         "col": 10,
-        "line": 15
+        "line": 14
       }
     }
   },
@@ -280,35 +198,35 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "price_of",
+            "replace": "price_of(\"a\")",
             "span": {
               "end": {
-                "col": 9,
-                "line": 26
+                "col": 14,
+                "line": 24
               },
               "file": "src/pricing/pricing.agl",
               "start": {
                 "col": 3,
-                "line": 26
+                "line": 24
               }
             }
           }
         ],
-        "title": "rename the call to `price_of`"
+        "title": "replace the call with the body of `lookup`"
       }
     ],
-    "message": "`lookup` is deprecated: use `price_of`",
+    "message": "`lookup` is deprecated: use price_of",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 26
+        "line": 24
       },
       "file": "src/pricing/pricing.agl",
       "start": {
         "col": 3,
-        "line": 26
+        "line": 24
       }
     }
   }

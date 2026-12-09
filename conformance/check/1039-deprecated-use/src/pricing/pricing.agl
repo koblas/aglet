@@ -2,9 +2,8 @@ module app.pricing
 
 pub fn price_of(sku: String) -> Int { 1 }
 
-pub fn lookup(sku: String) -> Int
-  deprecated use price_of
-{
+@deprecated("use price_of")
+pub fn lookup(sku: String) -> Int {
   price_of(sku)
 }
 
@@ -15,9 +14,8 @@ impl Money {
     Money(cents: cents)
   }
 
-  pub fn dollars(cents: Int) -> Money
-    deprecated use Money.usd
-  {
+  @deprecated("use Money.usd")
+  pub fn dollars(cents: Int) -> Money {
     Money.usd(cents)
   }
 }

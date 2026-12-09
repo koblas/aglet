@@ -3,7 +3,8 @@ module app.spec
 import app
 
 // A bench under `spec/` is in place, and its body is type-checked.
-bench "sum" budget(allocs: 0) {
+@budget(allocs: 0)
+bench "sum" {
   let n: Int = "two"
   let _ = app.sum([n])
 }

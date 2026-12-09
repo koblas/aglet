@@ -1,6 +1,6 @@
 module m
 
 fn f(x: Int) -> Text {
-  let s = f"a{h(@ 1}"
+  let s = f"a{h(~ 1}"
   s
 }

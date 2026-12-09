@@ -1,0 +1,43 @@
+module app
+
+// Pins AT-1: every use of a deprecated type name outside its own declaration and
+// its own impl is name-function-deprecated, with no fix (the language has no type
+// aliases).
+
+@deprecated("use Wide")
+pub type Narrow = { n: Int }
+
+impl Narrow {
+  pub fn first(self) -> Narrow { self }
+}
+
+pub type Wide = { n: Int }
+
+pub fn param(x: Narrow) -> Int { // error: name-function-deprecated (parameter type)
+  x.n
+}
+
+pub fn result() -> Narrow { // error: name-function-deprecated (return type)
+  todo
+}
+
+pub fn build() -> Int {
+  let x = Narrow(1) // error: name-function-deprecated (constructor)
+  return x.n
+}
+
+pub fn args(xs: List<Narrow>) -> Int { // error: name-function-deprecated (type argument)
+  xs.len()
+}
+
+// Exempt: an `impl` of the type itself, whatever the interface.
+impl Show for Narrow {
+  fn show(self) -> String { "narrow" }
+}
+
+@deprecated
+pub type Bare = { n: Int }
+
+pub fn bare(b: Bare) -> Int { // error: name-function-deprecated (message optional, AT-10)
+  b.n
+}

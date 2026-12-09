@@ -12,8 +12,7 @@ pub fn price(sku: String) -> Money {
   Money(sku.len())
 }
 
-pub fn cost(sku: String) -> Money
-  deprecated use price
-{
+@deprecated("use price")
+pub fn cost(sku: String) -> Money {
   price(sku)
 }

@@ -1,96 +1,98 @@
 [
   {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
     "fixes": [],
-    "message": "the replacement `nope` does not name a function",
+    "message": "`a` is deprecated: use nope",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`c` is deprecated: use Counter.nope",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "limit",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `d`"
+      }
+    ],
+    "message": "`d` is deprecated: use limit",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`e` is deprecated: use ghost.f",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 22,
-        "line": 10
+        "line": 29
       },
       "file": "src/main.agl",
       "start": {
-        "col": 18,
-        "line": 10
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `string.nope` does not exist: `std.string` has no function `nope`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 29,
-        "line": 14
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 14
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `Counter.nope` does not name a function of type `Counter`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 30,
-        "line": 18
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 18
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `limit` is a constant, not a function",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 23,
-        "line": 22
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 22
-      }
-    }
-  },
-  {
-    "code": "name-value-unknown",
-    "docs": "agl explain name-value-unknown",
-    "fixes": [],
-    "message": "unknown name `ghost`: not a local, a parameter, an item of this module, or a module imported in this file",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 23,
-        "line": 26
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 26
+        "col": 21,
+        "line": 29
       }
     }
   }

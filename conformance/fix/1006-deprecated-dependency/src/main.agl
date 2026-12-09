@@ -1,0 +1,15 @@
+module app
+
+import billing
+
+// Pins the dependency case: the fix uses the body as loaded from the dependency
+// (a pub item, qualified for this package); a body naming a non-`pub` item has no
+// fix in a dependent. The dependency's own files are not rewritten.
+
+pub fn a(s: Int) -> Int {
+  billing.lookup(s)
+}
+
+pub fn b(s: Int) -> Int {
+  billing.hidden(s)
+}

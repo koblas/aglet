@@ -1,0 +1,8 @@
+module app
+
+fn test_old_type_still_works(t: Test) {
+  let o: Old = Old.make(1)
+  t.equal(o.bump().n, want: 1)
+  let n = Narrow(2)
+  t.equal(n.first().n, want: 2)
+}

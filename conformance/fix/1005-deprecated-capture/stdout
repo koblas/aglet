@@ -1,0 +1,5 @@
+fixed src/main.agl
+src/main.agl:17:10-17:14: error[name-function-deprecated] `base` is deprecated: use helper
+  docs: agl explain name-function-deprecated
+src/main.agl:27:3-27:8: error[name-function-deprecated] `shift` is deprecated: use List.map
+  docs: agl explain name-function-deprecated

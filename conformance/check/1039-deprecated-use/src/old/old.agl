@@ -2,8 +2,7 @@ module app.old
 
 import app.rates
 
-pub fn rate(sku: String) -> Int
-  deprecated use rates.rate
-{
+@deprecated("use rates.rate")
+pub fn rate(sku: String) -> Int {
   rates.rate(sku)
 }

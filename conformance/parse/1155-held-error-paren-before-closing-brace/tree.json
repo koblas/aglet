@@ -32,7 +32,7 @@
             "punct (",
             ["Arg",
               ["BinExpr",
-                ["ErrorExpr", "error @"],
+                ["ErrorExpr", "error ~"],
                 "punct +",
                 ["Literal", "int 1"]
               ]

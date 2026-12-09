@@ -1,0 +1,36 @@
+module m
+
+// Pins syntax-attribute-spelling-stale: the three old spellings, one diagnostic
+// per stale clause. The declaration is then treated as carrying the attribute,
+// so no cascade follows.
+
+fn a() -> Int noalloc { 1 } // error: syntax-attribute-spelling-stale (noalloc clause)
+
+fn b() -> Int
+  deprecated use a // error: syntax-attribute-spelling-stale (deprecated use)
+{
+  a()
+}
+
+fn c() -> Int
+  deprecated // error: syntax-attribute-spelling-stale (deprecated, no use)
+{
+  1
+}
+
+fn d(x: Int) -> Int
+  requires x > 0
+  noalloc // error: syntax-attribute-spelling-stale (after a requires clause)
+{
+  x
+}
+
+bench "e" budget(allocs: 0, time: time.ms(5)) { // error: syntax-attribute-spelling-stale
+  let _ = 1
+}
+
+impl Money {
+  fn f(self) -> Int
+    deprecated use Money.g // error: syntax-attribute-spelling-stale (method)
+  { 1 }
+}

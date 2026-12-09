@@ -1,0 +1,34 @@
+module m
+
+// Pins rule 2 for the places an attribute can never sit: an expression, a record
+// field, a variant, a foreign item, an impl, and a dangling `@` (syntax-attribute-forbidden).
+
+type Rec = {
+  @deprecated // error: syntax-attribute-forbidden (record field)
+  n: Int,
+}
+
+type Sum =
+  @deprecated // error: syntax-attribute-forbidden (variant)
+  | One
+  | Two
+
+@deprecated // error: syntax-attribute-forbidden (foreign item)
+foreign fn raw2() -> Int = "raw2"
+
+@deprecated // error: syntax-attribute-forbidden (impl)
+impl Rec {
+  fn get(self) -> Int { self.n }
+}
+
+fn in_expr() -> Int {
+  let x = @noalloc 1 // error: syntax-attribute-forbidden (expression position)
+  x
+}
+
+fn dangling() -> Int {
+  1
+  @noalloc // error: syntax-attribute-forbidden (nothing after it but `}`)
+}
+
+@deprecated // error: syntax-attribute-forbidden (nothing after it to end of file)

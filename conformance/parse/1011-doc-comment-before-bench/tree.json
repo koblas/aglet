@@ -8,29 +8,33 @@
   "doc_comment /// Measures addition.",
   "newline \n",
   ["BenchDecl",
+    ["Attribute",
+      "punct @",
+      "lower budget",
+      "punct (",
+      ["AttrArg",
+        "lower time",
+        "punct :",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower time"],
+            "punct .",
+            "lower ms"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 1"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "newline \n",
     "keyword bench",
     ["StringLit", "string_start \"", "string_part adds", "string_end \""],
-    "keyword budget",
-    "punct (",
-    ["Budget",
-      "lower time",
-      "punct :",
-      ["CallExpr",
-        ["FieldExpr",
-          ["NameExpr", "lower time"],
-          "punct .",
-          "lower ms"
-        ],
-        ["ArgList",
-          "punct (",
-          ["Arg",
-            ["Literal", "int 1"]
-          ],
-          "punct )"
-        ]
-      ]
-    ],
-    "punct )",
     ["Block",
       "punct {",
       "newline \n",

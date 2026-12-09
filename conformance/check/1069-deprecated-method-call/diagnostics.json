@@ -1,216 +1,134 @@
 [
   {
-    "code": "name-function-deprecated",
-    "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "area",
-            "span": {
-              "end": {
-                "col": 14,
-                "line": 17
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 10,
-                "line": 17
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `area`"
-      }
-    ],
-    "message": "`Box.size` is deprecated: use `Box.area`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 14,
-        "line": 17
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 10,
-        "line": 17
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `Box.nope` does not name a function of type `Box`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 28,
-        "line": 27
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 27
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `helper` must have the same signature: parameter 1 is `b`, not `self`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 26,
-        "line": 31
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 31
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "the replacement `Box.grown` must have the same signature: `self` takes `mut` where the deprecated function has no mode",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 29,
-        "line": 35
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 35
-      }
-    }
-  },
-  {
-    "code": "name-deprecated-replacement-invalid",
-    "docs": "agl explain name-deprecated-replacement-invalid",
-    "fixes": [],
-    "message": "a method must be replaced by a method of its own type, so that `x.m(…)` renames to `x.g(…)`: `Int.parse` is not one",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 29,
-        "line": 41
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 41
-      }
-    }
-  },
-  {
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no rename applies",
+    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
-        "line": 61
+        "col": 32,
+        "line": 54
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 61
+        "col": 3,
+        "line": 54
       }
     }
   },
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "made_box",
-            "span": {
-              "end": {
-                "col": 18,
-                "line": 71
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 11,
-                "line": 71
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `made_box`"
-      }
-    ],
-    "message": "`Box.old` is deprecated: use `made_box`",
+    "fixes": [],
+    "message": "`Box.old` is deprecated: use made_box",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 18,
-        "line": 71
+        "line": 64
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 71
+        "line": 64
       }
     }
   },
   {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "area",
-            "span": {
-              "end": {
-                "col": 21,
-                "line": 72
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 17,
-                "line": 72
-              }
-            }
-          }
-        ],
-        "title": "rename the call to `area`"
-      }
-    ],
-    "message": "`Box.size` is deprecated: use `Box.area`",
+    "fixes": [],
+    "message": "`Box.size` is deprecated: use Box.area",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 21,
-        "line": 72
+        "line": 65
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 72
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Box.broken` is deprecated: use Box.nope",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Box.plain` is deprecated: use helper",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 52,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Box.bumped` is deprecated: use Box.grown",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 70,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 64,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Box.parsed` is deprecated: use Int.parse",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 83,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 77,
+        "line": 65
       }
     }
   },
@@ -224,12 +142,12 @@
     "span": {
       "end": {
         "col": 46,
-        "line": 73
+        "line": 66
       },
       "file": "src/main.agl",
       "start": {
         "col": 42,
-        "line": 73
+        "line": 66
       }
     }
   },
@@ -241,35 +159,35 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "fresh",
+            "replace": "k.n",
             "span": {
               "end": {
-                "col": 8,
-                "line": 77
+                "col": 10,
+                "line": 70
               },
               "file": "src/main.agl",
               "start": {
-                "col": 5,
-                "line": 77
+                "col": 3,
+                "line": 70
               }
             }
           }
         ],
-        "title": "rename the call to `fresh`"
+        "title": "replace the call with the body of `kit.Kit.old`"
       }
     ],
-    "message": "`kit.Kit.old` is deprecated: use `kit.Kit.fresh`",
+    "message": "`kit.Kit.old` is deprecated: use Kit.fresh",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 8,
-        "line": 77
+        "line": 70
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 77
+        "line": 70
       }
     }
   }

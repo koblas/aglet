@@ -1,5 +1,5 @@
 module import pub opaque resource type new interface impl for fn let var
 mut take if else match is in while return break continue assert todo
-test integration expect forall bench budget requires ensures noalloc law
+test integration expect forall bench requires ensures law
 foreign true false self Self
-guard deprecated use
+guard use

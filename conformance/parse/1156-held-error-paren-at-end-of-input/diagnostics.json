@@ -83,7 +83,7 @@
     "code": "lex-character-invalid",
     "docs": "agl explain lex-character-invalid",
     "fixes": [],
-    "message": "unexpected character `@`",
+    "message": "unexpected character `~`",
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,97 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Narrow` is deprecated: use Wide",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Narrow` is deprecated: use Wide",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Narrow` is deprecated: use Wide",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Narrow` is deprecated: use Wide",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`Bare` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 41
+      }
+    }
+  }
+]

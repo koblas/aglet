@@ -51,6 +51,11 @@ fn stmt_seq(p: &mut Parser<'_>) {
 }
 
 fn stmt(p: &mut Parser<'_>) {
+    // No attribute sits on a statement: it is read, for `crate::attrs` to
+    // report, and the statement after it parses as usual.
+    if super::attrs::lines(p, false) && p.at_any_closer() {
+        return;
+    }
     match p.current() {
         TokenKind::Keyword(Keyword::Let) => let_stmt(p),
         TokenKind::Keyword(Keyword::Var) => var_stmt(p),

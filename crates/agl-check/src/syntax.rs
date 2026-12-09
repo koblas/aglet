@@ -193,6 +193,18 @@ impl<'a> Ast<'a> {
         })
     }
 
+    /// The `@name` attribute of declaration `n` (DOC-SPEC 5 "Attributes").
+    pub(crate) fn attribute(&self, n: u32, name: &str) -> Option<u32> {
+        self.nodes(n).find(|&a| {
+            self.kind(a) == Some(SyntaxKind::Attribute)
+                && self.tokens(a).any(|t| {
+                    self.token(t)
+                        .is_some_and(|tok| tok.kind == TokenKind::Lower)
+                        && self.text(t) == name
+                })
+        })
+    }
+
     pub(crate) fn has_keyword(&self, n: u32, k: Keyword) -> bool {
         self.tokens(n).any(|t| {
             self.token(t)

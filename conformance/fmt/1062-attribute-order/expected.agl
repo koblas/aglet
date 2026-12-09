@@ -1,0 +1,22 @@
+module m
+
+// Pins DOC-SPEC 5 rule 4 and 14: attributes print after the doc lines, one per
+// line, in table order (deprecated, noalloc, budget); arguments laid out as a call's.
+
+/// Doc line.
+@deprecated("use b")
+@noalloc
+pub fn a() -> Int { 1 }
+
+@deprecated("use c")
+type Old = { n: Int }
+
+@budget(time: time.ms(5), allocs: 0)
+bench "adds" {
+  let _ = 1 + 1
+}
+
+@budget(time: time.ms(1), bytes: 1024)
+bench "bytes" {
+  let _ = 1
+}

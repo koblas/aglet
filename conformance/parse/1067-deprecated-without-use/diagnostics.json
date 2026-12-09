@@ -1,9 +1,63 @@
 [
   {
+    "code": "syntax-attribute-spelling-stale",
+    "docs": "agl explain syntax-attribute-spelling-stale",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 3
+              }
+            }
+          },
+          {
+            "replace": "@deprecated\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `@deprecated` above the declaration"
+      }
+    ],
+    "message": "`deprecated` is the old spelling; write `@deprecated` on the line above",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  },
+  {
     "code": "syntax-token-unexpected",
     "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
-    "message": "expected `use` and the replacement, as in `deprecated use f`, found `price_of`",
+    "message": "expected `{`, found `price_of`",
     "related": [],
     "severity": "error",
     "span": {

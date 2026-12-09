@@ -4,9 +4,8 @@ import app.pricing
 
 fn sum(n: Int) -> Int { n }
 
-fn total(n: Int) -> Int
-  deprecated use sum
-{
+@deprecated("use sum")
+fn total(n: Int) -> Int {
   if n == 0 {
     0
   } else {

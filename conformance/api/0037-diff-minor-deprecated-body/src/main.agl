@@ -1,0 +1,14 @@
+module app
+
+import app.billing
+
+// Pins api.agli and --diff for a deprecated function's shown body: a comment in the
+// body is dropped, and `billing`, which another file aliases, takes its canonical
+// qualifier `bill`, as everywhere in api.agli (DOC-SPEC 4). Changing the shown body
+// is minor (AT-16).
+
+@deprecated
+pub fn lookup(sku: String) -> Int {
+  // inner note
+  billing.fee(sku) // trailing note
+}

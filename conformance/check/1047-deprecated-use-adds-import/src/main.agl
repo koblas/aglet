@@ -3,9 +3,8 @@ module app
 import app.pricing
 import billing.invoices
 
-pub fn billed() -> Int
-  deprecated use invoices.count
-{
+@deprecated("use invoices.count")
+pub fn billed() -> Int {
   invoices.count()
 }
 

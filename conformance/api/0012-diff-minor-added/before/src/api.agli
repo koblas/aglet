@@ -2,7 +2,9 @@ module app
 
 pub type Money = { cents: Int }
 
-pub fn cost(sku: String) -> Money
-  deprecated use price
+@deprecated("use price")
+pub fn cost(sku: String) -> Money {
+  price(sku)
+}
 
 pub fn price(sku: String) -> Money

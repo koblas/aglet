@@ -15,6 +15,7 @@ mod deprecate;
 mod doc_examples;
 mod foreign;
 mod imports;
+mod inline;
 mod items;
 mod lower;
 mod manifest;
@@ -679,7 +680,7 @@ fn names(
         u.diagnostics.extend(d);
     }
     let files = graph
-        .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, internal))
+        .map(|g| api::render(&pkg, units, &file_imports, &g, &wire, &deps, internal))
         .unwrap_or_default();
     Named {
         files,

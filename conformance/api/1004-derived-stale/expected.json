@@ -87,7 +87,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "module app.old\n\npub fn cost(n: Int) -> Int\n\npub fn price(n: Int) -> Int\n  deprecated use cost\n",
+            "replace": "module app.old\n\npub fn cost(n: Int) -> Int\n\n@deprecated(\"use cost\")\npub fn price(n: Int) -> Int { n }\n",
             "span": {
               "end": {
                 "col": 1,
@@ -109,13 +109,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 1,
-        "line": 6
+        "col": 28,
+        "line": 5
       },
       "file": "src/old/api.agli",
       "start": {
         "col": 1,
-        "line": 6
+        "line": 5
       }
     }
   }

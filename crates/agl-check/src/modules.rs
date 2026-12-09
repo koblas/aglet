@@ -127,6 +127,8 @@ impl Package {
 
     /// How a file of `package` writes the path of module `m`: through a
     /// handle when `m` is another package's.
+    // reason: the @deprecated inline fix (#634 phase B) qualifies items with it.
+    #[allow(dead_code)]
     pub(crate) fn written_path(&self, package: usize, m: usize) -> String {
         let Some(md) = self.modules.get(m) else {
             return String::new();

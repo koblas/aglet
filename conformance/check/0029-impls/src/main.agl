@@ -157,9 +157,9 @@ interface Measure {
 }
 
 impl Measure for Tree {
+  @noalloc
   fn measure(self) -> Int
     ensures result >= 0
-    noalloc
   { 0 }
 }
 

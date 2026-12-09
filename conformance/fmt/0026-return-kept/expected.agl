@@ -54,6 +54,7 @@ fn early(; c: Bool) {
   stop()
 }
 
-bench "early" budget(time: time.ms(1)) {
+@budget(time: time.ms(1))
+bench "early" {
   return
 }
