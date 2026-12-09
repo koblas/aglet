@@ -144,6 +144,10 @@ convert to B and C. Departures from the list above, each recorded in the harness
   copy of the prompt only, by the label fixes the checker offers for each against the prompt's
   signatures: 61 of 113 change under B and 21 under C. Two stay in today's form under B because
   they are not AGL (`apply(("a", 0, 0), [credit 50, …])`, `eval(…, {x: 5})`).
+  Under A the same rendering applies (since the eight wide-call tasks, #682): prompt prose is
+  written without labels so that it reads the same for Go, and left as it was it showed calls
+  rule A rejects (`to_minutes(9, 30)`) beside legal ones under B and C. 51 calls in 12 of the 32
+  prompts change under A. A run without `--labels` gets the prompt as written.
 - The two declaration names are counted as declarations, not as calls.
 
 Further skews found here, for the triage:

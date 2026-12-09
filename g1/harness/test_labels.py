@@ -90,7 +90,7 @@ class LabelRunTest(unittest.TestCase):
 
     def test_the_staged_manifest_names_the_rule_and_the_prompt_is_in_its_form(self):
         want = {
-            "a": ("today", "fn transfer(from: Account; to: Account, amount: Int)", "`transfer(from, to, amount)`"),
+            "a": ("today", "fn transfer(from: Account; to: Account, amount: Int)", "`transfer(from, to: to, amount: amount)`"),
             "b": ("always", "fn transfer(from: Account, to: Account, amount: Int)", "`transfer(from: from, to: to, amount: amount)`"),
             "c": ("first", "fn transfer(from: Account, to: Account, amount: Int)", "`transfer(from, to: to, amount: amount)`"),
         }
@@ -240,6 +240,35 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(shape["a"], shape["c"])
         prose = {v: len(t.split("```")[0].split()) for v, t in texts.items()}
         self.assertLessEqual(max(prose.values()) - min(prose.values()), 5, prose)
+
+
+@unittest.skipUnless(AGL, "no experiment build of agl: see this file's docstring")
+class ProseCallTest(unittest.TestCase):
+    PROMPT = (
+        "# T\n\n`pad(text, width, fill, right)` pads; `pad(\"ab\", 5, \".\", true)` is `\"...ab\"`. `f(x)` and `{x: 5}` stay.\n\n"
+        "## AGL\n\n```agl\nfn pad(text: String; width: Int, fill: String, right: Bool) -> String\n```\n"
+    )
+
+    def calls(self, variant):
+        text = build_guide.render_prompt(self.PROMPT, variant, AGL).split("## AGL")[0]
+        return re.findall(r"`([^`]+)`", text)
+
+    def test_a_call_in_prose_is_legal_under_every_rule(self):
+        # Under a too: a prompt that shows `pad("ab", 5, ".", true)` shows a
+        # call today's rule rejects, while b and c would show a legal one.
+        self.assertEqual(
+            self.calls("a")[:2],
+            ["pad(text, width: width, fill: fill, right: right)", 'pad("ab", width: 5, fill: ".", right: true)'],
+        )
+        self.assertEqual(self.calls("b")[1], 'pad(text: "ab", width: 5, fill: ".", right: true)')
+        self.assertEqual(self.calls("c")[1], 'pad("ab", width: 5, fill: ".", right: true)')
+        for v in variants.RULE:
+            self.assertEqual(self.calls(v)[2:], ['"...ab"', "f(x)", "{x: 5}"])
+
+    def test_the_plain_run_and_the_signatures_of_a_are_untouched(self):
+        self.assertEqual(build_guide.render_prompt(self.PROMPT, None, AGL), self.PROMPT)
+        self.assertEqual(build_guide.render_prompt(self.PROMPT, "a"), self.PROMPT)
+        self.assertIn("fn pad(text: String; width: Int", build_guide.render_prompt(self.PROMPT, "a", AGL))
 
 
 @unittest.skipUnless(AGL, "no experiment build of agl: see this file's docstring")

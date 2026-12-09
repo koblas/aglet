@@ -153,7 +153,8 @@ run is what it was. With it:
   `g1/guide/calls-<v>.md`, every `agl` fence is converted by `agl fix`, the calls in running
   text by a table, and under `b` and `c` a declaration's `;` is written `,`. The prompt is
   rendered the same way, in its AGL copy only: the `;` of its signature block, and each call in
-  its running text by the label fixes the checker offers for it. `agl explain` is not
+  its running text by the label fixes the checker offers for it. The calls are rendered under
+  `a` as well, since the prose is written without labels and today's rule rejects it as it is. `agl explain` is not
   converted: its examples are in today's form under every rule, a skew the triage reports. The run stops if the committed guide is not what the
   binary builds.
 - **Counts.** Each record has `labels`, `tool_calls`, `output_tokens` and `label_diagnostics`:
