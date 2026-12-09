@@ -1,0 +1,2 @@
+src/main.agl:10:10-10:11: error[match-field-unknown] `Plus` has no field `a`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: a`
+  docs: agl explain match-field-unknown

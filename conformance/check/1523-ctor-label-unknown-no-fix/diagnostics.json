@@ -1,0 +1,21 @@
+[
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `lft`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 18
+      }
+    }
+  }
+]

@@ -15,7 +15,7 @@ use crate::syntax::Ast;
 use crate::types::StdShape;
 use crate::types::ty::{Def, Ty};
 use agl_syntax::diag::Edit;
-use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
+use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind, TokenKind};
 use std::collections::VecDeque;
 
 /// Where a pattern that must not fail binds.
@@ -222,7 +222,18 @@ impl Walk<'_, '_> {
         let mut prev: Option<u32> = None;
         // Bare names that are not fields: their E0200 is the root cause.
         let mut stray: Vec<Span> = Vec::new();
-        for &s in subs {
+        let mut strays: Vec<Span> = Vec::new();
+        // The parts while every one is positional (design 660).
+        let mut parts: Option<Vec<Part>> = Some(Vec::new());
+        for (pos, &s) in subs.iter().enumerate() {
+            match self.ast.kind(s) {
+                Some(SyntaxKind::RestPat | SyntaxKind::FieldPat) => parts = None,
+                _ => {
+                    if let Some(ps) = parts.as_mut() {
+                        ps.push(Part::pattern(&self.ast, s));
+                    }
+                }
+            }
             let (label, target) = match self.ast.kind(s) {
                 Some(SyntaxKind::RestPat) => {
                     rest = Some((s, prev));
@@ -262,14 +273,27 @@ impl Walk<'_, '_> {
                 None => {
                     // Only the reported problem's name: the others keep
                     // their E0161 until this E0200 is fixed.
-                    if stray.is_empty() && self.ast.kind(s) == Some(SyntaxKind::BindPat) {
-                        stray.push(span);
+                    let bare = self.ast.kind(s) == Some(SyntaxKind::BindPat);
+                    if bare {
+                        if stray.is_empty() {
+                            stray.push(span);
+                        }
+                        strays.push(span);
                     }
-                    note(Diagnostic::error(
-                        "match-field-unknown",
-                        span,
-                        format!("`{name}` has no field `{label}`"),
-                    ));
+                    // The example names the field at the part's own
+                    // position, or the first past the field count.
+                    let message = match fields.get(pos).or(fields.first()) {
+                        Some((first, _)) if bare => {
+                            let list: Vec<String> =
+                                fields.iter().map(|(f, _)| format!("`{f}`")).collect();
+                            format!(
+                                "`{name}` has no field `{label}`: its fields are {}, and a pattern names each one, as `{first}` or `{first}: {label}`",
+                                list.join(", ")
+                            )
+                        }
+                        _ => format!("`{name}` has no field `{label}`"),
+                    };
+                    note(Diagnostic::error("match-field-unknown", span, message));
                 }
                 Some(i) if seen.get(i).copied().unwrap_or(false) => note(Diagnostic::error(
                     "match-field-duplicate",
@@ -343,7 +367,23 @@ impl Walk<'_, '_> {
             }
             _ => {}
         }
-        if let Some(d) = problem {
+        if let Some(mut d) = problem {
+            if let Some(mut ps) = parts {
+                for p in &mut ps {
+                    p.unused = strays.contains(&p.span)
+                        && self
+                            .out
+                            .iter()
+                            .any(|u| u.code == "name-binding-unused" && u.span == p.span);
+                }
+                let names: Vec<&str> = fields.iter().map(|(f, _)| f.as_str()).collect();
+                if let Some(edits) = label_edits(&names, &ps, false) {
+                    d = d.with_fix("label the fields", Applicability::Safe, edits);
+                    // VL-5: the fix labels every stray, an unused one as
+                    // `field: _`, so none keeps its E0161.
+                    stray = strays;
+                }
+            }
             self.out.push(d);
             // PAT-1: the scope walk's E0161 on such a name, and its fix
             // `t: _`, would leave the E0200 standing.
@@ -660,6 +700,89 @@ impl Walk<'_, '_> {
     }
 }
 
+/// One positional part of a constructor pattern or call, for
+/// [`label_edits`].
+pub(super) struct Part {
+    pub(super) span: Span,
+    /// The part's name when it is one lower-case identifier and nothing
+    /// else: the name the swap guard and the own-name rule read.
+    pub(super) name: Option<String>,
+    /// Whether the part is a pattern name nothing uses (decision VL-5);
+    /// always false for a call argument.
+    pub(super) unused: bool,
+}
+
+impl Part {
+    /// Sub-pattern `s` of a constructor pattern: a name pattern is its name.
+    pub(super) fn pattern(ast: &Ast<'_>, s: u32) -> Self {
+        let name = (ast.kind(s) == Some(SyntaxKind::BindPat))
+            .then(|| ast.lower(s).map(|t| ast.text(t).to_string()))
+            .flatten();
+        Self {
+            span: ast.span(s),
+            name,
+            unused: false,
+        }
+    }
+
+    /// Argument `a` of a constructor call: a name expression of one
+    /// lower-case token is its name.
+    pub(super) fn argument(ast: &Ast<'_>, a: u32) -> Self {
+        let name = ast.nodes(a).next().and_then(|e| {
+            let mut toks = ast.tokens(e);
+            let (Some(t), None) = (toks.next(), toks.next()) else {
+                return None;
+            };
+            (ast.kind(e) == Some(SyntaxKind::NameExpr) && ast.token(t)?.kind == TokenKind::Lower)
+                .then(|| ast.text(t).to_string())
+        });
+        Self {
+            span: ast.span(a),
+            name,
+            unused: false,
+        }
+    }
+}
+
+/// The positional label fix (design 660): the edits that label each of
+/// `parts` with the field at its position, or `None` when the parts are
+/// not one per field or a bare name is another position's field, which
+/// reads as a swap (VL-2). In a pattern (`call` false) a part already
+/// named as its own field stays bare, and an unused name becomes
+/// `field: _`.
+pub(super) fn label_edits(fields: &[&str], parts: &[Part], call: bool) -> Option<Vec<Edit>> {
+    if fields.len() < 2 || parts.len() != fields.len() {
+        return None;
+    }
+    let swapped = parts.iter().enumerate().any(|(i, p)| {
+        p.name
+            .as_deref()
+            .and_then(|n| fields.iter().position(|f| *f == n))
+            .is_some_and(|j| j != i)
+    });
+    if swapped {
+        return None;
+    }
+    let mut edits = Vec::new();
+    for (p, f) in parts.iter().zip(fields) {
+        if !call && p.name.as_deref() == Some(*f) {
+            continue;
+        }
+        edits.push(if p.unused {
+            Edit {
+                span: p.span,
+                replace: format!("{f}: _"),
+            }
+        } else {
+            Edit {
+                span: Span::new(p.span.start as usize, p.span.start as usize),
+                replace: format!("{f}: "),
+            }
+        });
+    }
+    Some(edits)
+}
+
 /// Sub-pattern `s` typed `Unknown`: a field pattern's inner pattern, or
 /// `s` itself; nothing for `..`.
 pub(super) fn untyped(ast: &Ast<'_>, s: u32) -> Option<(u32, Ty)> {
@@ -667,5 +790,73 @@ pub(super) fn untyped(ast: &Ast<'_>, s: u32) -> Option<(u32, Ty)> {
         Some(SyntaxKind::FieldPat) => ast.nodes(s).next().map(|i| (i, Ty::Unknown)),
         Some(SyntaxKind::RestPat) => None,
         _ => Some((s, Ty::Unknown)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Part, label_edits};
+    use agl_syntax::Span;
+    use agl_syntax::diag::apply_edits;
+
+    /// The parts of `src`, split at `, `, each a bare name unless it holds
+    /// a parenthesis or is `_`; `unused` names the unused ones.
+    fn parts(src: &str, unused: &[&str]) -> Vec<Part> {
+        let mut out = Vec::new();
+        let mut at = 0;
+        for p in src.split(", ") {
+            let bare = !p.contains('(') && p != "_";
+            out.push(Part {
+                span: Span::new(at, at + p.len()),
+                name: bare.then(|| p.to_string()),
+                unused: unused.contains(&p),
+            });
+            at += p.len() + 2;
+        }
+        out
+    }
+
+    fn fixed(src: &str, unused: &[&str], call: bool) -> Option<String> {
+        label_edits(&["left", "right"], &parts(src, unused), call).map(|e| apply_edits(src, &e))
+    }
+
+    #[test]
+    fn labels_each_part_by_position() {
+        assert_eq!(
+            fixed("l, r", &[], false).as_deref(),
+            Some("left: l, right: r")
+        );
+        assert_eq!(
+            fixed("Num(n), _", &[], false).as_deref(),
+            Some("left: Num(n), right: _")
+        );
+    }
+
+    #[test]
+    fn own_name_stays_bare_in_a_pattern_only() {
+        assert_eq!(
+            fixed("left, r", &[], false).as_deref(),
+            Some("left, right: r")
+        );
+        assert_eq!(
+            fixed("left, x", &[], true).as_deref(),
+            Some("left: left, right: x")
+        );
+    }
+
+    #[test]
+    fn unused_pattern_name_becomes_wildcard() {
+        assert_eq!(
+            fixed("l, r", &["r"], false).as_deref(),
+            Some("left: l, right: _")
+        );
+    }
+
+    #[test]
+    fn no_fix_on_swap_or_wrong_count() {
+        assert_eq!(fixed("right, l", &[], false), None);
+        assert_eq!(fixed("x, left", &[], true), None);
+        assert_eq!(fixed("a", &[], false), None);
+        assert_eq!(fixed("a, b, c", &[], false), None);
     }
 }

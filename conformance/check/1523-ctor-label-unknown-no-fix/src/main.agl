@@ -1,0 +1,20 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Plus(left: Expr, right: Expr)
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(left, right) => eval(left) + eval(right),
+  }
+}
+
+// A wrong label: the plain message, and no label fix.
+fn misspelled(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(lft: l, right: r) => eval(l) + eval(r),
+  }
+}

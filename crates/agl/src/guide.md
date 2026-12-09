@@ -196,6 +196,8 @@ fn opposite(side: String) -> String {
   `name-plain-placeholder-forbidden`: add `f`, or write `\{`.
 - A one-field constructor takes its value without a label: `OrderId(7)`. A variant is named
   alone, never through its type: `Shape.Circle(2)` is `name-member-unknown`.
+- With two or more fields, a bare name in a pattern is the field's own name, as in
+  `Rect(width, height)`; to bind other names, write `Rect(width: w, height: h)`.
 
 ```agl file=src/more.agl
 module app
@@ -473,6 +475,36 @@ module app
 type Point = { x: Int, y: Int }
 
 fn show(p: Point) -> String { f"{p}" }
+```
+
+```agl
+module app
+
+type Shape =
+  | Rect(width: Int, height: Int)
+  | Dot
+
+fn area(shape: Shape) -> Int {
+  match shape {
+    Rect(width: w, height: h) => w * h,
+    Dot => 0,
+  }
+}
+```
+
+```agl reject=match-field-unknown
+module app
+
+type Shape =
+  | Rect(width: Int, height: Int)
+  | Dot
+
+fn area(shape: Shape) -> Int {
+  match shape {
+    Rect(w, h) => w * h,
+    Dot => 0,
+  }
+}
 ```
 -->
 

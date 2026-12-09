@@ -1,0 +1,14 @@
+module app
+
+fn test_eval_sums(t: Test) {
+  t.equal(eval(Plus(left: Num(1), right: Num(2))), want: 3)
+}
+
+fn test_render_nests(t: Test) {
+  let e = Plus(left: Num(1), right: Times(left: Num(2), right: Num(3)))
+  t.equal(render(e), want: "(1 + (2 * 3))")
+}
+
+fn test_double(t: Test) {
+  t.equal(eval(double(Num(4))), want: 8)
+}

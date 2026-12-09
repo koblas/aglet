@@ -1,0 +1,61 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Plus(left: Expr, right: Expr)
+
+type Point = { x: Int, y: Int }
+
+type Bag = { items: List<Int>, tag: Option<String> }
+
+// Fixed: every argument positional, one per field.
+fn positional(x: Expr) -> Expr {
+  Plus(Num(1), x)
+}
+
+// Fixed: an argument named as its own field still gets the label.
+fn own_name(left: Expr) -> Expr {
+  Plus(left, Num(2))
+}
+
+// Fixed: a record built positionally.
+fn point() -> Point {
+  Point(1, 2)
+}
+
+// Fixed: arguments take their fields' types, so `None` has no cascade.
+fn empty() -> Bag {
+  Bag([], None)
+}
+
+// No fix: too few arguments.
+fn too_few() -> Expr {
+  Plus(Num(1))
+}
+
+// No fix: too many arguments.
+fn too_many() -> Expr {
+  Plus(Num(1), Num(2), Num(3))
+}
+
+// No fix: labelled and positional arguments mixed.
+fn mixed(x: Expr) -> Expr {
+  Plus(Num(1), right: x)
+}
+
+// No fix: an argument names another field, which reads as a swap.
+fn swapped(right: Expr) -> Expr {
+  Plus(right, Num(3))
+}
+
+type Pair<A, B> = { a: A, b: B }
+
+// Fixed: the argument's own type error stays, a separate root cause.
+fn wrong_type(x: Expr) -> Expr {
+  Plus(1, x)
+}
+
+// Fixed: a generic constructor.
+fn pair() -> Pair<Int, String> {
+  Pair(1, "x")
+}
