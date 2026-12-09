@@ -1,0 +1,82 @@
+[
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "gate(on: true, n: 1 + 1)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `old_gate`"
+      }
+    ],
+    "message": "`old_gate` is deprecated: use gate",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "pick(true, n: 2 + 1)",
+            "span": {
+              "end": {
+                "col": 50,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 30,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "replace the call with the body of `old_pick`"
+      }
+    ],
+    "message": "`old_pick` is deprecated: use pick",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 27
+      }
+    }
+  }
+]

@@ -1,0 +1,39 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+type Wrap = { value: Int }
+
+fn move(p: Point; dx: Int, dy: Int) -> Point {
+  Point(x: p.x + dx, y: p.y + dy)
+}
+
+// No declaration check under this rule.
+fn span(start: Int, end: Int, closed: Bool) -> Int {
+  if closed {
+    end - start + 1
+  } else {
+    end - start
+  }
+}
+
+fn missing(xs: mut List<Int>) -> Point {
+  xs.push(1)
+  return move(Point(x: 1, y: 1), dx: 2, dy: 0)
+}
+
+fn unknown() -> Point {
+  move(q: Point(x: 1, y: 1), dx: 2, dy: 0)
+}
+
+fn swapped() -> Int {
+  span(end: 1, start: 2, closed: true)
+}
+
+fn count() -> Point {
+  move(p: Point(x: 1, y: 1), dx: 2)
+}
+
+fn mixed() -> Point {
+  move(Point(x: 1, y: 1), dx: 2, dz: 0)
+}

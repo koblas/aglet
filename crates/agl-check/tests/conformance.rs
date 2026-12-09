@@ -1,4 +1,5 @@
-//! Runs `conformance/check/*` (spec section 15, "Conformance suite").
+//! Runs `conformance/check/*` (spec section 15, "Conformance suite"), and
+//! `conformance/experiment/*` in a build with the `experiment` feature.
 //!
 //! A case directory is named `XNNN-name` and holds a package: `agl.toml`,
 //! `src/**/*.agl` and `spec/**/*.agl`. A leading `0` makes it accepting: no
@@ -51,13 +52,10 @@ fn check_bounded(dir: &Path, pkg: PackageSource) -> Result<agl_check::Report, St
     })
 }
 
-fn suite_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/check")
-}
-
-fn cases() -> Vec<PathBuf> {
-    let mut v: Vec<_> = std::fs::read_dir(suite_dir())
-        .unwrap_or_else(|e| panic!("conformance/check: {e}"))
+fn cases(kind: &str) -> Vec<PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../conformance/{kind}"));
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("conformance/{kind}: {e}"))
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.is_dir())
@@ -204,15 +202,34 @@ fn check_fixes(
 
 #[test]
 fn check_suite() {
+    // The one case of the default build's manifest reading that the
+    // experiment's build reads otherwise (design 672).
+    let skip = |name: &str| cfg!(feature = "experiment") && name == "1524-labels-key-default-build";
+    run_suite("check", &skip);
+}
+
+/// `conformance/experiment/*` (design 672): the same format as `check/`,
+/// run only in a build with the `experiment` feature.
+#[cfg(feature = "experiment")]
+#[test]
+fn experiment_suite() {
+    run_suite("experiment", &|_| false);
+}
+
+/// Checks every case of `conformance/<kind>` but those `skip` names.
+fn run_suite(kind: &str, skip: &dyn Fn(&str) -> bool) {
     let update = std::env::var_os("UPDATE_EXPECT").is_some();
     let mut failures = Vec::new();
-    let all = cases();
-    assert!(!all.is_empty(), "no check conformance cases");
+    let all = cases(kind);
+    assert!(!all.is_empty(), "no {kind} conformance cases");
     for dir in all {
         let name = dir
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        if skip(&name) {
+            continue;
+        }
         let rejecting = match case_class(&name) {
             Some('0') => false,
             Some('1') => true,

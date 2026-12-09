@@ -1,0 +1,66 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+type Wrap = { value: Int }
+
+type Pct = Int in 0..=100
+
+impl Ord for Point {
+  fn cmp(self, other: Point) -> Ordering { Equal }
+}
+
+// `.of`, a conversion and a prelude interface's method.
+fn prelude(p: Point, q: Point, x: UInt8) -> (Option<Pct>, Int, Ordering) {
+  (Pct.of(5), Int(x), p.cmp(q))
+}
+
+interface Scale {
+  fn scale(self, by: Int, round: Bool) -> Int
+}
+
+// The first parameter's name is free; the others are labels.
+impl Scale for Point {
+  fn scale(self, factor: Int, round: Bool) -> Int {
+    if round {
+      self.x * factor
+    } else {
+      self.y * factor
+    }
+  }
+}
+
+// The `;` is inert under this rule.
+fn move(p: Point; dx: Int, dy: Int) -> Point {
+  Point(x: p.x + dx, y: p.y + dy)
+}
+
+fn span(start: Int, end: Int, closed: Bool) -> Int {
+  if closed {
+    end - start + 1
+  } else {
+    end - start
+  }
+}
+
+// A `Bool` is labeled even when it is first.
+fn flag(on: Bool, n: Int) -> Int {
+  if on {
+    n
+  } else {
+    0
+  }
+}
+
+fn apply(f: fn(Int) -> Int, x: Int) -> Int {
+  f(x)
+}
+
+fn demo(xs: mut List<Int>) -> Int {
+  let p = move(Point(x: 1, y: 1), dx: 2, dy: 0)
+  let w = Wrap(3)
+  let n = apply(fn(k) { k + 1 }, x: w.value)
+  xs.push(n)
+  let s = "hello".slice(1, to: 3)
+  return p.scale(2, round: true) + s.len() + span(1, end: n, closed: false) + flag(on: true, n: 1)
+}

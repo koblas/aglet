@@ -92,6 +92,7 @@ pub(crate) fn build(
             imports: imports.get(unit).unwrap_or(&empty_imports),
             hidden: hidden.get(m).unwrap_or(&empty_hidden),
             generic: &generic,
+            labels: std.labels(),
         };
         let deprecated = |ast: &Ast<'_>, m, n, ty| deprecated(ast, m, n, ty, &cx);
         for n in ast.nodes(root) {

@@ -964,6 +964,21 @@ fn explain_prints_a_name_its_summary_and_whether_it_is_provisional() {
     assert!(out.contains("Provisional name"), "{out}");
 }
 
+/// The argument-label experiment's names (design 672) are registered only
+/// in the build with the `experiment` feature: the shipped `agl` does not
+/// know them.
+#[test]
+fn explain_knows_the_label_names_only_in_the_experiment_build() {
+    let o = explain("call-label-missing");
+    if cfg!(feature = "experiment") {
+        assert_eq!(code(&o), 0, "{o:?}");
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(out.starts_with("call-label-missing: "), "{out}");
+    } else {
+        assert_eq!(code(&o), 2, "{o:?}");
+    }
+}
+
 #[test]
 fn explain_rejects_an_unknown_name_and_points_an_old_number_at_the_names() {
     for (name, hint) in [

@@ -1,0 +1,81 @@
+module app
+
+fn span(start: Int, end: Int, closed: Bool) -> Int {
+  if closed {
+    end - start + 1
+  } else {
+    end - start
+  }
+}
+
+fn f(a: Int, b: Int) -> Int {
+  a + b
+}
+
+// A label that names another parameter reorders the call: one
+// `call-label-mismatch` at it and nothing else, not a missing label for
+// `2` whose fix would write `end` twice.
+fn reordered() -> Int {
+  span(end: 1, 2, closed: true)
+}
+
+// Not a forbidden label for `c` and an unknown one for `a`.
+fn reordered_later() -> Int {
+  f(c: 1, a: 2)
+}
+
+// A label written twice is the call's one diagnostic.
+fn twice() -> Int {
+  span(start: 1, start: 2, closed: true)
+}
+
+fn twice_unknown() -> Int {
+  f(c: 1, c: 2)
+}
+
+fn grow(total: mut Int, by: Int) {
+  total = total + by
+}
+
+resource type Handle = { id: Int }
+
+fn eat(h: take Handle, n: Int) -> Int {
+  h.id + n
+}
+
+// Removing the label keeps `mut` and `take`.
+fn moded() -> Int {
+  var t = 0
+  grow(total: mut t, by: 3)
+  let h = Handle(1)
+  return eat(h: take h, n: t)
+}
+
+// A call through a closure binding is positional: a label there is the
+// count's `call-arguments-mismatch`, as in the default build.
+fn through_binding() -> Int {
+  let g = fn(a: Int, b: Int) -> Int { a + b }
+  return g(a: 1, b: 2)
+}
+
+interface Both {
+  fn both(self, other: Self, n: Int) -> Int
+}
+
+// The impl's `other: Bool` takes the interface's `other: Self`, which is
+// not `Bool` as written: unlabeled.
+impl Both for Bool {
+  fn both(self, other: Bool, n: Int) -> Int {
+    if self && other {
+      n
+    } else {
+      0
+    }
+  }
+}
+
+fn pick<T>(x: T, n: Int) -> Int { n }
+
+fn written() -> Int {
+  true.both(other: false, n: 1) + pick(x: true, n: 2)
+}

@@ -1,0 +1,55 @@
+[
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [],
+    "message": "`end` has the same type as `start`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`start` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "call-bool-label-missing",
+    "docs": "agl explain call-bool-label-missing",
+    "fixes": [],
+    "message": "`closed` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 5
+      }
+    }
+  }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-manifest-invalid",
+    "docs": "agl explain package-manifest-invalid",
+    "fixes": [],
+    "message": "`[bootstrap.experiment] labels` must be \"today\", \"always\" or \"first\"",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 10,
+        "line": 7
+      }
+    }
+  }
+]
