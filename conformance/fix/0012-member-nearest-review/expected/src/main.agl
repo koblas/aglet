@@ -1,0 +1,9 @@
+module app
+
+pub fn empty(xs: List<Int>) -> Bool {
+  xs.is_empty()
+}
+
+pub fn both_empty(xs: List<Int>; ys: List<Int>) -> Bool {
+  xs.is_empty() && ys.is_empty()
+}

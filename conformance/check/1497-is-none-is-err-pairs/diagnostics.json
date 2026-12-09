@@ -1,0 +1,120 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_none",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "use `is_none`"
+      }
+    ],
+    "message": "type `Option<Int>` has no field or method `is_err`; the closest members are `is_none` and `is_some`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_err",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "use `is_err`"
+      }
+    ],
+    "message": "type `Result<Int, String>` has no field or method `is_none`; the closest members are `is_err` and `is_ok`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `is_none()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `Bool`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  }
+]

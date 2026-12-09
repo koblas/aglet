@@ -1,0 +1,682 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_empty",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "use `is_empty`"
+      }
+    ],
+    "message": "type `List<Int>` has no field or method `is_empy`; the closest member is `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "len",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "use `len`"
+      }
+    ],
+    "message": "type `String` has no field or method `lenght`; the closest member is `len`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "label",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "use `label`"
+      }
+    ],
+    "message": "type `Point` has no field or method `lable`; the closest member is `label`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "from",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 48
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 48
+              }
+            }
+          }
+        ],
+        "title": "use `from`"
+      }
+    ],
+    "message": "type `Set` has no associated function or constant `form`; the closest member is `from`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_some",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 52
+              }
+            }
+          }
+        ],
+        "title": "use `is_some`"
+      }
+    ],
+    "message": "type `Option` has no associated function or constant `is_som`; the closest members are `is_some` and `is_none`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "len",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 56
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 56
+              }
+            }
+          }
+        ],
+        "title": "use `len`"
+      }
+    ],
+    "message": "type `Word` has no field or method `lenn`; the closest member is `len`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "count",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 61
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 61
+              }
+            }
+          }
+        ],
+        "title": "use `count`"
+      }
+    ],
+    "message": "type `Tally` has no field or method `coun`; the closest members are `count`, `counts` and `county`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "name",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 65
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 65
+              }
+            }
+          }
+        ],
+        "title": "use `name`"
+      }
+    ],
+    "message": "type parameter `T` has no field or method `nmae`: it has only what its bounds declare, and its bounds are `Named`; the closest member is `name`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "name",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 69
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 69
+              }
+            }
+          }
+        ],
+        "title": "use `name`"
+      }
+    ],
+    "message": "interface `Named` has no method `nam`; the closest member is `name`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "is_empty",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 74
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 74
+              }
+            }
+          }
+        ],
+        "title": "use `is_empty`"
+      }
+    ],
+    "message": "type `List<Int>` has no field or method `isempty`; the closest member is `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "of",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 79
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "use `of`"
+      }
+    ],
+    "message": "type `Word` has no associated function or constant `fo`; the closest member is `of`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "make",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "use `make`"
+      }
+    ],
+    "message": "type parameter `T` has no associated function `mak`: it has only what its bounds declare; the closest member is `make`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "show",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 93
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 93
+              }
+            }
+          }
+        ],
+        "title": "use `show`"
+      }
+    ],
+    "message": "type parameter `T` has no field or method `shwo`: it has only what its bounds declare, and its bounds are `Show`; the closest member is `show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "finish",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 97
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 97
+              }
+            }
+          }
+        ],
+        "title": "use `finish`"
+      }
+    ],
+    "message": "type parameter `K` has no field or method `finsh`: it has only what its bounds declare, and its bounds are `stream.Sink`; the closest member is `finish`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "console",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 102
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 102
+              }
+            }
+          }
+        ],
+        "title": "use `console`"
+      }
+    ],
+    "message": "type `Io` has no field or method `consle`; the closest member is `console`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 102
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "describe",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 117
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 117
+              }
+            }
+          }
+        ],
+        "title": "use `describe`"
+      }
+    ],
+    "message": "type `Pt` has no field or method `descibe`; the closest member is `describe`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 117
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "twice",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 129
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 129
+              }
+            }
+          }
+        ],
+        "title": "use `twice`"
+      }
+    ],
+    "message": "type `Int` has no field or method `twic`; the closest member is `twice`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 129
+      }
+    }
+  }
+]

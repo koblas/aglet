@@ -2,8 +2,29 @@
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `fs.Entry` has no field or method `sizee`",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "size",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "use `size`"
+      }
+    ],
+    "message": "type `fs.Entry` has no field or method `sizee`; the closest member is `size`",
     "related": [],
     "severity": "error",
     "span": {

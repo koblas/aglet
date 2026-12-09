@@ -1,0 +1,20 @@
+module app
+
+// D-51 (NM-4): a misspelt member with a nearest-name fix is reported at
+// every site, each with its own edit; one with no close member is
+// reported once.
+pub fn first(xs: List<Int>) -> Bool {
+  xs.is_empy()
+}
+
+pub fn second(xs: List<Int>) -> Bool {
+  xs.is_empy()
+}
+
+pub fn odd(xs: List<Int>) -> Bool {
+  xs.frobnicate()
+}
+
+pub fn odder(xs: List<Int>) -> Bool {
+  xs.frobnicate()
+}

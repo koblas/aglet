@@ -10,7 +10,7 @@ use super::std_sigs::StdShape;
 use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
 use crate::Unit;
 use crate::imports::{FileImports, Target};
-use crate::items::{Item, ItemTable};
+use crate::items::{Item, ItemKind, ItemTable};
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::{Ast, BoundRef};
@@ -2371,6 +2371,125 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// The names of `t`'s members that a use of kind `wanted` in module
+    /// `here` could have meant, sorted and deduplicated: what
+    /// `name-member-unknown` picks the closest from (decision NM-2).
+    /// Private items of other modules, and the fields of another module's
+    /// `pub opaque` type, are left out.
+    pub(crate) fn member_names(&self, t: &Ty, wanted: Wanted, here: usize) -> Vec<String> {
+        let item_kind = |it: &Item| {
+            if it.kind == ItemKind::Const {
+                MemberKind::Const
+            } else {
+                MemberKind::of_fn(self.item_sig(it).receiver.is_some())
+            }
+        };
+        let iface_kind = |d: &Def, n: &str| {
+            MemberKind::of_fn(matches!(self.iface_member(d, n),
+                IfaceMember::Fn(s) if s.receiver.is_some()))
+        };
+        let levels: Vec<Ty> = match wanted {
+            Wanted::PathCall | Wanted::PathValue => vec![t.clone()],
+            Wanted::Methods | Wanted::Fields => self.levels(t).collect(),
+        };
+        let mut out: Vec<String> = Vec::new();
+        for l in &levels {
+            if wanted == Wanted::Fields {
+                if let Ty::Named(Def::Prelude(c), _) = l {
+                    let own = ACCESSORS.iter().filter(|(o, _, _)| o == c);
+                    out.extend(own.map(|(_, n, _)| (*n).to_string()));
+                }
+                let hidden = matches!(l, Ty::Named(Def::Pkg { module, .. }, _) if *module != here)
+                    && self.opaque(l);
+                if !hidden {
+                    out.extend(self.fields(l).into_iter().flatten().map(|(n, _)| n));
+                }
+                continue;
+            }
+            if let Ty::Param(p) = l {
+                for b in self.bounds(p) {
+                    let names = self.iface_fn_names(&b.iface);
+                    out.extend(
+                        names
+                            .into_iter()
+                            .filter(|n| wanted.fits(iface_kind(&b.iface, n))),
+                    );
+                }
+                continue;
+            }
+            if let Ty::Named(Def::Pkg { module, name }, _) = l
+                && let Some(ms) = self.table(*module).and_then(|tb| tb.methods.get(&**name))
+            {
+                for (n, it) in ms {
+                    let visible = it.public || self.module_of(it.unit) == Some(here);
+                    if visible && wanted.fits(item_kind(it)) {
+                        out.push(n.clone());
+                    }
+                }
+            }
+            let listed = self.std.members_of(l);
+            out.extend(
+                listed
+                    .filter(|(_, s)| wanted.fits(MemberKind::of_fn(s.receiver.is_some())))
+                    .map(|(n, _)| n.clone()),
+            );
+            let key = impl_key(l);
+            for e in self.impls_for(l) {
+                let applies = e.key == ImplKey::Blanket
+                    || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, l, 0));
+                if !applies {
+                    continue;
+                }
+                for n in &e.names {
+                    let fits = match &e.iface {
+                        Some(d) => wanted.fits(iface_kind(d, n)),
+                        None => e
+                            .methods
+                            .get(n)
+                            .is_some_and(|it| wanted.fits(item_kind(it))),
+                    };
+                    if fits {
+                        out.push(n.clone());
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// The names of the functions interface `iface` declares, in no
+    /// particular order.
+    pub(crate) fn iface_fn_names(&self, iface: &Def) -> Vec<String> {
+        match iface {
+            Def::Prelude(name) => PRELUDE_IFACE_METHODS
+                .iter()
+                .find(|(i, _)| i == name)
+                .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect())
+                .unwrap_or_default(),
+            Def::Std(m, n) => self
+                .std
+                .iface(m, n)
+                .into_iter()
+                .flatten()
+                .map(|(x, _)| x.clone())
+                .collect(),
+            Def::Pkg { module, name } => {
+                let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+                    return Vec::new();
+                };
+                let Some(ast) = self.ast(it.unit) else {
+                    return Vec::new();
+                };
+                ast.nodes(it.node)
+                    .filter(|&f| ast.kind(f) == Some(SyntaxKind::FnSig))
+                    .filter_map(|f| ast.lower(f).map(|t| ast.text(t).to_string()))
+                    .collect()
+            }
+        }
+    }
+
     /// `t`'s own inherent member `name`, or the one its prelude listing
     /// gives; not a type parameter's.
     fn inherent_here(&self, t: &Ty, name: &str) -> Found {
@@ -2835,6 +2954,65 @@ pub(crate) enum Found {
     /// or an associated function reached through a value.
     Std(Rc<Sig>),
     Nothing,
+}
+
+/// Which members a use that found none could have meant (decision NM-2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Wanted {
+    /// A call on a value, `x.m(…)`: the `self` methods, at every
+    /// refinement level.
+    Methods,
+    /// A value's member outside a call, `x.m`: the fields, at every level,
+    /// those of a `pub opaque` type only in its own module.
+    Fields,
+    /// A type path called, `T.m(…)`: `T`'s own associated functions and
+    /// `self` methods (the second through MB-8's second spelling).
+    PathCall,
+    /// A type path outside a call, `T.m`: `T`'s own constants and
+    /// associated functions, never a method (MB-11).
+    PathValue,
+}
+
+impl Wanted {
+    /// The members a type path `T.m` could have meant: `call` whether
+    /// it is called.
+    pub(crate) fn path(call: bool) -> Self {
+        if call {
+            Self::PathCall
+        } else {
+            Self::PathValue
+        }
+    }
+
+    /// Whether a member of kind `k` is one this use could have meant.
+    fn fits(self, k: MemberKind) -> bool {
+        match self {
+            Self::Methods => k == MemberKind::Method,
+            Self::Fields => false,
+            Self::PathCall => k != MemberKind::Const,
+            Self::PathValue => k != MemberKind::Method,
+        }
+    }
+}
+
+/// What a type's member is, for [`Wanted::fits`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MemberKind {
+    Const,
+    /// An associated function: no `self`.
+    Function,
+    Method,
+}
+
+impl MemberKind {
+    /// A function's kind: `takes_self` whether it has a receiver.
+    fn of_fn(takes_self: bool) -> Self {
+        if takes_self {
+            Self::Method
+        } else {
+            Self::Function
+        }
+    }
 }
 
 /// What an interface declares under a name.

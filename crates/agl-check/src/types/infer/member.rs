@@ -7,7 +7,7 @@ use super::{Callee, Walk, arg_label};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::param_mode;
-use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
+use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig, Wanted};
 use crate::types::std_sigs::Owner;
 use crate::types::ty::{
     Bound, Def, Mode, Origin, ParamId, Prim, Tri, Ty, args_match, has_unknown, subst,
@@ -941,15 +941,12 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             _ => {
-                self.member_error(
-                    &t,
-                    member,
-                    "name-member-unknown",
-                    span,
-                    format!(
-                        "type parameter `{tn}` has no associated function `{member}`: it has only what its bounds declare"
-                    ),
+                let msg = format!(
+                    "type parameter `{tn}` has no associated function `{member}`: it has only what its bounds declare"
                 );
+                let wanted = Wanted::path(self.is_callee(n));
+                let cands = self.env.member_names(&t, wanted, self.module);
+                self.unknown_member(&t, member, span, msg, &cands);
                 return Ty::Unknown;
             }
         };
@@ -1041,11 +1038,13 @@ impl Walk<'_, '_> {
                 "type parameter `{}` has no field or method `{member}`: it has only what its bounds declare, and {has}",
                 p.name
             );
-            self.member_error(bt, member, "name-member-unknown", span, msg);
+            let cands = self.value_cands(n, bt);
+            self.unknown_member(bt, member, span, msg, &cands);
         } else if self.env.closed(bt) || (base != *bt && self.env.closed(&base)) {
             // A refinement has its base's members and no others.
             // With its arguments: whether an impl applies depends on them.
             let tn = self.name_of(lit.as_ref().unwrap_or(bt));
+            let mut cands = Vec::new();
             let msg = if matches!(bt, Ty::Unit) {
                 format!("`()` has no field or method `{member}`")
             } else if matches!(bt, Ty::Tuple(_)) {
@@ -1053,9 +1052,10 @@ impl Walk<'_, '_> {
                     "type `{tn}` has no field or method `{member}`: take a tuple apart with a pattern"
                 )
             } else {
+                cands = self.value_cands(n, lit.as_ref().unwrap_or(bt));
                 format!("type `{tn}` has no field or method `{member}`")
             };
-            self.member_error(bt, member, "name-member-unknown", span, msg);
+            self.unknown_member(bt, member, span, msg, &cands);
             self.tab.free_vars(bt, &mut self.quiet_vars);
         }
     }
@@ -1352,17 +1352,15 @@ impl Walk<'_, '_> {
                 // stays untyped.
                 if self.env.refinement_base(&t).is_some() {
                     if member != "of" {
-                        self.refinement_path_member(&t, member, span);
+                        self.refinement_path_member(n, &t, member, span);
                     }
                 } else if self.env.closed(&t) {
                     let tn = self.head_name(&t);
-                    self.member_error(
-                        &t,
-                        member,
-                        "name-member-unknown",
-                        span,
-                        format!("type `{tn}` has no associated function or constant `{member}`"),
-                    );
+                    let msg =
+                        format!("type `{tn}` has no associated function or constant `{member}`");
+                    let wanted = Wanted::path(self.is_callee(n));
+                    let cands = self.env.member_names(&t, wanted, self.module);
+                    self.unknown_member(&t, member, span, msg, &cands);
                 }
                 return Ty::Unknown;
             }
@@ -1748,6 +1746,50 @@ impl Walk<'_, '_> {
             self.member_repeats.push(span);
         }
     }
+
+    /// `name-member-unknown` with `msg` at the member name `span`, listing
+    /// the names in `cands` closest to `member` and offering the nearest
+    /// as a review fix (decisions NM-1, NM-3). One with the fix is at every
+    /// site (NM-4); one without folds through [`Self::member_error`].
+    fn unknown_member(&mut self, t: &Ty, member: &str, span: Span, msg: String, cands: &[String]) {
+        let near = crate::closest::closest(member, cands.iter().map(String::as_str));
+        let Some(first) = near.first().cloned() else {
+            self.member_error(t, member, "name-member-unknown", span, msg);
+            return;
+        };
+        let names: Vec<String> = near.iter().map(|n| format!("`{n}`")).collect();
+        let msg = match names.as_slice() {
+            [one] => format!("{msg}; the closest member is {one}"),
+            [init @ .., last] => {
+                format!(
+                    "{msg}; the closest members are {} and {last}",
+                    init.join(", ")
+                )
+            }
+            [] => msg,
+        };
+        let edit = Edit {
+            span,
+            replace: first.clone(),
+        };
+        let d = Diagnostic::error("name-member-unknown", span, msg).with_fix(
+            format!("use `{first}`"),
+            Applicability::Review,
+            vec![edit],
+        );
+        self.out.push(d);
+    }
+
+    /// The names a use of `member` at node `n` on a value of type `t`
+    /// could have meant: methods in a call, fields otherwise (NM-2).
+    fn value_cands(&self, n: u32, t: &Ty) -> Vec<String> {
+        let wanted = if self.is_callee(n) {
+            Wanted::Methods
+        } else {
+            Wanted::Fields
+        };
+        self.env.member_names(t, wanted, self.module)
+    }
 }
 
 /// `a`, `both a and b`, or `a, b and c`.
@@ -1835,7 +1877,8 @@ impl Walk<'_, '_> {
             }
             IfaceMember::Nothing => {
                 let msg = format!("interface `{iname}` has no method `{member}`");
-                self.member_error(&ity, member, "name-member-unknown", span, msg);
+                let cands = self.env.iface_fn_names(d);
+                self.unknown_member(&ity, member, span, msg, &cands);
                 return Ty::Unknown;
             }
         };
@@ -2068,8 +2111,9 @@ impl Walk<'_, '_> {
     /// neither `R.of` nor an item of `R`'s own `impl`s is `member`: a
     /// refinement's path reaches nothing of its base, whose functions make
     /// base values (decision SB-6). When the base's path has the member,
-    /// the message names it. A base that is not closed says nothing.
-    pub(super) fn refinement_path_member(&mut self, r: &Ty, member: &str, span: Span) {
+    /// the message names it. A base that is not closed says nothing. `n`
+    /// is the path node.
+    pub(super) fn refinement_path_member(&mut self, n: u32, r: &Ty, member: &str, span: Span) {
         let root = self.env.root(r);
         if !self.env.closed(&root) {
             return;
@@ -2090,14 +2134,19 @@ impl Walk<'_, '_> {
             };
         let rn = self.head_name(r);
         let bn = self.head_name(&root);
-        let message = if base_has {
-            format!(
+        if base_has {
+            let message = format!(
                 "type `{rn}` has no associated function or constant `{member}`: a refinement's type path reaches only `of` and its own items, and `{bn}.{member}` is its base's"
-            )
+            );
+            self.member_error(r, member, "name-member-unknown", span, message);
         } else {
-            format!("type `{rn}` has no associated function or constant `{member}`")
-        };
-        self.member_error(r, member, "name-member-unknown", span, message);
+            let message = format!("type `{rn}` has no associated function or constant `{member}`");
+            let wanted = Wanted::path(self.is_callee(n));
+            let mut cands = self.env.member_names(r, wanted, self.module);
+            // A refinement's path always reaches `of` (DOC-SPEC 12).
+            cands.push("of".to_string());
+            self.unknown_member(r, member, span, message, &cands);
+        }
     }
 
     /// E0199 at `R.member`, path node `n`, when the chain lookup `found`
@@ -2369,13 +2418,10 @@ impl Walk<'_, '_> {
             let in_impl = !matches!(self.env.member(&t, member, true), Found::Nothing);
             if self.env.closed(&t) && !in_impl {
                 let tn = self.head_name(&t);
-                self.member_error(
-                    &t,
-                    member,
-                    "name-member-unknown",
-                    span,
-                    format!("type `{tn}` has no associated function or constant `{member}`"),
-                );
+                let msg = format!("type `{tn}` has no associated function or constant `{member}`");
+                let wanted = Wanted::path(self.is_callee(n));
+                let cands = self.env.member_names(&t, wanted, self.module);
+                self.unknown_member(&t, member, span, msg, &cands);
             } else {
                 self.std_unknown.insert(n);
             }

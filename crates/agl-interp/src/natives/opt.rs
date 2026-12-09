@@ -14,8 +14,14 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Option"], "is_some", |_, _, a, _| {
         Ok(Value::Bool(variant(a)?.0 == 0))
     }),
+    Entry(&["Option"], "is_none", |_, _, a, _| {
+        Ok(Value::Bool(variant(a)?.0 != 0))
+    }),
     Entry(&["Result"], "is_ok", |_, _, a, _| {
         Ok(Value::Bool(variant(a)?.0 == 0))
+    }),
+    Entry(&["Result"], "is_err", |_, _, a, _| {
+        Ok(Value::Bool(variant(a)?.0 != 0))
     }),
     Entry(&["Option", "Result"], "or", |_, _, a, _| {
         let (v, inner) = variant(a)?;

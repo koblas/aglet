@@ -2,8 +2,29 @@
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `time.Duration` has no field or method `to_millis`",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "to_ms",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "use `to_ms`"
+      }
+    ],
+    "message": "type `time.Duration` has no field or method `to_millis`; the closest members are `to_ms` and `to_seconds`",
     "related": [],
     "severity": "error",
     "span": {

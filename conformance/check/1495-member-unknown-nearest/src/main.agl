@@ -1,0 +1,130 @@
+module app
+
+import std.stream
+
+// D-51: a member the type lacks lists the closest names and offers the
+// nearest as a review fix (NM-1, NM-2).
+pub type Point = { x: Int, y: Int, label: String }
+
+pub type Word = String matching "[a-z]+"
+
+pub type Tally = { n: Int }
+
+impl Tally {
+  pub fn count(self) -> Int {
+    self.n
+  }
+
+  pub fn counts(self) -> Int {
+    self.n
+  }
+
+  pub fn county(self) -> Int {
+    self.n
+  }
+
+  pub fn counted(self) -> Int {
+    self.n
+  }
+}
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub fn empty(xs: List<Int>) -> Bool {
+  xs.is_empy()
+}
+
+pub fn size(s: String) -> Natural {
+  s.lenght()
+}
+
+pub fn named(p: Point) -> String {
+  p.lable
+}
+
+pub fn made() -> Set<Int> {
+  Set.form([1, 2])
+}
+
+pub fn some(o: Option<Int>) -> Bool {
+  Option.is_som(o)
+}
+
+pub fn word_size(w: Word) -> Natural {
+  w.lenn()
+}
+
+// Three close members, nearest first, ties by name.
+pub fn tally(t: Tally) -> Int {
+  t.coun()
+}
+
+pub fn label<T: Named>(t: T) -> String {
+  t.nmae()
+}
+
+pub fn label_path<T: Named>(t: T) -> String {
+  Named.nam(t)
+}
+
+// Underscores do not count: `isempty` is `is_empty`.
+pub fn bare_empty(xs: List<Int>) -> Bool {
+  xs.isempty()
+}
+
+// A refinement's type path always reaches `of`.
+pub fn word_of() -> Option<Word> {
+  Word.fo("abc")
+}
+
+pub interface Maker {
+  fn make() -> Self
+}
+
+// A type parameter's path lists its bounds' associated functions.
+pub fn made_by<T: Maker>() -> T {
+  T.mak()
+}
+
+// A prelude bound's methods, and a std bound's.
+pub fn shown<T: Show>(t: T) -> String {
+  t.shwo()
+}
+
+pub fn finished<K: stream.Sink>(k: K) -> Result<(), stream.Error | Cancelled> {
+  k.finsh()
+}
+
+// A capability's accessor is a field.
+pub fn console(io: Io) {
+  let _ = io.consle
+}
+
+// A method of an interface impl, and of a blanket impl.
+pub type Pt = { x: Int }
+
+pub interface Describe {
+  fn describe(self) -> String
+}
+
+impl Describe for Pt {
+  fn describe(self) -> String { "pt" }
+}
+
+pub fn described(p: Pt) -> String {
+  p.descibe()
+}
+
+pub interface Twice {
+  fn twice(self) -> Self
+}
+
+impl<T: Show> Twice for T {
+  fn twice(self) -> Self { self }
+}
+
+pub fn doubled(n: Int) -> Int {
+  n.twic()
+}

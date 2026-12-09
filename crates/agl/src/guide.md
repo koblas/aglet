@@ -1424,6 +1424,7 @@ fn test_options_and_results(t: Test) {
   t.equal(some.or(0), want: 2)
   t.check(that: some.is_some(), reason: "is some")
   t.equal(none.or(0), want: 0)
+  t.check(that: none.is_none(), reason: "is none")
   t.equal(some.map(fn(x) { x + 1 }), want: Some(3))
   t.equal(none.ok_or("missing"), want: Err("missing"))
   let ok: Result<Int, String> = Ok(1)
@@ -1431,6 +1432,7 @@ fn test_options_and_results(t: Test) {
   t.check(that: ok.is_ok(), reason: "is ok")
   t.equal(ok.and_then(fn(x) { Ok(x + 1) }), want: Ok(2))
   let bad: Result<Int, String> = Err("bad")
+  t.check(that: bad.is_err(), reason: "is err")
   t.equal(bad.map_err(fn(e) { e.len() }), want: Err(3))
 }
 

@@ -268,8 +268,29 @@
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `List<_>` has no field or method `contians`",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "contains",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 57
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 57
+              }
+            }
+          }
+        ],
+        "title": "use `contains`"
+      }
+    ],
+    "message": "type `List<_>` has no field or method `contians`; the closest member is `contains`",
     "related": [],
     "severity": "error",
     "span": {
