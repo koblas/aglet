@@ -159,7 +159,7 @@
     "code": "match-field-unknown",
     "docs": "agl explain match-field-unknown",
     "fixes": [],
-    "message": "`Priced` has no field `t`",
+    "message": "`Priced` has no field `t`: its fields are `total`, `expires`, and a pattern names each one, as `total` or `total: t`",
     "related": [],
     "severity": "error",
     "span": {
@@ -177,7 +177,28 @@
   {
     "code": "match-field-form-invalid",
     "docs": "agl explain match-field-form-invalid",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "total: ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 61
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 61
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
     "message": "`Priced` has 2 fields, so each sub-pattern is `field` or `field: pattern`",
     "related": [],
     "severity": "error",
@@ -350,8 +371,43 @@
   {
     "code": "match-field-unknown",
     "docs": "agl explain match-field-unknown",
-    "fixes": [],
-    "message": "`Priced` has no field `t`",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "total: ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 120
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 120
+              }
+            }
+          },
+          {
+            "replace": "expires: ",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 120
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 120
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Priced` has no field `t`: its fields are `total`, `expires`, and a pattern names each one, as `total` or `total: t`",
     "related": [],
     "severity": "error",
     "span": {
@@ -369,8 +425,29 @@
   {
     "code": "match-field-unknown",
     "docs": "agl explain match-field-unknown",
-    "fixes": [],
-    "message": "`Priced` has no field `t`",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "total: _",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 127
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 127
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Priced` has no field `t`: its fields are `total`, `expires`, and a pattern names each one, as `total` or `total: t`",
     "related": [],
     "severity": "error",
     "span": {

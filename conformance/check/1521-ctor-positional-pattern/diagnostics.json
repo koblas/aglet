@@ -1,0 +1,776 @@
+[
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 20
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `l`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: l`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `r`: its fields are `left`, `right`, and a pattern names each one, as `right` or `right: r`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 36
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has 2 fields, so each sub-pattern is `field` or `field: pattern`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 45
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 45
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `x`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: x`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 53
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 53
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 53
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 53
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has 2 fields, so each sub-pattern is `field` or `field: pattern`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 60
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 60
+              }
+            }
+          },
+          {
+            "replace": "y: ",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 60
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 60
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Point` has no field `a`: its fields are `x`, `y`, and a pattern names each one, as `x` or `x: a`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 68
+              }
+            }
+          },
+          {
+            "replace": "right: _",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `l`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: l`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "match-field-form-invalid",
+    "docs": "agl explain match-field-form-invalid",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 76
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 76
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has 2 fields, so each sub-pattern is `field` or `field: pattern`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 76
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 76
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `a`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: a`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 85
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 85
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 85
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 85
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `a`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: a`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 89
+              }
+            }
+          },
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 89
+              }
+            }
+          }
+        ],
+        "title": "label the fields"
+      }
+    ],
+    "message": "`Plus` has no field `c`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: c`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `a`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: a`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `a`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: a`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `l`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: l`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `l`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: l`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 122
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 122
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `l`: its fields are `left`, `right`, and a pattern names each one, as `right` or `right: l`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 130
+      }
+    }
+  },
+  {
+    "code": "match-field-unknown",
+    "docs": "agl explain match-field-unknown",
+    "fixes": [],
+    "message": "`Plus` has no field `a`: its fields are `left`, `right`, and a pattern names each one, as `left` or `left: a`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b: _",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 139
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 139
+              }
+            }
+          }
+        ],
+        "title": "replace with `b: _`"
+      }
+    ],
+    "message": "`b` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "c: _",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 139
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 139
+              }
+            }
+          }
+        ],
+        "title": "replace with `c: _`"
+      }
+    ],
+    "message": "`c` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 139
+      }
+    }
+  }
+]

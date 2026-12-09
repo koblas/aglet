@@ -1,0 +1,141 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Plus(left: Expr, right: Expr)
+
+type Point = { x: Int, y: Int }
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(left, right) => eval(left) + eval(right),
+  }
+}
+
+// Fixed: every part positional, one per field.
+fn names(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, r) => eval(l) + eval(r),
+  }
+}
+
+// Fixed: a part that is already its field's name stays bare.
+fn one_bare(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(left, r) => eval(left) - eval(r),
+  }
+}
+
+// Fixed: a positional part that is not a name.
+fn nested_part(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(Num(n), x) => n + eval(x),
+    Plus(left, right) => eval(left) * eval(right),
+  }
+}
+
+// Fixed: a wildcard part.
+fn wildcard(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(x, _) => eval(x),
+  }
+}
+
+// Fixed: wildcards only.
+fn wildcards(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(_, _) => 0,
+  }
+}
+
+// Fixed: a record pattern.
+fn sum(p: Point) -> Int {
+  match p {
+    Point(a, b) => a + b,
+  }
+}
+
+// Fixed: an unused name becomes `_`, with no unused-binding diagnostic.
+fn unused(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, r) => eval(l),
+  }
+}
+
+// Two patterns, two fixes.
+fn nested(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(Plus(a, b), c) => eval(a) + eval(b) + eval(c),
+    Plus(left, right) => eval(left) + eval(right),
+  }
+}
+
+// One diagnostic per arm, each with its fix.
+fn arms(e: Expr) -> Int {
+  let x = match e {
+    Num(n) => n,
+    Plus(a, b) => eval(a) + eval(b),
+  }
+  let y = match e {
+    Num(n) => n,
+    Plus(c, d) => eval(c) - eval(d),
+  }
+  return x + y
+}
+
+// No fix: too few parts.
+fn too_few(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(a) => eval(a),
+  }
+}
+
+// No fix: too many parts.
+fn too_many(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(a, b, c) => eval(a) + eval(b) + eval(c),
+  }
+}
+
+// No fix: a `..` part.
+fn rest(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, ..) => eval(l),
+  }
+}
+
+// No fix: labelled and positional parts mixed.
+fn mixed(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, right: r) => eval(l) + eval(r),
+  }
+}
+
+// No fix: a part names another field, which reads as a swap.
+fn swapped(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(right, l) => eval(right) - eval(l),
+  }
+}
+
+// No fix: the first stray's unused binding goes with its E0200, and the
+// other strays keep theirs (VL-5, MC-7).
+fn too_many_unused(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(a, b, c) => 0,
+  }
+}

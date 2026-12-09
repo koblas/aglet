@@ -39,12 +39,16 @@ and run `agl check`:
 <!-- agl: replace src/main.agl:8 `Point(x: 1, y: 2)` with `Point(1, 2)` -->
 <!-- agl: exit 1 -->
 ```text title="agl check"
-src/main.agl:8:20-8:26: error[call-arguments-mismatch] this call does not match `Point(; x: Int, y: Int)`
+src/main.agl:8:20-8:26: error[call-arguments-mismatch] this call does not match `Point(; x: Int, y: Int)`: a constructor with two or more fields takes each one by label, in declaration order, as `Point(x: …, y: …)`
+  fix (safe): label the arguments
+    8:21-8:21 -> "x: "
+    8:24-8:24 -> "y: "
   docs: agl explain call-arguments-mismatch
 ```
 
 The message shows the form the call must take: both fields come after the
-`;`, so both are labelled. You put `x:` and `y:` back.
+`;`, so both are labelled. The fix is marked `safe`: you run `agl fix`, and
+it puts `x:` and `y:` back.
 
 The full rules are in [Types](../language/types.md).
 

@@ -4315,11 +4315,25 @@ impl Walk<'_, '_> {
                 pc.shape_ok = false;
             }
             let shape = shape_text(&callee, |t| self.name_of(t));
-            self.error(
+            let mut d = Diagnostic::error(
                 "call-arguments-mismatch",
                 self.ast.span(list),
                 format!("this call does not match `{}{shape}`", callee.name),
             );
+            if let Some(hint) = self.ctor_label_hint(callee_node, &callee, &args) {
+                d.message.push_str(&hint);
+            }
+            if let Some(edits) = self.ctor_label_edits(callee_node, &callee, &args) {
+                d = d.with_fix("label the arguments", Applicability::Safe, edits);
+                // Recovery: each argument expects its field's type, as the
+                // labelled call will check it.
+                if !conversion {
+                    for (&a, p) in args.iter().zip(&callee.params) {
+                        expects.insert(a, p.ty.clone());
+                    }
+                }
+            }
+            self.out.push(d);
             self.feed_failed_call(&callee);
         }
         self.plan_call_site((call_node, callee_node, list), &callee, &args, &expects);
@@ -4328,6 +4342,55 @@ impl Walk<'_, '_> {
             f.callee = Some(callee);
         }
         self.pending_args = Some((list, expects));
+    }
+
+    /// Whether `callee` is a constructor of two or more labelled fields.
+    fn labelled_ctor(&self, callee_node: u32, callee: &Callee) -> bool {
+        self.lin.ctor_callees.contains(&callee_node)
+            && callee.params.len() > 1
+            && callee.params.iter().all(|p| p.labeled)
+    }
+
+    /// For a constructor of two or more labelled fields called with an
+    /// unlabelled argument, the suffix to the call's E0300 message saying it
+    /// takes each field by label (design 660).
+    fn ctor_label_hint(&self, callee_node: u32, callee: &Callee, args: &[u32]) -> Option<String> {
+        if !self.labelled_ctor(callee_node, callee)
+            || args.iter().all(|&a| arg_label(&self.ast, a).is_some())
+        {
+            return None;
+        }
+        let labels: Vec<String> = callee
+            .params
+            .iter()
+            .map(|p| format!("{}: …", p.name))
+            .collect();
+        Some(format!(
+            ": a constructor with two or more fields takes each one by label, in declaration order, as `{}({})`",
+            callee.name,
+            labels.join(", ")
+        ))
+    }
+
+    /// The label fix for such a call when its arguments are all
+    /// positional, one per field, with no swap (design 660).
+    fn ctor_label_edits(
+        &self,
+        callee_node: u32,
+        callee: &Callee,
+        args: &[u32],
+    ) -> Option<Vec<Edit>> {
+        if !self.labelled_ctor(callee_node, callee)
+            || args.iter().any(|&a| arg_label(&self.ast, a).is_some())
+        {
+            return None;
+        }
+        let parts: Vec<pattern::Part> = args
+            .iter()
+            .map(|&a| pattern::Part::argument(&self.ast, a))
+            .collect();
+        let fields: Vec<&str> = callee.params.iter().map(|p| p.name.as_str()).collect();
+        pattern::label_edits(&fields, &parts, true)
     }
 
     /// Records the arguments of a call of a generic signature with their

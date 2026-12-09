@@ -1,0 +1,28 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Plus(left: Expr, right: Expr)
+
+type Point = { x: Int, y: Int }
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(left: Num(a), right: Num(b)) => a + b,
+    Plus(left, right: r) => eval(left) + eval(r),
+  }
+}
+
+fn renamed(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(left: l, right: r) => eval(l) - eval(r),
+  }
+}
+
+fn build(x: Expr) -> Int {
+  let left = Num(2)
+  let p = Point(x: 1, y: 2)
+  return eval(Plus(left: left, right: x)) + renamed(Plus(left: Num(1), right: Num(p.x + p.y)))
+}

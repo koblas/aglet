@@ -144,7 +144,7 @@ A variant with one field takes its sub-pattern positionally, without a label: `W
 
 **Example.** `Wrapper(value: x)` where `Wrapper` has one field, or `Point(1, 2)` where `Point` has the fields `x` and `y`.
 
-**Fix.** drop the label on a one-field variant (the fix removes it), and give each sub-pattern of a several-field variant its field name.
+**Fix.** drop the label on a one-field variant (the fix removes it), and give each sub-pattern of a several-field variant its field name (when the sub-patterns are all positional, one per field, the fix labels them).
 
 **Look it up.** `agl explain match-field-form-invalid`
 
@@ -152,11 +152,11 @@ A variant with one field takes its sub-pattern positionally, without a label: `W
 
 pattern names a field the variant does not have
 
-A labeled sub-pattern must name a field the variant declares. A name that is not one of its fields cannot be matched.
+A labeled sub-pattern must name a field the variant declares. A name that is not one of its fields cannot be matched. With several fields, a bare name is the field's own name: `Rect(width, height)`.
 
 **Example.** `Point(z)` or `Point(z: 0)` where `Point` has the fields `x` and `y`.
 
-**Fix.** use one of the variant's field names, or check the variant's declaration for the name you meant.
+**Fix.** use one of the variant's field names, or bind another name with `field: name`, as `Point(x: a, y: b)`. When the sub-patterns are all positional, one per field, the fix labels them.
 
 **Look it up.** `agl explain match-field-unknown`
 

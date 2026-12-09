@@ -48,7 +48,7 @@ A call must match its function's parameters in number, label and position: each 
 
 **Example.** `area(1, 2)` where `area(side: Int)`, or `area()` with the argument left out.
 
-**Fix.** give one argument for each parameter, with its label if the parameter has one.
+**Fix.** give one argument for each parameter, with its label if the parameter has one. A constructor with two or more fields takes each by label; when its arguments are all positional, one per field, the fix labels them.
 
 **Look it up.** `agl explain call-arguments-mismatch`
 

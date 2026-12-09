@@ -1,0 +1,34 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Plus(left: Expr, right: Expr)
+  | Times(left: Expr, right: Expr)
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, r) => eval(l) + eval(r),
+    Times(left, r) => eval(left) * eval(r),
+  }
+}
+
+fn render(e: Expr) -> String {
+  match e {
+    Num(n) => f"{n}",
+    Plus(a, b) => f"({render(a)} + {render(b)})",
+    Times(a, b) => f"({render(a)} * {render(b)})",
+  }
+}
+
+fn left_of(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, r) => eval(l),
+    Times(l, r) => eval(l),
+  }
+}
+
+fn double(e: Expr) -> Expr {
+  Times(Num(2), e)
+}

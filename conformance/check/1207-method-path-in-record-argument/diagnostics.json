@@ -56,8 +56,43 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
-    "message": "this call does not match `Bag(; items: List<Int>, n: Int)`",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "items: ",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "n: ",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `Bag(; items: List<Int>, n: Int)`: a constructor with two or more fields takes each one by label, in declaration order, as `Bag(items: …, n: …)`",
     "related": [],
     "severity": "error",
     "span": {

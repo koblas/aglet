@@ -1,0 +1,12 @@
+module app
+
+type Expr =
+  | Num(value: Int)
+  | Plus(left: Expr, right: Expr)
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(a, b, c) => eval(a) + eval(b) + eval(c),
+  }
+}
