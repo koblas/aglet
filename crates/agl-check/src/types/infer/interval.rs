@@ -277,6 +277,9 @@ pub(super) struct Prover<'w, 'e, 'a> {
     /// Per `var` and refused type, whether declaring the `var` at the
     /// type leaves every value written to it in range (VN-6).
     declares: HashMap<(usize, Ty), bool>,
+    /// Set while [`Prover::why_divisor`] explains a divisor, so a trace
+    /// cites a guard whose only fact is "not 0" (decision NZ-1).
+    divisor_trace: bool,
 }
 
 /// One place where a `var` may change (design 612): the point from which
@@ -465,6 +468,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             changes: None,
             assume: None,
             declares: HashMap::new(),
+            divisor_trace: false,
         }
     }
 
@@ -1071,8 +1075,21 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         id: usize,
         base: Iv,
         var: bool,
-        mut trace: Option<&mut why::Trace>,
+        trace: Option<&mut why::Trace>,
     ) -> (Iv, bool) {
+        let (facts, taint) = self.narrow_facts(n, id, var, trace);
+        (apply(base, &facts), taint)
+    }
+
+    /// The facts [`Prover::narrow`] applies at read `n` of local `id`,
+    /// each live there, and whether one comes from a tainted operand.
+    fn narrow_facts(
+        &mut self,
+        n: u32,
+        id: usize,
+        var: bool,
+        mut trace: Option<&mut why::Trace>,
+    ) -> (Vec<Fact>, bool) {
         let w = self.w;
         // For a `var`, the facts of a source that starts at or before the
         // last change that can run before `n` are dead (design 612).
@@ -1081,7 +1098,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 Live::After(last) => last,
                 // Only a function literal's change gives `Never`, and that
                 // is E0420, which leaves no refusal to explain.
-                Live::Never => return (base, false),
+                Live::Never => return (Vec::new(), false),
             }
         } else {
             None
@@ -1197,12 +1214,19 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         && let (Some(v), t) = self.arm_interval(p)
                     {
                         let pat = w.ast.nodes(p).next().unwrap_or(p);
+                        // An arm after one that matches 0 leaves 0 out,
+                        // though zero may sit inside `v` (NZ-3).
+                        let got = if self.arm_skips_zero(p) {
+                            vec![Fact::In(v), Fact::Not(0)]
+                        } else {
+                            vec![Fact::In(v)]
+                        };
                         if live(s) {
-                            facts.push(Fact::In(v));
+                            facts.extend_from_slice(&got);
                             taint |= t;
                         }
                         if let Some(tr) = trace.as_deref_mut() {
-                            self.trace_guard(tr, pat, "the arm", &[Fact::In(v)], live(s));
+                            self.trace_guard(tr, pat, "the arm", &got, live(s));
                         }
                     }
                 }
@@ -1256,7 +1280,63 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             }
             self.trace_more(t);
         }
-        (apply(base, &facts), taint)
+        (facts, taint)
+    }
+
+    /// Whether divisor `d` is a local read where a live guard says it is
+    /// not zero (`!= 0`, or `== 0` when false): the ruling on #662 keeps
+    /// that fact beside the interval, which has no gap (decision NZ-1).
+    /// Only the divisor rule reads it (NZ-2).
+    fn nonzero(&mut self, d: u32) -> bool {
+        let Some((d, id, var)) = self.guardable(d) else {
+            return false;
+        };
+        // A name bound by an arm after one that matches 0 (NZ-3).
+        if !var
+            && let Some(&bn) = self.binds.get(&id)
+            && let Some(arm) = self.parent(bn)
+            && self.kind(arm) == Some(SyntaxKind::MatchArm)
+            && self.w.ast.nodes(arm).next() == Some(bn)
+            && self.arm_skips_zero(arm)
+        {
+            return true;
+        }
+        let (facts, taint) = self.narrow_facts(d, id, var, None);
+        !taint && facts.iter().any(|f| matches!(f, Fact::Not(0)))
+    }
+
+    /// Divisor `d` without its parentheses, when it is a local that
+    /// narrowing reads, with the local and whether it is a `var`: a
+    /// `mut` parameter is not narrowed (VN-5).
+    pub(super) fn guardable(&mut self, d: u32) -> Option<(u32, usize, bool)> {
+        let d = self.unparen(d);
+        let &id = self.w.res.locals.get(&d)?;
+        let (_, immutable) = self.binding(id);
+        let var = !immutable && self.is_var(id);
+        (immutable || var).then_some((d, id, var))
+    }
+
+    /// Whether `arm` has a pattern with no interval of its own (a
+    /// wildcard or a binding) and an earlier arm's pattern holds 0.
+    fn arm_skips_zero(&self, arm: u32) -> bool {
+        let w = self.w;
+        let Some(m) = self.parent(arm) else {
+            return false;
+        };
+        if w.ast
+            .nodes(arm)
+            .next()
+            .and_then(|p| self.pattern_iv(p))
+            .is_some()
+        {
+            return false;
+        }
+        w.ast
+            .nodes(m)
+            .filter(|&a| self.kind(a) == Some(SyntaxKind::MatchArm))
+            .take_while(|&a| a != arm)
+            .filter_map(|a| self.pattern_iv(w.ast.nodes(a).next()?))
+            .any(|p| p.holds(0))
     }
 
     /// Block `b`'s [`Guards`], worked out once: `narrow` asks for them at
@@ -2160,7 +2240,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             let (Some(d), taint) = self.ivt(*r) else {
                 continue;
             };
-            if taint || !d.holds(0) {
+            if taint || !d.holds(0) || self.nonzero(*r) {
                 continue;
             }
             let (message, why) = self.why_divisor(*r, d);

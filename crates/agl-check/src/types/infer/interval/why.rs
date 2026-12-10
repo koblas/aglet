@@ -34,6 +34,8 @@ pub(super) struct Trace {
     root_name: String,
     /// Whether a guard whose fact a change ended was cited.
     dead: bool,
+    /// Whether the read is a divisor, so a "not 0" fact is cited.
+    divisor: bool,
     /// How many guards were cited, how many more narrowed the read but
     /// were not, past [`MAX_GUARDS`], and the first of those.
     cited: usize,
@@ -167,7 +169,7 @@ impl Prover<'_, '_, '_> {
     }
 
     /// `n` through parentheses.
-    fn unparen(&self, mut n: u32) -> u32 {
+    pub(super) fn unparen(&self, mut n: u32) -> u32 {
         while self.kind(n) == Some(SyntaxKind::ParenExpr) {
             match self.w.ast.nodes(n).next() {
                 Some(i) => n = i,
@@ -309,14 +311,21 @@ impl Prover<'_, '_, '_> {
         } else {
             "may be zero"
         };
-        // The guard names the divisor when it is a name.
-        let guarded = match self.kind(self.unparen(d)) {
-            Some(SyntaxKind::NameExpr) => self.quote(d),
-            _ => "d".to_string(),
+        // A guard is offered only where one can prove the divisor: a
+        // local that narrowing reads (NZ-1), not always zero.
+        let guardable = self.guardable(d).is_some();
+        let message = if v == Iv::point(0) {
+            format!("{subject} {gap}")
+        } else if guardable {
+            format!(
+                "{subject} {gap}; take it as `Positive`, or guard it, as in `if {} != 0 {{ … }}`",
+                self.quote(d)
+            )
+        } else {
+            format!(
+                "{subject} {gap}; take it as `Positive`, or bind it with `let` and guard that name with `!= 0`"
+            )
         };
-        let message = format!(
-            "{subject} {gap}; take it as `Positive`, or guard it, as in `if {guarded} > 0 {{ … }}`"
-        );
         let why = IntervalWhy {
             known: vec![Known {
                 expr: self.quote(d),
@@ -327,7 +336,14 @@ impl Prover<'_, '_, '_> {
                 what: Want::Clause("!= 0".to_string()),
                 by: "a divisor".to_string(),
             },
-            because: self.explain(d),
+            because: {
+                // Only the divisor's own guards are cited as "not 0", not
+                // those of the operands of a computed one.
+                self.divisor_trace = guardable;
+                let b = self.explain(d);
+                self.divisor_trace = false;
+                b
+            },
         };
         (message, why)
     }
@@ -687,6 +703,7 @@ impl Prover<'_, '_, '_> {
                 root,
                 root_name,
                 dead: false,
+                divisor: self.divisor_trace,
                 cited: 0,
                 more: 0,
                 more_at: None,
@@ -715,7 +732,10 @@ impl Prover<'_, '_, '_> {
         live: bool,
     ) {
         let v = apply(t.base, facts);
-        if v == t.base || (!live && !t.wants_dead()) {
+        // A "not 0" inside the interval leaves it whole; for a divisor it
+        // is the fact that counts (NZ-1).
+        let not_zero = t.divisor && v.holds(0) && facts.iter().any(|f| matches!(f, Fact::Not(0)));
+        if (v == t.base && !not_zero) || (!live && !t.wants_dead()) {
             return;
         }
         let span = self.w.ast.span(src);
@@ -727,11 +747,22 @@ impl Prover<'_, '_, '_> {
         t.cited += 1;
         t.out.push(Related {
             span,
-            message: format!(
-                "{what} on line {} proved {}",
-                self.line(span.start),
-                range_words(shown(v, t.root), &t.root_name)
-            ),
+            message: match (not_zero, v == t.base) {
+                (true, true) => format!(
+                    "{what} on line {} proved it is not 0",
+                    self.line(span.start)
+                ),
+                (true, false) => format!(
+                    "{what} on line {} proved {}, and not 0",
+                    self.line(span.start),
+                    range_words(shown(v, t.root), &t.root_name)
+                ),
+                _ => format!(
+                    "{what} on line {} proved {}",
+                    self.line(span.start),
+                    range_words(shown(v, t.root), &t.root_name)
+                ),
+            },
         });
         t.dead |= !live;
     }

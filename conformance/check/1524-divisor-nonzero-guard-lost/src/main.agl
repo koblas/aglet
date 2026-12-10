@@ -1,0 +1,190 @@
+module app
+
+// A `!= 0` fact proves only the name it guards, only while it holds, and only
+// for a divisor (ruling on #662, NZ-1, NZ-2).
+
+type Pct = Int in 0..=100
+
+// The guard is on another name.
+fn other_name(a: Int; d: Int, e: Int) -> Int {
+  if e != 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+// The assignment after the guard ends the fact.
+fn reassigned(a: Int; d: Int) -> Int {
+  var e = d
+  return if e != 0 {
+    e = e - 1
+    a / e
+  } else {
+    0
+  }
+}
+
+// Only zero is a divisor's fact; `!= 1` leaves zero in.
+fn not_one(a: Int; d: Int) -> Int {
+  if d != 1 {
+    a % d
+  } else {
+    0
+  }
+}
+
+// The fact holds only in the branch it guards.
+fn wrong_branch(a: Int; d: Int) -> Int {
+  if d != 0 {
+    0
+  } else {
+    a / d
+  }
+}
+
+// A `mut` parameter is not narrowed (VN-5).
+fn mut_param(a: Int; d: mut Int) -> Int {
+  if d != 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+// The fact stays beside the interval, which keeps its zero: it proves no
+// refinement (NZ-2).
+fn as_positive(d: Int) -> Positive {
+  if d != 0 {
+    return d
+  }
+  return 1
+}
+
+// A loop that changes the `var` runs the change before a later read.
+fn looped(a: Int; d: Int) -> Int {
+  var e = d
+  var total = 0
+  if e != 0 {
+    while total < 10 {
+      total = total + a / e
+      e = e - 1
+    }
+  }
+  return total
+}
+
+fn show(n: Int) {}
+
+// A deferred call reads its argument at block exit (VN-8).
+fn deferred(a: Int; d: Int) {
+  var e = d
+  if e != 0 {
+    defer show(a / e)
+    e = 0
+  }
+}
+
+fn clear(n: mut Int) {
+  n = 0
+}
+
+// A call that takes the `var` as `mut` ends the fact.
+fn passed_mut(a: Int; d: Int) -> Int {
+  var e = d
+  if e != 0 {
+    clear(mut e)
+    return a / e
+  }
+  return 0
+}
+
+// An assignment in a nested branch ends it.
+fn nested(a: Int; d: Int, flag: Bool) -> Int {
+  var e = d
+  if e != 0 {
+    if flag {
+      e = 0
+    }
+    return a / e
+  }
+  return 0
+}
+
+// The false branch of `&&` gives no fact.
+fn and_exit(a: Int; d: Int, stop: Bool) -> Int {
+  if stop && d == 0 {
+    return 0
+  }
+  return a / d
+}
+
+// A shadowing `let` is another name.
+fn shadowed(a: Int; d: Int) -> Int {
+  if d != 0 {
+    let d = d - 1
+    return a / d
+  }
+  return 0
+}
+
+// The right of `||` runs when the left is false.
+fn or_right(a: Int; d: Int) -> Bool {
+  d != 0 || a / d > 1
+}
+
+// A divisor that is not a name is not narrowed.
+fn computed(a: Int; d: Int) -> Int {
+  if d != 0 {
+    return a / (d + 0)
+  }
+  return 0
+}
+
+// An arm after one that leaves 0 unmatched gets no fact (NZ-3).
+fn matched_one(a: Int; d: Int) -> Int {
+  match d {
+    1 => 0,
+    _ => a / d,
+  }
+}
+
+// An assignment in the arm ends the arm's fact.
+fn arm_reassigned(a: Int; d: Int) -> Int {
+  var e = d
+  return match e {
+    0 => 0,
+    _ => {
+      e = e - 1
+      a / e
+    },
+  }
+}
+
+// A dead arm that also narrowed the range is cited with both.
+fn arm_ranged(a: Int; d: Int) -> Int {
+  var e = d
+  if e >= -10 && e <= 10 {
+    return match e {
+      0 => 0,
+      10 => 0,
+      _ => {
+        e = e - 1
+        a / e
+      },
+    }
+  }
+  return 0
+}
+
+// A `while` condition narrows nothing in DOC-SPEC 12 (NZ-4, ruling #689).
+fn gcd(a: Int; b: Int) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    let t = x % y
+    x = y
+    y = t
+  }
+  return x
+}

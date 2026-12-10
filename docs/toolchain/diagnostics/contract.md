@@ -56,10 +56,10 @@ A `matching` pattern must match the whole text. So that matching takes linear ti
 
 integer divisor may be zero
 
-Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must exclude zero. A parameter, field or call result has its type's range, so a `Positive` divisor is proved and an `Int` one is not; a comparison that guards a name narrows it.
+Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must exclude zero. A parameter, field or call result has its type's range, so a `Positive` divisor is proved and an `Int` one is not. A comparison that guards a name narrows it, and a guard `b != 0`, or an exit on `b == 0`, proves a divisor nonzero when it is a `let`, a `var` or a parameter not taken `mut`, until an assignment or a `mut` pass changes it.
 
 **Example.** `fn ratio(a: Int, b: Natural) -> Int { a / b }`.
 
-**Fix.** take the divisor as `Positive`, or guard it, as in `if b > 0 { a / b } else { 0 }`.
+**Fix.** take the divisor as `Positive`, or guard it, as in `if b != 0 { a / b } else { 0 }`.
 
 **Look it up.** `agl explain contract-divisor-zero`

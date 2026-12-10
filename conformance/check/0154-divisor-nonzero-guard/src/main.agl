@@ -1,0 +1,113 @@
+module app
+
+// A guard `d != 0`, or an exit on `d == 0`, proves a divisor nonzero though
+// its interval holds values on both sides of zero (ruling on #662, NZ-1).
+
+fn not_equal(a: Int; d: Int) -> Int {
+  if d != 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+fn flipped(a: Int; d: Int) -> Int {
+  if 0 != d {
+    a / d
+  } else {
+    0
+  }
+}
+
+fn negated(a: Int; d: Int) -> Int {
+  if !(d == 0) {
+    a % d
+  } else {
+    0
+  }
+}
+
+fn else_of_equal(a: Int; d: Int) -> Int {
+  if d == 0 {
+    0
+  } else {
+    a / d
+  }
+}
+
+fn early_return(a: Int; d: Int) -> Int {
+  if d == 0 {
+    return 0
+  }
+  return a / d
+}
+
+fn either_exits(a: Int; d: Int, stop: Bool) -> Int {
+  if stop || d == 0 {
+    return 0
+  }
+  return a % d
+}
+
+fn both_sides(a: Int; d: Int) -> Int {
+  if a > 0 && d != 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+fn right_of_and(a: Int; d: Int) -> Bool {
+  d != 0 && a / d > 1
+}
+
+// A `var` keeps the fact until it changes.
+fn var_unchanged(a: Int; d: Int) -> Int {
+  var e = d
+  if e == 0 {
+    return 0
+  }
+  let q = a / e
+  e = 0
+  return q + e
+}
+
+// A `let` is narrowed like any other name.
+fn let_bound(a: Int; d: Int) -> Int {
+  let e = d * 2
+  return if e != 0 { a / e } else { 0 }
+}
+
+// A function literal reads the guard around it.
+fn in_closure(a: Int; d: Int) -> Int {
+  if d != 0 {
+    let f = fn(x: Int) -> Int { x / d }
+    f(a)
+  } else {
+    0
+  }
+}
+
+// A wildcard or binding arm after one that matches 0 leaves 0 out (NZ-3).
+fn matched(a: Int; d: Int) -> Int {
+  match d {
+    0 => 0,
+    _ => a / d,
+  }
+}
+
+fn bound(a: Int; d: Int) -> Int {
+  match d {
+    -1..=1 => 0,
+    n => a % n,
+  }
+}
+
+// Zero at an end of the interval is removed from it, so `d` is `Positive`
+// here (IV-17).
+fn at_an_end(d: Int) -> Positive {
+  if d != 0 && d >= 0 {
+    return d
+  }
+  return 1
+}
