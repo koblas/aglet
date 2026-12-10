@@ -260,11 +260,11 @@ A lower-case name must resolve to a local, a parameter, an item of this module, 
 
 unknown type, variant or interface name
 
-An upper-case name must resolve to a type, variant or interface of this module, a type parameter, or a prelude name. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file.
+An upper-case name must resolve to a type, variant or interface of this module, a type parameter, or a prelude name. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file. `Self` names a type only in an `impl` or an interface; anywhere else, in a free function, a type declaration, a module constant, or an `impl`'s target or the interface it names, it is reported once per item, at its first `Self`.
 
-**Example.** `fn cost(p: Priced) -> Int` where `Priced` is declared in `app.quotes` and used without `quotes.`.
+**Example.** `fn cost(p: Priced) -> Int` where `Priced` is declared in `app.quotes` and used without `quotes.`; `fn pick(a: Self; b: Self) -> Self` at the top of a module.
 
-**Fix.** correct the spelling, declare the name, add the import, or write `quotes.Priced`.
+**Fix.** correct the spelling, declare the name, add the import, or write `quotes.Priced`. For `Self`, name the type, or move the function into the type's `impl`.
 
 **Look it up.** `agl explain name-type-unknown`
 

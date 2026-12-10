@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Self` names a type only in an `impl` or an interface: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 4
+      }
+    }
+  }
+]

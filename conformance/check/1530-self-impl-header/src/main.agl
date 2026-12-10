@@ -1,0 +1,34 @@
+module app
+
+// In an `impl`'s header `Self` names no type: the header is what gives it
+// one. One report per `impl`, none in its body.
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub type P = { x: Int, y: Int }
+
+impl Named for Self {
+  fn name(self) -> String {
+    self.nope(1, 2, 3)
+  }
+}
+
+impl Self {
+  pub fn twice(self) -> Self { self }
+}
+
+// In the interface's type arguments `Self` names the target.
+pub interface Conv<U> {
+  fn conv(self) -> U
+}
+
+impl Conv<List<Self>> for P {
+  fn conv(self) -> List<P> {
+    [self]
+  }
+}
+
+impl Self for P {
+  fn foo(self) -> Int { 0 }
+}

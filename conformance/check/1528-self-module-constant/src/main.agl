@@ -1,0 +1,6 @@
+module app
+
+// `Self` as a module-level constant's type.
+pub let origin: Self = 0
+
+pub fn named() -> String { origin }

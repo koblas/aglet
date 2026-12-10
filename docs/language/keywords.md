@@ -1447,7 +1447,9 @@ In full: [Functions](functions.md#methods-and-associated-items).
 
 `Self` is a type: inside an `interface` it stands for the implementing type,
 and inside an `impl` for the type the block belongs to. It appears wherever a
-type does.
+type does, in those two places only. In a free function, a type declaration,
+a module constant, an `impl`'s target or the interface it names, it names no type, and is
+[`name-type-unknown`](../toolchain/diagnostics/name.md#name-type-unknown).
 
 ```rust title="AGL"
 module app
