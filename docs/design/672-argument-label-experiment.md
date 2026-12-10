@@ -8,8 +8,8 @@ This is a measurement (#672). Nothing here changes DOC-SPEC. The `agl` binary th
 byte for byte as it does today: checks, fixes, `agl explain`, the diagnostic registry and the docs.
 
 
-**Removed.** The run kept rule A (#672, results in `g1/results/20261209-170947-labels` and the
-Sonnet run beside it), and the user chose not to run the experiment again. The switch, its
+**Removed.** The run kept rule A (#672, results in aglet-bench as runs `20261209-170947-labels`
+and `20261209-213009-labels-sonnet`), and the user chose not to run the experiment again. The switch, its
 diagnostics, its cases and the harness's variants were removed (XP-12); tasks 25–32 and the
 harness's guard on given files stay. The rest of this note describes the removed build.
 

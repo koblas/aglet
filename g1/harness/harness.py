@@ -4,8 +4,13 @@
     harness.py run      [--lang agl,go] [--runs 3] [--model ID|claude-code[:ID]] [--seed N] [--out DIR] [task ...]
     harness.py replay   RUN.json [--out DIR]
     harness.py summary  DIR
+    harness.py publish  RUN_DIR [--triage NOTE.md] [--note TEXT]
+    harness.py compare  [--all] RUN_ID_OR_DIR ...
 
-`run` writes one JSON file per run and `summary.md` / `summary.json` to DIR.
+`run` writes one JSON file per run and `summary.md` / `summary.json` to DIR,
+by default $AGL_BENCH_DIR/<run-id>/ (else ~/.cache/aglet-bench/runs/<run-id>/).
+`publish` puts a run in the aglet-bench repo; `compare` prints markdown over
+ledgers. Both are in bench.py.
 The loop, what a round is and what is recorded are in g1/harness/README.md.
 """
 
@@ -24,6 +29,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bench  # noqa: E402
 from models import (  # noqa: E402
     DEFAULT_MODEL,
     ClaudeCodeModel,
@@ -743,10 +749,23 @@ def main(argv=None):
     sub.choices["replay"].add_argument("record", type=Path)
     sm = sub.add_parser("summary")
     sm.add_argument("dir", type=Path)
+    pb = sub.add_parser("publish", help="ledger, tarball and Release in the aglet-bench repo ($AGL_BENCH_REPO)")
+    pb.add_argument("dir", type=Path)
+    pb.add_argument("--triage", type=Path, help="the run's triage note, committed as triage/<run-id>.md")
+    pb.add_argument("--note", help="marks a run that is not a measurement (stub, aborted): compare leaves it out")
+    cp = sub.add_parser("compare", help="markdown over ledgers: run ids, ledger files or run folders")
+    cp.add_argument("runs", nargs="+")
+    cp.add_argument("--all", action="store_true", help="keep runs whose ledger is marked excluded")
     a = ap.parse_args(argv)
 
     if a.cmd == "summary":
         print(summary_md(write_summary(a.dir)), end="")
+        return 0
+    if a.cmd == "publish":
+        bench.publish(a.dir, triage=a.triage, note=a.note)
+        return 0
+    if a.cmd == "compare":
+        print(bench.compare([bench.load(r) for r in a.runs], include_excluded=a.all), end="")
         return 0
     if not Path(a.agl).exists():
         raise SystemExit(f"no agl binary at {a.agl}: run `cargo build --release -p agl` or pass --agl")
@@ -754,7 +773,7 @@ def main(argv=None):
     env = Env(Path(a.agl).resolve(), root)
     guide = guide_text(env)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = a.out or G1 / "results" / f"{stamp}-{a.cmd}"
+    out = a.out or bench.runs_dir() / f"{stamp}-{a.cmd}"
     out.mkdir(parents=True, exist_ok=True)
     meta = provenance(env, guide)
 

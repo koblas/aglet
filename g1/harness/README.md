@@ -5,11 +5,13 @@ hidden tests, on the terms ruled on #585. Built for #589; the real experiment is
 
 | File | What it is |
 | --- | --- |
-| `harness.py` | The loop: `run`, `replay`, `summary` |
+| `harness.py` | The loop: `run`, `replay`, `summary`, and the `publish` and `compare` commands |
+| `bench.py` | Results outside the repo: the ledger, `publish` to aglet-bench, `compare` |
 | `models.py` | `ClaudeModel` (Messages API), `ClaudeCodeModel` (the local `claude -p`) and `ReplayModel` (canned responses: the stub and the replayer) |
 | `tools_mcp.py` | The harness's tools served over MCP to `claude -p` |
 | `isolation_probe.py` | Checks, with one real `claude -p` round, that the `claude-code` backend sees only its workspace and tools |
 | `probe.py` | The timing probe: re-check and test times on the reference solutions, no model |
+| `test_bench.py` | The ledger builder and `compare` on small fixture records: no agl, no network |
 | `test_harness.py`, `test_claude_code.py` | The loop tested with stub models, and the `claude-code` command, environment, stream parsing and tool server: no network, no key, no CLI. Run in the `g1` workflow |
 
 ## Running
@@ -24,13 +26,58 @@ uv run --with anthropic python3 g1/harness/harness.py run --runs 3
   environment that does not hold it.
 - `--model` (default `claude-opus-5-5`), `--effort` (default `high`), `--lang agl,go`, `--seed`,
   `--jobs`, and task filters as arguments (`01 02 band`-style substrings of the task names).
-- Results go to `g1/results/<stamp>-run/` (ignored by git): one `<task>-<lang>-run<i>.json` per
-  run, plus `summary.md` and `summary.json`. `harness.py summary DIR` rebuilds the summary.
+- Results go outside the checkout, to `$AGL_BENCH_DIR/<stamp>-run/`, else
+  `~/.cache/aglet-bench/runs/<stamp>-run/`; `--out DIR` overrides both. One
+  `<task>-<lang>-run<i>.json` per run, plus `summary.md` and `summary.json`.
+  `harness.py summary DIR` rebuilds the summary. Results are never committed to this repo: they
+  go to aglet-bench (below).
 - `--model stub:reference` writes each reference solution in one round, with no API call: it
   checks the whole pipeline, and every task should pass.
 - `harness.py replay RUN.json` re-runs one recorded run with the recorded model responses: the
   same tool calls on today's toolchain.
 - `python3 g1/harness/probe.py --go` prints the timing table; `--agl` picks the binary.
+
+### Results: publish and compare
+
+Results live in the private `koblas/aglet-bench` repo, not here. Its tree holds one ledger
+per run, `ledger/<run-id>.json`, and the run's triage note, `triage/<run-id>.md`. The raw run
+folder, transcripts and final files included, is the asset `<run-id>.tar.zst` of the Release
+`g1-<run-id>`.
+
+```bash
+python3 g1/harness/harness.py publish ~/.cache/aglet-bench/runs/<run-id> --triage triage.md
+python3 g1/harness/harness.py compare <run-id> <run-id> <run-id>
+```
+
+- `publish` finds the bench clone at `$AGL_BENCH_REPO`, else at `aglet-bench` next to the main
+  aglet checkout. It needs `gh` (logged in) and `zstd`. It builds the tarball (sorted entries,
+  zeroed times and owners, so the same folder gives the same bytes), creates the Release or
+  uploads the missing asset, writes the ledger, then commits and pushes the ledger and the
+  triage note if they changed. Rerunning it skips what is already there.
+- The ledger's `meta` holds the run id and date, the compiler commit (and whether the tree was
+  dirty), the guide's sha256, the task set (each task id with a hash of its prompts, and a hash
+  of the whole), the harness version (the last commit touching `g1/harness` at the run's
+  commit), backend, model, effort, runs per task and language, and the tarball's URL, sha256
+  and size. `rows` holds one array per task, language and seed in the order `columns` gives:
+  success, stop reason, rounds, tool calls, input tokens (cached ones included), output tokens,
+  cost in USD, wall seconds and diagnostics as code → count. About 100 bytes a row.
+- The language of a row comes from the file name, so a variant run (`agl-a`) keeps its variant.
+- `compare` takes run ids (looked up in the bench clone's `ledger/`, then in the runs folder),
+  ledger files or raw run folders. It compares the tasks every run has and lists the ones it
+  left out, then prints: per run and language the runs passed, tool calls median and max,
+  output tokens median, cost and the cost ratio to Go; the same for the tasks outside the shared
+  set; per-code diagnostic totals with the last delta, with and without
+  `format-file-not-canonical`; the biggest per-task diagnostic moves between the last two runs;
+  outliers; and, for each pair of runs in a row, the commits between their compiler commits
+  (`git log`, so they must be in this clone), and whether the guide, task set, backend, model,
+  effort or harness changed.
+- `publish --note TEXT` marks a run that is not a measurement, such as a `stub:reference`
+  pre-check or a run that aborted on an API error: its ledger `meta` gets `note` and
+  `"excluded": true`, and `compare` leaves it out (and says so) unless given `--all`. A rerun
+  without `--note` keeps the note already in the ledger.
+- An outlier is a task and seed whose tool calls, or whose diagnostics, are more than twice its
+  language's median in that run. The diagnostics median counts as at least 1, so a run with
+  one or two diagnostics among clean ones is not flagged.
 
 ### Through Claude Code (`--model claude-code`)
 
