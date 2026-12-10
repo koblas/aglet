@@ -1891,8 +1891,11 @@ impl Flow<'_, '_, '_> {
         let mut cur = start.clone();
         let (end, l) = self.iteration(s, kids, body, &mut cur);
         // `for { }` has no condition: only a `break` leaves it normally
-        // (spec section 7, "A loop with no condition").
-        if kind == Some(SyntaxKind::LoopStmt) {
+        // (spec section 7, "A loop with no condition"). Nor does
+        // `while true { }`, its other spelling (decision EL-1).
+        if kind == Some(SyntaxKind::LoopStmt)
+            || (kind == Some(SyntaxKind::WhileStmt) && self.w.bare_true(s).is_some())
+        {
             *st = l.breaks;
             return;
         }

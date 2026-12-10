@@ -697,7 +697,8 @@ In full: [Match and patterns](match.md#patterns).
 
 `for` is the loop that visits items: `for item in items { }` over a
 collection or a `Seq`, and `for i in 0..<n { }` over a range. `for { }`, with
-no header, loops until a `break` or a `return`. `for` also joins an interface
+no header, loops until a `break` or a `return`. With no `break` that acts on
+it, its type is `Never`, so it may end a function. `for` also joins an interface
 to a type in `impl Named for Planet`.
 
 ```rust title="AGL"

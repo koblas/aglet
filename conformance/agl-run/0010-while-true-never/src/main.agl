@@ -1,0 +1,47 @@
+module app
+
+// `while true { }` is typed as the `for { }` it is a spelling of: with no
+// `break` it is `Never` (#666, decision EL-1). `agl run` does not judge
+// canonical form (D-49), so the spelling does not decide acceptance.
+fn next_power(above: Int) -> Int {
+  var n = 1
+  while true {
+    if n > above {
+      return n
+    }
+    n = n * 2
+  }
+}
+
+fn guarded(o: Option<Int>) -> Int {
+  guard let Some(v) = o else {
+    while true {}
+  }
+  return v
+}
+
+// The linearity pass leaves `while true` only by its `break`s, as `for { }`:
+// `h` is finished on the one path out, the `return`.
+resource type Handle requires close = { fd: Int }
+
+impl Handle {
+  fn close(take self) -> Int {
+    self.fd
+  }
+}
+
+fn held(above: Int) -> Int {
+  let h = Handle(1)
+  var n = 1
+  while true {
+    if n > above {
+      return n + h.close()
+    }
+    n = n * 2
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{next_power(args.len() + 20) + guarded(Some(1)) + held(3)}")?
+  return Ok(())
+}

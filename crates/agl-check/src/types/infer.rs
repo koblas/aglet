@@ -144,10 +144,13 @@ enum FnCx {
     /// A function with its result type.
     Fn(Ty),
     /// A closure: its result, and its `?` sites so far (DOC-SPEC 7, IMP-11).
+    /// `sites` holds only an inferred result's sites; `has_try` is set by
+    /// any `?` acting on the closure.
     Closure {
         result: Ty,
         inferred: bool,
         sites: Vec<(Span, Ty)>,
+        has_try: bool,
     },
     /// A bench: `?` may return any error (DOC-SPEC 12).
     Bench,
@@ -296,6 +299,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// `io.group(fn(g) { … })`: a second-class one is reported at the
     /// closure (E0440, `closure_results`), not again at the call.
     closure_vars: HashSet<u32>,
+    /// Result variables of closures whose body is `Never`, with no `?`:
+    /// each still open defaults to `()` where a `let` without annotation
+    /// needs it, or when the enclosing function ends (decision EL-3).
+    never_results: Vec<u32>,
     /// What the linearity pass reads (design 025, part C).
     lin: linear::Facts,
     /// Every package function a body reaches, by the node that reaches it
@@ -745,6 +752,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             closures: Vec::new(),
             sc_vars: HashSet::new(),
             closure_vars: HashSet::new(),
+            never_results: Vec::new(),
             lin: linear::Facts::default(),
             reach: Vec::new(),
             api_sites: Vec::new(),
@@ -818,6 +826,7 @@ impl<'e, 'a> Walk<'e, 'a> {
     /// what needs the whole file typed. Returns how many diagnostics were
     /// out when the refinement sites began to be judged.
     fn finish(&mut self) -> usize {
+        self.default_never_results(None);
         self.undecided_foralls();
         self.check_bound_uses();
         self.check_wrapped_calls();
@@ -1398,9 +1407,31 @@ impl Walk<'_, '_> {
         } else if has_type_params(kind) && self.scope.tparams.last().is_some_and(|(o, _)| *o == n) {
             self.scope.tparams.pop();
         }
-        if self.fns.last().is_some_and(|(o, _)| *o == n) {
-            self.fns.pop();
+        if self.fns.last().is_some_and(|(o, _)| *o == n)
+            && let Some((_, cx)) = self.fns.pop()
+            && !matches!(cx, FnCx::Closure { .. })
+        {
+            self.default_never_results(None);
         }
+    }
+
+    /// Binds to `()` each closure result in `never_results` still open
+    /// (decision EL-3): every one when `within` is `None`, else those whose
+    /// variable is in `within`. Returns whether it bound any.
+    fn default_never_results(&mut self, within: Option<&[u32]>) -> bool {
+        let mut bound = false;
+        for v in std::mem::take(&mut self.never_results) {
+            let Ty::Var(r) = self.tab.shallow(&Ty::Var(v)) else {
+                continue;
+            };
+            if within.is_some_and(|w| !w.contains(&r)) {
+                self.never_results.push(v);
+                continue;
+            }
+            self.tab.bind(r, Ty::Unit);
+            bound = true;
+        }
+        bound
     }
 
     /// The open frame's first live child ([`Self::live_kid`]), `None` when
@@ -1987,6 +2018,7 @@ impl Walk<'_, '_> {
                 result,
                 inferred,
                 sites: Vec::new(),
+                has_try: false,
             },
         ));
     }
@@ -2309,7 +2341,8 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::Lambda => {
                 let declared = f.ann.clone().unwrap_or(Ty::Unknown);
-                let result = self.finish_closure(n).unwrap_or(declared);
+                let body = f.kids.last().map(|(_, t)| t);
+                let result = self.finish_closure(n, body).unwrap_or(declared);
                 self.closures.push((n, result.clone()));
                 // A parameter written `mut` or `take` keeps its mode in the
                 // closure's type (`cell.with(io, fn(mut s) { … })`).
@@ -2338,6 +2371,13 @@ impl Walk<'_, '_> {
                 Ty::Never
             }
             SyntaxKind::BreakStmt | SyntaxKind::ContinueStmt => Ty::Never,
+            // A loop with no condition that no `break` leaves (EL-1).
+            SyntaxKind::LoopStmt | SyntaxKind::WhileStmt
+                if (kind == SyntaxKind::LoopStmt || self.bare_true(n).is_some())
+                    && !self.ast.parsed.loops.is_broken(n) =>
+            {
+                Ty::Never
+            }
             SyntaxKind::AssertStmt => {
                 let literal_false = self.ast.nodes(n).next().is_some_and(|c| {
                     self.ast.kind(c) == Some(SyntaxKind::Literal)
@@ -2852,6 +2892,13 @@ impl Walk<'_, '_> {
             SyntaxKind::IfExpr | SyntaxKind::MatchExpr | SyntaxKind::Block
         ) {
             return t.clone();
+        }
+        // The statement decides its value's type here: a `Never` closure
+        // result it still holds open is `()` (EL-3), before the check below.
+        let mut free = Vec::new();
+        self.tab.free_vars(t, &mut free);
+        if !free.is_empty() {
+            self.default_never_results(Some(&free));
         }
         let mut t = self.tab.resolve(t);
         if let Ty::Var(v) = t {
@@ -5899,6 +5946,9 @@ impl Walk<'_, '_> {
     // ---- `?` ----
 
     fn try_type(&mut self, n: u32, t: Ty) -> Ty {
+        if let Some((_, FnCx::Closure { has_try, .. })) = self.fns.last_mut() {
+            *has_try = true;
+        }
         let span = self.ast.span(n);
         let t = self.tab.resolve(&t);
         let (kind, inner, err) = match self.tab.shallow(&t) {
@@ -6027,24 +6077,42 @@ impl Walk<'_, '_> {
 
     /// Settles an inferred closure result from its `?` sites (IMP-11):
     /// all `Option`, or all `Result` with the error set widened by every
-    /// site's errors. Returns the closure's result type.
-    fn finish_closure(&mut self, n: u32) -> Option<Ty> {
+    /// site's errors. With no `?` at all, a result left open by a `Never`
+    /// `body` waits in `never_results` to default to `()` (EL-3). Returns
+    /// the closure's result type.
+    fn finish_closure(&mut self, n: u32, body: Option<&Ty>) -> Option<Ty> {
         let Some((
             owner,
             FnCx::Closure {
                 result,
                 inferred,
                 sites,
+                has_try,
             },
         )) = self.fns.last().map(|(o, c)| (*o, c))
         else {
             return None;
         };
-        if owner != n || !*inferred || sites.is_empty() {
+        if owner != n {
             return None;
         }
+        let (inferred, has_try) = (*inferred, *has_try);
         let result = result.clone();
         let sites = sites.clone();
+        if sites.is_empty() {
+            // The result is open whether inferred or expected from a
+            // generic call (`g.spawn(fn(t) { for {} })`); an argument after
+            // the closure may still decide it (`pick(fn() { for {} }, 5)`).
+            // A `?` could return an error through `()`: no default then.
+            let never = body.is_some_and(|b| matches!(self.tab.shallow(b), Ty::Never));
+            if let (true, false, Ty::Var(v)) = (never, has_try, self.tab.shallow(&result)) {
+                self.never_results.push(v);
+            }
+            return None;
+        }
+        if !inferred {
+            return None;
+        }
         let opt = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Named(Def::Prelude("Option"), _));
         let first_opt = sites.first().is_some_and(|(_, t)| opt(self, t));
         if let Some((span, _)) = sites.iter().find(|(_, t)| opt(self, t) != first_opt) {
@@ -6154,6 +6222,11 @@ impl Walk<'_, '_> {
         if f.ann.is_none() {
             let mut free = Vec::new();
             self.tab.free_vars(&ty, &mut free);
+            // The binding decides its type here: a `Never` closure result
+            // still open is `()` (EL-3).
+            if !free.is_empty() && self.default_never_results(Some(&free)) {
+                free.retain(|&v| matches!(self.tab.shallow(&Ty::Var(v)), Ty::Var(_)));
+            }
             if !free.is_empty() && self.quiet(&free) {
                 for v in free {
                     self.tab.bind(v, Ty::Unknown);

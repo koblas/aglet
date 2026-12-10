@@ -33,6 +33,18 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// The `true` token of `while` loop `n` whose condition is that literal,
+    /// unparenthesised.
+    pub(super) fn bare_true(&self, n: u32) -> Option<u32> {
+        let cond = self.ast.nodes(n).next()?;
+        let lit = match self.ast.children(cond) {
+            [Child::Token(t)] if self.ast.kind(cond) == Some(SyntaxKind::Literal) => *t,
+            _ => return None,
+        };
+        self.token_is(lit, TokenKind::Keyword(Keyword::True))
+            .then_some(lit)
+    }
+
     /// `while true { … }`, the literal unparenthesised: `for { … }`. The
     /// span and the edit cover `while true`, so a label stays.
     fn loop_condition(&mut self, n: u32) {
@@ -43,16 +55,9 @@ impl Walk<'_, '_> {
         else {
             return;
         };
-        let Some(cond) = self.ast.nodes(n).next() else {
+        let Some(lit) = self.bare_true(n) else {
             return;
         };
-        let lit = match self.ast.children(cond) {
-            [Child::Token(t)] if self.ast.kind(cond) == Some(SyntaxKind::Literal) => *t,
-            _ => return,
-        };
-        if !self.token_is(lit, TokenKind::Keyword(Keyword::True)) {
-            return;
-        }
         let span = Span::new(
             self.ast.token_span(kw).start as usize,
             self.ast.token_span(lit).end as usize,
