@@ -143,6 +143,11 @@ the limit.
   `format-loop-condition-redundant`, and `loop { }` is `foreign-endless-loop`.
 - A loop is a statement and has no value. A result leaves through a `var`
   declared before it, or through `return`.
+- A `for { }` that no `break` leaves never ends: it has type `Never`, as
+  `return` does. A function may end with one whatever its result type, and a
+  `guard let` `else` block may end with one. A `break` in a nested loop counts
+  only when it names the outer loop's label. A `for { }` that a `break` leaves
+  has type `()`, like every other loop.
 
 ### `while let`
 

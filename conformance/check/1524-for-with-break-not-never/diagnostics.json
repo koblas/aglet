@@ -1,0 +1,240 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "match-guard-not-diverging",
+    "docs": "agl explain match-guard-not-diverging",
+    "fixes": [],
+    "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Task<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 83
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 93
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 93
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(n)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 99
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 99
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.max(0)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 99
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 99
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may be negative",
+    "needed": {
+      "for": "`Natural`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 99
+      }
+    }
+  }
+]
