@@ -1174,7 +1174,34 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     }
                     break;
                 }
-                Some(SyntaxKind::WhileStmt | SyntaxKind::WhileLetStmt | SyntaxKind::LoopStmt)
+                // A `while` condition holds on entry to each pass of the
+                // body, and dies at a change before the read (WN-1); a read
+                // in the condition gets nothing from it.
+                Some(SyntaxKind::WhileStmt) => {
+                    // Whether a guard inside the loop was already cited
+                    // dead, read before the condition's own `guard`: only a
+                    // dead condition cited here, with none before it, makes
+                    // the loop line below say nothing new.
+                    let was_dead = trace.as_deref().is_some_and(why::Trace::cited_dead);
+                    let mut kids = w.ast.nodes(p);
+                    if let (Some(cond), Some(body)) = (kids.next(), kids.last())
+                        && child == body
+                    {
+                        let what = "the loop condition";
+                        guard(self, &mut trace, &mut facts, &mut taint, cond, true, what);
+                    }
+                    if var && self.changed_in(p, id) {
+                        // A dead condition ends every fact from before the
+                        // loop too, so the change that ended it says it all.
+                        if let Some(t) = trace.as_deref_mut()
+                            && (was_dead || !t.cited_dead())
+                        {
+                            self.trace_loop(t, p);
+                        }
+                        break;
+                    }
+                }
+                Some(SyntaxKind::WhileLetStmt | SyntaxKind::LoopStmt)
                     if var && self.changed_in(p, id) =>
                 {
                     if let Some(t) = trace.as_deref_mut() {

@@ -127,9 +127,30 @@ integers.
 
 A comparison between a name and an expression with a known interval narrows
 the name. In `if n < 10 { A } else { B }`, `n` is at most 9 in `A` and at
-least 10 in `B`. After an `if` whose block returns, the rest of the enclosing
-block is narrowed as the false branch. Literal and range patterns in a
-`match` narrow in the same way.
+least 10 in `B`. A `while` condition narrows its body the same way: in
+`while i < 10 { A }`, `i` is at most 9 in `A`. Nothing is learned after the
+loop. `a && b` narrows by both sides where it is true, `a || b` by both
+negations where it is false, and `!` swaps the two. After an `if` whose block
+returns, the rest of the enclosing block is narrowed as the false branch.
+Literal and range patterns in a `match` narrow in the same way.
+
+A `var` is narrowed like any other name, until the next thing that can change
+it: an assignment, or a call that passes it `mut`. In a loop, a change later
+in the body does not end what the condition proved, because the condition runs
+again before the next pass:
+
+```rust title="AGL"
+fn gcd(a: Int; b: Int) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    let t = x % y
+    x = y
+    y = t
+  }
+  return x
+}
+```
 
 ```rust title="AGL"
 module app
