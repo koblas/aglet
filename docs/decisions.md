@@ -1475,3 +1475,15 @@ candidate for DOC-SPEC 16 unless the experiment's finding changes the language.
 | WN-1 | DOC-SPEC 12 lists no `while` narrowing source, and the loop table's `while c { }` row is empty | **Ruled (#689), a DOC-SPEC 16 candidate.** The condition narrows the body as an `if` condition narrows its `then` branch, for every narrowed name (not `mut` parameters, VN-5). For a `var` the fact ends at a change before the read, by the liveness of design 612; a change later in the body does not end it, since the condition runs again first. A loop that changes the `var` still stops every fact from outside it, and a read in the condition gets nothing from its own loop | `check/0155-while-condition-narrows`, `check/1237-while-condition-fact-ends` (`changed_first`, `counted_first`, `inner_body_changes`, `inner_cond_changes`, `own_condition`, `mut_param`, `deferred`, `shadowed`) |
 | WN-2 | What holds after a `while` loop | Nothing from the condition, not even its negation: a `break` leaves with it true, and IMP-13 says take the full range where no rule applies | `check/1237-while-condition-fact-ends` (`after_loop`) |
 | WN-3 | A `||` condition | Narrows nothing in the body: `||` gives facts only where it is false (DOC-SPEC 12) | `check/1237-while-condition-fact-ends` (`either`) |
+
+## Green-thread task runtime on LLVM (design 696; #696, DOC-SPEC rev 827, D-72, D-73)
+
+Spike choices for the compiled backend. No conformance case can pin them yet; each is pinned by a row of `spike/llvm-runtime/results.md`, reproduced by the command in `spike/llvm-runtime/README.md`.
+
+| ID | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| GT-1 | DOC-SPEC 16 leaves open the language of the runtime library | **Spike choice:** Rust, the bootstrap language. Compiled AGL calls it through a C ABI (`rt_*`); a trap is a Rust panic | the whole spike |
+| GT-2 | How a trap releases what a task holds (DOC-SPEC 15 question 3) | LLVM unwinding: `invoke` plus `cleanup` landing pads that release counted values and run abandon actions, stopping at the task's entry (the isolation boundary). No per-task record of live values | results.md, "Trap in one task" |
+| GT-3 | Where the back-edge yield check goes (DOC-SPEC 15 question 2) | Once per strip of up to 4096 iterations, not on every back-edge: per back-edge it blocks vectorization (+33 to +49% on the pure sieve), per strip it is within noise | results.md, "Pure sieve n=20M" |
+| GT-4 | When "another task wants the worker" (DOC-SPEC 11 Scheduling) | A monitor thread sets the running task's flag once it has held its worker for a whole slice (1 ms) while a task waits for that worker. A hand-off chain inherits the slice. Switch points honour the flag too | results.md, "Ping-pong beside a hot pure loop" |
+| GT-5 | What stack overflow does (DOC-SPEC 15, after the lowering table) | Without help, the guard page ends the process (SIGBUS on macOS). A handler can end only the task, but its frames are abandoned without release. Not settled; see design 696 | results.md, "Stack overflow" |

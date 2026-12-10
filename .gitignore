@@ -17,3 +17,6 @@ devenv.local.yaml
 
 # Claude Code worktrees
 /.claude/worktrees/
+
+# Spike crates keep their own workspace and target directory
+/spike/*/target/

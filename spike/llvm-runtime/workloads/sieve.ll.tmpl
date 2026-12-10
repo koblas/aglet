@@ -1,0 +1,169 @@
+; coro-prime-sieve (evaluation plan, group D): a generator task feeds 2, 3,
+; 4, ... into a chain of filter tasks joined by one-slot channels. The main
+; task takes the first n primes off the end of the chain, adding a filter
+; for each, then closes its receiver; the close runs back up the chain.
+;
+; This is what the compiler would plausibly emit for:
+;
+;   fn generate(io: Io, out: Sender<Int>) -> Result<(), Closed> {
+;     var i = 2
+;     loop { out.send(io, i)?; i = i + 1 }
+;   }
+;   fn filter(io: Io, inbox: Receiver<Int>, out: Sender<Int>, p: Int) -> Result<(), Closed> {
+;     while let Some(v) = inbox.recv(io)? { if v % p != 0 { out.send(io, v)? } }
+;   }
+;
+; Variant {{V}}: the filter loop's back-edge carries the yield check
+; (DOC-SPEC 11 Scheduling) or not. The loop can block, so a real compiler
+; would not need the check here; it is measured here because the spike brief
+; asks for it, and in pure.ll.tmpl where the rule actually applies.
+
+declare ptr @rt_chan_new(i64)
+declare void @rt_chan_retain(ptr)
+declare void @rt_chan_release(ptr)
+declare i32 @rt_chan_send(ptr, i64)
+declare i32 @rt_chan_recv(ptr, ptr)
+declare void @rt_chan_close(ptr)
+declare void @rt_spawn(ptr, ptr)
+declare ptr @rt_preempt_flag()
+declare void @rt_yield()
+declare void @rt_trap(i32) noreturn
+declare ptr @malloc(i64)
+declare void @free(ptr)
+declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)
+
+; env: { ptr out }
+define void @sieve_gen_{{V}}(ptr %env) uwtable {
+entry:
+  %out = load ptr, ptr %env
+  call void @free(ptr %env)
+  br label %loop
+
+loop:
+  %i = phi i64 [ 2, %entry ], [ %i1, %next ]
+  %r = call i32 @rt_chan_send(ptr %out, i64 %i)
+  %closed = icmp ne i32 %r, 0
+  br i1 %closed, label %done, label %step
+
+step:
+  ; Int is checked: i + 1 traps on overflow (DOC-SPEC 15, Int row).
+  %ov = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i, i64 1)
+  %i1 = extractvalue { i64, i1 } %ov, 0
+  %o = extractvalue { i64, i1 } %ov, 1
+  br i1 %o, label %overflow, label %next, !prof !1
+
+next:
+  br label %loop
+
+overflow:
+  call void @rt_trap(i32 1)
+  unreachable
+
+done:
+  call void @rt_chan_release(ptr %out)
+  ret void
+}
+
+; env: { ptr in, ptr out, i64 p }
+define void @sieve_filter_{{V}}(ptr %env) uwtable {
+entry:
+  %in = load ptr, ptr %env
+  %outp = getelementptr inbounds ptr, ptr %env, i64 1
+  %out = load ptr, ptr %outp
+  %pp = getelementptr inbounds ptr, ptr %env, i64 2
+  %p = load i64, ptr %pp
+  call void @free(ptr %env)
+  %slot = alloca i64
+  %flag = call ptr @rt_preempt_flag()
+  br label %loop
+
+loop:
+  %r = call i32 @rt_chan_recv(ptr %in, ptr %slot)
+  %upclosed = icmp ne i32 %r, 0
+  br i1 %upclosed, label %close_down, label %got
+
+got:
+  %v = load i64, ptr %slot
+  %m = srem i64 %v, %p
+  %keep = icmp ne i64 %m, 0
+  br i1 %keep, label %forward, label %latch
+
+forward:
+  %s = call i32 @rt_chan_send(ptr %out, i64 %v)
+  %downclosed = icmp ne i32 %s, 0
+  br i1 %downclosed, label %close_up, label %latch
+
+latch:
+; @check-begin
+  %want = load atomic i8, ptr %flag monotonic, align 1
+  %yield = icmp ne i8 %want, 0
+  br i1 %yield, label %do_yield, label %loop, !prof !0
+
+do_yield:
+  call void @rt_yield()
+  br label %loop
+; @check-else
+  br label %loop
+; @check-end
+
+close_down:
+  call void @rt_chan_close(ptr %out)
+  br label %exit
+
+close_up:
+  ; The receiver downstream is gone: give up ours too.
+  call void @rt_chan_close(ptr %in)
+  br label %exit
+
+exit:
+  call void @rt_chan_release(ptr %in)
+  call void @rt_chan_release(ptr %out)
+  ret void
+}
+
+; args: { i64 n, i64 sum_out }
+define void @sieve_main_{{V}}(ptr %args) uwtable {
+entry:
+  %n = load i64, ptr %args
+  %sump = getelementptr inbounds i64, ptr %args, i64 1
+  %ch0 = call ptr @rt_chan_new(i64 1)
+  call void @rt_chan_retain(ptr %ch0)
+  %genv = call ptr @malloc(i64 8)
+  store ptr %ch0, ptr %genv
+  call void @rt_spawn(ptr @sieve_gen_{{V}}, ptr %genv)
+  %slot = alloca i64
+  br label %loop
+
+loop:
+  %k = phi i64 [ 0, %entry ], [ %k1, %body ]
+  %ch = phi ptr [ %ch0, %entry ], [ %ch1, %body ]
+  %sum = phi i64 [ 0, %entry ], [ %sum1, %body ]
+  %more = icmp slt i64 %k, %n
+  br i1 %more, label %body, label %done
+
+body:
+  %r = call i32 @rt_chan_recv(ptr %ch, ptr %slot)
+  %prime = load i64, ptr %slot
+  %sum1 = add i64 %sum, %prime
+  %ch1 = call ptr @rt_chan_new(i64 1)
+  call void @rt_chan_retain(ptr %ch1)
+  %fenv = call ptr @malloc(i64 24)
+  ; Our receiver reference moves into the filter.
+  store ptr %ch, ptr %fenv
+  %f1 = getelementptr inbounds ptr, ptr %fenv, i64 1
+  store ptr %ch1, ptr %f1
+  %f2 = getelementptr inbounds ptr, ptr %fenv, i64 2
+  store i64 %prime, ptr %f2
+  call void @rt_spawn(ptr @sieve_filter_{{V}}, ptr %fenv)
+  %k1 = add i64 %k, 1
+  br label %loop
+
+done:
+  call void @rt_chan_close(ptr %ch)
+  call void @rt_chan_release(ptr %ch)
+  store i64 %sum, ptr %sump
+  ret void
+}
+
+!0 = !{!"branch_weights", i32 1, i32 4000}
+!1 = !{!"branch_weights", i32 1, i32 1000000}

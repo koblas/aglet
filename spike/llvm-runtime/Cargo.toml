@@ -1,0 +1,14 @@
+# G2 spike (#696): a green-thread task runtime for the LLVM backend.
+# Its own workspace, so the aglet gate (verify.sh) never builds it.
+[package]
+name = "agl-llvm-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[profile.release]
+debug = "line-tables-only"
+# Traps are Rust panics that unwind through LLVM landing pads (question 3).
+panic = "unwind"
