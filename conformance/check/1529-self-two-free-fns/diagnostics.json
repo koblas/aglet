@@ -1,0 +1,59 @@
+[
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Self` names a type only in an `impl` or an interface: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Self` names a type only in an `impl` or an interface: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "type-interface-mismatch",
+    "docs": "agl explain type-interface-mismatch",
+    "fixes": [],
+    "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 9
+      }
+    }
+  }
+]

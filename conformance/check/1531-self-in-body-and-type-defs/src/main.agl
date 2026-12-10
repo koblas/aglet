@@ -1,0 +1,17 @@
+module app
+
+// `Self` in a free function's body and in type definitions: one report
+// per item.
+pub fn body(n: Int) -> Int {
+  let x: Self = n
+  let f = fn(s: Self) -> Int { 0 }
+  return f(x)
+}
+
+pub type Shape =
+  | Dot
+  | Ring(inner: Self)
+
+pub type Wrapped = new Self
+
+pub type Small = Self in 0..<3

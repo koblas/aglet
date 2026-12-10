@@ -476,6 +476,54 @@ impl Walk<'_, '_> {
             })
     }
 
+    /// `Self` as type node `n` outside an `impl` or an interface, where it
+    /// names no type (decision SF-1): one `name-type-unknown` per item, at
+    /// its first such `Self`. The checker types it as unknown, so its uses
+    /// add nothing. A foreign function reports its own
+    /// `foreign-signature-type-invalid` instead.
+    fn misplaced_self_type(&mut self, n: u32) {
+        let Some(at) = self.ast.self_type(n) else {
+            return;
+        };
+        // Inside an `impl` or an interface. In an `impl`'s header the target
+        // (its last type) is what gives `Self` its meaning, so `Self` may not
+        // be in it or be the interface itself; in the interface's type
+        // arguments it names the target, `impl Conv<Self> for T`.
+        let allowed = self
+            .open
+            .iter()
+            .enumerate()
+            .any(|(i, &o)| match self.ast.kind(o) {
+                Some(SyntaxKind::ForeignDecl | SyntaxKind::InterfaceDecl) => true,
+                Some(SyntaxKind::ImplDecl) => {
+                    let child = self.open.get(i + 1).copied().unwrap_or(n);
+                    if !self.ast.kind(child).is_some_and(SyntaxKind::is_type) {
+                        return true;
+                    }
+                    let target = self
+                        .ast
+                        .nodes(o)
+                        .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                        .last();
+                    child != n && target != Some(child)
+                }
+                _ => false,
+            });
+        if allowed {
+            return;
+        }
+        // The open nodes start at the file's root; the next one is the item.
+        let item = self.open.get(1).copied().unwrap_or(n);
+        if !self.unknown_reported.insert(format!("Self:{item}")) {
+            return;
+        }
+        self.out.push(Diagnostic::error(
+            "name-type-unknown",
+            self.ast.token_span(at),
+            "`Self` names a type only in an `impl` or an interface: name the type".to_string(),
+        ));
+    }
+
     /// Whether `node` is the callee of the `CallExpr` it sits in.
     fn is_callee(&self, node: u32) -> bool {
         self.parent().is_some_and(|p| {
@@ -632,6 +680,7 @@ impl Walk<'_, '_> {
                             self.test_upper(t, name, want != Want::Type);
                         }
                     }
+                    (None, None) if want == Want::Type => self.misplaced_self_type(n),
                     (None, None) => {}
                 }
             }

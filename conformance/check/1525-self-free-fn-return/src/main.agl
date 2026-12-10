@@ -1,0 +1,9 @@
+module app
+
+// `Self` only in a free function's result.
+pub fn same(n: Int) -> Self { n }
+
+pub fn shown() -> String {
+  let s: String = same(1)
+  return s
+}

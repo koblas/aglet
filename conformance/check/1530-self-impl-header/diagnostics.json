@@ -1,0 +1,59 @@
+[
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Self` names a type only in an `impl` or an interface: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Self` names a type only in an `impl` or an interface: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Self` names a type only in an `impl` or an interface: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 32
+      }
+    }
+  }
+]

@@ -1,0 +1,13 @@
+module app
+
+// Each item that writes `Self` outside an `impl` is its own cause.
+pub fn first(a: Self) -> Self { a }
+
+pub fn second(b: Self) -> Int { 0 }
+
+// `T: Self` is its own E0199, and adds no second report.
+pub fn third<T: Self>(t: T) -> Int { 0 }
+
+pub fn both() -> String {
+  first(second("x"))
+}

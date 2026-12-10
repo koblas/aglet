@@ -1,0 +1,40 @@
+module app
+
+// `Self` names the implementing type inside an interface, its laws and an
+// `impl`, a lambda and a constant of the impl included (DOC-SPEC 6).
+pub interface Merge {
+  fn merge(self, other: Self) -> Self
+
+  law idempotent(a: Self) {
+    a.merge(a) == a
+  }
+}
+
+pub type Point = { x: Int, y: Int }
+
+impl Point {
+  pub let origin: Self = Point(x: 0, y: 0)
+
+  pub fn twice(self) -> Self {
+    let f = fn(p: Self) -> Self { p.merge(p) }
+    return f(self)
+  }
+}
+
+impl Merge for Point {
+  fn merge(self, other: Self) -> Self {
+    Point(x: self.x + other.x, y: self.y + other.y)
+  }
+}
+
+pub type Wrap<T> = { inner: T, count: Int }
+
+impl<T> Wrap<T> {
+  pub fn bumped(self) -> Self {
+    Wrap(inner: self.inner, count: self.count + 1)
+  }
+}
+
+pub fn far() -> Point {
+  Point.origin.twice()
+}
