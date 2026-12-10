@@ -1,8 +1,0 @@
-module app.spec
-
-import app
-
-fn test_add3(t: Test) {
-  t.equal(app.add3(1, b: 2, c: 3), want: 6)
-  t.equal(app.scale(app.Point(x: 1, y: 2), 3, flip: false).x, want: 3)
-}

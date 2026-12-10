@@ -128,7 +128,6 @@ pub fn interval(
         crate::Want::Check,
         crate::Ask {
             interval_at: Some((path, at)),
-            root_labels: None,
         },
         Some(Vec::new()),
     );

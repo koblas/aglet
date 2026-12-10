@@ -1,3 +1,0 @@
-module app
-
-fn one() -> Int { 1 }

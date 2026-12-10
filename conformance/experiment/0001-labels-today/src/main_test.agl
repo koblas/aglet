@@ -1,5 +1,0 @@
-module app
-
-fn test_move(t: Test) {
-  t.equal(move(Point(x: 1, y: 1), dx: 2, dy: 0).x, want: 3)
-}

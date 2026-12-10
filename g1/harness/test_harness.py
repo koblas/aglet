@@ -149,6 +149,44 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(again[k], rec[k], k)
 
     @unittest.skipUnless(shutil.which("go"), "no go on PATH")
+    def tool_results(self, rec):
+        return [
+            b
+            for m in rec["transcript"]["messages"]
+            if m["role"] == "user" and isinstance(m["content"], list)
+            for b in m["content"]
+            if b.get("type") == "tool_result"
+        ]
+
+    def test_given_files_cannot_be_written(self):
+        rec = self.run_task(
+            [
+                turn(
+                    tool_use("write_file", path="agl.toml", content="[package]\n"),
+                    tool_use("write_file", path="./agl.toml", content="[package]\n"),
+                    tool_use("write_file", path="AGL.TOML", content="[package]\n"),
+                    tool_use("read_file", path="agl.toml"),
+                )
+            ],
+            max_rounds=1,
+        )
+        results = self.tool_results(rec)
+        self.assertEqual([b["is_error"] for b in results], [True, True, True, False])
+        self.assertTrue(all("agl.toml is protected" in b["content"] for b in results[:3]))
+        self.assertIn('name = "app"', results[3]["content"])
+
+    @unittest.skipUnless(shutil.which("go"), "no go on PATH")
+    def test_go_given_files_cannot_be_written(self):
+        rec = self.run_task(
+            [turn(tool_use("write_file", path="go.mod", content="module x\n"), tool_use("write_file", path="world.go", content="package x\n"))],
+            task=GO_TASK,
+            lang="go",
+            max_rounds=1,
+        )
+        results = self.tool_results(rec)
+        self.assertEqual(len(results), 2)
+        self.assertTrue(all(b["is_error"] and "is protected" in b["content"] for b in results))
+
     def test_go_reference_solution_passes(self):
         ref = (GO_TASK / "go/solution.go").read_text()
         rec = self.run_task([turn(*write_files({"solution.go": ref}))], task=GO_TASK, lang="go")

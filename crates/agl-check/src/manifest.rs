@@ -3,7 +3,6 @@
 //! the toolchain's limits.
 
 use crate::ForeignBuild;
-use crate::labels::LabelRule;
 use agl_syntax::{Diagnostic, Keyword, SourceFile, Span};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -30,9 +29,6 @@ pub(crate) struct Manifest {
     /// `[bootstrap.limits]`: the interpreter's limits for this package,
     /// a toolchain setting the spec does not name (decision TL-9).
     pub(crate) limits: LimitSettings,
-    /// `[bootstrap.experiment] labels` (design 672): `None` without the
-    /// key, and always in a build without the `experiment` feature.
-    pub(crate) labels: Option<LabelRule>,
 }
 
 /// One `[dependencies]` entry whose handle is valid (decisions PK-5, MF-3).
@@ -99,9 +95,6 @@ fn read_bootstrap(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) -> Option<Limi
                  `steps = 1000000`";
     let table = as_table(bootstrap, shape, diags)?;
     for (key, value) in table {
-        if key.get_ref() == "experiment" && cfg!(feature = "experiment") {
-            continue;
-        }
         if key.get_ref() != "limits" {
             diags.push(no_key(key, "bootstrap", "only `limits`"));
             continue;
@@ -158,60 +151,6 @@ fn read_bootstrap(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) -> Option<Limi
     (diags.len() == before).then_some(out)
 }
 
-/// Reads `[bootstrap.experiment]`, which holds only `labels`, one of
-/// `"today"`, `"always"` and `"first"` (design 672). Read only in a build
-/// with the `experiment` feature; in any other the table is an unknown key
-/// of `[bootstrap]`. `Err` when any of it is wrong, each wrong key its own
-/// E0940: a rule read wrong would change every call's diagnostics.
-fn read_experiment(
-    doc: &DeTable<'_>,
-    diags: &mut Vec<Diagnostic>,
-) -> Result<Option<LabelRule>, ()> {
-    if !cfg!(feature = "experiment") {
-        return Ok(None);
-    }
-    let Some(DeValue::Table(bootstrap)) = field(doc, "bootstrap").map(Spanned::get_ref) else {
-        return Ok(None);
-    };
-    let Some((key, experiment)) = entry(bootstrap, "experiment") else {
-        return Ok(None);
-    };
-    let before = diags.len();
-    let shape = "`[bootstrap.experiment]` must be a table, such as `labels = \"always\"`";
-    let table = as_table(experiment, shape, diags).ok_or(())?;
-    let mut rule = None;
-    for (key, value) in table {
-        if key.get_ref() != "labels" {
-            diags.push(no_key(key, "bootstrap.experiment", "only `labels`"));
-            continue;
-        }
-        let named = match value.get_ref() {
-            DeValue::String(s) => LabelRule::named(s),
-            _ => None,
-        };
-        match named {
-            Some(r) => rule = Some(r),
-            None => diags.push(at(
-                value,
-                "`[bootstrap.experiment] labels` must be \"today\", \"always\" or \"first\"",
-            )),
-        }
-    }
-    // A table without `labels` names no rule; one whose keys are already
-    // wrong has that as its one root cause.
-    if rule.is_none() && diags.len() == before {
-        diags.push(at(
-            key,
-            "`[bootstrap.experiment]` names no rule: it takes `labels`, one of \"today\", \"always\" and \"first\"",
-        ));
-    }
-    if diags.len() == before {
-        Ok(rule)
-    } else {
-        Err(())
-    }
-}
-
 /// Whether `s` can be a module path segment: `[a-z_][a-z0-9_]*`, not `_`
 /// alone and not a reserved word.
 pub(crate) fn is_module_name(s: &str) -> bool {
@@ -262,7 +201,6 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
     };
     let name = read_package(package_key, package, &mut diags);
     let limits = read_bootstrap(doc, &mut diags);
-    let labels = read_experiment(doc, &mut diags);
     let (dependencies, dependencies_whole) =
         read_dependencies(doc, name.as_deref(), repeated, &mut diags);
     let foreign = read_grants(doc).map_err(|d| diags.extend(d)).ok();
@@ -271,7 +209,7 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         ForeignBuild::default()
     });
     read_protect(doc, &mut diags);
-    let (Some(name), Some(limits), Ok(labels)) = (name, limits, labels) else {
+    let (Some(name), Some(limits)) = (name, limits) else {
         return (None, diags);
     };
     let manifest = Manifest {
@@ -281,7 +219,6 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         foreign,
         foreign_build,
         limits,
-        labels,
     };
     (Some(manifest), diags)
 }

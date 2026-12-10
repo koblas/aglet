@@ -7,7 +7,6 @@
 //! argument is. The argument's type is judged when the call closes.
 
 use super::{Callee, Expect, Walk, arg_label};
-use crate::labels;
 use crate::types::env::Param;
 use crate::types::ty::{Mode, Origin, Prim, Ty};
 use agl_syntax::diag::Edit;
@@ -64,7 +63,7 @@ impl Walk<'_, '_> {
                 params: vec![Param {
                     node: 0,
                     name: "value".to_string(),
-                    labeled: labels::labeled(self.env.labels, 0, false, false),
+                    labeled: false,
                     mode: Mode::Read,
                     ty: Ty::Unknown,
                 }],

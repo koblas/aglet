@@ -132,64 +132,7 @@ reproduction, the model id and settings, the seed (passed to `agl test --seed`),
 version, repository commit, `go version`, and hashes of the prompt, system prompt and guide.
 The API has no seed: the transcript is what makes a run replayable.
 
-## The argument-label experiment (`--labels`, #672)
-
-`run --labels a|b|c` runs AGL under one of the three call rules of
-[the experiment](../../docs/design/672-argument-label-experiment.md): `a` today's, `b` every
-argument labelled, `c` only the first unlabelled. Without the flag nothing here applies and a
-run is what it was. With it:
-
-- **Binary.** The run uses the experiment build of `agl`, which alone reads
-  `[bootstrap.experiment] labels`. It is built on first use at `target/experiment/release/agl`
-  (`cargo build --release -p agl --features experiment --target-dir target/experiment`), or
-  pass `--agl`. Go is not run: it has no variants and is the control of a run without the flag.
-- **Files.** `g1/variants.py` derives `g1/variants/<b|c>/<task>/agl/` from each task with
-  `agl fix` and `agl fmt` under the rule; `a` is the task's own files. The workspace gets the
-  variant's `agl.toml`, with the rule in it, and the scoring copy gets that manifest and the
-  variant's hidden test. A task that cannot be written under a rule is listed in
-  `g1/variants/<v>/EXCLUDED`, is not run, and is named in the summary. None is today.
-- **Guide and prompt.** The system prompt holds `g1/guide/guide-<v>.md`, which
-  `g1/build_guide.py` builds from `agl guide`: the section on calls is the hand-written
-  `g1/guide/calls-<v>.md`, every `agl` fence is converted by `agl fix`, the calls in running
-  text by a table, and under `b` and `c` a declaration's `;` is written `,`. The prompt is
-  rendered the same way, in its AGL copy only: the `;` of its signature block, and each call in
-  its running text by the label fixes the checker offers for it. The calls are rendered under
-  `a` as well, since the prose is written without labels and today's rule rejects it as it is. `agl explain` is not
-  converted: its examples are in today's form under every rule, a skew the triage reports. The run stops if the committed guide is not what the
-  binary builds.
-- **Counts.** Each record has `labels`, `tool_calls`, `output_tokens` and `label_diagnostics`:
-  the seven label names of the note (`call-label-missing`, `-forbidden`, `-unknown`,
-  `-mismatch`, `call-arguments-mismatch`, `call-bool-label-missing`,
-  `call-positional-type-duplicate`), per diagnostic and per call. A call is the `(` a
-  diagnostic sits in, so three missing labels in one call are three diagnostics and one call;
-  the two names about a declaration are counted as declarations.
-  Counts are over every check of the run, as `diagnostics` is; `distinct_calls` counts a call
-  that stays wrong once. `arg_type_mismatches` counts `type-value-mismatch` on a whole argument:
-  under `a` two swapped positional arguments are a type error, not a label diagnostic, so the
-  line stands beside the label counts and is not added to them.
-- **Renamed parameters.** Under `b` and `c` a parameter's name is part of the interface. When
-  the hidden test fails and every diagnostic of the scoring copy is a label diagnostic in the
-  hidden test file, the record's `hidden_label_only` names them; the summary counts the runs
-  where they are all `call-label-unknown` as failed on a renamed parameter, and the rest as
-  failed on other labels (a `;` moved under `a`, say).
-- **Summary.** `summary.json` gets `labels`, one entry per variant with the measures above,
-  medians per run, and the same per run index for the spread between runs; `summary.md` prints
-  it as a table. Run the three variants into one `--out`: record names carry the variant.
-- **Reference tokens.** `harness.py reference-tokens [--model ID]` counts the reference
-  solutions once per variant and writes `g1/variants/reference-tokens.json`, with the tokenizer
-  named. The model's tokenizer is the API's token-count endpoint; when it cannot be reached the
-  file says so and the count is `g1-lexemes-1`, the harness's own split into words, numbers,
-  strings, comments and punctuation.
-
-`g1/check.py` holds all of it in place: the derived files are what `variants.py` generates,
-each reference passes its hidden test under its rule, each rendered prompt passes the stub check,
-and each guide is what `build_guide.py` builds with every fence holding under its rule.
-
 ## Containment
-
-A run cannot write the given files (`agl.toml`; `go.mod`, `world.go`): `write_file` answers that
-the file is protected (#675). They set what the run is judged under, the label rule included.
-
 
 The model has no repository, spec or conformance access through its tools, under either backend. `agl run` and
 `go test` run its code with the real file system, though, and that code could read the

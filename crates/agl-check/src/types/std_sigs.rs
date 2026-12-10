@@ -5,7 +5,6 @@
 
 use super::env::{Param, Sig};
 use super::ty::{Bound, Def, ParamId, Prim, Ty, find_param};
-use crate::labels::{self, LabelRule};
 use crate::std_lib;
 use crate::syntax::Ast;
 use agl_syntax::{Child, Keyword, Punct, SyntaxKind, TokenKind};
@@ -280,9 +279,6 @@ pub(crate) struct StdSigs {
     /// Every declaration of the embedded files, in file and source order,
     /// as `agl query` lists them (design 632).
     pub(crate) decls: Vec<StdDecl>,
-    /// The calling package's argument-label rule, which std's signatures
-    /// are read under (design 672).
-    labels: Option<LabelRule>,
 }
 
 /// One declaration of an embedded file, in the notation of `api.agli`.
@@ -315,20 +311,7 @@ pub(crate) enum StdDeclKind {
 impl StdSigs {
     /// Parses and lowers every embedded file.
     pub(crate) fn load() -> StdSigs {
-        StdSigs::load_under(None)
-    }
-
-    /// The label rule the signatures were read under.
-    pub(crate) fn labels(&self) -> Option<LabelRule> {
-        self.labels
-    }
-
-    /// [`Self::load`], each signature read under the label rule `labels`.
-    pub(crate) fn load_under(labels: Option<LabelRule>) -> StdSigs {
-        let mut out = StdSigs {
-            labels,
-            ..StdSigs::default()
-        };
+        let mut out = StdSigs::default();
         for (i, (module, src, built)) in FILES.iter().enumerate() {
             let parsed = agl_syntax::parse_interface(src);
             let ast = Ast {
@@ -1075,12 +1058,10 @@ impl Lower<'_, '_> {
                             }
                         };
                         let pname = ast.lower(*p).map(|t| ast.text(t)).unwrap_or_default();
-                        let rule = self.out.labels;
-                        let b = labels::written_bool(&ast, *p);
                         params.push(Param {
                             node: 0,
                             name: pname.to_string(),
-                            labeled: labels::labeled(rule, params.len(), b, labeled),
+                            labeled,
                             mode,
                             ty,
                         });

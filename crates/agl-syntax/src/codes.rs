@@ -820,43 +820,8 @@ Fix: join the delimiter onto the last content line (safe).";
 }
 
 pub fn lookup(code: &str) -> Option<&'static CodeInfo> {
-    let experiment: &'static [CodeInfo] = if cfg!(feature = "experiment") {
-        EXPERIMENT
-    } else {
-        &[]
-    };
-    ALL.iter().chain(experiment).find(|c| c.code == code)
+    ALL.iter().find(|c| c.code == code)
 }
-
-/// The names of the argument-label experiment (design 672). Registered, and so reported and
-/// explained, only in a build with the `experiment` feature; never part of [`ALL`], so the
-/// shipped registry and its docs do not list them.
-pub const EXPERIMENT: &[CodeInfo] = &[
-    CodeInfo {
-        code: "call-label-missing",
-        summary: "an argument is missing its label",
-        explain: "Under the package's `[bootstrap.experiment] labels` rule, this argument carries its parameter's name as a label.\n\nExample: `xs.push(1)` under `labels = \"always\"`.\n\nFix: write the label, `xs.push(item: 1)`. The safe fix inserts it.",
-        provisional: true,
-    },
-    CodeInfo {
-        code: "call-label-forbidden",
-        summary: "an argument carries a label its rule does not allow",
-        explain: "Under the package's `[bootstrap.experiment] labels` rule, this argument is positional: it carries no label.\n\nExample: `xs.push(item: 1)` under `labels = \"first\"`.\n\nFix: remove the label, `xs.push(1)`. The safe fix removes it when no comment sits inside it.",
-        provisional: true,
-    },
-    CodeInfo {
-        code: "call-label-unknown",
-        summary: "a label names no parameter of the callee",
-        explain: "A label names a parameter of the function called, the one at its position.\n\nExample: `move(p, dz: 2, dy: 0)` where `move` declares `dx` and `dy`.\n\nFix: write the parameter's name, `dx: 2`. The safe fix renames the label when no comment sits inside it.",
-        provisional: true,
-    },
-    CodeInfo {
-        code: "call-label-mismatch",
-        summary: "arguments are given in another order than the parameters",
-        explain: "Arguments are given in the order the parameters are declared, so a label that names another parameter of the function is a reordering. It is reported once per call, at the first such label.\n\nExample: `span(end: 1, start: 2)` where `span` declares `start` then `end`.\n\nFix: put the arguments in declaration order, `span(start: 2, end: 1)`.",
-        provisional: true,
-    },
-];
 
 /// The names a type mismatch is reported under: a value, an argument, an operator, a pattern
 /// or a union whose type does not fit. Passes that treat one of them as the root cause of what
@@ -1113,22 +1078,9 @@ mod tests {
     #[test]
     fn every_name_is_well_formed_and_unique() {
         let mut seen = HashSet::new();
-        for c in ALL.iter().chain(EXPERIMENT) {
+        for c in ALL {
             assert!(well_formed(c.code), "{} breaks the name rule", c.code);
             assert!(seen.insert(c.code), "{} is registered twice", c.code);
-        }
-    }
-
-    #[test]
-    fn the_experiment_names_are_registered_only_with_its_feature() {
-        for c in EXPERIMENT {
-            assert_eq!(
-                lookup(c.code).is_some(),
-                cfg!(feature = "experiment"),
-                "{}",
-                c.code
-            );
-            assert!(!ALL.iter().any(|a| a.code == c.code), "{}", c.code);
         }
     }
 
