@@ -163,8 +163,10 @@ the addition keeps its overflow check, so its result lies inside the range of
 its type and `i = i + 1` is accepted. `share` divides by an `Int` that the
 guard has proved to be 1 or more.
 
-An interval is one range with no gaps. A guard written `whole != 0` therefore
-proves nothing about a divisor, and `agl check` asks for `whole > 0`.
+A guard written `whole != 0`, or an early return on `whole == 0`, also proves
+a divisor: the checker keeps "not zero" beside the interval of a local, for as
+long as the guard holds. An interval is still one range with no gaps, so that
+guard proves nothing else: after it, `whole` is not a `Positive`.
 
 What a guard proved about a `var` ends at the next thing that can change it:
 an assignment to it, or a call that takes it as `mut`.
@@ -358,7 +360,7 @@ pub fn per_item(total: Int; count: Int) -> Int {
 ```
 
 ```text title="agl check"
-src/main.agl:4:11-4:16: error[contract-divisor-zero] the divisor `count` may be zero; take it as `Positive`, or guard it, as in `if count > 0 { … }`
+src/main.agl:4:11-4:16: error[contract-divisor-zero] the divisor `count` may be zero; take it as `Positive`, or guard it, as in `if count != 0 { … }`
   known:    any Int
   needed:   `!= 0`, for a divisor
   because:  `count` is a parameter of type `Int`
@@ -367,7 +369,7 @@ src/main.agl:4:11-4:16: error[contract-divisor-zero] the divisor `count` may be 
 
 Integer `/` and `%` have no trap for a zero divisor: the program that divides
 by zero does not pass `agl check`. Take `count` as a `Positive`, or guard the
-division with `if count > 0`.
+division with `if count != 0`.
 
 ### A call that makes `requires` false
 

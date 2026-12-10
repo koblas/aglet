@@ -39,7 +39,7 @@
         "range": "0.."
       }
     ],
-    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b != 0 { … }`",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"
@@ -84,7 +84,7 @@
         "range": "0..=0"
       }
     ],
-    "message": "the divisor `z` is always zero; take it as `Positive`, or guard it, as in `if z > 0 { … }`",
+    "message": "the divisor `z` is always zero",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"

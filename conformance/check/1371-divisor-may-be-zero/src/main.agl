@@ -24,7 +24,7 @@ fn negative_only(a: Int, b: Negative, c: Pct) -> Int {
   a % b + a / c
 }
 
-// `!=` removes zero only at an end of the interval.
+// A `!= 0` guard proves the divisor nonzero (NZ-1).
 fn not_zero(a: Int; d: Int) -> Int {
   if d != 0 {
     a / d

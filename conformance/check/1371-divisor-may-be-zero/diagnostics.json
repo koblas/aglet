@@ -25,7 +25,7 @@
         "range": ".."
       }
     ],
-    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b != 0 { … }`",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"
@@ -70,7 +70,7 @@
         "range": "0.."
       }
     ],
-    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b != 0 { … }`",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"
@@ -115,7 +115,7 @@
         "range": "0..=100"
       }
     ],
-    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b > 0 { … }`",
+    "message": "the divisor `b` may be zero; take it as `Positive`, or guard it, as in `if b != 0 { … }`",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"
@@ -160,7 +160,7 @@
         "range": "0..=100"
       }
     ],
-    "message": "the divisor `c` may be zero; take it as `Positive`, or guard it, as in `if c > 0 { … }`",
+    "message": "the divisor `c` may be zero; take it as `Positive`, or guard it, as in `if c != 0 { … }`",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"
@@ -176,51 +176,6 @@
       "start": {
         "col": 15,
         "line": 24
-      }
-    }
-  },
-  {
-    "because": [
-      {
-        "message": "`d` is a parameter of type `Int`",
-        "span": {
-          "end": {
-            "col": 27,
-            "line": 28
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 21,
-            "line": 28
-          }
-        }
-      }
-    ],
-    "code": "contract-divisor-zero",
-    "docs": "agl explain contract-divisor-zero",
-    "fixes": [],
-    "known": [
-      {
-        "expr": "d",
-        "range": ".."
-      }
-    ],
-    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
-    "needed": {
-      "clause": "!= 0",
-      "for": "a divisor"
-    },
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 10,
-        "line": 30
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 9,
-        "line": 30
       }
     }
   },
@@ -250,7 +205,7 @@
         "range": "0..=0"
       }
     ],
-    "message": "the divisor is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "message": "the divisor is always zero",
     "needed": {
       "clause": "!= 0",
       "for": "a divisor"

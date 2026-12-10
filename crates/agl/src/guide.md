@@ -672,7 +672,8 @@ fn explain_failure(text: String) -> String {
 **Refinements are checked where the checker can prove them.** `type Percent = Int in 0..=100` is
 an `Int` the checker keeps in range. A value it cannot prove in range is
 `contract-refinement-not-proved`; convert with `Percent.of(n)`, which returns an `Option`.
-Dividing by an `Int` that may be zero is `contract-divisor-zero`: divide by a `Positive`.
+Dividing by an `Int` that may be zero is `contract-divisor-zero`: divide by a `Positive`, or
+guard the division with `if d != 0` (or return early on `d == 0`).
 These diagnostics state what was known, what was needed and because of what (a type, a
 guard, the assignment that ended it).
 `Natural` (0 and up) and `Positive` (1 and up) are built in. A comparison or a `match` arm
