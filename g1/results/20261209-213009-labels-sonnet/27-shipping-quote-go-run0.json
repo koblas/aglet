@@ -1,0 +1,302 @@
+{
+ "schema": 1,
+ "task": "27-shipping-quote",
+ "lang": "go",
+ "run_index": 0,
+ "seed": 0,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0835
+  ],
+  "test_s": [
+   0.0815
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 10.353,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 3,
+   "tool_calls": 2,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.2854,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.105s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0835,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0815,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "prompt.md",
+  "quote.go"
+ ],
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 2775,
+  "cache_read_input_tokens": 6099,
+  "output_tokens": 1275,
+  "cost_usd": 0.024472
+ },
+ "prompt_sha256": "bb80cbf65ad797802a2ce64733596ce028f9e6f73b0ea06f18091f580902d12b",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Shipping quote\n\nPrice a parcel. Weights are whole kilograms, distances whole kilometres, and every amount of\nmoney is a whole number of cents. A parcel goes by the standard service or by express, and may be\nmarked fragile.\n\n- `base_cost(express, weight, distance)` is the cost of carrying the parcel. By the standard\n  service it is 300, plus 40 for each kilogram, plus 2 for each kilometre. By express it is twice\n  the standard cost, plus 500.\n- `surcharge(fragile, weight, declared_value)` is what is added for the parcel itself. Insurance\n  is 1 cent for each full 100 cents of `declared_value`, which is never negative. A fragile parcel\n  pays the insurance, plus 250, plus 10 for each kilogram; any other parcel pays the insurance\n  only.\n- `quote(express, fragile, weight, distance, declared_value)` is the base cost plus the surcharge.\n  Errors, checked in this order: `weight` is less than 1 (`InvalidWeight(weight)`); `distance` is\n  less than 1 (`InvalidDistance(distance)`); the parcel is over the service's weight limit, 20\n  kilograms for express and 50 for standard (`TooHeavy(weight, limit)`, with `limit` the limit of\n  the service asked for).\n- `best_service(fragile, weight, distance, declared_value, budget)` names the service to use:\n  `\"express\"` when the express quote succeeds and is at most `budget`; otherwise `\"standard\"` when\n  the standard quote is at most `budget`; otherwise `\"none\"`. When the standard quote fails, its\n  error is returned. A failed express quote is not an error by itself: the standard service is\n  tried.\n\nExample: a 5 kg parcel going 100 km costs 700 by the standard service and 1900 by express. Fragile\nand declared at 2599, its surcharge is 25 + 250 + 50 = 325.\n\n## Go\n\n```go\n// QuoteError is one of the three variants below, always as a value, never a pointer.\ntype QuoteError interface {\n\terror\n\tisQuoteError()\n}\n\ntype InvalidWeight struct{ Weight int }\n\ntype InvalidDistance struct{ Distance int }\n\ntype TooHeavy struct {\n\tWeight int\n\tLimit  int\n}\n\nfunc (InvalidWeight) isQuoteError()\nfunc (InvalidDistance) isQuoteError()\nfunc (TooHeavy) isQuoteError()\nfunc (e InvalidWeight) Error() string\nfunc (e InvalidDistance) Error() string\nfunc (e TooHeavy) Error() string\n\nfunc BaseCost(express bool, weight int, distance int) int\n\nfunc Surcharge(fragile bool, weight int, declaredValue int) int\n\nfunc Quote(express bool, fragile bool, weight int, distance int, declaredValue int) (int, error)\n\nfunc BestService(fragile bool, weight int, distance int, declaredValue int, budget int) (string, error)\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01M5rC5XnziE737tey9vb2CY",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-sonnet-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01M5rC5XnziE737tey9vb2CY",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQSuwgKEAgUGAI4AUIIdGhpbmtpbmcSDNX3T4AJ5ynY9zFuRxoMO4aYBgJjmkQDRxC5IjBAlevQp83YJ68WTLuGvYfNriwHk68emZxDIWJODtHjQbkgH5viEPempuS/RT7H+MYq2AcST/wVFwBYHdPmzGDCu5icYVwnJVsBYW4u6RO5IesxCvAMk8DoWUzVKs+7QbqlTunFsVd8bz50QHbXrh2MGIQ071dp79EeGnPaEIhA3ivOmu8yHmaBjQCSqTk26ohauF6orPxBhl6uGyynNgXOw3//KatXQoDSrCh3ZEGFnUKGuUhvGpbrzTcOjzmRqGIEkEmTJxROguoWcVS4MYSF2drJuNHpqOAJpXe9G9N74B7W/3BNWRvM/ggEz2WtpO8Zmia9ZOEfZLjOmiu3IkIOwbTm5Rxbe7gfWDP1otvgZFCHvkMuH84CU5Sjcx6bn5k3yElI+EKh3hs2p3t43NktflNl3KAx273Dpbb3UzVMHpx9KiLxN7hcHhUBMLQbf6BL2RzhZmX7MPk2Eb84XF+PITdnqXNPrQV0ck1PbTMl1pjCDFyLgoNtWXHiIY/Hp1NaD9NVLNymlMGOl9jWPNo0U1k3uZGIGkpKKuP2ey+hDFnl1IV5AN4oP7wUorCK0VQ5SHMbog2+9cCVCxLQEPT8J4e4836BXM2ydsCPghoY/Y/gual1VY2X4O6iYSqt8R5gbQ2wdEZjGfZFe8Jv0CeM9DjrVFuANUe3AHSalSkPmSweVEmxORwBHfMABWSzuO2rlg2KbtnASfSjho/tGZoCa1+awL8n/2VwXqWefjBEX/YqBRmP8QLh5EfVADLg5ffxeJAc4/z5hkOLPVrkQfJqzx6TYE95ekU+WsogC/u/fb07MDPBDyQtDZLQp9V0gdfvtmXEzms45KB3ait2sjZ7tWfd0QH/KXSKYOZpdnE9Hp7zbE4Ptxi+kK9aYNL47sDz/9Ou4HlR2AykDTfYblcJcIXj4VW68hmkgVQ4MJFMig57itgVngk0YRtPPHsMsdxurE6MxrEaD9IBzqaVtaDDDZW36BMaA1QRgD0F60nA7esJJ66wVO3ggCGLfMyVOtZueivJDuFYBKlixIxolhnvf6Bl8j7R++a6GwYr3KRsIg/KM/fqOfb3M8hQbRR3o8F5pNroiJRgxxdsxq8pwRgleiNEpbSx11H0qxRj6DNvWxhiJ5Fdvj13vmIt374IFmDolL3SU4/s3pTxwKb0jeBKQHFzyHthdW6UIOsOxu1JOh36rEx60iXHNYzdR3mC2I91iopUaxSgjfmRb4167im1g8GUBBkmkTC/2KYVJ2xIebkcXSIITizfQqx3CyVYHmzlJ21eDMujcWqkU/N1ksh0Gz62QAwXaR8p0n/ez1iqebKGTtiQ88MfDJCyRfsk5FBP4yFNG2hteoLb+1MTuVqdGDuJJRrv7uVXMe4YAQ=="
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01SeXByKZhocgJfNVCdLLpxp",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "quote.go",
+       "content": "package g1task\n\nimport \"fmt\"\n\n// QuoteError is one of the three variants below, always as a value, never a pointer.\ntype QuoteError interface {\n\terror\n\tisQuoteError()\n}\n\ntype InvalidWeight struct{ Weight int }\n\ntype InvalidDistance struct{ Distance int }\n\ntype TooHeavy struct {\n\tWeight int\n\tLimit  int\n}\n\nfunc (InvalidWeight) isQuoteError()   {}\nfunc (InvalidDistance) isQuoteError() {}\nfunc (TooHeavy) isQuoteError()        {}\n\nfunc (e InvalidWeight) Error() string {\n\treturn fmt.Sprintf(\"invalid weight: %d\", e.Weight)\n}\n\nfunc (e InvalidDistance) Error() string {\n\treturn fmt.Sprintf(\"invalid distance: %d\", e.Distance)\n}\n\nfunc (e TooHeavy) Error() string {\n\treturn fmt.Sprintf(\"too heavy: %d kg exceeds limit of %d kg\", e.Weight, e.Limit)\n}\n\nfunc BaseCost(express bool, weight int, distance int) int {\n\tstd := 300 + 40*weight + 2*distance\n\tif express {\n\t\treturn 2*std + 500\n\t}\n\treturn std\n}\n\nfunc Surcharge(fragile bool, weight int, declaredValue int) int {\n\tins := declaredValue / 100\n\tif fragile {\n\t\treturn ins + 250 + 10*weight\n\t}\n\treturn ins\n}\n\nfunc Quote(express bool, fragile bool, weight int, distance int, declaredValue int) (int, error) {\n\tif weight < 1 {\n\t\treturn 0, InvalidWeight{Weight: weight}\n\t}\n\tif distance < 1 {\n\t\treturn 0, InvalidDistance{Distance: distance}\n\t}\n\tlimit := 50\n\tif express {\n\t\tlimit = 20\n\t}\n\tif weight > limit {\n\t\treturn 0, TooHeavy{Weight: weight, Limit: limit}\n\t}\n\treturn BaseCost(express, weight, distance) + Surcharge(fragile, weight, declaredValue), nil\n}\n\nfunc BestService(fragile bool, weight int, distance int, declaredValue int, budget int) (string, error) {\n\tif q, err := Quote(true, fragile, weight, distance, declaredValue); err == nil && q <= budget {\n\t\treturn \"express\", nil\n\t}\n\tq, err := Quote(false, fragile, weight, distance, declaredValue)\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\tif q <= budget {\n\t\treturn \"standard\", nil\n\t}\n\treturn \"none\", nil\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-sonnet-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01SeXByKZhocgJfNVCdLLpxp",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote quote.go (1899 characters)"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I added `quote.go` in package `g1task`. It has the three error types, `BaseCost`, `Surcharge`, `Quote` and `BestService`, written to the spec. I haven't run `go vet` or `go test`, and I didn't write any tests of my own.\n\nTwo choices where the spec was silent:\n- **Failed quotes:** `Quote` and `BestService` return 0 or `\"\"` alongside the error.\n- **Negative `declaredValue`:** I didn't add a guard, since the spec says it is never negative."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-sonnet-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-sonnet-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-sonnet-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-sonnet-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-cfhya2vo/ws-27-shipping-quote-go-vphad4gb",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 2
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/suspicious-bassi-626ed0/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "6f2f48e982ff49762dd7adceefbb339cf09598c2",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "ffb2d5c5eb610fc3b23922fedcff444f96cde8dd8807c0c0381d1cd2f534fa85",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
