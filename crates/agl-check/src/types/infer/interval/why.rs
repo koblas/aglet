@@ -49,6 +49,11 @@ impl Trace {
     pub(super) fn wants_dead(&self) -> bool {
         !self.dead && self.cited < MAX_GUARDS
     }
+
+    /// Whether a guard whose fact a change ended was cited.
+    pub(super) fn cited_dead(&self) -> bool {
+        self.dead
+    }
 }
 
 /// The 1-based line of byte offset `at` in `w`'s file, from its line

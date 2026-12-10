@@ -677,7 +677,8 @@ guard the division with `if d != 0` (or return early on `d == 0`).
 These diagnostics state what was known, what was needed and because of what (a type, a
 guard, the assignment that ended it).
 `Natural` (0 and up) and `Positive` (1 and up) are built in. A comparison or a `match` arm
-narrows a name: after `if n < 0 { return 0 }`, `n` fits a `Natural`. A guard narrows a `var` only
+narrows a name: after `if n < 0 { return 0 }`, `n` fits a `Natural`, and in
+`while y != 0 { x % y }` the body knows `y` is not 0. A guard narrows a `var` only
 until the next assignment or call that passes it `mut`, so declare a counter at its type:
 `var i: Natural = 0`, and `i = i + 1` stays a `Natural`.
 

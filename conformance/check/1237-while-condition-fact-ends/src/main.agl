@@ -1,0 +1,154 @@
+module app
+
+// Ruling #689: a `while` condition narrows its body only up to the first
+// thing that can change the name (WN-1), never after the loop (WN-2), and
+// not through `||` (WN-3). Each function below has one refusal.
+
+type Small = Int in 0..=9
+
+fn need(n: Small) -> Small { n }
+
+fn show(n: Int) {}
+
+// The assignment before the read ends the fact.
+fn changed_first(a: Int; b: Int) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    y = y - 1
+    x = x % y
+  }
+  return x
+}
+
+// The same for an interval.
+fn counted_first() -> Int {
+  var i: Natural = 0
+  var total = 0
+  while i < 10 {
+    i = i + 1
+    total = total + need(i)
+  }
+  return total
+}
+
+// Nothing holds after the loop, not even the negated condition (WN-2).
+fn after_loop(a: Int; b: Int) -> Int {
+  var y = b
+  while y == 0 {
+    y = 1
+  }
+  return a / y
+}
+
+// `||` narrows nothing when true (WN-3).
+fn either(a: Int; d: Int, f: Bool) -> Int {
+  while d != 0 || f {
+    return a / d
+  }
+  return 0
+}
+
+// The condition is on another name.
+fn other_name(a: Int; d: Int, e: Int) -> Int {
+  while e != 0 {
+    return a / d
+  }
+  return 0
+}
+
+// The fact proves a divisor only: the interval keeps its zero (NZ-2).
+fn as_positive(d: Int) -> Positive {
+  while d != 0 {
+    return d
+  }
+  return 1
+}
+
+// An inner loop that changes `y` runs the change before a later read, in its
+// body and in its condition.
+fn inner_body_changes(a: Int; b: Int) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    while x > 0 {
+      x = x % y
+      y = 0
+    }
+    y = y - 1
+  }
+  return x
+}
+
+fn inner_cond_changes(a: Int; b: Int) -> Int {
+  var y = b
+  var t = 0
+  while y != 0 {
+    while a % y > t {
+      y = 0
+    }
+    t = t + 1
+  }
+  return t
+}
+
+// A read in the loop's own condition gets nothing from it.
+fn own_condition(a: Int; d: Int) -> Int {
+  var t = 0
+  while a / d > t && d != 0 {
+    t = t + 1
+  }
+  return t
+}
+
+// A `mut` parameter is not narrowed (VN-5).
+fn mut_param(a: Int; d: mut Int) -> Int {
+  while d != 0 {
+    return a / d
+  }
+  return 0
+}
+
+// A deferred call reads `y` at block exit, after the change (VN-8).
+fn deferred(a: Int; b: Int) {
+  var y = b
+  while y != 0 {
+    defer show(a % y)
+    y = y - 1
+  }
+}
+
+// A shadowing `let` is another name.
+fn shadowed(a: Int; d: Int) -> Int {
+  while d != 0 {
+    let d = d - d
+    return a / d
+  }
+  return 0
+}
+
+// A guard inside the loop dies at the assignment; the loop that changes `y`
+// is cited after it.
+fn inner_guard_dead(a: Int; b: Int, c: Bool) -> Int {
+  var x = a
+  var y = b
+  while c {
+    if y != 0 {
+      y = y - 1
+      x = x % y
+    }
+  }
+  return x
+}
+
+// The condition's fact holds, but proves too little; the loop that changes
+// `y` is cited after it.
+fn condition_too_weak(b: Natural) -> Int {
+  var y: Natural = b
+  var total = 0
+  while y > 0 {
+    total = total + need(y)
+    y = y - 1
+  }
+  return total
+}

@@ -1,0 +1,148 @@
+module app
+
+// Ruling #689 (WN-1): a `while` condition narrows its body, as an `if`
+// condition narrows its branch, until something in the body can change the
+// name. Every read below is proved.
+
+type Small = Int in 0..=9
+
+fn need(n: Small) -> Small { n }
+
+fn show(n: Int) {}
+
+// Euclid: `y` changes only after the read, and the condition runs again
+// before the next pass.
+fn gcd(a: Int; b: Int) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    let t = x % y
+    x = y
+    y = t
+  }
+  return x
+}
+
+// `y > 0` on a `Natural` proves 1 or more: a divisor, and `y - 1` stays a
+// `Natural`.
+fn countdown(a: Natural; b: Natural) -> Natural {
+  var s = a
+  var y = b
+  while y > 0 {
+    s = s / y
+    y = y - 1
+  }
+  return s
+}
+
+// `&&` narrows by both sides; the parameter never changes.
+fn tries(a: Int; d: Int) -> Int {
+  var t = 0
+  var s = 0
+  while d != 0 && t < 3 {
+    s = s + a / d
+    t = t + 1
+  }
+  return s
+}
+
+// A counter into a refined type.
+fn cursor() -> Int {
+  var i: Natural = 0
+  var total = 0
+  while i < 10 {
+    total = total + need(i)
+    i = i + 1
+  }
+  return total
+}
+
+// `!` swaps.
+fn negated(a: Int; d: Int) -> Int {
+  while !(d == 0) {
+    return a / d
+  }
+  return 0
+}
+
+// A change in the other branch cannot run on the way to the read (VN-9).
+fn other_branch(a: Int; b: Int, f: Bool) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    if f {
+      y = 0
+    } else {
+      x = x % y
+    }
+  }
+  return x
+}
+
+// `continue` goes back through the condition.
+fn skipped(a: Int; b: Int, f: Bool) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    if f {
+      y = 0
+      continue
+    }
+    x = x % y
+    y = y - 1
+  }
+  return x
+}
+
+// An inner loop that does not change `y` passes the fact through, to its
+// body and to its condition.
+fn inner_body(a: Int; b: Int) -> Int {
+  var x = a
+  var y = b
+  while y != 0 {
+    var t = 0
+    while t < 3 {
+      x = x % y
+      t = t + 1
+    }
+    y = y - 1
+  }
+  return x
+}
+
+fn inner_cond(a: Int; b: Int) -> Int {
+  var t = 0
+  var y = b
+  while y != 0 {
+    while a % y > t {
+      t = t + 1
+    }
+    y = y - 1
+  }
+  return t
+}
+
+// A deferred call on a parameter: nothing can change it.
+fn deferred(a: Int; d: Int) {
+  while d != 0 {
+    defer show(a / d)
+    return
+  }
+}
+
+// A negated `||` holds both sides false, so `d` is not 0 (the twin of WN-3).
+fn negated_either(a: Int; d: Int, g: Bool) -> Int {
+  while !(d == 0 || g) {
+    return a / d
+  }
+  return 0
+}
+
+// The left side of `&&` narrows the right, in the loop's own condition.
+fn own_condition_and(x: Int; b: Int) -> Int {
+  var y = b
+  while y != 0 && x % y > 0 {
+    y = y - 1
+  }
+  return y
+}

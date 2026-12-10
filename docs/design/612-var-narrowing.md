@@ -17,7 +17,7 @@ with a known interval narrows the name". **Pitfalls:** IMP-13 (never guess narro
 - `crates/agl/src/guide.md`: the refinement paragraph (about line 574) and the range-loop counter
   lines (about 1463) say a guard narrows a `var` until it changes, and show `var i: Natural = 0`.
 - Out: `mut` parameters stay un-narrowed (the spec names `var` only; see VN-5). `while`
-  conditions still give no facts (unchanged; the spec's list has no `while`). Relations between two
+  conditions gave no facts here; ruling #689 (design 689, WN-1) later made them a source. Relations between two
   names stay untracked.
 
 ## Design

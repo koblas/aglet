@@ -176,15 +176,3 @@ fn arm_ranged(a: Int; d: Int) -> Int {
   }
   return 0
 }
-
-// A `while` condition narrows nothing in DOC-SPEC 12 (NZ-4, ruling #689).
-fn gcd(a: Int; b: Int) -> Int {
-  var x = a
-  var y = b
-  while y != 0 {
-    let t = x % y
-    x = y
-    y = t
-  }
-  return x
-}

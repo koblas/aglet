@@ -1,0 +1,923 @@
+[
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 16
+          }
+        }
+      },
+      {
+        "message": "the loop condition on line 17 proved it is not 0",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 17
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 18 ended it",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "y",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `y` may be zero; take it as `Positive`, or guard it, as in `if y != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 19
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`i` is a var of type `Natural`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 26
+          }
+        }
+      },
+      {
+        "message": "the loop condition on line 28 proved 0 to 9",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 28
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 29 ended it",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(i)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "i.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "i",
+        "range": "0.."
+      }
+    ],
+    "message": "`i` may be more than 9",
+    "needed": {
+      "for": "`n: Small` in `need`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 30
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "y",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `y` may be zero; take it as `Positive`, or guard it, as in `if y != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 41
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 47
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 53
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 55
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Positive.of(d)",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 63
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 63
+              }
+            }
+          }
+        ],
+        "title": "check it with `Positive.of`, which returns an `Option<Positive>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "d.max(1)",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 63
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 63
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Positive`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "`d` may be less than 1",
+    "needed": {
+      "for": "`Positive`",
+      "range": "1.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 63
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 72
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 72
+          }
+        }
+      },
+      {
+        "message": "the loop on line 74 changes `y`, so a fact from before it does not hold inside",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "y",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `y` may be zero; take it as `Positive`, or guard it, as in `if y != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 75
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 84
+          }
+        }
+      },
+      {
+        "message": "the loop on line 87 changes `y`, so a fact from before it does not hold inside",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 87
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 87
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "y",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `y` may be zero; take it as `Positive`, or guard it, as in `if y != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 87
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 96
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 98
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is a `mut` parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 105
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 105
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or bind it with `let` and guard that name with `!= 0`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 107
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 114
+          }
+        }
+      },
+      {
+        "message": "a deferred call reads `y` at block exit",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 116
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 116
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "y",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `y` may be zero; take it as `Positive`, or guard it, as in `if y != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 116
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is set to `d - d`, which is any Int",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 124
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 124
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 125
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 134
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 134
+          }
+        }
+      },
+      {
+        "message": "the guard on line 136 proved it is not 0",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 136
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 136
+          }
+        }
+      },
+      {
+        "message": "the loop on line 135 changes `y`, so a fact from before it does not hold inside",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 135
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 135
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 137 ended it",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 137
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 137
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "y",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `y` may be zero; take it as `Positive`, or guard it, as in `if y != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 138
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`y` is a var of type `Natural`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 147
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 147
+          }
+        }
+      },
+      {
+        "message": "the loop condition on line 149 proved 1 or more",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 149
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 149
+          }
+        }
+      },
+      {
+        "message": "the loop on line 149 changes `y`, so a fact from before it does not hold inside",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 149
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 149
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Small.of(y)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 150
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 150
+              }
+            }
+          }
+        ],
+        "title": "check it with `Small.of`, which returns an `Option<Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "y.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 150
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 150
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "y",
+        "range": "1.."
+      }
+    ],
+    "message": "`y` may be more than 9",
+    "needed": {
+      "for": "`n: Small` in `need`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 150
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 150
+      }
+    }
+  }
+]
