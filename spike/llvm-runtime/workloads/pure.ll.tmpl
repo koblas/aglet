@@ -1,0 +1,104 @@
+; A pure sieve of Eratosthenes: code that cannot block (no capability
+; parameter), so under DOC-SPEC 11 its loops check at each back-edge whether
+; another task wants the worker. Variant {{V}} has the check or not.
+;
+;   fn count_primes(n: Int) -> Int   // pure
+;
+; The check: load the task's preemption byte (address fetched once per call,
+; constant for the task's life) with a monotonic atomic load so it is not
+; hoisted out of the loop, and branch to a cold yield.
+
+declare ptr @rt_preempt_flag()
+declare void @rt_yield()
+declare ptr @calloc(i64, i64)
+declare void @free(ptr)
+
+define i64 @pure_sieve_{{V}}(i64 %n) uwtable {
+entry:
+  %flag = call ptr @rt_preempt_flag()
+  %mark = call ptr @calloc(i64 %n, i64 1)
+  br label %outer
+
+outer:
+  %i = phi i64 [ 2, %entry ], [ %i1, %outer.next ]
+  %ii = mul nsw i64 %i, %i
+  %go = icmp slt i64 %ii, %n
+  br i1 %go, label %outer.body, label %count.pre
+
+outer.body:
+  %mp = getelementptr inbounds i8, ptr %mark, i64 %i
+  %mv = load i8, ptr %mp
+  %isprime = icmp eq i8 %mv, 0
+  br i1 %isprime, label %inner, label %outer.next
+
+inner:
+  %j = phi i64 [ %ii, %outer.body ], [ %j1, %inner.back ]
+  %jin = icmp slt i64 %j, %n
+  br i1 %jin, label %inner.body, label %outer.next
+
+inner.body:
+  %jp = getelementptr inbounds i8, ptr %mark, i64 %j
+  store i8 1, ptr %jp
+  %j1 = add nsw i64 %j, %i
+  br label %inner.latch
+
+inner.latch:
+; @check-begin
+  %w1 = load atomic i8, ptr %flag monotonic, align 1
+  %y1 = icmp ne i8 %w1, 0
+  br i1 %y1, label %inner.yield, label %inner.back, !prof !0
+
+inner.yield:
+  call void @rt_yield()
+  br label %inner.back
+; @check-else
+  br label %inner.back
+; @check-end
+
+inner.back:
+  br label %inner
+
+outer.next:
+  %i1 = add nsw i64 %i, 1
+  br label %outer
+
+count.pre:
+  br label %count
+
+count:
+  %c = phi i64 [ 2, %count.pre ], [ %c1, %count.back ]
+  %acc = phi i64 [ 0, %count.pre ], [ %acc1, %count.back ]
+  %cin = icmp slt i64 %c, %n
+  br i1 %cin, label %count.body, label %fin
+
+count.body:
+  %cp = getelementptr inbounds i8, ptr %mark, i64 %c
+  %cv = load i8, ptr %cp
+  %z = icmp eq i8 %cv, 0
+  %ze = zext i1 %z to i64
+  %acc1 = add nsw i64 %acc, %ze
+  %c1 = add nsw i64 %c, 1
+  br label %count.latch
+
+count.latch:
+; @check-begin
+  %w2 = load atomic i8, ptr %flag monotonic, align 1
+  %y2 = icmp ne i8 %w2, 0
+  br i1 %y2, label %count.yield, label %count.back, !prof !0
+
+count.yield:
+  call void @rt_yield()
+  br label %count.back
+; @check-else
+  br label %count.back
+; @check-end
+
+count.back:
+  br label %count
+
+fin:
+  call void @free(ptr %mark)
+  ret i64 %acc
+}
+
+!0 = !{!"branch_weights", i32 1, i32 4000}

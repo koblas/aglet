@@ -14,6 +14,12 @@
     pkgs.jq # reading `agl --json` diagnostics
     pkgs.uv # runs Zensical for the docs site (`docs`, `docs-serve`)
     pkgs.go # the Go baselines of the G1 task set (g1/check.py)
+    # LLVM for the compiled-backend spike (spike/llvm-runtime): clang turns
+    # the hand-written .ll workloads into objects; llc and opt inspect them.
+    # Pinned to one major version so the IR syntax and the optimizer the
+    # numbers came from stay fixed; devenv.lock pins the exact build.
+    pkgs.llvmPackages_21.clang
+    pkgs.llvmPackages_21.llvm
   ];
 
   # The bootstrap compiler (crates/) is Rust. The toolchain is pinned through
