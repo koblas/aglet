@@ -1,0 +1,264 @@
+{
+ "schema": 1,
+ "task": "08-anagram-groups",
+ "lang": "go",
+ "run_index": 0,
+ "seed": 0,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0791
+  ],
+  "test_s": [
+   0.0741
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 6.946,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 2,
+   "tool_calls": 1,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.3091,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.106s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0791,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0741,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "anagram.go",
+  "go.mod",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 4,
+  "cache_creation_input_tokens": 1518,
+  "cache_read_input_tokens": 2948,
+  "output_tokens": 556,
+  "cost_usd": 0.011935
+ },
+ "prompt_sha256": "61d82db787146c1d9ef379a0537c88314fd01ed1507ee2f44d2736f34cdc823f",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Anagram groups\n\nWrite `anagram_groups`, which groups words that are anagrams of each other.\n\n- Every word is one or more lower-case ASCII letters `a`\u2013`z`.\n- Two words are anagrams when they hold the same letters, each the same number of times: `\"listen\"`\n  and `\"silent\"` are, `\"aab\"` and `\"abb\"` are not. A word is an anagram of itself.\n- Every word of the input goes into exactly one group, the group of all its anagrams. A word that\n  appears more than once in the input appears that many times in its group. A word with no other\n  anagram is a group of one.\n- Within a group the words are in ascending alphabetical order (plain letter-by-letter order, so\n  `\"ab\"` comes before `\"abc\"` and both before `\"b\"`).\n- Groups with more words come first. Groups of the same size are in ascending alphabetical order\n  of their first word.\n- The empty list gives no groups.\n\nExamples:\n\n- `anagram_groups([\"tea\", \"eat\", \"tan\", \"ate\", \"nat\", \"bat\"])` gives\n  `[[\"ate\", \"eat\", \"tea\"], [\"nat\", \"tan\"], [\"bat\"]]`.\n- `anagram_groups([\"b\", \"a\", \"b\"])` gives `[[\"b\", \"b\"], [\"a\"]]`.\n\n## Go\n\n```go\nfunc AnagramGroups(words []string) [][]string\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01JSxxJ9k8x743As7kagH46P",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "anagram.go",
+       "content": "package g1task\n\nimport \"sort\"\n\n// AnagramGroups groups words that are anagrams of each other.\nfunc AnagramGroups(words []string) [][]string {\n\tidx := map[[26]int]int{}\n\tgroups := [][]string{}\n\tfor _, w := range words {\n\t\tvar k [26]int\n\t\tfor i := 0; i < len(w); i++ {\n\t\t\tk[w[i]-'a']++\n\t\t}\n\t\ti, ok := idx[k]\n\t\tif !ok {\n\t\t\ti = len(groups)\n\t\t\tidx[k] = i\n\t\t\tgroups = append(groups, nil)\n\t\t}\n\t\tgroups[i] = append(groups[i], w)\n\t}\n\tfor _, g := range groups {\n\t\tsort.Strings(g)\n\t}\n\tsort.SliceStable(groups, func(a, b int) bool {\n\t\tif len(groups[a]) != len(groups[b]) {\n\t\t\treturn len(groups[a]) > len(groups[b])\n\t\t}\n\t\treturn groups[a][0] < groups[b][0]\n\t})\n\treturn groups\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-sonnet-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01JSxxJ9k8x743As7kagH46P",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote anagram.go (665 characters)"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I wrote `AnagramGroups` in `anagram.go`. I haven't run `go vet` or `go test`, and I didn't write any tests of my own.\n\nIt builds a key for each word from its letter counts and collects words with the same key into one group. Each group is sorted alphabetically. Then the groups are ordered by size, largest first, and by first word when sizes tie. An empty input returns an empty (non-nil) slice, and repeated words stay in their group once per occurrence."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-sonnet-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-sonnet-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-sonnet-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-sonnet-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-cfhya2vo/ws-08-anagram-groups-go-qjo2z047",
+   "additional_directories": []
+  },
+  "other_events": {},
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/suspicious-bassi-626ed0/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "6f2f48e982ff49762dd7adceefbb339cf09598c2",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "ffb2d5c5eb610fc3b23922fedcff444f96cde8dd8807c0c0381d1cd2f534fa85",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}

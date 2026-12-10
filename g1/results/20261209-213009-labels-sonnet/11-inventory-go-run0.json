@@ -1,0 +1,302 @@
+{
+ "schema": 1,
+ "task": "11-inventory",
+ "lang": "go",
+ "run_index": 0,
+ "seed": 0,
+ "success": true,
+ "stop": "green",
+ "error": null,
+ "rounds_used": 1,
+ "first_hidden_pass_round": 1,
+ "diagnostics": {},
+ "timings": {
+  "recheck_s": [
+   0.0872
+  ],
+  "test_s": [
+   0.0853
+  ],
+  "note": "test_s is a full-package test run: agl has no test cache yet, so every run is the affected-test run"
+ },
+ "wall_s": 13.625,
+ "rounds": [
+  {
+   "round": 1,
+   "model_requests": 3,
+   "tool_calls": 2,
+   "check_rc": 0,
+   "test_rc": 0,
+   "visible_green": true,
+   "hidden": {
+    "passed": true,
+    "wall_s": 0.298,
+    "timed_out": false,
+    "tail": "ok  \tg1task\t0.112s\n"
+   }
+  }
+ ],
+ "invocations": [
+  {
+   "tool": "go_vet",
+   "kind": "check",
+   "argv": [
+    "go",
+    "vet",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0872,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  },
+  {
+   "tool": "go_test",
+   "kind": "test",
+   "argv": [
+    "go",
+    "test",
+    "-count=1",
+    "-timeout=110s",
+    "./..."
+   ],
+   "rc": 0,
+   "wall_s": 0.0853,
+   "timed_out": false,
+   "codes": [],
+   "round": 1,
+   "source": "harness"
+  }
+ ],
+ "final_files": [
+  "go.mod",
+  "inventory.go",
+  "prompt.md"
+ ],
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3665,
+  "cache_read_input_tokens": 6541,
+  "output_tokens": 2093,
+  "cost_usd": 0.036256
+ },
+ "prompt_sha256": "2324177059b1fcdfdf72480059bdfaf68ac10429be66c3c1cb69ab29aec9ff9b",
+ "system_sha256": "94e7f2e01e360352f881c9e45a422ef2a5e6eb2ded7e1c0550d4d75aac961574",
+ "transcript": {
+  "system": "You are writing a solution in Go.\n\nYour workspace is a Go module: `go.mod` (module g1task) is at its root and your code goes in package g1task at the root. A given `world.go`, if there is one, holds the interfaces your code is handed; do not change it. You may write tests of your own in files ending in `_test.go`. Use the tools to write files and to run the toolchain.\n\nWhen you think the task is done, end your turn without calling a tool. The harness then runs `go vet ./...` and `go test ./...` and shows you the output. You have up to 8 such rounds; the task ends early once both pass. The task is scored afterwards by hidden tests that call the declarations in the task's Go block.\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "# Inventory\n\nKeep the stock of a small warehouse. Each item has a SKU (its key), a name, a quantity on hand,\na reorder point and a restock level. The operations change the inventory they are given; when\none fails it returns an error and leaves the inventory exactly as it was.\n\n- `new_inventory()` gives an empty inventory.\n- `add_item(inventory, item)` adds a new item. Errors, checked in this order: an item with the\n  same SKU is already there (`DuplicateSku(sku)`); the item's quantity is negative\n  (`InvalidQuantity(quantity)`).\n- `receive(inventory, sku, quantity)` adds `quantity` to the item's stock and returns the new\n  quantity on hand.\n- `ship(inventory, sku, quantity)` removes `quantity` from the item's stock and returns the new\n  quantity on hand.\n- `ship_order(inventory, lines)` ships every line of an order, each a SKU and a quantity, in\n  order. It is all or nothing: if any line fails, the error is that of the first line that\n  fails, judged against the stock left by the lines before it, and no line is shipped. The same\n  SKU may appear on several lines.\n- `reorder_report(inventory)` lists every item whose quantity is at or below its reorder point,\n  with the amount to order to bring it up to its restock level (`restock_to - quantity`), in\n  ascending SKU order (byte order).\n\n`receive`, `ship` and each line of `ship_order` check, in this order: the SKU is known\n(`UnknownSku(sku)`); the quantity is at least 1 (`InvalidQuantity(quantity)`); and, when\nshipping, enough is on hand (`InsufficientStock(sku, available)`, with `available` the quantity\non hand at that point).\n\nExample: with `\"B-2\"` holding 5, reorder point 5 and restock level 20, `ship(inv, \"B-2\", 6)`\nfails with `InsufficientStock(\"B-2\", 5)`, and `reorder_report(inv)` includes `(\"B-2\", 15)`.\n\n## Go\n\n```go\ntype Item struct {\n\tSku       string\n\tName      string\n\tQuantity  int\n\tReorderAt int\n\tRestockTo int\n}\n\ntype Inventory struct {\n\tItems map[string]Item\n}\n\n// StockError is one of the four variants below, always as a value, never a pointer.\ntype StockError interface {\n\terror\n\tisStockError()\n}\n\ntype DuplicateSku struct{ Sku string }\n\ntype UnknownSku struct{ Sku string }\n\ntype InvalidQuantity struct{ Quantity int }\n\ntype InsufficientStock struct {\n\tSku       string\n\tAvailable int\n}\n\nfunc (DuplicateSku) isStockError()\nfunc (UnknownSku) isStockError()\nfunc (InvalidQuantity) isStockError()\nfunc (InsufficientStock) isStockError()\nfunc (e DuplicateSku) Error() string\nfunc (e UnknownSku) Error() string\nfunc (e InvalidQuantity) Error() string\nfunc (e InsufficientStock) Error() string\n\ntype OrderLine struct {\n\tSku      string\n\tQuantity int\n}\n\ntype ReorderLine struct {\n\tSku   string\n\tOrder int\n}\n\nfunc NewInventory() Inventory\n\nfunc AddItem(inventory *Inventory, item Item) error\n\nfunc Receive(inventory *Inventory, sku string, quantity int) (int, error)\n\nfunc Ship(inventory *Inventory, sku string, quantity int) (int, error)\n\nfunc ShipOrder(inventory *Inventory, lines []OrderLine) error\n\nfunc ReorderReport(inventory Inventory) []ReorderLine\n```\n"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01YLiJjFsxwnvg7vossSejs3",
+      "name": "mcp__g1__list_files",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-sonnet-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01YLiJjFsxwnvg7vossSejs3",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "go.mod\nprompt.md"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "CAQShgcKEAgUGAI4AUIIdGhpbmtpbmcSDFCGvIcoSiy+bgUHexoMJg5TMF1pDBRC21tlIjBcSvwRB6c6ZUUXKxDfNpvCkvUtDTS09ufTq9bQKj1Fr5cDeQopytRh/8XhA8zm6RgqowZS5dN+YWBusYF6nSzwF8NnWFBApnH+j54tnFWRabGyc6SIoyub0HcU3Ux4yWZa8VoOTpqjtD3BGPh4U72Xi0WoucQbSPvmK1vcsgsPgM3TZT99IknaSKknWtHLriqbkyx4iZkBWy+jTms1OvCL7y85yYHMN/1Nk3pujiHrpaFxtmb0JEodqZmUcRPEtxND5jB7K+Bl1MQxIP4tiM+pxXFzNZxg5Fnk2xO8zKF0TtJdxggFRdMJhNFl4V9qvnI7iwPJwN8+dNcTdAkiVm2Nf4XaMJCAmfQzWY4adBwSU1Rq7oG2ycHIFbAbrFOABSNf3NLxxmdCOgQVvA32r3oaAdOl7XJJSDKdvjEspHlEHvBQoyAnOPz/NphEsj+DvP1RktCk7xHCKNsu80A4qbqeQ2bEVEXAk1p1Tz5gXr/LUys/IkdQbI0V62e4RaRzhyX9JDfQRWpMG4M+TLGVHqe9ZVR0UMoUbXl4e8fd47lf4YSkaj7u24ex8Fv7EJieKf7cA8yvDnmjRi5OPIFCVLHAu5Yr+QzeEUk6H8cNwWtFbdlMJ3KNQXpd2o8FYf6jOEwM9kZmYSfnGBZk21NiHecYZGZ0havbKjIL6x/ZnXjmIPbYk+eAtoQ1rlKygwwf3mLfdv5VXrqgPU4yeF+nhwPn6OYjtxnagIQe/2I70zKFdJESkwtqbFVdivtBtKXN8UzZoiZt9C+zjwIGZoxFeLXn6JyYjlJdbmPtN6XdEliWVOj3trJ1iELiuB7EaZOWuBBC2RKmeG564qLtEYy97Hzz9rBJTyzCPwyBqqm/dzlg/7jNlJtWj7Ct318nF7jiiKV3cNiP1RIMdxwwu2Rcu27D5aBjpFa3WiYO9prIP21GL2w7doShxQuSqeeWBpjJc43VDuDQID0oOtbL+WM3n8DPB1VNvjfxBRiGHFiUWDrBsaTaiifh9GyKjX+9ZBEfZi8SdtDxSCmOQc7cgy8zIC3P1INU7WyEfYs4al3u036E2Nv4QBrS8KgCZXpjJ96MXLD0D5azrXJYcPxPaxBIPNuqruVd/yQnpqHZv2K/NPYg7vdG81iGZBgB"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01HZPTVHVGhnCkuW3JE9uEG4",
+      "name": "mcp__g1__write_file",
+      "input": {
+       "path": "inventory.go",
+       "content": "package g1task\n\nimport (\n\t\"fmt\"\n\t\"sort\"\n)\n\ntype Item struct {\n\tSku       string\n\tName      string\n\tQuantity  int\n\tReorderAt int\n\tRestockTo int\n}\n\ntype Inventory struct {\n\tItems map[string]Item\n}\n\n// StockError is one of the four variants below, always as a value, never a pointer.\ntype StockError interface {\n\terror\n\tisStockError()\n}\n\ntype DuplicateSku struct{ Sku string }\n\ntype UnknownSku struct{ Sku string }\n\ntype InvalidQuantity struct{ Quantity int }\n\ntype InsufficientStock struct {\n\tSku       string\n\tAvailable int\n}\n\nfunc (DuplicateSku) isStockError()     {}\nfunc (UnknownSku) isStockError()       {}\nfunc (InvalidQuantity) isStockError()  {}\nfunc (InsufficientStock) isStockError() {}\n\nfunc (e DuplicateSku) Error() string { return fmt.Sprintf(\"duplicate SKU: %s\", e.Sku) }\nfunc (e UnknownSku) Error() string   { return fmt.Sprintf(\"unknown SKU: %s\", e.Sku) }\nfunc (e InvalidQuantity) Error() string {\n\treturn fmt.Sprintf(\"invalid quantity: %d\", e.Quantity)\n}\nfunc (e InsufficientStock) Error() string {\n\treturn fmt.Sprintf(\"insufficient stock for %s: %d available\", e.Sku, e.Available)\n}\n\ntype OrderLine struct {\n\tSku      string\n\tQuantity int\n}\n\ntype ReorderLine struct {\n\tSku   string\n\tOrder int\n}\n\nfunc NewInventory() Inventory {\n\treturn Inventory{Items: map[string]Item{}}\n}\n\nfunc AddItem(inventory *Inventory, item Item) error {\n\tif _, ok := inventory.Items[item.Sku]; ok {\n\t\treturn DuplicateSku{Sku: item.Sku}\n\t}\n\tif item.Quantity < 0 {\n\t\treturn InvalidQuantity{Quantity: item.Quantity}\n\t}\n\tif inventory.Items == nil {\n\t\tinventory.Items = map[string]Item{}\n\t}\n\tinventory.Items[item.Sku] = item\n\treturn nil\n}\n\nfunc check(inventory *Inventory, sku string, quantity int, shipping bool, avail map[string]int) (Item, int, error) {\n\tit, ok := inventory.Items[sku]\n\tif !ok {\n\t\treturn it, 0, UnknownSku{Sku: sku}\n\t}\n\tif quantity < 1 {\n\t\treturn it, 0, InvalidQuantity{Quantity: quantity}\n\t}\n\tq := it.Quantity\n\tif avail != nil {\n\t\tif v, ok := avail[sku]; ok {\n\t\t\tq = v\n\t\t}\n\t}\n\tif shipping && q < quantity {\n\t\treturn it, q, InsufficientStock{Sku: sku, Available: q}\n\t}\n\treturn it, q, nil\n}\n\nfunc Receive(inventory *Inventory, sku string, quantity int) (int, error) {\n\tit, _, err := check(inventory, sku, quantity, false, nil)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tit.Quantity += quantity\n\tinventory.Items[sku] = it\n\treturn it.Quantity, nil\n}\n\nfunc Ship(inventory *Inventory, sku string, quantity int) (int, error) {\n\tit, _, err := check(inventory, sku, quantity, true, nil)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tit.Quantity -= quantity\n\tinventory.Items[sku] = it\n\treturn it.Quantity, nil\n}\n\nfunc ShipOrder(inventory *Inventory, lines []OrderLine) error {\n\tavail := map[string]int{}\n\tfor _, l := range lines {\n\t\t_, q, err := check(inventory, l.Sku, l.Quantity, true, avail)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tavail[l.Sku] = q - l.Quantity\n\t}\n\tfor sku, q := range avail {\n\t\tit := inventory.Items[sku]\n\t\tit.Quantity = q\n\t\tinventory.Items[sku] = it\n\t}\n\treturn nil\n}\n\nfunc ReorderReport(inventory Inventory) []ReorderLine {\n\tout := []ReorderLine{}\n\tfor sku, it := range inventory.Items {\n\t\tif it.Quantity <= it.ReorderAt {\n\t\t\tout = append(out, ReorderLine{Sku: sku, Order: it.RestockTo - it.Quantity})\n\t\t}\n\t}\n\tsort.Slice(out, func(i, j int) bool { return out[i].Sku < out[j].Sku })\n\treturn out\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "model": "claude-sonnet-5-5"
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01HZPTVHVGhnCkuW3JE9uEG4",
+      "type": "tool_result",
+      "content": [
+       {
+        "type": "text",
+        "text": "wrote inventory.go (3298 characters)"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "I wrote the inventory code in `inventory.go`. I haven't run `go vet` or `go test`, and I didn't write any tests of my own. The harness will run both when I end my turn.\n\n- **Spec behaviour:** the error checks follow the order in your spec.\n- **`ShipOrder`:** it checks the lines in order against a running copy of the stock, so repeated SKUs see what earlier lines took. It only changes the real inventory if every line passes. The first failing line's error is returned and nothing is shipped.\n- **`ReorderReport`:** it returns an empty slice, not nil, when nothing needs reordering.\n- **Error text:** the spec doesn't give message wording, so I chose it, for example `unknown SKU: X`.\n\nThere was no `world.go` in the workspace, so I defined all the types and error variants from your Go block myself in `inventory.go`.\n\n`AddItem` also accepts a zero-value `Inventory` with a nil map and creates the map on first use."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "model": "claude-sonnet-5-5"
+   }
+  ]
+ },
+ "model": {
+  "kind": "claude-code",
+  "backend": "claude-code",
+  "id": "claude-sonnet-5-5",
+  "effort": "high",
+  "cli_version": "2.1.323 (Claude Code)",
+  "auth": "keychain login: user HOME, isolated by flags",
+  "flags": [
+   "-p",
+   "--output-format",
+   "stream-json",
+   "--verbose",
+   "--model",
+   "claude-sonnet-5-5",
+   "--effort",
+   "high",
+   "--system-prompt-file",
+   "<harness system prompt>",
+   "--mcp-config",
+   "<inline: g1 = tools_mcp.py>",
+   "--tools",
+   "",
+   "--strict-mcp-config",
+   "--allowedTools",
+   "mcp__g1",
+   "--permission-mode",
+   "dontAsk",
+   "--permission-prompts",
+   "none",
+   "--setting-sources",
+   "",
+   "--disable-slash-commands",
+   "--restricted",
+   "--no-chrome",
+   "--max-turns",
+   "42",
+   "--session-id|--resume",
+   "<per task>"
+  ],
+  "env_flags": {
+   "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+   "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+   "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",
+   "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+   "CLAUDE_CODE_DISABLE_WEB_FETCH": "1",
+   "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+   "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+   "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+   "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+   "DISABLE_AUTOUPDATER": "1"
+  },
+  "tool_calls_per_round": 40,
+  "init": {
+   "claude_code_version": "2.1.323",
+   "model": "claude-sonnet-5-5",
+   "permissionMode": "dontAsk",
+   "apiKeySource": "none",
+   "tools": [
+    "mcp__g1__go_test",
+    "mcp__g1__go_vet",
+    "mcp__g1__list_files",
+    "mcp__g1__read_file",
+    "mcp__g1__write_file"
+   ],
+   "mcp_servers": [
+    {
+     "name": "g1",
+     "status": "connected",
+     "source": "dynamic"
+    }
+   ],
+   "slash_commands": [],
+   "skills": [],
+   "agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+   ],
+   "plugins": [
+    {
+     "name": "cc-plugin-agents-md",
+     "path": "builtin",
+     "source": "cc-plugin-agents-md@builtin"
+    },
+    {
+     "name": "cc-plugin-privacy",
+     "path": "builtin",
+     "source": "cc-plugin-privacy@builtin"
+    },
+    {
+     "name": "cc-plugin-plugin-authoring",
+     "path": "builtin",
+     "source": "cc-plugin-plugin-authoring@builtin"
+    }
+   ],
+   "output_style": "default",
+   "memory_paths": null,
+   "cwd": "/private/var/folders/jv/51g_1pw53kn_29p1s2z22h8c0000gn/T/g1-harness-cfhya2vo/ws-11-inventory-go-p3gnv25c",
+   "additional_directories": []
+  },
+  "other_events": {
+   "thinking_tokens": 2
+  },
+  "note": "Claude Code's tool loop, tool wrapping and the context the CLI adds are the same for AGL and Go; numbers are not comparable with API-backend runs"
+ },
+ "harness": {
+  "agl": "/Users/koblas/repos/github.com/koblas/aglet/.claude/worktrees/suspicious-bassi-626ed0/target/release/agl",
+  "agl_version": "agl 0.1.0",
+  "repo_commit": "6f2f48e982ff49762dd7adceefbb339cf09598c2",
+  "repo_dirty": false,
+  "go_version": "go version go1.27.3 darwin/arm64",
+  "guide_sha256": "ffb2d5c5eb610fc3b23922fedcff444f96cde8dd8807c0c0381d1cd2f534fa85",
+  "max_rounds": 8,
+  "tool_calls_per_round": 40,
+  "timeouts_s": {
+   "check": 60,
+   "test": 120,
+   "run": 30,
+   "other": 60
+  }
+ }
+}
