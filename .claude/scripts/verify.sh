@@ -48,12 +48,6 @@ step clippy cargo clippy --workspace --all-targets --locked -- -D warnings || fa
 # nextest runs each test in its own process, in parallel. It does not run
 # doctests; the workspace has none.
 step test cargo nextest run --workspace --locked --no-fail-fast || failed=1
-# The harness's build, with the argument-label experiment (design 672): its
-# code must stay warning-free, and conformance/experiment runs only here.
-step clippy_experiment cargo clippy -p agl-syntax -p agl-check -p agl --all-targets --locked \
-	--features agl/experiment -- -D warnings || failed=1
-step test_experiment cargo nextest run -p agl-syntax -p agl-check -p agl --locked --no-fail-fast \
-	--features agl/experiment || failed=1
 
 if [ -f "$dir/test.log" ]; then
 	grep -E '^ +Summary ' "$dir/test.log" | tail -1 | sed 's/^ *Summary \[[^]]*\] */tests: /'

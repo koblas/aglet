@@ -251,14 +251,6 @@ pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
             .and_then(|e| root_edges.get(e))
             .map(|(r, _)| r.span)
     };
-    // The root's label rule governs each dependency's own check too
-    // (design 672); a root manifest that does not read reports itself.
-    let root_labels = crate::RootLabels(
-        std::str::from_utf8(&root.manifest)
-            .ok()
-            .and_then(|text| manifest::read(&SourceFile::new("agl.toml", text)).0)
-            .and_then(|m| m.labels),
-    );
     let mut diags = Vec::new();
     let (on_cycle, cycles, order) = walk(&nodes);
     for path in cycles {
@@ -328,10 +320,7 @@ pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
             handles,
             deps,
             crate::Want::Check,
-            crate::Ask {
-                root_labels: Some(root_labels),
-                ..crate::Ask::default()
-            },
+            crate::Ask::default(),
             None,
         )
         .report;

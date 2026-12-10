@@ -1,5 +1,0 @@
-module app
-
-// `[bootstrap.experiment]` without `labels` names no rule: one
-// `package-manifest-invalid`, at the table.
-fn one() -> Int { 1 }

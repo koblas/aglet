@@ -1,4 +1,0 @@
-fixed src/main.agl
-src/main.agl:6:14-6:15: error[call-positional-type-duplicate] `y` has the same type as `x`, `Int`; two positional parameters must not share a type: label one after `;`
-  related 6:6-6:7: `x` is declared here
-  docs: agl explain call-positional-type-duplicate

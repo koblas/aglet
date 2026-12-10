@@ -16,7 +16,6 @@ use super::ty::{
 };
 use crate::imports::Target;
 use crate::items::Shape;
-use crate::labels;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
 use agl_syntax::diag::Edit;
@@ -38,7 +37,6 @@ mod diag_index;
 mod exhaust;
 mod interval;
 mod join;
-mod label_diags;
 mod linear;
 mod old;
 mod pattern;
@@ -446,10 +444,6 @@ pub(crate) struct Walk<'e, 'a> {
     /// function type and none written (E0210, DOC-SPEC 5 "Closures"). Each
     /// is the parameter node, its literal and its position.
     untyped_lits: Vec<(u32, u32, usize)>,
-    /// The argument lists of calls with a label diagnostic (design 672):
-    /// untyped like a call that does not match, so a literal in one has
-    /// that diagnostic as its root cause.
-    label_failed: Vec<Span>,
     /// Function literals bound by a `let` of one name, by binding: a call
     /// through the binding suggests its parameters' types.
     let_lambdas: HashMap<usize, u32>,
@@ -796,7 +790,6 @@ impl<'e, 'a> Walk<'e, 'a> {
             settled: HashMap::new(),
             take_sites: Vec::new(),
             untyped_lits: Vec::new(),
-            label_failed: Vec::new(),
             let_lambdas: HashMap::new(),
             lit_args: HashMap::new(),
             node_tys: Vec::new(),
@@ -4089,15 +4082,13 @@ impl Walk<'_, '_> {
                 // `Natural.of(value: Int) -> Option<Natural>`, as a
                 // package refinement's `.of` (DOC-SPEC 12).
                 let t = Ty::prelude(r, Vec::new());
-                let base = self.env.root(&t);
-                let b = labels::is_bool(&base);
                 let sig = Sig {
                     params: vec![Param {
                         node: 0,
                         name: "value".to_string(),
-                        labeled: labels::labeled(self.env.labels, 0, b, false),
+                        labeled: false,
                         mode: Mode::Read,
-                        ty: base,
+                        ty: self.env.root(&t),
                     }],
                     result: Ty::prelude("Option", vec![t]),
                     tparams: Vec::new(),
@@ -4323,32 +4314,26 @@ impl Walk<'_, '_> {
             if let Some(pc) = self.path_calls.get_mut(&call_node) {
                 pc.shape_ok = false;
             }
-            let labels = self.label_diagnostics(callee_node, through_value, &callee, &args);
-            if labels.is_empty() {
-                let shape = shape_text(&callee, self.env.labels, |t| self.name_of(t));
-                let mut d = Diagnostic::error(
-                    "call-arguments-mismatch",
-                    self.ast.span(list),
-                    format!("this call does not match `{}{shape}`", callee.name),
-                );
-                if let Some(hint) = self.ctor_label_hint(callee_node, &callee, &args) {
-                    d.message.push_str(&hint);
-                }
-                if let Some(edits) = self.ctor_label_edits(callee_node, &callee, &args) {
-                    d = d.with_fix("label the arguments", Applicability::Safe, edits);
-                    // Recovery: each argument expects its field's type, as the
-                    // labelled call will check it.
-                    if !conversion {
-                        for (&a, p) in args.iter().zip(&callee.params) {
-                            expects.insert(a, p.ty.clone());
-                        }
+            let shape = shape_text(&callee, |t| self.name_of(t));
+            let mut d = Diagnostic::error(
+                "call-arguments-mismatch",
+                self.ast.span(list),
+                format!("this call does not match `{}{shape}`", callee.name),
+            );
+            if let Some(hint) = self.ctor_label_hint(callee_node, &callee, &args) {
+                d.message.push_str(&hint);
+            }
+            if let Some(edits) = self.ctor_label_edits(callee_node, &callee, &args) {
+                d = d.with_fix("label the arguments", Applicability::Safe, edits);
+                // Recovery: each argument expects its field's type, as the
+                // labelled call will check it.
+                if !conversion {
+                    for (&a, p) in args.iter().zip(&callee.params) {
+                        expects.insert(a, p.ty.clone());
                     }
                 }
-                self.out.push(d);
-            } else {
-                self.out.extend(labels);
-                self.label_failed.push(self.ast.span(list));
             }
+            self.out.push(d);
             self.feed_failed_call(&callee);
         }
         self.plan_call_site((call_node, callee_node, list), &callee, &args, &expects);
@@ -5335,7 +5320,6 @@ impl Walk<'_, '_> {
             .iter()
             .filter(|d| agl_syntax::codes::TYPE_MISMATCH.contains(&d.code))
             .map(|d| d.span)
-            .chain(self.label_failed.iter().copied())
             .collect();
         for (p, lambda, i) in lits {
             let ls = self.ast.span(lambda);
@@ -7385,28 +7369,15 @@ fn arg_params<'p>(ast: &Ast<'_>, params: &'p [Param], args: &[u32]) -> Vec<(u32,
 }
 
 fn arg_label(ast: &Ast<'_>, a: u32) -> Option<String> {
-    ast.arg_label(a).map(|t| ast.text(t).to_string())
+    let mut toks = ast.tokens(a);
+    let first = toks.next()?;
+    let second = toks.next()?;
+    let is_label = ast.token(first)?.kind == TokenKind::Lower
+        && ast.token(second)?.kind == TokenKind::Punct(Punct::Colon);
+    is_label.then(|| ast.text(first).to_string())
 }
 
-/// The parameter list of `c` as a call writes it: positional, then `;` and
-/// the labeled ones, or, under a label rule that does not read the `;`
-/// (design 672), in declared order with each labeled one named.
-fn shape_text(c: &Callee, rule: Option<labels::LabelRule>, name: impl Fn(&Ty) -> String) -> String {
-    if !labels::LabelRule::reads_semicolon(rule) {
-        let all: Vec<String> = c
-            .params
-            .iter()
-            .map(|p| {
-                let label = if p.labeled {
-                    format!("{}: ", p.name)
-                } else {
-                    String::new()
-                };
-                format!("{label}{}{}", p.mode.marker(), name(&p.ty))
-            })
-            .collect();
-        return format!("({})", all.join(", "));
-    }
+fn shape_text(c: &Callee, name: impl Fn(&Ty) -> String) -> String {
     let mut s = String::from("(");
     let pos: Vec<String> = c
         .params

@@ -168,17 +168,6 @@ impl<'a> Ast<'a> {
             })
     }
 
-    /// The label token of call argument `a` (an `Arg`): its first token,
-    /// when that is a name and a `:` follows. The one reading of an
-    /// argument's label; every other maps from it.
-    pub(crate) fn arg_label(&self, a: u32) -> Option<u32> {
-        let mut toks = self.tokens(a);
-        let (label, colon) = (toks.next()?, toks.next()?);
-        (self.token(label)?.kind == TokenKind::Lower
-            && self.token(colon)?.kind == TokenKind::Punct(Punct::Colon))
-        .then_some(label)
-    }
-
     /// The first direct `lower` token of `n`.
     pub(crate) fn lower(&self, n: u32) -> Option<u32> {
         self.tokens(n).find(|&t| {

@@ -2,10 +2,16 @@
 
 **Implements:** DOC-EVAL "Experiment 1: how arguments are labeled" (rev 16), against DOC-SPEC 5
 (parameters, rev 815 lines 445-449), DOC-SPEC 4 (constructors, line 410), DOC-SPEC 14 (diagnostic
-names, lines 2050-2058). **Pitfalls:** W-6. **Status:** reviewed; R-1 and R-2 accepted by the user on 2026-12-09
+names, lines 2050-2058). **Pitfalls:** W-6. **Status:** removed after the run (decision XP-12)
 
 This is a measurement (#672). Nothing here changes DOC-SPEC. The `agl` binary that ships behaves
 byte for byte as it does today: checks, fixes, `agl explain`, the diagnostic registry and the docs.
+
+
+**Removed.** The run kept rule A (#672, results in `g1/results/20261209-170947-labels` and the
+Sonnet run beside it), and the user chose not to run the experiment again. The switch, its
+diagnostics, its cases and the harness's variants were removed (XP-12); tasks 25–32 and the
+harness's guard on given files stay. The rest of this note describes the removed build.
 
 ## Rulings (both accepted as proposed, 2026-12-09)
 

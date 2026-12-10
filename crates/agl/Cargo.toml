@@ -13,10 +13,6 @@ path = "src/main.rs"
 # The library shares the name; its docs are the ones `cargo doc` writes.
 doc = false
 
-[features]
-# The argument-label experiment (design 672), for the G1 harness's build only.
-experiment = ["agl-check/experiment", "agl-syntax/experiment"]
-
 [dependencies]
 agl-check.workspace = true
 agl-interp.workspace = true

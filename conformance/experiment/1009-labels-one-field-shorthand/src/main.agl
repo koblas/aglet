@@ -1,7 +1,0 @@
-module app
-
-type Wrap = { value: Int }
-
-fn wrap(value: Int) -> Wrap {
-  Wrap(value: value)
-}

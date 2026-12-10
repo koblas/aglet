@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Serves the G1 harness's tools to `claude -p` over MCP: stdio, JSON-RPC, one message a line.
 
-    tools_mcp.py --lang agl --ws DIR --agl BIN --root DIR --seed N --log FILE --limit N [--labels a|b|c]
+    tools_mcp.py --lang agl --ws DIR --agl BIN --root DIR --seed N --log FILE --limit N
 
 The tools, their argv, their path checks and their scrubbed environment are harness.py's own
 (`TOOLS`, `call_tool`, `Env`): the model gets the same tools under the API backend and under
@@ -108,9 +108,8 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--log", required=True)
     ap.add_argument("--limit", type=int, default=harness.TOOL_CALLS_PER_ROUND)
-    ap.add_argument("--labels", choices=sorted(harness.variants.RULE), help="the label experiment's variant (#672)")
     a = ap.parse_args(argv)
-    env = harness.Env(a.agl, a.root, a.labels)
+    env = harness.Env(a.agl, a.root)
     with open(a.log, "a") as log:
         Server(a.lang, a.ws, env, a.seed, log, a.limit).serve(sys.stdin, sys.stdout)
     return 0

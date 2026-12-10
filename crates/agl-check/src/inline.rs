@@ -6,7 +6,6 @@
 
 use crate::imports::{FileImports, Target};
 use crate::items::ItemTable;
-use crate::labels::{self, LabelRule};
 use crate::modules::Package;
 use crate::syntax::Ast;
 use agl_syntax::diag::{Applicability, Edit};
@@ -126,15 +125,13 @@ pub(crate) struct BodyCx<'x> {
     /// Fields and methods of the module that other modules cannot reach.
     pub(crate) hidden: &'x HashSet<String>,
     pub(crate) generic: &'x Generic,
-    /// The package's argument-label rule (design 672).
-    pub(crate) labels: Option<LabelRule>,
 }
 
 /// The migration of function `decl`, when its body is one expression or
 /// one `return e`.
 pub(crate) fn migration(ast: &Ast<'_>, decl: u32, cx: &BodyCx<'_>) -> Option<Migration> {
     let tparams = type_params(ast, decl);
-    let params = params(ast, decl, cx.labels);
+    let params = params(ast, decl);
     let block = ast.node_of(decl, SyntaxKind::Block)?;
     let mut stmts = ast.nodes(block);
     let stmt = stmts.next()?;
@@ -433,14 +430,12 @@ fn qualified(ast: &Ast<'_>, n: u32, cx: &BodyCx<'_>, m: &Migration) -> Option<Re
 }
 
 /// The parameters of `decl`, `self` included, in declared order.
-fn params(ast: &Ast<'_>, decl: u32, rule: Option<LabelRule>) -> Vec<Param> {
+fn params(ast: &Ast<'_>, decl: u32) -> Vec<Param> {
     let Some(list) = ast.node_of(decl, SyntaxKind::ParamList) else {
         return Vec::new();
     };
     let mut out = Vec::new();
     let mut labeled = false;
-    // The parameters before this one, the receiver not counted.
-    let mut index = 0;
     for c in ast.tree().children(list) {
         match *c {
             Child::Token(t) => {
@@ -448,24 +443,19 @@ fn params(ast: &Ast<'_>, decl: u32, rule: Option<LabelRule>) -> Vec<Param> {
                     .token(t)
                     .is_some_and(|k| k.kind == TokenKind::Punct(Punct::Semi));
             }
-            Child::Node(p) if ast.kind(p) == Some(SyntaxKind::Param) => {
-                let receiver = ast.has_keyword(p, Keyword::SelfValue);
-                let bool_ty = labels::written_bool(ast, p);
-                out.push(Param {
-                    name: if receiver {
-                        "self".to_string()
-                    } else {
-                        ast.lower(p)
-                            .map(|t| ast.text(t).to_string())
-                            .unwrap_or_default()
-                    },
-                    moded: ast.has_keyword(p, Keyword::Mut) || ast.has_keyword(p, Keyword::Take),
-                    labeled: !receiver && labels::labeled(rule, index, bool_ty, labeled),
-                    uses: 0,
-                    recv: false,
-                });
-                index += usize::from(!receiver);
-            }
+            Child::Node(p) if ast.kind(p) == Some(SyntaxKind::Param) => out.push(Param {
+                name: if ast.has_keyword(p, Keyword::SelfValue) {
+                    "self".to_string()
+                } else {
+                    ast.lower(p)
+                        .map(|t| ast.text(t).to_string())
+                        .unwrap_or_default()
+                },
+                moded: ast.has_keyword(p, Keyword::Mut) || ast.has_keyword(p, Keyword::Take),
+                labeled,
+                uses: 0,
+                recv: false,
+            }),
             Child::Node(_) => {}
         }
     }
@@ -985,7 +975,7 @@ fn bind_args(site: &Site<'_, '_>, mig: &Migration) -> Option<Vec<(u32, usize)>> 
             return None;
         }
         let expr = ast.nodes(arg).last()?;
-        let i = match ast.arg_label(arg) {
+        let i = match ast.lower(arg) {
             Some(label) => {
                 seen_label = true;
                 let i = labeled.next()?;
@@ -1084,7 +1074,7 @@ pub(crate) fn plan(site: &Site<'_, '_>, mig: &Migration, texts: &[String]) -> Op
         // The call's own labels go with it.
         let labels: Vec<&str> = ast
             .nodes(list)
-            .filter_map(|a| ast.arg_label(a))
+            .filter_map(|a| ast.lower(a))
             .map(|t| ast.text(t))
             .collect();
         let heads: Vec<&str> = texts

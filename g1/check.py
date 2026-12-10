@@ -11,17 +11,7 @@ For every task, in a scratch copy:
         This shows the prompt names what the tests call, and that no test
         passes without a solution.
 
-The argument-label experiment (#672) adds, with the experiment build of
-`agl` (`--features experiment`):
-
-  variants  `g1/variants/` is what `g1/variants.py` generates, and under each
-            rule (a, b, c) the reference passes its hidden test and the
-            prompt's signature block, as that variant's run shows it, passes
-            the stub check.
-  guides    `g1/guide/guide-{a,b,c}.md` are what `g1/build_guide.py` builds,
-            and every `agl` fence in each holds under its rule.
-
-usage: g1/check.py [--agl PATH] [--agl-experiment PATH | --no-variants] [--only ref|stub] [task-filter ...]
+usage: g1/check.py [--agl PATH] [--only ref|stub] [task-filter ...]
 Prints one line per task and language and exits 1 if any failed.
 """
 
@@ -35,10 +25,6 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
-import build_guide  # noqa: E402
-import variants  # noqa: E402
-
 TASKS = ROOT / "tasks"
 
 # The reference solution's files: everything else in agl/ and go/ is either
@@ -93,20 +79,13 @@ def copy_tree(src: Path, dst: Path, keep):
             shutil.copy2(f, dst / rel)
 
 
-def check_agl(task: Path, agl: str, mode: str, scratch: Path, variant=None):
-    """`variant`: check the task as the label experiment's run of that variant stages it."""
+def check_agl(task: Path, agl: str, mode: str, scratch: Path):
     work = scratch / "agl"
-    src = variants.package_dir(task, variant) if variant else task / "agl"
-    prompt = build_guide.render_prompt((task / "prompt.md").read_text(), variant, agl if variant else None)
     if mode == "ref":
-        copy_tree(src, work, lambda r: True)
+        copy_tree(task / "agl", work, lambda r: True)
     else:
-        copy_tree(src, work, lambda r: not AGL_SOLUTION.match(r))
-    if variant:
-        toml = work / "agl.toml"
-        toml.write_text(variants.manifest(toml.read_text(), variants.RULE[variant]))
-    if mode != "ref":
-        sig = block(prompt, "AGL", "agl")
+        copy_tree(task / "agl", work, lambda r: not AGL_SOLUTION.match(r))
+        sig = block((task / "prompt.md").read_text(), "AGL", "agl")
         (work / "src" / "solution.agl").write_text(
             "module app\n\n" + stub_lines(sig, "fn ", "{ todo }")
         )
@@ -153,8 +132,6 @@ def check_go(task: Path, mode: str, scratch: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--agl", default=str(ROOT.parent / "target" / "debug" / "agl"))
-    ap.add_argument("--agl-experiment", default=str(variants.EXPERIMENT_AGL), help="an agl built with `--features experiment`")
-    ap.add_argument("--no-variants", action="store_true", help="skip the label experiment's variants and guides")
     ap.add_argument("--only", choices=["ref", "stub"])
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("filters", nargs="*")
@@ -182,49 +159,8 @@ def main():
                     failed += 1
                     if a.verbose:
                         print("    " + why.strip().replace("\n", "\n    ")[:4000])
-    if not a.no_variants:
-        failed += check_experiment(tasks, a.agl_experiment, modes, a.filters, a.verbose)
     print(f"{len(tasks)} tasks, {failed} failed")
     return 1 if failed else 0
-
-
-def check_experiment(tasks, agl, modes, filters, verbose):
-    """The label experiment's derived files and guides. Returns the number of failures."""
-    agl = str(Path(agl).resolve())
-    variants.require_experiment(agl)
-    failed = variants.generate(agl, filters, check=True, report=lambda line: print(line) if "ok" not in line.split()[-1:] else None)
-    print(f"variants {'ok' if not failed else 'FAIL: run g1/variants.py'}")
-    for v in sorted(variants.RULE):
-        left_out = variants.excluded(v)
-        for task in tasks:
-            if task.name in left_out:
-                print(f"{task.name} agl:{v} left out: {left_out[task.name]}")
-                continue
-            for mode in modes:
-                with tempfile.TemporaryDirectory() as tmp:
-                    try:
-                        ok, why = check_agl(task, agl, mode, Path(tmp), v)
-                    except ValueError as e:
-                        ok, why = False, str(e)
-                print(f"{task.name} agl:{v} {mode} {'ok' if ok else 'FAIL'}")
-                if not ok:
-                    failed += 1
-                    if verbose:
-                        print("    " + why.strip().replace("\n", "\n    ")[:4000])
-    try:
-        built = build_guide.build_all(agl)
-        problems = []
-        for v, text in built.items():
-            f = build_guide.GUIDE / f"guide-{v}.md"
-            if not f.exists() or f.read_text() != text:
-                problems.append(f"{f.name} is stale: run g1/build_guide.py")
-            problems += build_guide.check(text, v, agl)
-    except build_guide.GuideError as e:
-        problems = [str(e)]
-    for p in problems:
-        print(p if verbose else p.splitlines()[0])
-    print(f"guides {'ok' if not problems else 'FAIL'}")
-    return failed + len(problems)
 
 
 if __name__ == "__main__":

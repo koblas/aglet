@@ -7,10 +7,6 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[features]
-# The argument-label experiment (design 672): reads `[bootstrap.experiment]`.
-experiment = ["agl-syntax/experiment"]
-
 [dependencies]
 agl-interp.workspace = true
 agl-ir.workspace = true

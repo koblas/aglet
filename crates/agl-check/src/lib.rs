@@ -17,7 +17,6 @@ mod foreign;
 mod imports;
 mod inline;
 mod items;
-mod labels;
 mod lower;
 mod manifest;
 mod modules;
@@ -180,17 +179,7 @@ pub(crate) struct Ask<'a> {
     /// A root source file's path and a byte offset in it: what `agl
     /// query interval` finds there (design 633).
     pub(crate) interval_at: Option<(&'a str, u32)>,
-    /// In a dependency's own check, the root package's argument-label rule
-    /// (design 672): the root's rule governs every package of the run, and
-    /// a dependency's own `[bootstrap.experiment]`, once read without
-    /// error, is ignored.
-    pub(crate) root_labels: Option<RootLabels>,
 }
-
-/// The root package's `[bootstrap.experiment] labels`, `None` without the
-/// key, passed to each dependency's own check.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct RootLabels(pub(crate) Option<labels::LabelRule>);
 
 /// Checks one package. Total: every input gives a report.
 pub fn check_package(src: PackageSource) -> Report {
@@ -262,12 +251,7 @@ pub(crate) fn run_program(
         None => {
             let (m, d) = manifest::read(&manifest_file);
             manifest_diags = d;
-            m.map(|mut m| {
-                if let Some(RootLabels(rule)) = ask.root_labels {
-                    m.labels = rule;
-                }
-                m
-            })
+            m
         }
     };
 
@@ -516,7 +500,7 @@ fn names(
     }
     let item_tables = items::build(&pkg, units, &mut extra);
     let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
-    let std = types::std_sigs::StdSigs::load_under(manifest.labels);
+    let std = types::std_sigs::StdSigs::load();
     let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &std, &mut extra);
     let cx = scope::Context {
         pkg: &pkg,
@@ -566,7 +550,6 @@ fn names(
         deep_uses: Default::default(),
         bound_members: Default::default(),
         interval_at,
-        labels: manifest.labels,
     };
     env.index_impls();
     let refined = types::refine_decl::check(&env, &mut extra);
