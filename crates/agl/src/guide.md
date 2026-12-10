@@ -152,6 +152,10 @@ type OrderId = new Int
 // A module constant.
 let origin: Point = Point(x: 0, y: 0)
 
+// A constructor with two or more fields is labelled at every call, a variant
+// as much as a record.
+let unit_square: Shape = Rect(width: 1, height: 1)
+
 fn area(shape: Shape) -> Int {
   match shape {
     Circle(r) => 3 * r * r,
@@ -196,8 +200,10 @@ fn opposite(side: String) -> String {
   `name-plain-placeholder-forbidden`: add `f`, or write `\{`.
 - A one-field constructor takes its value without a label: `OrderId(7)`. A variant is named
   alone, never through its type: `Shape.Circle(2)` is `name-member-unknown`.
-- With two or more fields, a bare name in a pattern is the field's own name, as in
-  `Rect(width, height)`; to bind other names, write `Rect(width: w, height: h)`.
+- With two or more fields, every call is labelled: `Rect(width: 2, height: 3)`, never
+  `Rect(2, 3)` (`call-arguments-mismatch`; `agl fix` adds the labels). In a pattern a bare
+  name is the field's own name, as in `Rect(width, height)`; to bind other names, write
+  `Rect(width: w, height: h)`.
 
 ```agl file=src/more.agl
 module app
