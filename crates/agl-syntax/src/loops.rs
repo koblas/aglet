@@ -133,9 +133,25 @@ pub struct Loops {
     pub loops: Vec<Loop>,
     pub jumps: Vec<Jump>,
     by_jump: HashMap<u32, usize>,
+    by_node: HashMap<u32, usize>,
 }
 
 impl Loops {
+    /// The loop at node `n`, if `n` is one.
+    fn by_node(&self, n: u32) -> Option<&Loop> {
+        self.by_node.get(&n).and_then(|&i| self.loops.get(i))
+    }
+
+    /// Whether some `break` acts on the loop at node `n`: a bare one in its
+    /// own body, or a labelled one from a loop inside it.
+    pub fn is_broken(&self, n: u32) -> bool {
+        self.by_node(n).is_some_and(|l| {
+            l.jumps
+                .iter()
+                .any(|&j| self.jumps.get(j).is_some_and(|j| j.is_break))
+        })
+    }
+
     /// The loop the jump at node `n` acts on, if any.
     pub fn target(&self, n: u32) -> Option<Target> {
         self.by_jump
@@ -212,6 +228,7 @@ pub fn resolve(tree: &Tree, tokens: &[Token], src: &str) -> Loops {
                             strays: Vec::new(),
                             nearby: enclosing,
                         });
+                        out.by_node.insert(n, out.loops.len() - 1);
                         Frame::Loop {
                             node: n,
                             label: name,
@@ -393,6 +410,31 @@ mod tests {
             "  a: for {\n    while (if c { break } else { true }) {\n      continue a\n    }\n  }",
         );
         assert_eq!(got, vec![Some((1, 0, false)), Some((1, 1, false))]);
+    }
+
+    /// Whether each loop in `body` is left by a `break`, in source order.
+    fn broken(body: &str) -> Vec<bool> {
+        let src = format!("module m\n\nfn f(xs: List<Int>, c: Bool) {{\n{body}\n}}\n");
+        let parsed = parse_file(&src);
+        parsed
+            .loops
+            .loops
+            .iter()
+            .map(|l| parsed.loops.is_broken(l.node))
+            .collect()
+    }
+
+    #[test]
+    fn test_only_a_break_acting_on_a_loop_breaks_it() {
+        // An inner bare `break` and a `continue` leave the outer loop whole.
+        let got = broken("  for {\n    for x in xs {\n      break\n    }\n    continue\n  }");
+        assert_eq!(got, vec![false, true]);
+        // A labelled `break` from inside breaks the loop it names.
+        let got = broken("  a: for {\n    for x in xs {\n      break a\n    }\n  }");
+        assert_eq!(got, vec![true, false]);
+        // A lambda's `break` acts on no loop around it.
+        let got = broken("  for {\n    let g = fn() {\n      break\n    }\n  }");
+        assert_eq!(got, vec![false]);
     }
 
     #[test]

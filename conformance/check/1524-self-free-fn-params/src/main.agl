@@ -1,0 +1,11 @@
+module app
+
+// `Self` outside an `impl` or an interface names no type: one diagnostic
+// at the first `Self` of the function, none at its calls.
+fn pick(a: Self; b: Self) -> Self { b }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let got: Int = pick(1, b: "two")
+  io.console.print(f"{got}")?
+  return Ok(())
+}

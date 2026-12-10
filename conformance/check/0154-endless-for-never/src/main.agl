@@ -1,0 +1,262 @@
+module app
+
+type Fault = | Fault
+
+// A `for { }` that no `break` leaves has type `Never` (#666, decision EL-1),
+// so a function may end with one whatever its result type.
+fn next_power(above: Int) -> Int {
+  var n = 1
+  for {
+    if n > above {
+      return n
+    }
+    n = n * 2
+  }
+}
+
+fn first_long(words: List<String>) -> String {
+  var i = 0
+  for {
+    guard let Some(w) = words.get(i) else {
+      return ""
+    }
+    if w.len() > 3 {
+      return w
+    }
+    i = i + 1
+  }
+}
+
+fn retry(tries: Int) -> Result<Int, Fault> {
+  var left = tries
+  for {
+    if left == 0 {
+      return Err(Fault)
+    }
+    left = left - 1
+    if left % 2 == 0 {
+      return Ok(left)
+    }
+  }
+}
+
+// A bare `break` in an inner loop leaves the inner loop, not this one.
+fn inner_break(rows: List<List<Int>>) -> Int {
+  var total = 0
+  for {
+    for row in rows {
+      for cell in row {
+        if cell < 0 {
+          break
+        }
+        total = total + cell
+      }
+    }
+    for {
+      break
+    }
+    return total
+  }
+}
+
+// A guard's `else` block that ends in an endless loop diverges.
+fn guarded(o: Option<Int>) -> Int {
+  guard let Some(v) = o else {
+    for {}
+  }
+  return v
+}
+
+// `break outer` acts on the outer loop, not on the endless loop it sits in,
+// so that loop is `Never` and the `else` block diverges.
+fn guarded_labelled(xs: List<Option<Int>>) -> Int {
+  var sum = 0
+  outer: for x in xs {
+    guard let Some(v) = x else {
+      for {
+        break outer
+      }
+    }
+    sum = sum + v
+  }
+  return sum
+}
+
+// A branch or an arm whose block ends in an endless loop is `Never`.
+fn branch(n: Int; c: Bool) -> Int {
+  let x = if c {
+    n
+  } else {
+    for {
+      return 0
+    }
+  }
+  return x
+}
+
+fn arm(o: Option<Int>) -> Int {
+  let x = match o {
+    Some(v) => v,
+    None => {
+      for {
+        return 0
+      }
+    },
+  }
+  return x
+}
+
+// Code after an endless loop is not reported (decision EL-2), as code after
+// `return` is not: the `return` that once had to follow the loop still checks.
+fn old_workaround(above: Int) -> Int {
+  var n = 1
+  for {
+    if n > above {
+      return n
+    }
+    n = n * 2
+  }
+  return n
+}
+
+fn after_in_unit(io: Io) {
+  for {
+    return
+  }
+  io.log.info("never")
+}
+
+// After an `if` whose block is `Never`, the condition is false (DOC-SPEC 7).
+fn natural(n: Int) -> Natural {
+  if n < 0 {
+    for {}
+  }
+  return n
+}
+
+// A closure whose body ends in an endless loop, with no value to return, has
+// result `()` (decision EL-3).
+fn run(f: fn() -> ()) {
+  f()
+}
+
+fn work(io: Io) {
+  io.log.info("tick")
+}
+
+fn closures(io: Io) {
+  let spin = fn() {
+    for {}
+  }
+  run(spin)
+  io.group(fn(g) {
+    let ticker = g.spawn(fn(t) {
+      work(t)
+      for {}
+    })
+    ticker.cancel()
+  })
+}
+
+// A `return` value decides a closure's result before the `()` default.
+fn returned_first(n: Int; c: Bool) -> Int {
+  let f = fn() {
+    if c {
+      return 1
+    }
+    for {}
+  }
+  let g: fn() -> Int = f
+  return g() + n
+}
+
+// So does the type the closure is expected to have.
+fn expected_first() -> Int {
+  let f: fn() -> Int = fn() {
+    for {}
+  }
+  return f()
+}
+
+// An argument after the closure decides `T` first: the default waits.
+fn pick<T>(f: fn() -> T, d: T) -> T {
+  f()
+}
+
+fn deferred() -> Int {
+  let x = pick(
+    fn() {
+      for {}
+    },
+    5,
+  )
+  return x + 1
+}
+
+// A call in statement position whose `T` only a `Never` closure decides
+// takes the `()` default when the statement ends.
+fn call<T>(f: fn() -> T) -> T {
+  f()
+}
+
+fn call_stmt(io: Io) {
+  call(fn() {
+    for {}
+  })
+  io.log.info("after")
+}
+
+fn serve(io: Io) {
+  io.group(fn(g) {
+    for {
+      work(g.io)
+    }
+  })
+}
+
+fn serve_if(io: Io; on: Bool) {
+  if on {
+    io.group(fn(g) {
+      for {
+        work(g.io)
+      }
+    })
+  }
+  io.log.info("after")
+}
+
+// Loops with a header are unchanged: `()`, and fine before a `return`.
+fn each(xs: List<Int>) -> Int {
+  var s = 0
+  for x in xs {
+    s = s + x
+  }
+  while s > 100 {
+    s = s - 100
+  }
+  return s
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = next_power(args.len()) +
+    first_long(args).len() +
+    inner_break([[1, -1]]) +
+    guarded(Some(1)) +
+    guarded_labelled([Some(1), None]) +
+    branch(1, c: true) +
+    arm(None) +
+    old_workaround(3) +
+    each([1, 2]) +
+    natural(1) +
+    returned_first(1, c: false) +
+    expected_first() +
+    deferred()
+  assert retry(2) == Ok(0), "used"
+  after_in_unit(io)
+  closures(io)
+  call_stmt(io)
+  serve(io)
+  serve_if(io, on: false)
+  assert a >= 0, "used"
+  return Ok(())
+}

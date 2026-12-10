@@ -1,0 +1,18 @@
+module app
+
+// A `while true { }` that a `break` leaves is `()`, as the `for { }` it is a
+// spelling of (#666, decision EL-1): the body falls off the end.
+fn breaks(above: Int) -> Int {
+  var n = 1
+  while true {
+    if n > above {
+      break
+    }
+    n = n * 2
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{breaks(args.len())}")?
+  return Ok(())
+}

@@ -1,0 +1,18 @@
+module app
+
+// A function that ends with an endless `for { }` runs, and the value comes
+// from the `return` inside the loop (#666, decision EL-1).
+fn next_power(above: Int) -> Int {
+  var n = 1
+  for {
+    if n > above {
+      return n
+    }
+    n = n * 2
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{next_power(args.len() + 20)}")?
+  return Ok(())
+}

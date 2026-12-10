@@ -198,7 +198,8 @@ The rules of `guard let`:
 
 - The pattern is `Some(p)` or `Ok(p)`, where `p` cannot fail to match. A value
   with more cases uses `match`.
-- The `else` block leaves: it ends in `return`, `break`, `continue` or a trap.
+- The `else` block leaves: it ends in `return`, `break`, `continue`, a trap,
+  or a `for { }` that no `break` leaves.
 - With `Ok(p)`, the `else` names the error, as in `else problem { … }`.
   `else _ { … }` discards it.
 - With `Some(p)`, the `else` takes no name.

@@ -1,0 +1,113 @@
+module app
+
+// A `for { }` that a `break` leaves has type `()`, so a function that ends
+// with it falls off the end without a value (#666, decision EL-1).
+fn breaks(above: Int) -> Int {
+  var n = 1
+  for {
+    if n > above {
+      break
+    }
+    n = n * 2
+  }
+}
+
+// A labelled `break` from an inner loop leaves the outer endless loop too.
+fn labelled(rows: List<List<Int>>) -> Int {
+  outer: for {
+    for row in rows {
+      if row.is_empty() {
+        break outer
+      }
+      return row.len()
+    }
+  }
+}
+
+// A loop with a header is `()` even when its body only returns.
+fn each(xs: List<Int>) -> Int {
+  for x in xs {
+    return x
+  }
+}
+
+// A block is typed by its last statement: an endless loop before it does
+// not make the block `Never` (decision EL-2).
+fn after(above: Int) -> Int {
+  for {
+    return above
+  }
+  assert above > 0, "never"
+}
+
+// The endless loop in this `else` block is left by its own `break`.
+fn guarded(xs: List<Option<Int>>) -> Int {
+  var sum = 0
+  for x in xs {
+    guard let Some(v) = x else {
+      for {
+        break
+      }
+    }
+    sum = sum + v
+  }
+  return sum
+}
+
+// A branch whose block ends in a loop that a `break` leaves is `()`.
+fn branch(n: Int; c: Bool) -> Int {
+  let x = if c {
+    n
+  } else {
+    for {
+      break
+    }
+  }
+  return x
+}
+
+// A closure whose body is an endless loop has result `()`, not `Never`
+// (decision EL-3): its call is no `Int`.
+fn spun() -> Int {
+  let f = fn() {
+    for {}
+  }
+  let x: Int = f()
+  return x
+}
+
+// A `?` in the closure could return an error through its result: no `()`
+// default, so the result stays undecided.
+fn checked(io: Io) {
+  io.group(fn(g) {
+    let w = g.spawn(fn(t) {
+      for {
+        t.checkpoint()?
+      }
+    })
+    w.cancel()
+  })
+}
+
+// After an `if` whose block a `break` leaves, the condition may be true.
+fn natural(n: Int) -> Natural {
+  if n < 0 {
+    for {
+      break
+    }
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  checked(io)
+  let a = breaks(args.len()) +
+    labelled([[1]]) +
+    each([1]) +
+    after(1) +
+    guarded([Some(1)]) +
+    spun() +
+    natural(1)
+  io.console.print(f"{a}")?
+  return Ok(())
+}

@@ -1,0 +1,8 @@
+module app
+
+// `Self` as a field's type in a type declaration.
+pub type Pair = { a: Self, b: Int }
+
+pub fn made() -> Pair {
+  Pair(a: "x", b: 1)
+}

@@ -104,7 +104,7 @@ The pattern inside the `Some(…)` or `Ok(…)` of a `guard let` must match ever
 
 `guard` `else` block can fall through
 
-The `else` block of a `guard let` has type `Never`: it ends in `return`, `break`, `continue` or a trap (`todo`, `assert false`), or in an `if` or `match` all of whose branches do. A block that can reach its end would run the code after the guard without the bound names.
+The `else` block of a `guard let` has type `Never`: it ends in `return`, `break`, `continue` or a trap (`todo`, `assert false`), in a `for { }` that no `break` leaves, or in an `if` or `match` all of whose branches do. A block that can reach its end would run the code after the guard without the bound names.
 
 **Example.** `guard let Some(n) = o else { io.log.warn("none") }`.
 

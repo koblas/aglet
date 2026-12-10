@@ -1,0 +1,8 @@
+module app
+
+// `Self` inside a type argument and a function type, outside any `impl`.
+pub fn count(xs: List<Self>; f: fn(Self) -> Int) -> Int { 0 }
+
+pub fn used() -> Int {
+  count([1, 2], f: fn(s: String) -> Int { 0 })
+}

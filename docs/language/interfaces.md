@@ -158,6 +158,26 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 2 9
 ```
 
+Outside an interface and an `impl`, `Self` names no type. A free function,
+a type declaration, a module constant, or an `impl`'s target that writes it
+is
+[`name-type-unknown`](../toolchain/diagnostics/name.md#name-type-unknown),
+once per item, at the first `Self`:
+
+```rust title="AGL, rejected"
+module app
+
+fn pick(a: Self; b: Self) -> Self { b }
+```
+
+```text title="agl check"
+src/main.agl:3:12-3:16: error[name-type-unknown] `Self` names a type only in an `impl` or an interface: name the type
+  docs: agl explain name-type-unknown
+```
+
+Name the type, or give the function a type parameter:
+`fn pick<T>(a: T; b: T) -> T`.
+
 `Self` never names a value. Rust's `Self(…)` and `Self { … }` have no AGL
 form: a value is built by the type's own name, `Span(…)`, and `Self(…)` is
 `syntax-token-unexpected`. The receiver is the lower-case `self`:
