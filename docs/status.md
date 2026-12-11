@@ -22,10 +22,13 @@ Each state below was observed by running `agl` on a small package.
 | 7 | Diagnostics in full: fixes, the foreign-idiom catalog, `agl explain`, `agl guide` | Built: `agl fix` and `agl fix --review`, the `foreign-…` diagnostics, `agl explain <name>` and `agl guide`. Diagnostics have names, not numeric codes: [Diagnostics](toolchain/diagnostics.md) |
 | 8 | `agl api`, `agl query` and the test cache | `agl api`, `agl api --check` and `agl query` (eight questions) are built. The test cache is not built yet: `agl test` runs every test, and `--all` and `--copies` exit with status 2 |
 
-Phase 2 is the Rust backend behind `agl build`. It is not built yet:
-`agl build` prints
-`agl: this command is not implemented yet in the bootstrap compiler` and
-exits with status 2.
+Phase 2 is the LLVM backend behind `agl build`. Its first part is built:
+`agl build` compiles a `main` over integers, `Bool`, records, tuples, sums,
+`match` and loops, with the console, to a native executable that prints, traps
+and exits as `agl run` does. Tasks, capabilities other than the console,
+resources, collections, closures, `Float` and `--release` are not built yet;
+`agl build` refuses a program that uses them, with exit status 2. See
+[`agl build`](toolchain/build.md).
 
 ## How a slice lands
 

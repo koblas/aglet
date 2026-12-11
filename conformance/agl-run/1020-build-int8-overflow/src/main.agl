@@ -1,0 +1,9 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a: Int8 = Int8.truncate(args.len() + 100)
+  io.console.print(f"a {a}")?
+  let b: Int8 = a + a
+  io.console.print(f"b {b}")?
+  return Ok(())
+}

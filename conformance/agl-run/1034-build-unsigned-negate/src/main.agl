@@ -1,0 +1,8 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one: UInt16 = UInt16.truncate(args.len() + 1)
+  io.console.print(f"one {one}")?
+  io.console.print(f"{-one}")?
+  return Ok(())
+}

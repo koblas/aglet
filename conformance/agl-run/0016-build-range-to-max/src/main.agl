@@ -1,0 +1,9 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let lo = Int.max_value - 2 - args.len()
+  for k in lo..=Int.max_value {
+    io.console.print(f"{k}")?
+  }
+  return Ok(())
+}

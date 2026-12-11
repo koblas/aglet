@@ -9,9 +9,11 @@ dependencies = [
  "agl-check",
  "agl-interp",
  "agl-ir",
+ "agl-llvm",
  "agl-syntax",
  "clap",
  "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -37,6 +39,18 @@ dependencies = [
 
 [[package]]
 name = "agl-ir"
+version = "0.1.0"
+
+[[package]]
+name = "agl-llvm"
+version = "0.1.0"
+dependencies = [
+ "agl-check",
+ "agl-ir",
+]
+
+[[package]]
+name = "agl-rt"
 version = "0.1.0"
 
 [[package]]

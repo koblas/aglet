@@ -1,0 +1,12 @@
+module app
+
+fn less(a: UInt64; minus: UInt64) -> UInt64 {
+  a - minus
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one: UInt64 = UInt64.truncate(args.len() + 1)
+  io.console.print(f"{less(one, minus: one)}")?
+  io.console.print(f"{less(one, minus: 2)}")?
+  return Ok(())
+}

@@ -1,0 +1,27 @@
+module app
+
+// Integer arithmetic on every width, as `agl build` compiles it (DOC-SPEC 4,
+// DOC-SPEC 15 lowering table): values come from `args.len()` so no check is
+// proved away.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let min: Int = -9223372036854775807 - 1 + z
+  io.console.print(f"min % -1 = {min % -1}")?
+  io.console.print(f"-7 / 2 = {(z - 7) / 2}, -7 % 2 = {(z - 7) % 2}")?
+  let a: Int8 = 100
+  let b: Int8 = Int8.truncate(z + 27)
+  io.console.print(f"int8 {a + b}, {a - b - b}, {b * 4}")?
+  let u: UInt8 = 3
+  io.console.print(f"uint8 shifts {u.shift_left(7)} {u.shift_left(8)} {u.shift_left(200)}")?
+  let c: Int8 = -128
+  io.console.print(f"int8 shifts {c.shift_right(3)} {c.shift_right(8)} {c.shift_right(64)}")?
+  let w: UInt16 = 65535
+  io.console.print(f"uint16 {w.shift_right(4)} {w.shift_right(16)} {w.wrapping_add(1)}")?
+  let big: UInt64 = 18446744073709551615
+  io.console.print(f"uint64 {big} {big - 1} {big.shift_right(63)}")?
+  let i32v: Int32 = 2147483647
+  io.console.print(f"int32 {i32v} {Int(i32v) + 1} {i32v.bit_xor(1)}")?
+  io.console.print(f"int {Int.truncate(z) - 5} {(z + 3) * (z - 4)} {(z - 9).abs()}")?
+  io.console.print(f"compare {z < 1} {a >= b} {big == big}")?
+  return Ok(())
+}

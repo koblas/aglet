@@ -1,0 +1,4 @@
+src/main.agl:70:11: trap Contract: `requires b != 7` is false; a = 1, b = 7
+  src/main.agl:70:11
+  src/main.agl:70:11
+  src/main.agl:69:1

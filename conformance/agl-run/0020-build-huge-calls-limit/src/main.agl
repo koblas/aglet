@@ -1,0 +1,11 @@
+module app
+
+fn deep(n: Int) -> Int {
+  if n == 0 { return 0 }
+  return deep(n - 1) + 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{deep(10)}")?
+  return Ok(())
+}

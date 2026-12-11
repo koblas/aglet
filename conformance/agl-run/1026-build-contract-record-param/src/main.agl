@@ -1,0 +1,16 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+fn norm(p: Point; label: String) -> Int
+  requires p.x > 0
+{
+  p.x + p.y
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let p = Point(x: args.len(), y: 2)
+  let n = norm(p, label: "a")
+  io.console.print(f"{n}")?
+  return Ok(())
+}

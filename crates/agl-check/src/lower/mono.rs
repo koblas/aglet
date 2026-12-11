@@ -66,6 +66,8 @@ pub(super) struct Mono {
     pub(super) queue: Vec<Pending>,
     /// `Program::type_args`; index 0 is "none".
     pub(super) type_args: Vec<String>,
+    /// Parallel to `type_args`: each as types (design 707).
+    pub(super) type_arg_tys: Vec<Vec<ir::ValTy>>,
     type_arg_ids: HashMap<String, TypeArgs>,
     /// [`cause_fn`]'s answers: a traversal that could not be built is an
     /// error for every caller, each at its own site.
@@ -94,6 +96,7 @@ impl Mono {
         Mono {
             base,
             type_args: vec![String::new()],
+            type_arg_tys: vec![Vec::new()],
             ..Mono::default()
         }
     }
@@ -128,6 +131,7 @@ impl Mono {
                 body: fail(too_many(), f.loc),
                 unsupported: None,
                 contract: None,
+                types: None,
                 ..f
             }
         } else {
@@ -226,6 +230,7 @@ fn placeholder(name: String) -> ir::Func {
         body: Expr::Unit,
         unsupported: Some("internal error: an instance that was not lowered".into()),
         contract: None,
+        types: None,
     }
 }
 
@@ -536,6 +541,11 @@ pub(super) fn type_args(cx: &Cx<'_>, args: &[Ty]) -> TypeArgs {
     }
     let id = u32::try_from(m.type_args.len()).unwrap_or(0);
     m.type_args.push(key.clone());
+    let tys = args
+        .iter()
+        .map(|a| super::valty::val_ty(cx.ids, a, &[]))
+        .collect();
+    m.type_arg_tys.push(tys);
     m.type_arg_ids.insert(key, id);
     id
 }
@@ -624,6 +634,7 @@ pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String>
             body,
             unsupported: None,
             contract: None,
+            types: None,
         },
     );
     failed.map_or(Ok(id), Err)
@@ -881,6 +892,7 @@ mod tests {
             body: Expr::Unit,
             unsupported: None,
             contract: None,
+            types: None,
         };
         let id = m.add(f);
         let at = (id - m.base) as usize;

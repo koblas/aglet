@@ -1,0 +1,16 @@
+module app
+
+fn divide(a: Int; by: Int) -> Int {
+  if by != 0 {
+    a / by
+  } else {
+    0
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let min = -9223372036854775807 - 1 + args.len()
+  io.console.print("dividing")?
+  io.console.print(f"{divide(min, by: -1)}")?
+  return Ok(())
+}

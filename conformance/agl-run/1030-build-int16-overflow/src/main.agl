@@ -1,0 +1,8 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a: Int16 = Int16.truncate(args.len() - 32000)
+  io.console.print(f"{a}")?
+  io.console.print(f"{a - 1000}")?
+  return Ok(())
+}

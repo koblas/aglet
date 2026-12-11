@@ -1,0 +1,4 @@
+src/main.agl:13:11: trap Contract: `requires q.n > 0` is false; q = Q(s: "\t\u{1}\u{7F}é\r\u{1B}'\{\"k\": 1\}", n: 0), t = "\u{0}x\u{9F}"
+  src/main.agl:13:11
+  src/main.agl:13:11
+  src/main.agl:11:1

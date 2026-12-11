@@ -662,6 +662,9 @@ pub(crate) fn check_file(
         drive(&mut w, ast.tree(), root);
     }
     w.finish();
+    w.facts.bindings = (w.bindings.iter())
+        .map(|(&id, t)| (id, w.tab.settle(t)))
+        .collect();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -976,6 +979,9 @@ pub(crate) struct Facts {
     pub(crate) show_tys: HashMap<u32, Ty>,
     /// Each `is` pattern: the member type it names.
     pub(crate) is_pats: HashMap<u32, Ty>,
+    /// Each local binding's type by binding id, settled, for the compiled
+    /// backend's frame types (design 707).
+    pub(crate) bindings: HashMap<usize, Ty>,
     /// Each `find_cause` callee: the type searched, and the one sought.
     pub(crate) causes: HashMap<u32, (Ty, Ty)>,
     /// Each place a resource or task binding is given away through (a

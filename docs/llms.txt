@@ -172,7 +172,7 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 - [`agl fmt`](https://koblas.github.io/aglet/toolchain/fmt/): the canonical layout; it has no check mode
 - [`agl test`](https://koblas.github.io/aglet/toolchain/test/): the filter, `--seed`, `--explore`, `--integration`, the JSON result
 - [`agl run`](https://koblas.github.io/aglet/toolchain/run/): `-- args`, exit statuses 0, 1, 2 and 101
-- [`agl build`](https://koblas.github.io/aglet/toolchain/build/): not built yet
+- [`agl build`](https://koblas.github.io/aglet/toolchain/build/): compiles integer, record, sum and console programs to an executable; refuses the rest
 - [`agl api`](https://koblas.github.io/aglet/toolchain/api/): interface files, `--check`, `--diff <rev>`
 - [`agl query`](https://koblas.github.io/aglet/toolchain/query/): `members`, `find`, `def`, `refs`, `callers`, `impls`, `overflow`, `interval`
 - [`agl explain`](https://koblas.github.io/aglet/toolchain/explain/): the rule behind a diagnostic name

@@ -1,0 +1,16 @@
+# Cases `agl build` refuses, one `name reason` a line (design 707, BK-7).
+0002-args-after-dashdash args beyond args.len()
+0003-env-log-clock env, log and clock capabilities
+0005-tasks-seed-zero tasks
+0006-shadowing-values closures
+0008-rewrites-run lists or other members
+0010-while-true-never resource, Option guard
+1006-fs-not-built fs capability
+1008-deadlock tasks and channels
+1009-net-not-built net capability
+1010-proc-not-built proc capability
+1011-rand-not-built rand capability
+1012-stdin-not-built stdin capability
+1013-http-serve-not-built http capability
+1014-secure-rand-not-built secure rand capability
+1015-foreign-not-built foreign code

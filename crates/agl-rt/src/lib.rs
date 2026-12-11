@@ -1,0 +1,780 @@
+//! The runtime a program `agl build` compiles links (DOC-SPEC 15,
+//! "Runtime"; design 707): the process entry, output, strings, boxes, the
+//! shadow stack of call sites and the trap and `Err` reports, each written
+//! as `agl run` writes it (AR-2, AR-17).
+//!
+//! `no_std`, C ABI, every symbol `agl_rt_*`. It reaches the OS through libc
+//! `write`, `malloc`, `exit`, `signal` and pthreads. The emitted module
+//! supplies `agl_program_main`, the location table `agl_locs`, the call
+//! limit `agl_calls_limit` and `main`'s stack size `agl_stack_bytes`.
+//! Nothing is freed (decision BK-12).
+
+#![cfg_attr(not(test), no_std)]
+// reason: the entry points are called only by emitted code, which passes
+// live pointers; `unsafe extern "C" fn` would say nothing more to it.
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
+// reason: unit tests build without the entry points, which use the state.
+#![cfg_attr(test, allow(dead_code, unused_imports))]
+
+use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
+
+/// A string value: `len` bytes of UTF-8 at `ptr + off` (DOC-SPEC 15).
+#[repr(C)]
+pub struct Str {
+    pub ptr: *const u8,
+    pub off: i64,
+    pub len: i64,
+}
+
+#[cfg(not(test))]
+unsafe extern "C" {
+    fn write(fd: i32, buf: *const u8, n: usize) -> isize;
+    fn malloc(n: usize) -> *mut u8;
+    fn realloc(p: *mut u8, n: usize) -> *mut u8;
+    fn exit(code: i32) -> !;
+    fn _exit(code: i32) -> !;
+    fn signal(sig: i32, handler: usize) -> usize;
+    fn sigaction(sig: i32, act: *const SigAction, old: *mut SigAction) -> i32;
+    fn sigaltstack(ss: *const StackT, old: *mut StackT) -> i32;
+    #[cfg(target_os = "macos")]
+    fn __error() -> *mut i32;
+    #[cfg(not(target_os = "macos"))]
+    fn __errno_location() -> *mut i32;
+    fn pthread_attr_init(attr: *mut u8) -> i32;
+    fn pthread_attr_setstacksize(attr: *mut u8, size: usize) -> i32;
+    fn pthread_create(
+        thread: *mut usize,
+        attr: *const u8,
+        start: extern "C" fn(*mut u8) -> *mut u8,
+        arg: *mut u8,
+    ) -> i32;
+    fn pthread_join(thread: usize, out: *mut *mut u8) -> i32;
+    fn agl_program_main() -> i32;
+    static agl_locs: [*const u8; 0];
+    static agl_calls_limit: i64;
+    static agl_stack_bytes: i64;
+}
+
+/// `struct sigaction` with a plain handler (macOS).
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct SigAction {
+    handler: usize,
+    mask: u32,
+    flags: i32,
+}
+
+/// `struct sigaction` with a plain handler (glibc, 64-bit).
+#[cfg(not(target_os = "macos"))]
+#[repr(C)]
+struct SigAction {
+    handler: usize,
+    mask: [u64; 16],
+    flags: i32,
+    restorer: usize,
+}
+
+/// `stack_t` (macOS).
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct StackT {
+    sp: *mut u8,
+    size: usize,
+    flags: i32,
+}
+
+/// `stack_t` (Linux).
+#[cfg(not(target_os = "macos"))]
+#[repr(C)]
+struct StackT {
+    sp: *mut u8,
+    flags: i32,
+    size: usize,
+}
+
+#[cfg(target_os = "macos")]
+mod os {
+    pub const SA_ONSTACK: i32 = 0x0001;
+    pub const SIGBUS: i32 = 10;
+    pub const EAGAIN: i32 = 35;
+}
+
+#[cfg(not(target_os = "macos"))]
+mod os {
+    pub const SA_ONSTACK: i32 = 0x0800_0000;
+    pub const SIGBUS: i32 = 7;
+    pub const EAGAIN: i32 = 11;
+}
+
+const SIGSEGV: i32 = 11;
+const EINTR: i32 = 4;
+
+/// The shadow stack: one location index per open frame, `main`'s first.
+/// It holds `CAP` entries and grows on demand, up to the `calls` limit.
+static STACK: AtomicPtr<i32> = AtomicPtr::new(core::ptr::null_mut());
+static CAP: AtomicUsize = AtomicUsize::new(0);
+static DEPTH: AtomicUsize = AtomicUsize::new(0);
+static ARGC: AtomicI64 = AtomicI64::new(0);
+static STATUS: AtomicI64 = AtomicI64::new(0);
+
+/// Decimal text of `v` into `buf`, from its end; the start index.
+fn decimal(mut v: u64, neg: bool, buf: &mut [u8; 24]) -> usize {
+    let mut at = buf.len();
+    loop {
+        at -= 1;
+        if let Some(b) = buf.get_mut(at) {
+            *b = b'0' + (v % 10) as u8;
+        }
+        v /= 10;
+        if v == 0 {
+            break;
+        }
+    }
+    if neg {
+        at -= 1;
+        if let Some(b) = buf.get_mut(at) {
+            *b = b'-';
+        }
+    }
+    at
+}
+
+/// Whether `bytes` is UTF-8 (AR-9 refuses an argument that is not).
+fn utf8(bytes: &[u8]) -> bool {
+    core::str::from_utf8(bytes).is_ok()
+}
+
+#[cfg(not(test))]
+mod sys {
+    use super::*;
+
+    /// The calling thread's `errno`.
+    fn errno() -> i32 {
+        // SAFETY: libc's thread-local `errno` location.
+        unsafe {
+            #[cfg(target_os = "macos")]
+            let p = __error();
+            #[cfg(not(target_os = "macos"))]
+            let p = __errno_location();
+            *p
+        }
+    }
+
+    /// Writes all of `b` to `fd`, again after an interrupted or blocked
+    /// write; false when the descriptor fails.
+    pub(super) fn put(fd: i32, b: &[u8]) -> bool {
+        let mut rest = b;
+        while !rest.is_empty() {
+            // SAFETY: `rest` is a live slice of `rest.len()` bytes.
+            let n = unsafe { write(fd, rest.as_ptr(), rest.len()) };
+            let Ok(n) = usize::try_from(n) else {
+                let e = errno();
+                if e == EINTR || e == os::EAGAIN {
+                    continue;
+                }
+                return false;
+            };
+            if n == 0 {
+                return false;
+            }
+            rest = rest.get(n..).unwrap_or_default();
+        }
+        true
+    }
+
+    pub(super) fn err(b: &[u8]) {
+        put(2, b);
+    }
+
+    pub(super) fn die(code: i32) -> ! {
+        // SAFETY: libc `exit`; no unwinding (IMP-29).
+        unsafe { exit(code) }
+    }
+
+    /// The bytes of `s`.
+    pub(super) fn bytes<'a>(s: *const Str) -> &'a [u8] {
+        // SAFETY: the emitted code passes a live `Str` whose bytes live
+        // for the program (nothing is freed).
+        unsafe {
+            let s = &*s;
+            if s.ptr.is_null() || s.len <= 0 {
+                return &[];
+            }
+            core::slice::from_raw_parts(s.ptr.offset(s.off as isize), s.len as usize)
+        }
+    }
+
+    /// The NUL-terminated bytes at `p`.
+    pub(super) fn cstr<'a>(p: *const u8) -> &'a [u8] {
+        if p.is_null() {
+            return &[];
+        }
+        // SAFETY: the emitted code passes NUL-terminated constants.
+        unsafe { core::ffi::CStr::from_ptr(p.cast()).to_bytes() }
+    }
+
+    /// The text of location `site`, `file:line:col`.
+    pub(super) fn loc<'a>(site: i32) -> &'a [u8] {
+        // SAFETY: the emitted table holds a pointer for every index the
+        // emitted code passes.
+        unsafe {
+            let table = agl_locs.as_ptr();
+            cstr(*table.add(site as usize))
+        }
+    }
+
+    pub(super) fn alloc(n: usize) -> *mut u8 {
+        // SAFETY: libc `malloc`.
+        let p = unsafe { malloc(n.max(1)) };
+        if p.is_null() {
+            err(b"agl: out of memory\n");
+            die(101);
+        }
+        p
+    }
+
+    pub(super) fn new_str(ptr: *const u8, len: usize) -> *mut Str {
+        let s = alloc(core::mem::size_of::<Str>()).cast::<Str>();
+        // SAFETY: `s` is fresh and sized for a `Str`.
+        unsafe {
+            s.write(Str {
+                ptr,
+                off: 0,
+                len: len as i64,
+            });
+        }
+        s
+    }
+}
+
+#[cfg(not(test))]
+use sys::*;
+
+/// `io.console.print`: the line and a newline on fd 1, unbuffered. A
+/// closed standard output stops the program as `agl run` does (AR-10).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_print(s: *const Str) {
+    if !put(1, bytes(s)) || !put(1, b"\n") {
+        err(b"agl: standard output closed\n");
+        die(2);
+    }
+}
+
+/// The string `a` then `b`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_concat(a: *const Str, b: *const Str) -> *mut Str {
+    let (a, b) = (bytes(a), bytes(b));
+    let n = a.len() + b.len();
+    let p = alloc(n);
+    // SAFETY: `p` holds `n` bytes; `a` and `b` do not overlap it.
+    unsafe {
+        core::ptr::copy_nonoverlapping(a.as_ptr(), p, a.len());
+        core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(a.len()), b.len());
+    }
+    new_str(p, n)
+}
+
+/// `Show` of an integer: decimal, `-` first when negative; `unsigned`
+/// reads `v` as a `UInt64`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_show_int(v: i64, unsigned: i32) -> *mut Str {
+    let mut buf = [0u8; 24];
+    let at = if unsigned != 0 {
+        decimal(v as u64, false, &mut buf)
+    } else {
+        decimal(v.unsigned_abs(), v < 0, &mut buf)
+    };
+    let text = buf.get(at..).unwrap_or_default();
+    let p = alloc(text.len());
+    // SAFETY: `p` holds `text.len()` bytes.
+    unsafe { core::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len()) };
+    new_str(p, text.len())
+}
+
+/// `args.len()`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_args_len() -> i64 {
+    ARGC.load(Ordering::Relaxed)
+}
+
+/// A box of `n` bytes, never freed (BK-12).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
+    alloc(n.max(0) as usize)
+}
+
+/// Opens a frame called from location `site`; past the `calls` limit it
+/// traps `StackOverflow` at `site`, as `agl run` does.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_push(site: i32) {
+    let depth = DEPTH.load(Ordering::Relaxed);
+    // SAFETY: a constant the emitted module defines.
+    let limit = unsafe { agl_calls_limit }.max(1) as usize;
+    if depth >= limit {
+        let mut buf = [0u8; 24];
+        let at = decimal(limit as u64, false, &mut buf);
+        let mut msg = [0u8; 64];
+        let parts: [&[u8]; 3] = [
+            b"more than ",
+            buf.get(at..).unwrap_or_default(),
+            b" calls deep",
+        ];
+        let mut n = 0;
+        for p in parts {
+            for &b in p {
+                if let Some(slot) = msg.get_mut(n) {
+                    *slot = b;
+                    n += 1;
+                }
+            }
+        }
+        trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
+    }
+    if depth >= CAP.load(Ordering::Relaxed) {
+        grow(depth, limit);
+    }
+    // SAFETY: the stack holds `CAP > depth` entries.
+    unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
+    DEPTH.store(depth + 1, Ordering::Relaxed);
+}
+
+/// Doubles the shadow stack, to at most `limit` entries; `depth < limit`.
+/// No memory for it ends the process with `agl: out of memory`.
+#[cfg(not(test))]
+fn grow(depth: usize, limit: usize) {
+    let cap = stack_cap(CAP.load(Ordering::Relaxed), depth, limit);
+    let p = cap
+        .checked_mul(core::mem::size_of::<i32>())
+        // SAFETY: `STACK` is null or a block `malloc`/`realloc` returned.
+        .map(|bytes| unsafe { realloc(STACK.load(Ordering::Relaxed).cast(), bytes) })
+        .unwrap_or(core::ptr::null_mut());
+    if p.is_null() {
+        err(b"agl: out of memory\n");
+        die(101);
+    }
+    STACK.store(p.cast(), Ordering::Relaxed);
+    CAP.store(cap, Ordering::Relaxed);
+}
+
+/// The next shadow-stack size from `cap`: double, at least 1024, at most
+/// `limit`, and past `depth`.
+fn stack_cap(cap: usize, depth: usize, limit: usize) -> usize {
+    cap.saturating_mul(2)
+        .max(1024)
+        .min(limit)
+        .max(depth.saturating_add(1))
+}
+
+/// Closes the innermost frame.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_pop() {
+    let depth = DEPTH.load(Ordering::Relaxed);
+    DEPTH.store(depth.saturating_sub(1), Ordering::Relaxed);
+}
+
+/// The trap report (AR-17), then exit 101; nothing unwinds (BK-5).
+#[cfg(not(test))]
+fn trap_with(kind: &[u8], msg: &[u8], site: i32) -> ! {
+    let at = loc(site);
+    for part in [at, b": trap ", kind, b": ", msg, b"\n  ", at, b"\n"] {
+        err(part);
+    }
+    let depth = DEPTH.load(Ordering::Relaxed);
+    let stack = STACK.load(Ordering::Relaxed);
+    for i in (0..depth).rev() {
+        // SAFETY: entries below `depth` were written by `agl_rt_push`.
+        let s = unsafe { *stack.add(i) };
+        for part in [b"  " as &[u8], loc(s), b"\n"] {
+            err(part);
+        }
+    }
+    die(101)
+}
+
+/// A trap of `kind` (NUL-terminated) with message `msg`, raised at `site`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_trap(kind: *const u8, msg: *const Str, site: i32) -> ! {
+    trap_with(cstr(kind), bytes(msg), site)
+}
+
+/// A trap of `kind` with message `msg`, both NUL-terminated.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_trap_c(kind: *const u8, msg: *const u8, site: i32) -> ! {
+    trap_with(cstr(kind), cstr(msg), site)
+}
+
+/// What `agl run` stops on as not built (status 2): `msg` at `site`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_stop(msg: *const u8, site: i32) -> ! {
+    for part in [loc(site), b": ", cstr(msg), b"\n"] {
+        err(part);
+    }
+    die(2)
+}
+
+/// `Int.pow`: `x` to the `e`; `*ok` is 0 when it does not fit `Int`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_pow(x: i64, e: i64, ok: *mut i32) -> i64 {
+    let (v, fits) = pow(x, e);
+    // SAFETY: the emitted code passes a live `i32`.
+    unsafe { *ok = i32::from(fits) };
+    v
+}
+
+/// A string as a contract report shows it: [`quote_pieces`].
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_quote(s: *const Str) -> *mut Str {
+    let text = core::str::from_utf8(bytes(s)).unwrap_or_default();
+    let mut n = 0;
+    quote_pieces(text, &mut |piece| n += piece.len());
+    let p = alloc(n);
+    let mut at = 0;
+    quote_pieces(text, &mut |piece| {
+        // SAFETY: the pieces total the `n` bytes counted above.
+        unsafe { core::ptr::copy_nonoverlapping(piece.as_ptr(), p.add(at), piece.len()) };
+        at += piece.len();
+    });
+    new_str(p, n)
+}
+
+/// One value's text as a contract report shows it: past [`DEBUG_CAP`]
+/// bytes, cut at a character boundary and ended with `…`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_cap(s: *const Str) -> *mut Str {
+    let b = bytes(s);
+    let Some(end) = cap_at(b) else {
+        return s.cast_mut();
+    };
+    let head = b.get(..end).unwrap_or_default();
+    let dots = "…".as_bytes();
+    let p = alloc(end + dots.len());
+    // SAFETY: `p` holds `end + dots.len()` bytes.
+    unsafe {
+        core::ptr::copy_nonoverlapping(head.as_ptr(), p, end);
+        core::ptr::copy_nonoverlapping(dots.as_ptr(), p.add(end), dots.len());
+    }
+    new_str(p, end + dots.len())
+}
+
+/// How much of a value a contract report shows (`agl run`'s cap).
+const DEBUG_CAP: usize = 1000;
+
+/// Where text `b` is cut: the last character boundary at or before
+/// [`DEBUG_CAP`], or `None` when it fits.
+fn cap_at(b: &[u8]) -> Option<usize> {
+    if b.len() <= DEBUG_CAP {
+        return None;
+    }
+    let mut end = DEBUG_CAP;
+    while end > 0 && b.get(end).is_some_and(|&c| c & 0xC0 == 0x80) {
+        end -= 1;
+    }
+    Some(end)
+}
+
+/// Calls `put` with each piece of `s` quoted as `agl run` quotes a string
+/// in a report: `"`, `\`, `{`, `}`, `\n`, `\t`, `\r` escaped by a
+/// backslash, any other control character as `\u{X}` (DOC-SPEC 1).
+fn quote_pieces(s: &str, put: &mut impl FnMut(&[u8])) {
+    put(b"\"");
+    for c in s.chars() {
+        match c {
+            '"' => put(b"\\\""),
+            '\\' => put(b"\\\\"),
+            '\n' => put(b"\\n"),
+            '\t' => put(b"\\t"),
+            '\r' => put(b"\\r"),
+            '{' => put(b"\\{"),
+            '}' => put(b"\\}"),
+            c if c.is_control() => {
+                let mut buf = [0u8; 12];
+                let n = unicode_escape(u32::from(c), &mut buf);
+                put(buf.get(..n).unwrap_or_default());
+            }
+            c => {
+                let mut buf = [0u8; 4];
+                put(c.encode_utf8(&mut buf).as_bytes());
+            }
+        }
+    }
+    put(b"\"");
+}
+
+/// `\u{X}` into `buf`, `X` the upper-case hex of `cp`; its length.
+fn unicode_escape(cp: u32, buf: &mut [u8; 12]) -> usize {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let digits = (32 - cp.leading_zeros()).div_ceil(4).max(1);
+    let mut n = 0;
+    let mut push = |b: u8| {
+        if let Some(slot) = buf.get_mut(n) {
+            *slot = b;
+            n += 1;
+        }
+    };
+    for &b in b"\\u{" {
+        push(b);
+    }
+    for i in (0..digits).rev() {
+        push(
+            HEX.get(((cp >> (4 * i)) & 15) as usize)
+                .copied()
+                .unwrap_or(b'0'),
+        );
+    }
+    push(b'}');
+    n
+}
+
+/// `x` to the `e` and whether it fits an `i64`; a negative `e` does not.
+fn pow(x: i64, e: i64) -> (i64, bool) {
+    if e < 0 {
+        return (0, false);
+    }
+    match x {
+        0 | 1 => return (if e == 0 { 1 } else { x }, true),
+        -1 => return (if e % 2 == 0 { 1 } else { -1 }, true),
+        _ => {}
+    }
+    let mut acc: i64 = 1;
+    for _ in 0..e {
+        match acc.checked_mul(x) {
+            Some(v) => acc = v,
+            None => return (0, false),
+        }
+    }
+    (acc, true)
+}
+
+/// `main`'s `Err` report (AR-2): `error:` and the error's `Show` text,
+/// then the return trace, at most 16 sites (GT-9, TR-5). Each entry is a
+/// location index times two, plus one for a `?`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_report_err(text: *const Str, trace: *const i32, count: i32) {
+    err(b"error: ");
+    err(bytes(text));
+    err(b"\n");
+    let count = count.max(0) as usize;
+    let kept = count.min(16);
+    if kept == 0 {
+        return;
+    }
+    // SAFETY: the trace holds 16 entries.
+    let entries = unsafe { core::slice::from_raw_parts(trace, kept) };
+    let width = entries.iter().map(|&e| loc(e / 2).len()).max().unwrap_or(0);
+    err(b"  return trace:\n");
+    for &e in entries {
+        let at = loc(e / 2);
+        err(b"    ");
+        err(at);
+        for _ in at.len()..width {
+            err(b" ");
+        }
+        err(if e % 2 == 1 {
+            b"  ?\n" as &[u8]
+        } else {
+            "  Err(…)\n".as_bytes()
+        });
+    }
+    if count > kept {
+        let mut buf = [0u8; 24];
+        let at = decimal((count - kept) as u64, false, &mut buf);
+        err("    … and ".as_bytes());
+        err(buf.get(at..).unwrap_or_default());
+        err(b" more\n");
+    }
+}
+
+/// Bytes of the stack the fault handler runs on.
+const ALT_STACK: usize = 128 << 10;
+
+/// The thread `main` runs on: an alternate signal stack, so the fault
+/// handler runs when the native stack is exhausted, then `main`.
+#[cfg(not(test))]
+extern "C" fn run(_: *mut u8) -> *mut u8 {
+    let ss = StackT {
+        sp: alloc(ALT_STACK),
+        flags: 0,
+        size: ALT_STACK,
+    };
+    // SAFETY: `ss` names a live block of `ALT_STACK` bytes, never freed;
+    // then the emitted entry point.
+    let status = unsafe {
+        sigaltstack(&ss, core::ptr::null_mut());
+        agl_program_main()
+    };
+    STATUS.store(i64::from(status), Ordering::Relaxed);
+    core::ptr::null_mut()
+}
+
+/// A fault on `main`'s thread: the native stack is exhausted (compiled
+/// code makes no other invalid access). Says so and ends the process
+/// with status 101; only async-signal-safe calls.
+#[cfg(not(test))]
+extern "C" fn on_fault(_: i32) {
+    let msg = b"agl: stack overflow: the program ran out of native stack\n";
+    // SAFETY: `write` and `_exit` are async-signal-safe.
+    unsafe {
+        write(2, msg.as_ptr(), msg.len());
+        _exit(101)
+    }
+}
+
+/// The bytes of stack `main`'s thread gets from `agl_stack_bytes`: at
+/// least 1 MiB, at most 4 GiB, a multiple of 64 KiB (BK-6).
+fn stack_size(bytes: i64) -> usize {
+    let b = usize::try_from(bytes).unwrap_or(0).clamp(1 << 20, 1 << 32);
+    b.div_ceil(1 << 16) << 16
+}
+
+/// The process entry: checks the arguments are UTF-8 (AR-9), ignores
+/// `SIGPIPE`, catches a stack overflow (GT-5), then runs `main` on a
+/// thread with `agl_stack_bytes` of stack (BK-6) and exits with its status.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
+    for i in 1..argc.max(1) {
+        // SAFETY: `argv` holds `argc` NUL-terminated strings.
+        let a = cstr(unsafe { *argv.add(i as usize) });
+        if !utf8(a) {
+            err(b"agl: an argument is not valid UTF-8\n");
+            die(2);
+        }
+    }
+    ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
+    // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and
+    // `SIG_IGN` 1 on Linux and macOS.
+    unsafe {
+        signal(13, 1);
+        let act = SigAction {
+            handler: on_fault as extern "C" fn(i32) as usize,
+            flags: os::SA_ONSTACK,
+            ..core::mem::zeroed()
+        };
+        sigaction(SIGSEGV, &act, core::ptr::null_mut());
+        sigaction(os::SIGBUS, &act, core::ptr::null_mut());
+        let mut attr = [0u64; 16];
+        let attr = attr.as_mut_ptr().cast::<u8>();
+        pthread_attr_init(attr);
+        let mut thread = 0usize;
+        if pthread_attr_setstacksize(attr, stack_size(agl_stack_bytes)) != 0
+            || pthread_create(&mut thread, attr, run, core::ptr::null_mut()) != 0
+        {
+            err(b"agl: cannot start the main thread\n");
+            die(2);
+        }
+        pthread_join(thread, core::ptr::null_mut());
+    }
+    die(STATUS.load(Ordering::Relaxed) as i32)
+}
+
+/// The precompiled `core` keeps unwind tables that name this; with
+/// `panic=abort` nothing unwinds, so it is never called (IMP-29).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rust_eh_personality() {}
+
+#[cfg(not(test))]
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+    sys::err(b"agl: internal error in the runtime\n");
+    sys::die(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(v: u64, neg: bool) -> String {
+        let mut buf = [0u8; 24];
+        let at = decimal(v, neg, &mut buf);
+        String::from_utf8(buf[at..].to_vec()).unwrap()
+    }
+
+    #[test]
+    fn decimal_writes_extremes() {
+        assert_eq!(text(0, false), "0");
+        assert_eq!(text(i64::MIN.unsigned_abs(), true), "-9223372036854775808");
+        assert_eq!(text(u64::MAX, false), "18446744073709551615");
+    }
+
+    #[test]
+    fn pow_reports_what_does_not_fit() {
+        assert_eq!(pow(2, 62), (1 << 62, true));
+        assert!(!pow(2, 63).1);
+        assert_eq!(pow(-1, i64::MAX), (-1, true));
+        assert!(!pow(3, -1).1);
+    }
+
+    fn quoted(s: &str) -> String {
+        let mut out = Vec::new();
+        quote_pieces(s, &mut |p| out.extend_from_slice(p));
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn quoting_matches_agl_run() {
+        assert_eq!(
+            quoted("\t\u{1}\u{7F}é\r\u{1B}'{\"k\": 1}"),
+            r#""\t\u{1}\u{7F}é\r\u{1B}'\{\"k\": 1\}""#
+        );
+        assert_eq!(quoted("\u{0}x\u{9F}\\"), r#""\u{0}x\u{9F}\\""#);
+    }
+
+    #[test]
+    fn cap_cuts_at_a_character_boundary() {
+        assert_eq!(cap_at(&[b'a'; 1000]), None);
+        let mut long = vec![b'a'; 999];
+        long.extend_from_slice("é".as_bytes());
+        assert_eq!(cap_at(&long), Some(999));
+    }
+
+    #[test]
+    fn shadow_stack_grows_by_doubling_up_to_the_limit() {
+        assert_eq!(stack_cap(0, 0, 10), 10);
+        assert_eq!(stack_cap(0, 0, usize::MAX), 1024);
+        assert_eq!(stack_cap(1024, 1024, usize::MAX), 2048);
+        assert_eq!(stack_cap(usize::MAX / 2 + 1, 5, usize::MAX), usize::MAX);
+    }
+
+    #[test]
+    fn signal_structs_match_libc() {
+        use core::mem::{offset_of, size_of};
+        let action = if cfg!(target_os = "macos") { 16 } else { 152 };
+        assert_eq!(size_of::<SigAction>(), action);
+        assert_eq!(size_of::<StackT>(), 24);
+        let (flags, size) = if cfg!(target_os = "macos") {
+            (16, 8)
+        } else {
+            (8, 16)
+        };
+        assert_eq!(offset_of!(StackT, flags), flags);
+        assert_eq!(offset_of!(StackT, size), size);
+    }
+
+    #[test]
+    fn main_stack_is_clamped_and_page_aligned() {
+        assert_eq!(stack_size(0), 1 << 20);
+        assert_eq!(stack_size(i64::MAX), 1 << 32);
+        assert_eq!(stack_size((1 << 20) + 1), (1 << 20) + (1 << 16));
+    }
+
+    #[test]
+    fn utf8_rejects_a_lone_continuation_byte() {
+        assert!(utf8("é".as_bytes()));
+        assert!(!utf8(&[0x80]));
+    }
+}

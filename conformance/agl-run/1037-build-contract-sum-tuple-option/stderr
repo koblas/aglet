@@ -1,0 +1,4 @@
+src/main.agl:15:11: trap Contract: `requires k > 0` is false; o = Circle(-1), pair = (0, true), maybe = Some(Dot), k = 0
+  src/main.agl:15:11
+  src/main.agl:15:11
+  src/main.agl:13:1

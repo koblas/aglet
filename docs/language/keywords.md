@@ -1250,7 +1250,7 @@ That is not built yet:
 
 <!-- agl: exit 2 -->
 ```text title="agl build --release"
-agl: this command is not implemented yet in the bootstrap compiler
+agl: `agl build --release` is not compiled yet (#636)
 ```
 
 In full: [Errors and traps](errors.md#todo).

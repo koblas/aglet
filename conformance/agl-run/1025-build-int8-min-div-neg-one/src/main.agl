@@ -1,0 +1,9 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let m: Int8 = Int8.truncate(args.len() + 128)
+  let d: Int8 = -1
+  io.console.print(f"{m % d}")?
+  io.console.print(f"{m / d}")?
+  return Ok(())
+}

@@ -100,10 +100,12 @@ fn program(errors: bool) -> Program {
     prog.types.push(TypeInfo {
         name: "Option".into(),
         shape: sum(&[("Some", &["value"]), ("None", &[])]),
+        field_tys: Vec::new(),
     });
     prog.types.push(TypeInfo {
         name: "Result".into(),
         shape: sum(&[("Ok", &["value"]), ("Err", &["error"])]),
+        field_tys: Vec::new(),
     });
     prog.prelude.option = 0;
     prog.prelude.result = 1;
@@ -151,6 +153,7 @@ fn program(errors: bool) -> Program {
         body: Expr::Unit,
         unsupported: None,
         contract: None,
+        types: None,
     });
     prog.tests.push(TestFn {
         name: "app.test_holds".into(),

@@ -1,0 +1,18 @@
+module app
+
+type Shape =
+  | Circle(r: Int8)
+  | Dot
+
+fn f(o: Shape; pair: (Int, Bool), maybe: Option<Shape>, k: Int8) -> Int
+  requires k > 0
+{
+  return 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let r = f(Circle(-1), pair: (z, true), maybe: Some(Dot), k: Int8.truncate(z))
+  io.console.print(f"{r}")?
+  return Ok(())
+}

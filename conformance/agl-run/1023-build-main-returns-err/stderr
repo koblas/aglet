@@ -1,0 +1,4 @@
+error: 0 is too small
+  return trace:
+    src/main.agl:16:12  Err(…)
+    src/main.agl:24:28  ?
