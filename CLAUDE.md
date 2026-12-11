@@ -17,6 +17,7 @@ invoke `agl-slice`.
 | `agl-spec` skill | Reading the spec doc, and what to do when it is silent or wrong |
 | `rust-compiler` skill | Crate layout, the front-end contract, diagnostics, tests, blessing |
 | `agl-docs` skill | The docs site: page types and the shape of each, snippets and compiler output taken from running `agl`, the checks. Voice is in `.claude/rules/docs-voice.md` |
+| `agl-issue` skill | How to write an issue a person can read cold and an agent can pick up cheaply: title, body sections per kind, word limits. `.claude/scripts/issue-lint.py` checks it before `gh issue create` |
 | `handoff` skill | Ends a phase: brings the note, decisions and issues up to date, commits, and prints the next session's prompt |
 | `spec-reviewer` agent (Opus) | Design review of `docs/design/*.md`, then the diff checked against the spec, the invariants and conformance coverage |
 | `rust-reviewer` agent (Sonnet) | Implementation quality: panics, recovery, boundaries, simplicity, tests |
