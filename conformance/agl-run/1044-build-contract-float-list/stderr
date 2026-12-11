@@ -1,0 +1,4 @@
+src/main.agl:14:13: trap Contract: `requires by > 0.0 && xs.len() > 0` is false; xs = [0.1, -0.0, 1.0e20], by = -0.5
+  src/main.agl:14:13
+  src/main.agl:14:13
+  src/main.agl:10:1

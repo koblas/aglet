@@ -1,0 +1,19 @@
+module app
+
+// A trap inside a Seq adapter's step, reached while a consumer steps the
+// cursor: the report and trace are the ones agl run prints.
+fn bump(x: Int) -> Int {
+  x * 100000000000000
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = args.len() + 1
+  let steps = Seq.count_from(start)
+    .map(fn(x) { x * 1000 })
+    .map(bump)
+  io.console.print("stepping")?
+  let total = steps.limit(100)
+    .fold(0, fn(acc, x) { acc + x })
+  io.console.print(f"{total}")?
+  return Ok(())
+}

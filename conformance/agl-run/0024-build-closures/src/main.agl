@@ -1,0 +1,66 @@
+module app
+
+import std.string
+
+// DOC-SPEC 5 lambdas and DOC-SPEC 15: a function value is a function and a
+// counted environment; captures are by value.
+type Button = { label: String, on_click: fn(Int) -> Int }
+
+fn make_adder(n: Int) -> fn(Int) -> Int {
+  fn(x) { x + n }
+}
+
+fn twice<T>(f: fn(T) -> T, x: T) -> T {
+  f(f(x))
+}
+
+fn square(x: Int) -> Int {
+  x * x
+}
+
+fn compose(f: fn(Int) -> Int; then: fn(Int) -> Int) -> fn(Int) -> Int {
+  fn(x) { then(f(x)) }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let add5 = make_adder(z + 5)
+  let add7 = make_adder(7)
+  io.console.print(f"adders {add5(1)} {add7(1)}")?
+  var base = 10
+  let read = fn() -> Int { base }
+  base = 99
+  io.console.print(f"captured by value {read()} now {base}")?
+  let greet = "hi"
+  let names = ["ann", "bob"]
+  let hello = fn(i: Int) -> String {
+    let who = names.get(i).or("nobody")
+    return f"{greet} {who}"
+  }
+  io.console.print(f"{hello(0)}, {hello(1)}, {hello(5)}")?
+  let shout = fn(s: String) -> String { f"{s}!" }
+  let word = "go"
+  io.console.print(f"generic {twice(add5, 0)} {twice(shout, word)}")?
+  let sq = square
+  let both = compose(sq, then: add7)
+  io.console.print(f"named {sq(4)} compose {both(3)}")?
+  let buttons = [
+    Button(label: "inc", on_click: fn(x) { x + 1 }),
+    Button(label: "dbl", on_click: fn(x) { x * 2 }),
+    Button(label: "sq", on_click: square),
+  ]
+  var acc = 3
+  for b in buttons {
+    acc = (b.on_click)(acc)
+    io.console.print(f"{b.label} -> {acc}")?
+  }
+  let fs = [add5, add7, both]
+  let applied = fs.map(fn(f) { f(1) })
+  io.console.print(f"list of fns {string.debug(applied)}")?
+  let counter = fn(start: Int) -> fn() -> Int {
+    let next = start + 1
+    return fn() { next * 10 }
+  }
+  io.console.print(f"nested {counter(4)()}")?
+  return Ok(())
+}

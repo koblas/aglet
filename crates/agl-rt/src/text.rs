@@ -1,0 +1,334 @@
+//! `String` and `Bytes` members and `std.string` (DOC-SPEC 13, "Numbers
+//! and text"; design 713), ports of `agl-interp`'s `natives/text.rs`.
+//! `slice`, `trim`, `split` and `lines` return views of the same buffer
+//! (DOC-SPEC 10, Copies); `compact`, `replace` and the joins copy. A
+//! `String` index counts scalars, a `Bytes` index bytes.
+
+#[cfg(not(test))]
+use crate::Str;
+#[cfg(not(test))]
+use crate::list;
+#[cfg(not(test))]
+use crate::sys::{alloc, bytes, new_str};
+
+/// Whether `c` starts a scalar in UTF-8.
+fn starts_scalar(c: u8) -> bool {
+    c & 0xC0 != 0x80
+}
+
+/// The scalars in UTF-8 `b`.
+pub(crate) fn scalar_len(b: &[u8]) -> usize {
+    b.iter().filter(|c| starts_scalar(**c)).count()
+}
+
+/// The byte offset in UTF-8 `b` of scalar `n`, or `b.len()` when it has
+/// no scalar `n` (`agl-interp`'s `scalar_byte`).
+pub(crate) fn scalar_byte(b: &[u8], n: usize) -> usize {
+    let mut seen = 0;
+    for (i, c) in b.iter().enumerate() {
+        if starts_scalar(*c) {
+            if seen == n {
+                return i;
+            }
+            seen += 1;
+        }
+    }
+    b.len()
+}
+
+/// An `Int` slice bound (D-52): a negative one is the start.
+fn bound(n: i64) -> usize {
+    usize::try_from(n.max(0)).unwrap_or(usize::MAX)
+}
+
+/// `b` from byte `from` to byte `to`, both clamped to it, `to` to no less
+/// than `from`.
+pub(crate) fn clamp(len: usize, from: usize, to: usize) -> (usize, usize) {
+    let from = from.min(len);
+    (from, to.clamp(from, len))
+}
+
+/// The text of `b`; a `String` is always UTF-8.
+fn text(b: &[u8]) -> &str {
+    core::str::from_utf8(b).unwrap_or_default()
+}
+
+/// The bytes of `s` from `from` to `to`, as a view of its buffer.
+#[cfg(not(test))]
+fn view(s: *const Str, from: usize, to: usize) -> Str {
+    // SAFETY: the emitted code passes a live `Str`.
+    let s = unsafe { &*s };
+    Str {
+        ptr: s.ptr,
+        off: s.off + from as i64,
+        len: to.saturating_sub(from) as i64,
+    }
+}
+
+#[cfg(not(test))]
+fn boxed(s: Str) -> *mut Str {
+    let p = alloc(core::mem::size_of::<Str>()).cast::<Str>();
+    // SAFETY: `p` is fresh and sized for a `Str`.
+    unsafe { p.write(s) };
+    p
+}
+
+/// A new string of the pieces `put` hands out, in order: counted, then
+/// copied.
+#[cfg(not(test))]
+type Pieces<'a> = &'a dyn Fn(&mut dyn FnMut(&[u8]));
+
+#[cfg(not(test))]
+fn built(put: Pieces<'_>) -> *mut Str {
+    let mut n = 0;
+    put(&mut |b| n += b.len());
+    let p = alloc(n);
+    let mut at = 0;
+    put(&mut |b| {
+        if at + b.len() <= n {
+            // SAFETY: the first pass counted `n` bytes; `p` holds them.
+            unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(at), b.len()) };
+            at += b.len();
+        }
+    });
+    new_str(p, n)
+}
+
+/// `String.len`: scalars.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_len(s: *const Str) -> i64 {
+    scalar_len(bytes(s)) as i64
+}
+
+/// `contains` (`how` 0), `starts_with` (1) or `ends_with` (2).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_has(s: *const Str, part: *const Str, how: i32) -> bool {
+    let (s, part) = (text(bytes(s)), text(bytes(part)));
+    match how {
+        0 => s.contains(part),
+        1 => s.starts_with(part),
+        _ => s.ends_with(part),
+    }
+}
+
+/// `String.find`: the scalar index of the first occurrence, or -1.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_find(s: *const Str, part: *const Str) -> i64 {
+    let b = bytes(s);
+    match text(b).find(text(bytes(part))) {
+        Some(at) => scalar_len(b.get(..at).unwrap_or_default()) as i64,
+        None => -1,
+    }
+}
+
+/// `String.slice` by scalars, `Bytes.slice` (`is_bytes`) by bytes: a view.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_text_slice(s: *const Str, from: i64, to: i64, is_bytes: i32) -> *mut Str {
+    let b = bytes(s);
+    let (from, to) = (bound(from), bound(to));
+    let (from, to) = if is_bytes != 0 {
+        clamp(b.len(), from, to)
+    } else {
+        let start = scalar_byte(b, from);
+        (start, scalar_byte(b, to.max(from)).max(start))
+    };
+    boxed(view(s, from, to))
+}
+
+/// `compact`: a copy in a buffer of its own.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_text_compact(s: *const Str) -> *mut Str {
+    let b = bytes(s);
+    built(&|put| put(b))
+}
+
+/// `String.trim`: Unicode white space off both ends, as a view.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_trim(s: *const Str) -> *mut Str {
+    let t = text(bytes(s));
+    let start = t.len() - t.trim_start().len();
+    let end = t.trim_end().len().max(start);
+    boxed(view(s, start, end))
+}
+
+/// `String.replace`: every occurrence; an empty `from` occurs nowhere.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_replace(s: *const Str, from: *const Str, to: *const Str) -> *mut Str {
+    let (t, from_t, to_b) = (text(bytes(s)), text(bytes(from)), bytes(to));
+    if from_t.is_empty() {
+        // SAFETY: the emitted code passes a live `Str`.
+        return boxed(view(s, 0, t.len()));
+    }
+    built(&|put| {
+        let mut start = 0;
+        for (i, _) in t.match_indices(from_t) {
+            put(t.as_bytes().get(start..i).unwrap_or_default());
+            put(to_b);
+            start = i + from_t.len();
+        }
+        put(t.as_bytes().get(start..).unwrap_or_default());
+    })
+}
+
+/// A new `List<String>` of `n` views of `s`, the `k`th from `piece(k)`.
+#[cfg(not(test))]
+fn views(s: *const Str, ranges: impl Iterator<Item = (usize, usize)> + Clone) -> *mut u8 {
+    let es = core::mem::size_of::<Str>();
+    let n = ranges.clone().count();
+    let l = list::new(n, es);
+    for (i, (from, to)) in ranges.take(n).enumerate() {
+        // SAFETY: element `i` is within the capacity.
+        unsafe { list::at(l, es, i).cast::<Str>().write(view(s, from, to)) };
+    }
+    list::set_len(l, n);
+    l
+}
+
+/// `String.split`: empty pieces kept; an empty separator gives the text
+/// whole (SR-5).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_split(s: *const Str, sep: *const Str) -> *mut u8 {
+    let (t, sep) = (text(bytes(s)), text(bytes(sep)));
+    if sep.is_empty() {
+        return views(s, core::iter::once((0, t.len())));
+    }
+    let starts = core::iter::once(0).chain(t.match_indices(sep).map(move |(i, _)| i + sep.len()));
+    let ends = t
+        .match_indices(sep)
+        .map(|(i, _)| i)
+        .chain(core::iter::once(t.len()));
+    views(s, starts.zip(ends))
+}
+
+/// `String.lines`: split at `\n`, a `\r` before it dropped, no empty
+/// piece after a final newline (SR-6).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_lines(s: *const Str) -> *mut u8 {
+    let t = text(bytes(s));
+    let base = t.as_ptr() as usize;
+    views(
+        s,
+        t.split_inclusive('\n').map(move |piece| {
+            let start = piece.as_ptr() as usize - base;
+            let mut body = piece;
+            if let Some(b) = body.strip_suffix('\n') {
+                body = b.strip_suffix('\r').unwrap_or(b);
+            }
+            (start, start + body.len())
+        }),
+    )
+}
+
+/// `String.scalars`: a `List<Int>` of the scalar values.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_scalars(s: *const Str) -> *mut u8 {
+    let t = text(bytes(s));
+    let n = t.chars().count();
+    let l = list::new(n, 8);
+    for (i, c) in t.chars().take(n).enumerate() {
+        // SAFETY: element `i` is within the capacity.
+        unsafe {
+            list::at(l, 8, i)
+                .cast::<i64>()
+                .write(i64::from(u32::from(c)))
+        };
+    }
+    list::set_len(l, n);
+    l
+}
+
+/// `Bytes.get`: the byte at `i`, or -1.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_bytes_get(s: *const Str, i: i64) -> i64 {
+    usize::try_from(i)
+        .ok()
+        .and_then(|i| bytes(s).get(i))
+        .map_or(-1, |b| i64::from(*b))
+}
+
+/// `Bytes.zeroed(n)`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_bytes_zeroed(n: i64) -> *mut Str {
+    let n = bound(n);
+    let p = alloc(n);
+    // SAFETY: `p` holds `n` bytes.
+    unsafe { core::ptr::write_bytes(p, 0, n) };
+    new_str(p, n)
+}
+
+/// Whether `Bytes` `s` is UTF-8 (`Bytes.to_string`).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_bytes_utf8(s: *const Str) -> bool {
+    core::str::from_utf8(bytes(s)).is_ok()
+}
+
+/// `string.concat` (`sep` null) or `string.join`: the strings of list
+/// `l` in a new buffer.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_join(l: *mut u8, sep: *const Str) -> *mut Str {
+    let es = core::mem::size_of::<Str>();
+    let n = list::len(l);
+    let sep = if sep.is_null() { &[][..] } else { bytes(sep) };
+    built(&|put| {
+        for i in 0..n {
+            if i > 0 {
+                put(sep);
+            }
+            put(bytes(list::at(l, es, i).cast::<Str>()));
+        }
+    })
+}
+
+/// `Bytes` as a contract report and `string.debug` show it:
+/// `bytes.from_hex("…")` (SR-12).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_bytes_debug(s: *const Str) -> *mut Str {
+    let b = bytes(s);
+    built(&|put| {
+        put(b"bytes.from_hex(\"");
+        for c in b {
+            let hex = b"0123456789abcdef";
+            let pair = [
+                hex.get(usize::from(c >> 4)).copied().unwrap_or(b'0'),
+                hex.get(usize::from(c & 15)).copied().unwrap_or(b'0'),
+            ];
+            put(&pair);
+        }
+        put(b"\")");
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scalar_offsets_count_multibyte_characters_once() {
+        let b = "Héllo".as_bytes();
+        assert_eq!(scalar_len(b), 5);
+        assert_eq!(scalar_byte(b, 2), 3);
+        assert_eq!(scalar_byte(b, 9), b.len());
+    }
+
+    #[test]
+    fn a_byte_slice_clamps_both_ends() {
+        assert_eq!(clamp(4, 2, 99), (2, 4));
+        assert_eq!(clamp(4, 3, 1), (3, 3));
+        assert_eq!(bound(-5), 0);
+    }
+}

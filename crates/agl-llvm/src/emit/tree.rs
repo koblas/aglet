@@ -1,0 +1,321 @@
+//! `Map` and `Set` members (DOC-SPEC 13; DOC-SPEC 15 lowering table,
+//! "Map, Set"; BK-14): calls of `agl-rt`'s `tree.rs`. A value is a pointer
+//! to a counted header; an entry is a `Map`'s `{ K, V }` or a `Set`'s
+//! item. Each call passes a descriptor `{ esize, voff, cmp, ctx, retain }`
+//! built at the call, `ctx` the member's location (the frame site of a
+//! package `cmp`, as `agl-interp`'s `order` opens it). Keys and values
+//! stored are owned; one handed out is retained (BK-15).
+
+use super::helper::Helper;
+use super::{Fn, R, V, no};
+use agl_ir::{Arg, IntTy, Loc, OrdBy, ValTy};
+
+const INT: ValTy = ValTy::Int(IntTy::Int);
+
+/// The descriptor's LLVM type.
+const DESC: &str = "{ i64, i64, ptr, ptr, ptr }";
+
+/// A `Map` or `Set` type's entry type, key type, and value type (`None`
+/// for a `Set`).
+fn parts(t: &ValTy) -> Option<(ValTy, ValTy, Option<ValTy>)> {
+    match t {
+        ValTy::Map(k, v) => Some((
+            ValTy::Tuple(vec![(**k).clone(), (**v).clone()]),
+            (**k).clone(),
+            Some((**v).clone()),
+        )),
+        ValTy::Set(x) => Some(((**x).clone(), (**x).clone(), None)),
+        _ => None,
+    }
+}
+
+impl Fn<'_, '_> {
+    /// Where the value starts in an entry of type `e` of a `Map`; its
+    /// size for a `Set`.
+    fn voff(&mut self, e: &ValTy, map: bool) -> R<String> {
+        if !map {
+            return self.esize(e);
+        }
+        let l = self.lty(e)?;
+        let p = self.t();
+        self.line(&format!("{p} = getelementptr {l}, ptr null, i32 0, i32 1"));
+        let n = self.t();
+        self.line(&format!("{n} = ptrtoint ptr {p} to i64"));
+        Ok(n)
+    }
+
+    /// The descriptor of tree type `t` for a call at `loc`, ordered by
+    /// `ord` when the call compares keys.
+    pub(super) fn tree_desc(&mut self, t: &ValTy, ord: Option<OrdBy>, loc: Loc) -> R<String> {
+        let Some((e, key, v)) = parts(t) else {
+            return no("a tree member of a value that is no Map or Set", Some(loc));
+        };
+        let es = self.esize(&e)?;
+        let voff = self.voff(&e, v.is_some())?;
+        let cmp = match ord {
+            Some(o) => self.m.helper(Helper::Cmp(o), &key),
+            None => "null".into(),
+        };
+        let at = self.m.loc(loc);
+        let r = self.retain_fn(&e);
+        let mut acc = "undef".to_string();
+        for (i, f) in [
+            format!("i64 {es}"),
+            format!("i64 {voff}"),
+            format!("ptr {cmp}"),
+            format!("ptr inttoptr (i64 {at} to ptr)"),
+            format!("ptr {r}"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let x = self.t();
+            self.line(&format!("{x} = insertvalue {DESC} {acc}, {f}, {i}"));
+            acc = x;
+        }
+        let d = self.alloca(DESC);
+        self.line(&format!("store {DESC} {acc}, ptr {d}"));
+        Ok(d)
+    }
+
+    /// The value in the entry at `e` of `Map` entry type `et`, retained,
+    /// as `Some` when `ok`; `None` otherwise.
+    fn handed_out(&mut self, ok: &str, e: &str, et: &ValTy, vt: &ValTy) -> R<V> {
+        let (el, vl) = (self.lty(et)?, self.lty(vt)?);
+        let slot = self.alloca(&vl);
+        let (yes, join) = (self.label("found"), self.label("foundend"));
+        self.line(&format!("br i1 {ok}, label %{yes}, label %{join}"));
+        self.start(&yes);
+        let vp = self.t();
+        self.line(&format!("{vp} = getelementptr {el}, ptr {e}, i32 0, i32 1"));
+        let x = self.load(vt.clone(), &vp)?;
+        self.retain(&x)?;
+        self.line(&format!("store {vl} {}, ptr {slot}", x.op));
+        self.br(&join);
+        self.start(&join);
+        let x = self.load(vt.clone(), &slot)?;
+        self.option(vt.clone(), ok, &x)
+    }
+
+    /// A `Map` or `Set` member.
+    pub(super) fn tree_member(
+        &mut self,
+        owner: &str,
+        name: &str,
+        args: &[Arg],
+        loc: Loc,
+        ord: Option<OrdBy>,
+        want: Option<&ValTy>,
+    ) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
+        if matches!(name, "insert" | "remove") {
+            return self.tree_write(owner, name, args, loc, ord);
+        }
+        // What each argument is, from the receiver's type or, for
+        // `from`, the type wanted.
+        let mut vals: Vec<V> = Vec::new();
+        for (k, a) in args.iter().enumerate() {
+            let Arg::Value(x) = a else {
+                return refuse();
+            };
+            let w = match (k, vals.first().map(|v| v.ty.clone())) {
+                (0, None) if name == "from" => {
+                    want.and_then(parts).map(|(e, ..)| ValTy::List(Box::new(e)))
+                }
+                (1, Some(t)) => match (name, parts(&t)) {
+                    ("get" | "has", Some((_, key, _))) => Some(key),
+                    (_, Some(_)) => Some(t),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let v = self.eval(x, w.as_ref())?;
+            if matches!(v.ty, ValTy::Never) {
+                return Ok(V::never());
+            }
+            let v = match &w {
+                Some(w) => self.coerce(v, w, Some(loc))?,
+                None => v,
+            };
+            vals.push(v);
+        }
+        let Some(a) = vals.first().cloned() else {
+            return refuse();
+        };
+        if name == "from" {
+            let ValTy::List(e) = &a.ty else {
+                return refuse();
+            };
+            let t = match (owner, &**e) {
+                ("Map", ValTy::Tuple(kv)) => match kv.as_slice() {
+                    [k, v] => ValTy::Map(Box::new(k.clone()), Box::new(v.clone())),
+                    _ => return refuse(),
+                },
+                ("Set", e) => ValTy::Set(Box::new(e.clone())),
+                _ => return refuse(),
+            };
+            let d = self.tree_desc(&t, ord, loc)?;
+            let r = self.t();
+            self.line(&format!(
+                "{r} = call ptr @agl_rt_tree_from(ptr {}, ptr {d})",
+                a.op
+            ));
+            return Ok(V { op: r, ty: t });
+        }
+        let Some((e, key, v)) = parts(&a.ty) else {
+            return refuse();
+        };
+        let h = a.op.clone();
+        match (name, vals.get(1)) {
+            ("len" | "is_empty", _) => {
+                let n = self.t();
+                self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {h})"));
+                if name == "len" {
+                    return Ok(V { op: n, ty: INT });
+                }
+                let r = self.t();
+                self.line(&format!("{r} = icmp eq i64 {n}, 0"));
+                Ok(V {
+                    op: r,
+                    ty: ValTy::Bool,
+                })
+            }
+            ("get" | "has", Some(k)) => {
+                let d = self.tree_desc(&a.ty, ord, loc)?;
+                let kp = self.spill(k)?;
+                let at = self.t();
+                self.line(&format!(
+                    "{at} = call ptr @agl_rt_tree_get(ptr {h}, ptr {d}, ptr {kp})"
+                ));
+                let ok = self.t();
+                self.line(&format!("{ok} = icmp ne ptr {at}, null"));
+                match (name, v) {
+                    ("has", _) => Ok(V {
+                        op: ok,
+                        ty: ValTy::Bool,
+                    }),
+                    (_, Some(vt)) => self.handed_out(&ok, &at, &e, &vt),
+                    _ => refuse(),
+                }
+            }
+            ("keys" | "values" | "entries" | "to_list", _) => {
+                let (part, off) = match (name, &v) {
+                    ("keys", Some(_)) => (key, "0".to_string()),
+                    ("values", Some(vt)) => {
+                        let off = self.voff(&e, true)?;
+                        (vt.clone(), off)
+                    }
+                    ("entries", Some(_)) | ("to_list", None) => (e, "0".to_string()),
+                    _ => return refuse(),
+                };
+                let size = self.esize(&part)?;
+                let r = self.retain_fn(&part);
+                let out = self.t();
+                self.line(&format!(
+                    "{out} = call ptr @agl_rt_tree_list(ptr {h}, i64 {off}, i64 {size}, ptr {r})"
+                ));
+                Ok(V {
+                    op: out,
+                    ty: ValTy::List(Box::new(part)),
+                })
+            }
+            ("union" | "intersect" | "minus", Some(b)) if v.is_none() => {
+                let d = self.tree_desc(&a.ty, ord, loc)?;
+                let out = self.t();
+                let call = match name {
+                    "union" => format!("@agl_rt_tree_union(ptr {h}, ptr {}, ptr {d})", b.op),
+                    _ => format!(
+                        "@agl_rt_tree_filter(ptr {h}, ptr {}, ptr {d}, i1 {})",
+                        b.op,
+                        name == "intersect"
+                    ),
+                };
+                self.line(&format!("{out} = call ptr {call}"));
+                Ok(V { op: out, ty: a.ty })
+            }
+            _ => refuse(),
+        }
+    }
+
+    /// `insert` or `remove` on the tree in the receiver's slot.
+    fn tree_write(
+        &mut self,
+        owner: &str,
+        name: &str,
+        args: &[Arg],
+        loc: Loc,
+        ord: Option<OrdBy>,
+    ) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
+        let Some(recv) = args.first() else {
+            return refuse();
+        };
+        let (slot, t) = self.place_slot(recv, loc)?;
+        let Some((e, key, v)) = parts(&t) else {
+            return refuse();
+        };
+        let mut vals = Vec::new();
+        for (k, a) in args.iter().enumerate().skip(1) {
+            let Arg::Value(x) = a else {
+                return refuse();
+            };
+            let w = match (k, &v) {
+                (2, Some(vt)) => vt.clone(),
+                _ => key.clone(),
+            };
+            let x_v = self.eval(x, Some(&w))?;
+            if matches!(x_v.ty, ValTy::Never) {
+                return Ok(V::never());
+            }
+            let x_v = self.coerce(x_v, &w, Some(loc))?;
+            let x_v = if name == "insert" {
+                self.own(x, x_v)?
+            } else {
+                x_v
+            };
+            vals.push(x_v);
+        }
+        let d = self.tree_desc(&t, ord, loc)?;
+        let el = self.lty(&e)?;
+        match (name, vals.as_slice()) {
+            ("insert", [k, val]) => {
+                let (a, b) = (self.t(), self.t());
+                self.line(&format!(
+                    "{a} = insertvalue {el} undef, {} {}, 0",
+                    self.lty(&k.ty)?,
+                    k.op
+                ));
+                self.line(&format!(
+                    "{b} = insertvalue {el} {a}, {} {}, 1",
+                    self.lty(&val.ty)?,
+                    val.op
+                ));
+                let p = self.spill(&V { op: b, ty: e })?;
+                self.line(&format!(
+                    "call void @agl_rt_tree_insert(ptr {slot}, ptr {d}, ptr {p})"
+                ));
+                Ok(V::unit())
+            }
+            ("insert", [x]) => {
+                let p = self.spill(x)?;
+                self.line(&format!(
+                    "call void @agl_rt_tree_insert(ptr {slot}, ptr {d}, ptr {p})"
+                ));
+                Ok(V::unit())
+            }
+            ("remove", [k]) => {
+                let kp = self.spill(k)?;
+                let out = self.alloca(&el);
+                let ok = self.t();
+                self.line(&format!(
+                    "{ok} = call i1 @agl_rt_tree_remove(ptr {slot}, ptr {d}, ptr {kp}, ptr {out})"
+                ));
+                match v {
+                    Some(vt) => self.handed_out(&ok, &out, &e, &vt),
+                    None => Ok(V::unit()),
+                }
+            }
+            _ => refuse(),
+        }
+    }
+}

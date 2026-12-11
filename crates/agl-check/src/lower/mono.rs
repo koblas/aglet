@@ -543,7 +543,7 @@ pub(super) fn type_args(cx: &Cx<'_>, args: &[Ty]) -> TypeArgs {
     m.type_args.push(key.clone());
     let tys = args
         .iter()
-        .map(|a| super::valty::val_ty(cx.ids, a, &[]))
+        .map(|a| super::valty::val_ty(cx.ids, cx.env, a, &[]))
         .collect();
     m.type_arg_tys.push(tys);
     m.type_arg_ids.insert(key, id);

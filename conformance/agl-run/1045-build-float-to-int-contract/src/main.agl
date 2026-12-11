@@ -1,0 +1,24 @@
+module app
+
+// A value from Float.round enters a refined type: the check traps when the
+// rounded value falls outside it.
+type Percent = Int in 0..=100
+
+fn percent(x: Float) -> Percent {
+  match x.round() {
+    Some(n) => Percent.of(n).or(0),
+    None => 0,
+  }
+}
+
+fn strict(n: Int) -> Int
+  requires n <= 100
+{ n }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len().to_float()
+  io.console.print(f"{percent(42.4 + z)} {percent(250.0)}")?
+  io.console.print(f"{strict(99.6.round().or(0))}")?
+  io.console.print(f"{strict((100.5 + z).round().or(0))}")?
+  return Ok(())
+}

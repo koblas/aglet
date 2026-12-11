@@ -1,0 +1,10 @@
+[Héllo, wörld 0] 18 14 false true
+true true true Some(2) None
+[éllo] [wörld 0] [Héllo, wörld 0]
+["Héllo", "wörld 0"] ["a", "", "b"]
+["one", "two", "", "three"]
+HÉLLO, WÖRLD 0 héllo, wörld 0 HéLLo, wörLd 0 bbbbbb
+[104, 233] false true true
+bytes 16 Some(195) Some(169) None bytes.from_hex("48c3a9")
+to_string Some("Héllo") None 3 0 bytes.from_hex("0000")
+join x-y-z xyz "Héllo, wörld 0"

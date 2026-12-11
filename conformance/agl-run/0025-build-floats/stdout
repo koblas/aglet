@@ -1,0 +1,17 @@
+sum 0.30000000000000004 third 2.3333333333333335 int 12.0 neg -2.5
+exp 0.000025 0.0001 10000000000000000.0 1.0e17 1.0e301 2.0e-310
+special inf -inf NaN -0.0 0.0
+nan eq true false false true true
+zero eq true false false
+sorted [-math.inf, -1.0, 0.0, -0.0, 2.0, 3.5, math.inf, math.nan]
+contains nan true debug math.nan math.inf -math.inf 1.5
+members 2.5 2.0 3.0 4.0 1024.0 true false true
+round Some(3) Some(-3) Some(2) Some(-2) None None
+parse Some(3.25) None Some(1000.0)
+float32 0.1 10000000000.0 0.3 0.30000001192092896 2.3333333 false
+convert 3.5 3.141592653589793 2.718281828459045 0.0 0.7853981633974483 2.718281828459045 5.0
+order NaN true true inf true
+nan ops false true true true true false false true
+zero ops true true false false
+pick NaN 1.0 0.0 -0.0 -0.0
+lossless 1.5 0.10000000149011612

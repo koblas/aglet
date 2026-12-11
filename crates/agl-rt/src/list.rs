@@ -1,0 +1,304 @@
+//! `List` buffers (DOC-SPEC 15 lowering table, "List"; design 713): a
+//! pointer to `{ i64 count, i64 len, i64 cap, elements }`, elements inline
+//! at `HEAD` bytes, `esize` bytes apart. The calls are type-erased: the
+//! emitted code passes the element size and, for an element type that
+//! holds counted storage, a function that retains one element.
+//!
+//! A buffer with one owner is written in place; a shared one is copied
+//! first, its elements retained (BK-15). Growth copies into a new buffer
+//! rather than `realloc`, so a stale borrow never reads freed memory
+//! (nothing is freed, BK-12).
+
+use crate::sys::{alloc, out_of_memory};
+
+/// The header's size: count, len and cap.
+pub(crate) const HEAD: usize = 24;
+
+/// Retains one element at the pointer.
+pub(crate) type Retain = Option<extern "C" fn(*mut u8)>;
+
+/// Orders the elements at the two pointers for the context: negative,
+/// zero or positive.
+pub(crate) type Cmp = extern "C" fn(*mut u8, *const u8, *const u8) -> i32;
+
+#[repr(C)]
+pub(crate) struct Head {
+    pub(crate) count: i64,
+    pub(crate) len: i64,
+    pub(crate) cap: i64,
+}
+
+fn head<'a>(l: *mut u8) -> &'a mut Head {
+    // SAFETY: the emitted code passes a live list buffer.
+    unsafe { &mut *l.cast::<Head>() }
+}
+
+/// Element `i` of list `l`.
+pub(crate) fn at(l: *mut u8, esize: usize, i: usize) -> *mut u8 {
+    // SAFETY: callers pass `i <= cap`.
+    unsafe { l.add(HEAD + i * esize) }
+}
+
+/// The length of list `l`.
+pub(crate) fn len(l: *mut u8) -> usize {
+    head(l).len.max(0) as usize
+}
+
+/// Sets the length of list `l`, whose first `n` elements are written.
+pub(crate) fn set_len(l: *mut u8, n: usize) {
+    head(l).len = n as i64;
+}
+
+/// The bytes a buffer of `cap` elements of `esize` bytes takes, or `None`
+/// when that does not fit a `usize`.
+fn list_bytes(cap: usize, esize: usize) -> Option<usize> {
+    cap.checked_mul(esize)?.checked_add(HEAD)
+}
+
+/// A new list with room for `cap` elements of `esize` bytes, count one.
+/// A size past the address space stops the program as a failed
+/// allocation does.
+pub(crate) fn new(cap: usize, esize: usize) -> *mut u8 {
+    let Some(bytes) = list_bytes(cap, esize) else {
+        out_of_memory();
+    };
+    let l = alloc(bytes);
+    let h = head(l);
+    h.count = 1;
+    h.len = 0;
+    h.cap = cap as i64;
+    l
+}
+
+/// A new list of `l`'s elements with room for `cap`, each retained.
+fn copy(l: *mut u8, esize: usize, cap: usize, retain: Retain) -> *mut u8 {
+    let len = head(l).len.max(0) as usize;
+    let out = new(cap.max(len), esize);
+    // SAFETY: both buffers hold `len` elements of `esize` bytes.
+    unsafe { core::ptr::copy_nonoverlapping(at(l, esize, 0), at(out, esize, 0), len * esize) };
+    head(out).len = len as i64;
+    if let Some(r) = retain {
+        for i in 0..len {
+            r(at(out, esize, i));
+        }
+    }
+    out
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_list_new(cap: i64, esize: i64) -> *mut u8 {
+    new(cap.max(0) as usize, esize.max(0) as usize)
+}
+
+/// Makes the list in `slot` one this owner may write: a shared buffer is
+/// copied once and the copy stored in `slot`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Retain) {
+    // SAFETY: `slot` is the owner's live slot.
+    let l = unsafe { *slot };
+    if head(l).count > 1 {
+        let cap = head(l).len.max(0) as usize;
+        // SAFETY: as above.
+        unsafe { *slot = copy(l, esize.max(0) as usize, cap, retain) };
+    }
+}
+
+/// Makes the list in `slot` unique with room for `n` more elements,
+/// doubling its capacity when it grows. A shared buffer is copied once,
+/// straight to the grown capacity.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, retain: Retain) {
+    // SAFETY: `slot` is the owner's live slot.
+    let l = unsafe { *slot };
+    let h = head(l);
+    let need = h.len.saturating_add(n.max(0));
+    let grown = |cap: i64| need.max(cap.saturating_mul(2)).max(4) as usize;
+    let out = if h.count > 1 {
+        let cap = if need > h.len {
+            grown(h.len)
+        } else {
+            h.len.max(0) as usize
+        };
+        copy(l, esize.max(0) as usize, cap, retain)
+    } else if need > h.cap {
+        copy(l, esize.max(0) as usize, grown(h.cap), None)
+    } else {
+        return;
+    };
+    // SAFETY: as above.
+    unsafe { *slot = out };
+}
+
+/// A new list of `l`'s elements in order, stable: of two elements the
+/// right one goes first only when `cmp(ctx, right, left)` is negative.
+/// The same bottom-up merge `agl-interp` runs, so a package `cmp` is
+/// called on the same pairs in the same order. Passes merge back and
+/// forth between two buffers.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_list_sort(
+    l: *mut u8,
+    esize: i64,
+    cmp: Cmp,
+    ctx: *mut u8,
+    retain: Retain,
+) -> *mut u8 {
+    let es = esize.max(0) as usize;
+    let n = head(l).len.max(0) as usize;
+    let mut src = copy(l, es, n, retain);
+    if n < 2 {
+        return src;
+    }
+    let mut dst = new(n, es);
+    let mut width = 1usize;
+    while width < n {
+        let mut out = 0;
+        let mut lo = 0;
+        while lo < n {
+            let mid = lo.saturating_add(width).min(n);
+            let hi = mid.saturating_add(width).min(n);
+            let (mut a, mut b) = (lo, mid);
+            let mut put = |from: usize| {
+                // SAFETY: `from < n` and `out < n`.
+                unsafe { core::ptr::copy_nonoverlapping(at(src, es, from), at(dst, es, out), es) };
+                out += 1;
+            };
+            while a < mid && b < hi {
+                if cmp(ctx, at(src, es, b), at(src, es, a)) < 0 {
+                    put(b);
+                    b += 1;
+                } else {
+                    put(a);
+                    a += 1;
+                }
+            }
+            for k in (a..mid).chain(b..hi) {
+                put(k);
+            }
+            lo = hi;
+        }
+        head(dst).len = n as i64;
+        core::mem::swap(&mut src, &mut dst);
+        width = width.saturating_mul(2);
+    }
+    src
+}
+
+/// Retains the `n` elements of `esize` bytes from `p`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_retain_n(p: *mut u8, n: i64, esize: i64, retain: Retain) {
+    if let Some(r) = retain {
+        for i in 0..n.max(0) as usize {
+            // SAFETY: `p` holds `n` elements.
+            r(unsafe { p.add(i * esize.max(0) as usize) });
+        }
+    }
+}
+
+/// `a == b` for strings or bytes.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_eq(a: *const crate::Str, b: *const crate::Str) -> bool {
+    crate::sys::bytes(a) == crate::sys::bytes(b)
+}
+
+/// The order of strings or bytes: by bytes, which for UTF-8 is the
+/// order of scalar values (`agl-interp`'s `compare`).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_cmp(a: *const crate::Str, b: *const crate::Str) -> i32 {
+    crate::sys::bytes(a).cmp(crate::sys::bytes(b)) as i32
+}
+
+/// `main`'s `args`: a `List<String>` of the words after the program name.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_args() -> *mut u8 {
+    use core::sync::atomic::Ordering;
+    let argv = crate::ARGV.load(Ordering::Relaxed);
+    let n = crate::ARGC.load(Ordering::Relaxed).max(0) as usize;
+    let es = core::mem::size_of::<crate::Str>();
+    let l = new(n, es);
+    for i in 0..n {
+        // SAFETY: `argv` holds the program name then `n` NUL-terminated
+        // strings, alive for the whole run.
+        let a = crate::sys::cstr(unsafe { *argv.add(i + 1) });
+        let s = crate::Str {
+            ptr: a.as_ptr(),
+            off: 0,
+            len: a.len() as i64,
+        };
+        // SAFETY: element `i` is within the capacity.
+        unsafe { at(l, es, i).cast::<crate::Str>().write(s) };
+    }
+    head(l).len = n as i64;
+    l
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ints(xs: &[i64]) -> *mut u8 {
+        let l = new(xs.len(), 8);
+        for (i, x) in xs.iter().enumerate() {
+            // SAFETY: element `i` is within the capacity.
+            unsafe { at(l, 8, i).cast::<i64>().write(*x) };
+        }
+        set_len(l, xs.len());
+        l
+    }
+
+    fn read(l: *mut u8) -> Vec<i64> {
+        // SAFETY: `l` holds `len` `i64`s.
+        (0..len(l))
+            .map(|i| unsafe { *at(l, 8, i).cast::<i64>() })
+            .collect()
+    }
+
+    #[test]
+    fn a_size_past_the_address_space_is_refused() {
+        assert_eq!(list_bytes(i64::MAX as usize, 8), None);
+        assert_eq!(list_bytes(usize::MAX / 8, 8), None);
+        assert_eq!(list_bytes(3, 8), Some(HEAD + 24));
+    }
+
+    #[test]
+    #[should_panic(expected = "out of memory")]
+    fn a_repeat_count_past_the_address_space_stops_as_out_of_memory() {
+        // `agl_rt_list_new`'s body; an `extern "C"` frame cannot unwind.
+        new(i64::MAX as usize, 7);
+    }
+
+    #[test]
+    fn a_push_onto_a_shared_list_copies_once_to_the_grown_capacity() {
+        let l = ints(&[1, 2, 3]);
+        head(l).count = 2;
+        let mut slot = l;
+        agl_rt_list_reserve(&mut slot, 8, 1, None);
+        assert_ne!(slot, l);
+        assert_eq!((head(slot).count, head(slot).cap), (1, 6));
+        assert_eq!(read(slot), [1, 2, 3]);
+        assert_eq!(head(l).count, 2);
+        let grown = slot;
+        agl_rt_list_reserve(&mut slot, 8, 1, None);
+        assert_eq!(slot, grown);
+    }
+
+    extern "C" fn by_tens(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        // SAFETY: the elements are `i64`s.
+        let (a, b) = unsafe { (*a.cast::<i64>() / 10, *b.cast::<i64>() / 10) };
+        a.cmp(&b) as i32
+    }
+
+    #[test]
+    fn sort_is_stable_and_leaves_its_input() {
+        let xs: Vec<i64> = (0..37).map(|i| (i * 7919) % 50 * 10 + i % 3).collect();
+        let l = ints(&xs);
+        let sorted = agl_rt_list_sort(l, 8, by_tens, core::ptr::null_mut(), None);
+        let mut want = xs.clone();
+        want.sort_by_key(|x| x / 10);
+        assert_eq!(read(sorted), want);
+        assert_eq!(read(l), xs);
+        assert_eq!(head(sorted).count, 1);
+    }
+}

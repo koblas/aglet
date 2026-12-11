@@ -18,6 +18,11 @@
 
 use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
+mod float;
+mod list;
+mod text;
+mod tree;
+
 /// A string value: `len` bytes of UTF-8 at `ptr + off` (DOC-SPEC 15).
 #[repr(C)]
 pub struct Str {
@@ -115,6 +120,8 @@ static STACK: AtomicPtr<i32> = AtomicPtr::new(core::ptr::null_mut());
 static CAP: AtomicUsize = AtomicUsize::new(0);
 static DEPTH: AtomicUsize = AtomicUsize::new(0);
 static ARGC: AtomicI64 = AtomicI64::new(0);
+/// The process's `argv`, for [`list::agl_rt_args`].
+static ARGV: AtomicPtr<*const u8> = AtomicPtr::new(core::ptr::null_mut());
 static STATUS: AtomicI64 = AtomicI64::new(0);
 
 /// Decimal text of `v` into `buf`, from its end; the start index.
@@ -227,10 +234,15 @@ mod sys {
         // SAFETY: libc `malloc`.
         let p = unsafe { malloc(n.max(1)) };
         if p.is_null() {
-            err(b"agl: out of memory\n");
-            die(101);
+            out_of_memory();
         }
         p
+    }
+
+    /// Stops the program as a failed allocation does.
+    pub(super) fn out_of_memory() -> ! {
+        err(b"agl: out of memory\n");
+        die(101);
     }
 
     pub(super) fn new_str(ptr: *const u8, len: usize) -> *mut Str {
@@ -244,6 +256,26 @@ mod sys {
             });
         }
         s
+    }
+}
+
+/// The unit tests' allocator: std's, never freed, as the runtime's.
+#[cfg(test)]
+mod sys {
+    pub(super) fn alloc(n: usize) -> *mut u8 {
+        let Ok(layout) = std::alloc::Layout::from_size_align(n.max(1), 16) else {
+            out_of_memory();
+        };
+        // SAFETY: `layout` has a nonzero size.
+        let p = unsafe { std::alloc::alloc(layout) };
+        if p.is_null() {
+            out_of_memory();
+        }
+        p
+    }
+
+    pub(super) fn out_of_memory() -> ! {
+        panic!("agl: out of memory")
     }
 }
 
@@ -292,6 +324,75 @@ pub extern "C" fn agl_rt_show_int(v: i64, unsigned: i32) -> *mut Str {
     // SAFETY: `p` holds `text.len()` bytes.
     unsafe { core::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len()) };
     new_str(p, text.len())
+}
+
+/// A new string holding a copy of `text`.
+#[cfg(not(test))]
+fn str_of(text: &[u8]) -> *mut Str {
+    let p = alloc(text.len());
+    // SAFETY: `p` holds `text.len()` bytes.
+    unsafe { core::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len()) };
+    new_str(p, text.len())
+}
+
+/// `Show` of a `Float`, or of a `Float32` when `is32` is set.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_show_float(v: f64, is32: i32) -> *mut Str {
+    let mut b = float::Buf::new();
+    float::float_text(v, is32 != 0, &mut b);
+    str_of(b.as_bytes())
+}
+
+/// `string.debug` of a `Float`, or of a `Float32` when `is32` is set.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_debug_float(v: f64, is32: i32) -> *mut Str {
+    let mut b = float::Buf::new();
+    float::float_debug(v, is32 != 0, &mut b);
+    str_of(b.as_bytes())
+}
+
+/// `Float.parse(s)`: true with the value at `out`, or false.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_parse_float(s: *const Str, out: *mut f64) -> bool {
+    let Some(v) = float::float_parse(bytes(s)) else {
+        return false;
+    };
+    // SAFETY: the emitted code passes a slot for a `double`.
+    unsafe { out.write(v) };
+    true
+}
+
+/// `s` with each scalar recased by `case`.
+#[cfg(not(test))]
+fn recased<I: Iterator<Item = char>>(s: *const Str, case: fn(char) -> I) -> *mut Str {
+    let text = core::str::from_utf8(bytes(s)).unwrap_or_default();
+    let mut n = 0;
+    float::recase(text, case, &mut |b| n += b.len());
+    let p = alloc(n);
+    let mut at = 0;
+    float::recase(text, case, &mut |b| {
+        // SAFETY: the first pass counted `n` bytes; `p` holds them.
+        unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(at), b.len()) };
+        at += b.len();
+    });
+    new_str(p, n)
+}
+
+/// `String.upper`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_upper(s: *const Str) -> *mut Str {
+    recased(s, char::to_uppercase)
+}
+
+/// `String.lower`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_lower(s: *const Str) -> *mut Str {
+    recased(s, char::to_lowercase)
 }
 
 /// `args.len()`.
@@ -655,6 +756,7 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
         }
     }
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
+    ARGV.store(argv.cast_mut(), Ordering::Relaxed);
     // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and
     // `SIG_IGN` 1 on Linux and macOS.
     unsafe {

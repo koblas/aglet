@@ -1,0 +1,30 @@
+module app
+
+import std.string
+
+// A `mut` receiver or argument that names a field of a record updates that
+// field (DOC-SPEC 10 rule 3), and another owner of the list keeps its value.
+type Stack = { items: List<Int>, name: String }
+
+impl Stack {
+  fn add(mut self, x: Int) {
+    self.items.push(x)
+  }
+}
+
+fn grow(xs: mut List<Int>) {
+  xs.push(0)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  var s = Stack(items: [z + 1], name: "s")
+  let before = s.items
+  s.add(2)
+  s.items.push(3)
+  grow(mut s.items)
+  let copy = s
+  s.add(4)
+  io.console.print(f"{string.debug(s)} {string.debug(copy)} {string.debug(before)}")?
+  return Ok(())
+}

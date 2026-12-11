@@ -1,0 +1,14 @@
+module app
+
+import std.string
+
+// A trap inside a closure that List.map calls: the trace names the
+// closure's body and the call of map (DOC-SPEC 9, AR-17).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let top = 9223372036854775806 + args.len()
+  let xs = [1, 2, 3]
+  io.console.print("mapping")?
+  let ys = xs.map(fn(x) { top + x })
+  io.console.print(f"{string.debug(ys)}")?
+  return Ok(())
+}

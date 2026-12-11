@@ -1391,7 +1391,7 @@ impl<'p> Interp<'p> {
                     ),
                 }
             }
-            Expr::Widen { value, to } => match (self.eval(value)?, to) {
+            Expr::Widen { value, to, .. } => match (self.eval(value)?, to) {
                 (Value::Int(n, _), Num::Int(t)) if t.range().0 <= n && n <= t.range().1 => {
                     Ok(Value::Int(n, *t))
                 }
@@ -1652,8 +1652,13 @@ impl<'p> Interp<'p> {
                 }
                 Ok(())
             }
-            Stmt::ForEach { pat, items, body } => {
-                let out = self.for_each(pat, items, body);
+            Stmt::ForEach {
+                pat,
+                items,
+                body,
+                loc,
+            } => {
+                let out = self.for_each(pat, items, body, *loc);
                 let released = self.release(pat);
                 merge(out, released)
             }
@@ -1729,8 +1734,9 @@ impl<'p> Interp<'p> {
         out
     }
 
-    /// A `for` loop over a collection's items.
-    fn for_each(&mut self, pat: &Pat, items: &Expr, body: &Expr) -> Eval<()> {
+    /// A `for` loop over a collection's items; `at` is the iterable's
+    /// location.
+    fn for_each(&mut self, pat: &Pat, items: &Expr, body: &Expr, at: Loc) -> Eval<()> {
         // The collection as it was when the loop began; a `Map`
         // gives `(key, value)` in key order (DOC-SPEC 4).
         let collection = self.eval(items)?;
@@ -1759,7 +1765,8 @@ impl<'p> Interp<'p> {
             // One item per pass, so a loop that breaks ends on an
             // unbounded sequence.
             Value::Seq(_) => {
-                let loc = loc_of(body).unwrap_or(self.here);
+                // The body's location, else the iterable's (BK-17).
+                let loc = loc_of(body).unwrap_or(at);
                 let mut c = self.cursor(&collection, loc)?;
                 while let Some(item) = self.next(&mut c, loc)? {
                     self.bind(pat, &item)?;

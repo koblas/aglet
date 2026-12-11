@@ -1,0 +1,12 @@
+module app
+
+import std.string
+
+// `par_map` runs on tasks (#711): `agl build` refuses it (BK-4), `agl run`
+// runs it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let xs = [1, 2, 3]
+  let ys = xs.par_map(fn(x) { x * 2 })
+  io.console.print(f"{string.debug(ys)}")?
+  return Ok(())
+}

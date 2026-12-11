@@ -1,0 +1,21 @@
+module app
+
+// A package `cmp` that traps while a Map compares keys: the trace has the
+// frame of `cmp`, as in agl run (DOC-SPEC 6 Ord).
+type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    assert self.n >= 0 && other.n >= 0, "ranks are never negative"
+    return self.n.cmp(other.n)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: Map<Rank, String> = Map.from([(Rank(3), "c")])
+  m.insert(Rank(1), "a")
+  io.console.print(f"{m.len()}")?
+  m.insert(Rank(args.len() - 1), "bad")
+  io.console.print(f"{m.len()}")?
+  return Ok(())
+}

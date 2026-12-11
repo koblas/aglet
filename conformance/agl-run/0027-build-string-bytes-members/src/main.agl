@@ -1,0 +1,53 @@
+module app
+
+import std.string
+
+// DOC-SPEC 13 "Numbers and text": String and Bytes members; slice, trim,
+// split, lines, to_bytes and to_string are views of the same buffer.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let s = f"  Héllo, wörld {z}  "
+  let t = s.trim()
+  let empty = ""
+  io.console.print(f"[{t}] {s.len()} {t.len()} {s.is_empty()} {empty.is_empty()}")?
+  let has = t.contains("wö")
+  let starts = t.starts_with("Hé")
+  let ends = t.ends_with("0")
+  let at = t.find("l")
+  let nowhere = t.find("zz")
+  io.console.print(f"{has} {starts} {ends} {string.debug(at)} {string.debug(nowhere)}")?
+  io.console.print(f"[{t.slice(from: 1, to: 5)}] [{t.slice(from: 7, to: 99)}] [{t.compact()}]")?
+  let csv = "a,,b"
+  let parts1 = t.split(", ")
+  let parts2 = csv.split(",")
+  io.console.print(f"{string.debug(parts1)} {string.debug(parts2)}")?
+  let text = "one\ntwo\r\n\nthree\n"
+  io.console.print(f"{string.debug(text.lines())}")?
+  let swapped = t.replace(from: "l", to: "L")
+  let aaa = "aaa"
+  let grown = aaa.replace(from: "a", to: "bb")
+  io.console.print(f"{t.upper()} {t.lower()} {swapped} {grown}")?
+  let he = "hé"
+  let a = "a"
+  let b2 = "b"
+  let ab = "ab"
+  let e = "é"
+  let joined = f"h{e}"
+  io.console.print(f"{string.debug(he.scalars())} {b2 < a} {ab < b2} {he == joined}")?
+  let b = t.to_bytes()
+  io.console
+    .print(
+      f"bytes {b.len()} {string.debug(b.get(1))} {string.debug(b.get(2))} {string.debug(b.get(100))} {string.debug(b.slice(from: 0, to: 3))}",
+    )?
+  let back = b.slice(from: 0, to: 6).to_string()
+  let broken = b.slice(from: 0, to: 2).to_string()
+  io.console
+    .print(
+      f"to_string {string.debug(back)} {string.debug(broken)} {Bytes.zeroed(3).len()} {Bytes.empty().len()} {string.debug(Bytes.zeroed(2))}",
+    )?
+  let parts = ["x", "y", "z"]
+  let sep = "-"
+  io.console
+    .print(f"join {string.join(parts, separator: sep)} {string.concat(parts)} {string.debug(t)}")?
+  return Ok(())
+}

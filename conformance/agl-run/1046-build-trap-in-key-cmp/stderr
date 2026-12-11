@@ -1,0 +1,4 @@
+src/main.agl:9:5: trap Assertion: ranks are never negative
+  src/main.agl:9:5
+  src/main.agl:18:3
+  src/main.agl:14:1

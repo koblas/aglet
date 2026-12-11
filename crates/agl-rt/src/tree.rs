@@ -1,0 +1,606 @@
+//! `Map` and `Set` (DOC-SPEC 15 lowering table, "Map, Set"; BK-14): an
+//! AVL tree, path-copied. A `Map` or `Set` value points to a header
+//! `{ i64 count, ptr root, i64 len }`; a node is `{ i64 count, ptr left,
+//! ptr right, i64 height, entry }`. An entry is a `Map`'s `(key, value)`
+//! or a `Set`'s item, `esize` bytes with the key first; the value starts
+//! at `voff` (`esize` for a `Set`).
+//!
+//! The calls are type-erased behind a descriptor the emitted code builds.
+//! Every node a change writes, rotation partners included, is written in
+//! place when its count is one and copied first otherwise; a copy adds an
+//! owner to both children and to its entry (BK-15). Nothing is released.
+//! Only this file knows the tree's shape.
+
+use crate::list;
+use crate::list::{Cmp, Retain};
+use crate::sys::alloc;
+
+/// What the tree calls need to know of an entry type.
+#[repr(C)]
+pub struct Desc {
+    /// An entry's size.
+    esize: i64,
+    /// Where the value starts in an entry; `esize` for a `Set`.
+    voff: i64,
+    /// The key order.
+    cmp: Cmp,
+    /// The context `cmp` is passed.
+    ctx: *mut u8,
+    /// Adds an owner to the counted buffers an entry holds.
+    retain: Retain,
+}
+
+#[repr(C)]
+struct Head {
+    count: i64,
+    root: *mut u8,
+    len: i64,
+}
+
+#[repr(C)]
+struct Node {
+    count: i64,
+    left: *mut u8,
+    right: *mut u8,
+    height: i64,
+}
+
+/// A node's size before its entry.
+const NODE: usize = core::mem::size_of::<Node>();
+
+/// The deepest an AVL tree of `i64::MAX` entries gets.
+const MAX_HEIGHT: usize = 96;
+
+fn node<'a>(n: *mut u8) -> &'a mut Node {
+    // SAFETY: callers pass a live, non-null node.
+    unsafe { &mut *n.cast::<Node>() }
+}
+
+fn head<'a>(h: *mut u8) -> &'a mut Head {
+    // SAFETY: the emitted code passes a live tree header.
+    unsafe { &mut *h.cast::<Head>() }
+}
+
+fn entry(n: *mut u8) -> *mut u8 {
+    // SAFETY: a node holds its entry right after the node fields.
+    unsafe { n.add(NODE) }
+}
+
+fn esize(d: &Desc) -> usize {
+    d.esize.max(0) as usize
+}
+
+fn height(n: *mut u8) -> i64 {
+    if n.is_null() { 0 } else { node(n).height }
+}
+
+fn inc(n: *mut u8) {
+    if !n.is_null() {
+        node(n).count += 1;
+    }
+}
+
+fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
+    (d.cmp)(d.ctx, a, b)
+}
+
+/// An in-order walk over a tree's entries.
+struct Walk {
+    stack: [*mut u8; MAX_HEIGHT],
+    n: usize,
+}
+
+impl Walk {
+    fn new(root: *mut u8) -> Walk {
+        let mut w = Walk {
+            stack: [core::ptr::null_mut(); MAX_HEIGHT],
+            n: 0,
+        };
+        w.down(root);
+        w
+    }
+
+    fn down(&mut self, mut at: *mut u8) {
+        while !at.is_null() {
+            if let Some(s) = self.stack.get_mut(self.n) {
+                *s = at;
+                self.n += 1;
+            }
+            at = node(at).left;
+        }
+    }
+}
+
+impl Iterator for Walk {
+    type Item = *mut u8;
+
+    fn next(&mut self) -> Option<*mut u8> {
+        self.n = self.n.checked_sub(1)?;
+        let at = *self.stack.get(self.n)?;
+        self.down(node(at).right);
+        Some(entry(at))
+    }
+}
+
+/// Node `n` as one this owner may write: itself when it has one owner,
+/// else a copy with one, its children and entry given an owner more.
+fn writable(n: *mut u8, d: &Desc) -> *mut u8 {
+    if node(n).count <= 1 {
+        return n;
+    }
+    let size = NODE + esize(d);
+    let c = alloc(size);
+    // SAFETY: both hold `size` bytes.
+    unsafe { core::ptr::copy_nonoverlapping(n, c, size) };
+    let nc = node(c);
+    nc.count = 1;
+    inc(nc.left);
+    inc(nc.right);
+    if let Some(r) = d.retain {
+        r(entry(c));
+    }
+    c
+}
+
+fn fresh(d: &Desc, e: *const u8) -> *mut u8 {
+    let n = alloc(NODE + esize(d));
+    // SAFETY: `n` holds an entry after the node fields.
+    unsafe { core::ptr::copy_nonoverlapping(e, entry(n), esize(d)) };
+    let nn = node(n);
+    nn.count = 1;
+    nn.left = core::ptr::null_mut();
+    nn.right = core::ptr::null_mut();
+    nn.height = 1;
+    n
+}
+
+fn fix(n: *mut u8) {
+    let nn = node(n);
+    nn.height = 1 + height(nn.left).max(height(nn.right));
+}
+
+/// `n`, writable, turned right: its left child, made writable, on top.
+fn rotate_right(n: *mut u8, d: &Desc) -> *mut u8 {
+    let l = writable(node(n).left, d);
+    node(n).left = node(l).right;
+    node(l).right = n;
+    fix(n);
+    fix(l);
+    l
+}
+
+fn rotate_left(n: *mut u8, d: &Desc) -> *mut u8 {
+    let r = writable(node(n).right, d);
+    node(n).right = node(r).left;
+    node(r).left = n;
+    fix(n);
+    fix(r);
+    r
+}
+
+/// Writable `n` with its children's heights at most two apart.
+fn balance(n: *mut u8, d: &Desc) -> *mut u8 {
+    fix(n);
+    let (l, r) = (node(n).left, node(n).right);
+    let bf = height(l) - height(r);
+    if bf > 1 {
+        if height(node(l).left) < height(node(l).right) {
+            let l = writable(l, d);
+            node(n).left = rotate_left(l, d);
+        }
+        return rotate_right(n, d);
+    }
+    if bf < -1 {
+        if height(node(r).right) < height(node(r).left) {
+            let r = writable(r, d);
+            node(n).right = rotate_right(r, d);
+        }
+        return rotate_left(n, d);
+    }
+    n
+}
+
+/// Subtree `n` with entry `e`: a new node, or the value of the entry
+/// with an equal key replaced. `added` is set for a new node.
+fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool) -> *mut u8 {
+    if n.is_null() {
+        *added = true;
+        return fresh(d, e);
+    }
+    let c = order(d, e, entry(n));
+    let n = writable(n, d);
+    if c < 0 {
+        node(n).left = insert(node(n).left, d, e, added);
+    } else if c > 0 {
+        node(n).right = insert(node(n).right, d, e, added);
+    } else {
+        let off = d.voff.clamp(0, d.esize.max(0)) as usize;
+        // SAFETY: both entries hold `esize` bytes.
+        unsafe {
+            core::ptr::copy_nonoverlapping(e.add(off), entry(n).add(off), esize(d) - off);
+        }
+        return n;
+    }
+    balance(n, d)
+}
+
+/// Subtree `n` without its least entry, which is moved to `dst`.
+fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8) -> *mut u8 {
+    let n = writable(n, d);
+    if node(n).left.is_null() {
+        // SAFETY: both entries hold `esize` bytes.
+        unsafe { core::ptr::copy_nonoverlapping(entry(n), dst, esize(d)) };
+        return node(n).right;
+    }
+    node(n).left = remove_min(node(n).left, d, dst);
+    balance(n, d)
+}
+
+/// Subtree `n` without the entry whose key is `key`, which it holds;
+/// that entry is copied to `out`.
+fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8) -> *mut u8 {
+    if n.is_null() {
+        return n;
+    }
+    let c = order(d, key, entry(n));
+    let n = writable(n, d);
+    if c < 0 {
+        node(n).left = remove(node(n).left, d, key, out);
+    } else if c > 0 {
+        node(n).right = remove(node(n).right, d, key, out);
+    } else {
+        // SAFETY: both entries hold `esize` bytes.
+        unsafe { core::ptr::copy_nonoverlapping(entry(n), out, esize(d)) };
+        let (l, r) = (node(n).left, node(n).right);
+        if l.is_null() {
+            return r;
+        }
+        if r.is_null() {
+            return l;
+        }
+        node(n).right = remove_min(r, d, entry(n));
+    }
+    balance(n, d)
+}
+
+fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
+    let mut at = head(h).root;
+    while !at.is_null() {
+        let c = order(d, key, entry(at));
+        if c == 0 {
+            return entry(at);
+        }
+        at = if c < 0 { node(at).left } else { node(at).right };
+    }
+    core::ptr::null_mut()
+}
+
+fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
+    let h = alloc(core::mem::size_of::<Head>());
+    let hh = head(h);
+    hh.count = 1;
+    hh.root = root;
+    hh.len = len;
+    h
+}
+
+/// Makes the tree in `slot` one this owner may write: a shared header
+/// is copied, its root given an owner more.
+fn unique(slot: *mut *mut u8) -> *mut u8 {
+    // SAFETY: `slot` is the owner's live slot.
+    let h = unsafe { *slot };
+    if head(h).count <= 1 {
+        return h;
+    }
+    let root = head(h).root;
+    inc(root);
+    let c = new_tree(root, head(h).len);
+    // SAFETY: as above.
+    unsafe { *slot = c };
+    c
+}
+
+/// Entry `e` put in writable tree `h`.
+fn put(h: *mut u8, d: &Desc, e: *const u8) {
+    let mut added = false;
+    let root = insert(head(h).root, d, e, &mut added);
+    let hh = head(h);
+    hh.root = root;
+    if added {
+        hh.len += 1;
+    }
+}
+
+/// Entry `e`, held elsewhere too, put in writable tree `h`, which lacks
+/// its key.
+fn put_shared(h: *mut u8, d: &Desc, e: *mut u8) {
+    if let Some(r) = d.retain {
+        r(e);
+    }
+    put(h, d, e);
+}
+
+/// An empty tree.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_new() -> *mut u8 {
+    new_tree(core::ptr::null_mut(), 0)
+}
+
+/// The entries of tree `h`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_len(h: *mut u8) -> i64 {
+    head(h).len
+}
+
+/// The stored entry whose key equals the key at `key`, or null.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_get(h: *mut u8, d: *const Desc, key: *const u8) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    find(h, unsafe { &*d }, key)
+}
+
+/// `Map.insert` and `Set.insert` on the tree in `slot`: entry `e`, owned,
+/// added, or the value of the entry with its key replaced.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_insert(slot: *mut *mut u8, d: *const Desc, e: *const u8) {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    put(unique(slot), d, e);
+}
+
+/// `Map.remove` and `Set.remove` on the tree in `slot`: false and no
+/// change when no key equals the key at `key`; else the entry is moved
+/// to `out`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_remove(
+    slot: *mut *mut u8,
+    d: *const Desc,
+    key: *const u8,
+    out: *mut u8,
+) -> bool {
+    // SAFETY: the emitted code passes a live descriptor and slot.
+    let (d, h) = (unsafe { &*d }, unsafe { *slot });
+    if find(h, d, key).is_null() {
+        return false;
+    }
+    let h = unique(slot);
+    let root = remove(head(h).root, d, key, out);
+    let hh = head(h);
+    hh.root = root;
+    hh.len -= 1;
+    true
+}
+
+/// `Map.from` and `Set.from`: the entries of list `l` in order, each
+/// retained; of equal keys the first stays and the last value wins.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_from(l: *mut u8, d: *const Desc) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let h = agl_rt_tree_new();
+    for i in 0..list::len(l) {
+        put_shared(h, d, list::at(l, esize(d), i));
+    }
+    h
+}
+
+/// A new `List` of `size` bytes at `off` of each entry of tree `h`, in
+/// key order, each retained by `retain`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_list(h: *mut u8, off: i64, size: i64, retain: Retain) -> *mut u8 {
+    let (off, size) = (off.max(0) as usize, size.max(0) as usize);
+    let n = head(h).len.max(0) as usize;
+    let out = list::new(n, size);
+    for (i, e) in Walk::new(head(h).root).take(n).enumerate() {
+        let to = list::at(out, size, i);
+        // SAFETY: the entry holds `size` bytes at `off`; the list room.
+        unsafe { core::ptr::copy_nonoverlapping(e.add(off), to, size) };
+        if let Some(r) = retain {
+            r(to);
+        }
+    }
+    list::set_len(out, n);
+    out
+}
+
+/// Whether trees `a` and `b` hold equal entries, by `eq`, in order.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_eq(
+    a: *mut u8,
+    b: *mut u8,
+    eq: extern "C" fn(*const u8, *const u8) -> bool,
+) -> bool {
+    head(a).len == head(b).len
+        && Walk::new(head(a).root)
+            .zip(Walk::new(head(b).root))
+            .all(|(x, y)| eq(x, y))
+}
+
+/// `Set.union`: `a`'s items, then each of `b`'s whose key `a` lacks.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_union(a: *mut u8, b: *mut u8, d: *const Desc) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let root = head(a).root;
+    inc(root);
+    let h = new_tree(root, head(a).len);
+    for e in Walk::new(head(b).root) {
+        if find(h, d, e).is_null() {
+            put_shared(h, d, e);
+        }
+    }
+    h
+}
+
+/// `Set.intersect` (`keep`) or `Set.minus`: `a`'s items `b` has, or lacks.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_filter(
+    a: *mut u8,
+    b: *mut u8,
+    d: *const Desc,
+    keep: bool,
+) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let h = agl_rt_tree_new();
+    for e in Walk::new(head(a).root) {
+        if find(b, d, e).is_null() != keep {
+            put_shared(h, d, e);
+        }
+    }
+    h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_walk_has_room_for_the_deepest_tree() {
+        // An AVL tree of height h holds at least fib(h + 2) - 1 entries.
+        let (mut a, mut b) = (1u128, 1u128);
+        let mut h = 0;
+        while b - 1 <= i64::MAX as u128 {
+            (a, b) = (b, a + b);
+            h += 1;
+        }
+        assert!(h <= MAX_HEIGHT);
+    }
+
+    #[test]
+    fn an_empty_walk_yields_nothing() {
+        assert_eq!(Walk::new(core::ptr::null_mut()).count(), 0);
+    }
+
+    use std::collections::{BTreeMap, HashMap, HashSet};
+
+    extern "C" fn by_key(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        // SAFETY: the entries are `[i64; 2]`, the key first.
+        let (a, b) = unsafe { (*a.cast::<i64>(), *b.cast::<i64>()) };
+        a.cmp(&b) as i32
+    }
+
+    /// A `Map<Int, Int>` descriptor.
+    fn int_map() -> Desc {
+        Desc {
+            esize: 16,
+            voff: 8,
+            cmp: by_key,
+            ctx: core::ptr::null_mut(),
+            retain: None,
+        }
+    }
+
+    /// Checks subtree `n` against the AVL and search-tree rules, pushing
+    /// its entries in order; returns its height.
+    fn check_node(n: *mut u8, lo: Option<i64>, hi: Option<i64>, out: &mut Vec<(i64, i64)>) -> i64 {
+        if n.is_null() {
+            return 0;
+        }
+        // SAFETY: a live node's entry is `[i64; 2]`.
+        let (k, v) = unsafe {
+            let e = entry(n).cast::<i64>();
+            (*e, *e.add(1))
+        };
+        assert!(
+            lo.is_none_or(|lo| lo < k) && hi.is_none_or(|hi| k < hi),
+            "order at {k}"
+        );
+        let lh = check_node(node(n).left, lo, Some(k), out);
+        out.push((k, v));
+        let rh = check_node(node(n).right, Some(k), hi, out);
+        assert!((lh - rh).abs() <= 1, "balance at {k}: {lh} vs {rh}");
+        let h = 1 + lh.max(rh);
+        assert_eq!(node(n).height, h, "stored height at {k}");
+        h
+    }
+
+    /// Every node a tree or another node points to has at least as many
+    /// owners as distinct pointers to it, so a write through one owner
+    /// copies instead of changing what another sees.
+    fn check_counts(heads: &[*mut u8]) {
+        let mut refs: HashMap<*mut u8, i64> = HashMap::new();
+        let mut seen = HashSet::new();
+        let mut stack = Vec::new();
+        for h in heads.iter().copied().collect::<HashSet<_>>() {
+            assert!(head(h).count >= heads.iter().filter(|x| **x == h).count() as i64);
+            stack.push(head(h).root);
+        }
+        for r in stack.clone() {
+            *refs.entry(r).or_default() += 1;
+        }
+        while let Some(n) = stack.pop() {
+            if n.is_null() || !seen.insert(n) {
+                continue;
+            }
+            for c in [node(n).left, node(n).right] {
+                *refs.entry(c).or_default() += 1;
+                stack.push(c);
+            }
+        }
+        for (n, r) in refs {
+            if !n.is_null() {
+                assert!(
+                    node(n).count >= r,
+                    "a node with {r} owners counts {}",
+                    node(n).count
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn inserts_and_removes_keep_every_snapshot_balanced_and_apart() {
+        let d = int_map();
+        let mut slots = vec![agl_rt_tree_new()];
+        let mut models = vec![BTreeMap::new()];
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut rnd = move |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        for step in 0..20_000i64 {
+            let i = rnd(slots.len() as u64) as usize;
+            let k = rnd(400) as i64;
+            match rnd(20) {
+                0 if slots.len() < 8 => {
+                    // `let snap = m`: one more owner of the same header.
+                    head(slots[i]).count += 1;
+                    slots.push(slots[i]);
+                    models.push(models[i].clone());
+                }
+                0..=11 => {
+                    let e = [k, step];
+                    agl_rt_tree_insert(&mut slots[i], &d, e.as_ptr().cast());
+                    models[i].insert(k, step);
+                }
+                _ => {
+                    let mut out = [0i64; 2];
+                    let removed = agl_rt_tree_remove(
+                        &mut slots[i],
+                        &d,
+                        (&raw const k).cast(),
+                        out.as_mut_ptr().cast(),
+                    );
+                    let want = models[i].remove(&k);
+                    assert_eq!(removed, want.is_some());
+                    if let Some(v) = want {
+                        assert_eq!(out, [k, v]);
+                    }
+                }
+            }
+            if step % 50 == 0 || step == 19_999 {
+                for (h, model) in slots.iter().zip(&models) {
+                    let mut got = Vec::new();
+                    check_node(head(*h).root, None, None, &mut got);
+                    let want: Vec<(i64, i64)> = model.iter().map(|(k, v)| (*k, *v)).collect();
+                    assert_eq!(got, want, "step {step}");
+                    assert_eq!(agl_rt_tree_len(*h), model.len() as i64);
+                }
+                check_counts(&slots);
+            }
+        }
+    }
+}

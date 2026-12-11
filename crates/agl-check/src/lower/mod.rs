@@ -202,7 +202,8 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
                 }
             }
             DeclKind::Const(id) => {
-                let c = body::constant(&cx, d.node, d.name.clone());
+                let ty = input.env.const_type_at(d.unit, d.node);
+                let c = body::constant(&cx, d.node, d.name.clone(), &ty);
                 if let Some(slot) = prog.consts.get_mut(id as usize) {
                     *slot = c;
                 }
@@ -402,7 +403,7 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
             all.push(
                 ctor.fields
                     .iter()
-                    .map(|(_, ft)| valty::val_ty(ids, ft, &ctor.tparams))
+                    .map(|(_, ft)| valty::val_ty(ids, input.env, ft, &ctor.tparams))
                     .collect(),
             );
         }
@@ -614,6 +615,7 @@ fn new_const(
             what: "internal error: a constant that was not lowered".into(),
             loc: ir::Loc::default(),
         },
+        types: None,
     });
     ids.consts.insert((unit, node), id);
     ids.const_decls.push(ConstDecl { unit, node, shown });

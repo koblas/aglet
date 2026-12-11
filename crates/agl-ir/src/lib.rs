@@ -318,6 +318,17 @@ pub struct FuncTypes {
     /// One per slot, [`Func::slots`] long.
     pub slots: Vec<ValTy>,
     pub ret: ValTy,
+    /// The types of each lambda this instance's body makes (design 713).
+    pub lambdas: Vec<LambdaTypes>,
+}
+
+/// The concrete types of one lambda in one function instance (design
+/// 713): its parameters, and its own frame and result.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LambdaTypes {
+    pub lambda: LambdaId,
+    pub params: Vec<ValTy>,
+    pub frame: FuncTypes,
 }
 
 /// The type of a value, as the compiled backend reads it (design 707).
@@ -341,6 +352,16 @@ pub enum ValTy {
     Union(Vec<ValTy>),
     /// `List<T>`.
     List(Box<ValTy>),
+    /// `Bytes`.
+    Bytes,
+    /// `Map<K, V>`.
+    Map(Box<ValTy>, Box<ValTy>),
+    /// `Set<T>`.
+    Set(Box<ValTy>),
+    /// `Seq<T>`.
+    Seq(Box<ValTy>),
+    /// A function value whose parameters are all read parameters.
+    Fn(Vec<ValTy>, Box<ValTy>),
     /// The `Io` capability.
     Io,
     /// The `n`th type parameter of the declaration a
@@ -393,6 +414,9 @@ pub struct Const {
     pub loc: Loc,
     pub slots: u32,
     pub body: Expr,
+    /// The concrete types of its frame, `ret` its declared type, for the
+    /// compiled mode (design 713); the interpreter does not read them.
+    pub types: Option<Box<FuncTypes>>,
 }
 
 /// A test function.
@@ -640,9 +664,11 @@ pub enum Expr {
     Show(Box<Expr>),
     /// `T(value)`, a lossless conversion: the same number as a `to`. The
     /// checker admits only pairs where every value of the source fits.
+    /// `loc` is the conversion's, for a backend that refuses it.
     Widen {
         value: Box<Expr>,
         to: Num,
+        loc: Loc,
     },
     /// `R.of(value)`: `Some(value)` when `check` holds, else `None`.
     RefineOf {
@@ -885,11 +911,13 @@ pub enum Stmt {
         inclusive: bool,
         body: Expr,
     },
-    /// `for p in list`.
+    /// `for p in list`. `loc` is the iterable's: where a `Seq`'s steps
+    /// run when the body has no location of its own (BK-17).
     ForEach {
         pat: Pat,
         items: Expr,
         body: Expr,
+        loc: Loc,
     },
     /// `guard let Some(p) = e else { }` or `guard let Ok(p) = e else x { }`.
     Guard {

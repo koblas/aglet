@@ -1,0 +1,164 @@
+//! The `String` and `Bytes` members and `std.string`'s joins (DOC-SPEC
+//! 13; design 713): calls of `agl-rt`'s `text.rs` over `{ ptr, off, len }`.
+//! `Bytes` has the `String` layout; neither carries a count (BK-15).
+
+use super::{Fn, R, V, no};
+use agl_ir::{IntTy, Loc, ValTy};
+
+const INT: ValTy = ValTy::Int(IntTy::Int);
+
+impl Fn<'_, '_> {
+    /// A runtime call returning a pointer to a `Str`, loaded as `ty`.
+    fn text_call(&mut self, call: &str, ty: ValTy) -> R<V> {
+        let r = self.t();
+        self.line(&format!("{r} = call ptr @{call}"));
+        self.load(ty, &r)
+    }
+
+    /// The byte length of a `String` or `Bytes`.
+    fn byte_len(&mut self, v: &V) -> String {
+        let n = self.t();
+        self.line(&format!("{n} = extractvalue %str {}, 2", v.op));
+        n
+    }
+
+    /// `owner.name` on the evaluated arguments `vals`, receiver first.
+    pub(super) fn text_member(&mut self, owner: &str, name: &str, vals: &[V], loc: Loc) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
+        let mut ps = Vec::new();
+        for v in vals {
+            ps.push(match v.ty {
+                ValTy::Str | ValTy::Bytes => self.spill(v)?,
+                _ => v.op.clone(),
+            });
+        }
+        let p = |k: usize| ps.get(k).cloned();
+        let (Some(a), recv) = (p(0), vals.first()) else {
+            return match (owner, name) {
+                ("Bytes", "empty") => {
+                    let e = self.lit(b"");
+                    Ok(V {
+                        op: e.op,
+                        ty: ValTy::Bytes,
+                    })
+                }
+                _ => refuse(),
+            };
+        };
+        let Some(recv) = recv.cloned() else {
+            return refuse();
+        };
+        let ty = recv.ty.clone();
+        match (owner, name, p(1), p(2)) {
+            ("String", "len", ..) => {
+                let r = self.t();
+                self.line(&format!("{r} = call i64 @agl_rt_str_len(ptr {a})"));
+                Ok(V { op: r, ty: INT })
+            }
+            ("Bytes", "len", ..) => Ok(V {
+                op: self.byte_len(&recv),
+                ty: INT,
+            }),
+            ("String", "is_empty", ..) => {
+                let n = self.byte_len(&recv);
+                let r = self.t();
+                self.line(&format!("{r} = icmp eq i64 {n}, 0"));
+                Ok(V {
+                    op: r,
+                    ty: ValTy::Bool,
+                })
+            }
+            ("String", "contains" | "starts_with" | "ends_with", Some(b), _) => {
+                let how = match name {
+                    "contains" => 0,
+                    "starts_with" => 1,
+                    _ => 2,
+                };
+                let r = self.t();
+                self.line(&format!(
+                    "{r} = call i1 @agl_rt_str_has(ptr {a}, ptr {b}, i32 {how})"
+                ));
+                Ok(V {
+                    op: r,
+                    ty: ValTy::Bool,
+                })
+            }
+            ("String", "find", Some(b), _) => {
+                let r = self.t();
+                self.line(&format!(
+                    "{r} = call i64 @agl_rt_str_find(ptr {a}, ptr {b})"
+                ));
+                self.found(r)
+            }
+            ("Bytes", "get", Some(i), _) => {
+                let r = self.t();
+                self.line(&format!(
+                    "{r} = call i64 @agl_rt_bytes_get(ptr {a}, i64 {i})"
+                ));
+                self.found(r)
+            }
+            ("String" | "Bytes", "slice", Some(from), Some(to)) => {
+                let is = i32::from(owner == "Bytes");
+                self.text_call(
+                    &format!("agl_rt_text_slice(ptr {a}, i64 {from}, i64 {to}, i32 {is})"),
+                    ty,
+                )
+            }
+            ("String" | "Bytes", "compact", ..) => {
+                self.text_call(&format!("agl_rt_text_compact(ptr {a})"), ty)
+            }
+            ("String", "trim", ..) => self.text_call(&format!("agl_rt_str_trim(ptr {a})"), ty),
+            ("String", "upper" | "lower", ..) => {
+                self.text_call(&format!("agl_rt_str_{name}(ptr {a})"), ty)
+            }
+            ("String", "replace", Some(from), Some(to)) => self.text_call(
+                &format!("agl_rt_str_replace(ptr {a}, ptr {from}, ptr {to})"),
+                ty,
+            ),
+            ("String", "split" | "lines" | "scalars", b, _) => {
+                let (e, args) = match (name, b) {
+                    ("split", Some(b)) => (ValTy::Str, format!("ptr {a}, ptr {b}")),
+                    ("lines", _) => (ValTy::Str, format!("ptr {a}")),
+                    ("scalars", _) => (INT, format!("ptr {a}")),
+                    _ => return refuse(),
+                };
+                let r = self.t();
+                self.line(&format!("{r} = call ptr @agl_rt_str_{name}({args})"));
+                Ok(V {
+                    op: r,
+                    ty: ValTy::List(Box::new(e)),
+                })
+            }
+            ("String", "to_bytes", ..) => Ok(V {
+                op: recv.op,
+                ty: ValTy::Bytes,
+            }),
+            ("Bytes", "zeroed", ..) => {
+                self.text_call(&format!("agl_rt_bytes_zeroed(i64 {a})"), ValTy::Bytes)
+            }
+            ("Bytes", "to_string", ..) => {
+                let ok = self.t();
+                self.line(&format!("{ok} = call i1 @agl_rt_bytes_utf8(ptr {a})"));
+                let s = V {
+                    op: recv.op,
+                    ty: ValTy::Str,
+                };
+                self.option(ValTy::Str, &ok, &s)
+            }
+            ("string", "concat", ..) => {
+                self.text_call(&format!("agl_rt_str_join(ptr {a}, ptr null)"), ValTy::Str)
+            }
+            ("string", "join", Some(sep), _) => {
+                self.text_call(&format!("agl_rt_str_join(ptr {a}, ptr {sep})"), ValTy::Str)
+            }
+            _ => refuse(),
+        }
+    }
+
+    /// `Some(r)` of an `Option<Int>` when `r` is not -1, else `None`.
+    fn found(&mut self, r: String) -> R<V> {
+        let ok = self.t();
+        self.line(&format!("{ok} = icmp sge i64 {r}, 0"));
+        self.option(INT, &ok, &V { op: r, ty: INT })
+    }
+}

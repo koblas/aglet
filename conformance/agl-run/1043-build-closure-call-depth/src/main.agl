@@ -1,0 +1,21 @@
+module app
+
+// StackOverflow at the `calls` limit through function values: each call of
+// a closure is one call, as in agl run (BK-6, ruling of 11 Dec).
+fn deep(n: Int, again: fn(Int, fn(Int) -> Int) -> Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return 1 + again(n - 1, fn(m) { m })
+}
+
+fn step(n: Int, f: fn(Int) -> Int) -> Int {
+  let g = fn(k: Int) -> Int { deep(k, step) }
+  return f(g(n))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let same = fn(m: Int) -> Int { m }
+  io.console.print(f"{step(args.len() + 60, same)}")?
+  return Ok(())
+}
