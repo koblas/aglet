@@ -335,33 +335,43 @@ ruling #700.
 
 ## Recommendation: the runtime's language
 
-**Rust**, as GT-1 chose for the spike, now as the recommendation (GT-15).
+The goal is a self-contained system, as Go's is: a program is one static file that needs nothing from the
+machine but the kernel, and in the end the runtime is written in the language itself. Go reached that in stages.
+Its runtime was C, built by a C compiler shipped inside the Go toolchain, until Go 1.4 and 1.5 translated it to
+Go. On Linux it never used libc: it makes system calls through small assembly stubs and starts threads with raw
+`clone`. Threads are the kernel's; the runtime only asks for them.
 
-For Rust:
-- a Rust panic is the trap: it unwinds through LLVM landing pads under `__gcc_personality_v0`, or `rust_eh_personality` in the static build, and is caught by
-  `catch_unwind` at the task's entry, on three platforms with no platform code;
-- `naked_asm!` holds the switch;
-- std gives threads, the OS calls and the allocator;
-- DOC-SPEC 15's operating-system paragraph assumes it, though DOC-SPEC 16 lists that paragraph as stale;
-- the static musl build was shown working (above);
-- the runtime shares the bootstrap's toolchain.
+The recommendation (GT-15) follows the same path in two stages:
 
-Against Rust, three hazards were found, and each is contained:
-1. **The panic count is per thread.** A switch during unwinding corrupts it. This is now detected (above), and
-   the compiler must never emit a switch point on a cleanup path. DOC-SPEC 10 already says an abandon action
-   must not wait.
-2. **Thread-locals can be cached across a switch.** The runtime reads its TLS behind a non-inlined function
-   (spike 1). This is a review rule for runtime code.
-3. **A panic inside an `extern "C"` runtime function aborts.** Only `rt_trap` and the allocating calls (which
-   raise `OutOfMemory`) are `extern "C-unwind"`. Every other `rt_*` function must end the process with a
-   message rather than panic.
+1. **Bootstrap: Rust without its standard library (`no_std`).** The runtime makes system calls itself (`mmap`,
+   `clone`, `futex`, `sigaltstack`, `write`) and links no libc on Linux, as Go does. macOS and OpenBSD keep a
+   stable interface only through the system library, so there the runtime calls it, as Go does too. Rust adds
+   nothing to the toolchain, since the bootstrap compiler is already Rust, and Rust compiles through LLVM, as
+   the generated code does.
+2. **End state: the runtime in AGL.** It is ported once `agl build` exists, as Go's was. That needs a
+   runtime-only dialect (raw memory, atomics, inline assembly, system calls, code with no task, counts or traps
+   under it), which is a language decision for the user (GT-18, ruling #705).
 
-The alternatives are C or Zig with the system unwinder, or AGL itself. C or Zig would need the trap raised
-through `_Unwind_RaiseException` with a personality of the runtime's own. That is more code and gives nothing
-measured here. AGL itself cannot be used until `agl build` exists.
+**What the spike proved, and what `no_std` changes.** The spike runtime uses Rust's standard library. These
+parts carry over unchanged: the switch in `naked_asm!`, the guard pages and probes, the entry check, the count
+switch, the marking, and the lowering of traps, `defer` and return traces in IR. These do not:
 
-The static build counts for Rust as well. With `rust_eh_personality` on the landing pads, the runtime and the
-LLVM objects link into one static musl file, which is the pure build DOC-SPEC 15 asks for.
+| The spike uses | Under `no_std` |
+| --- | --- |
+| A trap is a Rust panic, raised by std and caught with `catch_unwind` | The runtime raises the trap with `_Unwind_RaiseException` and catches it at the task's entry with a personality routine of its own, which the landing pads name. The unwinder is LLVM's libunwind, linked statically. Not measured; it is the work this spike avoided by using std |
+| `std::thread` for workers | `clone` with a stack the runtime maps, and `futex` to park |
+| `malloc` from libc | An allocator of the runtime's own over `mmap` |
+| `std::thread::panicking()` to detect a switch while unwinding | A flag the runtime sets in its raise path and clears at the catch |
+
+**The rules for runtime code** stay, restated without std:
+1. A switch point is never reached while a trap unwinds (GT-13): the runtime's own flag detects it.
+2. No thread-local is cached across a switch: the runtime reads its per-worker state behind a non-inlined call
+   (spike 1).
+3. Only the raise path and the allocating calls (which raise `OutOfMemory`) may unwind; every other `rt_*` call
+   ends the process with a message on failure.
+
+**Alternatives.** C or Zig with the same unwinder would do the same work as `no_std` Rust, in a second language
+next to the bootstrap's. A runtime in AGL now is not possible until `agl build` exists.
 
 ## Seen, not filed
 
