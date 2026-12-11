@@ -1,0 +1,129 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 Copies table and rule 3: a mutation through one owner never
+// shows through another, and a value with one owner is updated in place.
+let base: List<Int> = [2, 3]
+
+fn get_base() -> List<Int> { base }
+
+type Bag = { items: List<Int>, name: String }
+
+fn grow(xs: mut List<Int>, n: Int) {
+  xs.push(n)
+}
+
+fn keep(xs: List<Int>) -> List<Int> { xs }
+
+fn show(xs: List<Int>) -> String {
+  var out = "["
+  for x in xs {
+    out = f"{out} {x}"
+  }
+  return f"{out} ]"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  var a = [1, 2, z + 3]
+  let b = a
+  a.push(4)
+  io.console.print(f"let: {show(a)} {show(b)}")?
+
+  var c = a
+  let _ = c.replace(0, 100)
+  io.console.print(f"var: {show(a)} {show(c)}")?
+
+  let bag = Bag(items: a, name: "bag")
+  a.push(5)
+  io.console.print(f"field: {show(a)} {show(bag.items)} {bag.name}")?
+
+  let snap = fn() -> List<Int> { a }
+  a.push(6)
+  var back = snap()
+  back.push(7)
+  io.console.print(f"capture: {show(a)} {show(snap())} {show(back)}")?
+
+  let before = a
+  grow(mut a, 8)
+  io.console.print(f"mut arg: {show(a)} {show(before)}")?
+
+  var kept = keep(a)
+  kept.push(9)
+  io.console.print(f"returned param: {show(a)} {show(kept)}")?
+
+  var outer = [[1], [2, 3]]
+  var inner = outer.get(0).or([])
+  inner.push(2)
+  io.console.print(f"get: {show(outer.get(0).or([]))} {show(inner)}")?
+  let shared = outer
+  let _ = outer.replace(1, [9])
+  io.console.print(f"nested: {show(outer.get(1).or([]))} {show(shared.get(1).or([]))}")?
+
+  var m: Map<String, List<Int>> = Map.from([("k", [1])])
+  var from_map = m.get("k").or([])
+  from_map.push(2)
+  let key = "k"
+  io.console.print(f"map get: {show(m.get(key).or([]))} {show(from_map)}")?
+
+  for x in a {
+    a.push(x)
+  }
+  io.console.print(f"for over self: {a.len()}")?
+
+  var big: List<Int> = []
+  var i = 0
+  while i < 10000 {
+    big.push(i)
+    i = i + 1
+  }
+  let popped = big.pop()
+  let removed = big.remove(0)
+  let replaced = big.replace(1, -1)
+  io.console
+    .print(
+      f"loop: {big.len()} {string.debug(popped)} {string.debug(removed)} {string.debug(replaced)} {string.debug(big.first())} {string.debug(big.last())} {string.debug(big.get(20000))}",
+    )?
+  var tail = big.slice(from: 9995, to: 9998)
+  tail.append([42, 43])
+  io.console.print(f"slice: {show(tail)} {big.len()}")?
+  let none: Option<Int> = big.get(-1)
+  let nothing: List<Int> = []
+  io.console.print(f"empty: {nothing.is_empty()} {string.debug(none)} {string.debug(tail)}")?
+  let e = [1]
+  let nothing_list: Option<List<Int>> = None
+  var h = nothing_list.or(e)
+  h.push(2)
+  let no_items: List<Int> = []
+  var r = no_items.fold(e, fn(acc, x) { acc })
+  r.push(3)
+  let cond = args.len() > 0
+  var pick = if cond { [0] } else { e }
+  pick.push(4)
+  var gb = get_base()
+  gb.push(5)
+  io.console
+    .print(f"pass through: {show(e)} {show(h)} {show(r)} {show(pick)} {show(base)} {show(gb)}")?
+
+  var shared_map: Map<String, List<Int>> = Map.from([("k", [1]), ("j", [7])])
+  let snap_map = shared_map
+  var taken = shared_map.remove("k").or([])
+  taken.push(2)
+  let k_key = "k"
+  io.console
+    .print(f"map remove: {show(snap_map.get(k_key).or([]))} {show(taken)} {shared_map.len()}")?
+
+  var d = [1]
+  let ds = d.seq()
+  d.push(2)
+  io.console.print(f"seq holds: {ds.count()} {d.len()}")?
+  var w = [1, 2]
+  var n = 0
+  while n < 3 {
+    w.push(n)
+    io.console.print(f"loop show: {show(w)}")?
+    n = n + 1
+  }
+  return Ok(())
+}

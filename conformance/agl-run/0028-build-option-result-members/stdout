@@ -1,0 +1,5 @@
+option true true 8 -1
+map Some("<8>") and_then None None
+ok_or Ok(8) Err("missing")
+result true true 40 -1 Some(40) None
+map_err Err("NEGATIVE") chain Ok(410) Err("negative")

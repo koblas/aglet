@@ -35,6 +35,7 @@ fn link_in(dir: &Path, ll: &str, out: &Path) -> Result<(), String> {
         .arg(&ll_path)
         .arg(&rt_path)
         .arg("-lpthread")
+        .arg("-lm")
         .arg("-o")
         .arg(&exe)
         .output()

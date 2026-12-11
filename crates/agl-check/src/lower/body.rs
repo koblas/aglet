@@ -44,6 +44,8 @@ struct Open {
     /// Each capture, in the order first read: its slot in the enclosing
     /// frame and in this one.
     captures: Vec<(u32, u32)>,
+    /// The type of each slot a binding or capture fills (design 713).
+    slot_tys: HashMap<u32, Ty>,
 }
 
 /// The state of one body: its frames' slots.
@@ -75,6 +77,8 @@ struct Body<'c, 'a> {
     /// The type of each slot of the function's own frame that a binding
     /// or the receiver fills, in this instance (design 707).
     slot_tys: HashMap<u32, Ty>,
+    /// The types of the lambdas lowered so far (design 713).
+    lambda_tys: Vec<ir::LambdaTypes>,
 }
 
 use mono::not_built;
@@ -234,7 +238,8 @@ pub(crate) fn const_value(ast: &Ast<'_>, c: u32) -> Option<u32> {
         .last()
 }
 
-pub(super) fn constant(cx: &Cx<'_>, c: u32, name: String) -> ir::Const {
+/// Constant `c`, of declared type `ty`.
+pub(super) fn constant(cx: &Cx<'_>, c: u32, name: String, ty: &Ty) -> ir::Const {
     let mut b = Body::new(cx);
     let loc = b.loc(c);
     let body = match const_value(&cx.ast, c) {
@@ -259,6 +264,7 @@ pub(super) fn constant(cx: &Cx<'_>, c: u32, name: String) -> ir::Const {
         loc,
         slots: b.next,
         body,
+        types: Some(b.frame_types(ty)),
     }
 }
 
@@ -277,17 +283,48 @@ impl<'c, 'a> Body<'c, 'a> {
             in_old: false,
             err_arm: None,
             slot_tys: HashMap::new(),
+            lambda_tys: Vec::new(),
         }
     }
 
     /// The frame's types, the result's `ret` (design 707).
     fn frame_types(&self, ret: &Ty) -> Box<ir::FuncTypes> {
-        let one =
-            |t: Option<&Ty>| t.map_or_else(valty::untyped, |t| valty::val_ty(self.cx.ids, t, &[]));
+        let one = |t: Option<&Ty>| {
+            t.map_or_else(valty::untyped, |t| {
+                valty::val_ty(self.cx.ids, self.cx.env, t, &[])
+            })
+        };
         Box::new(ir::FuncTypes {
             slots: (0..self.next).map(|s| one(self.slot_tys.get(&s))).collect(),
             ret: one(Some(&self.ty(ret))),
+            lambdas: self.lambda_tys.clone(),
         })
+    }
+
+    /// The types of lambda `id`, node `n`, whose frame `open` is (design
+    /// 713). A lambda the type pass did not type gets none.
+    fn lambda_types(&mut self, n: u32, id: usize, open: &Open) {
+        let Some(Ty::Fn(ps, ret)) = self.facts().and_then(|f| f.lambda_tys.get(&n)).cloned() else {
+            return;
+        };
+        let Ok(lambda) = u32::try_from(id) else {
+            return;
+        };
+        let one = |t: &Ty| valty::val_ty(self.cx.ids, self.cx.env, &self.ty(t), &[]);
+        let slots = (0..open.next)
+            .map(|s| open.slot_tys.get(&s).map_or_else(valty::untyped, one))
+            .collect();
+        let params = ps.iter().map(|(_, t)| one(t)).collect();
+        let ret = one(&ret);
+        self.lambda_tys.push(ir::LambdaTypes {
+            lambda,
+            params,
+            frame: ir::FuncTypes {
+                slots,
+                ret,
+                lambdas: Vec::new(),
+            },
+        });
     }
 
     /// Fact type `t` in this instance.
@@ -650,6 +687,10 @@ impl<'c, 'a> Body<'c, 'a> {
     /// open lambda's), as the innermost frame reads it: each lambda inside
     /// `frame` captures it, outermost first.
     fn carry(&mut self, frame: usize, mut s: u32) -> u32 {
+        let mut ty = match frame.checked_sub(1) {
+            None => self.slot_tys.get(&s).cloned(),
+            Some(k) => self.open.get(k).and_then(|o| o.slot_tys.get(&s).cloned()),
+        };
         for o in self.open.iter_mut().skip(frame) {
             s = match o.captures.iter().find(|(outer, _)| *outer == s) {
                 Some(&(_, inner)) => inner,
@@ -657,9 +698,13 @@ impl<'c, 'a> Body<'c, 'a> {
                     let inner = o.next;
                     o.next += 1;
                     o.captures.push((s, inner));
+                    if let Some(t) = &ty {
+                        o.slot_tys.insert(inner, t.clone());
+                    }
                     inner
                 }
             };
+            ty = o.slot_tys.get(&s).cloned();
         }
         s
     }
@@ -732,11 +777,12 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         let s = self.fresh();
         self.frame_slots().insert(id, s);
-        if self.open.is_empty()
-            && let Some(t) = self.facts().and_then(|f| f.bindings.get(&id))
-        {
+        if let Some(t) = self.facts().and_then(|f| f.bindings.get(&id)) {
             let t = self.ty(t);
-            self.slot_tys.insert(s, t);
+            match self.open.last_mut() {
+                Some(o) => o.slot_tys.insert(s, t),
+                None => self.slot_tys.insert(s, t),
+            };
         }
         s
     }
@@ -1649,6 +1695,7 @@ impl<'c, 'a> Body<'c, 'a> {
         Expr::Widen {
             value: Box::new(self.arg_value(*a)),
             to: num(to),
+            loc: self.loc(n),
         }
     }
 
@@ -1702,8 +1749,9 @@ impl<'c, 'a> Body<'c, 'a> {
             .filter_map(|id| self.held(id))
             .filter(|s| open.captures.iter().any(|(outer, _)| outer == s))
             .collect();
+        let id = self.cx.lambdas.borrow().len();
+        self.lambda_types(n, id, &open);
         let mut all = self.cx.lambdas.borrow_mut();
-        let id = all.len();
         all.push(ir::Lambda {
             loc,
             params,
@@ -2214,6 +2262,7 @@ impl<'c, 'a> Body<'c, 'a> {
             pat,
             items,
             body: self.expr(b),
+            loc: self.loc(it),
         }
     }
 

@@ -1,0 +1,16 @@
+module app
+
+// A contract report that shows a function value prints it as agl run does.
+fn apply(g: fn(Int) -> Int, x: Int) -> Int
+  requires x >= 0
+{
+  g(x)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let inc = fn(n: Int) -> Int { n + 1 }
+  io.console.print(f"{apply(inc, z)}")?
+  io.console.print(f"{apply(inc, z - 1)}")?
+  return Ok(())
+}

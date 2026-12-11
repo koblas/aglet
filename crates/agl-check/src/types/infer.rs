@@ -665,6 +665,10 @@ pub(crate) fn check_file(
     w.facts.bindings = (w.bindings.iter())
         .map(|(&id, t)| (id, w.tab.settle(t)))
         .collect();
+    let lambdas = std::mem::take(&mut w.facts.lambda_tys);
+    w.facts.lambda_tys = (lambdas.into_iter())
+        .map(|(n, t)| (n, w.tab.settle(&t)))
+        .collect();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -991,6 +995,9 @@ pub(crate) struct Facts {
     /// Each scoped literal that takes resources from its surroundings: the
     /// bindings it takes (design 048).
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
+    /// Each lambda's function type, settled, for the compiled backend
+    /// (design 713).
+    pub(crate) lambda_tys: HashMap<u32, Ty>,
     /// What `agl query interval` found at [`Env::interval_at`], in its
     /// unit (design 633).
     pub(crate) interval: Option<crate::query::interval::Answer>,
@@ -2352,7 +2359,9 @@ impl Walk<'_, '_> {
                 self.closures.push((n, result.clone()));
                 // A parameter written `mut` or `take` keeps its mode in the
                 // closure's type (`cell.with(io, fn(mut s) { … })`).
-                Ty::Fn(f.params.clone(), Box::new(result))
+                let t = Ty::Fn(f.params.clone(), Box::new(result));
+                self.facts.lambda_tys.insert(n, t.clone());
+                t
             }
             SyntaxKind::LetStmt | SyntaxKind::VarStmt => {
                 self.binding(&f);

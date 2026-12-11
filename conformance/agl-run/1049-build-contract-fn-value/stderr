@@ -1,0 +1,4 @@
+src/main.agl:14:23: trap Contract: `requires x >= 0` is false; g = <fn>, x = -1
+  src/main.agl:14:23
+  src/main.agl:14:23
+  src/main.agl:10:1

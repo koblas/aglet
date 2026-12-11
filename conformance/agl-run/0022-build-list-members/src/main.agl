@@ -1,0 +1,61 @@
+module app
+
+import std.list
+import std.string
+
+// DOC-SPEC 13 "Collections": the eager List members, each result a new
+// buffer (DOC-SPEC 10 Copies table).
+type Person = { name: String, age: Int }
+
+fn by_age(p: Person) -> Int {
+  p.age
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let xs = [5, 3, 8, 1, 9, 2, z + 7]
+  let doubled = xs.map(fn(x) { x * 2 })
+  let odd = xs.filter(fn(x) { x % 2 == 1 })
+  let total = xs.fold(0, fn(acc, x) { acc + x })
+  io.console.print(f"map {string.debug(doubled)}")?
+  io.console.print(f"filter {string.debug(odd)} fold {total}")?
+  let some_big = xs.any(fn(x) { x > 8 })
+  let all_pos = xs.all(fn(x) { x > 0 })
+  let found = xs.find(fn(x) { x > 5 })
+  io.console.print(f"any {some_big} all {all_pos} find {string.debug(found)}")?
+  io.console.print(f"reverse {string.debug(xs.reverse())} sort {string.debug(xs.sort())}")?
+  io.console.print(f"contains {xs.contains(8)} {xs.contains(4)} source {string.debug(xs)}")?
+  io.console.print(f"enumerate {string.debug(xs.slice(from: 0, to: 3).enumerate())}")?
+  let words = ["pear", "fig", "apple"]
+  io.console.print(f"zip {string.debug(xs.zip(words))}")?
+  io.console.print(f"sorted words {string.debug(words.sort())}")?
+  let people = [
+    Person(name: "ann", age: 30),
+    Person(name: "bob", age: 25),
+    Person(name: "cy", age: 30),
+    Person(name: "di", age: 25),
+  ]
+  let ages = people.sort_by(by_age)
+  let age_names = ages.map(fn(p) { p.name })
+  io.console.print(f"sort_by stable {string.debug(age_names)}")?
+  let names = people.sort_by(fn(p) { p.name })
+    .reverse()
+  let name_names = names.map(fn(p) { p.name })
+  io.console.print(f"by name {string.debug(name_names)}")?
+  let reps = list.repeat("ab", count: 3)
+  io.console.print(f"repeat {string.debug(reps)}")?
+  io.console.print(f"concat {string.debug(list.concat([[1, 2], [], [3]]))}")?
+  let (ls, rs) = list.unzip([(1, "a"), (2, "b")])
+  io.console.print(f"unzip {string.debug(ls)} {string.debug(rs)}")?
+  let nested = [[3, 1], [2], [3, 0]]
+  let pairs = [(3, "b"), (1, "z"), (3, "a")]
+  let same = nested == [[3, 1], [2], [3, 0]]
+  let differ = nested == [[3, 1], [2]]
+  io.console.print(f"equal lists {string.debug(pairs)} {same} {differ}")?
+  var sum = 0
+  for p in people {
+    sum = sum + p.age
+  }
+  io.console.print(f"for {sum} {people.len()} {string.debug(people.first())}")?
+  return Ok(())
+}

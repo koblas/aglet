@@ -141,6 +141,7 @@ fn program(errors: bool) -> Program {
         loc,
         slots: 0,
         body: Expr::List(items),
+        types: None,
     });
     prog.funcs.push(Func {
         name: "app.test_holds".into(),

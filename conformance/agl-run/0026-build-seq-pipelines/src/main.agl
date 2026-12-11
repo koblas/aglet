@@ -1,0 +1,94 @@
+module app
+
+import std.string
+
+// DOC-SPEC 13 "Sequences" and DOC-SPEC 15: a Seq is a tree of sources and
+// adapters that never changes; each traversal builds its own cursor.
+fn collatz(n: Int) -> Option<(Int, Int)> {
+  if n == 1 {
+    return None
+  }
+  if n % 2 == 0 {
+    return Some((n, n / 2))
+  }
+  return Some((n, 3 * n + 1))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let evens = Seq.range(from: z, to: 20)
+    .filter(fn(x) { x % 2 == 0 })
+  let squares = evens.map(fn(x) { x * x })
+  io.console
+    .print(
+      f"twice {string.debug(squares.to_list())} {string.debug(squares.to_list())} {squares.count()}",
+    )?
+  let naturals = Seq.count_from(1)
+  let firsts = naturals.skip(2).limit(5).to_list()
+  io.console.print(f"infinite {string.debug(firsts)} {string.debug(naturals.first())}")?
+  let ones = Seq.repeat("x").limit(3).to_list()
+  let none: Seq<Int> = Seq.empty()
+  io.console
+    .print(
+      f"repeat {string.debug(ones)} empty {none.count()} {string.debug(none.first())} {string.debug(none.max())}",
+    )?
+  let steps = Seq.unfold(6, collatz).to_list()
+  io.console.print(f"unfold {string.debug(steps)}")?
+  let halves = Seq.range(from: 0, to: 10)
+    .filter_map(fn(x) {
+      if x % 3 == 0 {
+        Some(x / 3)
+      } else {
+        None
+      }
+    })
+  io.console.print(f"filter_map {string.debug(halves.to_list())}")?
+  let spread = Seq.range(from: 1, to: 4)
+    .flat_map(fn(n) { Seq.repeat(n).limit(n.max(0)) })
+  io.console.print(f"flat_map {string.debug(spread.to_list())}")?
+  let up = Seq.count_from(0)
+    .keep_while(fn(x) { x < 4 })
+  let down = Seq.range(from: 0, to: 8)
+    .skip_while(fn(x) { x < 5 })
+  io.console.print(f"while {string.debug(up.chain(down).to_list())}")?
+  let words = ["a", "b", "c"]
+  let zipped = words.seq().zip(Seq.count_from(10)).to_list()
+  let numbered = words.seq().enumerate().to_list()
+  io.console.print(f"zip {string.debug(zipped)} enumerate {string.debug(numbered)}")?
+  let groups = Seq.range(from: 0, to: 7).chunks(3).to_list()
+  io.console.print(f"chunks {string.debug(groups)}")?
+  let r = Seq.range(from: 1, to: 6)
+  let total = r.fold(0, fn(acc, x) { acc + x })
+  let found = r.find(fn(x) { x > 3 })
+  let has5 = r.any(fn(x) { x == 5 })
+  let below5 = r.all(fn(x) { x < 5 })
+  io.console
+    .print(
+      f"consume {total} {string.debug(r.first())} {string.debug(r.last())} {string.debug(found)} {has5} {below5}",
+    )?
+  io.console
+    .print(
+      f"min max {string.debug(words.seq().min())} {string.debug(words.seq().max())} {string.debug(Seq.range(from: 3, to: 9).to_set())}",
+    )?
+  match r.split_first() {
+    Some((head, rest)) => {
+      io.console.print(f"split {head} {string.debug(rest.to_list())} {string.debug(r.to_list())}")?
+    },
+    None => {
+      io.console.print("empty")?
+    },
+  }
+  var xs = [1, 2, 3]
+  let view = xs.seq()
+    .map(fn(x) { x * 100 })
+  xs.push(4)
+  io.console.print(f"source kept {string.debug(view.to_list())} {string.debug(xs)}")?
+  var hits = 0
+  for x in Seq.count_from(0)
+    .map(fn(x) { x * 3 })
+    .limit(4) {
+    hits = hits + x
+  }
+  io.console.print(f"for {hits}")?
+  return Ok(())
+}

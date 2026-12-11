@@ -1,0 +1,55 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 Copies table: a value taken out of a `Result` or an `Option`
+// with `?`, `ok`, `ok_or` or `map_err` gains an owner; mutating it never
+// changes the source.
+fn first_len(r: Result<List<Int>, String>) -> Result<Int, String> {
+  var x = r?
+  let _ = x.replace(0, 100)
+  return Ok(x.len())
+}
+
+fn from_option(o: Option<List<Int>>) -> Result<Int, String> {
+  var y = o.ok_or("none")?
+  y.push(9)
+  return Ok(y.len())
+}
+
+fn from_ok(r: Result<List<Int>, String>) -> Option<Int> {
+  var z = r.ok()?
+  z.push(7)
+  return Some(z.len())
+}
+
+fn from_map_err(r: Result<List<Int>, String>) -> Result<Int, Natural> {
+  var w = r.map_err(fn(e) { e.len() })?
+  w.push(5)
+  return Ok(w.len())
+}
+
+fn store(r: Result<List<Int>, String>) -> Result<List<List<Int>>, String> {
+  var all: List<List<Int>> = []
+  all.push(r?)
+  var inner = all.get(0).or([])
+  inner.push(4)
+  return Ok(all)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let r: Result<List<Int>, String> = Ok([1, z + 2])
+  let o = Some([1])
+  let a = first_len(r)
+  let b = from_option(o)
+  let c = from_ok(r)
+  let d = from_map_err(r)
+  let e = store(r)
+  io.console
+    .print(
+      f"{string.debug(a)} {string.debug(b)} {string.debug(c)} {string.debug(d)} {string.debug(e)}",
+    )?
+  io.console.print(f"r: {string.debug(r)} o: {string.debug(o)}")?
+  return Ok(())
+}

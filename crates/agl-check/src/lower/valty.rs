@@ -3,16 +3,22 @@
 //! there is [`ir::ValTy::Other`], which the backend refuses.
 
 use super::Ids;
-use crate::types::{Def, ParamId, Prim, Ty};
+use crate::types::{Def, Env, Mode, ParamId, Prim, Ty};
 use agl_ir::{self as ir, FloatTy, IntTy, ValTy};
 
 /// The deepest type converted; deeper is [`ValTy::Other`].
 const MAX_DEPTH: usize = 256;
 
 /// Type `t` as a [`ValTy`]; a type parameter in `params` is
-/// [`ValTy::Param`] of its position, any other is [`ValTy::Other`].
-pub(super) fn val_ty(ids: &Ids, t: &Ty, params: &[ParamId]) -> ValTy {
-    walk(ids, t, params, 0)
+/// [`ValTy::Param`] of its position, any other is [`ValTy::Other`]. A
+/// refinement is its base type (DOC-SPEC 4).
+pub(super) fn val_ty(ids: &Ids, env: &Env<'_>, t: &Ty, params: &[ParamId]) -> ValTy {
+    walk(&Cx { ids, env }, t, params, 0)
+}
+
+struct Cx<'a, 'e> {
+    ids: &'a Ids,
+    env: &'a Env<'e>,
 }
 
 /// The [`ValTy::Other`] of a value lowering does not type.
@@ -20,7 +26,7 @@ pub(super) fn untyped() -> ValTy {
     ValTy::Other("a value lowering does not type".into())
 }
 
-fn walk(ids: &Ids, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
+fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
     if depth > MAX_DEPTH {
         return ValTy::Other("a type nested too deep".into());
     }
@@ -38,11 +44,34 @@ fn walk(ids: &Ids, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
             .and_then(|i| u32::try_from(i).ok())
             .map_or_else(|| ValTy::Other(format!("{t:?}")), ValTy::Param),
         Ty::Named(Def::Prelude("Io"), _) => ValTy::Io,
-        Ty::Named(Def::Prelude("List"), args) => match args.as_slice() {
-            [item] => ValTy::List(Box::new(walk(ids, item, params, depth + 1))),
-            _ => ValTy::Other(format!("{t:?}")),
-        },
-        Ty::Named(def, args) => match named(ids, def) {
+        // `Natural`, `Positive` and `Byte` refine `Int`.
+        Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => {
+            ValTy::Int(IntTy::Int)
+        }
+        Ty::Named(Def::Prelude(c @ ("List" | "Set" | "Seq" | "Map")), args) => {
+            let one = |x: &Ty| Box::new(walk(ids, x, params, depth + 1));
+            match (*c, args.as_slice()) {
+                ("List", [item]) => ValTy::List(one(item)),
+                ("Set", [item]) => ValTy::Set(one(item)),
+                ("Seq", [item]) => ValTy::Seq(one(item)),
+                ("Map", [k, v]) => ValTy::Map(one(k), one(v)),
+                _ => ValTy::Other(format!("{t:?}")),
+            }
+        }
+        // A `mut` or `take` parameter has no compiled form yet.
+        Ty::Fn(ps, ret) if ps.iter().all(|(m, _)| *m == Mode::Read) => ValTy::Fn(
+            ps.iter()
+                .map(|(_, p)| walk(ids, p, params, depth + 1))
+                .collect(),
+            Box::new(walk(ids, ret, params, depth + 1)),
+        ),
+        Ty::Named(Def::Pkg { .. }, _) if ids.env.refinement_base(t).is_some() => {
+            match ids.env.refinement_base(t) {
+                Some(base) => walk(ids, &base, params, depth + 1),
+                None => ValTy::Other(format!("{t:?}")),
+            }
+        }
+        Ty::Named(def, args) => match named(ids.ids, def) {
             Some(ty) => ValTy::Named {
                 ty,
                 args: all(args),
@@ -67,7 +96,7 @@ fn prim(p: Prim) -> ValTy {
         Prim::Float32 => ValTy::Float(FloatTy::Float32),
         Prim::Bool => ValTy::Bool,
         Prim::String => ValTy::Str,
-        Prim::Bytes => ValTy::Other("Bytes".into()),
+        Prim::Bytes => ValTy::Bytes,
     }
 }
 

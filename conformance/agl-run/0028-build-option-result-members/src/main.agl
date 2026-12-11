@@ -1,0 +1,44 @@
+module app
+
+import std.string
+
+// DOC-SPEC 13: the Option and Result members, with function arguments.
+fn half(n: Int) -> Option<Int> {
+  if n % 2 == 0 {
+    return Some(n / 2)
+  }
+  return None
+}
+
+fn checked(n: Int) -> Result<Int, String> {
+  if n < 0 {
+    return Err("negative")
+  }
+  return Ok(n * 10)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let a = Some(z + 8)
+  let none: Option<Int> = None
+  io.console.print(f"option {a.is_some()} {none.is_none()} {a.or(0)} {none.or(-1)}")?
+  let mapped = a.map(fn(x) { f"<{x}>" })
+  let still = none.map(fn(x) { x + 1 })
+  let chained = a.and_then(half).and_then(half).and_then(half).and_then(half)
+  io.console
+    .print(f"map {string.debug(mapped)} and_then {string.debug(chained)} {string.debug(still)}")?
+  let missing = "missing"
+  io.console.print(f"ok_or {string.debug(a.ok_or(missing))} {string.debug(none.ok_or(missing))}")?
+  let good = checked(z + 4)
+  let bad = checked(z - 4)
+  io.console
+    .print(
+      f"result {good.is_ok()} {bad.is_err()} {good.or(0)} {bad.or(-1)} {string.debug(good.ok())} {string.debug(bad.ok())}",
+    )?
+  let up = bad.map_err(fn(e) { e.upper() })
+  let plus = good.map(fn(x) { x + 1 })
+    .and_then(checked)
+  let back = good.and_then(fn(x) { checked(0 - x) })
+  io.console.print(f"map_err {string.debug(up)} chain {string.debug(plus)} {string.debug(back)}")?
+  return Ok(())
+}

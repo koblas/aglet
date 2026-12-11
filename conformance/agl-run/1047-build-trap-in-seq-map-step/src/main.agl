@@ -1,0 +1,19 @@
+module app
+
+// A trap inside a function a `Seq.map` step calls: the call is made at
+// the consumer's site, two adapters below it, as agl run records it.
+fn bump(x: Int) -> Int {
+  x * 1000000000000000000
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = args.len() + 1
+  let steps = Seq.count_from(start)
+    .map(bump)
+    .filter(fn(x) { x > 0 })
+  io.console.print("stepping")?
+  let xs = steps.limit(100)
+    .to_list()
+  io.console.print(f"{xs.len()}")?
+  return Ok(())
+}

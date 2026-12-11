@@ -1380,14 +1380,19 @@ impl<'a> Env<'a> {
 
     /// The declared type of a constant.
     pub(crate) fn const_type(&self, it: &Item) -> Ty {
-        let Some(ast) = self.ast(it.unit) else {
+        self.const_type_at(it.unit, it.node)
+    }
+
+    /// The declared type of the constant declared at `node` of `unit`.
+    pub(crate) fn const_type_at(&self, unit: usize, node: u32) -> Ty {
+        let Some(ast) = self.ast(unit) else {
             return Ty::Unknown;
         };
         let sc = Scope {
-            unit: it.unit,
+            unit,
             ..Scope::default()
         };
-        ast.nodes(it.node)
+        ast.nodes(node)
             .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
             .map(|c| self.lower(&sc, c))
             .unwrap_or(Ty::Unknown)

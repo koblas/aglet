@@ -1,0 +1,14 @@
+twice [0, 4, 16, 36, 64, 100, 144, 196, 256, 324] [0, 4, 16, 36, 64, 100, 144, 196, 256, 324] 10
+infinite [3, 4, 5, 6, 7] Some(1)
+repeat ["x", "x", "x"] empty 0 None None
+unfold [6, 3, 10, 5, 16, 8, 4, 2]
+filter_map [0, 1, 2, 3]
+flat_map [1, 2, 2, 3, 3, 3]
+while [0, 1, 2, 3, 5, 6, 7]
+zip [("a", 10), ("b", 11), ("c", 12)] enumerate [(0, "a"), (1, "b"), (2, "c")]
+chunks [[0, 1, 2], [3, 4, 5], [6]]
+consume 15 Some(1) Some(5) Some(4) true false
+min max Some("a") Some("c") Set.from([3, 4, 5, 6, 7, 8])
+split 1 [2, 3, 4, 5] [1, 2, 3, 4, 5]
+source kept [100, 200, 300] [1, 2, 3, 4]
+for 18

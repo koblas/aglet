@@ -76,11 +76,12 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Compiles | Refused for now |
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | Tasks, channels and `select` |
-| `Bool`, `()`, records, tuples, sums, recursive sums and error unions | Capabilities other than `io.console.print` |
-| `match`, `if`, `while`, `for` over an integer range, `break`, `continue`, `return` | Resources and `defer` |
-| Generic functions and types, one copy per set of type arguments | Lists (but `args.len()`), maps, closures, `Float` |
-| `requires` and `ensures`, `?` and the return trace | `--release` |
-| `io.console.print`, string literals, `f` strings | Foreign functions |
+| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | Capabilities other than `io.console.print` |
+| `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | Resources and `defer` |
+| Generic functions and types, one copy per set of type arguments | `par_map`, which runs on tasks |
+| `List`, `Map`, `Set` and `Seq`, with their members; closures and function values | `--release` |
+| `requires` and `ensures`, `?` and the return trace | |
+| `io.console.print`, `String` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
 
 A refused program stops the build with one line naming what does not compile:
 
@@ -88,15 +89,16 @@ A refused program stops the build with one line naming what does not compile:
 module app
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let names = ["ada", "grace"]
-  io.console.print(f"{names.len()} names")?
+  let sizes = [3, 5, 8]
+  let doubled = sizes.par_map(fn(n) { n * 2 })
+  io.console.print(f"{doubled.len()} sizes")?
   return Ok(())
 }
 ```
 
 <!-- agl: exit 2 -->
 ```text title="agl build"
-agl: src/main.agl:3:1: a list is not compiled yet
+agl: src/main.agl:5:17: `List.par_map` is not compiled yet
 ```
 
 `agl run` runs such a program in the interpreter.
@@ -134,7 +136,8 @@ prints `agl: stack overflow: the program ran out of native stack` and exits
 ## Not built yet
 
 - `--release`, and its check that no `todo` is left.
-- Tasks, capabilities other than the console, resources and collections.
+- Tasks (and `par_map`), capabilities other than the console, and resources.
+- Freeing: a compiled program never frees memory, so it has no heap limit, and a list or map that was ever shared is copied on its next change.
 - A program is not yet one static file: on Linux it links against the C library.
 
 ## See also

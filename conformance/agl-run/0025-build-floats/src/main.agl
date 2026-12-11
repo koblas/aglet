@@ -1,0 +1,71 @@
+module app
+
+import std.math
+import std.string
+
+// DOC-SPEC 4: Float and Float32 are IEEE 754, never trap, and compare by a
+// total order where NaN equals itself and sorts last and -0.0 == 0.0.
+// DOC-SPEC 12 "Text formats": Show writes the shortest text that reads back.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len().to_float()
+  let a = 0.1 + 0.2 + z
+  let third = 7.0 / 3.0
+  io.console.print(f"sum {a} third {third} int {12.0} neg {-2.5}")?
+  let tiny = 0.000025
+  let small = 0.0001
+  let big = 1.0e16
+  let bigger = 1.0e17
+  io.console.print(f"exp {tiny} {small} {big} {bigger} {1.0e300 * 10.0} {2.0e-310}")?
+  let zero = z
+  let inf = 1.0 / zero
+  let nan = zero / zero
+  let ninf = -1.0 / zero
+  io.console.print(f"special {inf} {ninf} {nan} {-0.0} {0.0 - zero}")?
+  io.console.print(f"nan eq {nan == nan} {nan != nan} {nan < 1.0} {1.0 < nan} {inf < nan}")?
+  io.console.print(f"zero eq {-0.0 == 0.0} {-0.0 < 0.0} {0.0 < -0.0}")?
+  let xs = [3.5, nan, -1.0, inf, 0.0, -0.0, ninf, 2.0]
+  io.console.print(f"sorted {string.debug(xs.sort())}")?
+  io.console
+    .print(
+      f"contains nan {xs.contains(nan)} debug {string.debug(nan)} {string.debug(inf)} {string.debug(ninf)} {string.debug(1.5)}",
+    )?
+  io.console
+    .print(
+      f"members {(-2.5).abs()} {2.0.min(nan)} {2.0.max(3.0)} {16.0.sqrt()} {2.0.pow(10.0)} {nan.is_nan()} {inf.is_finite()} {1.0.is_finite()}",
+    )?
+  io.console
+    .print(
+      f"round {string.debug(2.5.round())} {string.debug((-2.5).round())} {string.debug(2.7.floor())} {string.debug((-2.7).trunc())} {string.debug(nan.round())} {string.debug(1.0e30.floor())}",
+    )?
+  let p1 = Float.parse("3.25")
+  let p2 = Float.parse("abc")
+  let p3 = Float.parse("1e3")
+  io.console.print(f"parse {string.debug(p1)} {string.debug(p2)} {string.debug(p3)}")?
+  let f32: Float32 = 0.1
+  let g32: Float32 = 1.0e10
+  let h32 = f32 + f32 + f32
+  io.console
+    .print(f"float32 {f32} {g32} {h32} {h32.to_float()} {Float32.nearest(third)} {h32 < f32}")?
+  let n = 7
+  io.console
+    .print(
+      f"convert {n.to_float() / 2.0} {math.pi} {math.e} {math.sin(0.0)} {math.atan2(1.0, x: 1.0)} {math.exp(1.0)} {math.hypot(3.0, y: 4.0)}",
+    )?
+  io.console
+    .print(f"order {third.max(nan)} {1.5 <= 1.5} {2.0 > 1.0} {math.inf} {math.nan == math.nan}")?
+  let one = 1.0
+  io.console
+    .print(
+      f"nan ops {nan != nan} {nan <= nan} {nan >= nan} {nan > one} {one <= nan} {one >= nan} {nan > nan} {one != nan}",
+    )?
+  io.console.print(f"zero ops {-0.0 <= 0.0} {0.0 >= -0.0} {-0.0 != 0.0} {-0.0 > 0.0}")?
+  let nz = -0.0
+  io.console
+    .print(
+      f"pick {one.max(math.nan)} {one.min(math.nan)} {0.0.min(nz)} {nz.max(0.0)} {nz.min(0.0)}",
+    )?
+  let half32: Float32 = 1.5
+  let widened = Float(half32)
+  io.console.print(f"lossless {widened} {Float(f32)}")?
+  return Ok(())
+}
