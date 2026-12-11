@@ -255,3 +255,37 @@ command that writes it.
 Unproven when written: the cost of keeping 38 pages green as slices change diagnostics, and
 whether a builder fixes the prose or only pastes the output. The grammar page's one-line
 `// ok` and `// rejected:` examples are still checked by nobody.
+
+## 2026-12-11: the issue shape (`agl-issue`)
+
+Issues were written by the session that found them, for the next session. A title led with a
+private id (`RC-8r: lambda leaves of an all-leaf if in a call and of select under ?`), and the
+first sentence carried provenance and ids before it said what broke. Reproducers with actual
+and expected were already good. Nothing stated when the issue was done, so the agent inferred
+it and the user could not check a close. The user asked for issues a person can read that
+still cost an agent little.
+
+| Change | Where |
+| --- | --- |
+| One body, two layers: plain sections on top, `## Pointers` below for ids, paths and links | `agl-issue` |
+| Title says what is wrong; the id goes last, in parentheses. The duplicate search by id still finds it | `agl-issue`, `docs/open-items.md` |
+| `## Done when` is a checklist on every defect and slice | `agl-issue` |
+| A ruling's answer is written into `## Default`, so the body alone is enough to read | `agl-issue` |
+| 300 words above Pointers, code and tables not counted; point at the record, never copy it | `agl-issue` |
+| A script checks the shape before `gh issue create` | `scripts/issue-lint.py`, tests in `scripts/test_issue_lint.py` |
+| `agl-slice` and `handoff` point here and no longer carry their own title and body rule | both |
+
+The shape is checked by a script and not left to prose because a rule in a skill is skipped
+under load and a failing command is not. GitHub issue forms were left out: agents create
+through `gh`, and a form only shapes the web page.
+
+Outside sources agree on the top layer and say nothing on length: GitHub's guidance for its
+coding agent asks for a clear problem, acceptance criteria, file pointers and a bounded task,
+and a December 2025 study of issues handed to that agent (arXiv 2512.21426) compares merged
+with closed work on criteria that include problem clarity, organization and scope. The word limit
+is ours, from the 2026-12-07 finding that cost follows context size.
+
+Not measured. Open issues written before this keep their old shape until someone picks them
+up; rewrite on pick-up, not in bulk. `test_issue_lint.py` is not run by CI or `verify.sh`. To
+check later: tokens spent in a slice's orient step, and how often the user has to ask what an
+issue means.

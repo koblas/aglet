@@ -5,7 +5,7 @@ file. Each issue carries one kind label and one or more area labels.
 
 | Label | Meaning | Open issues |
 | --- | --- | --- |
-| `deferred` | Work a slice or a Direct-lane change put off. The issue keeps its old ID (`GN-11: …`) and links the record that holds the detail | [deferred](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Adeferred) |
+| `deferred` | Work a slice or a Direct-lane change put off. The title says what is wrong and ends with its ID in parentheses; the body points at the record that holds the detail | [deferred](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Adeferred) |
 | `ruling` | A spec defect or gap waiting on the user's ruling (a DOC-SPEC 16 candidate). Its row in [decisions.md](decisions.md) stays the record | [ruling](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Aruling) |
 | `slice` | A planned checker slice (DOC-SPEC 15 build order) | [slice](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Aslice) |
 
