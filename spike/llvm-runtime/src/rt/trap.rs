@@ -7,10 +7,10 @@
 //! boundary. The process goes on.
 //!
 //! Stack overflow hits the guard page instead, and nothing unwinds from a
-//! fault. By default the process dies. With `install_overflow_handler`, a
-//! signal handler on an alternate stack sees that the fault is in the running
-//! task's guard page and redirects the thread to `overflow_escape`, which ends
-//! only that task, leaking what its frames held.
+//! fault. The process ends (GT-6). With `install_overflow_handler`, a signal
+//! handler on an alternate stack sees that the fault is in the running task's
+//! guard page, says so on stderr and aborts, so the user sees "stack
+//! overflow" rather than a bare SIGSEGV or SIGBUS.
 
 use super::sched;
 use super::sys;
@@ -30,6 +30,10 @@ pub static OVERFLOWS: AtomicUsize = AtomicUsize::new(0);
 pub static LIVE_COUNTED: AtomicI64 = AtomicI64::new(0);
 /// Abandon actions run (a resource dropped on a failure exit).
 pub static ABANDONED: AtomicUsize = AtomicUsize::new(0);
+/// Finishing methods run (rt_resource_finish), each also counted in CLOSED.
+pub static FINISHED: AtomicUsize = AtomicUsize::new(0);
+/// A guard range outside any task (the stack-probe demo's own stack).
+pub static EXTRA_GUARD: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
 /// Resources closed normally.
 pub static CLOSED: AtomicUsize = AtomicUsize::new(0);
 
@@ -103,6 +107,7 @@ pub unsafe fn resource_abandon(r: *mut Resource) {
     ABANDONED.fetch_add(1, Ordering::Relaxed);
 }
 
+#[cfg(target_os = "macos")]
 #[repr(C)]
 struct SigInfo {
     signo: c_int,
@@ -111,6 +116,18 @@ struct SigInfo {
     pid: c_int,
     uid: u32,
     status: c_int,
+    addr: *mut c_void,
+}
+
+/// Linux 64-bit: three ints, padding, then the union whose first member for
+/// SIGSEGV and SIGBUS is the fault address.
+#[cfg(target_os = "linux")]
+#[repr(C)]
+struct SigInfo {
+    signo: c_int,
+    errno: c_int,
+    code: c_int,
+    pad: c_int,
     addr: *mut c_void,
 }
 
@@ -135,23 +152,33 @@ pub fn install_overflow_handler() {
 pub fn install_altstack() {
     const LEN: usize = 64 * 1024;
     let mem = Box::leak(vec![0u8; LEN].into_boxed_slice());
-    let ss = sys::StackT { ss_sp: mem.as_mut_ptr().cast(), ss_size: LEN, ss_flags: 0 };
+    let ss = sys::StackT {
+        ss_sp: mem.as_mut_ptr().cast(),
+        ss_size: LEN,
+        ss_flags: 0,
+    };
     // SAFETY: mem is leaked, so it outlives the thread.
     unsafe { sys::sigaltstack(&ss, std::ptr::null_mut()) };
 }
 
-extern "C" fn on_fault(sig: c_int, info: *mut SigInfo, uc: *mut c_void) {
-    // SAFETY: the kernel passes a valid siginfo and ucontext.
+extern "C" fn on_fault(sig: c_int, info: *mut SigInfo, _uc: *mut c_void) {
+    // SAFETY: the kernel passes a valid siginfo. Only async-signal-safe calls
+    // (write, abort, sigaction) are made.
     unsafe {
         let addr = (*info).addr as usize;
         let t = sched::cur_task();
-        if !t.is_null() {
-            let (lo, hi) = (*t).stack.guard();
+        let extra = EXTRA_GUARD[0].load(Ordering::Relaxed)..EXTRA_GUARD[1].load(Ordering::Relaxed);
+        if !t.is_null() || extra.contains(&addr) {
+            let (lo, hi) = if t.is_null() {
+                (extra.start, extra.end)
+            } else {
+                (*t).stack.guard()
+            };
             if (lo..hi).contains(&addr) {
-                // Resume, on return from the handler, in `overflow_escape` on
-                // the worker's own stack instead of the faulting instruction.
-                redirect(uc, overflow_escape as *const () as usize, sched::escape_sp());
-                return;
+                OVERFLOWS.fetch_add(1, Ordering::Relaxed);
+                let msg = b"agl: stack overflow in a task; the process ends (GT-6)\n";
+                sys::write(2, msg.as_ptr().cast(), msg.len());
+                sys::abort();
             }
         }
         // Not a task's guard page: restore the default action and return, so
@@ -165,31 +192,4 @@ extern "C" fn on_fault(sig: c_int, info: *mut SigInfo, uc: *mut c_void) {
         };
         sys::sigaction(sig, &dfl, std::ptr::null_mut());
     }
-}
-
-/// Rewrites the saved pc and sp in the signal frame (arm64 macOS layout:
-/// `uc_mcontext` at 48; in the mcontext, `__ss` at 16 with fp, lr, sp, pc
-/// after the 29 general registers).
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-unsafe fn redirect(uc: *mut c_void, pc: usize, sp: usize) {
-    // SAFETY: layout as documented in <mach/arm/_structs.h>.
-    unsafe {
-        let mc = *(uc.cast::<u8>().add(48).cast::<*mut u8>());
-        let ss = mc.add(16).cast::<u64>();
-        *ss.add(29) = 0; // fp
-        *ss.add(30) = 0; // lr
-        *ss.add(31) = sp as u64; // sp
-        *ss.add(32) = pc as u64; // pc
-    }
-}
-
-#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-unsafe fn redirect(_uc: *mut c_void, _pc: usize, _sp: usize) {
-    std::process::abort()
-}
-
-extern "C" fn overflow_escape() -> ! {
-    OVERFLOWS.fetch_add(1, Ordering::Relaxed);
-    // SAFETY: we run on the worker's stack in place of the faulted task.
-    unsafe { sched::abandon_current() }
 }

@@ -27,6 +27,9 @@ pub const MAX_ARMS: usize = 32;
 pub struct Task {
     pub sp: *mut u8,
     pub stack: Stack,
+    /// The top of the guard page: the lowest usable stack address, cached so
+    /// the entry check makes no system call.
+    pub stack_lo: usize,
     entry: Option<Entry>,
     arg: *mut u8,
     /// Set by the monitor when another task wants this task's worker. Read by
@@ -87,7 +90,10 @@ impl Default for Options {
 }
 
 fn env_usize(name: &str, default: usize) -> usize {
-    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
 }
 
 pub struct Runtime {
@@ -154,7 +160,9 @@ pub fn run(opts: Options, entry: Entry, arg: *mut u8) {
             current: AtomicPtr::new(ptr::null_mut()),
             schedtick: AtomicU64::new(0),
             post: UnsafeCell::new(Post::None),
-            rng: Cell::new(0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03)),
+            rng: Cell::new(
+                0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03),
+            ),
         })
         .collect();
     let rt = Box::new(Runtime {
@@ -203,7 +211,11 @@ pub fn run(opts: Options, entry: Entry, arg: *mut u8) {
         let mut done = rt.done.lock().expect("done lock");
         let mut last = (Instant::now(), rt.live.load(Ordering::Relaxed));
         while !*done {
-            done = rt.done_cv.wait_timeout(done, Duration::from_secs(1)).expect("done wait").0;
+            done = rt
+                .done_cv
+                .wait_timeout(done, Duration::from_secs(1))
+                .expect("done wait")
+                .0;
             let live = rt.live.load(Ordering::Relaxed);
             if live != last.1 {
                 last = (Instant::now(), live);
@@ -238,9 +250,11 @@ pub unsafe fn spawn(entry: Entry, arg: *mut u8) {
                 std::process::abort()
             });
             rt.stacks_mapped.fetch_add(1, Ordering::Relaxed);
+            let stack_lo = stack.guard().1;
             Box::into_raw(Box::new(Task {
                 sp: ptr::null_mut(),
                 stack,
+                stack_lo,
                 entry: None,
                 arg: ptr::null_mut(),
                 preempt: AtomicU8::new(0),
@@ -313,12 +327,56 @@ fn notify_idle(rt: &Runtime) {
 /// Must be called on a task stack.
 #[inline(never)]
 pub unsafe fn switch_out(post: Post) {
+    // A switch point reached while a trap unwinds (from a landing pad or an
+    // abandon action) could resume the task on another worker. Rust keeps its
+    // panic count per thread, so the unwind would finish with the wrong count
+    // on both threads. Detected here and fatal; the compiler must emit no
+    // switch point on a cleanup path.
+    if std::thread::panicking() {
+        fatal(b"agl: a switch point was reached while a trap unwinds\n");
+    }
     let w = cur_worker();
     // SAFETY: on a task, so w is this thread's worker and current is us.
     unsafe {
         *(*w).post.get() = post;
         let t = (*w).current.load(Ordering::Relaxed);
         arch::rt_switch(&raw mut (*t).sp, *(*w).sched_sp.get());
+    }
+}
+
+/// Stack a runtime call may use on the task's stack. A call that finds less
+/// than this between sp and the guard page ends the process before it takes
+/// any lock, with a message, instead of faulting somewhere inside.
+pub const RT_HEADROOM: usize = 16 * 1024;
+
+/// Writes `msg` to stderr and aborts. Async-signal-safe.
+pub fn fatal(msg: &[u8]) -> ! {
+    // SAFETY: write and abort have no preconditions.
+    unsafe {
+        super::sys::write(2, msg.as_ptr().cast(), msg.len());
+        super::sys::abort()
+    }
+}
+
+/// Entry check of each `rt_*` call that can block or allocate: is there
+/// `RT_HEADROOM` left above the running task's guard page? Off a task it does
+/// nothing. The difference wraps when sp is not on the task's stack (the
+/// worker's own stack during a C call), so the check fires only within
+/// `RT_HEADROOM` above the guard.
+#[inline(always)]
+pub fn check_stack() {
+    let marker = 0u8;
+    let sp = std::hint::black_box(&raw const marker) as usize;
+    let t = cur_task();
+    if t.is_null() {
+        return;
+    }
+    // SAFETY: t is the running task.
+    let lo = unsafe { (*t).stack_lo };
+    if sp.wrapping_sub(lo) < RT_HEADROOM {
+        fatal(
+            b"agl: stack overflow in a task, on entry to a runtime call; the process ends (GT-6)\n",
+        );
     }
 }
 
@@ -475,7 +533,8 @@ fn find_task(w: &Worker) -> Option<(*mut Task, bool)> {
 }
 
 fn work_available(rt: &Runtime) -> bool {
-    rt.inject_len.load(Ordering::SeqCst) > 0 || rt.workers.iter().any(|v| v.qlen.load(Ordering::SeqCst) > 0)
+    rt.inject_len.load(Ordering::SeqCst) > 0
+        || rt.workers.iter().any(|v| v.qlen.load(Ordering::SeqCst) > 0)
 }
 
 /// How long an idle worker spins looking for work before it sleeps. A
@@ -504,7 +563,10 @@ fn idle(_w: &Worker) {
     fence(Ordering::SeqCst);
     let g = rt.idle.lock().expect("idle lock");
     if !work_available(rt) && !rt.shutdown.load(Ordering::SeqCst) {
-        let _ = rt.idle_cv.wait_timeout(g, Duration::from_millis(10)).expect("idle wait");
+        let _ = rt
+            .idle_cv
+            .wait_timeout(g, Duration::from_millis(10))
+            .expect("idle wait");
     } else {
         drop(g);
     }
@@ -515,7 +577,11 @@ fn idle(_w: &Worker) {
 /// has run one task (or one hand-off chain) for a whole slice. If another
 /// task is waiting for that worker, ask the running task to yield.
 fn monitor(rt: &Runtime, slice: Duration) {
-    let mut last: Vec<u64> = rt.workers.iter().map(|w| w.schedtick.load(Ordering::Relaxed)).collect();
+    let mut last: Vec<u64> = rt
+        .workers
+        .iter()
+        .map(|w| w.schedtick.load(Ordering::Relaxed))
+        .collect();
     while !rt.shutdown.load(Ordering::SeqCst) {
         std::thread::sleep(slice);
         let inject_waiting = !rt.inject.lock().is_empty();
@@ -549,29 +615,6 @@ pub fn ccall(f: unsafe extern "C" fn(i64) -> i64, a: i64) -> i64 {
         let sp = ((*(*w).sched_sp.get() as usize - 256) & !15) as *mut u8;
         arch::ccall_on(f, a, sp)
     }
-}
-
-/// A safe stack pointer on the worker's own OS stack, for the overflow escape.
-pub fn escape_sp() -> usize {
-    let w = cur_worker();
-    // SAFETY: called on a worker while one of its tasks faulted.
-    unsafe { (*(*w).sched_sp.get() as usize - 4096) & !15 }
-}
-
-/// Ends the running task from the overflow escape: no unwinding, its frames
-/// are abandoned and whatever they held leaks.
-///
-/// # Safety
-/// Must run on the worker's own stack, in place of the faulted task.
-pub unsafe fn abandon_current() -> ! {
-    let w = cur_worker();
-    let mut dummy: *mut u8 = ptr::null_mut();
-    // SAFETY: switches to the scheduler, which frees the task; never returns.
-    unsafe {
-        *(*w).post.get() = Post::Finish;
-        arch::rt_switch(&raw mut dummy, *(*w).sched_sp.get());
-    }
-    std::process::abort()
 }
 
 pub fn stacks_mapped() -> usize {

@@ -1,6 +1,6 @@
 //! The few operating-system calls the runtime needs, declared by hand so the
-//! spike has no dependencies. macOS on arm64 is the measured platform; the
-//! Linux constants are there so the code compiles, not because it was run.
+//! spike has no dependencies. Measured on macOS arm64 and on Linux (arm64,
+//! and x86-64 under emulation); see the design note of #699.
 
 use std::ffi::{c_int, c_void};
 
@@ -15,7 +15,11 @@ pub const MAP_ANON: c_int = 0x20 | 0x4000; // MAP_ANONYMOUS | MAP_NORESERVE
 
 pub const SIGBUS: c_int = if cfg!(target_os = "macos") { 10 } else { 7 };
 pub const SIGSEGV: c_int = 11;
-pub const SA_ONSTACK: c_int = if cfg!(target_os = "macos") { 0x1 } else { 0x0800_0000 };
+pub const SA_ONSTACK: c_int = if cfg!(target_os = "macos") {
+    0x1
+} else {
+    0x0800_0000
+};
 pub const SA_SIGINFO: c_int = if cfg!(target_os = "macos") { 0x40 } else { 0x4 };
 
 #[repr(C)]
@@ -37,24 +41,33 @@ pub struct SigAction {
     pub flags: c_int,
 }
 
-/// `struct sigaction` as Linux arm64 lays it out (handler, flags, restorer, mask).
+/// `struct sigaction` as glibc lays it out on 64-bit Linux (handler, mask,
+/// flags, restorer). The kernel's own layout differs; we call glibc.
 #[cfg(target_os = "linux")]
 #[repr(C)]
 pub struct SigAction {
     pub handler: usize,
-    pub flags: u64,
-    pub restorer: usize,
     pub mask: [u64; 16],
+    pub flags: c_int,
+    pub restorer: usize,
 }
 
 unsafe extern "C" {
-    pub fn mmap(addr: *mut c_void, len: usize, prot: c_int, flags: c_int, fd: c_int, off: i64)
-    -> *mut c_void;
+    pub fn mmap(
+        addr: *mut c_void,
+        len: usize,
+        prot: c_int,
+        flags: c_int,
+        fd: c_int,
+        off: i64,
+    ) -> *mut c_void;
     pub fn munmap(addr: *mut c_void, len: usize) -> c_int;
     pub fn mprotect(addr: *mut c_void, len: usize, prot: c_int) -> c_int;
     pub fn getpagesize() -> c_int;
     pub fn sigaction(sig: c_int, act: *const SigAction, old: *mut SigAction) -> c_int;
     pub fn sigaltstack(ss: *const StackT, old: *mut StackT) -> c_int;
+    pub fn write(fd: c_int, buf: *const c_void, n: usize) -> isize;
+    pub fn abort() -> !;
 }
 
 #[cfg(target_os = "macos")]
@@ -81,7 +94,11 @@ pub fn footprint() -> u64 {
     #[cfg(target_os = "linux")]
     {
         let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
-        let pages: u64 = statm.split_whitespace().nth(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+        let pages: u64 = statm
+            .split_whitespace()
+            .nth(1)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
         pages * page_size() as u64
     }
 }
