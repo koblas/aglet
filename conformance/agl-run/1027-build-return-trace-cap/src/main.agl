@@ -1,0 +1,21 @@
+module app
+
+pub type Bad = | Bad
+
+impl Show for Bad {
+  fn show(self) -> String { "bad" }
+}
+
+fn hop(n: Int) -> Result<Int, Bad> {
+  if n == 0 {
+    return Err(Bad)
+  }
+  let v = hop(n - 1)?
+  return Ok(v)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Bad | Cancelled> {
+  let v = hop(args.len() + 18)?
+  io.console.print(f"{v}")?
+  return Ok(())
+}

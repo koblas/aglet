@@ -1,0 +1,19 @@
+error: bad
+  return trace:
+    src/main.agl:11:12  Err(…)
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    src/main.agl:13:21  ?
+    … and 4 more

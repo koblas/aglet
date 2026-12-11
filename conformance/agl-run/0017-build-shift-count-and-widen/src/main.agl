@@ -1,0 +1,19 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let u: UInt8 = 3
+  let n = args.len() + 257
+  io.console.print(f"{u.shift_left(n)} {u.shift_right(n)}")?
+  let s: Int16 = Int16.truncate(args.len() - 300)
+  io.console.print(f"{s.shift_right(n)} {s.shift_left(n)}")?
+  let v: UInt8 = UInt8.truncate(args.len() + 200)
+  let w = Int(v)
+  io.console.print(f"{w} {Int(s)}")?
+  let x: Int8 = Int8.truncate(args.len() + 128)
+  io.console.print(f"{x} {x % -1}")?
+  match Int8.of(args.len() + 200) {
+    Some(v) => io.console.print(f"some {v}")?,
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

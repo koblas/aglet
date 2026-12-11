@@ -1,0 +1,27 @@
+module app
+
+pub type Bad = | Bad
+
+impl Show for Bad {
+  fn show(self) -> String { "bad" }
+}
+
+fn base(n: Int) -> Result<Int, Bad> {
+  if n == 0 {
+    return Err(Bad)
+  }
+  return Ok(n)
+}
+
+fn wrap(n: Int) -> Result<Int, Bad> {
+  match base(n) {
+    Ok(v) => Ok(v),
+    Err(e) => Err(e),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Bad | Cancelled> {
+  let v = wrap(args.len())?
+  io.console.print(f"{v}")?
+  return Ok(())
+}

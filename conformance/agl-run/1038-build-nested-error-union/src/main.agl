@@ -1,0 +1,39 @@
+module app
+
+pub type A =
+  | Low(n: Int)
+
+pub type B =
+  | High(n: Int)
+
+impl Show for A {
+  fn show(self) -> String {
+    match self {
+      Low(n) => f"low {n}",
+    }
+  }
+}
+
+impl Show for B {
+  fn show(self) -> String {
+    match self {
+      High(n) => f"high {n}",
+    }
+  }
+}
+
+fn c(n: Int) -> Result<Int, A | B> {
+  if n > 2 {
+    return Err(High(n))
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), A | B | Cancelled> {
+  let z = args.len()
+  let a = c(z + 1)?
+  io.console.print(f"first {a}")?
+  let b = c(z + 3)?
+  io.console.print(f"unreached {b}")?
+  return Ok(())
+}

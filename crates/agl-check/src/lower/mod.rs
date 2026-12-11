@@ -12,6 +12,7 @@ mod codec;
 mod contracts;
 mod laws;
 mod mono;
+mod valty;
 
 pub(crate) use body::const_value;
 
@@ -62,6 +63,8 @@ struct Ids {
     /// node); absent when it is not built (a bound that is not a literal,
     /// a level below with no check).
     refines: HashMap<(usize, u32), ir::Refine>,
+    /// Each method's `impl`, by (unit, `FnDecl` node).
+    owners: HashMap<(usize, u32), u32>,
 }
 
 /// Where a constant of the program is declared, for a diagnostic about
@@ -154,6 +157,7 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
     prelude_types(&mut prog, &mut ids);
     std_types(&mut prog, &mut ids);
     let decls = collect(input, &mut prog, &mut ids);
+    field_tys(input, &mut prog, &ids);
     laws::register(input, &mut ids);
     destructors(input, &mut prog, &ids, &decls);
     let std_refs = RefCell::new(Vec::new());
@@ -245,6 +249,7 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
         ir::Main { func, show_err }
     });
     prog.type_args = mono.type_args;
+    prog.type_arg_tys = mono.type_arg_tys;
     prog.codecs = mono.codecs;
     prog.tests = tests(input, &ids);
     prog.contract_tests = contract_tests;
@@ -354,8 +359,55 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
 
 fn push_type(prog: &mut Program, name: String, shape: Shape) -> TypeId {
     let id = u32::try_from(prog.types.len()).unwrap_or(u32::MAX);
-    prog.types.push(TypeInfo { name, shape });
+    prog.types.push(TypeInfo {
+        name,
+        shape,
+        field_tys: Vec::new(),
+    });
     id
+}
+
+/// Fills [`TypeInfo::field_tys`] of the prelude's sums and every package
+/// type with a body (design 707).
+fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
+    let p = |n| vec![ir::ValTy::Param(n)];
+    for (name, id) in &ids.prelude {
+        let tys = match *name {
+            "Option" | "Timed" => vec![p(0), vec![]],
+            "Result" => vec![p(0), p(1)],
+            "Cancelled" => vec![vec![]],
+            "Ordering" => vec![vec![]; 3],
+            "TrapKind" => vec![vec![]; 6],
+            _ => continue,
+        };
+        if let Some(t) = prog.types.get_mut(*id as usize) {
+            t.field_tys = tys;
+        }
+    }
+    for ((module, name), id) in &ids.types {
+        let Some(t) = prog.types.get_mut(*id as usize) else {
+            continue;
+        };
+        let ctors: Vec<&str> = match &t.shape {
+            Shape::Record(_) | Shape::Newtype => vec![name.as_str()],
+            Shape::Sum(vs) => vs.iter().map(|v| v.name.as_str()).collect(),
+            Shape::Foreign { .. } => continue,
+        };
+        let mut all = Vec::new();
+        for c in ctors {
+            let Some(ctor) = input.env.pkg_ctor(*module, c) else {
+                all.clear();
+                break;
+            };
+            all.push(
+                ctor.fields
+                    .iter()
+                    .map(|(_, ft)| valty::val_ty(ids, ft, &ctor.tparams))
+                    .collect(),
+            );
+        }
+        t.field_tys = all;
+    }
 }
 
 enum DeclKind {
@@ -457,6 +509,7 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                                 {
                                     ids.generic.insert((unit, m));
                                 }
+                                ids.owners.insert((unit, m), item);
                                 decls.push(new_fn(prog, ids, unit, m, name));
                             }
                             Some(SyntaxKind::ConstDecl) => {
@@ -532,6 +585,7 @@ fn new_fn(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: Strin
         body: ir::Expr::Unit,
         unsupported: Some("internal error: a function that was not lowered".into()),
         contract: None,
+        types: None,
     });
     ids.funcs.insert((unit, node), id);
     ids.names.insert((unit, node), name.clone());

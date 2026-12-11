@@ -1,0 +1,24 @@
+module app
+
+type Pair<T> = { first: T, second: T }
+
+fn pick<T>(p: Pair<T>; first: Bool) -> T {
+  if first {
+    p.first
+  } else {
+    p.second
+  }
+}
+
+fn twice<T>(x: T) -> Pair<T> {
+  Pair(first: x, second: x)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let a: Pair<Int8> = Pair(first: 1, second: 2)
+  let b = twice(z == 0)
+  let c = twice(z + 40)
+  io.console.print(f"{pick(a, first: false)} {pick(b, first: true)} {pick(c, first: false)}")?
+  return Ok(())
+}

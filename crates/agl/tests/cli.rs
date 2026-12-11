@@ -1199,3 +1199,93 @@ fn guide_with_an_argument_is_a_usage_error() {
     assert_eq!(code(&o), 2, "{o:?}");
     assert!(o.stdout.is_empty());
 }
+
+/// `agl build` with `args`, run in package `d`.
+fn agl_build(args: &[&str], d: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .arg("build")
+        .args(args)
+        .current_dir(d)
+        .output()
+        .expect("run agl")
+}
+
+const BUILD_MAIN: &str = "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(\"built\")?\n  return Ok(())\n}\n";
+
+#[test]
+fn build_release_is_refused_and_writes_nothing() {
+    let d = package("build-release", &[("src/main.agl", BUILD_MAIN)]);
+    let o = agl_build(&["--release"], &d);
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("is not compiled yet"));
+    assert!(!d.join("target").exists());
+}
+
+/// `agl build -o out/prog` with `AGL_CLANG=clang` and a fresh `TMPDIR`:
+/// status 2, an internal error, nothing at `-o`, the temporary directory
+/// gone.
+fn build_with_broken_clang(name: &str, clang: &str) {
+    let d = package(name, &[("src/main.agl", BUILD_MAIN)]);
+    let tmp = d.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(["build", "-o", "out/prog"])
+        .current_dir(&d)
+        .env("AGL_CLANG", clang)
+        .env("TMPDIR", &tmp)
+        .output()
+        .expect("run agl");
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert!(
+        String::from_utf8_lossy(&o.stderr).starts_with("agl: internal error: "),
+        "{o:?}"
+    );
+    assert!(!d.join("out").exists(), "nothing is written at -o");
+    assert!(names(&tmp).is_empty(), "left behind: {:?}", names(&tmp));
+}
+
+#[test]
+fn build_without_clang_writes_nothing() {
+    build_with_broken_clang("build-no-clang", "/nonexistent/clang");
+}
+
+#[test]
+fn build_with_a_failing_clang_writes_nothing() {
+    build_with_broken_clang("build-clang-fails", "false");
+}
+
+#[test]
+fn a_built_program_says_when_its_native_stack_runs_out() {
+    let d = package(
+        "build-native-overflow",
+        &[(
+            "src/main.agl",
+            "module app\n\nfn deep(n: Int) -> Int {\n  if n == 0 {\n    return 0\n  }\n  return deep(n - 1) + 1\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{deep(49000)}\")?\n  return Ok(())\n}\n",
+        )],
+    );
+    std::fs::write(
+        d.join("agl.toml"),
+        "[package]\nname = \"app\"\n\n[bootstrap.limits]\nstack_mib = 1\n",
+    )
+    .unwrap();
+    let exe = d.join("prog");
+    let o = agl_build(&["-o", exe.to_str().expect("utf-8 path")], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let ran = Command::new(&exe).output().expect("run the build");
+    assert_eq!(code(&ran), 101, "{ran:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        "agl: stack overflow: the program ran out of native stack\n"
+    );
+}
+
+#[test]
+fn build_writes_the_executable_where_o_says() {
+    let d = package("build-output", &[("src/main.agl", BUILD_MAIN)]);
+    let exe = d.join("out").join("prog");
+    let o = agl_build(&["-o", exe.to_str().expect("utf-8 path")], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(!d.join("target").exists(), "-o replaces the default path");
+    let ran = Command::new(&exe).output().expect("run the build");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "built\n");
+}

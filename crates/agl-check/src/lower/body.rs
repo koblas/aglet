@@ -3,6 +3,7 @@
 use super::Ids;
 use super::codec;
 use super::mono::{self, Builtin, Mono, Target};
+use super::valty;
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
@@ -71,6 +72,9 @@ struct Body<'c, 'a> {
     /// lowered, in this function or lambda body: an `Err(...)` there
     /// continues the matched error's return trace (decision TR-3).
     err_arm: Option<u32>,
+    /// The type of each slot of the function's own frame that a binding
+    /// or the receiver fills, in this instance (design 707).
+    slot_tys: HashMap<u32, Ty>,
 }
 
 use mono::not_built;
@@ -84,6 +88,9 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     // A foreign function has no body, so the walk binds no parameter: each
     // gets a slot of its own, which its stand-in receives.
     let foreign = cx.ast.kind(f) == Some(SyntaxKind::ForeignDecl);
+    let unit = cx.file as usize;
+    let scope = (cx.ids.owners.get(&(unit, f))).and_then(|&o| cx.env.owner_scope(unit, o));
+    let sig = cx.env.sig(unit, f, scope.as_ref());
     let mut params = Vec::new();
     let mut names = Vec::new();
     if let Some(list) = cx.ast.node_of(f, SyntaxKind::ParamList) {
@@ -101,6 +108,10 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
             let slot = if cx.ast.has_keyword(p, Keyword::SelfValue) {
                 let s = b.fresh();
                 b.self_slot = Some(s);
+                if let Some((_, t)) = &sig.receiver {
+                    let t = b.ty(t);
+                    b.slot_tys.insert(s, t);
+                }
                 s
             } else if foreign {
                 b.fresh()
@@ -140,6 +151,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     };
     let contract = b.contract(f, names);
     let unsupported = b.lost.then(lost_binding);
+    let types = Some(b.frame_types(&sig.result));
     ir::Func {
         name,
         loc,
@@ -148,6 +160,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
         body,
         unsupported,
         contract,
+        types,
     }
 }
 
@@ -160,7 +173,10 @@ pub(super) fn show_err(cx: &Cx<'_>, f: u32, ty: &Ty) -> ir::Func {
     let slot = b.fresh();
     let target = mono::resolve(cx, &Def::Prelude("Show"), "show", ty);
     let body = b.run(target, vec![Arg::Value(Expr::Local(slot))], loc);
+    b.slot_tys.insert(slot, ty.clone());
+    let types = Some(b.frame_types(&Ty::Prim(Prim::String)));
     ir::Func {
+        types,
         name: "main.show_err".to_string(),
         loc,
         params: vec![ir::Param {
@@ -260,7 +276,18 @@ impl<'c, 'a> Body<'c, 'a> {
             ensures: None,
             in_old: false,
             err_arm: None,
+            slot_tys: HashMap::new(),
         }
+    }
+
+    /// The frame's types, the result's `ret` (design 707).
+    fn frame_types(&self, ret: &Ty) -> Box<ir::FuncTypes> {
+        let one =
+            |t: Option<&Ty>| t.map_or_else(valty::untyped, |t| valty::val_ty(self.cx.ids, t, &[]));
+        Box::new(ir::FuncTypes {
+            slots: (0..self.next).map(|s| one(self.slot_tys.get(&s))).collect(),
+            ret: one(Some(&self.ty(ret))),
+        })
     }
 
     /// Fact type `t` in this instance.
@@ -705,6 +732,12 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         let s = self.fresh();
         self.frame_slots().insert(id, s);
+        if self.open.is_empty()
+            && let Some(t) = self.facts().and_then(|f| f.bindings.get(&id))
+        {
+            let t = self.ty(t);
+            self.slot_tys.insert(s, t);
+        }
         s
     }
 

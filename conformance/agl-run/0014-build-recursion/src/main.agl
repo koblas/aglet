@@ -1,0 +1,30 @@
+module app
+
+type Expr =
+  | Num(n: Int)
+  | Plus(l: Expr, r: Expr)
+  | Times(l: Expr, r: Expr)
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(n) => n,
+    Plus(l, r) => eval(l) + eval(r),
+    Times(l, r) => eval(l) * eval(r),
+  }
+}
+
+fn fib(n: Int) -> Int {
+  if n < 2 {
+    n
+  } else {
+    fib(n - 1) + fib(n - 2)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  io.console.print(f"fib {fib(z + 20)}")?
+  let e = Plus(l: Num(2), r: Times(l: Num(z + 3), r: Num(4)))
+  io.console.print(f"eval {eval(e)}")?
+  return Ok(())
+}

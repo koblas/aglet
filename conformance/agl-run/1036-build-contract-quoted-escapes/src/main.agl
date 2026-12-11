@@ -1,0 +1,16 @@
+module app
+
+type Q = { s: String, n: Int }
+
+fn f(q: Q; t: String) -> Int
+  requires q.n > 0
+{
+  return 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let q = Q(s: "\t\u{1}\u{7F}é\r\u{1B}'{\"k\": 1}", n: args.len())
+  let r = f(q, t: "\u{0}x\u{9F}")
+  io.console.print(f"{r}")?
+  return Ok(())
+}

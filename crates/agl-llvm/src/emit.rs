@@ -1,0 +1,2828 @@
+//! Lowered IR to textual LLVM IR (DOC-SPEC 15, lowering table; design
+//! 707). Each construct is emitted or refused; a refusal stops the whole
+//! module, so a program is never half compiled (BK-4).
+//!
+//! Layout: `Int` and the sized integers are `iN`; `Bool` is `i1`; `()`,
+//! `Io` and `args` are an `i8`; `String` is `%str` (pointer, offset,
+//! length); a record or tuple is an LLVM struct by value; a sum, an error
+//! union and `Option` are `{ i32 tag, [N x i64] }`, and `Result` adds its
+//! return trace, `%trace` (16 site entries and a count, GT-9). A field
+//! whose type reaches its own declaration is a pointer to a box.
+
+use crate::{BuildError, Options};
+use agl_ir::{
+    Arg, BinOp, Expr, FieldKey, Func, FuncId, IntTy, Loc, Num, Overflow, Pat, Program, Shape, Stmt,
+    TypeId, UnOp, ValTy,
+};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::fmt::Write as _;
+
+type R<T> = Result<T, BuildError>;
+
+/// How deep a type is laid out or an expression emitted before refusing.
+const MAX_DEPTH: usize = 2_000;
+
+fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
+    Err(BuildError::NotCompiled {
+        what: what.into(),
+        loc,
+    })
+}
+
+/// `e`, placed at `at` when it names no location of its own.
+fn located(e: BuildError, at: Loc) -> BuildError {
+    match e {
+        BuildError::NotCompiled { what, loc: None } => BuildError::NotCompiled {
+            what,
+            loc: Some(at),
+        },
+        e => e,
+    }
+}
+
+/// An emitted value: an LLVM operand and its type.
+#[derive(Clone, Debug)]
+struct V {
+    op: String,
+    ty: ValTy,
+}
+
+impl V {
+    fn unit() -> V {
+        V {
+            op: "0".into(),
+            ty: ValTy::Unit,
+        }
+    }
+    fn never() -> V {
+        V {
+            op: "poison".into(),
+            ty: ValTy::Never,
+        }
+    }
+}
+
+fn bits(t: IntTy) -> u32 {
+    match t {
+        IntTy::Int8 | IntTy::UInt8 => 8,
+        IntTy::Int16 | IntTy::UInt16 => 16,
+        IntTy::Int32 | IntTy::UInt32 => 32,
+        IntTy::Int | IntTy::UInt64 => 64,
+    }
+}
+
+fn signed(t: IntTy) -> bool {
+    matches!(t, IntTy::Int8 | IntTy::Int16 | IntTy::Int32 | IntTy::Int)
+}
+
+fn int_named(name: &str) -> Option<IntTy> {
+    [
+        IntTy::Int8,
+        IntTy::Int16,
+        IntTy::Int32,
+        IntTy::Int,
+        IntTy::UInt8,
+        IntTy::UInt16,
+        IntTy::UInt32,
+        IntTy::UInt64,
+    ]
+    .into_iter()
+    .find(|t| t.name() == name)
+}
+
+/// The bytes of `s` as an LLVM `c"…"` body.
+fn c_bytes(s: &[u8]) -> String {
+    let mut out = String::new();
+    for &b in s {
+        if b.is_ascii_graphic() && b != b'"' && b != b'\\' || b == b' ' {
+            out.push(char::from(b));
+        } else {
+            let _ = write!(out, "\\{b:02X}");
+        }
+    }
+    out
+}
+
+/// Whether `t` mentions a type parameter.
+fn has_param(t: &ValTy) -> bool {
+    match t {
+        ValTy::Param(_) => true,
+        ValTy::Tuple(ts) | ValTy::Union(ts) | ValTy::Named { args: ts, .. } => {
+            ts.iter().any(has_param)
+        }
+        ValTy::List(x) => has_param(x),
+        _ => false,
+    }
+}
+
+/// Type `t` with each [`ValTy::Param`] replaced by `args`.
+fn subst(t: &ValTy, args: &[ValTy]) -> ValTy {
+    match t {
+        ValTy::Param(n) => args
+            .get(*n as usize)
+            .cloned()
+            .unwrap_or_else(|| ValTy::Other("an unbound type parameter".into())),
+        ValTy::Tuple(ts) => ValTy::Tuple(ts.iter().map(|x| subst(x, args)).collect()),
+        ValTy::Union(ts) => ValTy::Union(ts.iter().map(|x| subst(x, args)).collect()),
+        ValTy::List(x) => ValTy::List(Box::new(subst(x, args))),
+        ValTy::Named { ty, args: a } => ValTy::Named {
+            ty: *ty,
+            args: a.iter().map(|x| subst(x, args)).collect(),
+        },
+        other => other.clone(),
+    }
+}
+
+struct Module<'p> {
+    prog: &'p Program,
+    opts: Options,
+    out: String,
+    strings: Vec<Vec<u8>>,
+    string_ix: HashMap<Vec<u8>, usize>,
+    locs: Vec<Loc>,
+    loc_ix: HashMap<(u32, u32, u32), usize>,
+    queue: Vec<FuncId>,
+    seen: HashSet<FuncId>,
+    /// The overflow intrinsics called, declared by [`Module::finish`].
+    intrinsics: BTreeSet<String>,
+    /// The contract-report printer of each type, `@r<k>`.
+    printers: Vec<ValTy>,
+    /// Printers to emit: index, type, and the function whose contract
+    /// asked for it.
+    printer_queue: Vec<(usize, ValTy, FuncId)>,
+}
+
+pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
+    let Some(main) = prog.main else {
+        return no("a program with no `main`", None);
+    };
+    let mut m = Module {
+        prog,
+        opts,
+        out: String::new(),
+        strings: Vec::new(),
+        string_ix: HashMap::new(),
+        locs: Vec::new(),
+        loc_ix: HashMap::new(),
+        queue: vec![main.func, main.show_err],
+        seen: HashSet::from([main.func, main.show_err]),
+        intrinsics: BTreeSet::new(),
+        printers: Vec::new(),
+        printer_queue: Vec::new(),
+    };
+    m.drain()?;
+    m.driver(main.func, main.show_err)?;
+    m.drain()?;
+    Ok(m.finish())
+}
+
+impl<'p> Module<'p> {
+    /// Emits every queued function and report printer, and those they
+    /// queue in turn.
+    fn drain(&mut self) -> R<()> {
+        loop {
+            let text = if let Some(id) = self.queue.pop() {
+                let Some(f) = self.prog.funcs.get(id as usize) else {
+                    return no("a call of a function that does not exist", None);
+                };
+                Fn::new(self, id, f)?
+                    .emit()
+                    .map_err(|e| located(e, f.loc))?
+            } else if let Some((k, t, owner)) = self.printer_queue.pop() {
+                Fn::printer(self, k, t, owner)?
+            } else {
+                return Ok(());
+            };
+            self.out.push_str(&text);
+        }
+    }
+
+    /// The index `k` of `@r<k>`, which prints a value of type `t` as a
+    /// contract report shows it; queued for `owner`'s contract on first
+    /// use.
+    fn printer(&mut self, t: &ValTy, owner: FuncId) -> usize {
+        if let Some(k) = self.printers.iter().position(|p| p == t) {
+            return k;
+        }
+        let k = self.printers.len();
+        self.printers.push(t.clone());
+        self.printer_queue.push((k, t.clone(), owner));
+        k
+    }
+
+    /// How type `t` is spelled in a refusal, as AGL writes it.
+    fn show_ty(&self, t: &ValTy) -> String {
+        let list = |ts: &[ValTy], sep: &str| {
+            ts.iter()
+                .map(|t| self.show_ty(t))
+                .collect::<Vec<_>>()
+                .join(sep)
+        };
+        match t {
+            ValTy::Unit => "()".into(),
+            ValTy::Never => "Never".into(),
+            ValTy::Bool => "Bool".into(),
+            ValTy::Int(i) => i.name().into(),
+            ValTy::Float(_) => "Float".into(),
+            ValTy::Str => "String".into(),
+            ValTy::Tuple(ts) => format!("({})", list(ts, ", ")),
+            ValTy::Named { ty, args } => {
+                let name = self
+                    .prog
+                    .types
+                    .get(*ty as usize)
+                    .map_or("?", |i| i.name.as_str());
+                if args.is_empty() {
+                    name.into()
+                } else {
+                    format!("{name}<{}>", list(args, ", "))
+                }
+            }
+            ValTy::Union(ms) => list(ms, " | "),
+            ValTy::List(x) => format!("List<{}>", self.show_ty(x)),
+            ValTy::Io => "Io".into(),
+            ValTy::Param(_) => "a type parameter".into(),
+            ValTy::Other(s) => s.clone(),
+        }
+    }
+
+    fn func(&mut self, id: FuncId) -> R<&'p Func> {
+        if self.seen.insert(id) {
+            self.queue.push(id);
+        }
+        match self.prog.funcs.get(id as usize) {
+            Some(f) => Ok(f),
+            None => no("a call of a function that does not exist", None),
+        }
+    }
+
+    /// The index of constant bytes `s`.
+    fn bytes(&mut self, s: &[u8]) -> usize {
+        match self.string_ix.get(s) {
+            Some(&i) => i,
+            None => {
+                self.strings.push(s.to_vec());
+                self.string_ix.insert(s.to_vec(), self.strings.len() - 1);
+                self.strings.len() - 1
+            }
+        }
+    }
+
+    /// A `%str` constant of `s`.
+    fn string(&mut self, s: &[u8]) -> String {
+        let ix = self.bytes(s);
+        format!("{{ ptr @s{ix}, i64 0, i64 {} }}", s.len())
+    }
+
+    /// A NUL-terminated constant, as a `ptr` operand.
+    fn cstr(&mut self, s: &str) -> String {
+        let mut b = s.as_bytes().to_vec();
+        b.push(0);
+        format!("@s{}", self.bytes(&b))
+    }
+
+    fn loc(&mut self, l: Loc) -> usize {
+        let key = (l.file, l.line, l.col);
+        if let Some(&i) = self.loc_ix.get(&key) {
+            return i;
+        }
+        self.locs.push(l);
+        self.loc_ix.insert(key, self.locs.len() - 1);
+        self.locs.len() - 1
+    }
+
+    fn type_info(&self, ty: TypeId) -> R<&'p agl_ir::TypeInfo> {
+        match self.prog.types.get(ty as usize) {
+            Some(t) => Ok(t),
+            None => no("a type that does not exist", None),
+        }
+    }
+
+    fn is_result(&self, t: &ValTy) -> bool {
+        matches!(t, ValTy::Named { ty, .. } if *ty == self.prog.prelude.result)
+    }
+
+    /// The field types of variant `v` (or the record, `None`) of `t`.
+    fn fields(&self, t: &ValTy, v: Option<usize>) -> R<Vec<ValTy>> {
+        let ValTy::Named { ty, args } = t else {
+            return no(format!("fields of `{}`", self.show_ty(t)), None);
+        };
+        let info = self.type_info(*ty)?;
+        let Some(fs) = info.field_tys.get(v.unwrap_or(0)) else {
+            return no(format!("the type `{}`", info.name), None);
+        };
+        Ok(fs.iter().map(|f| subst(f, args)).collect())
+    }
+
+    /// Whether a field of type `t` in declaration `decl` is boxed: its
+    /// type reaches `decl`.
+    fn boxed(&self, decl: TypeId, t: &ValTy) -> bool {
+        let mut seen = HashSet::new();
+        let mut todo = vec![t.clone()];
+        while let Some(t) = todo.pop() {
+            match t {
+                ValTy::Named { ty, args } => {
+                    if ty == decl {
+                        return true;
+                    }
+                    if !seen.insert(ty) {
+                        continue;
+                    }
+                    if let Some(info) = self.prog.types.get(ty as usize) {
+                        for fs in &info.field_tys {
+                            todo.extend(fs.iter().map(|f| subst(f, &args)));
+                        }
+                    }
+                }
+                ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts),
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// The LLVM type of `t` and an upper bound of its size in bytes.
+    fn layout(&self, t: &ValTy, depth: usize) -> R<(String, u64)> {
+        if depth > MAX_DEPTH {
+            return no("a type nested this deep", None);
+        }
+        Ok(match t {
+            ValTy::Unit | ValTy::Never | ValTy::Io => ("i8".into(), 8),
+            ValTy::List(x) if **x == ValTy::Str => ("i8".into(), 8),
+            ValTy::Bool => ("i1".into(), 8),
+            ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
+            ValTy::Str => ("%str".into(), 24),
+            ValTy::Tuple(ts) => self.strukt(ts, None, depth)?,
+            ValTy::Union(ms) => {
+                let mut n = 0;
+                for m in ms {
+                    n = n.max(self.layout(m, depth + 1)?.1);
+                }
+                let w = n.div_ceil(8);
+                (format!("{{ i32, [{w} x i64] }}"), 8 + 8 * w)
+            }
+            ValTy::Named { ty, .. } => {
+                let info = self.type_info(*ty)?;
+                match &info.shape {
+                    Shape::Record(_) => self.strukt(&self.fields(t, None)?, Some(*ty), depth)?,
+                    Shape::Sum(vs) => {
+                        let mut n = 0;
+                        for v in 0..vs.len() {
+                            let fs = self.fields(t, Some(v))?;
+                            n = n.max(self.strukt(&fs, Some(*ty), depth)?.1);
+                        }
+                        let w = n.div_ceil(8);
+                        if self.is_result(t) {
+                            (format!("{{ i32, [{w} x i64], %trace }}"), 8 + 8 * w + 72)
+                        } else {
+                            (format!("{{ i32, [{w} x i64] }}"), 8 + 8 * w)
+                        }
+                    }
+                    Shape::Newtype | Shape::Foreign { .. } => {
+                        return no(format!("the type `{}`", info.name), None);
+                    }
+                }
+            }
+            other => return no(format!("a value of type `{}`", self.show_ty(other)), None),
+        })
+    }
+
+    /// A struct of `fs`, a field that reaches `decl` boxed.
+    fn strukt(&self, fs: &[ValTy], decl: Option<TypeId>, depth: usize) -> R<(String, u64)> {
+        let mut parts = Vec::new();
+        let mut size = 0;
+        for f in fs {
+            if decl.is_some_and(|d| self.boxed(d, f)) {
+                parts.push("ptr".to_string());
+                size += 8;
+            } else {
+                let (l, s) = self.layout(f, depth + 1)?;
+                parts.push(l);
+                size += s.div_ceil(8) * 8;
+            }
+        }
+        Ok((format!("{{ {} }}", parts.join(", ")), size))
+    }
+
+    fn lty(&self, t: &ValTy) -> R<String> {
+        Ok(self.layout(t, 0)?.0)
+    }
+
+    /// `@agl_program_main`: `main` called with the real `Io`; `Err` prints
+    /// the report and is status 1 (AR-2).
+    fn driver(&mut self, main: FuncId, show: FuncId) -> R<()> {
+        let f = self.func(main)?;
+        let at = self.loc(f.loc);
+        let ret = f
+            .types
+            .as_ref()
+            .map(|t| t.ret.clone())
+            .unwrap_or(ValTy::Other("an untyped `main`".into()));
+        let rl = self.lty(&ret)?;
+        let ValTy::Named { args, .. } = &ret else {
+            return no("this `main` result", Some(f.loc));
+        };
+        let err = args.get(1).cloned().unwrap_or(ValTy::Unit);
+        let el = self.lty(&err)?;
+        let fs = self.fields(&ret, Some(1))?;
+        let pl = self.strukt(&fs, None, 0)?.0;
+        let nparams = f.params.len();
+        let params = vec!["i8 0"; nparams].join(", ");
+        let extra = if f.contract.is_some() {
+            format!("{}i32 {at}, i64 0", if nparams > 0 { ", " } else { "" })
+        } else {
+            String::new()
+        };
+        let _ = write!(
+            self.out,
+            "define i32 @agl_program_main() #0 {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  call void @agl_rt_push(i32 {at})\n  %v = call {rl} @f{main}({params}{extra})\n  store {rl} %v, ptr %r\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = call %str @f{show}({el} %e)\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n  ret i32 1\n}}\n\n"
+        );
+        let _ = self.func(show)?;
+        Ok(())
+    }
+
+    fn finish(mut self) -> String {
+        let mut head =
+            String::from("%str = type { ptr, i64, i64 }\n%trace = type { [16 x i32], i32 }\n\n");
+        for (i, s) in self.strings.iter().enumerate() {
+            let _ = writeln!(
+                head,
+                "@s{i} = private unnamed_addr constant [{} x i8] c\"{}\"",
+                s.len(),
+                c_bytes(s)
+            );
+        }
+        let mut table = Vec::new();
+        for (i, l) in self.locs.clone().iter().enumerate() {
+            let file = self
+                .prog
+                .files
+                .get(l.file as usize)
+                .map_or("?", String::as_str);
+            let text = format!("{file}:{}:{}\0", l.line, l.col);
+            let _ = writeln!(
+                head,
+                "@loc{i} = private unnamed_addr constant [{} x i8] c\"{}\"",
+                text.len(),
+                c_bytes(text.as_bytes())
+            );
+            table.push(format!("ptr @loc{i}"));
+        }
+        if table.is_empty() {
+            table.push("ptr null".into());
+        }
+        let _ = writeln!(
+            head,
+            "@agl_locs = constant [{} x ptr] [{}]\n@agl_calls_limit = constant i64 {}\n@agl_stack_bytes = constant i64 {}\n",
+            table.len(),
+            table.join(", "),
+            i64_of(self.opts.calls),
+            i64_of(self.opts.stack_bytes)
+        );
+        head.push_str(RUNTIME_DECLS);
+        for name in &self.intrinsics {
+            head.push_str(name);
+        }
+        head.push_str(&std::mem::take(&mut self.out));
+        head.push_str("attributes #0 = { \"probe-stack\"=\"inline-asm\" }\n");
+        head
+    }
+}
+
+const RUNTIME_DECLS: &str = "declare void @agl_rt_print(ptr)
+declare ptr @agl_rt_concat(ptr, ptr)
+declare ptr @agl_rt_show_int(i64, i32)
+declare ptr @agl_rt_quote(ptr)
+declare ptr @agl_rt_cap(ptr)
+declare i64 @agl_rt_args_len()
+declare ptr @agl_rt_alloc(i64)
+declare void @agl_rt_push(i32)
+declare void @agl_rt_pop()
+declare void @agl_rt_trap(ptr, ptr, i32)
+declare void @agl_rt_trap_c(ptr, ptr, i32)
+declare void @agl_rt_stop(ptr, i32)
+declare i64 @agl_rt_pow(i64, i64, ptr)
+declare void @agl_rt_report_err(ptr, ptr, i32)
+
+define void @agl_trace_push(ptr %t, i32 %e) #0 {
+entry:
+  %cp = getelementptr %trace, ptr %t, i32 0, i32 1
+  %c = load i32, ptr %cp
+  %room = icmp slt i32 %c, 16
+  br i1 %room, label %put, label %count
+put:
+  %slot = getelementptr %trace, ptr %t, i32 0, i32 0, i32 %c
+  store i32 %e, ptr %slot
+  br label %count
+count:
+  %n = add i32 %c, 1
+  store i32 %n, ptr %cp
+  ret void
+}
+
+";
+
+/// A loop being emitted: where `continue` and `break` go.
+struct Loop {
+    cont: String,
+    end: String,
+}
+
+/// One function being emitted.
+struct Fn<'m, 'p> {
+    m: &'m mut Module<'p>,
+    id: FuncId,
+    f: &'p Func,
+    slots: Vec<ValTy>,
+    ret: ValTy,
+    allocas: String,
+    body: String,
+    tmp: usize,
+    loops: Vec<Loop>,
+    /// Slots that hold a return trace (`Pat::Traced`).
+    traces: HashSet<u32>,
+    /// Union slots read as one member, inside the `is` arm that matched it.
+    narrow: HashMap<u32, ValTy>,
+    depth: usize,
+    /// Free scratch slots by LLVM type, reused so a frame does not grow
+    /// with every temporary ([`Fn::take`]).
+    scratch: HashMap<String, Vec<String>>,
+    /// The innermost location being emitted, which a refusal without
+    /// its own names.
+    at: Option<Loc>,
+}
+
+impl<'m, 'p> Fn<'m, 'p> {
+    fn new(m: &'m mut Module<'p>, id: FuncId, f: &'p Func) -> R<Self> {
+        if let Some(why) = &f.unsupported {
+            return no(why.clone(), Some(f.loc));
+        }
+        let Some(types) = &f.types else {
+            return no(
+                format!("`{}`, which lowering does not type", f.name),
+                Some(f.loc),
+            );
+        };
+        Ok(Fn::blank(m, id, f, types.slots.clone(), types.ret.clone()))
+    }
+
+    fn blank(
+        m: &'m mut Module<'p>,
+        id: FuncId,
+        f: &'p Func,
+        slots: Vec<ValTy>,
+        ret: ValTy,
+    ) -> Self {
+        Fn {
+            m,
+            id,
+            f,
+            slots,
+            ret,
+            allocas: String::new(),
+            body: String::new(),
+            tmp: 0,
+            loops: Vec::new(),
+            traces: HashSet::new(),
+            narrow: HashMap::new(),
+            depth: 0,
+            scratch: HashMap::new(),
+            at: None,
+        }
+    }
+
+    /// `@r<k>`: prints a value of type `t` as a contract report shows it,
+    /// for `owner`'s contract.
+    fn printer(m: &'m mut Module<'p>, k: usize, t: ValTy, owner: FuncId) -> R<String> {
+        let prog = m.prog;
+        let Some(f) = prog.funcs.get(owner as usize) else {
+            return no("a call of a function that does not exist", None);
+        };
+        let l = m.lty(&t)?;
+        let mut me = Fn::blank(m, owner, f, Vec::new(), ValTy::Str);
+        let site = f
+            .contract
+            .as_ref()
+            .and_then(|c| c.requires.first().or(c.ensures.first()))
+            .map_or(f.loc, |c| c.loc);
+        let s = me
+            .print(&V {
+                op: "%v".into(),
+                ty: t,
+            })
+            .map_err(|e| located(e, site))?;
+        me.line(&format!("ret %str {}", s.op));
+        Ok(format!(
+            "define private %str @r{k}({l} %v) #0 {{\nentry:\n{}{}}}\n\n",
+            me.allocas, me.body
+        ))
+    }
+
+    /// A slot of LLVM type `lty` for a value stored and loaded back before
+    /// anything else is emitted; [`Fn::give`] frees it for reuse.
+    fn take(&mut self, lty: &str) -> String {
+        match self.scratch.get_mut(lty).and_then(Vec::pop) {
+            Some(p) => p,
+            None => self.alloca(lty),
+        }
+    }
+
+    /// Frees slot `p` of type `lty` from [`Fn::take`]: nothing reads it
+    /// again.
+    fn give(&mut self, lty: String, p: String) {
+        self.scratch.entry(lty).or_default().push(p);
+    }
+
+    fn t(&mut self) -> String {
+        self.tmp += 1;
+        format!("%t{}", self.tmp)
+    }
+
+    fn label(&mut self, what: &str) -> String {
+        self.tmp += 1;
+        format!("{what}{}", self.tmp)
+    }
+
+    fn line(&mut self, s: &str) {
+        self.body.push_str("  ");
+        self.body.push_str(s);
+        self.body.push('\n');
+    }
+
+    fn start(&mut self, label: &str) {
+        let _ = writeln!(self.body, "{label}:");
+    }
+
+    fn br(&mut self, label: &str) {
+        self.line(&format!("br label %{label}"));
+    }
+
+    /// After a terminator: a fresh block nothing branches to.
+    fn dead(&mut self) {
+        let l = self.label("dead");
+        self.start(&l);
+    }
+
+    fn alloca(&mut self, lty: &str) -> String {
+        let p = self.t();
+        let _ = writeln!(self.allocas, "  {p} = alloca {lty}");
+        p
+    }
+
+    fn lty(&self, t: &ValTy) -> R<String> {
+        self.m.lty(t)
+    }
+
+    fn slot_ty(&self, s: u32) -> ValTy {
+        self.slots
+            .get(s as usize)
+            .cloned()
+            .unwrap_or(ValTy::Other("a slot past the frame".into()))
+    }
+
+    fn contracted(&self) -> bool {
+        self.f.contract.is_some()
+    }
+
+    fn emit(mut self) -> R<String> {
+        let rl = self.lty(&self.ret.clone())?;
+        let mut params = Vec::new();
+        for (i, p) in self.f.params.iter().enumerate() {
+            let t = self.slot_ty(p.slot);
+            let l = self.lty(&t)?;
+            params.push(format!("{l} %a{i}"));
+        }
+        if self.contracted() {
+            params.push("i32 %site".into());
+            params.push("i64 %proved".into());
+        }
+        for (i, p) in self.f.params.iter().enumerate() {
+            let t = self.slot_ty(p.slot);
+            if !matches!(p.mode, agl_ir::Mode::Read | agl_ir::Mode::Take) {
+                return no("a `mut` parameter", Some(self.f.loc));
+            }
+            let l = self.lty(&t)?;
+            self.line(&format!("store {l} %a{i}, ptr %s{}", p.slot));
+        }
+        let f = self.f;
+        if let Some(c) = &f.contract {
+            if !c.olds.is_empty() {
+                return no("`old(…)` in an `ensures` clause", Some(self.f.loc));
+            }
+            for (i, clause) in c.requires.iter().enumerate() {
+                // `%proved` has a bit for each of the first 64 clauses,
+                // set when the caller proved it; any later one is
+                // always checked.
+                let done = self.label("reqok");
+                if let Some(mask) = 1u64.checked_shl(i as u32).filter(|_| i < 64) {
+                    let bit = self.t();
+                    self.line(&format!("{bit} = and i64 %proved, {mask}"));
+                    let skip = self.t();
+                    self.line(&format!("{skip} = icmp ne i64 {bit}, 0"));
+                    let check = self.label("req");
+                    self.line(&format!("br i1 {skip}, label %{done}, label %{check}"));
+                    self.start(&check);
+                }
+                // A `requires` clause traps at the call (the callee's
+                // `%site`).
+                self.clause(clause, None, "%site")?;
+                self.br(&done);
+                self.start(&done);
+            }
+        }
+        let ret = self.ret.clone();
+        let v = self.expr(&f.body, Some(&ret))?;
+        self.ret_value(v)?;
+        // A slot lowering left untyped took the type of what was bound to
+        // it; one that holds a return trace is a `%trace`.
+        let mut slots = String::new();
+        for s in 0..self.f.slots {
+            let l = match self.slot_ty(s) {
+                _ if self.traces.contains(&s) => "%trace".to_string(),
+                ValTy::Other(_) => "i8".to_string(),
+                t => self.lty(&t)?,
+            };
+            let _ = writeln!(slots, "  %s{s} = alloca {l}");
+        }
+        self.allocas.insert_str(0, &slots);
+        let name = &self.f.name;
+        Ok(format!(
+            "; {name}\ndefine {rl} @f{}({}) #0 {{\nentry:\n{}{}}}\n\n",
+            self.id,
+            params.join(", "),
+            self.allocas,
+            self.body
+        ))
+    }
+
+    /// Checks `clause`; false traps `Contract` at the call site, its
+    /// report naming each parameter's value (and the result, `result`).
+    fn clause(&mut self, clause: &agl_ir::Clause, result: Option<&V>, site: &str) -> R<()> {
+        let c = self.eval(&clause.cond, Some(&ValTy::Bool))?;
+        let (bad, ok) = (self.label("bad"), self.label("ok"));
+        self.line(&format!("br i1 {}, label %{ok}, label %{bad}", c.op));
+        self.start(&bad);
+        let f = self.f;
+        let Some(contract) = &f.contract else {
+            return no("a contract", None);
+        };
+        let mut msg = self.lit(format!("`{}` is false; ", clause.text).as_bytes());
+        let mut first = true;
+        let mut parts: Vec<(String, V)> = Vec::new();
+        for (name, slot) in &contract.params {
+            let t = self.slot_ty(*slot);
+            let v = self.load_slot(*slot, &t)?;
+            parts.push((name.clone(), v));
+        }
+        if let Some(r) = result {
+            parts.push(("result".into(), r.clone()));
+        }
+        for (name, v) in parts {
+            let sep = if first { "" } else { ", " };
+            first = false;
+            let label = self.lit(format!("{sep}{name} = ").as_bytes());
+            msg = self.concat(&msg, &label)?;
+            let shown = self.render(&v)?;
+            msg = self.concat(&msg, &shown)?;
+        }
+        let kind = self.m.cstr("Contract");
+        let p = self.spill(&msg)?;
+        self.line(&format!(
+            "call void @agl_rt_trap(ptr {kind}, ptr {p}, i32 {site})"
+        ));
+        self.line("unreachable");
+        self.start(&ok);
+        Ok(())
+    }
+
+    fn ret_value(&mut self, v: V) -> R<()> {
+        if matches!(v.ty, ValTy::Never) {
+            self.line("unreachable");
+            return Ok(());
+        }
+        let want = self.ret.clone();
+        if v.ty == ValTy::Unit && want != ValTy::Unit {
+            // The end of a body that returns on every path: the checker
+            // proved it unreachable.
+            self.line("unreachable");
+            return Ok(());
+        }
+        let v = self.coerce(v, &want, None)?;
+        let f = self.f;
+        if let Some(c) = &f.contract
+            && !c.ensures.is_empty()
+        {
+            if let Some(slot @ ValTy::Other(_)) = self.slots.get_mut(c.result as usize) {
+                *slot = want.clone();
+            }
+            let l = self.lty(&want)?;
+            self.line(&format!("store {l} {}, ptr %s{}", v.op, c.result));
+            for clause in &c.ensures {
+                // An `ensures` clause traps where it is written.
+                let at = self.m.loc(clause.loc).to_string();
+                self.clause(clause, Some(&v), &at)?;
+            }
+        }
+        let l = self.lty(&want)?;
+        self.line(&format!("ret {l} {}", v.op));
+        Ok(())
+    }
+
+    fn lit(&mut self, s: &[u8]) -> V {
+        V {
+            op: self.m.string(s),
+            ty: ValTy::Str,
+        }
+    }
+
+    /// `v` stored in a fresh slot of the entry block; the pointer.
+    fn spill(&mut self, v: &V) -> R<String> {
+        let l = self.lty(&v.ty)?;
+        let p = self.alloca(&l);
+        self.line(&format!("store {l} {}, ptr {p}", v.op));
+        Ok(p)
+    }
+
+    fn load(&mut self, ty: ValTy, p: &str) -> R<V> {
+        let l = self.lty(&ty)?;
+        let t = self.t();
+        self.line(&format!("{t} = load {l}, ptr {p}"));
+        Ok(V { op: t, ty })
+    }
+
+    fn load_slot(&mut self, s: u32, t: &ValTy) -> R<V> {
+        if matches!(t, ValTy::Other(_)) {
+            return no(
+                format!("a value of type `{}`", self.m.show_ty(t)),
+                Some(self.f.loc),
+            );
+        }
+        self.load(t.clone(), &format!("%s{s}"))
+    }
+
+    fn concat(&mut self, a: &V, b: &V) -> R<V> {
+        let (pa, pb) = (self.take("%str"), self.take("%str"));
+        self.line(&format!("store %str {}, ptr {pa}", a.op));
+        self.line(&format!("store %str {}, ptr {pb}", b.op));
+        let r = self.t();
+        self.line(&format!(
+            "{r} = call ptr @agl_rt_concat(ptr {pa}, ptr {pb})"
+        ));
+        let out = self.load(ValTy::Str, &r)?;
+        self.give("%str".into(), pa);
+        self.give("%str".into(), pb);
+        Ok(out)
+    }
+
+    /// `Show` text of an `Int`, `Bool` or `String`.
+    fn show(&mut self, v: &V, loc: Option<Loc>) -> R<V> {
+        match &v.ty {
+            ValTy::Str => Ok(v.clone()),
+            ValTy::Int(i) => {
+                let w = self.widen64(v, *i)?;
+                let r = self.t();
+                let u = i32::from(*i == IntTy::UInt64);
+                self.line(&format!(
+                    "{r} = call ptr @agl_rt_show_int(i64 {w}, i32 {u})"
+                ));
+                self.load(ValTy::Str, &r)
+            }
+            ValTy::Bool => {
+                let (t, f) = (self.lit(b"true"), self.lit(b"false"));
+                let r = self.t();
+                self.line(&format!(
+                    "{r} = select i1 {}, %str {}, %str {}",
+                    v.op, t.op, f.op
+                ));
+                Ok(V {
+                    op: r,
+                    ty: ValTy::Str,
+                })
+            }
+            ValTy::Unit => Ok(self.lit(b"()")),
+            ValTy::Union(ms) => {
+                let ms = ms.clone();
+                let l = self.lty(&v.ty)?;
+                let p = self.spill(v)?;
+                let tag = self.t();
+                self.line(&format!("{tag} = load i32, ptr {p}"));
+                let out = self.alloca("%str");
+                let end = self.label("shown");
+                let pay = self.t();
+                self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                for (i, m) in ms.iter().enumerate() {
+                    let (this, next) = (self.label("member"), self.label("other"));
+                    let is = self.t();
+                    self.line(&format!("{is} = icmp eq i32 {tag}, {i}"));
+                    self.line(&format!("br i1 {is}, label %{this}, label %{next}"));
+                    self.start(&this);
+                    let mv = self.load(m.clone(), &pay)?;
+                    let s = self.show(&mv, loc)?;
+                    self.line(&format!("store %str {}, ptr {out}", s.op));
+                    self.br(&end);
+                    self.start(&next);
+                }
+                self.line("unreachable");
+                self.start(&end);
+                self.load(ValTy::Str, &out)
+            }
+            ValTy::Named { ty, .. } => {
+                // A sum whose variants carry nothing shows its variant's
+                // name, as `Cancelled`.
+                let info = self.m.type_info(*ty)?;
+                let Shape::Sum(vs) = &info.shape else {
+                    return no(format!("`Show` of `{}`", info.name), loc);
+                };
+                if vs.iter().any(|v| !v.fields.is_empty()) {
+                    return no(format!("`Show` of `{}`", info.name), loc);
+                }
+                let names: Vec<String> = vs.iter().map(|v| v.name.clone()).collect();
+                let p = self.spill(v)?;
+                let tag = self.t();
+                self.line(&format!("{tag} = load i32, ptr {p}"));
+                let mut acc = self.lit(b"");
+                for (i, n) in names.iter().enumerate() {
+                    let s = self.lit(n.as_bytes());
+                    let is = self.t();
+                    self.line(&format!("{is} = icmp eq i32 {tag}, {i}"));
+                    let r = self.t();
+                    self.line(&format!(
+                        "{r} = select i1 {is}, %str {}, %str {}",
+                        s.op, acc.op
+                    ));
+                    acc = V {
+                        op: r,
+                        ty: ValTy::Str,
+                    };
+                }
+                Ok(acc)
+            }
+            other => no(format!("`Show` of `{}`", self.m.show_ty(other)), loc),
+        }
+    }
+
+    /// A value as `agl run` prints it in a contract report, cut as it
+    /// cuts one value: a call of its type's printer, then `agl_rt_cap`.
+    fn render(&mut self, v: &V) -> R<V> {
+        let s = self.printed(v)?;
+        let p = self.take("%str");
+        self.line(&format!("store %str {}, ptr {p}", s.op));
+        let r = self.t();
+        self.line(&format!("{r} = call ptr @agl_rt_cap(ptr {p})"));
+        let out = self.load(ValTy::Str, &r)?;
+        self.give("%str".into(), p);
+        Ok(out)
+    }
+
+    /// `v` printed by its type's printer, `@r<k>`, uncut.
+    fn printed(&mut self, v: &V) -> R<V> {
+        let k = self.m.printer(&v.ty, self.id);
+        let l = self.lty(&v.ty)?;
+        let r = self.t();
+        self.line(&format!("{r} = call %str @r{k}({l} {})", v.op));
+        Ok(V {
+            op: r,
+            ty: ValTy::Str,
+        })
+    }
+
+    /// The body of a printer: `v` in literal syntax, as `agl run`'s
+    /// report writes it (`string.debug`, decision SR-12): strings quoted,
+    /// `Name` for a variant with no fields, `Name(v)` for one field,
+    /// `Name(f: v, …)` for more, `(a, b)` for a tuple, a union's member as
+    /// itself.
+    fn print(&mut self, v: &V) -> R<V> {
+        let ty = v.ty.clone();
+        match &ty {
+            ValTy::Str => {
+                let p = self.take("%str");
+                self.line(&format!("store %str {}, ptr {p}", v.op));
+                let r = self.t();
+                self.line(&format!("{r} = call ptr @agl_rt_quote(ptr {p})"));
+                let out = self.load(ValTy::Str, &r)?;
+                self.give("%str".into(), p);
+                Ok(out)
+            }
+            ValTy::Int(_) | ValTy::Bool | ValTy::Unit => self.show(v, None),
+            ValTy::Tuple(ts) => {
+                let l = self.lty(&ty)?;
+                let mut items = Vec::new();
+                for (i, t) in ts.iter().enumerate() {
+                    let x = self.t();
+                    self.line(&format!("{x} = extractvalue {l} {}, {i}", v.op));
+                    items.push(V {
+                        op: x,
+                        ty: t.clone(),
+                    });
+                }
+                self.print_items("(", &[], &items)
+            }
+            ValTy::Union(ms) => {
+                let l = self.lty(&ty)?;
+                let p = self.spill(v)?;
+                let pay = self.t();
+                self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                let mut arms = Vec::new();
+                for m in ms {
+                    arms.push((m.clone(), pay.clone()));
+                }
+                self.print_cases(&p, arms.len(), |me, i| {
+                    let Some((m, pay)) = arms.get(i).cloned() else {
+                        return no("a union member past its last", None);
+                    };
+                    let mv = me.load(m, &pay)?;
+                    me.printed(&mv)
+                })
+            }
+            ValTy::Named { ty: decl, .. } => {
+                let info = self.m.type_info(*decl)?;
+                match &info.shape {
+                    Shape::Record(names) => {
+                        let fs = self.m.fields(&ty, None)?;
+                        let mut items = Vec::new();
+                        for (i, ft) in fs.iter().enumerate() {
+                            items.push(self.field_of(v, i, ft, *decl)?);
+                        }
+                        self.print_items(&info.name, names, &items)
+                    }
+                    Shape::Sum(vs) => {
+                        let l = self.lty(&ty)?;
+                        let p = self.spill(v)?;
+                        let decl = *decl;
+                        self.print_cases(&p, vs.len(), |me, i| {
+                            let Some(variant) = vs.get(i) else {
+                                return no("a variant past the last", None);
+                            };
+                            let fs = me.m.fields(&ty, Some(i))?;
+                            let sl = me.m.strukt(&fs, Some(decl), 0)?.0;
+                            let pay = me.t();
+                            me.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                            let mut items = Vec::new();
+                            for (j, ft) in fs.iter().enumerate() {
+                                let fp = me.t();
+                                me.line(&format!(
+                                    "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 {j}"
+                                ));
+                                let at = if me.m.boxed(decl, ft) {
+                                    let b = me.t();
+                                    me.line(&format!("{b} = load ptr, ptr {fp}"));
+                                    b
+                                } else {
+                                    fp
+                                };
+                                items.push(me.load(ft.clone(), &at)?);
+                            }
+                            me.print_items(&variant.name, &variant.fields, &items)
+                        })
+                    }
+                    Shape::Newtype | Shape::Foreign { .. } => {
+                        no(format!("a contract report showing `{}`", info.name), None)
+                    }
+                }
+            }
+            other => no(
+                format!("a contract report showing `{}`", self.m.show_ty(other)),
+                None,
+            ),
+        }
+    }
+
+    /// `name`, then `items` in parentheses when there are any (always
+    /// for a tuple, whose `name` is `(`), each after its field name when
+    /// there are two or more.
+    fn print_items(&mut self, name: &str, names: &[String], items: &[V]) -> R<V> {
+        let tuple = name == "(";
+        if items.is_empty() && !tuple {
+            return Ok(self.lit(name.as_bytes()));
+        }
+        let head = if tuple {
+            "(".to_string()
+        } else {
+            format!("{name}(")
+        };
+        let mut out = self.lit(head.as_bytes());
+        for (i, x) in items.iter().enumerate() {
+            let sep = if i == 0 { "" } else { ", " };
+            let label = match names.get(i) {
+                Some(n) if items.len() > 1 => format!("{sep}{n}: "),
+                _ => sep.to_string(),
+            };
+            if !label.is_empty() {
+                let l = self.lit(label.as_bytes());
+                out = self.concat(&out, &l)?;
+            }
+            let s = self.printed(x)?;
+            out = self.concat(&out, &s)?;
+        }
+        let close = self.lit(b")");
+        self.concat(&out, &close)
+    }
+
+    /// The text of the case the tag at `p` selects, of `n`: `case(i)`
+    /// emits case `i`'s text.
+    fn print_cases(
+        &mut self,
+        p: &str,
+        n: usize,
+        mut case: impl FnMut(&mut Self, usize) -> R<V>,
+    ) -> R<V> {
+        let tag = self.t();
+        self.line(&format!("{tag} = load i32, ptr {p}"));
+        let out = self.alloca("%str");
+        let end = self.label("printed");
+        for i in 0..n {
+            let (this, next) = (self.label("case"), self.label("other"));
+            let is = self.t();
+            self.line(&format!("{is} = icmp eq i32 {tag}, {i}"));
+            self.line(&format!("br i1 {is}, label %{this}, label %{next}"));
+            self.start(&this);
+            let s = case(self, i)?;
+            self.line(&format!("store %str {}, ptr {out}", s.op));
+            self.br(&end);
+            self.start(&next);
+        }
+        self.line("unreachable");
+        self.start(&end);
+        self.load(ValTy::Str, &out)
+    }
+
+    /// Field `i` (type `ft`) of record value `v` of declaration `decl`.
+    fn field_of(&mut self, v: &V, i: usize, ft: &ValTy, decl: TypeId) -> R<V> {
+        let l = self.lty(&v.ty)?;
+        let t = self.t();
+        self.line(&format!("{t} = extractvalue {l} {}, {i}", v.op));
+        if self.m.boxed(decl, ft) {
+            return self.load(ft.clone(), &t);
+        }
+        Ok(V {
+            op: t,
+            ty: ft.clone(),
+        })
+    }
+
+    fn widen64(&mut self, v: &V, i: IntTy) -> R<String> {
+        if bits(i) == 64 {
+            return Ok(v.op.clone());
+        }
+        let t = self.t();
+        let how = if signed(i) { "sext" } else { "zext" };
+        self.line(&format!("{t} = {how} i{} {} to i64", bits(i), v.op));
+        Ok(t)
+    }
+
+    /// Traps `kind` with `msg` at `loc`.
+    fn trap(&mut self, kind: &str, msg: &str, loc: Loc) {
+        let at = self.m.loc(loc);
+        let k = self.m.cstr(kind);
+        let s = self.m.cstr(msg);
+        self.line(&format!(
+            "call void @agl_rt_trap_c(ptr {k}, ptr {s}, i32 {at})"
+        ));
+        self.line("unreachable");
+    }
+
+    /// Branches on `bad`: true traps `Overflow` for type `i` at `loc`.
+    fn overflow_if(&mut self, bad: &str, i: IntTy, loc: Loc) {
+        let (t, ok) = (self.label("ovf"), self.label("fits"));
+        self.line(&format!("br i1 {bad}, label %{t}, label %{ok}"));
+        self.start(&t);
+        self.trap(
+            "Overflow",
+            &format!("the result does not fit `{}`", i.name()),
+            loc,
+        );
+        self.start(&ok);
+    }
+
+    /// `v` as type `want`: a member put in its union, or a union widened
+    /// to one holding each of its members.
+    fn coerce(&mut self, v: V, want: &ValTy, loc: Option<Loc>) -> R<V> {
+        if v.ty == *want || matches!(v.ty, ValTy::Never) {
+            return Ok(v);
+        }
+        if let ValTy::Union(ms) = want
+            && let Some(ix) = ms.iter().position(|m| *m == v.ty)
+        {
+            let ul = self.lty(want)?;
+            let p = self.take(&ul);
+            self.line(&format!("store i32 {ix}, ptr {p}"));
+            let vl = self.lty(&v.ty)?;
+            let pay = self.t();
+            self.line(&format!(
+                "{pay} = getelementptr {ul}, ptr {p}, i32 0, i32 1"
+            ));
+            self.line(&format!("store {vl} {}, ptr {pay}", v.op));
+            let out = self.load(want.clone(), &p)?;
+            self.give(ul, p);
+            return Ok(out);
+        }
+        if let (ValTy::Union(from), ValTy::Union(to)) = (&v.ty, want) {
+            let mut map = Vec::new();
+            for m in from {
+                match to.iter().position(|t| t == m) {
+                    Some(ix) => map.push(ix),
+                    None => break,
+                }
+            }
+            if map.len() == from.len() {
+                return self.widen_union(v, want, &map);
+            }
+        }
+        no(
+            format!(
+                "a value of type `{}` where `{}` is expected",
+                self.m.show_ty(&v.ty),
+                self.m.show_ty(want)
+            ),
+            loc,
+        )
+    }
+
+    /// Union `v` as the wider union `want`: member `i` of `v` is member
+    /// `map[i]` of `want`; the payload is copied as it is.
+    fn widen_union(&mut self, v: V, want: &ValTy, map: &[usize]) -> R<V> {
+        let (fl, ul) = (self.lty(&v.ty)?, self.lty(want)?);
+        let words = self.m.layout(&v.ty, 0)?.1.saturating_sub(8) / 8;
+        let src = self.take(&fl);
+        self.line(&format!("store {fl} {}, ptr {src}", v.op));
+        let tag = self.t();
+        self.line(&format!("{tag} = load i32, ptr {src}"));
+        let mut new = "0".to_string();
+        for (i, to) in map.iter().enumerate() {
+            let is = self.t();
+            self.line(&format!("{is} = icmp eq i32 {tag}, {i}"));
+            let pick = self.t();
+            self.line(&format!("{pick} = select i1 {is}, i32 {to}, i32 {new}"));
+            new = pick;
+        }
+        let dst = self.take(&ul);
+        self.line(&format!("store i32 {new}, ptr {dst}"));
+        let (sp, dp) = (self.t(), self.t());
+        self.line(&format!(
+            "{sp} = getelementptr {fl}, ptr {src}, i32 0, i32 1"
+        ));
+        self.line(&format!(
+            "{dp} = getelementptr {ul}, ptr {dst}, i32 0, i32 1"
+        ));
+        let pay = self.t();
+        self.line(&format!("{pay} = load [{words} x i64], ptr {sp}"));
+        self.line(&format!("store [{words} x i64] {pay}, ptr {dp}"));
+        let out = self.load(want.clone(), &dst)?;
+        self.give(fl, src);
+        self.give(ul, dst);
+        Ok(out)
+    }
+
+    /// `e` emitted; a refusal that names no location gets `e`'s, else the
+    /// innermost enclosing one's, else the function's.
+    fn expr(&mut self, e: &Expr, want: Option<&ValTy>) -> R<V> {
+        let outer = self.at;
+        if let Some(l) = loc_of(e) {
+            self.at = Some(l);
+        }
+        let site = self.at.unwrap_or(self.f.loc);
+        self.depth += 1;
+        let r = if self.depth > MAX_DEPTH {
+            no("an expression nested this deep", None)
+        } else {
+            self.expr_inner(e, want)
+        };
+        self.depth -= 1;
+        self.at = outer;
+        r.map_err(|e| located(e, site))
+    }
+
+    /// `e` as a value: [`Fn::expr`], coerced to `want`.
+    fn eval(&mut self, e: &Expr, want: Option<&ValTy>) -> R<V> {
+        let want = want.filter(|w| !matches!(w, ValTy::Other(_)));
+        let v = self.expr(e, want)?;
+        match want {
+            Some(w) => self.coerce(v, w, None),
+            None => Ok(v),
+        }
+    }
+
+    fn expr_inner(&mut self, e: &Expr, want: Option<&ValTy>) -> R<V> {
+        match e {
+            Expr::Unit => Ok(V::unit()),
+            Expr::Bool(b) => Ok(V {
+                op: if *b { "true" } else { "false" }.into(),
+                ty: ValTy::Bool,
+            }),
+            Expr::Int(n, i) => Ok(V {
+                op: n.to_string(),
+                ty: ValTy::Int(*i),
+            }),
+            Expr::Str(s) => Ok(self.lit(s.as_bytes())),
+            Expr::Local(s) => {
+                let t = self.slot_ty(*s);
+                if let Some(m) = self.narrow.get(s).cloned() {
+                    let l = self.lty(&t)?;
+                    let pay = self.t();
+                    self.line(&format!(
+                        "{pay} = getelementptr {l}, ptr %s{s}, i32 0, i32 1"
+                    ));
+                    return self.load(m, &pay);
+                }
+                self.load_slot(*s, &t)
+            }
+            Expr::Format(parts) => {
+                let mut acc = self.lit(b"");
+                for p in parts {
+                    let v = self.expr(p, Some(&ValTy::Str))?;
+                    let v = self.show(&v, None)?;
+                    acc = self.concat(&acc, &v)?;
+                }
+                Ok(acc)
+            }
+            Expr::Show(x) => {
+                let v = self.expr(x, None)?;
+                self.show(&v, None)
+            }
+            Expr::Call {
+                func,
+                args,
+                loc,
+                proved,
+            } => self.call(*func, args, *loc, proved),
+            Expr::Std { op, args, loc, .. } => self.std(*op, args, *loc, want),
+            Expr::Widen { value, to } => {
+                let v = self.expr(value, None)?;
+                let (ValTy::Int(from), Num::Int(to)) = (&v.ty, to) else {
+                    return no("a conversion of a `Float`", None);
+                };
+                let (fb, tb) = (bits(*from), bits(*to));
+                if fb == tb {
+                    return Ok(V {
+                        op: v.op,
+                        ty: ValTy::Int(*to),
+                    });
+                }
+                let t = self.t();
+                let how = if signed(*from) { "sext" } else { "zext" };
+                self.line(&format!("{t} = {how} i{fb} {} to i{tb}", v.op));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Int(*to),
+                })
+            }
+            Expr::Construct {
+                ty,
+                targs,
+                variant,
+                args,
+            } => self.construct(*ty, *targs, *variant, args, want),
+            Expr::Field { base, name, loc } => {
+                let b = self.expr(base, None)?;
+                if b.ty == ValTy::Io {
+                    return Ok(V {
+                        op: "0".into(),
+                        ty: ValTy::Io,
+                    });
+                }
+                let ValTy::Named { ty, .. } = &b.ty else {
+                    return no(format!("the field `{name}` of this value"), Some(*loc));
+                };
+                let info = self.m.type_info(*ty)?;
+                let Shape::Record(names) = &info.shape else {
+                    return no(format!("the field `{name}` of `{}`", info.name), Some(*loc));
+                };
+                let Some(i) = names.iter().position(|n| n == name) else {
+                    return no(format!("the field `{name}`"), Some(*loc));
+                };
+                let fs = self.m.fields(&b.ty, None)?;
+                let Some(ft) = fs.get(i).cloned() else {
+                    return no(format!("the field `{name}`"), Some(*loc));
+                };
+                self.field_of(&b, i, &ft, *ty)
+            }
+            Expr::Tuple(es) => {
+                let wants: Vec<Option<ValTy>> = match want {
+                    Some(ValTy::Tuple(ts)) => ts.iter().cloned().map(Some).collect(),
+                    _ => vec![None; es.len()],
+                };
+                let mut vs = Vec::new();
+                for (x, w) in es.iter().zip(wants) {
+                    vs.push(self.eval(x, w.as_ref())?);
+                }
+                let ty = ValTy::Tuple(vs.iter().map(|v| v.ty.clone()).collect());
+                let l = self.lty(&ty)?;
+                let mut acc = "undef".to_string();
+                for (i, v) in vs.iter().enumerate() {
+                    let vl = self.lty(&v.ty)?;
+                    let t = self.t();
+                    self.line(&format!("{t} = insertvalue {l} {acc}, {vl} {}, {i}", v.op));
+                    acc = t;
+                }
+                Ok(V { op: acc, ty })
+            }
+            Expr::Unary {
+                op,
+                expr,
+                loc,
+                overflow,
+            } => {
+                let v = self.expr(expr, want)?;
+                match (op, &v.ty) {
+                    (UnOp::Not, ValTy::Bool) => {
+                        let t = self.t();
+                        self.line(&format!("{t} = xor i1 {}, true", v.op));
+                        Ok(V { op: t, ty: v.ty })
+                    }
+                    (UnOp::Neg, ValTy::Int(i)) => {
+                        let i = *i;
+                        let w = bits(i);
+                        if *overflow != Overflow::Proved {
+                            let bad = self.t();
+                            if signed(i) {
+                                let min = i.range().0;
+                                self.line(&format!("{bad} = icmp eq i{w} {}, {min}", v.op));
+                            } else {
+                                self.line(&format!("{bad} = icmp ne i{w} {}, 0", v.op));
+                            }
+                            self.overflow_if(&bad, i, *loc);
+                        }
+                        let t = self.t();
+                        self.line(&format!("{t} = sub i{w} 0, {}", v.op));
+                        Ok(V { op: t, ty: v.ty })
+                    }
+                    _ => no("this prefix operator", Some(*loc)),
+                }
+            }
+            Expr::Binary {
+                op,
+                lhs,
+                rhs,
+                loc,
+                overflow,
+                ..
+            } => self.binary(*op, lhs, rhs, *loc, *overflow),
+            Expr::And(a, b) | Expr::Or(a, b) => {
+                let is_and = matches!(e, Expr::And(..));
+                let r = self.alloca("i1");
+                let av = self.eval(a, Some(&ValTy::Bool))?;
+                self.line(&format!("store i1 {}, ptr {r}", av.op));
+                let (more, end) = (self.label("rhs"), self.label("short"));
+                if is_and {
+                    self.line(&format!("br i1 {}, label %{more}, label %{end}", av.op));
+                } else {
+                    self.line(&format!("br i1 {}, label %{end}, label %{more}", av.op));
+                }
+                self.start(&more);
+                let bv = self.eval(b, Some(&ValTy::Bool))?;
+                self.line(&format!("store i1 {}, ptr {r}", bv.op));
+                self.br(&end);
+                self.start(&end);
+                self.load(ValTy::Bool, &r)
+            }
+            Expr::If { cond, then, els } => {
+                let c = self.eval(cond, Some(&ValTy::Bool))?;
+                let (tl, el, end) = (self.label("then"), self.label("else"), self.label("endif"));
+                self.line(&format!("br i1 {}, label %{tl}, label %{el}", c.op));
+                let mut out = Join::new(want, els.is_none());
+                self.start(&tl);
+                let tv = self.expr(then, want)?;
+                self.join_arm(&mut out, tv, &end)?;
+                self.start(&el);
+                let ev = match els {
+                    Some(x) => self.expr(x, want)?,
+                    None => V::unit(),
+                };
+                self.join_arm(&mut out, ev, &end)?;
+                self.start(&end);
+                self.join_end(out)
+            }
+            Expr::Match {
+                scrutinee,
+                arms,
+                loc,
+            } => {
+                let s = self.expr(scrutinee, None)?;
+                let sl = self.lty(&s.ty)?;
+                let p = self.alloca(&sl);
+                self.line(&format!("store {sl} {}, ptr {p}", s.op));
+                let end = self.label("endmatch");
+                let mut out = Join::new(want, false);
+                for (pat, body) in arms {
+                    let next = self.label("arm");
+                    self.pat(pat, &p, &s.ty, &next)?;
+                    // Inside an `is` arm over a union local, the local is
+                    // the member it matched (how lowering dispatches a
+                    // method of an error union).
+                    let narrowed = match (&**scrutinee, pat, &s.ty) {
+                        (Expr::Local(slot), Pat::Is { ty, .. }, ValTy::Union(ms)) => ms
+                            .iter()
+                            .find(|m| matches!(m, ValTy::Named { ty: t, .. } if t == ty))
+                            .map(|m| (*slot, m.clone())),
+                        _ => None,
+                    };
+                    if let Some((slot, m)) = &narrowed {
+                        self.narrow.insert(*slot, m.clone());
+                    }
+                    let v = self.expr(body, want);
+                    if let Some((slot, _)) = &narrowed {
+                        self.narrow.remove(slot);
+                    }
+                    let v = v?;
+                    self.join_arm(&mut out, v, &end)?;
+                    self.start(&next);
+                }
+                self.trap("Assertion", "no `match` arm matched", *loc);
+                self.start(&end);
+                self.join_end(out)
+            }
+            Expr::Block { stmts, tail } => {
+                for s in stmts {
+                    self.stmt(s)?;
+                }
+                match tail {
+                    Some(t) => self.expr(t, want),
+                    None => Ok(V::unit()),
+                }
+            }
+            Expr::Return(v) => {
+                let r = self.ret.clone();
+                let v = match v {
+                    Some(x) => self.eval(x, Some(&r))?,
+                    None => V::unit(),
+                };
+                self.ret_value(v)?;
+                self.dead();
+                Ok(V::never())
+            }
+            Expr::Break(n) | Expr::Continue(n) => {
+                let brk = matches!(e, Expr::Break(_));
+                let ix = self.loops.len().checked_sub(1 + *n as usize);
+                let Some(l) = ix.and_then(|i| self.loops.get(i)) else {
+                    return no("a `break` outside a loop", Some(self.f.loc));
+                };
+                let target = if brk { l.end.clone() } else { l.cont.clone() };
+                self.br(&target);
+                self.dead();
+                Ok(V::never())
+            }
+            Expr::Try { value, loc } => self.try_(value, *loc),
+            Expr::ErrAt { value, from, loc } => {
+                let v = self.expr(value, want)?;
+                if !self.m.is_result(&v.ty) {
+                    return no("this `Err(…)`", Some(*loc));
+                }
+                let l = self.lty(&v.ty)?;
+                let p = self.spill(&v)?;
+                let tp = self.t();
+                self.line(&format!("{tp} = getelementptr {l}, ptr {p}, i32 0, i32 2"));
+                match from {
+                    Some(s) => {
+                        let t = self.t();
+                        self.line(&format!("{t} = load %trace, ptr %s{s}"));
+                        self.line(&format!("store %trace {t}, ptr {tp}"));
+                    }
+                    None => self.line(&format!("store %trace zeroinitializer, ptr {tp}")),
+                }
+                let at = self.m.loc(*loc) * 2;
+                self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {at})"));
+                self.load(v.ty, &p)
+            }
+            Expr::Trap { kind, message, loc } => {
+                self.trap(kind, message, *loc);
+                self.dead();
+                Ok(V::never())
+            }
+            // An internal error lowering placed where it proved nothing
+            // arrives stops the program as `agl run` would, status 2.
+            Expr::Unsupported { what, loc } if what.starts_with("internal error") => {
+                let at = self.m.loc(*loc);
+                let msg = self.m.cstr(what);
+                self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {at})"));
+                self.line("unreachable");
+                self.dead();
+                Ok(V::never())
+            }
+            Expr::Unsupported { what, loc } => no(what.clone(), Some(*loc)),
+            Expr::Todo(loc) => no("`todo()`", Some(*loc)),
+            Expr::Move(p) if p.fields.is_empty() => {
+                let t = self.slot_ty(p.root);
+                self.load_slot(p.root, &t)
+            }
+            other => no(describe(other), None),
+        }
+    }
+
+    fn join_arm(&mut self, j: &mut Join, v: V, end: &str) -> R<()> {
+        if matches!(v.ty, ValTy::Never) {
+            self.line("unreachable");
+            return Ok(());
+        }
+        if j.unit {
+            self.br(end);
+            j.live = true;
+            j.ty = Some(ValTy::Unit);
+            return Ok(());
+        }
+        let v = match &j.ty {
+            Some(t) => {
+                let t = t.clone();
+                self.coerce(v, &t, None)?
+            }
+            None => v,
+        };
+        let l = self.lty(&v.ty)?;
+        let slot = match &j.slot {
+            Some(s) => s.clone(),
+            None => {
+                let s = self.alloca(&l);
+                j.slot = Some(s.clone());
+                j.ty = Some(v.ty.clone());
+                s
+            }
+        };
+        self.line(&format!("store {l} {}, ptr {slot}", v.op));
+        self.br(end);
+        j.live = true;
+        Ok(())
+    }
+
+    fn join_end(&mut self, j: Join) -> R<V> {
+        if !j.live {
+            self.line("unreachable");
+            self.dead();
+            return Ok(V::never());
+        }
+        match (j.slot, j.ty) {
+            (Some(s), Some(t)) => self.load(t, &s),
+            _ => Ok(V::unit()),
+        }
+    }
+
+    fn stmt(&mut self, s: &Stmt) -> R<()> {
+        match s {
+            Stmt::Expr(e) => {
+                self.expr(e, None)?;
+            }
+            Stmt::Let(pat, e) => {
+                let want = match pat {
+                    Pat::Bind(s) => Some(self.slot_ty(*s)),
+                    _ => None,
+                };
+                let v = self.eval(e, want.as_ref())?;
+                if matches!(v.ty, ValTy::Never) {
+                    return Ok(());
+                }
+                let p = self.spill(&v)?;
+                let fail = self.label("letfail");
+                let ok = self.label("let");
+                self.pat(pat, &p, &v.ty, &fail)?;
+                self.br(&ok);
+                self.start(&fail);
+                self.line("unreachable");
+                self.start(&ok);
+            }
+            Stmt::Assign(place, e) if place.fields.is_empty() => {
+                let t = self.slot_ty(place.root);
+                let v = self.eval(e, Some(&t))?;
+                let t = match self.slots.get_mut(place.root as usize) {
+                    Some(slot @ ValTy::Other(_)) if v.ty != ValTy::Never => {
+                        *slot = v.ty.clone();
+                        v.ty.clone()
+                    }
+                    _ => t,
+                };
+                if !matches!(v.ty, ValTy::Never) {
+                    let l = self.lty(&t)?;
+                    self.line(&format!("store {l} {}, ptr %s{}", v.op, place.root));
+                }
+            }
+            Stmt::While { cond, body } => {
+                let (head, inner, end) =
+                    (self.label("while"), self.label("body"), self.label("wend"));
+                self.br(&head);
+                self.start(&head);
+                let c = self.eval(cond, Some(&ValTy::Bool))?;
+                self.line(&format!("br i1 {}, label %{inner}, label %{end}", c.op));
+                self.start(&inner);
+                self.loops.push(Loop {
+                    cont: head.clone(),
+                    end: end.clone(),
+                });
+                self.expr(body, None)?;
+                self.loops.pop();
+                self.br(&head);
+                self.start(&end);
+            }
+            Stmt::ForRange {
+                pat,
+                low,
+                high,
+                inclusive,
+                body,
+            } => {
+                let want = match pat {
+                    Pat::Bind(s) => Some(self.slot_ty(*s)),
+                    _ => None,
+                };
+                let lo = self.eval(low, want.as_ref())?;
+                let ValTy::Int(i) = lo.ty else {
+                    return no("a `for` over this range", Some(self.f.loc));
+                };
+                let hi = self.eval(high, Some(&lo.ty))?;
+                let w = bits(i);
+                let cmp = match (inclusive, signed(i)) {
+                    (true, true) => "sle",
+                    (true, false) => "ule",
+                    (false, true) => "slt",
+                    (false, false) => "ult",
+                };
+                let lt = self.lty(&lo.ty)?;
+                let k = self.alloca(&lt);
+                self.line(&format!("store {lt} {}, ptr {k}", lo.op));
+                let (head, inner, step, end) = (
+                    self.label("for"),
+                    self.label("fbody"),
+                    self.label("fstep"),
+                    self.label("fend"),
+                );
+                let first = self.t();
+                self.line(&format!("{first} = icmp {cmp} i{w} {}, {}", lo.op, hi.op));
+                self.line(&format!("br i1 {first}, label %{inner}, label %{end}"));
+                self.start(&inner);
+                let kv = self.load(lo.ty.clone(), &k)?;
+                let kp = self.spill(&kv)?;
+                let fail = self.label("forpat");
+                self.pat(pat, &kp, &lo.ty, &fail)?;
+                self.loops.push(Loop {
+                    cont: step.clone(),
+                    end: end.clone(),
+                });
+                self.expr(body, None)?;
+                self.loops.pop();
+                self.br(&step);
+                self.start(&fail);
+                self.line("unreachable");
+                self.start(&step);
+                let cur = self.load(lo.ty.clone(), &k)?;
+                let last = self.t();
+                if *inclusive {
+                    self.line(&format!("{last} = icmp eq i{w} {}, {}", cur.op, hi.op));
+                } else {
+                    let nx = self.t();
+                    self.line(&format!("{nx} = add i{w} {}, 1", cur.op));
+                    self.line(&format!("{last} = icmp eq i{w} {nx}, {}", hi.op));
+                }
+                let (more, _) = (self.label("fmore"), ());
+                self.line(&format!("br i1 {last}, label %{end}, label %{more}"));
+                self.start(&more);
+                let next = self.t();
+                self.line(&format!("{next} = add i{w} {}, 1", cur.op));
+                self.line(&format!("store {lt} {next}, ptr {k}"));
+                self.br(&head);
+                self.start(&head);
+                self.br(&inner);
+                self.start(&end);
+            }
+            Stmt::Assert { cond, message, loc } => {
+                let c = self.eval(cond, Some(&ValTy::Bool))?;
+                let (bad, ok) = (self.label("abad"), self.label("aok"));
+                self.line(&format!("br i1 {}, label %{ok}, label %{bad}", c.op));
+                self.start(&bad);
+                let m = self.eval(message, Some(&ValTy::Str))?;
+                let p = self.spill(&m)?;
+                let kind = self.m.cstr("Assertion");
+                let at = self.m.loc(*loc);
+                self.line(&format!(
+                    "call void @agl_rt_trap(ptr {kind}, ptr {p}, i32 {at})"
+                ));
+                self.line("unreachable");
+                self.start(&ok);
+            }
+            other => return no(describe_stmt(other), Some(self.f.loc)),
+        }
+        Ok(())
+    }
+
+    /// Tests the value at `p` (type `ty`) against `pat`, binding its
+    /// slots; a mismatch branches to `fail`.
+    fn pat(&mut self, pat: &Pat, p: &str, ty: &ValTy, fail: &str) -> R<()> {
+        match pat {
+            Pat::Wild => Ok(()),
+            Pat::Bind(s) => {
+                if let Some(slot @ ValTy::Other(_)) = self.slots.get_mut(*s as usize) {
+                    *slot = ty.clone();
+                }
+                let l = self.lty(ty)?;
+                let t = self.t();
+                self.line(&format!("{t} = load {l}, ptr {p}"));
+                self.line(&format!("store {l} {t}, ptr %s{s}"));
+                Ok(())
+            }
+            Pat::Unit => Ok(()),
+            Pat::Bool(b) => {
+                let v = self.load(ty.clone(), p)?;
+                self.test(&format!("icmp eq i1 {}, {b}", v.op), fail);
+                Ok(())
+            }
+            Pat::Int(n) => {
+                let ValTy::Int(i) = ty else {
+                    return no("this integer pattern", None);
+                };
+                let v = self.load(ty.clone(), p)?;
+                self.test(&format!("icmp eq i{} {}, {n}", bits(*i), v.op), fail);
+                Ok(())
+            }
+            Pat::Range {
+                low,
+                high,
+                inclusive,
+            } => {
+                let ValTy::Int(i) = ty else {
+                    return no("this range pattern", None);
+                };
+                let (w, s) = (bits(*i), signed(*i));
+                let v = self.load(ty.clone(), p)?;
+                let ge = if s { "sge" } else { "uge" };
+                self.test(&format!("icmp {ge} i{w} {}, {low}", v.op), fail);
+                let hc = match (inclusive, s) {
+                    (true, true) => "sle",
+                    (true, false) => "ule",
+                    (false, true) => "slt",
+                    (false, false) => "ult",
+                };
+                self.test(&format!("icmp {hc} i{w} {}, {high}", v.op), fail);
+                Ok(())
+            }
+            Pat::Tuple(ps) => {
+                let ValTy::Tuple(ts) = ty else {
+                    return no("this tuple pattern", None);
+                };
+                let l = self.lty(ty)?;
+                for (i, (sp, st)) in ps.iter().zip(ts.clone()).enumerate() {
+                    let fp = self.t();
+                    self.line(&format!(
+                        "{fp} = getelementptr {l}, ptr {p}, i32 0, i32 {i}"
+                    ));
+                    self.pat(sp, &fp, &st, fail)?;
+                }
+                Ok(())
+            }
+            Pat::Traced { slot, pat } => {
+                if !self.m.is_result(ty) {
+                    return no("this `Err` pattern", None);
+                }
+                self.traces.insert(*slot);
+                let l = self.lty(ty)?;
+                let tp = self.t();
+                self.line(&format!("{tp} = getelementptr {l}, ptr {p}, i32 0, i32 2"));
+                let tv = self.t();
+                self.line(&format!("{tv} = load %trace, ptr {tp}"));
+                self.line(&format!("store %trace {tv}, ptr %s{slot}"));
+                self.pat(pat, p, ty, fail)
+            }
+            Pat::Is { ty: want, pat, .. } => {
+                let ValTy::Union(ms) = ty else {
+                    return no("this `is` pattern", None);
+                };
+                let Some(ix) = ms
+                    .iter()
+                    .position(|m| matches!(m, ValTy::Named { ty: t, .. } if t == want))
+                else {
+                    return no("this `is` pattern", None);
+                };
+                let Some(mt) = ms.get(ix).cloned() else {
+                    return no("this `is` pattern", None);
+                };
+                let l = self.lty(ty)?;
+                let tag = self.t();
+                self.line(&format!("{tag} = load i32, ptr {p}"));
+                self.test(&format!("icmp eq i32 {tag}, {ix}"), fail);
+                let pay = self.t();
+                self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                self.pat(pat, &pay, &mt, fail)
+            }
+            Pat::Ctor { name, fields } => {
+                let ValTy::Named { ty: decl, .. } = ty else {
+                    return no(format!("the pattern `{name}`"), None);
+                };
+                let info = self.m.type_info(*decl)?;
+                match &info.shape {
+                    Shape::Record(names) => {
+                        let names = names.clone();
+                        let fs = self.m.fields(ty, None)?;
+                        let l = self.lty(ty)?;
+                        self.sub_pats(fields, &names, &fs, p, &l, *decl, fail)
+                    }
+                    Shape::Sum(vs) => {
+                        let Some(vi) = vs.iter().position(|v| v.name == *name) else {
+                            return no(format!("the pattern `{name}`"), None);
+                        };
+                        let names = vs.get(vi).map(|v| v.fields.clone()).unwrap_or_default();
+                        let l = self.lty(ty)?;
+                        let tag = self.t();
+                        self.line(&format!("{tag} = load i32, ptr {p}"));
+                        self.test(&format!("icmp eq i32 {tag}, {vi}"), fail);
+                        let fs = self.m.fields(ty, Some(vi))?;
+                        let sl = self.m.strukt(&fs, Some(*decl), 0)?.0;
+                        let pay = self.t();
+                        self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                        self.sub_pats(fields, &names, &fs, &pay, &sl, *decl, fail)
+                    }
+                    _ => no(format!("the pattern `{name}`"), None),
+                }
+            }
+            Pat::Str(_) => no("a string pattern", None),
+            Pat::Unsupported { what, loc } => no(what.clone(), Some(*loc)),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    // reason: one recursive step of `pat`, which needs each part.
+    fn sub_pats(
+        &mut self,
+        fields: &[(FieldKey, Pat)],
+        names: &[String],
+        tys: &[ValTy],
+        p: &str,
+        sl: &str,
+        decl: TypeId,
+        fail: &str,
+    ) -> R<()> {
+        for (key, sp) in fields {
+            let ix = match key {
+                FieldKey::Only => Some(0),
+                FieldKey::Name(n) => names.iter().position(|x| x == n),
+                FieldKey::Bare(n) => names
+                    .iter()
+                    .position(|x| x == n)
+                    .or((tys.len() == 1).then_some(0)),
+            };
+            let (Some(ix), true) = (ix, ix.is_some_and(|i| i < tys.len())) else {
+                return no("this field pattern", None);
+            };
+            let Some(ft) = tys.get(ix).cloned() else {
+                return no("this field pattern", None);
+            };
+            let mut fp = self.t();
+            self.line(&format!(
+                "{fp} = getelementptr {sl}, ptr {p}, i32 0, i32 {ix}"
+            ));
+            if self.m.boxed(decl, &ft) {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {fp}"));
+                fp = b;
+            }
+            self.pat(sp, &fp, &ft, fail)?;
+        }
+        Ok(())
+    }
+
+    fn test(&mut self, cmp: &str, fail: &str) {
+        let c = self.t();
+        self.line(&format!("{c} = {cmp}"));
+        let ok = self.label("pok");
+        self.line(&format!("br i1 {c}, label %{ok}, label %{fail}"));
+        self.start(&ok);
+    }
+
+    /// A value of sum or record `t` built from `vals`; variant `v`.
+    fn build(&mut self, t: &ValTy, v: Option<usize>, vals: &[V]) -> R<V> {
+        let ValTy::Named { ty: decl, .. } = t else {
+            return no("this constructor", None);
+        };
+        let fs = self.m.fields(t, v)?;
+        let l = self.lty(t)?;
+        let p = self.take(&l);
+        let (sl, dest) = match v {
+            Some(vi) => {
+                self.line(&format!("store i32 {vi}, ptr {p}"));
+                let pay = self.t();
+                self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                (self.m.strukt(&fs, Some(*decl), 0)?.0, pay)
+            }
+            None => (l.clone(), p.clone()),
+        };
+        if self.m.is_result(t) {
+            let tp = self.t();
+            self.line(&format!("{tp} = getelementptr {l}, ptr {p}, i32 0, i32 2"));
+            self.line(&format!("store %trace zeroinitializer, ptr {tp}"));
+        }
+        for (i, (val, ft)) in vals.iter().zip(&fs).enumerate() {
+            let fp = self.t();
+            self.line(&format!(
+                "{fp} = getelementptr {sl}, ptr {dest}, i32 0, i32 {i}"
+            ));
+            let fl = self.lty(ft)?;
+            if self.m.boxed(*decl, ft) {
+                let b = self.t();
+                self.line(&format!(
+                    "{b} = call ptr @agl_rt_alloc(i64 {})",
+                    self.m.layout(ft, 0)?.1
+                ));
+                self.line(&format!("store {fl} {}, ptr {b}", val.op));
+                self.line(&format!("store ptr {b}, ptr {fp}"));
+            } else {
+                self.line(&format!("store {fl} {}, ptr {fp}", val.op));
+            }
+        }
+        let out = self.load(t.clone(), &p)?;
+        self.give(l, p);
+        Ok(out)
+    }
+
+    fn construct(
+        &mut self,
+        ty: TypeId,
+        targs: u32,
+        variant: Option<u32>,
+        args: &[Expr],
+        want: Option<&ValTy>,
+    ) -> R<V> {
+        let info = self.m.type_info(ty)?;
+        let has_params = info.field_tys.iter().flatten().any(has_param);
+        let t = if targs != 0 {
+            let Some(a) = self.m.prog.type_arg_tys.get(targs as usize) else {
+                return no("these type arguments", None);
+            };
+            ValTy::Named {
+                ty,
+                args: a.clone(),
+            }
+        } else if let Some(w @ ValTy::Named { ty: wt, .. }) = want
+            && *wt == ty
+        {
+            w.clone()
+        } else if let Some(ValTy::Union(ms)) = want
+            && let Some(m) = ms
+                .iter()
+                .find(|m| matches!(m, ValTy::Named { ty: t, .. } if *t == ty))
+        {
+            m.clone()
+        } else if !has_params {
+            ValTy::Named {
+                ty,
+                args: Vec::new(),
+            }
+        } else {
+            return no(
+                format!("a `{}` whose type arguments are not known here", info.name),
+                None,
+            );
+        };
+        let v = variant.map(|v| v as usize);
+        let fs = self.m.fields(&t, v)?;
+        let mut vals = Vec::new();
+        for (a, ft) in args.iter().zip(&fs) {
+            vals.push(self.eval(a, Some(ft))?);
+        }
+        if vals.iter().any(|v| matches!(v.ty, ValTy::Never)) {
+            return Ok(V::never());
+        }
+        self.build(&t, v, &vals)
+    }
+
+    fn call(&mut self, func: FuncId, args: &[Arg], loc: Loc, proved: &[bool]) -> R<V> {
+        let callee = self.m.func(func)?;
+        let Some(types) = &callee.types else {
+            return no(
+                format!("`{}`, which lowering does not type", callee.name),
+                Some(loc),
+            );
+        };
+        let mut ops = Vec::new();
+        for (a, p) in args.iter().zip(&callee.params) {
+            let Arg::Value(x) = a else {
+                return no("a `mut` argument", Some(loc));
+            };
+            let pt = types
+                .slots
+                .get(p.slot as usize)
+                .cloned()
+                .unwrap_or(ValTy::Other("a parameter past the frame".into()));
+            let v = self.eval(x, Some(&pt))?;
+            if matches!(v.ty, ValTy::Never) {
+                return Ok(V::never());
+            }
+            let l = self.lty(&pt)?;
+            ops.push(format!("{l} {}", v.op));
+        }
+        let at = self.m.loc(loc);
+        if callee.contract.is_some() {
+            let mut mask = 0u64;
+            for (i, p) in proved.iter().enumerate() {
+                if *p && i < 64 {
+                    mask |= 1 << i;
+                }
+            }
+            ops.push(format!("i32 {at}"));
+            ops.push(format!("i64 {mask}"));
+        }
+        let rl = self.lty(&types.ret)?;
+        self.line(&format!("call void @agl_rt_push(i32 {at})"));
+        let r = self.t();
+        self.line(&format!("{r} = call {rl} @f{func}({})", ops.join(", ")));
+        self.line("call void @agl_rt_pop()");
+        if types.ret == ValTy::Never {
+            self.line("unreachable");
+            self.dead();
+            return Ok(V::never());
+        }
+        Ok(V {
+            op: r,
+            ty: types.ret.clone(),
+        })
+    }
+
+    fn try_(&mut self, value: &Expr, loc: Loc) -> R<V> {
+        let v = self.expr(value, None)?;
+        let ValTy::Named { ty: decl, args } = &v.ty else {
+            return no("this `?`", Some(loc));
+        };
+        let prelude = &self.m.prog.prelude;
+        let is_result = *decl == prelude.result;
+        if !is_result && *decl != prelude.option {
+            return no("this `?`", Some(loc));
+        }
+        let l = self.lty(&v.ty)?;
+        let p = self.take(&l);
+        self.line(&format!("store {l} {}, ptr {p}", v.op));
+        let tag = self.t();
+        self.line(&format!("{tag} = load i32, ptr {p}"));
+        let (ok, bad) = (self.label("tryok"), self.label("tryerr"));
+        let isok = self.t();
+        self.line(&format!("{isok} = icmp eq i32 {tag}, 0"));
+        self.line(&format!("br i1 {isok}, label %{ok}, label %{bad}"));
+        self.start(&bad);
+        let ret = self.ret.clone();
+        let out = if is_result {
+            let err_ty = args.get(1).cloned().unwrap_or(ValTy::Unit);
+            let efs = self.m.fields(&v.ty, Some(1))?;
+            let sl = self.m.strukt(&efs, Some(*decl), 0)?.0;
+            let pay = self.t();
+            self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+            let ep = self.t();
+            self.line(&format!(
+                "{ep} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
+            ));
+            let e = self.load(err_ty, &ep)?;
+            let ValTy::Named { args: rargs, .. } = &ret else {
+                return no("this `?`", Some(loc));
+            };
+            let want = rargs.get(1).cloned().unwrap_or(ValTy::Unit);
+            let e = self.coerce(e, &want, Some(loc))?;
+            let r = self.build(&ret, Some(1), &[e])?;
+            let rl = self.lty(&ret)?;
+            let rp = self.take(&rl);
+            self.line(&format!("store {rl} {}, ptr {rp}", r.op));
+            let from = self.t();
+            self.line(&format!(
+                "{from} = getelementptr {l}, ptr {p}, i32 0, i32 2"
+            ));
+            let tr = self.t();
+            self.line(&format!("{tr} = load %trace, ptr {from}"));
+            let to = self.t();
+            self.line(&format!(
+                "{to} = getelementptr {rl}, ptr {rp}, i32 0, i32 2"
+            ));
+            self.line(&format!("store %trace {tr}, ptr {to}"));
+            let at = self.m.loc(loc) * 2 + 1;
+            self.line(&format!("call void @agl_trace_push(ptr {to}, i32 {at})"));
+            let out = self.load(ret, &rp)?;
+            self.give(rl, rp);
+            out
+        } else {
+            self.build(&ret, Some(1), &[])?
+        };
+        self.ret_value(out)?;
+        self.start(&ok);
+        let fs = self.m.fields(&v.ty, Some(0))?;
+        let Some(ft) = fs.first().cloned() else {
+            return no("this `?`", Some(loc));
+        };
+        let sl = self.m.strukt(&fs, Some(*decl), 0)?.0;
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+        let fp = self.t();
+        self.line(&format!(
+            "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
+        ));
+        let out = self.load(ft, &fp)?;
+        self.give(l, p);
+        Ok(out)
+    }
+
+    fn binary(&mut self, op: BinOp, lhs: &Expr, rhs: &Expr, loc: Loc, overflow: Overflow) -> R<V> {
+        let a = self.expr(lhs, None)?;
+        let b = self.eval(rhs, Some(&a.ty))?;
+        let a = self.coerce(a, &b.ty, Some(loc))?;
+        let cmp = |s: bool, op: BinOp| -> Option<&'static str> {
+            Some(match (op, s) {
+                (BinOp::Eq, _) => "eq",
+                (BinOp::Ne, _) => "ne",
+                (BinOp::Lt, true) => "slt",
+                (BinOp::Lt, false) => "ult",
+                (BinOp::Le, true) => "sle",
+                (BinOp::Le, false) => "ule",
+                (BinOp::Gt, true) => "sgt",
+                (BinOp::Gt, false) => "ugt",
+                (BinOp::Ge, true) => "sge",
+                (BinOp::Ge, false) => "uge",
+                _ => return None,
+            })
+        };
+        let i = match &a.ty {
+            ValTy::Int(i) => *i,
+            ValTy::Bool if matches!(op, BinOp::Eq | BinOp::Ne) => {
+                let t = self.t();
+                let c = cmp(true, op).unwrap_or("eq");
+                self.line(&format!("{t} = icmp {c} i1 {}, {}", a.op, b.op));
+                return Ok(V {
+                    op: t,
+                    ty: ValTy::Bool,
+                });
+            }
+            other => {
+                return no(
+                    format!("this operator on `{}`", self.m.show_ty(other)),
+                    Some(loc),
+                );
+            }
+        };
+        let (w, s) = (bits(i), signed(i));
+        if let Some(c) = cmp(s, op) {
+            let t = self.t();
+            self.line(&format!("{t} = icmp {c} i{w} {}, {}", a.op, b.op));
+            return Ok(V {
+                op: t,
+                ty: ValTy::Bool,
+            });
+        }
+        // Only a proof drops the check; `None` keeps it, as `agl run`
+        // does.
+        let checked = overflow != Overflow::Proved;
+        let out = match op {
+            BinOp::Add | BinOp::Sub | BinOp::Mul => {
+                let name = match op {
+                    BinOp::Add => "add",
+                    BinOp::Sub => "sub",
+                    _ => "mul",
+                };
+                if checked {
+                    let pre = if s { 's' } else { 'u' };
+                    let pair = self.t();
+                    self.line(&format!(
+                        "{pair} = call {{ i{w}, i1 }} @llvm.{pre}{name}.with.overflow.i{w}(i{w} {}, i{w} {})",
+                        a.op, b.op
+                    ));
+                    self.m.intrinsic(&format!("{pre}{name}"), w);
+                    let bad = self.t();
+                    self.line(&format!("{bad} = extractvalue {{ i{w}, i1 }} {pair}, 1"));
+                    self.overflow_if(&bad, i, loc);
+                    let t = self.t();
+                    self.line(&format!("{t} = extractvalue {{ i{w}, i1 }} {pair}, 0"));
+                    t
+                } else {
+                    let t = self.t();
+                    self.line(&format!("{t} = {name} i{w} {}, {}", a.op, b.op));
+                    t
+                }
+            }
+            BinOp::Div | BinOp::Rem => {
+                let zero = self.t();
+                self.line(&format!("{zero} = icmp eq i{w} {}, 0", b.op));
+                let (z, nz) = (self.label("divzero"), self.label("divok"));
+                self.line(&format!("br i1 {zero}, label %{z}, label %{nz}"));
+                self.start(&z);
+                let at = self.m.loc(loc);
+                let msg = self.m.cstr("not built yet in the bootstrap compiler: `contract-divisor-zero`, a divisor that may be zero (#103)");
+                self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {at})"));
+                self.line("unreachable");
+                self.start(&nz);
+                let is_div = op == BinOp::Div;
+                if s {
+                    let neg1 = self.t();
+                    self.line(&format!("{neg1} = icmp eq i{w} {}, -1", b.op));
+                    if is_div {
+                        let min = self.t();
+                        self.line(&format!("{min} = icmp eq i{w} {}, {}", a.op, i.range().0));
+                        let bad = self.t();
+                        self.line(&format!("{bad} = and i1 {neg1}, {min}"));
+                        if checked {
+                            self.overflow_if(&bad, i, loc);
+                        }
+                        let t = self.t();
+                        self.line(&format!("{t} = sdiv i{w} {}, {}", a.op, b.op));
+                        t
+                    } else {
+                        let safe = self.t();
+                        self.line(&format!("{safe} = select i1 {neg1}, i{w} 1, i{w} {}", b.op));
+                        let r = self.t();
+                        self.line(&format!("{r} = srem i{w} {}, {safe}", a.op));
+                        r
+                    }
+                } else {
+                    let t = self.t();
+                    let ins = if is_div { "udiv" } else { "urem" };
+                    self.line(&format!("{t} = {ins} i{w} {}, {}", a.op, b.op));
+                    t
+                }
+            }
+            _ => return no("this operator", Some(loc)),
+        };
+        Ok(V {
+            op: out,
+            ty: ValTy::Int(i),
+        })
+    }
+
+    /// An `Option` of `t`: `Some(v)` when `ok`, else `None`.
+    fn option(&mut self, t: ValTy, ok: &str, v: &V) -> R<V> {
+        let ot = ValTy::Named {
+            ty: self.m.prog.prelude.option,
+            args: vec![t],
+        };
+        let some = self.build(&ot, Some(0), std::slice::from_ref(v))?;
+        let none = self.build(&ot, Some(1), &[])?;
+        let l = self.lty(&ot)?;
+        let r = self.t();
+        self.line(&format!(
+            "{r} = select i1 {ok}, {l} {}, {l} {}",
+            some.op, none.op
+        ));
+        Ok(V { op: r, ty: ot })
+    }
+
+    fn std(&mut self, op: u32, args: &[Arg], loc: Loc, want: Option<&ValTy>) -> R<V> {
+        let Some(r) = self.m.prog.std.get(op as usize) else {
+            return no("a std member that does not exist", Some(loc));
+        };
+        let (owner, name) = (r.owner.as_str(), r.name.as_str());
+        let mut vals = Vec::new();
+        for a in args {
+            let Arg::Value(x) = a else {
+                return no(format!("`{owner}.{name}` with a `mut` argument"), Some(loc));
+            };
+            let v = self.expr(x, None)?;
+            vals.push(v);
+        }
+        let arg = |k: usize| -> R<V> {
+            match vals.get(k) {
+                Some(v) => Ok(v.clone()),
+                None => no(format!("`{owner}.{name}` with these arguments"), Some(loc)),
+            }
+        };
+        match (owner, name) {
+            ("Console", "print") => {
+                let s = arg(1)?;
+                let s = self.show(&s, Some(loc))?;
+                let p = self.spill(&s)?;
+                self.line(&format!("call void @agl_rt_print(ptr {p})"));
+                let res = ValTy::Named {
+                    ty: self.m.prog.prelude.result,
+                    args: vec![
+                        ValTy::Unit,
+                        ValTy::Named {
+                            ty: self.m.prog.prelude.cancelled,
+                            args: Vec::new(),
+                        },
+                    ],
+                };
+                let ok = self.build(&res, Some(0), &[V::unit()])?;
+                Ok(ok)
+            }
+            ("List", "len") if matches!(arg(0)?.ty, ValTy::List(_)) => {
+                let t = self.t();
+                self.line(&format!("{t} = call i64 @agl_rt_args_len()"));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Int(IntTy::Int),
+                })
+            }
+            _ => {
+                let Some(it) = int_named(owner) else {
+                    return no(format!("`{owner}.{name}`"), Some(loc));
+                };
+                self.int_member(it, name, &vals, loc, want)
+            }
+        }
+    }
+
+    fn int_member(
+        &mut self,
+        it: IntTy,
+        name: &str,
+        vals: &[V],
+        loc: Loc,
+        _want: Option<&ValTy>,
+    ) -> R<V> {
+        let w = bits(it);
+        let s = signed(it);
+        let ty = ValTy::Int(it);
+        let refuse = || no(format!("`{}.{name}`", it.name()), Some(loc));
+        let x = match vals.first() {
+            Some(v) => v.clone(),
+            None => return refuse(),
+        };
+        let y = vals.get(1).cloned();
+        let int = |v: &V| matches!(v.ty, ValTy::Int(_));
+        if !int(&x) {
+            return refuse();
+        }
+        let simple = |m: &mut Self, ins: &str| -> R<V> {
+            let Some(y) = &y else { return refuse() };
+            let t = m.t();
+            m.line(&format!("{t} = {ins} i{w} {}, {}", x.op, y.op));
+            Ok(V {
+                op: t,
+                ty: ty.clone(),
+            })
+        };
+        match name {
+            "wrapping_add" => simple(self, "add"),
+            "wrapping_sub" => simple(self, "sub"),
+            "wrapping_mul" => simple(self, "mul"),
+            "bit_and" => simple(self, "and"),
+            "bit_or" => simple(self, "or"),
+            "bit_xor" => simple(self, "xor"),
+            "bit_not" => {
+                let t = self.t();
+                self.line(&format!("{t} = xor i{w} {}, -1", x.op));
+                Ok(V { op: t, ty })
+            }
+            "shift_left" | "shift_right" => {
+                let Some(y) = &y else { return refuse() };
+                let ValTy::Int(ct) = y.ty else {
+                    return refuse();
+                };
+                let c64 = self.widen64(y, ct)?;
+                let big = self.t();
+                // A negative count reads as huge: at or past the width.
+                self.line(&format!("{big} = icmp uge i64 {c64}, {w}"));
+                let c = self.t();
+                if w == 64 {
+                    self.line(&format!("{c} = select i1 {big}, i64 0, i64 {c64}"));
+                } else {
+                    let tr = self.t();
+                    self.line(&format!("{tr} = trunc i64 {c64} to i{w}"));
+                    self.line(&format!("{c} = select i1 {big}, i{w} 0, i{w} {tr}"));
+                }
+                let sh = self.t();
+                let ins = match (name, s) {
+                    ("shift_left", _) => "shl",
+                    (_, true) => "ashr",
+                    _ => "lshr",
+                };
+                self.line(&format!("{sh} = {ins} i{w} {}, {c}", x.op));
+                let past = if name == "shift_right" && s {
+                    let neg = self.t();
+                    self.line(&format!("{neg} = icmp slt i{w} {}, 0", x.op));
+                    let p = self.t();
+                    self.line(&format!("{p} = select i1 {neg}, i{w} -1, i{w} 0"));
+                    p
+                } else {
+                    "0".to_string()
+                };
+                let t = self.t();
+                self.line(&format!("{t} = select i1 {big}, i{w} {past}, i{w} {sh}"));
+                Ok(V { op: t, ty })
+            }
+            "abs" => {
+                if !s {
+                    return Ok(x);
+                }
+                let bad = self.t();
+                self.line(&format!("{bad} = icmp eq i{w} {}, {}", x.op, it.range().0));
+                self.overflow_if(&bad, it, loc);
+                let neg = self.t();
+                self.line(&format!("{neg} = icmp slt i{w} {}, 0", x.op));
+                let m = self.t();
+                self.line(&format!("{m} = sub i{w} 0, {}", x.op));
+                let t = self.t();
+                self.line(&format!("{t} = select i1 {neg}, i{w} {m}, i{w} {}", x.op));
+                Ok(V { op: t, ty })
+            }
+            "truncate" | "of" | "to_int" => {
+                let (from, to) = match (name, &x.ty) {
+                    ("to_int", ValTy::Int(f)) => (*f, IntTy::Int),
+                    (_, ValTy::Int(f)) => (*f, it),
+                    _ => return refuse(),
+                };
+                let (fb, tb) = (bits(from), bits(to));
+                let conv = if fb == tb {
+                    x.op.clone()
+                } else {
+                    let t = self.t();
+                    let ins = if fb > tb {
+                        "trunc"
+                    } else if signed(from) {
+                        "sext"
+                    } else {
+                        "zext"
+                    };
+                    self.line(&format!("{t} = {ins} i{fb} {} to i{tb}", x.op));
+                    t
+                };
+                let v = V {
+                    op: conv.clone(),
+                    ty: ValTy::Int(to),
+                };
+                if name == "truncate" || (name == "to_int" && from != IntTy::UInt64) {
+                    return Ok(v);
+                }
+                // Whether the value survives the round trip with the sign
+                // it had.
+                let back = if fb == tb {
+                    x.op.clone()
+                } else if fb > tb {
+                    let b = self.t();
+                    let ins = if signed(to) { "sext" } else { "zext" };
+                    self.line(&format!("{b} = {ins} i{tb} {conv} to i{fb}"));
+                    b
+                } else {
+                    let b = self.t();
+                    self.line(&format!("{b} = trunc i{tb} {conv} to i{fb}"));
+                    b
+                };
+                let same = self.t();
+                self.line(&format!("{same} = icmp eq i{fb} {back}, {}", x.op));
+                let ok = if signed(from) == signed(to) {
+                    same
+                } else {
+                    let src_neg = self.t();
+                    self.line(&format!("{src_neg} = icmp slt i{fb} {}, 0", x.op));
+                    let dst_neg = self.t();
+                    self.line(&format!("{dst_neg} = icmp slt i{tb} {conv}, 0"));
+                    let agree = self.t();
+                    // Signed source: negative never fits unsigned; unsigned
+                    // source: its top bit set never fits signed.
+                    let bad = if signed(from) {
+                        src_neg.clone()
+                    } else {
+                        dst_neg.clone()
+                    };
+                    let _ = (&src_neg, &dst_neg);
+                    self.line(&format!("{agree} = xor i1 {bad}, true"));
+                    let both = self.t();
+                    self.line(&format!("{both} = and i1 {same}, {agree}"));
+                    both
+                };
+                self.option(ValTy::Int(to), &ok, &v)
+            }
+            "checked_add" | "checked_sub" | "checked_mul" => {
+                let Some(y) = &y else { return refuse() };
+                let op = name.trim_start_matches("checked_");
+                let pre = if s { 's' } else { 'u' };
+                let pair = self.t();
+                self.line(&format!(
+                    "{pair} = call {{ i{w}, i1 }} @llvm.{pre}{op}.with.overflow.i{w}(i{w} {}, i{w} {})",
+                    x.op, y.op
+                ));
+                self.m.intrinsic(&format!("{pre}{op}"), w);
+                let bad = self.t();
+                self.line(&format!("{bad} = extractvalue {{ i{w}, i1 }} {pair}, 1"));
+                let ok = self.t();
+                self.line(&format!("{ok} = xor i1 {bad}, true"));
+                let r = self.t();
+                self.line(&format!("{r} = extractvalue {{ i{w}, i1 }} {pair}, 0"));
+                self.option(
+                    ty.clone(),
+                    &ok,
+                    &V {
+                        op: r,
+                        ty: ty.clone(),
+                    },
+                )
+            }
+            "pow" if it == IntTy::Int => {
+                let Some(y) = &y else { return refuse() };
+                let ValTy::Int(et) = y.ty else {
+                    return refuse();
+                };
+                let e = self.widen64(y, et)?;
+                let okp = self.alloca("i32");
+                let r = self.t();
+                self.line(&format!(
+                    "{r} = call i64 @agl_rt_pow(i64 {}, i64 {e}, ptr {okp})",
+                    x.op
+                ));
+                let ok = self.t();
+                self.line(&format!("{ok} = load i32, ptr {okp}"));
+                let bad = self.t();
+                self.line(&format!("{bad} = icmp eq i32 {ok}, 0"));
+                self.overflow_if(&bad, it, loc);
+                Ok(V { op: r, ty })
+            }
+            _ => refuse(),
+        }
+    }
+}
+
+/// Where `if` and `match` arms meet: the result's slot, made by the first
+/// arm that has a value.
+struct Join {
+    ty: Option<ValTy>,
+    slot: Option<String>,
+    live: bool,
+    /// An `if` with no `else`: its value is `()`.
+    unit: bool,
+}
+
+impl Join {
+    fn new(want: Option<&ValTy>, unit: bool) -> Join {
+        Join {
+            ty: want.filter(|w| !matches!(w, ValTy::Never)).cloned(),
+            slot: None,
+            live: false,
+            unit,
+        }
+    }
+}
+
+impl Module<'_> {
+    /// Declares overflow intrinsic `llvm.<name>.with.overflow.i<w>`.
+    fn intrinsic(&mut self, name: &str, w: u32) {
+        self.intrinsics.insert(format!(
+            "declare {{ i{w}, i1 }} @llvm.{name}.with.overflow.i{w}(i{w}, i{w})\n"
+        ));
+    }
+}
+
+/// Where `e` is written, when lowering kept it.
+fn loc_of(e: &Expr) -> Option<Loc> {
+    match e {
+        Expr::Call { loc, .. }
+        | Expr::Std { loc, .. }
+        | Expr::StdFunc { loc, .. }
+        | Expr::CallValue { loc, .. }
+        | Expr::Cmp { loc, .. }
+        | Expr::OrdTest { loc, .. }
+        | Expr::Field { loc, .. }
+        | Expr::Unary { loc, .. }
+        | Expr::Binary { loc, .. }
+        | Expr::Match { loc, .. }
+        | Expr::Try { loc, .. }
+        | Expr::ErrAt { loc, .. }
+        | Expr::Test { loc, .. }
+        | Expr::Select { loc, .. }
+        | Expr::Foreign { loc, .. }
+        | Expr::Trap { loc, .. }
+        | Expr::Unsupported { loc, .. } => Some(*loc),
+        Expr::Todo(loc) => Some(*loc),
+        _ => None,
+    }
+}
+
+fn describe(e: &Expr) -> String {
+    match e {
+        Expr::Float(..) => "a `Float`".into(),
+        Expr::Closure(_) | Expr::CallValue { .. } => "a function value".into(),
+        Expr::Func(_) | Expr::CtorFunc { .. } | Expr::StdFunc { .. } => {
+            "a function used as a value".into()
+        }
+        Expr::List(_) => "a list".into(),
+        Expr::Select { .. } => "`select`".into(),
+        Expr::Foreign { .. } => "foreign code".into(),
+        Expr::Test { .. } => "a test method".into(),
+        Expr::Const(_) => "a constant".into(),
+        Expr::RefineOf { .. } => "a refinement's `of`".into(),
+        Expr::Cmp { .. } | Expr::OrdTest { .. } => "`cmp`".into(),
+        Expr::Move(_) => "a move out of a field".into(),
+        _ => "this expression".into(),
+    }
+}
+
+fn describe_stmt(s: &Stmt) -> String {
+    match s {
+        Stmt::Defer(_) => "`defer`".into(),
+        Stmt::ForEach { .. } => "a `for` over a list".into(),
+        Stmt::WhileSome { .. } => "`while let`".into(),
+        Stmt::Guard { .. } => "`guard let`".into(),
+        Stmt::Assign(..) => "an assignment to a field".into(),
+        _ => "this statement".into(),
+    }
+}
+
+/// A limit as the `i64` the runtime reads: one past `i64::MAX` would read
+/// back negative, so it is clamped (a limit that large is never reached).
+fn i64_of(n: usize) -> i64 {
+    i64::try_from(n).unwrap_or(i64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OPTS: Options = Options {
+        calls: 100,
+        stack_bytes: 1 << 20,
+    };
+
+    /// `body` (after `module app`) lowered and emitted, on a large
+    /// stack as lowering needs.
+    fn emit(body: &str) -> (Program, R<String>) {
+        let text = format!("module app\n\n{body}");
+        std::thread::Builder::new()
+            .stack_size(256 << 20)
+            .spawn(move || {
+                let src = agl_check::PackageSource {
+                    manifest: b"[package]\nname = \"app\"\n".to_vec(),
+                    files: vec![("src/main.agl".into(), text.into_bytes())],
+                };
+                let (report, prog) = agl_check::lower_package(src);
+                let prog = prog.unwrap_or_else(|| panic!("the package checks: {report:?}"));
+                let ir = module(&prog, OPTS);
+                (prog, ir)
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    }
+
+    const MAIN: &str = "pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{run(args.len())}\")?\n  return Ok(())\n}\n";
+
+    #[test]
+    fn a_refusal_spells_the_type_and_says_where() {
+        let (prog, ir) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n  return f([n], k: n)\n}}\n\nfn f(xs: List<Int>; k: Int) -> Int\n  requires k > 0\n{{\n  return 1\n}}\n\n{MAIN}"
+        ));
+        let e = ir.unwrap_err();
+        let text = e.text(&prog);
+        assert!(text.contains("src/main.agl:"), "{text}");
+        assert!(!text.contains("Named {"), "{text}");
+        assert!(text.ends_with("is not compiled yet"), "{text}");
+    }
+
+    #[test]
+    fn an_internal_error_node_stops_the_program_at_run_time() {
+        let (mut prog, ir) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n  return n\n}}\n\n{MAIN}"
+        ));
+        assert!(ir.is_ok());
+        let f = prog
+            .funcs
+            .iter_mut()
+            .find(|f| f.name.ends_with("run"))
+            .unwrap();
+        f.body = Expr::Unsupported {
+            what: "internal error: x".into(),
+            loc: f.loc,
+        };
+        let ir = module(&prog, OPTS).unwrap();
+        assert!(ir.contains("call void @agl_rt_stop(ptr"), "{ir}");
+    }
+
+    #[test]
+    fn an_error_union_widens_into_a_wider_one() {
+        let (_, ir) = emit(&format!(
+            "pub type A = | Low(n: Int)\n\npub type B = | High(n: Int)\n\nfn c(n: Int) -> Result<Int, A | B> {{\n  if n > 2 {{\n    return Err(High(n))\n  }}\n  return Ok(n)\n}}\n\nfn d(n: Int) -> Result<Int, A | B | Cancelled> {{\n  let v = c(n)?\n  return Ok(v)\n}}\n\nfn run(n: Int) -> Int {{\n  match d(n) {{\n    Ok(v) => v,\n    Err(_) => 0,\n  }}\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        assert!(ir.contains("select i1"), "the tag is remapped");
+        assert!(ir.contains("load [2 x i64]"), "the payload is copied");
+    }
+
+    #[test]
+    fn requires_past_the_64th_are_always_checked() {
+        let clauses: String = (0..66).map(|i| format!("  requires k != {i}\n")).collect();
+        let (_, ir) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n  return f(n, k: n + 100)\n}}\n\nfn f(n: Int; k: Int) -> Int\n{clauses}{{\n  return n\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        assert_eq!(ir.matches("and i64 %proved").count(), 64);
+        assert_eq!(ir.matches("call void @agl_rt_trap(ptr").count(), 66);
+    }
+
+    #[test]
+    fn intrinsics_and_printers_are_declared_once() {
+        let (_, ir) = emit(&format!(
+            "type Q = {{ s: String, n: Int }}\n\nfn f(q: Q; k: Int) -> Int\n  requires k > 0\n{{\n  return q.n + k + 1\n}}\n\nfn g(q: Q; k: Int) -> Int\n  requires k > 1\n{{\n  return q.n + k + 2\n}}\n\nfn run(n: Int) -> Int {{\n  let q = Q(s: \"x\", n: n)\n  return f(q, k: n) + g(q, k: n)\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        assert_eq!(
+            ir.matches("declare { i64, i1 } @llvm.sadd.with.overflow.i64")
+                .count(),
+            1
+        );
+        let printers: Vec<&str> = ir
+            .lines()
+            .filter(|l| l.starts_with("define private %str @r"))
+            .collect();
+        // `Q`, `String` and `Int`, one printer each.
+        assert_eq!(printers.len(), 3, "{printers:#?}");
+    }
+
+    #[test]
+    fn a_frame_does_not_grow_with_each_concatenation() {
+        let parts = "{n}-".repeat(40);
+        let (_, ir) = emit(&format!(
+            "fn run(n: Int) -> String {{\n  let a = f\"{parts}\"\n  let b = f\"{parts}\"\n  return f\"{{a}}{{b}}\"\n}}\n\n{MAIN}"
+        ));
+        // 160 concatenations, each of two spilled strings; the bound
+        // counts the locals and `main`'s slots too.
+        let slots = ir.unwrap().matches("= alloca %str").count();
+        assert!(slots <= 12, "{slots} string slots");
+    }
+
+    #[test]
+    fn a_limit_past_i64_is_clamped() {
+        assert_eq!(i64_of(usize::MAX), i64::MAX);
+        assert_eq!(i64_of(1 << 63), i64::MAX);
+        assert_eq!(i64_of(50_000), 50_000);
+    }
+}

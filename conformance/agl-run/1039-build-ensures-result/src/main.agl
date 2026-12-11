@@ -1,0 +1,40 @@
+module app
+
+pub type E = | Boom
+
+impl Show for E {
+  fn show(self) -> String { "boom" }
+}
+
+fn g(n: Int) -> Result<Int, E> {
+  if n < 0 {
+    return Err(Boom)
+  }
+  return Ok(n)
+}
+
+fn f(n: Int) -> Result<Int, E>
+  ensures n > 100
+{
+  var i = 0
+  while i < 10 {
+    if i == 3 {
+      let v = g(n)?
+      return Ok(v)
+    }
+    i = i + 1
+  }
+  return Ok(0)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), E | Cancelled> {
+  let z = args.len()
+  let a = f(z - 1)
+  match a {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(e) => io.console.print(f"err {e}")?,
+  }
+  let b = f(z + 5)?
+  io.console.print(f"{b}")?
+  return Ok(())
+}

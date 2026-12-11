@@ -1,0 +1,73 @@
+module app
+fn f(a: Int; b: Int) -> Int
+  requires a != 9000
+  requires a != 9001
+  requires a != 9002
+  requires a != 9003
+  requires a != 9004
+  requires a != 9005
+  requires a != 9006
+  requires a != 9007
+  requires a != 9008
+  requires a != 9009
+  requires a != 9010
+  requires a != 9011
+  requires a != 9012
+  requires a != 9013
+  requires a != 9014
+  requires a != 9015
+  requires a != 9016
+  requires a != 9017
+  requires a != 9018
+  requires a != 9019
+  requires a != 9020
+  requires a != 9021
+  requires a != 9022
+  requires a != 9023
+  requires a != 9024
+  requires a != 9025
+  requires a != 9026
+  requires a != 9027
+  requires a != 9028
+  requires a != 9029
+  requires a != 9030
+  requires a != 9031
+  requires a != 9032
+  requires a != 9033
+  requires a != 9034
+  requires a != 9035
+  requires a != 9036
+  requires a != 9037
+  requires a != 9038
+  requires a != 9039
+  requires a != 9040
+  requires a != 9041
+  requires a != 9042
+  requires a != 9043
+  requires a != 9044
+  requires a != 9045
+  requires a != 9046
+  requires a != 9047
+  requires a != 9048
+  requires a != 9049
+  requires a != 9050
+  requires a != 9051
+  requires a != 9052
+  requires a != 9053
+  requires a != 9054
+  requires a != 9055
+  requires a != 9056
+  requires a != 9057
+  requires a != 9058
+  requires a != 9059
+  requires a != 9060
+  requires a != 9061
+  requires a != 9062
+  requires a >= 0
+  requires b != 7
+{ a + b }
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = f(1, b: args.len() + 7)
+  io.console.print(f"{k}")?
+  return Ok(())
+}

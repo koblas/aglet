@@ -35,6 +35,7 @@ macro_rules! errln {
     ($($a:tt)*) => {{ let _ = writeln!(std::io::stderr().lock(), $($a)*); }};
 }
 
+mod build;
 mod query;
 
 #[derive(Parser)]
@@ -90,10 +91,15 @@ enum Command {
         #[arg(last = true)]
         args: Vec<String>,
     },
-    /// Compile through the Rust backend.
+    /// Compile `main` to a native executable through LLVM (clang, or
+    /// `$AGL_CLANG`).
     Build {
+        /// Not built yet (#636).
         #[arg(long)]
         release: bool,
+        /// Where to write the executable; `target/<package name>` by default.
+        #[arg(short = 'o', long = "output")]
+        output: Option<PathBuf>,
     },
     /// Write the api.agli files, verify them, or label the change since a
     /// revision as patch, minor or major.
@@ -237,11 +243,62 @@ fn run(cli: Cli) -> u8 {
         } => query::run_find(Path::new("."), &shape, within.as_deref(), cli.json),
         Command::Run { args } => run_cmd(Path::new("."), &args, cli.json),
         Command::Guide => guide_cmd(cli.json),
-        Command::Build { .. } => {
-            errln!("agl: this command is not implemented yet in the bootstrap compiler");
+        Command::Build { release, output } => {
+            build_cmd(Path::new("."), release, output.as_deref(), cli.json)
+        }
+    }
+}
+
+/// `agl build` (DOC-SPEC 14, 15; design 707): the package checked and
+/// lowered as `agl run` does, then `main` compiled through LLVM to
+/// `output`, `target/<package name>` by default (BK-3). What the backend
+/// does not compile yet stops it with status 2 before anything is written.
+fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u8 {
+    if release {
+        errln!("agl: `agl build --release` is not compiled yet (#636)");
+        return USAGE;
+    }
+    let (report, program) = match lower_root(root, json) {
+        Ok(lowered) => lowered,
+        Err(status) => return status,
+    };
+    if program.main.is_none() {
+        errln!("agl: no `pub fn main` in the root module");
+        return USAGE;
+    }
+    let out = match output {
+        Some(p) => p.to_path_buf(),
+        None => {
+            let name = package_name(&root.join("agl.toml")).unwrap_or_else(|| "main".into());
+            root.join("target").join(name)
+        }
+    };
+    let opts = agl_llvm::Options {
+        calls: report.limits.calls,
+        stack_bytes: report.limits.stack,
+    };
+    let ll = match agl_llvm::emit(&program, opts) {
+        Ok(ll) => ll,
+        Err(e) => {
+            errln!("{}", e.text(&program));
+            return USAGE;
+        }
+    };
+    match build::link(&ll, &out) {
+        Ok(()) => OK,
+        Err(why) => {
+            errln!("agl: internal error: {why}");
             USAGE
         }
     }
+}
+
+/// The `[package]` `name` of manifest `path`.
+fn package_name(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let table: toml::Table = text.parse().ok()?;
+    let name = table.get("package")?.get("name")?.as_str()?;
+    Some(name.to_string())
 }
 
 /// `agl guide`: prints the language reference; with `json`, one object

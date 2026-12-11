@@ -1,0 +1,4 @@
+src/main.agl:17:3: trap Contract: `ensures n > 100` is false; n = -1, result = Err(Boom)
+  src/main.agl:17:3
+  src/main.agl:32:11
+  src/main.agl:30:1

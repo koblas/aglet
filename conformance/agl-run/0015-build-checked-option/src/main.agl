@@ -1,0 +1,10 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let b: Int8 = Int8.truncate(args.len() + 120)
+  match b.checked_add(10) {
+    Some(v) => io.console.print(f"some {v}")?,
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

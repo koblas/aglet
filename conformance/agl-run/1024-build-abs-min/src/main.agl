@@ -1,0 +1,7 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let min = -9223372036854775807 - 1 + args.len()
+  io.console.print(f"{min.abs()}")?
+  return Ok(())
+}

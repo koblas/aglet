@@ -619,6 +619,7 @@ fn builtin(cx: &Cx<'_>, head: &Head, law: Law, t: &Ty) -> FuncId {
         body,
         unsupported: None,
         contract: None,
+        types: None,
     };
     add(cx, f)
 }
@@ -634,6 +635,7 @@ fn unbuilt(cx: &Cx<'_>, name: String, why: String, loc: Loc) -> FuncId {
         body: mono::fail(why, loc),
         unsupported: None,
         contract: None,
+        types: None,
     };
     add(cx, f)
 }

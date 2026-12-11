@@ -1,0 +1,18 @@
+[package]
+name = "agl-llvm"
+description = "The compiled backend: lowered AGL to textual LLVM IR, linked by clang"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+agl-ir.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+agl-check.workspace = true

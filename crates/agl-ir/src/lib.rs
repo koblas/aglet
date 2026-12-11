@@ -61,6 +61,9 @@ pub struct Program {
     /// were built with, each once; [`TypeArgs`] indexes them, and index 0
     /// is "none" (design 034).
     pub type_args: Vec<String>,
+    /// Parallel to [`Program::type_args`]: each set of type arguments as
+    /// types, for the compiled backend (design 707). Index 0 is empty.
+    pub type_arg_tys: Vec<Vec<ValTy>>,
     /// The std types with a body, as `module.Name` (`fs.Error`), and
     /// where each is in [`Program::types`] (design 037).
     pub std_types: Vec<(String, TypeId)>,
@@ -254,6 +257,11 @@ pub struct TypeInfo {
     /// The name as written, `Cart`; values print with it.
     pub name: String,
     pub shape: Shape,
+    /// The type of each field, in terms of [`ValTy::Param`] for the
+    /// declaration's type parameters: one list for a record or newtype,
+    /// one per variant for a sum; empty where lowering does not record
+    /// them (design 707).
+    pub field_tys: Vec<Vec<ValTy>>,
 }
 
 #[derive(Clone, Debug)]
@@ -298,6 +306,48 @@ pub struct Func {
     /// Its `requires` and `ensures` clauses, checked at every call but a
     /// `requires` clause the call proves ([`Expr::Call`]'s `proved`).
     pub contract: Option<Box<Contract>>,
+    /// The type of every slot and of the result, in this instance, for the
+    /// compiled backend; `None` where lowering does not record them. The
+    /// interpreter ignores it (design 707).
+    pub types: Option<Box<FuncTypes>>,
+}
+
+/// The concrete types of one function instance's frame (design 707).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FuncTypes {
+    /// One per slot, [`Func::slots`] long.
+    pub slots: Vec<ValTy>,
+    pub ret: ValTy,
+}
+
+/// The type of a value, as the compiled backend reads it (design 707).
+/// Lowering records it beside the untyped IR; what the backend does not
+/// compile is [`ValTy::Other`], which it refuses.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ValTy {
+    Unit,
+    Never,
+    Bool,
+    Int(IntTy),
+    Float(FloatTy),
+    Str,
+    Tuple(Vec<ValTy>),
+    /// A package, prelude or std type with a body, and its type arguments.
+    Named {
+        ty: TypeId,
+        args: Vec<ValTy>,
+    },
+    /// An error union, its members in the checker's order.
+    Union(Vec<ValTy>),
+    /// `List<T>`.
+    List(Box<ValTy>),
+    /// The `Io` capability.
+    Io,
+    /// The `n`th type parameter of the declaration a
+    /// [`TypeInfo::field_tys`] entry belongs to.
+    Param(u32),
+    /// Any other type, as the checker names it.
+    Other(String),
 }
 
 /// A function's contract (DOC-SPEC 12, "Contracts").

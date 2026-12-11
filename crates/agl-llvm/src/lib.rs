@@ -1,0 +1,54 @@
+//! The compiled backend (DOC-SPEC 15, "Compiled backend"; design 707):
+//! a lowered [`Program`] to one textual LLVM module, which `agl build`
+//! links with the [`RUNTIME`] into a native executable that prints, traps
+//! and exits as `agl run` does.
+//!
+//! [`emit`] walks every function reachable from `main` and refuses the
+//! first construct outside what it compiles ([`BuildError::NotCompiled`]).
+//! The module is LLVM 18 syntax: opaque pointers, no target triple. This
+//! crate neither writes files nor runs clang; the `agl` binary does.
+
+mod emit;
+
+use agl_ir::{Loc, Program};
+
+/// The `agl-rt` runtime as a static library for this target, built by
+/// `build.rs`; clang links it with each module.
+pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libagl_rt.a"));
+
+/// What the build is told beyond the program.
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// The `calls` limit: one more traps `StackOverflow` (BK-11).
+    pub calls: usize,
+    /// Bytes of stack for the thread `main` runs on (BK-6).
+    pub stack_bytes: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BuildError {
+    /// A construct the backend does not compile yet (BK-4): `what`, where.
+    NotCompiled { what: String, loc: Option<Loc> },
+}
+
+impl BuildError {
+    /// The one line `agl build` prints for it.
+    pub fn text(&self, prog: &Program) -> String {
+        match self {
+            BuildError::NotCompiled { what, loc } => match loc {
+                Some(l) => format!(
+                    "agl: {}:{}:{}: {what} is not compiled yet",
+                    prog.files.get(l.file as usize).map_or("?", String::as_str),
+                    l.line,
+                    l.col
+                ),
+                None => format!("agl: {what} is not compiled yet"),
+            },
+        }
+    }
+}
+
+/// The LLVM module for `prog`, or the first construct it does not compile.
+pub fn emit(prog: &Program, opts: Options) -> Result<String, BuildError> {
+    emit::module(prog, opts)
+}

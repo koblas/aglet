@@ -1,0 +1,4 @@
+error: high 3
+  return trace:
+    src/main.agl:27:12  Err(…)
+    src/main.agl:36:19  ?

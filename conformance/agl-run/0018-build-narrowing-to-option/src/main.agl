@@ -1,0 +1,16 @@
+module app
+
+fn show(o: Option<Int>) -> String {
+  match o {
+    Some(v) => f"some {v}",
+    None => "none",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let big: UInt64 = UInt64.truncate(args.len() + 9223372036854775807)
+  io.console.print(show(big.to_int()))?
+  let more = big + 1
+  io.console.print(show(more.to_int()))?
+  return Ok(())
+}

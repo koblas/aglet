@@ -1,0 +1,4 @@
+src/main.agl:13:11: trap Contract: `requires p.x > 0` is false; p = Point(x: 0, y: 2), label = "a"
+  src/main.agl:13:11
+  src/main.agl:13:11
+  src/main.agl:11:1

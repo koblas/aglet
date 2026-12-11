@@ -1,0 +1,27 @@
+module app
+
+pub type Failure =
+  | TooSmall(n: Int)
+
+impl Show for Failure {
+  fn show(self) -> String {
+    match self {
+      TooSmall(n) => f"{n} is too small",
+    }
+  }
+}
+
+fn check(n: Int) -> Result<Int, Failure> {
+  if n < 3 {
+    return Err(TooSmall(n))
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Failure | Cancelled> {
+  let n = check(args.len() + 5)?
+  io.console.print(f"ok {n}")?
+  let m = check(args.len())?
+  io.console.print(f"unreached {m}")?
+  return Ok(())
+}

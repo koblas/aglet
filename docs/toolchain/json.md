@@ -19,7 +19,7 @@ agl check --json
 | [`agl fmt`](fmt.md) | The diagnostics of a file that does not parse, on standard error. Nothing for a file it formats |
 | [`agl test`](test.md) | One [test result](#test-result) per test, then a summary |
 | [`agl run`](run.md) | The diagnostics of a package that does not check. The program's own output, a returned error and a trap stay text |
-| [`agl build`](build.md) | Nothing: not built yet |
+| [`agl build`](build.md) | The diagnostics of a package that does not check. A refusal and a `clang` failure stay text |
 | [`agl api`](api.md) | One file action per file written or removed; with `--check`, diagnostics; with `--diff`, one [interface change](#interface-change) object |
 | [`agl query`](query.md) | One [answer](#query-answers) per line |
 | [`agl explain`](explain.md) | One [explanation](#explanation) |

@@ -16,7 +16,7 @@ JSON output.
 | [`agl fmt`](fmt.md) | Rewrites files into the canonical layout | Yes |
 | [`agl test`](test.md) | Checks a package, then runs its tests in a simulated world | Yes, without the test cache: `--all` and `--copies` are not built yet |
 | [`agl run`](run.md) | Checks a package, then runs `main` in the interpreter with the real `Io` | Yes, for the console and the clock |
-| [`agl build`](build.md) | Compiles a package to native code | Not built yet: exits with status 2 |
+| [`agl build`](build.md) | Compiles a package to native code | Integers, records, sums, `match`, loops and the console; the rest is not built yet |
 | [`agl api`](api.md) | Writes the `api.agli` interface files, verifies them, or labels the change since a git revision | Yes |
 | [`agl query`](query.md) | Answers a question about a package from the checked code | Yes, for eight questions |
 | [`agl explain`](explain.md) | Prints the rule, an example and the fix for one diagnostic | Yes |

@@ -64,6 +64,9 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
+      # `agl build`'s compiled mode (design 707, BK-8) links with the
+      # runner's preinstalled clang; build_suite fails, not skips, without it.
+      - run: clang --version
       # UPDATE_EXPECT must stay unset: it rewrites expected files instead of
       # comparing against them.
       - run: cargo nextest run --workspace --locked --no-fail-fast

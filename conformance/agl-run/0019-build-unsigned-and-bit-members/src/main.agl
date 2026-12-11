@@ -1,0 +1,23 @@
+module app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let u: UInt32 = UInt32.truncate(z + 4000000000)
+  let d: UInt32 = 7
+  io.console.print(f"udiv {u / d} urem {u % d}")?
+  let b: UInt8 = UInt8.truncate(z + 3)
+  io.console.print(f"bits {b.bit_and(6)} {b.bit_or(4)} {b.bit_not()} {b.bit_xor(1)}")?
+  io.console.print(f"wrapping {b.wrapping_sub(4)} {b.wrapping_mul(100)}")?
+  let zero: UInt8 = UInt8.truncate(z)
+  io.console.print(f"negate zero {-zero}")?
+  let s: Int8 = Int8.truncate(z - 120)
+  match s.checked_sub(10) {
+    Some(v) => io.console.print(f"sub some {v}")?,
+    None => io.console.print("sub none")?,
+  }
+  match s.checked_mul(2) {
+    Some(v) => io.console.print(f"mul some {v}")?,
+    None => io.console.print("mul none")?,
+  }
+  return Ok(())
+}

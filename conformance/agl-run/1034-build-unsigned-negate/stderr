@@ -1,0 +1,3 @@
+src/main.agl:6:23: trap Overflow: the result does not fit `UInt16`
+  src/main.agl:6:23
+  src/main.agl:3:1

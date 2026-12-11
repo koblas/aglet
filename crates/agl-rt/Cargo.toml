@@ -1,0 +1,27 @@
+[package]
+name = "agl-rt"
+description = "The runtime a compiled AGL program links: process entry, output, traps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# `agl-llvm`'s build script compiles `src/lib.rs` itself, as a `no_std`
+# static library; the crate is a member so clippy and its unit tests cover
+# it. A doctest would link the `no_std` library beside `std`.
+[lib]
+doctest = false
+
+# The workspace forbids `unsafe`; the runtime is the C boundary, so it
+# allows it and keeps every other workspace lint.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+string_slice = "warn"
+indexing_slicing = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

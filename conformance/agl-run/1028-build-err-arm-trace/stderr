@@ -1,0 +1,5 @@
+error: bad
+  return trace:
+    src/main.agl:11:12  Err(…)
+    src/main.agl:19:15  Err(…)
+    src/main.agl:24:27  ?
