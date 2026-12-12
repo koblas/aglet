@@ -87,6 +87,12 @@ fn inc(n: *mut u8) {
 }
 
 fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
+    // Once a package `cmp` trapped, it is not called again: the call
+    // finishes with every key equal, its counts kept, and the compiled
+    // caller raises (design 712).
+    if crate::unwind::pending() {
+        return 0;
+    }
     (d.cmp)(d.ctx, a, b)
 }
 

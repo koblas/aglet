@@ -119,15 +119,24 @@ fn read_stats(path: &Path) -> HashMap<String, i64> {
 }
 
 /// What is wrong with the counts of a built program's run, if anything:
-/// a count error (status 3), or, on a normal exit (status 0 or 1), no
-/// stats file, a `live` count other than zero, or a counter other than
-/// the case's `build-stats` file names (`want`, `key value` lines; BK-20).
+/// a count error (status 3), or, on a normal exit (status 0 or 1) or a
+/// trap (101, unwound; design 712), no stats file, a `live` count other
+/// than zero, or a counter other than the case's `build-stats` file names
+/// (`want`, `key value` lines; BK-20). Out of memory and a native stack
+/// overflow end the process at once and are not checked (BK-24).
 fn count_failure(ran: &Output, stats: &Path, want: &str) -> Option<String> {
     let status = ran.status.code().unwrap_or(-1);
-    if status == 3 || String::from_utf8_lossy(&ran.stderr).contains("agl: count error") {
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    if status == 3 || stderr.contains("agl: count error") {
         return Some("a count reached zero twice (`agl: count error`)".into());
     }
-    if !matches!(status, 0 | 1) {
+    // The runtime's direct exits (out of memory, native stack overflow)
+    // write no stats file; an unwound trap does. Both signals are needed:
+    // a trap that exited without unwinding must still fail the check.
+    let direct_exit = status == 101
+        && !stats.exists()
+        && (stderr.contains("agl: out of memory") || stderr.contains("agl: stack overflow"));
+    if !matches!(status, 0 | 1 | 101) || direct_exit {
         return None;
     }
     let got = read_stats(stats);

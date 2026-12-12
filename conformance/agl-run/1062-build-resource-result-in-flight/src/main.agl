@@ -1,0 +1,55 @@
+module app
+
+// DOC-SPEC 10 "Defer" and rule 5: a resource being returned is in flight
+// while the deferred calls run. When a deferred `?` fails, its error
+// replaces the result and the resource is abandoned; when a deferred call
+// traps, the resource is abandoned as the trap unwinds (design 712).
+type Problem = | Refused(what: String)
+
+resource type Lease requires finish = { tag: String, parts: List<String> }
+
+impl Lease {
+  fn finish(take self) -> Int {
+    self.parts.len()
+  }
+}
+
+fn audit(name: String) -> Result<(), Problem> {
+  if name.len() > 3 {
+    return Err(Refused(name))
+  }
+  return Ok(())
+}
+
+fn bump(a: Int) -> Int {
+  a + 9223372036854775807
+}
+
+fn grant(name: String) -> Result<Lease, Problem> {
+  defer audit(name)?
+  return Ok(Lease(tag: name, parts: [f"{name} part", "two"]))
+}
+
+fn noted(io: Io, n: Int) -> Result<(), Cancelled> {
+  io.console.print(f"noted {n}")?
+  return Ok(())
+}
+
+fn granted(io: Io, k: Int) -> Result<Lease, Cancelled> {
+  defer noted(io, bump(k + 1))?
+  io.console.print("granting")?
+  return Ok(Lease(tag: f"g{k}", parts: [f"part {k}"]))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  for name in [f"a{k}", f"long{k}"] {
+    match grant(name) {
+      Ok(l) => io.console.print(f"granted {l.finish()}")?,
+      Err(Refused(what)) => io.console.print(f"refused {what}")?,
+    }
+  }
+  let l = granted(io, k)?
+  io.console.print(f"must not print {l.finish()}")?
+  return Ok(())
+}

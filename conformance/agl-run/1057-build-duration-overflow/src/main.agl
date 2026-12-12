@@ -1,0 +1,17 @@
+module app
+
+import std.time
+
+// A `Duration` past `Int`'s range traps `Overflow` (decision SM-5).
+fn span(k: Int) -> time.Duration {
+  return time.ms(9223372036854 + k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let d = span(k)
+  io.console.print(f"{d.to_ms()}")?
+  let e = span(k + 1)
+  io.console.print(f"{e.to_ms()}")?
+  return Ok(())
+}

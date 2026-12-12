@@ -198,9 +198,9 @@ impl Fn<'_, '_> {
             }
             "fold" => self.fold(&src, &t, arg(1)?, arg(2)?, loc),
             "first" => {
-                let c = self.start_of(&src.op, &site);
+                let c = self.start_of(&src.op, &site)?;
                 let out = self.alloca(&self.lty(&t)?);
-                let ok = self.next_of(&c, &site, &out);
+                let ok = self.next_of(&c, &site, &out)?;
                 let x = self.load(t.clone(), &out)?;
                 self.release_cursor(&c, &t)?;
                 self.option(t, &ok, &x)
@@ -230,9 +230,9 @@ impl Fn<'_, '_> {
                 Ok(V { op: r, ty: st })
             }
             "split_first" => {
-                let c = self.start_of(&src.op, &site);
+                let c = self.start_of(&src.op, &site)?;
                 let out = self.alloca(&self.lty(&t)?);
-                let ok = self.next_of(&c, &site, &out);
+                let ok = self.next_of(&c, &site, &out)?;
                 let x = self.load(t.clone(), &out)?;
                 let rest = self.resume(&c, &src, t.clone())?;
                 let pair = self.tuple(&[x, rest])?;
@@ -380,8 +380,10 @@ impl Fn<'_, '_> {
         me.line(&format!("ret {FN_LTY} {}", r.op));
         let _ = write!(
             out,
-            "define private {FN_LTY} @sq{k}s(ptr %env, i32 %site) #0 {{\nentry:\n{}{}}}\n\n",
-            me.allocas, me.body
+            "define private {FN_LTY} @sq{k}s(ptr %env, i32 %site) {} {{\nentry:\n{}{}}}\n\n",
+            me.attrs(),
+            me.allocas,
+            me.body
         );
 
         let mut me = Fn::blank(&mut *self.m, self.id, self.f, Vec::new(), ValTy::Unit);
@@ -399,8 +401,10 @@ impl Fn<'_, '_> {
         me.line("unreachable");
         let _ = write!(
             out,
-            "define private i1 @sq{k}n(ptr %c, i32 %site, ptr %out) #0 {{\nentry:\n{}{}}}\n\n",
-            me.allocas, me.body
+            "define private i1 @sq{k}n(ptr %c, i32 %site, ptr %out) {} {{\nentry:\n{}{}}}\n\n",
+            me.attrs(),
+            me.allocas,
+            me.body
         );
 
         let mut me = Fn::blank(&mut *self.m, self.id, self.f, Vec::new(), ValTy::Unit);
@@ -432,8 +436,10 @@ impl Fn<'_, '_> {
         me.line(&format!("ret {FN_LTY} {}", r.op));
         let _ = write!(
             out,
-            "define private {FN_LTY} @sq{k}c(ptr %c) #0 {{\nentry:\n{}{}}}\n\n",
-            me.allocas, me.body
+            "define private {FN_LTY} @sq{k}c(ptr %c) {} {{\nentry:\n{}{}}}\n\n",
+            me.attrs(),
+            me.allocas,
+            me.body
         );
 
         // The drop: the sub-cursors and the owned fields.
@@ -453,8 +459,10 @@ impl Fn<'_, '_> {
         }
         let _ = write!(
             out,
-            "define private void @sq{k}d(ptr %c) #0 {{\nentry:\n{}{}  ret void\n}}\n\n",
-            me.allocas, me.body
+            "define private void @sq{k}d(ptr %c) {} {{\nentry:\n{}{}  ret void\n}}\n\n",
+            me.attrs(),
+            me.allocas,
+            me.body
         );
         Ok(out)
     }
@@ -471,27 +479,29 @@ impl Fn<'_, '_> {
     }
 
     /// A new cursor over `Seq` operand `s`, for a consumer at `site`.
-    fn start_of(&mut self, s: &str, site: &str) -> String {
+    fn start_of(&mut self, s: &str, site: &str) -> R<String> {
         let f = self.t();
         self.line(&format!("{f} = extractvalue {FN_LTY} {s}, 0"));
         let e = self.t();
         self.line(&format!("{e} = extractvalue {FN_LTY} {s}, 1"));
         let c = self.t();
-        self.line(&format!("{c} = call {FN_LTY} {f}(ptr {e}, i32 {site})"));
-        c
+        self.call_eh(Some(&c), &format!("{FN_LTY} {f}(ptr {e}, i32 {site})"), &[])?;
+        Ok(c)
     }
 
     /// Steps cursor `c` into `out`: whether there was an item.
-    fn next_of(&mut self, c: &str, site: &str, out: &str) -> String {
+    fn next_of(&mut self, c: &str, site: &str, out: &str) -> R<String> {
         let f = self.t();
         self.line(&format!("{f} = extractvalue {FN_LTY} {c}, 0"));
         let e = self.t();
         self.line(&format!("{e} = extractvalue {FN_LTY} {c}, 1"));
         let ok = self.t();
-        self.line(&format!(
-            "{ok} = call i1 {f}(ptr {e}, i32 {site}, ptr {out})"
-        ));
-        ok
+        self.call_eh(
+            Some(&ok),
+            &format!("i1 {f}(ptr {e}, i32 {site}, ptr {out})"),
+            &[],
+        )?;
+        Ok(ok)
     }
 
     /// A copy of cursor `c` that steps on its own from where `c` is.
@@ -550,13 +560,13 @@ impl Fn<'_, '_> {
 
     /// In a `next`: steps the cursor at state field `p` into `out`,
     /// returning false when it has ended.
-    fn pull(&mut self, p: &str, out: &str) -> String {
+    fn pull(&mut self, p: &str, out: &str) -> R<()> {
         let c = self.t();
         self.line(&format!("{c} = load {FN_LTY}, ptr {p}"));
-        let ok = self.next_of(&c, "%site", out);
+        let ok = self.next_of(&c, "%site", out)?;
         let end = self.not(&ok);
         self.stop_if(&end);
-        ok
+        Ok(())
     }
 
     /// In a `next`: calls the function at state field `p`, of type `ft`,
@@ -602,8 +612,10 @@ impl Fn<'_, '_> {
             let y = me.clone_cursor(&x);
             me.line(&format!("ret {FN_LTY} {y}"));
             let text = format!(
-                "define private {FN_LTY} @sqresume(ptr %env, i32 %site) #0 {{\nentry:\n{}{}}}\n\n",
-                me.allocas, me.body
+                "define private {FN_LTY} @sqresume(ptr %env, i32 %site) {} {{\nentry:\n{}{}}}\n\n",
+                me.attrs(),
+                me.allocas,
+                me.body
             );
             self.m.out.push_str(&text);
         }
@@ -644,13 +656,16 @@ impl Fn<'_, '_> {
         loop_: bool,
         mut body: impl FnMut(&mut Self, V, &str) -> R<()>,
     ) -> R<()> {
-        let c = self.start_of(&s.op, site);
+        let c = self.start_of(&s.op, site)?;
         // The cursor is the traversal's owner: released at the end, and
         // by `return` or `break` out of a loop (design 714).
         let cur = V {
             op: c.clone(),
             ty: ValTy::Seq(Box::new(t.clone())),
         };
+        // A trap while stepping, or in a body that is no loop's, releases
+        // the cursor (design 712); a loop's body has it as its count.
+        let cp = self.spill(&cur)?;
         let l = self.lty(t)?;
         let out = self.alloca(&l);
         let (head, inner, end) = (
@@ -660,22 +675,24 @@ impl Fn<'_, '_> {
         );
         self.br(&head);
         self.start(&head);
-        let ok = self.next_of(&c, site, &out);
+        let ok = self.guarded(&cp, &cur.ty, |me| me.next_of(&c, site, &out))?;
         self.line(&format!("br i1 {ok}, label %{inner}, label %{end}"));
         self.start(&inner);
         let x = self.load(t.clone(), &out)?;
-        if loop_ {
+        let r = if loop_ {
             self.loops.push(Loop {
                 cont: head.clone(),
                 end: end.clone(),
                 depth: self.scopes.len(),
+                defers: self.defers.len(),
                 count: Some(cur.clone()),
             });
-        }
-        let r = body(self, x, &end);
-        if loop_ {
+            let r = body(self, x, &end);
             self.loops.pop();
-        }
+            r
+        } else {
+            self.guarded(&cp, &cur.ty, |me| body(me, x, &end))
+        };
         r?;
         self.br(&head);
         self.start(&end);
@@ -806,7 +823,7 @@ impl Fn<'_, '_> {
                 let (ovf, go) = (me.label("ovf"), me.label("fits"));
                 me.line(&format!("br i1 {past}, label %{ovf}, label %{go}"));
                 me.start(&ovf);
-                me.trap_at("Overflow", "the result does not fit `Int`", "%site");
+                me.trap_at("Overflow", "the result does not fit `Int`", "%site")?;
                 me.start(&go);
                 let n = me.t();
                 me.line(&format!("{n} = load i64, ptr {np}"));
@@ -957,7 +974,7 @@ impl Fn<'_, '_> {
                 owned,
             },
             move |me, env| {
-                let c = me.start_of(&nth(env, 0)?.op, "%site");
+                let c = me.start_of(&nth(env, 0)?.op, "%site")?;
                 let f = nth(env, 1)?.op;
                 Ok(match kind {
                     "keep_while" => vec![c, f, "false".into()],
@@ -978,7 +995,7 @@ impl Fn<'_, '_> {
         match kind {
             "map" => {
                 let tmp = self.alloca(&tl);
-                self.pull(&cp, &tmp);
+                self.pull(&cp, &tmp)?;
                 let x = self.load(t.clone(), &tmp)?;
                 let Some(y) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
@@ -996,7 +1013,7 @@ impl Fn<'_, '_> {
                 } else {
                     self.alloca(&tl)
                 };
-                self.pull(&cp, &tmp);
+                self.pull(&cp, &tmp)?;
                 let x = self.load(t.clone(), &tmp)?;
                 let Some(y) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
@@ -1033,7 +1050,7 @@ impl Fn<'_, '_> {
                 self.start(&head);
                 let inner = self.t();
                 self.line(&format!("{inner} = load {FN_LTY}, ptr {ip}"));
-                let ok = self.next_of(&inner, "%site", "%out");
+                let ok = self.next_of(&inner, "%site", "%out")?;
                 self.line(&format!("br i1 {ok}, label %{yes}, label %{more}"));
                 self.start(&yes);
                 self.line("ret i1 1");
@@ -1047,14 +1064,14 @@ impl Fn<'_, '_> {
                 self.line(&format!("store {FN_LTY} {done}, ptr {ip}"));
                 self.line(&format!("store {FN_LTY} zeroinitializer, ptr {sp}"));
                 let tmp = self.alloca(&tl);
-                self.pull(&cp, &tmp);
+                self.pull(&cp, &tmp)?;
                 let x = self.load(t.clone(), &tmp)?;
                 let Some(sq) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
                 };
                 self.release(&x)?;
                 self.line(&format!("store {FN_LTY} {}, ptr {sp}", sq.op));
-                let c = self.start_of(&sq.op, "%site");
+                let c = self.start_of(&sq.op, "%site")?;
                 self.line(&format!("store {FN_LTY} {c}, ptr {ip}"));
                 self.br(&head);
             }
@@ -1063,7 +1080,7 @@ impl Fn<'_, '_> {
                 let d = self.t();
                 self.line(&format!("{d} = load i1, ptr {dp}"));
                 self.stop_if(&d);
-                self.pull(&cp, "%out");
+                self.pull(&cp, "%out")?;
                 let x = self.load(t.clone(), "%out")?;
                 let Some(b) = self.call_at(&fp, ft, x)? else {
                     return Ok(());
@@ -1088,7 +1105,7 @@ impl Fn<'_, '_> {
                 );
                 self.br(&head);
                 self.start(&head);
-                self.pull(&cp, "%out");
+                self.pull(&cp, "%out")?;
                 let k = self.t();
                 self.line(&format!("{k} = load i1, ptr {kp}"));
                 self.line(&format!("br i1 {k}, label %{test}, label %{yes}"));
@@ -1166,12 +1183,12 @@ impl Fn<'_, '_> {
                 owned: Vec::new(),
             },
             move |me, env| {
-                let c = me.start_of(&nth(env, 0)?.op, "%site");
+                let c = me.start_of(&nth(env, 0)?.op, "%site")?;
                 let a = nth(env, 1)?.op;
                 Ok(match kind {
                     "chain" => vec![c, a, "false".into()],
                     "zip" => {
-                        let d = me.start_of(&a, "%site");
+                        let d = me.start_of(&a, "%site")?;
                         vec![c, d, "false".into()]
                     }
                     _ => {
@@ -1210,7 +1227,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("store i64 {l}, ptr {ap}"));
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {cp}"));
-                let ok = self.next_of(&c, "%site", "%out");
+                let ok = self.next_of(&c, "%site", "%out")?;
                 self.line(&format!("ret i1 {ok}"));
             }
             "skip" => {
@@ -1234,7 +1251,7 @@ impl Fn<'_, '_> {
                 let tmp = self.alloca(&tl);
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {cp}"));
-                let ok = self.next_of(&c, "%site", &tmp);
+                let ok = self.next_of(&c, "%site", &tmp)?;
                 // A skipped item goes.
                 let gone = self.label("skipped");
                 self.line(&format!("br i1 {ok}, label %{gone}, label %{end}"));
@@ -1248,7 +1265,7 @@ impl Fn<'_, '_> {
                 self.start(&rest);
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {cp}"));
-                let ok = self.next_of(&c, "%site", "%out");
+                let ok = self.next_of(&c, "%site", "%out")?;
                 self.line(&format!("ret i1 {ok}"));
             }
             "chain" => {
@@ -1262,7 +1279,7 @@ impl Fn<'_, '_> {
                 self.start(&head);
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {cp}"));
-                let ok = self.next_of(&c, "%site", "%out");
+                let ok = self.next_of(&c, "%site", "%out")?;
                 self.line(&format!("br i1 {ok}, label %{yes}, label %{end}"));
                 self.start(&yes);
                 self.line("ret i1 1");
@@ -1274,7 +1291,7 @@ impl Fn<'_, '_> {
                 let more = self.t();
                 self.line(&format!("{more} = load {FN_LTY}, ptr {ap}"));
                 self.release_at(&cp, &ValTy::Seq(Box::new(t.clone())))?;
-                let n = self.start_of(&more, "%site");
+                let n = self.start_of(&more, "%site")?;
                 self.line(&format!("store {FN_LTY} {n}, ptr {cp}"));
                 self.br(&head);
             }
@@ -1288,11 +1305,11 @@ impl Fn<'_, '_> {
                 self.line(&format!("{d} = load i1, ptr {dp}"));
                 self.stop_if(&d);
                 let ta = self.alloca(&tl);
-                self.pull(&cp, &ta);
+                self.pull(&cp, &ta)?;
                 let tb = self.alloca(&self.lty(&u)?);
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {ap}"));
-                let ok = self.next_of(&c, "%site", &tb);
+                let ok = self.next_of(&c, "%site", &tb)?;
                 let (both, end) = (self.label("both"), self.label("ended"));
                 self.line(&format!("br i1 {ok}, label %{both}, label %{end}"));
                 self.start(&end);
@@ -1336,7 +1353,7 @@ impl Fn<'_, '_> {
                 let tmp = self.alloca(&tl);
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {cp}"));
-                let ok = self.next_of(&c, "%site", &tmp);
+                let ok = self.next_of(&c, "%site", &tmp)?;
                 self.line(&format!("br i1 {ok}, label %{add}, label %{fin}"));
                 self.start(&add);
                 let x = self.load(t.clone(), &tmp)?;
@@ -1380,13 +1397,13 @@ impl Fn<'_, '_> {
                 owned: Vec::new(),
             },
             |me, env| {
-                let c = me.start_of(&nth(env, 0)?.op, "%site");
+                let c = me.start_of(&nth(env, 0)?.op, "%site")?;
                 Ok(vec![c, "0".into()])
             },
             move |me, s| {
                 let (cp, ip) = (nth(s, 0)?, nth(s, 1)?);
                 let tmp = me.alloca(&me.lty(&tt)?);
-                me.pull(&cp, &tmp);
+                me.pull(&cp, &tmp)?;
                 let x = me.load(tt.clone(), &tmp)?;
                 let i = me.load(INT, &ip)?;
                 let j = me.t();
@@ -1419,7 +1436,10 @@ impl Fn<'_, '_> {
         let slot = self.alloca("ptr");
         let l0 = self.new_list(t, "0")?;
         self.line(&format!("store ptr {l0}, ptr {slot}"));
-        self.drain(s, t, site, false, |me, x, _| me.push_to(&slot, t, &x))?;
+        let lt = ValTy::List(Box::new(t.clone()));
+        self.guarded(&slot, &lt, |me| {
+            me.drain(s, t, site, false, |me, x, _| me.push_to(&slot, t, &x))
+        })?;
         let l = self.t();
         self.line(&format!("{l} = load ptr, ptr {slot}"));
         Ok(V {
@@ -1436,16 +1456,19 @@ impl Fn<'_, '_> {
         let acc = self.spill(&init)?;
         let site = self.m.loc(loc).to_string();
         let al = self.lty(&at)?;
-        self.drain(s, t, &site, false, |me, x, _| {
-            let a = me.load(at.clone(), &acc)?;
-            let r = me.apply(&f, &[a.clone(), x.clone()], loc)?;
-            if !matches!(r.ty, ValTy::Never) {
-                // `f` read the old total and the item; both go.
-                me.release(&a)?;
-                me.release(&x)?;
-                me.line(&format!("store {al} {}, ptr {acc}", r.op));
-            }
-            Ok(())
+        let acc_ty = at.clone();
+        self.guarded(&acc, &acc_ty, |me| {
+            me.drain(s, t, &site, false, |me, x, _| {
+                let a = me.load(at.clone(), &acc)?;
+                let r = me.apply(&f, &[a.clone(), x.clone()], loc)?;
+                if !matches!(r.ty, ValTy::Never) {
+                    // `f` read the old total and the item; both go.
+                    me.release(&a)?;
+                    me.release(&x)?;
+                    me.line(&format!("store {al} {}, ptr {acc}", r.op));
+                }
+                Ok(())
+            })
         })?;
         self.load(at, &acc)
     }
@@ -1530,6 +1553,17 @@ impl Fn<'_, '_> {
             me.line(&format!(
                 "{r} = call i32 {cmp}(ptr inttoptr (i64 {at} to ptr), ptr {xp}, ptr {best})"
             ));
+            // The thunk caught a trap in a package `cmp`: the item and the
+            // best so far go, and the trap is raised again (design 712).
+            let p = me.t();
+            me.line(&format!("{p} = call i1 @agl_rt_pending()"));
+            let (bad, fine) = (me.label("pending"), me.label("compared"));
+            me.line(&format!("br i1 {p}, label %{bad}, label %{fine}"));
+            me.start(&bad);
+            me.release_at(&lose, t)?;
+            me.release_at(&best, t)?;
+            me.raise()?;
+            me.start(&fine);
             let b = me.t();
             let op = if min { "slt" } else { "sgt" };
             me.line(&format!("{b} = icmp {op} i32 {r}, 0"));

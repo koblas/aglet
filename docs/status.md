@@ -23,11 +23,12 @@ Each state below was observed by running `agl` on a small package.
 | 8 | `agl api`, `agl query` and the test cache | `agl api`, `agl api --check` and `agl query` (eight questions) are built. The test cache is not built yet: `agl test` runs every test, and `--all` and `--copies` exit with status 2 |
 
 Phase 2 is the LLVM backend behind `agl build`. Its first part is built:
-`agl build` compiles a `main` over integers, `Bool`, records, tuples, sums,
-`match` and loops, with the console, to a native executable that prints, traps
-and exits as `agl run` does. Tasks, capabilities other than the console,
-resources, collections, closures, `Float` and `--release` are not built yet;
-`agl build` refuses a program that uses them, with exit status 2. See
+`agl build` compiles a `main` over integers, `Float`, `Bool`, records, tuples,
+sums, collections, closures, resources and `defer`, with the console, the
+environment, the clock and the log, to a native executable that prints, traps
+and exits as `agl run` does. A trap unwinds and releases what each frame holds.
+Tasks, the other capabilities and `--release` are not built yet; `agl build`
+refuses a program that uses them, with exit status 2. See
 [`agl build`](toolchain/build.md).
 
 ## How a slice lands

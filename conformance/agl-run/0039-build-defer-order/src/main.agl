@@ -1,0 +1,46 @@
+module app
+
+// DOC-SPEC 10 "Defer" and DOC-SPEC 15 `defer` row: deferred calls run at
+// every normal exit of their block (its end, `return`, `break`,
+// `continue`), newest first, innermost block first. Arguments are read
+// when the call runs (RS-17).
+fn ends(io: Io, n: Int) -> Result<(), Cancelled> {
+  var label = f"ends {n}"
+  defer io.console.print(f"{label}: first deferred")?
+  defer io.console.print(f"{label}: second deferred")?
+  if n > 0 {
+    defer io.console.print(f"{label}: inner block")?
+    io.console.print(f"{label}: returning early")?
+    return Ok(())
+  }
+  label = f"ends {n} (renamed)"
+  io.console.print(f"ends {n}: falling off")?
+  return Ok(())
+}
+
+fn loops(io: Io, limit: Int) -> Result<(), Cancelled> {
+  for i in 0..<5 {
+    defer io.console.print(f"loop {i} done")?
+    if i == 1 {
+      continue
+    }
+    if i == limit {
+      break
+    }
+    io.console.print(f"loop {i} body")?
+  }
+  if limit > 0 {
+    defer io.console.print("block done")?
+    io.console.print("block body")?
+  }
+  io.console.print("loops end")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  defer io.console.print("main done")?
+  ends(io, args.len())?
+  ends(io, args.len() + 1)?
+  loops(io, args.len() + 3)?
+  return Ok(())
+}

@@ -1,0 +1,36 @@
+module app
+
+// A trap raised inside a deferred call is a failure exit of the block: the
+// calls deferred before it do not run, and the resource one of them would
+// have finished is abandoned by the call site's cleanup (DOC-SPEC 10 rule
+// 5, DOC-SPEC 15 `defer` row).
+resource type Sink requires finish = { name: String, lines: List<String> }
+
+impl Sink {
+  fn finish(take self) -> Int {
+    self.lines.len()
+  }
+}
+
+fn bump(a: Int) -> Int {
+  a + 9223372036854775807
+}
+
+fn note(io: Io, n: Int) -> Result<(), Cancelled> {
+  io.console.print(f"note {n}")?
+  return Ok(())
+}
+
+fn staged(io: Io, k: Int) -> Result<Int, Cancelled> {
+  let s = Sink(name: f"s{k}", lines: [f"line {k}"])
+  defer s.finish()
+  defer note(io, bump(k + 1))?
+  io.console.print("body done")?
+  return Ok(k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = staged(io, args.len())?
+  io.console.print(f"{n}")?
+  return Ok(())
+}

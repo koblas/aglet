@@ -1,0 +1,88 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 rules 3 and 6: a resource inside an `Option`, a `Result` or
+// a tuple that is never finished is abandoned with the value that holds
+// it: at the end of a `match` arm, of its scope, and on a `?` exit. Its
+// String and List fields are released on every path, which the compiled
+// mode's live check sees (design 712).
+type Problem =
+  | Refused(what: String)
+
+resource type Lease = { tag: String, held: List<Int> }
+
+fn leased(k: Int) -> Result<Lease, Problem> {
+  if k > 0 {
+    return Ok(Lease(tag: f"r{k}", held: [k]))
+  }
+  return Err(Refused(f"no {k}"))
+}
+
+fn kept(k: Int) -> Int {
+  let r = leased(k)
+  let n = match r {
+    Ok(l) => l.held.len(),
+    Err(_) => 0,
+  }
+  return n + k
+}
+
+fn propagated(k: Int) -> Result<Int, Problem> {
+  let l = leased(k)?
+  return Ok(l.end())
+}
+
+impl Lease {
+  fn end(take self) -> Int {
+    self.tag.len()
+  }
+}
+
+fn open(k: Int) -> Option<Lease> {
+  if k > 0 {
+    return Some(Lease(tag: f"t{k}", held: [k]))
+  }
+  return None
+}
+
+fn pair(k: Int) -> (Lease, Lease) {
+  (Lease(tag: f"a{k}", held: [k]), Lease(tag: f"b{k}", held: [k, k]))
+}
+
+fn matched(k: Int) -> Int {
+  let o = open(k)
+  let n = match o {
+    Some(l) => l.tag.len(),
+    None => 0,
+  }
+  let m = match open(k + 1) {
+    Some(l) => l.held.len(),
+    None => 0,
+  }
+  return k + n + m
+}
+
+fn half(k: Int) -> Int {
+  let (x, y) = pair(k)
+  return x.end() + y.held.len()
+}
+
+fn tried(k: Int) -> Option<Int> {
+  let (a, b) = pair(k)
+  let n = b.tag.len()
+  let o = open(k - 1)?
+  return Some(o.end() + a.held.len() + n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.console.print(f"{matched(k + 1)} {matched(k)} {half(k)}")?
+  io.console.print(f"{string.debug(tried(k))} {string.debug(tried(k + 2))}")?
+  let p = match propagated(k) {
+    Ok(n) => n,
+    Err(Refused(w)) => w.len(),
+  }
+  io.console.print(f"{kept(k)} {kept(k + 1)} {p}")?
+  return Ok(())
+}

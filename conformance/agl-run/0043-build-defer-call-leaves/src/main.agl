@@ -1,0 +1,23 @@
+module app
+
+// ST-14: a deferred call that leaves (here through `return` in an
+// argument) ends its own block's deferred calls. `agl build` refuses it
+// (BK-4); it stays on build-skip.
+
+fn pass(n: Int) -> Int { n }
+
+fn deferred_return(io: Io) -> Result<Int, Cancelled> {
+  defer io.console.print("outer")?
+  if true {
+    defer io.console.print("inner first, skipped")?
+    defer pass(if true { return Ok(1) } else { 2 })
+    defer io.console.print("inner last")?
+  }
+  return Ok(0)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = deferred_return(io)?
+  io.console.print(f"{n}")?
+  return Ok(())
+}

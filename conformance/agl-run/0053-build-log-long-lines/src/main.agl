@@ -1,0 +1,15 @@
+module app
+
+// A `Log` line longer than the runtime's write buffer, its message and a
+// field each 4096 bytes, is written whole and escaped as `agl run` writes
+// it (decision AR-4; design 712).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  var big = "x"
+  for _ in 0..<12 {
+    big = f"{big}{big}"
+  }
+  io.log.info_with(big, fields: [("a", big), ("b\u{1}", f"é{k}\u{7f}")])
+  io.console.print("after")?
+  return Ok(())
+}

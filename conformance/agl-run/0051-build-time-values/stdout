@@ -1,0 +1,10 @@
+1500ms 2s 0s 2h -1m
+true true true
+Span(d: time.seconds(2), label: "two")
+[Some(time.ms(200)), None]
+retry in 100ms
+[time.ms(1), time.ms(2), time.ms(3)]
+2 one
+1
+Platform(os: Linux, arch: X64)
+Number(1.5)

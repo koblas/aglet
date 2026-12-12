@@ -44,7 +44,8 @@ sum below 10: 45
 ```
 
 A trap ends the executable as it ends `agl run`: the trap report on standard
-error, then exit status 101.
+error, then exit status 101. On its way out the trap releases what every frame
+holds and abandons each live resource, as a `?` exit does.
 
 ```rust title="AGL"
 module app
@@ -76,12 +77,14 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Compiles | Refused for now |
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | Tasks, channels and `select` |
-| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | Capabilities other than `io.console.print` |
-| `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | Resources and `defer` |
+| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc`, `Rand`, `Console.read_line`, `http.serve` and `Secure`, which `agl run` does not build yet either |
+| `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | A deferred call that leaves its block, as with a `return` inside an argument |
 | Generic functions and types, one copy per set of type arguments | `par_map`, which runs on tasks |
 | `List`, `Map`, `Set` and `Seq`, with their members; closures and function values | `--release` |
 | `requires` and `ensures`, `?` and the return trace | |
 | `io.console.print`, `String` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
+| Resource types and `defer`, with abandon actions on `?` exits and traps | `std.time` members other than `ms`, `since`, `to_ms`, comparison and `Duration` arithmetic and printing |
+| `Env.get`, `Env.platform`, `Clock.now`, `Clock.sleep` and every `Log` method | `Clock.after`, which needs tasks |
 
 A refused program stops the build with one line naming what does not compile:
 

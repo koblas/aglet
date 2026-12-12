@@ -369,7 +369,7 @@ fn push_type(prog: &mut Program, name: String, shape: Shape) -> TypeId {
 }
 
 /// Fills [`TypeInfo::field_tys`] of the prelude's sums and every package
-/// type with a body (design 707).
+/// or std type with a body (designs 707, 712).
 fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
     let p = |n| vec![ir::ValTy::Param(n)];
     for (name, id) in &ids.prelude {
@@ -404,6 +404,30 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
                 ctor.fields
                     .iter()
                     .map(|(_, ft)| valty::val_ty(ids, input.env, ft, &ctor.tparams))
+                    .collect(),
+            );
+        }
+        t.field_tys = all;
+    }
+    for ((module, _), id) in &ids.std {
+        let Some(t) = prog.types.get_mut(*id as usize) else {
+            continue;
+        };
+        let ctors: Vec<&str> = match &t.shape {
+            Shape::Record(_) | Shape::Newtype => vec![t.name.as_str()],
+            Shape::Sum(vs) => vs.iter().map(|v| v.name.as_str()).collect(),
+            Shape::Foreign { .. } => continue,
+        };
+        let mut all = Vec::new();
+        for c in ctors {
+            let Some(ctor) = input.env.std_ctor(module, c) else {
+                all.clear();
+                break;
+            };
+            all.push(
+                ctor.fields
+                    .iter()
+                    .map(|(_, ft)| valty::val_ty(ids, input.env, ft, &[]))
                     .collect(),
             );
         }

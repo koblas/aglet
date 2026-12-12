@@ -1,0 +1,23 @@
+module app
+
+// A package `Ord` called by `sort` counts as one call deeper than the
+// `sort`, here exactly the limit of 3 (DOC-SPEC 15 "Bootstrap limits";
+// design 712). 1063 is the same program one call past its limit.
+type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    return self.n.cmp(other.n)
+  }
+}
+
+fn sorted(xs: List<Rank>) -> Int {
+  let ys = xs.sort()
+  return ys.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let xs = [Rank(3), Rank(args.len() + 1), Rank(2)]
+  io.console.print(f"{sorted(xs)}")?
+  return Ok(())
+}

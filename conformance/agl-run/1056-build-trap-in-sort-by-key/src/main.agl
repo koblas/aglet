@@ -1,0 +1,12 @@
+module app
+
+// A key function that traps while `List.sort_by` builds its keys: the
+// compiled mode releases the keys and items built so far (design 712,
+// `live 0`).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let xs = [f"{args.len()}", "b", "a"]
+  io.console.print("sorting")?
+  let ys = xs.sort_by(fn(x) { f"{x}{9223372036854775807 + x.len()}" })
+  io.console.print(f"{ys.len()}")?
+  return Ok(())
+}

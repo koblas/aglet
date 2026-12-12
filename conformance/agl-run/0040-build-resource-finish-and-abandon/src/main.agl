@@ -1,0 +1,60 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 rules 2, 3, 5 and 6: a resource is finished, given away,
+// abandoned at the end of its scope, or abandoned on a `?` exit. A user
+// type's abandon action abandons its fields, so its String and List fields
+// are released on every path, which the compiled mode's live check sees.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.parts.len()
+  }
+}
+
+resource type Lease = { tag: String, held: List<Int> }
+
+resource type Batch requires finish = { first: Upload, lease: Lease }
+
+impl Batch {
+  fn finish(take self) -> Int {
+    self.first.finish()
+  }
+}
+
+fn pick(; fail: Bool) -> Option<Int> {
+  if fail {
+    return None
+  }
+  return Some(1)
+}
+
+fn staged(name: String; fail: Bool) -> Option<Int> {
+  let u = Upload(name: f"{name}!", parts: [f"{name}-1", f"{name}-2"])
+  let n = pick(fail: fail)?
+  return Some(n + u.finish())
+}
+
+fn consume(u: take Upload) -> Int {
+  u.finish() * 10
+}
+
+fn leased(n: Int) -> Int {
+  let l = Lease(tag: f"lease {n}", held: [n, n + 1])
+  return n + l.held.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let a = string.debug(staged("a", fail: k > 0))
+  let b = string.debug(staged("b", fail: k == 0))
+  let u = Upload(name: f"c{k}", parts: ["x", "y", "z"])
+  let c = consume(take u)
+  io.console.print(f"{a} {b} {c}")?
+  io.console.print(f"{leased(k + 4)}")?
+  let batch = Batch(first: Upload(name: f"d{k}", parts: ["p"]), lease: Lease(tag: f"e{k}", held: [k]))
+  io.console.print(f"{batch.finish()}")?
+  return Ok(())
+}

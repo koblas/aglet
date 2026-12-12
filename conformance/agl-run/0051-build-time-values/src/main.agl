@@ -1,0 +1,50 @@
+module app
+
+import std.env
+import std.json
+import std.string
+import std.time
+
+// DOC-SPEC 13 "Time and JSON": a `Duration` or `Instant` is an `Int` of
+// nanoseconds wherever it is held (record field, `Option`, list element,
+// map key, set element), compared and sorted as one. `Duration`'s `+`
+// and `-`, its `Show` and its `string.debug` print what `agl run` prints
+// (decision SM-5). A field of a standard-library type keeps its own type.
+type Span = { d: time.Duration, label: String }
+
+fn retry_delay(attempt: Int) -> Option<time.Duration> {
+  if attempt > 3 {
+    return None
+  }
+  return Some(time.ms(100 * attempt))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let a = time.ms(1500 + k)
+  let b = a + time.ms(500) - time.ms(k)
+  io.console.print(f"{a} {b} {b - a - time.ms(500)} {time.ms(7200000)} {time.ms(-60000)}")?
+  let s = Span(d: b, label: "two")
+  let t = Span(d: time.ms(2000), label: "two")
+  let u = Span(d: a, label: "two")
+  io.console.print(f"{s == t} {s != u} {s.d > a}")?
+  io.console.print(string.debug(s))?
+  io.console.print(string.debug([retry_delay(k + 2), retry_delay(k + 4)]))?
+  match retry_delay(k + 1) {
+    Some(d) => io.console.print(f"retry in {d}")?,
+    None => io.console.print("give up")?,
+  }
+  let sorted = [time.ms(3), time.ms(k + 1), time.ms(2)].sort()
+  io.console.print(string.debug(sorted))?
+  let names: Map<time.Duration, String> = Map.from([(time.ms(3), "three"), (time.ms(1), "one")])
+  match names.get(time.ms(k + 1)) {
+    Some(n) => io.console.print(f"{names.len()} {n}")?,
+    None => io.console.print("missing")?,
+  }
+  let now = io.clock.now()
+  let seen: Set<time.Instant> = Set.from([now, now])
+  io.console.print(f"{seen.len()}")?
+  io.console.print(string.debug(env.Platform(os: env.Linux, arch: env.X64)))?
+  io.console.print(string.debug(json.Number(1.5)))?
+  return Ok(())
+}

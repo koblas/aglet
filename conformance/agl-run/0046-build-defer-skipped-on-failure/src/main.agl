@@ -1,0 +1,52 @@
+module app
+
+// DOC-SPEC 10 "Defer": a `?` exit is a failure exit, so no deferred call
+// runs (`early` with 1 logs nothing; with 0 it exits normally and logs). A failing deferred `?` in an inner block ends the function: the
+// outer block's deferred calls do not run either.
+type Problem = | Refused(what: String)
+
+fn pick(k: Int) -> Option<Int> {
+  if k > 0 {
+    return None
+  }
+  return Some(k)
+}
+
+fn early(io: Io, k: Int) -> Option<Int> {
+  defer io.log.info(f"early deferred {k}")
+  let v = pick(k)?
+  return Some(v)
+}
+
+fn check(name: String) -> Result<(), Problem> {
+  if name.len() > 3 {
+    return Err(Refused(name))
+  }
+  return Ok(())
+}
+
+fn nested(io: Io, name: String) -> Result<String, Problem> {
+  defer io.log.info(f"outer deferred {name}")
+  let kept = [f"{name} kept"]
+  if kept.len() > 0 {
+    defer check(name)?
+    defer io.log.info(f"inner deferred {name}")
+  }
+  return Ok(f"done {name}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let a = early(io, k + 1)
+  let b = early(io, k)
+  io.console.print(f"{a == None} {b == Some(0)}")?
+  match nested(io, f"a{k}") {
+    Ok(s) => io.console.print(s)?,
+    Err(Refused(what)) => io.console.print(f"refused {what}")?,
+  }
+  match nested(io, f"long{k}") {
+    Ok(s) => io.console.print(s)?,
+    Err(Refused(what)) => io.console.print(f"refused {what}")?,
+  }
+  return Ok(())
+}

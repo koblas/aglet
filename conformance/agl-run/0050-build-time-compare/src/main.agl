@@ -1,0 +1,19 @@
+module app
+
+import std.time
+
+// `Duration` and `Instant` compare by their nanoseconds (DOC-SPEC 13,
+// "Time and JSON"); a later `Clock.now` is never earlier.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let short = time.ms(k + 1)
+  let long = time.ms(k + 5)
+  io.console.print(f"{short < long} {short <= short} {long > short} {long >= long}")?
+  io.console.print(f"{short == time.ms(1)} {short != long} {long < short}")?
+  let a = io.clock.now()
+  io.clock.sleep(short)?
+  let b = io.clock.now()
+  io.console.print(f"{a < b} {b >= a} {a == a} {a != b} {b.since(a) >= short}")?
+  io.console.print(f"{long.to_ms() - short.to_ms()}")?
+  return Ok(())
+}
