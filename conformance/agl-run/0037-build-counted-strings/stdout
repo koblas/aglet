@@ -1,0 +1,3 @@
+49 6 300 Some(253) Person(name: "bob300", tags: ["t300", "bob300"])
+pre300:0,pre300:1,pre300:2 n3 none300
+None Some("ok300") Ok("A0-B") Err("long long300")

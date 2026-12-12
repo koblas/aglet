@@ -1,11 +1,13 @@
 //! Function values (DOC-SPEC 15 lowering table; design 713). A function
 //! value is `{ ptr fn, ptr env }`: `fn` takes `(ptr env, i32 site,
-//! params…)`. A lambda's `env` is a counted box `{ i64 count, captures… }`;
+//! params…)`. A lambda's `env` is a counted box `{ i64 count, ptr drop,
+//! captures… }`, `drop` releasing the captures when it is freed;
 //! a named function used as a value is a thunk `@k<id>` with a null `env`
 //! that passes `site` on to a contract. The caller of a function value
 //! pushes its site on the shadow stack, as `agl-interp`'s `call_value`
 //! opens a frame for a closure or a named function.
 
+use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
 use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Pat, Program, ValTy};
 use std::fmt::Write as _;
@@ -135,7 +137,7 @@ impl Fn<'_, '_> {
             let p = self.t();
             self.line(&format!(
                 "{p} = getelementptr {env}, ptr %env, i32 0, i32 {}",
-                i + 1
+                i + 2
             ));
             let v = self.t();
             self.line(&format!("{v} = load {lt}, ptr {p}"));
@@ -163,7 +165,7 @@ impl Fn<'_, '_> {
 
     /// The LLVM type of an environment holding `captures`.
     fn env_lty(&self, captures: &[(u32, u32)]) -> R<String> {
-        let mut parts = vec!["i64".to_string()];
+        let mut parts = vec!["i64".to_string(), "ptr".to_string()];
         for (_, inner) in captures {
             parts.push(self.lty(&self.slot_ty(*inner))?);
         }
@@ -193,7 +195,7 @@ impl Fn<'_, '_> {
             return no("a lambda lowering does not type", None);
         };
         let ty = ValTy::Fn(lam.params.clone(), Box::new(ret));
-        let mut parts = vec!["i64".to_string()];
+        let mut parts = vec!["i64".to_string(), "ptr".to_string()];
         let mut caps = Vec::new();
         for (outer, inner) in &l.captures {
             let t = inner_slots
@@ -217,11 +219,23 @@ impl Fn<'_, '_> {
             let env = self.t();
             self.line(&format!("{env} = call ptr @agl_rt_alloc(i64 {n})"));
             self.line(&format!("store i64 1, ptr {env}"));
+            // The drop function releases the captures (design 714).
+            let tys = ValTy::Tuple(caps.iter().map(|c| c.ty.clone()).collect());
+            let drop = if self.m.counted(&tys) {
+                self.m.helper(Helper::EnvDrop, &tys)
+            } else {
+                "null".into()
+            };
+            let dp = self.t();
+            self.line(&format!(
+                "{dp} = getelementptr {env_l}, ptr {env}, i32 0, i32 1"
+            ));
+            self.line(&format!("store ptr {drop}, ptr {dp}"));
             for (i, c) in caps.iter().enumerate() {
                 let p = self.t();
                 self.line(&format!(
                     "{p} = getelementptr {env_l}, ptr {env}, i32 0, i32 {}",
-                    i + 1
+                    i + 2
                 ));
                 let cl = self.lty(&c.ty)?;
                 self.line(&format!("store {cl} {}, ptr {p}", c.op));
@@ -255,6 +269,12 @@ impl Fn<'_, '_> {
             return no("a call of a value that is no function", Some(loc));
         };
         let ps = ps.clone();
+        // A callee or argument the call made is held until it returns,
+        // then released: a lambda reads its parameters (design 714).
+        let mut held = Vec::new();
+        if self.made(callee, &f) {
+            held.push(self.hold(&f)?);
+        }
         let mut vals = Vec::new();
         for (a, p) in args.iter().zip(&ps) {
             let Arg::Value(x) = a else {
@@ -262,11 +282,22 @@ impl Fn<'_, '_> {
             };
             let v = self.eval(x, Some(p))?;
             if matches!(v.ty, ValTy::Never) {
+                for h in held.into_iter().rev() {
+                    self.unhold(h, false)?;
+                }
                 return Ok(V::never());
+            }
+            if self.made(x, &v) {
+                held.push(self.hold(&v)?);
             }
             vals.push(v);
         }
-        self.apply(&f, &vals, loc)
+        let r = self.apply(&f, &vals, loc)?;
+        let live = !matches!(r.ty, ValTy::Never);
+        for h in held.into_iter().rev() {
+            self.unhold(h, live)?;
+        }
+        Ok(r)
     }
 
     /// Function value `f` called with `args`, its site `loc` pushed on the

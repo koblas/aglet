@@ -1,0 +1,32 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 Copies table under `agl build`. A shared list copies its own
+// buffer once on its next mutation (nested buffers stay shared), then writes
+// in place. A shared map copies the nodes on the written path once; a write
+// along a path it already copied, or after the former owner is gone, copies
+// nothing. `build-stats` holds `copies 6`: the list `a` once, the list `outer` once
+// (not its elements), and the map's header and its three-node right spine.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  var a = [1, 2, z + 3]
+  let b = a
+  a.push(4)
+  a.push(5)
+  io.console.print(f"list {string.debug(a)} {string.debug(b)}")?
+  var outer = [[1], [2, z]]
+  let o2 = outer
+  outer.push([3])
+  outer.push([4])
+  io.console.print(f"nested {string.debug(outer)} {string.debug(o2)}")?
+  var m: Map<Int, Int> = Map.from([(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, z + 7)])
+  let old = m
+  m.insert(8, 8)
+  m.insert(8, 80)
+  io.console.print(f"map {m.len()} {old.len()} {string.debug(old.get(8))}")?
+  m.insert(0, 0)
+  m.insert(9, 9)
+  io.console.print(f"after {string.debug(m.keys())}")?
+  return Ok(())
+}

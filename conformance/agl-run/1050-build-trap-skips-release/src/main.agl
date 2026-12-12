@@ -1,0 +1,20 @@
+module app
+
+// BK-5 and BK-20: a trap ends a compiled program at once, with the report
+// `agl run` prints and status 101. Nothing is released on that path, so the
+// compiled mode checks no live-allocation count for it.
+fn total(xs: List<Int>) -> Int {
+  var sum = 9223372036854775800
+  for x in xs {
+    sum = sum + x
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let held = [f"{args.len()}", "kept"]
+  let xs = [1, 2, 3, 4, args.len() + 5]
+  io.console.print(f"holding {held.len()}")?
+  io.console.print(f"{total(xs)}")?
+  return Ok(())
+}

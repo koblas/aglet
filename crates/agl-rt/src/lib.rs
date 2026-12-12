@@ -7,7 +7,9 @@
 //! `write`, `malloc`, `exit`, `signal` and pthreads. The emitted module
 //! supplies `agl_program_main`, the location table `agl_locs`, the call
 //! limit `agl_calls_limit` and `main`'s stack size `agl_stack_bytes`.
-//! Nothing is freed (decision BK-12).
+//! A counted object is freed when its last owner goes (`count`, design
+//! 714); `agl_release_globals`, emitted too, releases what the module's
+//! constants hold once `main` returns.
 
 #![cfg_attr(not(test), no_std)]
 // reason: the entry points are called only by emitted code, which passes
@@ -18,6 +20,7 @@
 
 use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
+mod count;
 mod float;
 mod list;
 mod text;
@@ -54,7 +57,16 @@ unsafe extern "C" {
         arg: *mut u8,
     ) -> i32;
     fn pthread_join(thread: usize, out: *mut *mut u8) -> i32;
+    fn free(p: *mut u8);
+    #[cfg(target_os = "macos")]
+    fn malloc_size(p: *const u8) -> usize;
+    #[cfg(not(target_os = "macos"))]
+    fn malloc_usable_size(p: *mut u8) -> usize;
+    fn getenv(name: *const u8) -> *const u8;
+    fn creat(path: *const u8, mode: u32) -> i32;
+    fn close(fd: i32) -> i32;
     fn agl_program_main() -> i32;
+    fn agl_release_globals();
     static agl_locs: [*const u8; 0];
     static agl_calls_limit: i64;
     static agl_stack_bytes: i64;
@@ -200,8 +212,8 @@ mod sys {
 
     /// The bytes of `s`.
     pub(super) fn bytes<'a>(s: *const Str) -> &'a [u8] {
-        // SAFETY: the emitted code passes a live `Str` whose bytes live
-        // for the program (nothing is freed).
+        // SAFETY: the emitted code passes a live `Str`, whose buffer its
+        // caller holds an owner of while the bytes are read.
         unsafe {
             let s = &*s;
             if s.ptr.is_null() || s.len <= 0 {
@@ -245,21 +257,58 @@ mod sys {
         die(101);
     }
 
-    pub(super) fn new_str(ptr: *const u8, len: usize) -> *mut Str {
-        let s = alloc(core::mem::size_of::<Str>()).cast::<Str>();
-        // SAFETY: `s` is fresh and sized for a `Str`.
+    /// Returns block `p`, from [`alloc`] or [`grow_raw`], to libc.
+    pub(super) fn free_raw(p: *mut u8) {
+        // SAFETY: libc `free` of a block `malloc` or `realloc` returned.
+        unsafe { free(p) }
+    }
+
+    /// The bytes libc holds for block `p`, from [`alloc`] or [`grow_raw`].
+    pub(super) fn block_size(p: *mut u8) -> usize {
+        // SAFETY: libc's size query of a block `malloc` or `realloc` returned.
+        #[cfg(target_os = "macos")]
+        let n = unsafe { malloc_size(p) };
+        // SAFETY: as above.
+        #[cfg(not(target_os = "macos"))]
+        let n = unsafe { malloc_usable_size(p) };
+        n
+    }
+
+    /// Block `p` of `_old` bytes (null for none) grown to `n` bytes.
+    pub(super) fn grow_raw(p: *mut u8, _old: usize, n: usize) -> *mut u8 {
+        // SAFETY: libc `realloc` of null or a block it returned.
+        let q = unsafe { realloc(p, n.max(1)) };
+        if q.is_null() {
+            out_of_memory();
+        }
+        q
+    }
+
+    /// A retain or release found a count at or below zero: an object
+    /// released once too often (design 714, checked mode).
+    pub(super) fn count_error() -> ! {
+        err(b"agl: count error\n");
+        die(3);
+    }
+
+    /// Writes the string of `len` bytes at `ptr`, the bytes of a string
+    /// buffer, to `out`, a slot the emitted code passes.
+    pub(super) fn put_str(out: *mut Str, ptr: *const u8, len: usize) {
+        // SAFETY: the emitted code passes a slot sized for a `Str`.
         unsafe {
-            s.write(Str {
+            out.write(Str {
                 ptr,
                 off: 0,
                 len: len as i64,
             });
         }
-        s
     }
 }
 
-/// The unit tests' allocator: std's, never freed, as the runtime's.
+#[cfg(not(test))]
+use count::text_buf;
+
+/// The unit tests' allocator: std's, never freed.
 #[cfg(test)]
 mod sys {
     pub(super) fn alloc(n: usize) -> *mut u8 {
@@ -276,6 +325,32 @@ mod sys {
 
     pub(super) fn out_of_memory() -> ! {
         panic!("agl: out of memory")
+    }
+
+    /// The block [`free_raw`] last had, for the tests that free.
+    pub(super) static LAST_FREED: core::sync::atomic::AtomicPtr<u8> =
+        core::sync::atomic::AtomicPtr::new(core::ptr::null_mut());
+
+    /// Never frees, so the tests do not reuse memory; notes the block.
+    pub(super) fn free_raw(p: *mut u8) {
+        LAST_FREED.store(p, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(super) fn block_size(_: *mut u8) -> usize {
+        16
+    }
+
+    pub(super) fn grow_raw(p: *mut u8, old: usize, n: usize) -> *mut u8 {
+        let q = alloc(n);
+        if !p.is_null() {
+            // SAFETY: `p` holds `old` bytes and `q` at least as many.
+            unsafe { core::ptr::copy_nonoverlapping(p, q, old.min(n)) };
+        }
+        q
+    }
+
+    pub(super) fn count_error() -> ! {
+        panic!("agl: count error")
     }
 }
 
@@ -296,61 +371,57 @@ pub extern "C" fn agl_rt_print(s: *const Str) {
 /// The string `a` then `b`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_concat(a: *const Str, b: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_concat(out: *mut Str, a: *const Str, b: *const Str) {
     let (a, b) = (bytes(a), bytes(b));
     let n = a.len() + b.len();
-    let p = alloc(n);
+    let p = text_buf(n);
     // SAFETY: `p` holds `n` bytes; `a` and `b` do not overlap it.
     unsafe {
         core::ptr::copy_nonoverlapping(a.as_ptr(), p, a.len());
         core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(a.len()), b.len());
     }
-    new_str(p, n)
+    put_str(out, p, n);
 }
 
 /// `Show` of an integer: decimal, `-` first when negative; `unsigned`
 /// reads `v` as a `UInt64`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_show_int(v: i64, unsigned: i32) -> *mut Str {
+pub extern "C" fn agl_rt_show_int(out: *mut Str, v: i64, unsigned: i32) {
     let mut buf = [0u8; 24];
     let at = if unsigned != 0 {
         decimal(v as u64, false, &mut buf)
     } else {
         decimal(v.unsigned_abs(), v < 0, &mut buf)
     };
-    let text = buf.get(at..).unwrap_or_default();
-    let p = alloc(text.len());
-    // SAFETY: `p` holds `text.len()` bytes.
-    unsafe { core::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len()) };
-    new_str(p, text.len())
+    str_of(out, buf.get(at..).unwrap_or_default());
 }
 
-/// A new string holding a copy of `text`.
+/// Writes a new string holding a copy of `text` to `out`.
 #[cfg(not(test))]
-fn str_of(text: &[u8]) -> *mut Str {
-    let p = alloc(text.len());
+fn str_of(out: *mut Str, text: &[u8]) {
+    let p = text_buf(text.len());
     // SAFETY: `p` holds `text.len()` bytes.
     unsafe { core::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len()) };
-    new_str(p, text.len())
+    put_str(out, p, text.len());
 }
 
 /// `Show` of a `Float`, or of a `Float32` when `is32` is set.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_show_float(v: f64, is32: i32) -> *mut Str {
+pub extern "C" fn agl_rt_show_float(out: *mut Str, v: f64, is32: i32) {
     let mut b = float::Buf::new();
     float::float_text(v, is32 != 0, &mut b);
-    str_of(b.as_bytes())
+    str_of(out, b.as_bytes());
 }
 
 /// `string.debug` of a `Float`, or of a `Float32` when `is32` is set.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_debug_float(v: f64, is32: i32) -> *mut Str {
+pub extern "C" fn agl_rt_debug_float(out: *mut Str, v: f64, is32: i32) {
     let mut b = float::Buf::new();
     float::float_debug(v, is32 != 0, &mut b);
-    str_of(b.as_bytes())
+    str_of(out, b.as_bytes());
 }
 
 /// `Float.parse(s)`: true with the value at `out`, or false.
@@ -367,32 +438,32 @@ pub extern "C" fn agl_rt_parse_float(s: *const Str, out: *mut f64) -> bool {
 
 /// `s` with each scalar recased by `case`.
 #[cfg(not(test))]
-fn recased<I: Iterator<Item = char>>(s: *const Str, case: fn(char) -> I) -> *mut Str {
+fn recased<I: Iterator<Item = char>>(out: *mut Str, s: *const Str, case: fn(char) -> I) {
     let text = core::str::from_utf8(bytes(s)).unwrap_or_default();
     let mut n = 0;
     float::recase(text, case, &mut |b| n += b.len());
-    let p = alloc(n);
+    let p = text_buf(n);
     let mut at = 0;
     float::recase(text, case, &mut |b| {
         // SAFETY: the first pass counted `n` bytes; `p` holds them.
         unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(at), b.len()) };
         at += b.len();
     });
-    new_str(p, n)
+    put_str(out, p, n);
 }
 
 /// `String.upper`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_str_upper(s: *const Str) -> *mut Str {
-    recased(s, char::to_uppercase)
+pub extern "C" fn agl_rt_str_upper(out: *mut Str, s: *const Str) {
+    recased(out, s, char::to_uppercase);
 }
 
 /// `String.lower`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_str_lower(s: *const Str) -> *mut Str {
-    recased(s, char::to_lowercase)
+pub extern "C" fn agl_rt_str_lower(out: *mut Str, s: *const Str) {
+    recased(out, s, char::to_lowercase);
 }
 
 /// `args.len()`.
@@ -402,11 +473,12 @@ pub extern "C" fn agl_rt_args_len() -> i64 {
     ARGC.load(Ordering::Relaxed)
 }
 
-/// A box of `n` bytes, never freed (BK-12).
+/// A counted object of `n` bytes, a box or an environment; the caller
+/// writes its count.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
-    alloc(n.max(0) as usize)
+    count::new_obj(n.max(0) as usize)
 }
 
 /// Opens a frame called from location `site`; past the `calls` limit it
@@ -536,38 +608,40 @@ pub extern "C" fn agl_rt_pow(x: i64, e: i64, ok: *mut i32) -> i64 {
 /// A string as a contract report shows it: [`quote_pieces`].
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_quote(s: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_quote(out: *mut Str, s: *const Str) {
     let text = core::str::from_utf8(bytes(s)).unwrap_or_default();
     let mut n = 0;
     quote_pieces(text, &mut |piece| n += piece.len());
-    let p = alloc(n);
+    let p = text_buf(n);
     let mut at = 0;
     quote_pieces(text, &mut |piece| {
         // SAFETY: the pieces total the `n` bytes counted above.
         unsafe { core::ptr::copy_nonoverlapping(piece.as_ptr(), p.add(at), piece.len()) };
         at += piece.len();
     });
-    new_str(p, n)
+    put_str(out, p, n);
 }
 
 /// One value's text as a contract report shows it: past [`DEBUG_CAP`]
-/// bytes, cut at a character boundary and ended with `…`.
+/// bytes, cut at a character boundary and ended with `…`. Always a new
+/// buffer, so the caller owns it apart from `s`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_cap(s: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_cap(out: *mut Str, s: *const Str) {
     let b = bytes(s);
     let Some(end) = cap_at(b) else {
-        return s.cast_mut();
+        str_of(out, b);
+        return;
     };
     let head = b.get(..end).unwrap_or_default();
     let dots = "…".as_bytes();
-    let p = alloc(end + dots.len());
+    let p = text_buf(end + dots.len());
     // SAFETY: `p` holds `end + dots.len()` bytes.
     unsafe {
         core::ptr::copy_nonoverlapping(head.as_ptr(), p, end);
         core::ptr::copy_nonoverlapping(dots.as_ptr(), p.add(end), dots.len());
     }
-    new_str(p, end + dots.len())
+    put_str(out, p, end + dots.len());
 }
 
 /// How much of a value a contract report shows (`agl run`'s cap).
@@ -715,7 +789,9 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
     // then the emitted entry point.
     let status = unsafe {
         sigaltstack(&ss, core::ptr::null_mut());
-        agl_program_main()
+        let status = agl_program_main();
+        agl_release_globals();
+        status
     };
     STATUS.store(i64::from(status), Ordering::Relaxed);
     core::ptr::null_mut()
@@ -755,6 +831,7 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
             die(2);
         }
     }
+    stats_from_env();
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
     ARGV.store(argv.cast_mut(), Ordering::Relaxed);
     // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and
@@ -780,7 +857,49 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
         }
         pthread_join(thread, core::ptr::null_mut());
     }
+    write_stats();
     die(STATUS.load(Ordering::Relaxed) as i32)
+}
+
+/// Where `AGL_RT_STATS` says to write the counters, or null.
+static STATS: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
+
+/// Reads `AGL_RT_STATS`; when set, turns on the checked mode (BK-20).
+#[cfg(not(test))]
+fn stats_from_env() {
+    // SAFETY: libc `getenv` with a NUL-terminated name.
+    let p = unsafe { getenv(c"AGL_RT_STATS".as_ptr().cast()) };
+    if !p.is_null() && !cstr(p).is_empty() {
+        STATS.store(p.cast_mut(), Ordering::Relaxed);
+        count::check();
+    }
+}
+
+/// Writes `live N`, `copies N` and `allocs N` to the `AGL_RT_STATS` file,
+/// never to stdout or stderr (BK-20).
+#[cfg(not(test))]
+fn write_stats() {
+    let path = STATS.load(Ordering::Relaxed);
+    if path.is_null() {
+        return;
+    }
+    // SAFETY: `path` is `getenv`'s NUL-terminated value.
+    let fd = unsafe { creat(path, 0o644) };
+    if fd < 0 {
+        return;
+    }
+    for (name, v) in [&b"live "[..], b"copies ", b"allocs "]
+        .into_iter()
+        .zip(count::stats())
+    {
+        let mut buf = [0u8; 24];
+        let at = decimal(v.unsigned_abs(), v < 0, &mut buf);
+        put(fd, name);
+        put(fd, buf.get(at..).unwrap_or_default());
+        put(fd, b"\n");
+    }
+    // SAFETY: `fd` is the descriptor `creat` returned.
+    unsafe { close(fd) };
 }
 
 /// The precompiled `core` keeps unwind tables that name this; with

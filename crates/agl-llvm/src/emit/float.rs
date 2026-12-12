@@ -167,13 +167,13 @@ impl Fn<'_, '_> {
     /// The `Show` text of `v`, or with `debug` its `string.debug` text.
     pub(super) fn float_text(&mut self, v: &V, t: FloatTy, debug: bool) -> R<V> {
         let d = self.as_double(v, t);
-        let r = self.t();
         let is32 = i32::from(t == FloatTy::Float32);
         let f = if debug { "debug_float" } else { "show_float" };
-        self.line(&format!(
-            "{r} = call ptr @agl_rt_{f}(double {d}, i32 {is32})"
-        ));
-        self.load(ValTy::Str, &r)
+        self.text_call(
+            &format!("agl_rt_{f}"),
+            &format!("double {d}, i32 {is32}"),
+            ValTy::Str,
+        )
     }
 
     /// `Int.to_float` and its kin: `x` exactly or to the nearest.

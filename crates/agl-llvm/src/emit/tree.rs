@@ -13,7 +13,7 @@ use agl_ir::{Arg, IntTy, Loc, OrdBy, ValTy};
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
 /// The descriptor's LLVM type.
-const DESC: &str = "{ i64, i64, ptr, ptr, ptr }";
+const DESC: &str = "{ i64, i64, ptr, ptr, ptr, ptr, ptr }";
 
 /// A `Map` or `Set` type's entry type, key type, and value type (`None`
 /// for a `Set`).
@@ -58,6 +58,11 @@ impl Fn<'_, '_> {
         };
         let at = self.m.loc(loc);
         let r = self.retain_fn(&e);
+        let rk = self.release_fn(&key);
+        let rv = match &v {
+            Some(v) => self.release_fn(v),
+            None => "null".into(),
+        };
         let mut acc = "undef".to_string();
         for (i, f) in [
             format!("i64 {es}"),
@@ -65,6 +70,8 @@ impl Fn<'_, '_> {
             format!("ptr {cmp}"),
             format!("ptr inttoptr (i64 {at} to ptr)"),
             format!("ptr {r}"),
+            format!("ptr {rk}"),
+            format!("ptr {rv}"),
         ]
         .iter()
         .enumerate()
@@ -97,7 +104,8 @@ impl Fn<'_, '_> {
         self.option(vt.clone(), ok, &x)
     }
 
-    /// A `Map` or `Set` member.
+    /// A `Map` or `Set` member. A reading member's arguments are read: one
+    /// the member made is held until it is done, then released.
     pub(super) fn tree_member(
         &mut self,
         owner: &str,
@@ -106,6 +114,27 @@ impl Fn<'_, '_> {
         loc: Loc,
         ord: Option<OrdBy>,
         want: Option<&ValTy>,
+    ) -> R<V> {
+        let mut held = Vec::new();
+        let r = self.tree_read(owner, name, args, loc, ord, want, &mut held)?;
+        let live = !matches!(r.ty, ValTy::Never);
+        for h in held.into_iter().rev() {
+            self.unhold(h, live)?;
+        }
+        Ok(r)
+    }
+
+    // reason: `tree_member`'s parameters and the list of what it holds.
+    #[allow(clippy::too_many_arguments)]
+    fn tree_read(
+        &mut self,
+        owner: &str,
+        name: &str,
+        args: &[Arg],
+        loc: Loc,
+        ord: Option<OrdBy>,
+        want: Option<&ValTy>,
+        held: &mut Vec<Option<super::Held>>,
     ) -> R<V> {
         let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
         if matches!(name, "insert" | "remove") {
@@ -137,6 +166,9 @@ impl Fn<'_, '_> {
                 Some(w) => self.coerce(v, w, Some(loc))?,
                 None => v,
             };
+            if self.made(x, &v) {
+                held.push(self.hold(&v)?);
+            }
             vals.push(v);
         }
         let Some(a) = vals.first().cloned() else {
@@ -251,10 +283,11 @@ impl Fn<'_, '_> {
             return refuse();
         };
         let (slot, t) = self.place_slot(recv, loc)?;
-        let Some((e, key, v)) = parts(&t) else {
+        let Some((_, key, v)) = parts(&t) else {
             return refuse();
         };
         let mut vals = Vec::new();
+        let mut held = Vec::new();
         for (k, a) in args.iter().enumerate().skip(1) {
             let Arg::Value(x) = a else {
                 return refuse();
@@ -265,19 +298,48 @@ impl Fn<'_, '_> {
             };
             let x_v = self.eval(x, Some(&w))?;
             if matches!(x_v.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
                 return Ok(V::never());
             }
             let x_v = self.coerce(x_v, &w, Some(loc))?;
+            // `insert` owns its arguments; `remove` reads its key. Either
+            // way one made here is held while a later argument runs.
             let x_v = if name == "insert" {
-                self.own(x, x_v)?
+                let x_v = self.own(x, x_v)?;
+                held.push(self.hold(&x_v)?);
+                x_v
             } else {
+                if self.made(x, &x_v) {
+                    held.push(self.hold(&x_v)?);
+                }
                 x_v
             };
             vals.push(x_v);
         }
-        let d = self.tree_desc(&t, ord, loc)?;
+        let r = self.tree_put(owner, name, (&slot, &t), &vals, loc, ord);
+        // What `insert` took is the tree's; a key `remove` read goes.
+        let live = name == "remove" && r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        self.unhold_all(held, live)?;
+        r
+    }
+
+    /// `insert` or `remove` of `vals` on the tree of type `t` in `slot`.
+    fn tree_put(
+        &mut self,
+        owner: &str,
+        name: &str,
+        (slot, t): (&str, &ValTy),
+        vals: &[V],
+        loc: Loc,
+        ord: Option<OrdBy>,
+    ) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
+        let Some((e, _, v)) = parts(t) else {
+            return refuse();
+        };
+        let d = self.tree_desc(t, ord, loc)?;
         let el = self.lty(&e)?;
-        match (name, vals.as_slice()) {
+        match (name, vals) {
             ("insert", [k, val]) => {
                 let (a, b) = (self.t(), self.t());
                 self.line(&format!(
@@ -310,8 +372,30 @@ impl Fn<'_, '_> {
                 self.line(&format!(
                     "{ok} = call i1 @agl_rt_tree_remove(ptr {slot}, ptr {d}, ptr {kp}, ptr {out})"
                 ));
+                // The entry moved out of the tree: its key is released, its
+                // value handed out with the count it had.
+                let (yes, join) = (self.label("removed"), self.label("removedend"));
+                self.line(&format!("br i1 {ok}, label %{yes}, label %{join}"));
+                self.start(&yes);
+                let kt = match v {
+                    Some(_) => match &e {
+                        ValTy::Tuple(ts) => ts.first().cloned().unwrap_or(ValTy::Unit),
+                        _ => ValTy::Unit,
+                    },
+                    None => e.clone(),
+                };
+                self.release_at(&out, &kt)?;
+                self.br(&join);
+                self.start(&join);
                 match v {
-                    Some(vt) => self.handed_out(&ok, &out, &e, &vt),
+                    Some(vt) => {
+                        let vp = self.t();
+                        self.line(&format!(
+                            "{vp} = getelementptr {el}, ptr {out}, i32 0, i32 1"
+                        ));
+                        let x = self.load(vt.clone(), &vp)?;
+                        self.option(vt, &ok, &x)
+                    }
                     None => Ok(V::unit()),
                 }
             }

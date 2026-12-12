@@ -1,0 +1,130 @@
+module app
+
+import std.string
+
+// DOC-SPEC 15 "What having no collector adds": every exit releases. Under
+// `agl build` a part made for a list, tuple, record, sum or std member's
+// arguments is held while a later part runs `?`, so the `None` path
+// releases it; a field read out of a record made for it keeps the field
+// and releases the rest (design 714). Each function runs on both paths;
+// the run ends with no live allocation (BK-20).
+type Person = { name: String, tags: List<String> }
+
+type Pair = Pair(xs: List<String>, n: Int) | Nope
+
+fn mk(n: Int) -> Person {
+  return Person(name: f"nm{n}", tags: [f"a{n}", f"b{n}"])
+}
+
+fn name_of(n: Int) -> String {
+  mk(n).name
+}
+
+fn tag_count(n: Int) -> Int {
+  mk(n).tags.len()
+}
+
+fn tag_chars(n: Int) -> Int {
+  var c = 0
+  for x in mk(n).tags {
+    c = c + x.len()
+  }
+  return c
+}
+
+fn tags_bound(n: Int) -> Int {
+  let t = mk(n).tags
+  return t.len()
+}
+
+fn parse(s: String) -> Option<Int> {
+  if s.len() > 3 {
+    return None
+  }
+  return Some(s.len())
+}
+
+fn g(n: Int) -> Option<String> {
+  if n > 5 {
+    return None
+  }
+  return Some(f"g{n}")
+}
+
+fn nested_list(s: String) -> Option<Int> {
+  let y = [[s, f"{s}!"], [f"{parse(s)?}"]]
+  return Some(y.len())
+}
+
+fn tuple(s: String) -> Option<Int> {
+  let t = (f"k{s}", parse(s)?)
+  let (_, k) = t
+  return Some(k)
+}
+
+fn tuple_moved(n: Int) -> Option<Int> {
+  let a = f"a{n}"
+  let t = (a, g(n)?)
+  let (x, _) = t
+  return Some(x.len())
+}
+
+fn record(n: Int) -> Option<Int> {
+  let p = Person(name: f"nm{n}", tags: [f"x{n}", g(n)?])
+  return Some(p.tags.len())
+}
+
+fn sum(s: String) -> Option<Int> {
+  let a = [f"q{s}"]
+  let p = Pair(xs: a, n: parse(s)?)
+  return match p {
+    Pair(xs, n) => Some(xs.len() + n),
+    Nope => None,
+  }
+}
+
+fn assigned_and_pushed(s: String) -> Option<Int> {
+  var ys: List<List<String>> = []
+  ys = [[f"r{s}"], [f"{parse(s)?}"]]
+  ys.push([f"p{s}", f"{parse(s)?}"])
+  return Some(ys.len())
+}
+
+fn scrutinee(s: String) -> Option<Int> {
+  return match (f"m{s}", parse(s)?) {
+    (x, k) => Some(x.len() + k),
+  }
+}
+
+fn map_args(s: String) -> Option<Int> {
+  var m: Map<String, Int> = Map.from([])
+  m.insert(f"k{s}b", 1)
+  let r = m.remove(f"k{s}")
+  m.insert(f"k{s}", parse(s)?)
+  return Some(m.len() + r.or(0))
+}
+
+fn std_args(s: String) -> Option<Bool> {
+  return Some(f"ab{s}".starts_with(f"{parse(s)?}"))
+}
+
+fn join_args(s: String) -> Option<String> {
+  return Some(string.join([f"a{s}", "b"], separator: f"{parse(s)?}"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 3 + args.len()
+  let ok = "ab"
+  let bad = f"abcd{n}"
+  io.console.print(f"{name_of(n)} {tag_count(n)} {tag_chars(n)} {tags_bound(n)}")?
+  let a = [nested_list(ok), nested_list(bad), tuple(ok), tuple(bad)]
+  let b = [tuple_moved(n), tuple_moved(n + 5), record(n), record(n + 5)]
+  let c = [sum(ok), sum(bad), assigned_and_pushed(ok), assigned_and_pushed(bad)]
+  let d = [scrutinee(ok), scrutinee(bad), map_args(ok), map_args(bad)]
+  io.console.print(f"{string.debug(a)} {string.debug(b)}")?
+  io.console.print(f"{string.debug(c)} {string.debug(d)}")?
+  let e = [std_args(ok), std_args(bad)]
+  let f = [join_args(ok), join_args(bad)]
+  io.console.print(f"{string.debug(e)} {string.debug(f)}")?
+  return Ok(())
+}

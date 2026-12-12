@@ -1,0 +1,14 @@
+early 4 0
+match 6 2 0
+try Ok(4) Err("too many: a,b,c")
+none Some("hi.") None
+loops 9
+bag ["x", "y0", "z"] ["x", "y0"] 1
+closures 36
+seq ["0", "2", "4"]
+for try Ok(7) Err("too many: b,c,d")
+pending Ok(4) Err("too many: a,b,c")
+continue 9
+seq chain [0, 1, 2]
+chain 1000000
+done

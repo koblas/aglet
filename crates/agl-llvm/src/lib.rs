@@ -9,6 +9,7 @@
 //! crate neither writes files nor runs clang; the `agl` binary does.
 
 mod emit;
+mod own;
 
 use agl_ir::{Loc, Program};
 
@@ -23,6 +24,10 @@ pub struct Options {
     pub calls: usize,
     /// Bytes of stack for the thread `main` runs on (BK-6).
     pub stack_bytes: usize,
+    /// Turns the ownership pass off: every place read is retained and
+    /// released after its statement. Only for measuring the pass (design
+    /// 714, `AGL_BUILD_NAIVE_COUNTS`).
+    pub naive_counts: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

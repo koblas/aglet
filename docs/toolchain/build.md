@@ -133,11 +133,23 @@ limit, as in `agl run`. If the native stack runs out first, the executable
 prints `agl: stack overflow: the program ran out of native stack` and exits
 101.
 
+## Memory
+
+A compiled program counts references to each list, map, set, string and
+closure, and frees one when its last owner goes: at the end of the owner's
+scope, or after its last use. A change to a value with one owner is made in
+place, so `xs.push(x)` in a loop takes amortized constant time. A shared value
+is copied once, on its next change.
+
+The `heap_mib` limit applies to `agl run`, `agl test` and the constants of
+`agl check`, not to a compiled program. A compiled program has no heap limit:
+when an allocation fails, it prints `agl: out of memory` and exits 101.
+
 ## Not built yet
 
 - `--release`, and its check that no `todo` is left.
 - Tasks (and `par_map`), capabilities other than the console, and resources.
-- Freeing: a compiled program never frees memory, so it has no heap limit, and a list or map that was ever shared is copied on its next change.
+- A heap limit for compiled programs.
 - A program is not yet one static file: on Linux it links against the C library.
 
 ## See also

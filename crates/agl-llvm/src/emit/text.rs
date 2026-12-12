@@ -1,6 +1,8 @@
 //! The `String` and `Bytes` members and `std.string`'s joins (DOC-SPEC
 //! 13; design 713): calls of `agl-rt`'s `text.rs` over `{ ptr, off, len }`.
-//! `Bytes` has the `String` layout; neither carries a count (BK-15).
+//! `Bytes` has the `String` layout: `ptr` at the bytes of a counted
+//! buffer whose count is the word before (design 714). Every member
+//! returns an owned value: a new buffer, or a view holding one more owner.
 
 use super::{Fn, R, V, no};
 use agl_ir::{IntTy, Loc, ValTy};
@@ -8,11 +10,15 @@ use agl_ir::{IntTy, Loc, ValTy};
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
 impl Fn<'_, '_> {
-    /// A runtime call returning a pointer to a `Str`, loaded as `ty`.
-    fn text_call(&mut self, call: &str, ty: ValTy) -> R<V> {
-        let r = self.t();
-        self.line(&format!("{r} = call ptr @{call}"));
-        self.load(ty, &r)
+    /// A call of runtime function `func`, which writes a `Str` through the
+    /// slot it takes before `args`; the result loaded as `ty`.
+    pub(super) fn text_call(&mut self, func: &str, args: &str, ty: ValTy) -> R<V> {
+        let out = self.take("%str");
+        let sep = if args.is_empty() { "" } else { ", " };
+        self.line(&format!("call void @{func}(ptr {out}{sep}{args})"));
+        let v = self.load(ty, &out)?;
+        self.give("%str".into(), out);
+        Ok(v)
     }
 
     /// The byte length of a `String` or `Bytes`.
@@ -100,19 +106,21 @@ impl Fn<'_, '_> {
             ("String" | "Bytes", "slice", Some(from), Some(to)) => {
                 let is = i32::from(owner == "Bytes");
                 self.text_call(
-                    &format!("agl_rt_text_slice(ptr {a}, i64 {from}, i64 {to}, i32 {is})"),
+                    "agl_rt_text_slice",
+                    &format!("ptr {a}, i64 {from}, i64 {to}, i32 {is}"),
                     ty,
                 )
             }
             ("String" | "Bytes", "compact", ..) => {
-                self.text_call(&format!("agl_rt_text_compact(ptr {a})"), ty)
+                self.text_call("agl_rt_text_compact", &format!("ptr {a}"), ty)
             }
-            ("String", "trim", ..) => self.text_call(&format!("agl_rt_str_trim(ptr {a})"), ty),
+            ("String", "trim", ..) => self.text_call("agl_rt_str_trim", &format!("ptr {a}"), ty),
             ("String", "upper" | "lower", ..) => {
-                self.text_call(&format!("agl_rt_str_{name}(ptr {a})"), ty)
+                self.text_call(&format!("agl_rt_str_{name}"), &format!("ptr {a}"), ty)
             }
             ("String", "replace", Some(from), Some(to)) => self.text_call(
-                &format!("agl_rt_str_replace(ptr {a}, ptr {from}, ptr {to})"),
+                "agl_rt_str_replace",
+                &format!("ptr {a}, ptr {from}, ptr {to}"),
                 ty,
             ),
             ("String", "split" | "lines" | "scalars", b, _) => {
@@ -129,12 +137,16 @@ impl Fn<'_, '_> {
                     ty: ValTy::List(Box::new(e)),
                 })
             }
-            ("String", "to_bytes", ..) => Ok(V {
-                op: recv.op,
-                ty: ValTy::Bytes,
-            }),
+            // A view of the same buffer, one more owner of it.
+            ("String", "to_bytes", ..) => {
+                self.retain(&recv)?;
+                Ok(V {
+                    op: recv.op,
+                    ty: ValTy::Bytes,
+                })
+            }
             ("Bytes", "zeroed", ..) => {
-                self.text_call(&format!("agl_rt_bytes_zeroed(i64 {a})"), ValTy::Bytes)
+                self.text_call("agl_rt_bytes_zeroed", &format!("i64 {a}"), ValTy::Bytes)
             }
             ("Bytes", "to_string", ..) => {
                 let ok = self.t();
@@ -143,14 +155,23 @@ impl Fn<'_, '_> {
                     op: recv.op,
                     ty: ValTy::Str,
                 };
+                // `Some` holds a view of the same buffer: one more owner.
+                let (yes, done) = (self.label("utf8"), self.label("utf8done"));
+                self.line(&format!("br i1 {ok}, label %{yes}, label %{done}"));
+                self.start(&yes);
+                self.retain(&s)?;
+                self.br(&done);
+                self.start(&done);
                 self.option(ValTy::Str, &ok, &s)
             }
             ("string", "concat", ..) => {
-                self.text_call(&format!("agl_rt_str_join(ptr {a}, ptr null)"), ValTy::Str)
+                self.text_call("agl_rt_str_join", &format!("ptr {a}, ptr null"), ValTy::Str)
             }
-            ("string", "join", Some(sep), _) => {
-                self.text_call(&format!("agl_rt_str_join(ptr {a}, ptr {sep})"), ValTy::Str)
-            }
+            ("string", "join", Some(sep), _) => self.text_call(
+                "agl_rt_str_join",
+                &format!("ptr {a}, ptr {sep}"),
+                ValTy::Str,
+            ),
             _ => refuse(),
         }
     }

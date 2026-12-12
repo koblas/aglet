@@ -106,6 +106,48 @@ fn output_within(mut cmd: Command) -> Option<Output> {
     })
 }
 
+/// The `key value` lines of the `AGL_RT_STATS` file at `path`.
+fn read_stats(path: &Path) -> HashMap<String, i64> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| {
+            let (k, v) = l.split_once(' ')?;
+            Some((k.to_string(), v.trim().parse().ok()?))
+        })
+        .collect()
+}
+
+/// What is wrong with the counts of a built program's run, if anything:
+/// a count error (status 3), or, on a normal exit (status 0 or 1), no
+/// stats file, a `live` count other than zero, or a counter other than
+/// the case's `build-stats` file names (`want`, `key value` lines; BK-20).
+fn count_failure(ran: &Output, stats: &Path, want: &str) -> Option<String> {
+    let status = ran.status.code().unwrap_or(-1);
+    if status == 3 || String::from_utf8_lossy(&ran.stderr).contains("agl: count error") {
+        return Some("a count reached zero twice (`agl: count error`)".into());
+    }
+    if !matches!(status, 0 | 1) {
+        return None;
+    }
+    let got = read_stats(stats);
+    match got.get("live") {
+        None => return Some(format!("no `live` line in {}", stats.display())),
+        Some(0) => {}
+        Some(n) => return Some(format!("{n} allocations live at exit, want 0")),
+    }
+    let wrong: Vec<String> = want
+        .lines()
+        .filter_map(|l| {
+            let (k, v) = l.split_once(' ')?;
+            let v: i64 = v.trim().parse().ok()?;
+            let g = got.get(k).copied();
+            (g != Some(v)).then(|| format!("`{k}` is {g:?}, want {v}"))
+        })
+        .collect();
+    (!wrong.is_empty()).then(|| format!("build-stats differ: {}", wrong.join(", ")))
+}
+
 #[test]
 fn build_suite() {
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
@@ -138,62 +180,25 @@ fn build_suite() {
     }
     for case in cases {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
-        let exe = out_dir.join(&name);
-        let _ = std::fs::remove_file(&exe);
-        // The build alone also sees where clang is and its temporary
-        // directory; the program sees what `agl run` saw.
-        let agl = Command::new(env!("CARGO_BIN_EXE_agl"));
-        let mut cmd = with_env(agl, &case, &name, &["AGL_CLANG", "TMPDIR", "HOME"]);
-        cmd.arg("build").arg("-o").arg(&exe);
-        let Some(built) = output_within(cmd) else {
-            failures.push(format!("{name}: the build ran past {DEADLINE:?}"));
-            continue;
-        };
-        let bstatus = built.status.code().unwrap_or(-1);
-        let berr = String::from_utf8_lossy(&built.stderr).into_owned();
-        if let Some(why) = skip.get(&name) {
-            if bstatus != 2 || !berr.contains("is not compiled yet") {
-                failures.push(format!(
-                    "{name}: listed in build-skip ({why}), but the build gave status {bstatus}:\n{berr}"
-                ));
-            }
-            if exe.exists() {
-                failures.push(format!(
-                    "{name}: the build refused, but wrote {}",
-                    exe.display()
-                ));
-            }
-            continue;
-        }
-        let want = |f: &str| std::fs::read_to_string(case.join(f)).unwrap_or_default();
-        let got = if bstatus == 0 {
-            let args = want("args");
-            let mut run = with_env(Command::new(&exe), &case, &name, &[]);
-            run.args(args.lines());
-            let Some(ran) = output_within(run) else {
-                failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
-                continue;
-            };
-            [
-                String::from_utf8_lossy(&ran.stdout).into_owned(),
-                String::from_utf8_lossy(&ran.stderr).into_owned(),
-                format!("{}\n", ran.status.code().unwrap_or(-1)),
-            ]
-        } else {
-            [
-                String::from_utf8_lossy(&built.stdout).into_owned(),
-                berr,
-                format!("{bstatus}\n"),
-            ]
-        };
-        for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
-            let w = want(file);
-            if w != got {
-                failures.push(format!(
-                    "{name}: {file} differs\n--- expected\n{w}--- actual\n{got}"
-                ));
-            }
-        }
+        check(
+            &case,
+            &name,
+            &out_dir,
+            skip.get(&name),
+            false,
+            &mut failures,
+        );
+    }
+    for name in NAIVE {
+        let case = root().join(name);
+        check(
+            &case,
+            &format!("{name} (naive)"),
+            &out_dir,
+            None,
+            true,
+            &mut failures,
+        );
     }
     assert!(
         failures.is_empty(),
@@ -201,4 +206,98 @@ fn build_suite() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// The cases also built with `AGL_BUILD_NAIVE_COUNTS=1`, the ownership
+/// pass off (design 714): the same output and nothing live at exit.
+const NAIVE: [&str; 4] = [
+    "0032-build-release-every-exit",
+    "0035-build-borrowed-slots",
+    "0037-build-counted-strings",
+    "0038-build-made-parts-held-past-try",
+];
+
+/// Builds and runs `case`, pushing what is wrong onto `failures`: a
+/// refusal when `skip` names why it is expected, else the case's files and
+/// counts. A `naive` build checks no `build-stats`, as it copies more.
+fn check(
+    case: &Path,
+    name: &str,
+    out_dir: &Path,
+    skip: Option<&String>,
+    naive: bool,
+    failures: &mut Vec<String>,
+) {
+    let exe = out_dir.join(name.replace(' ', "-"));
+    let _ = std::fs::remove_file(&exe);
+    // The build alone also sees where clang is and its temporary
+    // directory; the program sees what `agl run` saw.
+    let agl = Command::new(env!("CARGO_BIN_EXE_agl"));
+    let mut cmd = with_env(agl, case, name, &["AGL_CLANG", "TMPDIR", "HOME"]);
+    if naive {
+        cmd.env("AGL_BUILD_NAIVE_COUNTS", "1");
+    }
+    cmd.arg("build").arg("-o").arg(&exe);
+    let Some(built) = output_within(cmd) else {
+        failures.push(format!("{name}: the build ran past {DEADLINE:?}"));
+        return;
+    };
+    let bstatus = built.status.code().unwrap_or(-1);
+    let berr = String::from_utf8_lossy(&built.stderr).into_owned();
+    if let Some(why) = skip {
+        if bstatus != 2 || !berr.contains("is not compiled yet") {
+            failures.push(format!(
+                "{name}: listed in build-skip ({why}), but the build gave status {bstatus}:\n{berr}"
+            ));
+        }
+        if exe.exists() {
+            failures.push(format!(
+                "{name}: the build refused, but wrote {}",
+                exe.display()
+            ));
+        }
+        return;
+    }
+    let want = |f: &str| std::fs::read_to_string(case.join(f)).unwrap_or_default();
+    let got = if bstatus == 0 {
+        let args = want("args");
+        let mut stats = exe.clone();
+        stats.set_extension("stats");
+        let _ = std::fs::remove_file(&stats);
+        let mut run = with_env(Command::new(&exe), case, name, &[]);
+        // `with_env` clears the environment; the counters go to a
+        // file, never stdout or stderr (BK-20).
+        run.env("AGL_RT_STATS", &stats).args(args.lines());
+        let Some(ran) = output_within(run) else {
+            failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
+            return;
+        };
+        let counts = if naive {
+            String::new()
+        } else {
+            want("build-stats")
+        };
+        if let Some(why) = count_failure(&ran, &stats, &counts) {
+            failures.push(format!("{name}: {why}"));
+        }
+        [
+            String::from_utf8_lossy(&ran.stdout).into_owned(),
+            String::from_utf8_lossy(&ran.stderr).into_owned(),
+            format!("{}\n", ran.status.code().unwrap_or(-1)),
+        ]
+    } else {
+        [
+            String::from_utf8_lossy(&built.stdout).into_owned(),
+            berr,
+            format!("{bstatus}\n"),
+        ]
+    };
+    for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
+        let w = want(file);
+        if w != got {
+            failures.push(format!(
+                "{name}: {file} differs\n--- expected\n{w}--- actual\n{got}"
+            ));
+        }
+    }
 }

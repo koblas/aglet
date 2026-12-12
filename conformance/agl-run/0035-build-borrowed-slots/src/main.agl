@@ -1,0 +1,105 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 rules 1 and 2 under `agl build`: a slot whose count the caller
+// or an environment holds (a read or `mut` parameter, a capture) is never
+// moved or released by the frame that reads it, and copying it into a `var`
+// gives that `var` an owner of its own. A `for` over a `var` that its body
+// assigns or passes `mut` keeps its own count, so the traversal never reads
+// freed storage. An `if` or `match` with one arm that makes a value and one
+// that reads a slot yields one owner whichever arm ran. The output is the
+// same as `agl run`'s and no count error is raised (BK-20).
+type Shape =
+  | Dot
+  | Line(points: List<Int>)
+
+fn extend(xs: List<Int>) -> List<Int> {
+  var ys = xs
+  ys.push(9)
+  return ys
+}
+
+fn alias_mut(xs: mut List<Int>) -> List<Int> {
+  let ys = xs
+  return ys
+}
+
+fn grow(xs: mut List<Int>, n: Int) {
+  xs.push(n)
+}
+
+fn pick(a: List<Int>; c: Bool) -> List<Int> {
+  if c { [0] } else { a }
+}
+
+fn points(s: Shape) -> List<Int> {
+  var out: List<Int> = []
+  match s {
+    Line(points) => {
+      var p = points
+      p.push(0)
+      out = p
+    },
+    Dot => {},
+  }
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let a = [1, z + 2]
+  let b = extend(a)
+  io.console.print(f"read param {string.debug(a)} {string.debug(b)}")?
+  var c = [3, z + 4]
+  let d = alias_mut(mut c)
+  io.console.print(f"mut param {string.debug(c)} {string.debug(d)}")?
+  let xs = [5, z + 6]
+  let g = fn() -> Natural {
+    var ys = xs
+    ys.push(7)
+    return ys.len()
+  }
+  io.console.print(f"capture {g()} {g()} {xs.len()}")?
+  let line = Line([1, z + 1])
+  let p1 = points(line)
+  let p2 = points(line)
+  match line {
+    Line(pts) => {
+      let held = pts
+      io.console.print(f"match {string.debug(p1)} {string.debug(p2)} {string.debug(held)}")?
+    },
+    Dot => {
+      io.console.print("dot")?
+    },
+  }
+  var ws = [1, 2, z + 3]
+  var n = 0
+  for w in ws {
+    ws = [9]
+    n = n + w
+  }
+  io.console.print(f"for assign {n} {string.debug(ws)}")?
+  var vs = [1, 2, z + 3]
+  for v in vs {
+    grow(mut vs, v)
+    n = n + v
+  }
+  io.console.print(f"for mut {n} {string.debug(vs)}")?
+  var ss = Seq.range(from: z, to: 4).map(fn(x) { x * 10 })
+  for s in ss {
+    ss = Seq.range(from: 0, to: 1)
+    n = n + s
+  }
+  io.console.print(f"for seq {n} {ss.count()}")?
+  let pa = pick(a, c: z == 0)
+  let pb = pick(a, c: z == 1)
+  let r = if z == 0 { [1] } else { a }
+  let s = match z {
+    0 => a,
+    _ => [2],
+  }
+  let k = (if z == 0 { [3, 3, 3] } else { a }).len()
+  io.console.print(f"arms {string.debug(pa)} {string.debug(pb)} {string.debug(r)} {string.debug(s)} {k}")?
+  return Ok(())
+}

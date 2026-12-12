@@ -276,6 +276,7 @@ fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u
     let opts = agl_llvm::Options {
         calls: report.limits.calls,
         stack_bytes: report.limits.stack,
+        naive_counts: std::env::var_os("AGL_BUILD_NAIVE_COUNTS").is_some_and(|v| v == "1"),
     };
     let ll = match agl_llvm::emit(&program, opts) {
         Ok(ll) => ll,
