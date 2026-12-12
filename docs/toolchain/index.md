@@ -167,6 +167,9 @@ steps = 1000000   # steps per constant initialiser, and per test
 Each value is a positive integer, and each one left out keeps its default. Any
 other key in the table makes `agl.toml` unreadable (`package-manifest-invalid`).
 
+A program built by `agl build` keeps the `calls` limit but ignores `heap_mib`:
+it has no heap limit (see [`agl build`](build.md#memory)).
+
 ## Diagnostics
 
 Every diagnostic has a name, a span and, where one is known, a fix marked

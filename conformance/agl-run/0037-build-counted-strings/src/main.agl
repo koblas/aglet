@@ -1,0 +1,62 @@
+module app
+
+import std.string
+
+// DOC-SPEC 15 lowering table, `String`/`Bytes` row: under `agl build` a
+// string is a view of a counted buffer, released when its last owner goes
+// (design 714). Built strings pass through maps, sets, records, closures,
+// `Option` fallbacks and `Bytes.to_string`, and an f-string's text so far
+// is released when a later part's `?` leaves the function; the run ends
+// with no live allocation (BK-20).
+type Person = { name: String, tags: List<String> }
+
+fn checked(s: String) -> Result<String, String> {
+  if s.len() > 3 {
+    return Err(f"long {s}")
+  }
+  return Ok(s.upper())
+}
+
+fn joined(a: String; b: String) -> Result<String, String> {
+  return Ok(f"{checked(a)?}-{checked(b)?}")
+}
+
+fn maker(prefix: String) -> fn(Int) -> String {
+  let p = f"{prefix}:"
+  return fn(i) { f"{p}{i}" }
+}
+
+fn pick(xs: List<String>, i: Int) -> Option<String> {
+  return xs.get(i)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 300 + args.len()
+  var m: Map<String, Int> = Map.from([])
+  var s: Set<String> = Set.from([])
+  var names: List<String> = []
+  for i in 0..<n {
+    m.insert(f"k{i % 50}", i)
+    s.insert(f"s{i % 7}")
+    names.push(f"n{i}")
+  }
+  let gone = m.remove("k3")
+  s.remove("s2")
+  var p = Person(name: f"ann{n}", tags: [f"t{n}"])
+  p = Person(name: f"bob{n}", tags: p.tags)
+  let nm = p.name
+  p.tags.push(nm)
+  let f = maker(f"pre{n}")
+  let made = string.join(Seq.range(from: 0, to: 3).map(f).to_list(), separator: ",")
+  let first = pick(names, 3).or(f"none{n}")
+  let missing = pick(names, n + 5).or(f"none{n}")
+  let half = f"é{n}".to_bytes().slice(from: 0, to: 1)
+  let bad = half.to_string()
+  let good = f"ok{n}".to_bytes().to_string()
+  let ok = joined(f"a{n % 10}", b: "b")
+  let err = joined(f"b{n % 10}", b: f"long{n}")
+  io.console.print(f"{m.len()} {s.len()} {names.len()} {string.debug(gone)} {string.debug(p)}")?
+  io.console.print(f"{made} {first} {missing}")?
+  io.console.print(f"{string.debug(bad)} {string.debug(good)} {string.debug(ok)} {string.debug(err)}")?
+  return Ok(())
+}

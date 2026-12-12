@@ -78,12 +78,13 @@ impl Fn<'_, '_> {
 
     /// Emits a loop over the elements of `l`, calling `body` with each
     /// element, its index and the label that leaves the loop. With
-    /// `loop_`, `break` and `continue` inside reach this loop.
+    /// `loop_`, `break` and `continue` inside reach this loop, and an
+    /// exit past it releases the count it holds, if any.
     pub(super) fn each(
         &mut self,
         l: &str,
         e: &ValTy,
-        loop_: Option<()>,
+        loop_: Option<Option<V>>,
         mut body: impl FnMut(&mut Self, V, &str, &str) -> R<()>,
     ) -> R<()> {
         let k = self.alloca("i64");
@@ -104,10 +105,12 @@ impl Fn<'_, '_> {
         self.line(&format!("br i1 {more}, label %{inner}, label %{end}"));
         self.start(&inner);
         let x = self.elem(l, e, &i)?;
-        if loop_.is_some() {
+        if let Some(count) = &loop_ {
             self.loops.push(Loop {
                 cont: step.clone(),
                 end: end.clone(),
+                depth: self.scopes.len(),
+                count: count.clone(),
             });
         }
         let r = body(self, x, &i, &end);
@@ -125,24 +128,29 @@ impl Fn<'_, '_> {
         Ok(())
     }
 
-    /// A list literal; each element is in an owning position.
+    /// A list literal; each element is in an owning position, held until
+    /// the list takes it.
     pub(super) fn list_lit(&mut self, es: &[Expr], want: Option<&ValTy>) -> R<V> {
         let mut want_e = match want {
             Some(ValTy::List(e)) => Some((**e).clone()),
             _ => None,
         };
         let mut vals = Vec::new();
+        let mut held = Vec::new();
         for x in es {
             let v = self.eval(x, want_e.as_ref())?;
             if matches!(v.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
                 return Ok(V::never());
             }
             let v = self.own(x, v)?;
+            held.push(self.hold(&v)?);
             if want_e.is_none() {
                 want_e = Some(v.ty.clone());
             }
             vals.push(v);
         }
+        self.unhold_all(held, false)?;
         let Some(e) = want_e else {
             return no("an empty list whose type is not known here", None);
         };
@@ -158,16 +166,37 @@ impl Fn<'_, '_> {
         })
     }
 
+    /// The count a `for` holds on what it walks: `None` over a slot that
+    /// cannot change during the loop, `Retain` over any other place,
+    /// `Made` over a value the loop's header made.
+    pub(super) fn traversal(&self, items: &Expr) -> Traversal {
+        match items {
+            Expr::Local(s) if !self.mutable.contains(s) => Traversal::None,
+            x if reads_place(x) => Traversal::Retain,
+            _ => Traversal::Made,
+        }
+    }
+
     /// `for pat in items { body }` over a list: the loop owns the list
-    /// while it runs and drops that count at its end (BK-15).
-    pub(super) fn for_list(&mut self, pat: &agl_ir::Pat, items: &V, body: &Expr) -> R<()> {
+    /// while it runs as `count` says, and releases it at its end (design
+    /// 714).
+    pub(super) fn for_list(
+        &mut self,
+        pat: &agl_ir::Pat,
+        items: &V,
+        count: Traversal,
+        body: &Expr,
+    ) -> R<()> {
         let ValTy::List(e) = &items.ty else {
             return no("a `for` over this value", None);
         };
         let e = (**e).clone();
         let l = items.op.clone();
-        self.inc(&l);
-        self.each(&l, &e, Some(()), |me, x, _, _| {
+        if count == Traversal::Retain {
+            self.inc(&l);
+        }
+        let owned = (count != Traversal::None).then(|| items.clone());
+        self.each(&l, &e, Some(owned), |me, x, _, _| {
             let p = me.spill(&x)?;
             let fail = me.label("forpat");
             let ok = me.label("forok");
@@ -179,8 +208,10 @@ impl Fn<'_, '_> {
             me.expr(body, None)?;
             Ok(())
         })?;
-        self.dec(&l);
-        Ok(())
+        if count == Traversal::None {
+            return Ok(());
+        }
+        self.release(items)
     }
 
     /// The address a `mut` receiver or argument names, and its type: the
@@ -296,12 +327,25 @@ impl Fn<'_, '_> {
     }
 
     /// Sorts buffer `l` of `e` by the `cmp` of `key` (`e` itself, or the
-    /// first field of `e`) at `loc`: a new buffer.
-    fn sort_buf(&mut self, l: &str, e: &ValTy, key: &ValTy, ord: OrdBy, loc: Loc) -> R<String> {
+    /// first field of `e`) at `loc`: a new buffer, its elements retained,
+    /// or, with `moved`, bit copies that take over `l`'s counts.
+    fn sort_buf(
+        &mut self,
+        l: &str,
+        e: &ValTy,
+        key: &ValTy,
+        ord: OrdBy,
+        loc: Loc,
+        moved: bool,
+    ) -> R<String> {
         let c = self.m.helper(Helper::Cmp(ord), key);
         let at = self.m.loc(loc);
         let es = self.esize(e)?;
-        let r = self.retain_fn(e);
+        let r = if moved {
+            "null".into()
+        } else {
+            self.retain_fn(e)
+        };
         let out = self.t();
         self.line(&format!(
             "{out} = call ptr @agl_rt_list_sort(ptr {l}, i64 {es}, ptr {c}, ptr inttoptr (i64 {at} to ptr), ptr {r})"
@@ -336,7 +380,10 @@ impl Fn<'_, '_> {
             let e = *e;
             return self.list_write(name, &slot, &e, args, loc);
         }
+        // Every argument is read: one the member made is held until the
+        // member is done, then released.
         let mut vals = Vec::new();
+        let mut held = Vec::new();
         for k in 0..args.len() {
             let x = value(k)?;
             let w = match (k, vals.first()) {
@@ -360,10 +407,35 @@ impl Fn<'_, '_> {
             };
             let v = self.eval(x, w.as_ref())?;
             if matches!(v.ty, ValTy::Never) {
+                for h in held.into_iter().rev() {
+                    self.unhold(h, false)?;
+                }
                 return Ok(V::never());
+            }
+            if self.made(x, &v) {
+                held.push(self.hold(&v)?);
             }
             vals.push(v);
         }
+        let r = self.list_read(owner, name, &vals, loc, ord)?;
+        let live = !matches!(r.ty, ValTy::Never);
+        for h in held.into_iter().rev() {
+            self.unhold(h, live)?;
+        }
+        Ok(r)
+    }
+
+    /// A reading `List` member or `list` function, its arguments `vals`
+    /// evaluated.
+    fn list_read(
+        &mut self,
+        owner: &str,
+        name: &str,
+        vals: &[V],
+        loc: Loc,
+        ord: Option<OrdBy>,
+    ) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
         let arg = |k: usize| -> R<V> {
             match vals.get(k) {
                 Some(v) => Ok(v.clone()),
@@ -371,7 +443,7 @@ impl Fn<'_, '_> {
             }
         };
         if owner == "list" {
-            return self.list_fn(name, &vals, loc);
+            return self.list_fn(name, vals, loc);
         }
         let xs = arg(0)?;
         let ValTy::List(e) = &xs.ty else {
@@ -542,16 +614,21 @@ impl Fn<'_, '_> {
                 };
                 let at = (**ret).clone();
                 let init = self.coerce(init, &at, Some(loc))?;
-                if let Some(Arg::Value(x)) = args.get(1) {
-                    let _ = self.own(x, init.clone())?;
-                }
+                // The start is handed out when there is no item (BK-15);
+                // a made one is released by `list_member`.
+                self.retain(&init)?;
                 let al = self.lty(&at)?;
                 let acc = self.alloca(&al);
                 self.line(&format!("store {al} {}, ptr {acc}", init.op));
                 self.each(&l, &e, None, |me, x, _, _| {
                     let a = me.load(at.clone(), &acc)?;
-                    let y = me.apply(&f, &[a, x], loc)?;
+                    let y = me.apply(&f, &[a.clone(), x], loc)?;
+                    if matches!(y.ty, ValTy::Never) {
+                        return Ok(());
+                    }
                     let y = me.coerce(y, &at, Some(loc))?;
+                    // `f` read the old total, which goes.
+                    me.release(&a)?;
                     me.line(&format!("store {al} {}, ptr {acc}", y.op));
                     Ok(())
                 })?;
@@ -637,7 +714,7 @@ impl Fn<'_, '_> {
             }
             "sort" => {
                 let Some(ord) = ord else { return refuse() };
-                let out = self.sort_buf(&l, &e, &e, ord, loc)?;
+                let out = self.sort_buf(&l, &e, &e, ord, loc, false)?;
                 Ok(V {
                     op: out,
                     ty: xs.ty.clone(),
@@ -653,9 +730,13 @@ impl Fn<'_, '_> {
                 let pt = ValTy::Tuple(vec![kt.clone(), e.clone()]);
                 let pl = self.lty(&pt)?;
                 let n = self.list_len(&l);
+                // `keyed` owns each key and an added count on each
+                // element; the sort moves them into `sorted`, and the
+                // elements move on into `out`, the keys released.
                 let keyed = self.new_list(&pt, &n)?;
                 self.each(&l, &e, None, |me, x, i, _| {
                     let k = me.apply(&f, std::slice::from_ref(&x), loc)?;
+                    me.retain(&x)?;
                     let (t1, t2) = (me.t(), me.t());
                     let (kl, el) = (me.lty(&kt)?, me.lty(&e)?);
                     me.line(&format!("{t1} = insertvalue {pl} undef, {kl} {}, 0", k.op));
@@ -671,11 +752,17 @@ impl Fn<'_, '_> {
                     )
                 })?;
                 self.set_len(&keyed, &n);
-                let sorted = self.sort_buf(&keyed, &pt, &kt, ord, loc)?;
+                let sorted = self.sort_buf(&keyed, &pt, &kt, ord, loc, true)?;
+                self.line(&format!("call void @agl_rt_release(ptr {keyed}, ptr null)"));
                 let out = self.new_list(&e, &n)?;
                 self.each(&sorted, &pt, None, |me, p, i, _| {
-                    let x = me.t();
+                    let (k, x) = (me.t(), me.t());
+                    me.line(&format!("{k} = extractvalue {pl} {}, 0", p.op));
                     me.line(&format!("{x} = extractvalue {pl} {}, 1", p.op));
+                    me.release(&V {
+                        op: k,
+                        ty: kt.clone(),
+                    })?;
                     let x = V {
                         op: x,
                         ty: e.clone(),
@@ -683,6 +770,9 @@ impl Fn<'_, '_> {
                     me.put(&out, &e, i, &x)
                 })?;
                 self.set_len(&out, &n);
+                self.line(&format!(
+                    "call void @agl_rt_release(ptr {sorted}, ptr null)"
+                ));
                 Ok(V {
                     op: out,
                     ty: xs.ty.clone(),
@@ -825,7 +915,7 @@ impl Fn<'_, '_> {
                 return Ok(V::never());
             }
             let v = self.coerce(v, w.as_ref().unwrap_or(&INT), Some(loc))?;
-            let v = if matches!((name, k), ("push", 1) | ("replace", 2)) {
+            let v = if matches!((name, k), ("push", 1) | ("replace", 2) | ("append", 1)) {
                 self.own(x, v)?
             } else {
                 v
@@ -850,10 +940,10 @@ impl Fn<'_, '_> {
                 Ok(V::unit())
             }
             "append" => {
+                // The argument is owned (`own` above), so it stays alive
+                // and unchanged while the receiver grows, even when it is
+                // the receiver; released once its elements are copied.
                 let ys = arg(0)?;
-                // Keeps the argument alive and unchanged while the
-                // receiver grows, even when it is the receiver.
-                self.inc(&ys.op);
                 let k = self.list_len(&ys.op);
                 let l = self.unique(slot, e, Some(&k))?;
                 let n = self.list_len(&l);
@@ -861,6 +951,7 @@ impl Fn<'_, '_> {
                 let m = self.t();
                 self.line(&format!("{m} = add i64 {n}, {k}"));
                 self.set_len(&l, &m);
+                self.release(&ys)?;
                 Ok(V::unit())
             }
             "pop" | "remove" | "replace" => {
@@ -879,9 +970,9 @@ impl Fn<'_, '_> {
                 let (yes, join) = (self.label("wr"), self.label("wrend"));
                 self.line(&format!("br i1 {ok}, label %{yes}, label %{join}"));
                 self.start(&yes);
+                // The buffer is unique: the element moves out with its
+                // count, and the slot is overwritten or closed up.
                 let old = self.elem(&l, e, &i)?;
-                // A result handed out of the buffer is retained (BK-15).
-                self.retain(&old)?;
                 self.line(&format!("store {el} {}, ptr {out}", old.op));
                 match name {
                     "replace" => {
@@ -914,9 +1005,16 @@ impl Fn<'_, '_> {
     }
 
     /// Value `v` of expression `e` put in an owning position: retained
-    /// when `e` reads a place rather than making a value (BK-15). A
-    /// block, `if` or `match` with a place in any arm is retained too.
+    /// when `e` reads a place rather than making a value (BK-15).
     pub(super) fn own(&mut self, e: &Expr, v: V) -> R<V> {
+        if let Expr::Local(s) = e
+            && self.owned.contains(s)
+            && self.last.moves.contains(&(e as *const Expr))
+        {
+            // The slot's last use: the value moves (BK-18).
+            self.zero_slot(*s)?;
+            return Ok(v);
+        }
         if reads_place(e) {
             self.retain(&v)?;
         }
@@ -924,22 +1022,32 @@ impl Fn<'_, '_> {
     }
 }
 
-/// Whether `e` may yield a value some place still holds: a place read,
-/// a payload `?` takes out of one, or an arm or block tail that does.
+/// The count a `for` takes on what it walks ([`Fn::traversal`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Traversal {
+    None,
+    Retain,
+    Made,
+}
+
+/// Whether `e` yields a value some place still holds: a place read, a
+/// field of one, a payload `?` takes out of one or a widening of one, or
+/// the tail of a block that binds nothing. A block that binds retains
+/// such a tail itself, before its scope releases the place; an `if` or
+/// `match` retains such an arm itself, so it always yields a made value;
+/// a field of a made record is retained as the record goes.
 pub(super) fn reads_place(e: &Expr) -> bool {
     let mut todo = vec![e];
     while let Some(e) = todo.pop() {
         match e {
-            Expr::Local(_) | Expr::Field { .. } | Expr::Const(_) => return true,
-            Expr::Block { tail: Some(t), .. } => todo.push(t),
-            Expr::Try { value, .. } => todo.push(value),
-            Expr::If { then, els, .. } => {
-                todo.push(then);
-                if let Some(x) = els {
-                    todo.push(x);
-                }
-            }
-            Expr::Match { arms, .. } => todo.extend(arms.iter().map(|(_, x)| x)),
+            Expr::Local(_) | Expr::Const(_) => return true,
+            Expr::Block {
+                stmts,
+                tail: Some(t),
+            } if !super::binds(stmts) => todo.push(t),
+            Expr::Try { value, .. }
+            | Expr::Widen { value, .. }
+            | Expr::Field { base: value, .. } => todo.push(value),
             _ => {}
         }
     }

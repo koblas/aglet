@@ -1,0 +1,66 @@
+module app
+
+// DOC-SPEC 10 rule 3: a mutation of a value with exactly one reference
+// updates it in place, so `push` in a loop is amortized constant time even
+// when each step shares the list first. The alias goes before the `push`:
+// at its last use (rule 1 allows it, BK-18), at the end of its block, or
+// with the closure that captured it. Passing in any mode, returning, and
+// storing in a field or a collection copy nothing either (Copies table).
+// `build-stats` holds `copies 0`.
+type State = { items: List<Int>, seen: Set<Int> }
+
+fn step(st: mut State, i: Int) {
+  st.items.push(i)
+  st.seen.insert(i + 1)
+}
+
+fn size(xs: List<Int>) -> Int {
+  xs.len()
+}
+
+fn grow(xs: mut List<Int>, n: Int) {
+  xs.push(n)
+}
+
+fn make(n: Int) -> List<Int> {
+  [n]
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 10000 + args.len()
+  var xs: List<Int> = []
+  var total = 0
+  for i in 0..<n {
+    let snap = xs
+    total = total + snap.len()
+    xs.push(i)
+  }
+  for i in 0..<n {
+    if i >= 0 {
+      let snap = xs
+      total = total + size(snap)
+    }
+    xs.push(i)
+  }
+  for i in 0..<n {
+    let peek = fn() -> Int { xs.len() }
+    total = total + peek()
+    xs.push(i)
+  }
+  for i in 0..<n {
+    grow(mut xs, i)
+  }
+  var ys = make(n)
+  for i in 0..<n {
+    ys.push(i)
+  }
+  var st = State(items: [], seen: Set.from([]))
+  for i in 0..<2000 {
+    st.items.push(i)
+    st.seen.insert(-i)
+    step(mut st, i)
+  }
+  io.console.print(f"{xs.len()} {ys.len()} {total}")?
+  io.console.print(f"{st.items.len()} {st.seen.len()}")?
+  return Ok(())
+}

@@ -35,9 +35,7 @@ impl Fn<'_, '_> {
             "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
         ));
         let at = if self.m.boxed(decl, &ft) {
-            let b = self.t();
-            self.line(&format!("{b} = load ptr, ptr {fp}"));
-            b
+            self.unbox(&fp)
         } else {
             fp
         };

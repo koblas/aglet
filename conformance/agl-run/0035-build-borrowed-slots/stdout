@@ -1,0 +1,8 @@
+read param [1, 2] [1, 2, 9]
+mut param [3, 4] [3, 4]
+capture 3 3 2
+match [1, 1, 0] [1, 1, 0] [1, 1]
+for assign 6 [9]
+for mut 12 [1, 2, 3, 1, 2, 3]
+for seq 72 1
+arms [0] [1, 2] [1] [1, 2] 3

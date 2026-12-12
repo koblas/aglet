@@ -1,0 +1,44 @@
+module counts
+
+// The cost of counting under `agl build` (design 714, the 699 workload):
+// a `Map<Int, Int>` of 16384 keys inserted through `mut`, every key looked
+// up through a read parameter, the values summed, then the map released.
+// `rounds` repeats the whole so one run lasts long enough to time.
+fn fill(m: mut Map<Int, Int>, n: Int) {
+  for i in 0..<n {
+    m.insert(i * 7919 % 16384, i)
+  }
+}
+
+fn look(m: Map<Int, Int>, n: Int) -> Int {
+  var found = 0
+  for i in 0..<n {
+    let v = match m.get(i) {
+      Some(v) => v,
+      None => 0,
+    }
+    found = found + v
+  }
+  return found
+}
+
+fn sum(m: Map<Int, Int>) -> Int {
+  var total = 0
+  for v in m.values() {
+    total = total + v
+  }
+  return total
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 16384 + args.len()
+  let rounds = 40
+  var check = 0
+  for r in 0..<rounds {
+    var m: Map<Int, Int> = Map.from([])
+    fill(mut m, n)
+    check = check + look(m, n) + sum(m) + r
+  }
+  io.console.print(f"{check}")?
+  return Ok(())
+}

@@ -1,0 +1,180 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 rule 1 and DOC-SPEC 15 "Every exit releases": under `agl build`
+// each counted value a frame holds is released on every way out of it, and
+// freed at count zero, so the run ends with no live allocation (BK-20).
+type Chain =
+  | End
+  | Link(n: Int, next: Chain)
+
+type Bag = { items: List<String>, tags: Set<String> }
+
+fn early(xs: List<Int>; stop: Int) -> Int {
+  let copy = xs.map(fn(x) { x * 2 })
+  for x in copy {
+    let label = f"at {x}"
+    if x == stop {
+      return label.len()
+    }
+  }
+  return 0
+}
+
+fn by_match(o: Option<List<Int>>) -> Int {
+  let held = ["a", "b"]
+  match o {
+    Some(xs) => {
+      if xs.len() > 1 {
+        return xs.len() + held.len()
+      }
+    },
+    None => {
+      return held.len()
+    },
+  }
+  return 0
+}
+
+fn parse(s: String) -> Result<Int, String> {
+  let parts = s.split(",")
+  if parts.len() > 2 {
+    return Err(f"too many: {s}")
+  }
+  return Ok(parts.len())
+}
+
+fn chained(s: String) -> Result<Int, String> {
+  let tmp = [s, f"{s}!"]
+  let n = parse(s)?
+  return Ok(n + tmp.len())
+}
+
+fn first_word(s: String) -> Option<String> {
+  let words = s.split(" ")
+  let w = words.filter(fn(x) { x.len() > 0 })
+    .first()?
+  return Some(f"{w}.")
+}
+
+fn loops(n: Int) -> Int {
+  var total = 0
+  var i = 0
+  for {
+    i = i + 1
+    let row = [f"{i}", f"{i + 1}"]
+    if i > n {
+      break
+    }
+    if i % 2 == 0 {
+      continue
+    }
+    total = total + row.len()
+  }
+  for k in 0..<n {
+    let m: Map<Int, String> = Map.from([(k, f"{k}")])
+    if k == 3 {
+      break
+    }
+    total = total + m.len()
+  }
+  return total
+}
+
+fn sum_parsed(items: List<String>) -> Result<Int, String> {
+  var total = 0
+  for s in items {
+    let row = [s, f"{s}?"]
+    total = total + parse(s)? + row.len()
+  }
+  return Ok(total)
+}
+
+fn pair(a: List<String>, b: Int) -> Int {
+  a.len() + b
+}
+
+fn pending(s: String) -> Result<Int, String> {
+  return Ok(pair([s, f"{s}{s}"], parse(s)?))
+}
+
+fn skip_ones(xs: List<Int>) -> Int {
+  let keep = xs
+  var n = 0
+  for x in xs {
+    if x == 1 {
+      continue
+    }
+    n = n + x
+  }
+  return n + keep.len()
+}
+
+fn chain_len(c: Chain) -> Int {
+  var n = 0
+  var at = c
+  run: for {
+    match at {
+      Link(n: _, next) => {
+        n = n + 1
+        at = next
+      },
+      End => {
+        break run
+      },
+    }
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let xs = [1, 2, 3, z + 4]
+  io.console.print(f"early {early(xs, stop: 4)} {early(xs, stop: 99)}")?
+  io.console.print(f"match {by_match(Some(xs))} {by_match(None)} {by_match(Some([1]))}")?
+  let two = "a,b"
+  let three = f"{two},c"
+  io.console.print(f"try {string.debug(chained(two))} {string.debug(chained(three))}")?
+  let hi = "hi there"
+  let blank = ""
+  io.console.print(f"none {string.debug(first_word(hi))} {string.debug(first_word(blank))}")?
+  io.console.print(f"loops {loops(6)}")?
+  var bag = Bag(items: ["x"], tags: Set.from(["t"]))
+  bag.items.push(f"y{z}")
+  let keep = bag
+  bag.items.push("z")
+  io.console.print(f"bag {string.debug(bag.items)} {string.debug(keep.items)} {keep.tags.len()}")?
+  let adders = [1, 2, 3].map(fn(k) {
+    fn(x: Int) -> Int { x + k }
+  })
+  var sum = 0
+  for f in adders {
+    sum = sum + f(10)
+  }
+  io.console.print(f"closures {sum}")?
+  let evens = Seq.range(from: 0, to: 20)
+    .filter(fn(x) { x % 2 == 0 })
+    .map(fn(x) { f"{x}" })
+  io.console.print(f"seq {string.debug(evens.limit(3).to_list())}")?
+  let ok_items = ["a", "b,c"]
+  let bad_items = ["a", "b,c,d", "e"]
+  io.console
+    .print(f"for try {string.debug(sum_parsed(ok_items))} {string.debug(sum_parsed(bad_items))}")?
+  io.console.print(f"pending {string.debug(pending(two))} {string.debug(pending(three))}")?
+  io.console.print(f"continue {skip_ones([1, 2, 1, z + 3])}")?
+  var s = Seq.range(from: 0, to: 3)
+  for _ in 0..<1000000 {
+    s = s.map(fn(x) { x + 1 })
+  }
+  s = Seq.range(from: 0, to: 3)
+  io.console.print(f"seq chain {string.debug(s.to_list())}")?
+  var c = End
+  for i in 0..<1000000 {
+    c = Link(n: i, next: c)
+  }
+  io.console.print(f"chain {chain_len(c)}")?
+  c = End
+  io.console.print("done")?
+  return Ok(())
+}

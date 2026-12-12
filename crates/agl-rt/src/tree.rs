@@ -8,12 +8,13 @@
 //! The calls are type-erased behind a descriptor the emitted code builds.
 //! Every node a change writes, rotation partners included, is written in
 //! place when its count is one and copied first otherwise; a copy adds an
-//! owner to both children and to its entry (BK-15). Nothing is released.
+//! owner to both children and to its entry, and replaces the caller's
+//! reference to the original (design 714). A removed node is freed.
 //! Only this file knows the tree's shape.
 
+use crate::count;
 use crate::list;
 use crate::list::{Cmp, Retain};
-use crate::sys::alloc;
 
 /// What the tree calls need to know of an entry type.
 #[repr(C)]
@@ -28,6 +29,11 @@ pub struct Desc {
     ctx: *mut u8,
     /// Adds an owner to the counted buffers an entry holds.
     retain: Retain,
+    /// Releases the key at a pointer: an insert's key whose equal is
+    /// already stored (design 714).
+    release_key: Retain,
+    /// Releases the value at a pointer: the value an insert overwrites.
+    release_val: Retain,
 }
 
 #[repr(C)]
@@ -129,7 +135,7 @@ fn writable(n: *mut u8, d: &Desc) -> *mut u8 {
         return n;
     }
     let size = NODE + esize(d);
-    let c = alloc(size);
+    let c = count::new_obj(size);
     // SAFETY: both hold `size` bytes.
     unsafe { core::ptr::copy_nonoverlapping(n, c, size) };
     let nc = node(c);
@@ -139,11 +145,14 @@ fn writable(n: *mut u8, d: &Desc) -> *mut u8 {
     if let Some(r) = d.retain {
         r(entry(c));
     }
+    count::copied();
+    // The copy replaces the reference the caller held.
+    count::release_shared(n);
     c
 }
 
 fn fresh(d: &Desc, e: *const u8) -> *mut u8 {
-    let n = alloc(NODE + esize(d));
+    let n = count::new_obj(NODE + esize(d));
     // SAFETY: `n` holds an entry after the node fields.
     unsafe { core::ptr::copy_nonoverlapping(e, entry(n), esize(d)) };
     let nn = node(n);
@@ -215,6 +224,15 @@ fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool) -> *mut u8 {
         node(n).right = insert(node(n).right, d, e, added);
     } else {
         let off = d.voff.clamp(0, d.esize.max(0)) as usize;
+        // The stored key stays, so the new one goes; the new value
+        // replaces the stored one, which goes.
+        if let Some(r) = d.release_key {
+            r(e.cast_mut());
+        }
+        if let Some(r) = d.release_val {
+            // SAFETY: the value sits at `off` in the entry.
+            r(unsafe { entry(n).add(off) });
+        }
         // SAFETY: both entries hold `esize` bytes.
         unsafe {
             core::ptr::copy_nonoverlapping(e.add(off), entry(n).add(off), esize(d) - off);
@@ -230,7 +248,10 @@ fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8) -> *mut u8 {
     if node(n).left.is_null() {
         // SAFETY: both entries hold `esize` bytes.
         unsafe { core::ptr::copy_nonoverlapping(entry(n), dst, esize(d)) };
-        return node(n).right;
+        let right = node(n).right;
+        // Writable, so this owner's alone; its entry and child moved out.
+        count::free_obj(n);
+        return right;
     }
     node(n).left = remove_min(node(n).left, d, dst);
     balance(n, d)
@@ -252,11 +273,10 @@ fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8) -> *mut u8 {
         // SAFETY: both entries hold `esize` bytes.
         unsafe { core::ptr::copy_nonoverlapping(entry(n), out, esize(d)) };
         let (l, r) = (node(n).left, node(n).right);
-        if l.is_null() {
-            return r;
-        }
-        if r.is_null() {
-            return l;
+        if l.is_null() || r.is_null() {
+            // Writable, so this owner's alone; its entry and child moved out.
+            count::free_obj(n);
+            return if l.is_null() { r } else { l };
         }
         node(n).right = remove_min(r, d, entry(n));
     }
@@ -276,7 +296,7 @@ fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
 }
 
 fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
-    let h = alloc(core::mem::size_of::<Head>());
+    let h = count::new_obj(core::mem::size_of::<Head>());
     let hh = head(h);
     hh.count = 1;
     hh.root = root;
@@ -297,6 +317,8 @@ fn unique(slot: *mut *mut u8) -> *mut u8 {
     let c = new_tree(root, head(h).len);
     // SAFETY: as above.
     unsafe { *slot = c };
+    count::copied();
+    count::release_shared(h);
     c
 }
 
@@ -488,6 +510,8 @@ mod tests {
             cmp: by_key,
             ctx: core::ptr::null_mut(),
             retain: None,
+            release_key: None,
+            release_val: None,
         }
     }
 
@@ -551,6 +575,7 @@ mod tests {
 
     #[test]
     fn inserts_and_removes_keep_every_snapshot_balanced_and_apart() {
+        let _g = crate::count::serial();
         let d = int_map();
         let mut slots = vec![agl_rt_tree_new()];
         let mut models = vec![BTreeMap::new()];

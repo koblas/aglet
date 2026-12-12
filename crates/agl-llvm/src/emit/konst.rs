@@ -31,7 +31,7 @@ pub(super) fn funcs(prog: &Program) -> Vec<Option<Func>> {
 
 impl Module<'_> {
     /// The type of constant `id`.
-    fn const_ty(&self, id: u32) -> R<ValTy> {
+    pub(super) fn const_ty(&self, id: u32) -> R<ValTy> {
         match self.consts.get(id as usize) {
             Some(Some(f)) => match &f.types {
                 Some(t) => Ok(t.ret.clone()),

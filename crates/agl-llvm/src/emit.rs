@@ -101,6 +101,16 @@ fn int_named(name: &str) -> Option<IntTy> {
     .find(|t| t.name() == name)
 }
 
+/// The count word of a static object: bit 62 set, which retain and
+/// release skip (BK-19).
+const STATIC_COUNT: i64 = 1 << 62;
+
+/// The bytes of string constant `ix`, past its count word, as a `ptr`
+/// operand.
+fn text_at(ix: usize) -> String {
+    format!("getelementptr inbounds (i8, ptr @s{ix}, i64 8)")
+}
+
 /// The bytes of `s` as an LLVM `c"…"` body.
 fn c_bytes(s: &[u8]) -> String {
     let mut out = String::new();
@@ -187,6 +197,8 @@ struct Module<'p> {
     /// Every `Seq` source and adapter by kind and types, its thunks
     /// `@sq<k>s`, `@sq<k>n`, `@sq<k>c` ([`seq`]).
     seqs: Vec<(&'static str, Vec<ValTy>)>,
+    /// `@agl_release_globals`, made once every constant read is known.
+    globals: String,
 }
 
 pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
@@ -218,9 +230,12 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
         intrinsics: BTreeSet::new(),
         printers: Vec::new(),
         printer_queue: Vec::new(),
+        globals: String::new(),
     };
     m.drain()?;
     m.driver(main.func, main.show_err)?;
+    m.drain()?;
+    m.globals = m.release_globals()?;
     m.drain()?;
     Ok(m.finish())
 }
@@ -335,17 +350,17 @@ impl<'p> Module<'p> {
         }
     }
 
-    /// A `%str` constant of `s`.
+    /// A `%str` constant of `s`: a view of a static buffer (BK-19).
     fn string(&mut self, s: &[u8]) -> String {
         let ix = self.bytes(s);
-        format!("{{ ptr @s{ix}, i64 0, i64 {} }}", s.len())
+        format!("{{ ptr {}, i64 0, i64 {} }}", text_at(ix), s.len())
     }
 
     /// A NUL-terminated constant, as a `ptr` operand.
     fn cstr(&mut self, s: &str) -> String {
         let mut b = s.as_bytes().to_vec();
         b.push(0);
-        format!("@s{}", self.bytes(&b))
+        text_at(self.bytes(&b))
     }
 
     fn loc(&mut self, l: Loc) -> usize {
@@ -511,9 +526,27 @@ impl<'p> Module<'p> {
         } else {
             String::new()
         };
+        // `args` and the result go before `main` returns to the runtime.
+        let rel_args = self.helper(helper::Helper::Release, &ValTy::List(Box::new(ValTy::Str)));
+        let rel_ret = if self.counted(&ret) {
+            format!(
+                "  call void {}(ptr %r)\n",
+                self.helper(helper::Helper::Release, &ret)
+            )
+        } else {
+            String::new()
+        };
+        let rel_text = if self.counted(&ValTy::Str) {
+            format!(
+                "  call void {}(ptr %s)\n",
+                self.helper(helper::Helper::Release, &ValTy::Str)
+            )
+        } else {
+            String::new()
+        };
         let _ = write!(
             self.out,
-            "define i32 @agl_program_main() #0 {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %args = call ptr @agl_rt_args()\n  call void @agl_rt_push(i32 {at})\n  %v = call {rl} @f{main}({params}{extra})\n  store {rl} %v, ptr %r\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = call %str @f{show}({el} %e)\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n  ret i32 1\n}}\n\n"
+            "define i32 @agl_program_main() #0 {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  call void @agl_rt_push(i32 {at})\n  %v = call {rl} @f{main}({params}{extra})\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = call %str @f{show}({el} %e)\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\n}}\n\n"
         );
         let _ = self.func(show)?;
         Ok(())
@@ -522,12 +555,14 @@ impl<'p> Module<'p> {
     fn finish(mut self) -> String {
         let mut head =
             String::from("%str = type { ptr, i64, i64 }\n%trace = type { [16 x i32], i32 }\n\n");
+        // Each constant is a static string buffer: its count, the static
+        // bit (BK-19), then its bytes, where a `%str` points.
         for (i, s) in self.strings.iter().enumerate() {
             let _ = writeln!(
                 head,
-                "@s{i} = private unnamed_addr constant [{} x i8] c\"{}\"",
-                s.len(),
-                c_bytes(s)
+                "@s{i} = private unnamed_addr constant {{ i64, [{n} x i8] }} {{ i64 {STATIC_COUNT}, [{n} x i8] c\"{}\" }}, align 8",
+                c_bytes(s),
+                n = s.len(),
             );
         }
         let mut table = Vec::new();
@@ -562,16 +597,45 @@ impl<'p> Module<'p> {
             head.push_str(name);
         }
         head.push_str(&std::mem::take(&mut self.out));
+        head.push_str(&std::mem::take(&mut self.globals));
         head.push_str("attributes #0 = { \"probe-stack\"=\"inline-asm\" }\n");
         head
     }
+
+    /// `@agl_release_globals`, which the runtime calls once `main`
+    /// returns: releases what each initialized module constant holds.
+    /// Queues the release helpers it calls.
+    fn release_globals(&mut self) -> R<String> {
+        let mut ids: Vec<u32> = self.const_seen.iter().copied().collect();
+        ids.sort_unstable();
+        let mut body = String::new();
+        for id in ids {
+            let ty = self.const_ty(id)?;
+            if !self.counted(&ty) {
+                continue;
+            }
+            let h = self.helper(helper::Helper::Release, &ty);
+            let _ = write!(
+                body,
+                "  %d{id} = load i1, ptr @cd{id}\n  br i1 %d{id}, label %r{id}, label %n{id}\nr{id}:\n  call void {h}(ptr @cv{id})\n  br label %n{id}\nn{id}:\n"
+            );
+        }
+        Ok(format!(
+            "define void @agl_release_globals() {{\nentry:\n{body}  ret void\n}}\n\n"
+        ))
+    }
 }
 
-const RUNTIME_DECLS: &str = "declare void @agl_rt_print(ptr)
-declare ptr @agl_rt_concat(ptr, ptr)
-declare ptr @agl_rt_show_int(i64, i32)
-declare ptr @agl_rt_quote(ptr)
-declare ptr @agl_rt_cap(ptr)
+const RUNTIME_DECLS: &str = "declare void @agl_rt_retain(ptr)
+declare void @agl_rt_release(ptr, ptr)
+declare void @agl_rt_release_env(ptr)
+declare void @agl_rt_str_retain(ptr)
+declare void @agl_rt_str_release(ptr)
+declare void @agl_rt_print(ptr)
+declare void @agl_rt_concat(ptr, ptr, ptr)
+declare void @agl_rt_show_int(ptr, i64, i32)
+declare void @agl_rt_quote(ptr, ptr)
+declare void @agl_rt_cap(ptr, ptr)
 declare i64 @agl_rt_args_len()
 declare ptr @agl_rt_alloc(i64)
 declare void @agl_rt_push(i32)
@@ -581,27 +645,27 @@ declare void @agl_rt_trap_c(ptr, ptr, i32)
 declare void @agl_rt_stop(ptr, i32)
 declare i64 @agl_rt_pow(i64, i64, ptr)
 declare void @agl_rt_report_err(ptr, ptr, i32)
-declare ptr @agl_rt_show_float(double, i32)
-declare ptr @agl_rt_debug_float(double, i32)
+declare void @agl_rt_show_float(ptr, double, i32)
+declare void @agl_rt_debug_float(ptr, double, i32)
 declare i1 @agl_rt_parse_float(ptr, ptr)
-declare ptr @agl_rt_str_upper(ptr)
-declare ptr @agl_rt_str_lower(ptr)
+declare void @agl_rt_str_upper(ptr, ptr)
+declare void @agl_rt_str_lower(ptr, ptr)
 declare ptr @agl_rt_args()
 declare i64 @agl_rt_str_len(ptr)
 declare i1 @agl_rt_str_has(ptr, ptr, i32)
 declare i64 @agl_rt_str_find(ptr, ptr)
-declare ptr @agl_rt_text_slice(ptr, i64, i64, i32)
-declare ptr @agl_rt_text_compact(ptr)
-declare ptr @agl_rt_str_trim(ptr)
-declare ptr @agl_rt_str_replace(ptr, ptr, ptr)
+declare void @agl_rt_text_slice(ptr, ptr, i64, i64, i32)
+declare void @agl_rt_text_compact(ptr, ptr)
+declare void @agl_rt_str_trim(ptr, ptr)
+declare void @agl_rt_str_replace(ptr, ptr, ptr, ptr)
 declare ptr @agl_rt_str_split(ptr, ptr)
 declare ptr @agl_rt_str_lines(ptr)
 declare ptr @agl_rt_str_scalars(ptr)
 declare i64 @agl_rt_bytes_get(ptr, i64)
-declare ptr @agl_rt_bytes_zeroed(i64)
+declare void @agl_rt_bytes_zeroed(ptr, i64)
 declare i1 @agl_rt_bytes_utf8(ptr)
-declare ptr @agl_rt_str_join(ptr, ptr)
-declare ptr @agl_rt_bytes_debug(ptr)
+declare void @agl_rt_str_join(ptr, ptr, ptr)
+declare void @agl_rt_bytes_debug(ptr, ptr)
 declare ptr @agl_rt_tree_new()
 declare i64 @agl_rt_tree_len(ptr)
 declare ptr @agl_rt_tree_get(ptr, ptr, ptr)
@@ -643,7 +707,17 @@ count:
 struct Loop {
     cont: String,
     end: String,
+    /// How many scopes were open outside the body: `break` and
+    /// `continue` release those past it.
+    depth: usize,
+    /// The list a `for` holds while it runs, released by an exit that
+    /// leaves the loop past its end (design 714).
+    count: Option<V>,
 }
+
+/// A pending temporary ([`Fn::hold`]): its spill slot, the slot's LLVM
+/// type and the value's type.
+type Held = (String, String, ValTy);
 
 /// One function being emitted.
 struct Fn<'m, 'p> {
@@ -656,6 +730,13 @@ struct Fn<'m, 'p> {
     body: String,
     tmp: usize,
     loops: Vec<Loop>,
+    /// The open scopes, outermost (the frame's) first: each the places
+    /// that own a counted value, released newest first at the scope's
+    /// end and by every exit that leaves it (design 714).
+    scopes: Vec<Vec<(String, ValTy)>>,
+    /// Slots that own their value, so an assignment releases the old
+    /// one: registered slots and `mut` parameters.
+    owned: HashSet<u32>,
     /// Slots that hold a return trace (`Pat::Traced`).
     traces: HashSet<u32>,
     /// Union slots read as one member, inside the `is` arm that matched it.
@@ -674,6 +755,17 @@ struct Fn<'m, 'p> {
     lam: Option<usize>,
     /// Set when this is constant `id`'s initializer, `@ci<id>`.
     konst: Option<u32>,
+    /// Slots the body can change: `var`s it assigns or passes `mut`, and
+    /// `mut` parameters ([`crate::own::mutated`]).
+    mutable: HashSet<u32>,
+    /// Where `let` slots are moved or released early (BK-18).
+    last: crate::own::LastUses,
+    /// Under [`Options::naive_counts`], the places holding the place
+    /// reads retained during the current statement.
+    naive: Vec<String>,
+    /// Every such place: an exit that releases one zeroes it, as a loop
+    /// may read into it again.
+    naive_slots: HashSet<String>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -687,7 +779,18 @@ impl<'m, 'p> Fn<'m, 'p> {
                 Some(f.loc),
             );
         };
-        Ok(Fn::blank(m, id, f, types.slots.clone(), types.ret.clone()))
+        let mut me = Fn::blank(m, id, f, types.slots.clone(), types.ret.clone());
+        me.mutable = crate::own::mutated(&f.body);
+        me.mutable.extend(
+            f.params
+                .iter()
+                .filter(|p| p.mode == agl_ir::Mode::Mut)
+                .map(|p| p.slot),
+        );
+        if !me.m.opts.naive_counts {
+            me.last = crate::own::last_uses(&f.body, &me.m.prog.lambdas, &types.slots);
+        }
+        Ok(me)
     }
 
     fn blank(
@@ -707,6 +810,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             body: String::new(),
             tmp: 0,
             loops: Vec::new(),
+            scopes: vec![Vec::new()],
+            owned: HashSet::new(),
             traces: HashSet::new(),
             narrow: HashMap::new(),
             depth: 0,
@@ -715,6 +820,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             owner: id,
             lam: None,
             konst: None,
+            mutable: HashSet::new(),
+            last: crate::own::LastUses::default(),
+            naive: Vec::new(),
+            naive_slots: HashSet::new(),
         }
     }
 
@@ -841,6 +950,15 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             let l = self.lty(&t)?;
             self.line(&format!("store {l} %a{i}, ptr %s{}", p.slot));
+            // A `take` parameter is the callee's to release (design 714).
+            if p.mode == agl_ir::Mode::Take {
+                self.own_slot(p.slot);
+            }
+        }
+        for p in &self.f.params {
+            if p.mode == agl_ir::Mode::Mut && self.lam.is_none() {
+                self.owned.insert(p.slot);
+            }
         }
         let f = self.f;
         if let Some(c) = &f.contract {
@@ -970,8 +1088,131 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.clause(clause, Some(&v), &at)?;
             }
         }
+        // Every exit of the frame releases: each scope, and the list each
+        // `for` it leaves holds (design 714).
+        self.release_scopes(0)?;
+        let counts: Vec<V> = self.loops.iter().filter_map(|l| l.count.clone()).collect();
+        for c in &counts {
+            self.release(c)?;
+        }
         let l = self.lty(&want)?;
         self.line(&format!("ret {l} {}", v.op));
+        Ok(())
+    }
+
+    /// Registers slot `s`, just bound from an owned value, in the
+    /// innermost scope: released at its end and by every exit past it.
+    fn own_slot(&mut self, s: u32) {
+        let t = self.slot_ty(s);
+        if !self.m.counted(&t) {
+            return;
+        }
+        self.owned.insert(s);
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.push((format!("%s{s}"), t));
+        }
+    }
+
+    /// Registers the owned value at `p` in the innermost scope.
+    fn own_place(&mut self, p: String, t: ValTy) {
+        if !self.m.counted(&t) {
+            return;
+        }
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.push((p, t));
+        }
+    }
+
+    /// Whether `v`, the value of `x`, is owned and counted: made by `x`
+    /// rather than read from a place, so its consumer or a release takes it.
+    fn made(&self, x: &Expr, v: &V) -> bool {
+        !matches!(v.ty, ValTy::Never) && !list::reads_place(x) && self.m.counted(&v.ty)
+    }
+
+    /// Holds owned `v` while later siblings are evaluated (a pending
+    /// temporary): spilled and registered in the innermost scope, so an
+    /// exit meanwhile releases it. `None` when `v` holds no count.
+    fn hold(&mut self, v: &V) -> R<Option<Held>> {
+        if !self.m.counted(&v.ty) || matches!(v.ty, ValTy::Never) {
+            return Ok(None);
+        }
+        let l = self.lty(&v.ty)?;
+        let p = self.take(&l);
+        self.line(&format!("store {l} {}, ptr {p}", v.op));
+        self.own_place(p.clone(), v.ty.clone());
+        Ok(Some((p, l, v.ty.clone())))
+    }
+
+    /// Ends hold `h`: its consumer took the value, or with `release` it is
+    /// released here (a borrow position's owned value).
+    fn unhold(&mut self, h: Option<Held>, release: bool) -> R<()> {
+        let Some((p, l, t)) = h else {
+            return Ok(());
+        };
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(i) = scope.iter().rposition(|(q, _)| *q == p) {
+                scope.remove(i);
+                break;
+            }
+        }
+        if release {
+            self.release_at(&p, &t)?;
+        }
+        self.give(l, p);
+        Ok(())
+    }
+
+    /// Ends every hold in `held`, newest first, as [`Fn::unhold`] does.
+    fn unhold_all(&mut self, held: Vec<Option<Held>>, release: bool) -> R<()> {
+        for h in held.into_iter().rev() {
+            self.unhold(h, release)?;
+        }
+        Ok(())
+    }
+
+    /// Releases, newest first, what the scopes from `from` on own,
+    /// leaving them open: an exit past them.
+    fn release_scopes(&mut self, from: usize) -> R<()> {
+        let held: Vec<(String, ValTy)> = self
+            .scopes
+            .get(from..)
+            .unwrap_or_default()
+            .iter()
+            .flatten()
+            .cloned()
+            .collect();
+        for (p, t) in held.iter().rev() {
+            self.release_at(p, t)?;
+            if self.naive_slots.contains(p) {
+                self.zero_at(p, t)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Stores the zero value of `t` at `p`.
+    fn zero_at(&mut self, p: &str, t: &ValTy) -> R<()> {
+        let l = self.lty(t)?;
+        let z = if l == "ptr" {
+            "null"
+        } else {
+            "zeroinitializer"
+        };
+        self.line(&format!("store {l} {z}, ptr {p}"));
+        Ok(())
+    }
+
+    /// Closes the innermost scope, releasing what it owns.
+    fn close_scope(&mut self) -> R<()> {
+        let last = self.scopes.len().saturating_sub(1);
+        self.release_scopes(last)?;
+        if let Some(scope) = self.scopes.pop() {
+            for (p, _) in scope {
+                if let Some(s) = p.strip_prefix("%s").and_then(|n| n.parse().ok()) {
+                    self.owned.remove(&s);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -1007,32 +1248,30 @@ impl<'m, 'p> Fn<'m, 'p> {
         self.load(t.clone(), &format!("%s{s}"))
     }
 
+    /// `a` then `b` in a new string; takes both, which are owned.
     fn concat(&mut self, a: &V, b: &V) -> R<V> {
         let (pa, pb) = (self.take("%str"), self.take("%str"));
         self.line(&format!("store %str {}, ptr {pa}", a.op));
         self.line(&format!("store %str {}, ptr {pb}", b.op));
-        let r = self.t();
-        self.line(&format!(
-            "{r} = call ptr @agl_rt_concat(ptr {pa}, ptr {pb})"
-        ));
-        let out = self.load(ValTy::Str, &r)?;
+        let out = self.text_call("agl_rt_concat", &format!("ptr {pa}, ptr {pb}"), ValTy::Str)?;
+        self.release_at(&pa, &ValTy::Str)?;
+        self.release_at(&pb, &ValTy::Str)?;
         self.give("%str".into(), pa);
         self.give("%str".into(), pb);
         Ok(out)
     }
 
-    /// `Show` text of an `Int`, `Bool` or `String`.
+    /// `Show` text of an `Int`, `Bool` or `String`, owned; `v` is read.
     fn show(&mut self, v: &V, loc: Option<Loc>) -> R<V> {
         match &v.ty {
-            ValTy::Str => Ok(v.clone()),
+            ValTy::Str => {
+                self.retain(v)?;
+                Ok(v.clone())
+            }
             ValTy::Int(i) => {
                 let w = self.widen64(v, *i)?;
-                let r = self.t();
                 let u = i32::from(*i == IntTy::UInt64);
-                self.line(&format!(
-                    "{r} = call ptr @agl_rt_show_int(i64 {w}, i32 {u})"
-                ));
-                self.load(ValTy::Str, &r)
+                self.text_call("agl_rt_show_int", &format!("i64 {w}, i32 {u}"), ValTy::Str)
             }
             ValTy::Bool => {
                 let (t, f) = (self.lit(b"true"), self.lit(b"false"));
@@ -1118,9 +1357,8 @@ impl<'m, 'p> Fn<'m, 'p> {
         let s = self.printed(v)?;
         let p = self.take("%str");
         self.line(&format!("store %str {}, ptr {p}", s.op));
-        let r = self.t();
-        self.line(&format!("{r} = call ptr @agl_rt_cap(ptr {p})"));
-        let out = self.load(ValTy::Str, &r)?;
+        let out = self.text_call("agl_rt_cap", &format!("ptr {p}"), ValTy::Str)?;
+        self.release_at(&p, &ValTy::Str)?;
         self.give("%str".into(), p);
         Ok(out)
     }
@@ -1148,18 +1386,14 @@ impl<'m, 'p> Fn<'m, 'p> {
             ValTy::Str => {
                 let p = self.take("%str");
                 self.line(&format!("store %str {}, ptr {p}", v.op));
-                let r = self.t();
-                self.line(&format!("{r} = call ptr @agl_rt_quote(ptr {p})"));
-                let out = self.load(ValTy::Str, &r)?;
+                let out = self.text_call("agl_rt_quote", &format!("ptr {p}"), ValTy::Str)?;
                 self.give("%str".into(), p);
                 Ok(out)
             }
             ValTy::Int(_) | ValTy::Bool | ValTy::Unit => self.show(v, None),
             ValTy::Bytes => {
                 let p = self.spill(v)?;
-                let r = self.t();
-                self.line(&format!("{r} = call ptr @agl_rt_bytes_debug(ptr {p})"));
-                self.load(ValTy::Str, &r)
+                self.text_call("agl_rt_bytes_debug", &format!("ptr {p}"), ValTy::Str)
             }
             ValTy::Float(t) => {
                 let t = *t;
@@ -1225,9 +1459,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                                     "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 {j}"
                                 ));
                                 let at = if me.m.boxed(decl, ft) {
-                                    let b = me.t();
-                                    me.line(&format!("{b} = load ptr, ptr {fp}"));
-                                    b
+                                    me.unbox(&fp)
                                 } else {
                                     fp
                                 };
@@ -1297,9 +1529,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             v.op
         ));
         let items = self.printed(&V {
-            op: l,
+            op: l.clone(),
             ty: ValTy::List(Box::new(e)),
         })?;
+        // The list's elements are bit copies the tree still owns: the
+        // buffer alone is freed.
+        self.line(&format!("call void @agl_rt_release(ptr {l}, ptr null)"));
         let open = self.lit(open);
         let s = self.concat(&open, &items)?;
         let close = self.lit(b")");
@@ -1371,7 +1606,9 @@ impl<'m, 'p> Fn<'m, 'p> {
         let t = self.t();
         self.line(&format!("{t} = extractvalue {l} {}, {i}", v.op));
         if self.m.boxed(decl, ft) {
-            return self.load(ft.clone(), &t);
+            let pay = self.t();
+            self.line(&format!("{pay} = getelementptr i8, ptr {t}, i64 8"));
+            return self.load(ft.clone(), &pay);
         }
         Ok(V {
             op: t,
@@ -1513,7 +1750,32 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         self.depth -= 1;
         self.at = outer;
-        r.map_err(|e| located(e, site))
+        let v = r.map_err(|e| located(e, site))?;
+        if self.m.opts.naive_counts
+            && matches!(e, Expr::Local(_) | Expr::Field { .. })
+            && list::reads_place(e)
+            && self.m.counted(&v.ty)
+        {
+            // Naive counting: the read holds its own count until its
+            // statement ends.
+            // The slot starts zeroed: a statement may skip the read.
+            self.retain(&v)?;
+            let l = self.lty(&v.ty)?;
+            let p = self.alloca(&l);
+            let z = if l == "ptr" {
+                "null"
+            } else {
+                "zeroinitializer"
+            };
+            let _ = writeln!(self.allocas, "  store {l} {z}, ptr {p}");
+            // A loop condition reads again before its statement ends.
+            self.release_at(&p, &v.ty)?;
+            self.line(&format!("store {l} {}, ptr {p}", v.op));
+            self.own_place(p.clone(), v.ty.clone());
+            self.naive_slots.insert(p.clone());
+            self.naive.push(p);
+        }
+        Ok(v)
     }
 
     /// `e` as a value: [`Fn::expr`], coerced to `want`.
@@ -1583,15 +1845,34 @@ impl<'m, 'p> Fn<'m, 'p> {
             Expr::Format(parts) => {
                 let mut acc = self.lit(b"");
                 for p in parts {
+                    // The text so far is pending while the part runs.
+                    let h = self.hold(&acc)?;
                     let v = self.expr(p, Some(&ValTy::Str))?;
-                    let v = self.show(&v, None)?;
-                    acc = self.concat(&acc, &v)?;
+                    self.unhold(h, false)?;
+                    let made = self.made(p, &v);
+                    let s = if v.ty == ValTy::Str && made {
+                        v
+                    } else {
+                        let s = self.show(&v, None)?;
+                        if made {
+                            self.release(&v)?;
+                        }
+                        s
+                    };
+                    acc = self.concat(&acc, &s)?;
                 }
                 Ok(acc)
             }
             Expr::Show(x) => {
                 let v = self.expr(x, None)?;
-                self.show(&v, None)
+                if v.ty == ValTy::Str && self.made(x, &v) {
+                    return Ok(v);
+                }
+                let s = self.show(&v, None)?;
+                if self.made(x, &v) {
+                    self.release(&v)?;
+                }
+                Ok(s)
             }
             Expr::Call {
                 func,
@@ -1675,18 +1956,36 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let Some(ft) = fs.get(i).cloned() else {
                     return no(format!("the field `{name}`"), Some(*loc));
                 };
-                self.field_of(&b, i, &ft, *ty)
+                let made = self.made(base, &b);
+                let v = self.field_of(&b, i, &ft, *ty)?;
+                if made {
+                    // The field outlives the record made for it: it is
+                    // owned, the rest goes (design 714).
+                    self.retain(&v)?;
+                    self.release(&b)?;
+                }
+                Ok(v)
             }
             Expr::Tuple(es) => {
                 let wants: Vec<Option<ValTy>> = match want {
                     Some(ValTy::Tuple(ts)) => ts.iter().cloned().map(Some).collect(),
                     _ => vec![None; es.len()],
                 };
+                // Each element is an owning position, held until the
+                // tuple is built.
                 let mut vs = Vec::new();
+                let mut held = Vec::new();
                 for (x, w) in es.iter().zip(wants) {
                     let v = self.eval(x, w.as_ref())?;
-                    vs.push(self.own(x, v)?);
+                    if matches!(v.ty, ValTy::Never) {
+                        self.unhold_all(held, false)?;
+                        return Ok(V::never());
+                    }
+                    let v = self.own(x, v)?;
+                    held.push(self.hold(&v)?);
+                    vs.push(v);
                 }
+                self.unhold_all(held, false)?;
                 let ty = ValTy::Tuple(vs.iter().map(|v| v.ty.clone()).collect());
                 let l = self.lty(&ty)?;
                 let mut acc = "undef".to_string();
@@ -1767,11 +2066,22 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("br i1 {}, label %{tl}, label %{el}", c.op));
                 let mut out = Join::new(want, els.is_none());
                 self.start(&tl);
+                // Every arm yields its value owned, so the `if` is one
+                // made value whichever arm ran ([`list::reads_place`]).
                 let tv = self.expr(then, want)?;
+                if list::reads_place(then) && !matches!(tv.ty, ValTy::Never) {
+                    self.retain(&tv)?;
+                }
                 self.join_arm(&mut out, tv, &end)?;
                 self.start(&el);
                 let ev = match els {
-                    Some(x) => self.expr(x, want)?,
+                    Some(x) => {
+                        let v = self.expr(x, want)?;
+                        if list::reads_place(x) && !matches!(v.ty, ValTy::Never) {
+                            self.retain(&v)?;
+                        }
+                        v
+                    }
                     None => V::unit(),
                 };
                 self.join_arm(&mut out, ev, &end)?;
@@ -1787,6 +2097,14 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let sl = self.lty(&s.ty)?;
                 let p = self.alloca(&sl);
                 self.line(&format!("store {sl} {}, ptr {p}", s.op));
+                // A scrutinee the `match` made is its own until the end.
+                // Every arm yields its value owned, so the `match` is one
+                // made value whichever arm ran ([`list::reads_place`]).
+                let made = !list::reads_place(scrutinee);
+                if made {
+                    self.scopes.push(Vec::new());
+                    self.own_place(p.clone(), s.ty.clone());
+                }
                 let end = self.label("endmatch");
                 let mut out = Join::new(want, false);
                 for (pat, body) in arms {
@@ -1810,21 +2128,39 @@ impl<'m, 'p> Fn<'m, 'p> {
                         self.narrow.remove(slot);
                     }
                     let v = v?;
+                    if list::reads_place(body) && !matches!(v.ty, ValTy::Never) {
+                        self.retain(&v)?;
+                    }
                     self.join_arm(&mut out, v, &end)?;
                     self.start(&next);
                 }
                 self.trap("Assertion", "no `match` arm matched", *loc);
                 self.start(&end);
-                self.join_end(out)
+                let v = self.join_end(out)?;
+                if made {
+                    self.close_scope()?;
+                }
+                Ok(v)
             }
             Expr::Block { stmts, tail } => {
+                self.scopes.push(Vec::new());
                 for s in stmts {
                     self.stmt(s)?;
                 }
-                match tail {
-                    Some(t) => self.expr(t, want),
-                    None => Ok(V::unit()),
-                }
+                let v = match tail {
+                    Some(t) => {
+                        let v = self.expr(t, want)?;
+                        // A place read outlives the scope that may own
+                        // the place: the block yields it owned.
+                        if binds(stmts) && list::reads_place(t) {
+                            self.retain(&v)?;
+                        }
+                        v
+                    }
+                    None => V::unit(),
+                };
+                self.close_scope()?;
+                Ok(v)
             }
             Expr::Return(v) => {
                 let r = self.ret.clone();
@@ -1846,6 +2182,19 @@ impl<'m, 'p> Fn<'m, 'p> {
                     return no("a `break` outside a loop", Some(self.f.loc));
                 };
                 let target = if brk { l.end.clone() } else { l.cont.clone() };
+                // Leaves the body's scopes and every inner loop, whose
+                // lists it releases (design 714).
+                let depth = l.depth;
+                let inner: Vec<V> = ix
+                    .and_then(|i| self.loops.get(i + 1..))
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(|l| l.count.clone())
+                    .collect();
+                self.release_scopes(depth)?;
+                for c in &inner {
+                    self.release(c)?;
+                }
                 self.br(&target);
                 self.dead();
                 Ok(V::never())
@@ -1891,7 +2240,15 @@ impl<'m, 'p> Fn<'m, 'p> {
             Expr::Todo(loc) => no("`todo()`", Some(*loc)),
             Expr::Move(p) if p.fields.is_empty() => {
                 let t = self.slot_ty(p.root);
-                self.load_slot(p.root, &t)
+                let v = self.load_slot(p.root, &t)?;
+                if self.owned.contains(&p.root) {
+                    // The count moves out; the slot's release is a no-op.
+                    let l = self.lty(&t)?;
+                    self.line(&format!("store {l} zeroinitializer, ptr %s{}", p.root));
+                } else {
+                    self.retain(&v)?;
+                }
+                Ok(v)
             }
             other => no(describe(other), None),
         }
@@ -1943,10 +2300,49 @@ impl<'m, 'p> Fn<'m, 'p> {
         }
     }
 
+    /// Emits `s`, then releases what dies with it: the `let` slots whose
+    /// last use it holds (BK-18), and under the naive switch the place
+    /// reads it retained.
     fn stmt(&mut self, s: &Stmt) -> R<()> {
+        let mark = self.naive.len();
+        self.stmt_inner(s)?;
+        let dead = self.last.after.get(&(s as *const Stmt)).cloned();
+        for slot in dead.unwrap_or_default() {
+            if self.owned.contains(&slot) {
+                let t = self.slot_ty(slot);
+                self.release_at(&format!("%s{slot}"), &t)?;
+                self.zero_slot(slot)?;
+            }
+        }
+        let held: Vec<String> = self.naive.drain(mark..).collect();
+        for p in held.iter().rev() {
+            let found = self.scopes.iter_mut().rev().find_map(|scope| {
+                let i = scope.iter().rposition(|(q, _)| q == p)?;
+                Some(scope.remove(i))
+            });
+            if let Some((p, t)) = found {
+                // Zeroed: a loop runs the statement, and its reads, again.
+                self.release_at(&p, &t)?;
+                self.zero_at(&p, &t)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Stores the zero value in slot `s`, whose value moved or was
+    /// released: its scope's release then does nothing.
+    pub(super) fn zero_slot(&mut self, s: u32) -> R<()> {
+        self.zero_at(&format!("%s{s}"), &self.slot_ty(s))
+    }
+
+    fn stmt_inner(&mut self, s: &Stmt) -> R<()> {
         match s {
             Stmt::Expr(e) => {
-                self.expr(e, None)?;
+                let v = self.expr(e, None)?;
+                // A value made and dropped: nothing owns it.
+                if !matches!(v.ty, ValTy::Never) && !list::reads_place(e) {
+                    self.release(&v)?;
+                }
             }
             Stmt::Let(pat, e) => {
                 let want = match pat {
@@ -1966,6 +2362,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.start(&fail);
                 self.line("unreachable");
                 self.start(&ok);
+                // A plain binding owns the value; a pattern's bindings
+                // borrow from the whole, which the scope owns instead.
+                match pat {
+                    Pat::Bind(s) => self.own_slot(*s),
+                    _ => self.own_place(p, v.ty.clone()),
+                }
             }
             Stmt::Assign(place, e) if place.fields.is_empty() => {
                 let t = self.slot_ty(place.root);
@@ -1979,6 +2381,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 };
                 if !matches!(v.ty, ValTy::Never) {
                     let v = self.own(e, v)?;
+                    if self.owned.contains(&place.root) {
+                        // The new value is made first: it may read the old.
+                        self.release_at(&format!("%s{}", place.root), &t)?;
+                    }
                     let l = self.lty(&t)?;
                     self.line(&format!("store {l} {}, ptr %s{}", v.op, place.root));
                 }
@@ -1993,10 +2399,21 @@ impl<'m, 'p> Fn<'m, 'p> {
                 if matches!(v.ty, ValTy::Never) {
                     return Ok(());
                 }
+                let count = self.traversal(items);
                 if matches!(v.ty, ValTy::Seq(_)) {
+                    // A `Seq` the loop owns goes after it, or by an exit.
+                    let h = match count {
+                        list::Traversal::None => None,
+                        list::Traversal::Retain => {
+                            self.retain(&v)?;
+                            self.hold(&v)?
+                        }
+                        list::Traversal::Made => self.hold(&v)?,
+                    };
                     self.for_seq(pat, &v, body, *loc)?;
+                    self.unhold(h, true)?;
                 } else {
-                    self.for_list(pat, &v, body)?;
+                    self.for_list(pat, &v, count, body)?;
                 }
             }
             Stmt::While { cond, body } => {
@@ -2010,6 +2427,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.loops.push(Loop {
                     cont: head.clone(),
                     end: end.clone(),
+                    depth: self.scopes.len(),
+                    count: None,
                 });
                 self.expr(body, None)?;
                 self.loops.pop();
@@ -2059,6 +2478,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.loops.push(Loop {
                     cont: step.clone(),
                     end: end.clone(),
+                    depth: self.scopes.len(),
+                    count: None,
                 });
                 self.expr(body, None)?;
                 self.loops.pop();
@@ -2271,9 +2692,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 "{fp} = getelementptr {sl}, ptr {p}, i32 0, i32 {ix}"
             ));
             if self.m.boxed(decl, &ft) {
-                let b = self.t();
-                self.line(&format!("{b} = load ptr, ptr {fp}"));
-                fp = b;
+                fp = self.unbox(&fp);
             }
             self.pat(sp, &fp, &ft, fail)?;
         }
@@ -2318,11 +2737,15 @@ impl<'m, 'p> Fn<'m, 'p> {
             let fl = self.lty(ft)?;
             if self.m.boxed(*decl, ft) {
                 let b = self.t();
+                // A box is `{ i64 count, payload }`, owned by this field.
                 self.line(&format!(
                     "{b} = call ptr @agl_rt_alloc(i64 {})",
-                    self.m.layout(ft, 0)?.1
+                    self.m.layout(ft, 0)?.1 + 8
                 ));
-                self.line(&format!("store {fl} {}, ptr {b}", val.op));
+                self.line(&format!("store i64 1, ptr {b}"));
+                let pay = self.t();
+                self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
+                self.line(&format!("store {fl} {}, ptr {pay}", val.op));
                 self.line(&format!("store ptr {b}, ptr {fp}"));
             } else {
                 self.line(&format!("store {fl} {}, ptr {fp}", val.op));
@@ -2374,15 +2797,22 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         let v = variant.map(|v| v as usize);
         let fs = self.m.fields(&t, v)?;
+        // Each field is an owning position, held until the value is built.
         let mut vals = Vec::new();
+        let mut held = Vec::new();
         for (a, ft) in args.iter().zip(&fs) {
-            let v = self.eval(a, Some(ft))?;
-            vals.push(self.own(a, v)?);
+            let x = self.eval(a, Some(ft))?;
+            if matches!(x.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
+                return Ok(V::never());
+            }
+            let x = self.own(a, x)?;
+            held.push(self.hold(&x)?);
+            vals.push(x);
         }
-        if vals.iter().any(|v| matches!(v.ty, ValTy::Never)) {
-            return Ok(V::never());
-        }
-        self.build(&t, v, &vals)
+        let r = self.build(&t, v, &vals);
+        self.unhold_all(held, false)?;
+        r
     }
 
     fn call(&mut self, func: FuncId, args: &[Arg], loc: Loc, proved: &[bool]) -> R<V> {
@@ -2394,6 +2824,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             );
         };
         let mut ops = Vec::new();
+        // Owned arguments held until the call: a `take` one goes to the
+        // callee, a read one is released after it (design 714).
+        let mut held = Vec::new();
         for (a, p) in args.iter().zip(&callee.params) {
             let Arg::Value(x) = a else {
                 let (s, _) = self.place_slot(a, loc)?;
@@ -2407,12 +2840,21 @@ impl<'m, 'p> Fn<'m, 'p> {
                 .unwrap_or(ValTy::Other("a parameter past the frame".into()));
             let v = self.eval(x, Some(&pt))?;
             if matches!(v.ty, ValTy::Never) {
+                for (h, _) in held.into_iter().rev() {
+                    self.unhold(h, false)?;
+                }
                 return Ok(V::never());
             }
             // A `take` argument is an owning position (BK-15).
-            let v = if p.mode == agl_ir::Mode::Take {
-                self.own(x, v)?
+            let take = p.mode == agl_ir::Mode::Take;
+            let v = if take {
+                let v = self.own(x, v)?;
+                held.push((self.hold(&v)?, false));
+                v
             } else {
+                if self.made(x, &v) {
+                    held.push((self.hold(&v)?, true));
+                }
                 v
             };
             let l = self.lty(&pt)?;
@@ -2434,6 +2876,9 @@ impl<'m, 'p> Fn<'m, 'p> {
         let r = self.t();
         self.line(&format!("{r} = call {rl} @f{func}({})", ops.join(", ")));
         self.line("call void @agl_rt_pop()");
+        for (h, release) in held.into_iter().rev() {
+            self.unhold(h, release && types.ret != ValTy::Never)?;
+        }
         if types.ret == ValTy::Never {
             self.line("unreachable");
             self.dead();
@@ -2580,9 +3025,29 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(V { op: r, ty: ot })
     }
 
+    /// `lhs op rhs`; an operand the expression made is released after the
+    /// operator, which only reads it.
     fn binary(&mut self, op: BinOp, lhs: &Expr, rhs: &Expr, loc: Loc, overflow: Overflow) -> R<V> {
         let a = self.expr(lhs, None)?;
+        let ha = if self.made(lhs, &a) {
+            self.hold(&a)?
+        } else {
+            None
+        };
         let b = self.eval(rhs, Some(&a.ty))?;
+        let hb = if self.made(rhs, &b) {
+            self.hold(&b)?
+        } else {
+            None
+        };
+        let r = self.binary_on(op, a, b, loc, overflow);
+        let live = r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        self.unhold(hb, live)?;
+        self.unhold(ha, live)?;
+        r
+    }
+
+    fn binary_on(&mut self, op: BinOp, a: V, b: V, loc: Loc, overflow: Overflow) -> R<V> {
         let a = self.coerce(a, &b.ty, Some(loc))?;
         let cmp = |s: bool, op: BinOp| -> Option<&'static str> {
             Some(match (op, s) {
@@ -2775,6 +3240,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             return self.tree_member(owner, name, args, loc, ord, want);
         }
         let mut vals = Vec::new();
+        let mut held = Vec::new();
         for a in args {
             let Arg::Value(x) = a else {
                 return no(format!("`{owner}.{name}` with a `mut` argument"), Some(loc));
@@ -2791,14 +3257,46 @@ impl<'m, 'p> Fn<'m, 'p> {
                 _ => None,
             };
             let v = self.expr(x, w.as_ref())?;
+            if matches!(v.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
+                return Ok(V::never());
+            }
+            // Each member reads its arguments, retaining a part it hands
+            // out: one made here is held until the member is done, then
+            // released.
+            if self.made(x, &v) {
+                held.push(self.hold(&v)?);
+            }
             vals.push(v);
         }
-        if matches!(owner, "Option" | "Result") && name == "or" {
-            // The value handed out may be held elsewhere (BK-15).
-            let r = self.sum_member(owner, name, &vals, loc)?;
-            self.retain(&r)?;
-            return Ok(r);
+        let r = if matches!(owner, "Option" | "Result") {
+            self.sum_member(owner, name, &vals, loc).and_then(|r| {
+                if name == "or" {
+                    // The value handed out may be held elsewhere (BK-15).
+                    self.retain(&r)?;
+                }
+                Ok(r)
+            })
+        } else {
+            self.std_on(owner, name, &vals, loc, want)
+        };
+        let live = r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        for h in held.into_iter().rev() {
+            self.unhold(h, live)?;
         }
+        r
+    }
+
+    /// Std member `owner.name` of a text, number, console or `string`
+    /// owner on the evaluated arguments `vals`.
+    fn std_on(
+        &mut self,
+        owner: &str,
+        name: &str,
+        vals: &[V],
+        loc: Loc,
+        want: Option<&ValTy>,
+    ) -> R<V> {
         let arg = |k: usize| -> R<V> {
             match vals.get(k) {
                 Some(v) => Ok(v.clone()),
@@ -2811,6 +3309,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let s = self.show(&s, Some(loc))?;
                 let p = self.spill(&s)?;
                 self.line(&format!("call void @agl_rt_print(ptr {p})"));
+                self.release_at(&p, &ValTy::Str)?;
                 let res = ValTy::Named {
                     ty: self.m.prog.prelude.result,
                     args: vec![
@@ -2828,9 +3327,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let v = arg(0)?;
                 self.printed(&v)
             }
-            ("String" | "Bytes" | "string", _) => self.text_member(owner, name, &vals, loc),
-            ("Float" | "Float32" | "math", _) => self.float_member(owner, name, &vals, loc),
-            ("Option" | "Result", _) => self.sum_member(owner, name, &vals, loc),
+            ("String" | "Bytes" | "string", _) => self.text_member(owner, name, vals, loc),
+            ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),
             (_, "to_float") if int_named(owner).is_some() => {
                 let x = arg(0)?;
                 let ValTy::Int(it) = x.ty else {
@@ -2842,7 +3340,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let Some(it) = int_named(owner) else {
                     return no(format!("`{owner}.{name}`"), Some(loc));
                 };
-                self.int_member(it, name, &vals, loc, want)
+                self.int_member(it, name, vals, loc, want)
             }
         }
     }
@@ -3162,6 +3660,12 @@ fn describe_stmt(s: &Stmt) -> String {
     }
 }
 
+/// Whether `stmts` bind a slot, so a block of them opens a scope that may
+/// own what its tail reads.
+pub(super) fn binds(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| matches!(s, Stmt::Let(..)))
+}
+
 /// A limit as the `i64` the runtime reads: one past `i64::MAX` would read
 /// back negative, so it is clamped (a limit that large is never reached).
 fn i64_of(n: usize) -> i64 {
@@ -3175,6 +3679,7 @@ mod tests {
     const OPTS: Options = Options {
         calls: 100,
         stack_bytes: 1 << 20,
+        naive_counts: false,
     };
 
     /// `body` (after `module app`) lowered and emitted, on a large

@@ -1,0 +1,4 @@
+nm3 2 4 2
+[Some(2), None, Some(2), None] [Some(2), None, Some(2), None]
+[Some(3), None, Some(3), None] [Some(5), None, Some(2), None]
+[Some(false), None] [Some("aab2b"), None]

@@ -7,9 +7,11 @@
 #[cfg(not(test))]
 use crate::Str;
 #[cfg(not(test))]
+use crate::count::{text_buf, text_retain};
+#[cfg(not(test))]
 use crate::list;
 #[cfg(not(test))]
-use crate::sys::{alloc, bytes, new_str};
+use crate::sys::{bytes, put_str};
 
 /// Whether `c` starts a scalar in UTF-8.
 fn starts_scalar(c: u8) -> bool {
@@ -53,11 +55,13 @@ fn text(b: &[u8]) -> &str {
     core::str::from_utf8(b).unwrap_or_default()
 }
 
-/// The bytes of `s` from `from` to `to`, as a view of its buffer.
+/// The bytes of `s` from `from` to `to`, as a view of its buffer: one
+/// more owner of the buffer.
 #[cfg(not(test))]
 fn view(s: *const Str, from: usize, to: usize) -> Str {
     // SAFETY: the emitted code passes a live `Str`.
     let s = unsafe { &*s };
+    text_retain(s.ptr);
     Str {
         ptr: s.ptr,
         off: s.off + from as i64,
@@ -65,12 +69,11 @@ fn view(s: *const Str, from: usize, to: usize) -> Str {
     }
 }
 
+/// Writes view `s` to `out`, a slot the emitted code passes.
 #[cfg(not(test))]
-fn boxed(s: Str) -> *mut Str {
-    let p = alloc(core::mem::size_of::<Str>()).cast::<Str>();
-    // SAFETY: `p` is fresh and sized for a `Str`.
-    unsafe { p.write(s) };
-    p
+fn put_view(out: *mut Str, s: Str) {
+    // SAFETY: the emitted code passes a slot sized for a `Str`.
+    unsafe { out.write(s) };
 }
 
 /// A new string of the pieces `put` hands out, in order: counted, then
@@ -78,11 +81,12 @@ fn boxed(s: Str) -> *mut Str {
 #[cfg(not(test))]
 type Pieces<'a> = &'a dyn Fn(&mut dyn FnMut(&[u8]));
 
+/// Writes a new string of the pieces `put` hands out to `out`.
 #[cfg(not(test))]
-fn built(put: Pieces<'_>) -> *mut Str {
+fn built(out: *mut Str, put: Pieces<'_>) {
     let mut n = 0;
     put(&mut |b| n += b.len());
-    let p = alloc(n);
+    let p = text_buf(n);
     let mut at = 0;
     put(&mut |b| {
         if at + b.len() <= n {
@@ -91,7 +95,7 @@ fn built(put: Pieces<'_>) -> *mut Str {
             at += b.len();
         }
     });
-    new_str(p, n)
+    put_str(out, p, n);
 }
 
 /// `String.len`: scalars.
@@ -127,7 +131,13 @@ pub extern "C" fn agl_rt_str_find(s: *const Str, part: *const Str) -> i64 {
 /// `String.slice` by scalars, `Bytes.slice` (`is_bytes`) by bytes: a view.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_text_slice(s: *const Str, from: i64, to: i64, is_bytes: i32) -> *mut Str {
+pub extern "C" fn agl_rt_text_slice(
+    out: *mut Str,
+    s: *const Str,
+    from: i64,
+    to: i64,
+    is_bytes: i32,
+) {
     let b = bytes(s);
     let (from, to) = (bound(from), bound(to));
     let (from, to) = if is_bytes != 0 {
@@ -136,37 +146,42 @@ pub extern "C" fn agl_rt_text_slice(s: *const Str, from: i64, to: i64, is_bytes:
         let start = scalar_byte(b, from);
         (start, scalar_byte(b, to.max(from)).max(start))
     };
-    boxed(view(s, from, to))
+    put_view(out, view(s, from, to));
 }
 
 /// `compact`: a copy in a buffer of its own.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_text_compact(s: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_text_compact(out: *mut Str, s: *const Str) {
     let b = bytes(s);
-    built(&|put| put(b))
+    built(out, &|put| put(b));
 }
 
 /// `String.trim`: Unicode white space off both ends, as a view.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_str_trim(s: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_str_trim(out: *mut Str, s: *const Str) {
     let t = text(bytes(s));
     let start = t.len() - t.trim_start().len();
     let end = t.trim_end().len().max(start);
-    boxed(view(s, start, end))
+    put_view(out, view(s, start, end));
 }
 
 /// `String.replace`: every occurrence; an empty `from` occurs nowhere.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_str_replace(s: *const Str, from: *const Str, to: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_str_replace(
+    out: *mut Str,
+    s: *const Str,
+    from: *const Str,
+    to: *const Str,
+) {
     let (t, from_t, to_b) = (text(bytes(s)), text(bytes(from)), bytes(to));
     if from_t.is_empty() {
-        // SAFETY: the emitted code passes a live `Str`.
-        return boxed(view(s, 0, t.len()));
+        put_view(out, view(s, 0, t.len()));
+        return;
     }
-    built(&|put| {
+    built(out, &|put| {
         let mut start = 0;
         for (i, _) in t.match_indices(from_t) {
             put(t.as_bytes().get(start..i).unwrap_or_default());
@@ -260,12 +275,12 @@ pub extern "C" fn agl_rt_bytes_get(s: *const Str, i: i64) -> i64 {
 /// `Bytes.zeroed(n)`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_bytes_zeroed(n: i64) -> *mut Str {
+pub extern "C" fn agl_rt_bytes_zeroed(out: *mut Str, n: i64) {
     let n = bound(n);
-    let p = alloc(n);
+    let p = text_buf(n);
     // SAFETY: `p` holds `n` bytes.
     unsafe { core::ptr::write_bytes(p, 0, n) };
-    new_str(p, n)
+    put_str(out, p, n);
 }
 
 /// Whether `Bytes` `s` is UTF-8 (`Bytes.to_string`).
@@ -279,11 +294,11 @@ pub extern "C" fn agl_rt_bytes_utf8(s: *const Str) -> bool {
 /// `l` in a new buffer.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_str_join(l: *mut u8, sep: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_str_join(out: *mut Str, l: *mut u8, sep: *const Str) {
     let es = core::mem::size_of::<Str>();
     let n = list::len(l);
     let sep = if sep.is_null() { &[][..] } else { bytes(sep) };
-    built(&|put| {
+    built(out, &|put| {
         for i in 0..n {
             if i > 0 {
                 put(sep);
@@ -297,9 +312,9 @@ pub extern "C" fn agl_rt_str_join(l: *mut u8, sep: *const Str) -> *mut Str {
 /// `bytes.from_hex("…")` (SR-12).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_bytes_debug(s: *const Str) -> *mut Str {
+pub extern "C" fn agl_rt_bytes_debug(out: *mut Str, s: *const Str) {
     let b = bytes(s);
-    built(&|put| {
+    built(out, &|put| {
         put(b"bytes.from_hex(\"");
         for c in b {
             let hex = b"0123456789abcdef";

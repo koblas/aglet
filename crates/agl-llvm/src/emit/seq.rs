@@ -33,6 +33,9 @@ struct Node {
     state: Vec<String>,
     /// The state fields that are cursors, cloned with the cursor.
     subs: Vec<usize>,
+    /// The other state fields the cursor owns, with their types: retained
+    /// by a clone, released when the cursor goes (design 714).
+    owned: Vec<(usize, ValTy)>,
 }
 
 /// Part `i` of `xs`.
@@ -67,9 +70,10 @@ fn arg_of(t: &ValTy) -> Option<ValTy> {
     }
 }
 
-/// `{ i64 count, ptr clone, state… }`.
+/// `{ i64 count, ptr drop, ptr clone, state… }`: the drop word sits where
+/// a closure environment's does, so `agl_rt_release_env` frees either.
 fn cursor_lty(state: &[String]) -> String {
-    let mut parts = vec!["i64".to_string(), "ptr".to_string()];
+    let mut parts = vec!["i64".to_string(), "ptr".to_string(), "ptr".to_string()];
     parts.extend(state.iter().cloned());
     format!("{{ {} }}", parts.join(", "))
 }
@@ -88,6 +92,9 @@ impl Fn<'_, '_> {
         let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
         let want_item = want.and_then(item_of);
         let mut vals = Vec::new();
+        // Every argument is read: one the member made is held until the
+        // member is done, then released (a `Seq` retains what it keeps).
+        let mut held = Vec::new();
         for (k, a) in args.iter().enumerate() {
             let Arg::Value(x) = a else {
                 return refuse();
@@ -99,10 +106,35 @@ impl Fn<'_, '_> {
             };
             let v = self.eval(x, w.as_ref())?;
             if matches!(v.ty, ValTy::Never) {
+                for h in held.into_iter().rev() {
+                    self.unhold(h, false)?;
+                }
                 return Ok(V::never());
+            }
+            if self.made(x, &v) {
+                held.push(self.hold(&v)?);
             }
             vals.push(v);
         }
+        let r = self.seq_apply(owner, name, &vals, loc, ord, want_item)?;
+        let live = !matches!(r.ty, ValTy::Never);
+        for h in held.into_iter().rev() {
+            self.unhold(h, live)?;
+        }
+        Ok(r)
+    }
+
+    /// `seq_member` once its arguments `vals` are evaluated.
+    fn seq_apply(
+        &mut self,
+        owner: &str,
+        name: &str,
+        vals: &[V],
+        loc: Loc,
+        ord: Option<OrdBy>,
+        want_item: Option<ValTy>,
+    ) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
         let arg = |k: usize| -> R<V> {
             match vals.get(k) {
                 Some(v) => Ok(v.clone()),
@@ -123,6 +155,7 @@ impl Fn<'_, '_> {
                         env: Vec::new(),
                         state: Vec::new(),
                         subs: Vec::new(),
+                        owned: Vec::new(),
                     },
                     |_, _| Ok(Vec::new()),
                     |me, _| {
@@ -152,7 +185,8 @@ impl Fn<'_, '_> {
             "count" => {
                 let n = self.alloca("i64");
                 self.line(&format!("store i64 0, ptr {n}"));
-                self.drain(&src, &t, &site, false, |me, _, _| {
+                self.drain(&src, &t, &site, false, |me, x, _| {
+                    me.release(&x)?;
                     let c = me.t();
                     me.line(&format!("{c} = load i64, ptr {n}"));
                     let d = me.t();
@@ -168,6 +202,7 @@ impl Fn<'_, '_> {
                 let out = self.alloca(&self.lty(&t)?);
                 let ok = self.next_of(&c, &site, &out);
                 let x = self.load(t.clone(), &out)?;
+                self.release_cursor(&c, &t)?;
                 self.option(t, &ok, &x)
             }
             "last" | "find" => {
@@ -190,6 +225,8 @@ impl Fn<'_, '_> {
                     "{r} = call ptr @agl_rt_tree_from(ptr {}, ptr {d})",
                     l.op
                 ));
+                // `tree_from` retained each item: the gathered list goes.
+                self.release(&l)?;
                 Ok(V { op: r, ty: st })
             }
             "split_first" => {
@@ -197,7 +234,7 @@ impl Fn<'_, '_> {
                 let out = self.alloca(&self.lty(&t)?);
                 let ok = self.next_of(&c, &site, &out);
                 let x = self.load(t.clone(), &out)?;
-                let rest = self.resume(&c, t.clone())?;
+                let rest = self.resume(&c, &src, t.clone())?;
                 let pair = self.tuple(&[x, rest])?;
                 let pt = pair.ty.clone();
                 self.option(pt, &ok, &pair)
@@ -217,7 +254,11 @@ impl Fn<'_, '_> {
         let loc = loc_of(body).unwrap_or(at);
         let site = self.m.loc(loc).to_string();
         self.drain(items, &t, &site, true, |me, x, _| {
+            // Each item is owned by its pass: the pattern's bindings
+            // borrow from it, released at the pass's end or exit.
             let p = me.spill(&x)?;
+            me.scopes.push(Vec::new());
+            me.own_place(p.clone(), t.clone());
             let fail = me.label("forpat");
             let ok = me.label("forok");
             me.pat(pat, &p, &t, &fail)?;
@@ -226,7 +267,7 @@ impl Fn<'_, '_> {
             me.line("unreachable");
             me.start(&ok);
             me.expr(body, None)?;
-            Ok(())
+            me.close_scope()
         })
     }
 
@@ -258,13 +299,23 @@ impl Fn<'_, '_> {
             let el = self.seq_env_lty(&n.env)?;
             let e = self.heap(&el);
             self.line(&format!("store i64 1, ptr {e}"));
+            // The drop function releases what the `Seq` holds (design 714).
+            let tys = ValTy::Tuple(n.env.iter().map(|v| v.ty.clone()).collect());
+            let drop = if self.m.counted(&tys) {
+                self.m.helper(Helper::EnvDrop, &tys)
+            } else {
+                "null".into()
+            };
+            let dp = self.t();
+            self.line(&format!("{dp} = getelementptr {el}, ptr {e}, i32 0, i32 1"));
+            self.line(&format!("store ptr {drop}, ptr {dp}"));
             for (i, v) in n.env.iter().enumerate() {
                 // The `Seq` is an owner of what it holds (BK-15).
                 self.retain(v)?;
                 let p = self.t();
                 self.line(&format!(
                     "{p} = getelementptr {el}, ptr {e}, i32 0, i32 {}",
-                    i + 1
+                    i + 2
                 ));
                 let l = self.lty(&v.ty)?;
                 self.line(&format!("store {l} {}, ptr {p}", v.op));
@@ -274,9 +325,9 @@ impl Fn<'_, '_> {
         Ok(self.fn_value(&format!("@sq{k}s"), &env, ValTy::Seq(Box::new(n.item))))
     }
 
-    /// `{ i64 count, values… }`.
+    /// `{ i64 count, ptr drop, values… }`, as a closure environment.
     fn seq_env_lty(&self, env: &[V]) -> R<String> {
-        let mut parts = vec!["i64".to_string()];
+        let mut parts = vec!["i64".to_string(), "ptr".to_string()];
         for v in env {
             parts.push(self.lty(&v.ty)?);
         }
@@ -299,7 +350,7 @@ impl Fn<'_, '_> {
                 let p = me.t();
                 me.line(&format!(
                     "{p} = getelementptr {el}, ptr %env, i32 0, i32 {}",
-                    i + 1
+                    i + 2
                 ));
                 vals.push(me.load(v.ty.clone(), &p)?);
             }
@@ -310,14 +361,18 @@ impl Fn<'_, '_> {
         }
         let c = me.heap(&cur);
         me.line(&format!("store i64 1, ptr {c}"));
-        let p = me.t();
-        me.line(&format!("{p} = getelementptr {cur}, ptr {c}, i32 0, i32 1"));
-        me.line(&format!("store ptr @sq{k}c, ptr {p}"));
+        for (i, f) in [(1, 'd'), (2, 'c')] {
+            let p = me.t();
+            me.line(&format!(
+                "{p} = getelementptr {cur}, ptr {c}, i32 0, i32 {i}"
+            ));
+            me.line(&format!("store ptr @sq{k}{f}, ptr {p}"));
+        }
         for (i, (l, op)) in n.state.iter().zip(&st).enumerate() {
             let p = me.t();
             me.line(&format!(
                 "{p} = getelementptr {cur}, ptr {c}, i32 0, i32 {}",
-                i + 2
+                i + 3
             ));
             me.line(&format!("store {l} {op}, ptr {p}"));
         }
@@ -335,7 +390,7 @@ impl Fn<'_, '_> {
             let p = me.t();
             me.line(&format!(
                 "{p} = getelementptr {cur}, ptr %c, i32 0, i32 {}",
-                i + 2
+                i + 3
             ));
             ptrs.push(p);
         }
@@ -358,18 +413,47 @@ impl Fn<'_, '_> {
             let p = me.t();
             me.line(&format!(
                 "{p} = getelementptr {cur}, ptr {c}, i32 0, i32 {}",
-                i + 2
+                i + 3
             ));
             let x = me.t();
             me.line(&format!("{x} = load {FN_LTY}, ptr {p}"));
             let y = me.clone_cursor(&x);
             me.line(&format!("store {FN_LTY} {y}, ptr {p}"));
         }
+        for (i, t) in &n.owned {
+            let p = me.t();
+            me.line(&format!(
+                "{p} = getelementptr {cur}, ptr {c}, i32 0, i32 {}",
+                i + 3
+            ));
+            me.retain_at(&p, t)?;
+        }
         let r = me.fn_value(&format!("@sq{k}n"), &c, ValTy::Unit);
         me.line(&format!("ret {FN_LTY} {}", r.op));
         let _ = write!(
             out,
             "define private {FN_LTY} @sq{k}c(ptr %c) #0 {{\nentry:\n{}{}}}\n\n",
+            me.allocas, me.body
+        );
+
+        // The drop: the sub-cursors and the owned fields.
+        let mut me = Fn::blank(&mut *self.m, self.id, self.f, Vec::new(), ValTy::Unit);
+        let fields = n
+            .subs
+            .iter()
+            .map(|&i| (i, ValTy::Seq(Box::new(ValTy::Unit))))
+            .chain(n.owned.iter().cloned());
+        for (i, t) in fields {
+            let p = me.t();
+            me.line(&format!(
+                "{p} = getelementptr {cur}, ptr %c, i32 0, i32 {}",
+                i + 3
+            ));
+            me.release_at(&p, &t)?;
+        }
+        let _ = write!(
+            out,
+            "define private void @sq{k}d(ptr %c) #0 {{\nentry:\n{}{}  ret void\n}}\n\n",
             me.allocas, me.body
         );
         Ok(out)
@@ -423,7 +507,7 @@ impl Fn<'_, '_> {
         self.start(&go);
         let p = self.t();
         self.line(&format!(
-            "{p} = getelementptr {{ i64, ptr }}, ptr {e}, i32 0, i32 1"
+            "{p} = getelementptr {{ i64, ptr, ptr }}, ptr {e}, i32 0, i32 2"
         ));
         let f = self.t();
         self.line(&format!("{f} = load ptr, ptr {p}"));
@@ -503,15 +587,16 @@ impl Fn<'_, '_> {
     }
 
     /// The rest of a traversal after `split_first`: each start clones
-    /// cursor `c`, which is never stepped again.
-    fn resume(&mut self, c: &str, item: ValTy) -> R<V> {
+    /// cursor `c`, which is never stepped again. The env holds `src` too,
+    /// whose contents the cursor reads.
+    fn resume(&mut self, c: &str, src: &V, item: ValTy) -> R<V> {
         let key = ("resume", Vec::new());
-        let el = format!("{{ i64, {FN_LTY} }}");
+        let el = format!("{{ i64, ptr, {FN_LTY}, {FN_LTY} }}");
         if !self.m.seqs.contains(&key) {
             self.m.seqs.push(key);
             let mut me = Fn::blank(&mut *self.m, self.id, self.f, Vec::new(), ValTy::Unit);
             let p = me.t();
-            me.line(&format!("{p} = getelementptr {el}, ptr %env, i32 0, i32 1"));
+            me.line(&format!("{p} = getelementptr {el}, ptr %env, i32 0, i32 3"));
             let x = me.t();
             me.line(&format!("{x} = load {FN_LTY}, ptr {p}"));
             let y = me.clone_cursor(&x);
@@ -522,12 +607,30 @@ impl Fn<'_, '_> {
             );
             self.m.out.push_str(&text);
         }
+        let seq = ValTy::Seq(Box::new(item));
+        let drop = self.m.helper(
+            Helper::EnvDrop,
+            &ValTy::Tuple(vec![seq.clone(), seq.clone()]),
+        );
         let e = self.heap(&el);
         self.line(&format!("store i64 1, ptr {e}"));
-        let p = self.t();
-        self.line(&format!("{p} = getelementptr {el}, ptr {e}, i32 0, i32 1"));
-        self.line(&format!("store {FN_LTY} {c}, ptr {p}"));
-        Ok(self.fn_value("@sqresume", &e, ValTy::Seq(Box::new(item))))
+        self.retain(src)?;
+        for (i, (l, op)) in [
+            ("ptr", drop.as_str()),
+            (FN_LTY, src.op.as_str()),
+            (FN_LTY, c),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let p = self.t();
+            self.line(&format!(
+                "{p} = getelementptr {el}, ptr {e}, i32 0, i32 {}",
+                i + 1
+            ));
+            self.line(&format!("store {l} {op}, ptr {p}"));
+        }
+        Ok(self.fn_value("@sqresume", &e, seq))
     }
 
     /// Calls `body` with each item of `s`, stepped for a consumer at
@@ -542,6 +645,12 @@ impl Fn<'_, '_> {
         mut body: impl FnMut(&mut Self, V, &str) -> R<()>,
     ) -> R<()> {
         let c = self.start_of(&s.op, site);
+        // The cursor is the traversal's owner: released at the end, and
+        // by `return` or `break` out of a loop (design 714).
+        let cur = V {
+            op: c.clone(),
+            ty: ValTy::Seq(Box::new(t.clone())),
+        };
         let l = self.lty(t)?;
         let out = self.alloca(&l);
         let (head, inner, end) = (
@@ -559,6 +668,8 @@ impl Fn<'_, '_> {
             self.loops.push(Loop {
                 cont: head.clone(),
                 end: end.clone(),
+                depth: self.scopes.len(),
+                count: Some(cur.clone()),
             });
         }
         let r = body(self, x, &end);
@@ -568,7 +679,15 @@ impl Fn<'_, '_> {
         r?;
         self.br(&head);
         self.start(&end);
-        Ok(())
+        self.release(&cur)
+    }
+
+    /// Releases cursor `c` over items of `t`: its traversal is done.
+    fn release_cursor(&mut self, c: &str, t: &ValTy) -> R<()> {
+        self.release(&V {
+            op: c.to_string(),
+            ty: ValTy::Seq(Box::new(t.clone())),
+        })
     }
 
     // ---- sources ----
@@ -583,6 +702,12 @@ impl Fn<'_, '_> {
             _ => return no("`seq()` of a value that is no collection", None),
         };
         let (ei, es) = (e.clone(), e.clone());
+        // A tree's traversal owns the entries list it takes.
+        let owned = if kind == "tree" {
+            vec![(0, ValTy::List(Box::new(e.clone())))]
+        } else {
+            Vec::new()
+        };
         self.node(
             Node {
                 kind,
@@ -591,6 +716,7 @@ impl Fn<'_, '_> {
                 env: vec![xs],
                 state: vec!["ptr".into(), "i64".into()],
                 subs: Vec::new(),
+                owned,
             },
             move |me, env| {
                 let h = nth(env, 0)?.op;
@@ -638,6 +764,7 @@ impl Fn<'_, '_> {
                 env: vec![from, to],
                 state: vec!["i64".into(), "i64".into()],
                 subs: Vec::new(),
+                owned: Vec::new(),
             },
             |_, env| Ok(vec![nth(env, 0)?.op, nth(env, 1)?.op]),
             |me, s| {
@@ -669,6 +796,7 @@ impl Fn<'_, '_> {
                 env: vec![from],
                 state: vec!["i64".into(), "i1".into()],
                 subs: Vec::new(),
+                owned: Vec::new(),
             },
             |_, env| Ok(vec![nth(env, 0)?.op, "false".into()]),
             |me, s| {
@@ -707,6 +835,7 @@ impl Fn<'_, '_> {
                 env: vec![v],
                 state: vec![l],
                 subs: Vec::new(),
+                owned: Vec::new(),
             },
             |_, env| Ok(vec![nth(env, 0)?.op]),
             move |me, s| {
@@ -737,8 +866,14 @@ impl Fn<'_, '_> {
                 env: vec![start, f],
                 state,
                 subs: Vec::new(),
+                // The current state, retained from the start.
+                owned: vec![(0, st.clone())],
             },
-            |_, env| Ok(vec![nth(env, 0)?.op, nth(env, 1)?.op, "false".into()]),
+            |me, env| {
+                let s0 = nth(env, 0)?;
+                me.retain(&s0)?;
+                Ok(vec![s0.op, nth(env, 1)?.op, "false".into()])
+            },
             move |me, s| {
                 let (sp, fp, dp) = (nth(s, 0)?, nth(s, 1)?, nth(s, 2)?);
                 let d = me.t();
@@ -763,6 +898,8 @@ impl Fn<'_, '_> {
                 me.line(&format!("{x} = extractvalue {pl} {}, 0", p.op));
                 me.line(&format!("{nx} = extractvalue {pl} {}, 1", p.op));
                 let (xl, sl) = (me.lty(&tt)?, me.lty(&stt)?);
+                // The next state replaces the one `step` read.
+                me.release_at(&sp, &stt)?;
                 me.line(&format!("store {xl} {x}, ptr %out"));
                 me.line(&format!("store {sl} {nx}, ptr {sp}"));
                 me.line("ret i1 1");
@@ -796,11 +933,15 @@ impl Fn<'_, '_> {
         };
         let mut state = vec![FN_LTY.to_string(), FN_LTY.to_string()];
         let mut subs = vec![0];
+        let mut owned = Vec::new();
         match kind {
             "keep_while" | "skip_while" => state.push("i1".into()),
             "flat_map" => {
+                // The inner cursor, and the inner `Seq` it reads from.
+                state.push(FN_LTY.into());
                 state.push(FN_LTY.into());
                 subs.push(2);
+                owned.push((3, ValTy::Seq(Box::new(item.clone()))));
             }
             _ => {}
         }
@@ -813,6 +954,7 @@ impl Fn<'_, '_> {
                 env: vec![src, f],
                 state,
                 subs,
+                owned,
             },
             move |me, env| {
                 let c = me.start_of(&nth(env, 0)?.op, "%site");
@@ -820,7 +962,7 @@ impl Fn<'_, '_> {
                 Ok(match kind {
                     "keep_while" => vec![c, f, "false".into()],
                     "skip_while" => vec![c, f, "true".into()],
-                    "flat_map" => vec![c, f, me.done().into()],
+                    "flat_map" => vec![c, f, me.done().into(), "zeroinitializer".into()],
                     _ => vec![c, f],
                 })
             },
@@ -838,9 +980,10 @@ impl Fn<'_, '_> {
                 let tmp = self.alloca(&tl);
                 self.pull(&cp, &tmp);
                 let x = self.load(t.clone(), &tmp)?;
-                let Some(y) = self.call_at(&fp, ft, x)? else {
+                let Some(y) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
                 };
+                self.release(&x)?;
                 self.line(&format!("store {il} {}, ptr %out", y.op));
                 self.line("ret i1 1");
             }
@@ -855,14 +998,20 @@ impl Fn<'_, '_> {
                 };
                 self.pull(&cp, &tmp);
                 let x = self.load(t.clone(), &tmp)?;
-                let Some(y) = self.call_at(&fp, ft, x)? else {
+                let Some(y) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
                 };
                 let yes = self.label("found");
                 if kind == "filter" {
-                    self.line(&format!("br i1 {}, label %{yes}, label %{head}", y.op));
+                    // A rejected item goes.
+                    let drop = self.label("reject");
+                    self.line(&format!("br i1 {}, label %{yes}, label %{drop}", y.op));
+                    self.start(&drop);
+                    self.release(&x)?;
+                    self.br(&head);
                     self.start(&yes);
                 } else {
+                    self.release(&x)?;
                     let tag = self.tag(&y)?;
                     let some = self.t();
                     self.line(&format!("{some} = icmp eq i32 {tag}, 0"));
@@ -889,14 +1038,22 @@ impl Fn<'_, '_> {
                 self.start(&yes);
                 self.line("ret i1 1");
                 self.start(&more);
+                // The ended inner cursor and its `Seq` go.
+                let sp = nth(s, 3)?;
+                let seq = ValTy::Seq(Box::new(item.clone()));
+                self.release_at(&ip, &seq)?;
+                self.release_at(&sp, &seq)?;
                 let done = self.done();
                 self.line(&format!("store {FN_LTY} {done}, ptr {ip}"));
+                self.line(&format!("store {FN_LTY} zeroinitializer, ptr {sp}"));
                 let tmp = self.alloca(&tl);
                 self.pull(&cp, &tmp);
                 let x = self.load(t.clone(), &tmp)?;
-                let Some(sq) = self.call_at(&fp, ft, x)? else {
+                let Some(sq) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
                 };
+                self.release(&x)?;
+                self.line(&format!("store {FN_LTY} {}, ptr {sp}", sq.op));
                 let c = self.start_of(&sq.op, "%site");
                 self.line(&format!("store {FN_LTY} {c}, ptr {ip}"));
                 self.br(&head);
@@ -916,6 +1073,8 @@ impl Fn<'_, '_> {
                 self.start(&yes);
                 self.line("ret i1 1");
                 self.start(&end);
+                let x = self.load(t.clone(), "%out")?;
+                self.release(&x)?;
                 self.line(&format!("store i1 true, ptr {dp}"));
                 self.line("ret i1 0");
             }
@@ -935,10 +1094,15 @@ impl Fn<'_, '_> {
                 self.line(&format!("br i1 {k}, label %{test}, label %{yes}"));
                 self.start(&test);
                 let x = self.load(t.clone(), "%out")?;
-                let Some(b) = self.call_at(&fp, ft, x)? else {
+                let Some(b) = self.call_at(&fp, ft, x.clone())? else {
                     return Ok(());
                 };
-                self.line(&format!("br i1 {}, label %{head}, label %{take}", b.op));
+                // A skipped item goes.
+                let drop = self.label("skipped");
+                self.line(&format!("br i1 {}, label %{drop}, label %{take}", b.op));
+                self.start(&drop);
+                self.release(&x)?;
+                self.br(&head);
                 self.start(&take);
                 self.line(&format!("store i1 false, ptr {kp}"));
                 self.br(&yes);
@@ -999,6 +1163,7 @@ impl Fn<'_, '_> {
                 env: vec![src, a],
                 state,
                 subs,
+                owned: Vec::new(),
             },
             move |me, env| {
                 let c = me.start_of(&nth(env, 0)?.op, "%site");
@@ -1070,7 +1235,13 @@ impl Fn<'_, '_> {
                 let c = self.t();
                 self.line(&format!("{c} = load {FN_LTY}, ptr {cp}"));
                 let ok = self.next_of(&c, "%site", &tmp);
-                self.line(&format!("br i1 {ok}, label %{head}, label %{end}"));
+                // A skipped item goes.
+                let gone = self.label("skipped");
+                self.line(&format!("br i1 {ok}, label %{gone}, label %{end}"));
+                self.start(&gone);
+                let x = self.load(t.clone(), &tmp)?;
+                self.release(&x)?;
+                self.br(&head);
                 self.start(&end);
                 self.line(&format!("store i64 0, ptr {ap}"));
                 self.line("ret i1 0");
@@ -1102,6 +1273,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("store i1 true, ptr {sp}"));
                 let more = self.t();
                 self.line(&format!("{more} = load {FN_LTY}, ptr {ap}"));
+                self.release_at(&cp, &ValTy::Seq(Box::new(t.clone())))?;
                 let n = self.start_of(&more, "%site");
                 self.line(&format!("store {FN_LTY} {n}, ptr {cp}"));
                 self.br(&head);
@@ -1124,6 +1296,8 @@ impl Fn<'_, '_> {
                 let (both, end) = (self.label("both"), self.label("ended"));
                 self.line(&format!("br i1 {ok}, label %{both}, label %{end}"));
                 self.start(&end);
+                let x = self.load(t.clone(), &ta)?;
+                self.release(&x)?;
                 self.line(&format!("store i1 true, ptr {dp}"));
                 self.line("ret i1 0");
                 self.start(&both);
@@ -1177,6 +1351,10 @@ impl Fn<'_, '_> {
                 let (none, give) = (self.label("ended"), self.label("give"));
                 self.line(&format!("br i1 {empty}, label %{none}, label %{give}"));
                 self.start(&none);
+                self.release(&V {
+                    op: l.clone(),
+                    ty: ValTy::List(Box::new(t.clone())),
+                })?;
                 self.line(&format!("store i1 true, ptr {dp}"));
                 self.line("ret i1 0");
                 self.start(&give);
@@ -1199,6 +1377,7 @@ impl Fn<'_, '_> {
                 env: vec![src],
                 state: vec![FN_LTY.into(), "i64".into()],
                 subs: vec![0],
+                owned: Vec::new(),
             },
             |me, env| {
                 let c = me.start_of(&nth(env, 0)?.op, "%site");
@@ -1259,8 +1438,11 @@ impl Fn<'_, '_> {
         let al = self.lty(&at)?;
         self.drain(s, t, &site, false, |me, x, _| {
             let a = me.load(at.clone(), &acc)?;
-            let r = me.apply(&f, &[a, x], loc)?;
+            let r = me.apply(&f, &[a.clone(), x.clone()], loc)?;
             if !matches!(r.ty, ValTy::Never) {
+                // `f` read the old total and the item; both go.
+                me.release(&a)?;
+                me.release(&x)?;
                 me.line(&format!("store {al} {}, ptr {acc}", r.op));
             }
             Ok(())
@@ -1274,8 +1456,11 @@ impl Fn<'_, '_> {
         let tl = self.lty(t)?;
         let (has, val) = (self.alloca("i1"), self.alloca(&tl));
         self.line(&format!("store i1 false, ptr {has}"));
+        self.line(&format!("store {tl} zeroinitializer, ptr {val}"));
         self.drain(s, t, &site, false, |me, x, end| {
             let Some(f) = &f else {
+                // The item before goes; a zeroed value releases nothing.
+                me.release_at(&val, t)?;
                 me.line(&format!("store {tl} {}, ptr {val}", x.op));
                 me.line(&format!("store i1 true, ptr {has}"));
                 return Ok(());
@@ -1291,6 +1476,7 @@ impl Fn<'_, '_> {
             me.line(&format!("store i1 true, ptr {has}"));
             me.br(end);
             me.start(&miss);
+            me.release(&x)?;
             Ok(())
         })?;
         let ok = self.t();
@@ -1304,10 +1490,11 @@ impl Fn<'_, '_> {
         let res = self.alloca("i1");
         self.line(&format!("store i1 {}, ptr {res}", !any));
         self.drain(s, t, &site, false, |me, x, end| {
-            let b = me.apply(&f, &[x], loc)?;
+            let b = me.apply(&f, std::slice::from_ref(&x), loc)?;
             if matches!(b.ty, ValTy::Never) {
                 return Ok(());
             }
+            me.release(&x)?;
             let (hit, miss) = (me.label("hit"), me.label("miss"));
             let (yes, no_) = if any { (&hit, &miss) } else { (&miss, &hit) };
             me.line(&format!("br i1 {}, label %{yes}, label %{no_}", b.op));
@@ -1328,7 +1515,11 @@ impl Fn<'_, '_> {
         let tl = self.lty(t)?;
         let (has, best) = (self.alloca("i1"), self.alloca(&tl));
         self.line(&format!("store i1 false, ptr {has}"));
+        self.line(&format!("store {tl} zeroinitializer, ptr {best}"));
+        let lose = self.alloca(&tl);
         self.drain(s, t, &site, false, |me, x, _| {
+            // The item that loses goes: `x`, or the best it replaces.
+            me.line(&format!("store {tl} {}, ptr {lose}", x.op));
             let h = me.t();
             me.line(&format!("{h} = load i1, ptr {has}"));
             let (test, set, keep) = (me.label("test"), me.label("better"), me.label("keep"));
@@ -1344,10 +1535,13 @@ impl Fn<'_, '_> {
             me.line(&format!("{b} = icmp {op} i32 {r}, 0"));
             me.line(&format!("br i1 {b}, label %{set}, label %{keep}"));
             me.start(&set);
+            let old = me.load(t.clone(), &best)?;
+            me.line(&format!("store {tl} {}, ptr {lose}", old.op));
             me.line(&format!("store {tl} {}, ptr {best}", x.op));
             me.line(&format!("store i1 true, ptr {has}"));
             me.br(&keep);
             me.start(&keep);
+            me.release_at(&lose, t)?;
             Ok(())
         })?;
         let ok = self.t();

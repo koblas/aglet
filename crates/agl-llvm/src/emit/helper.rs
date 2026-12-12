@@ -25,6 +25,19 @@ type Parts = (Option<String>, Vec<Vec<(String, ValTy)>>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Helper {
     Retain,
+    /// `void (ptr value)`: the inverse of `Retain`, drops an owner of each
+    /// counted buffer the value holds directly (design 714).
+    Release,
+    /// `void (ptr object)`: what a `List`, `Map` or `Set` buffer of the
+    /// type holds, released before the runtime frees it.
+    Drop,
+    /// `void (ptr node)`: a `Map` or `Set` node's entry and children.
+    NodeDrop,
+    /// `void (ptr env)`: a closure environment's captures, the tuple type
+    /// at byte 16, after the count and this function.
+    EnvDrop,
+    /// `void (ptr box)`: a box `{ count, payload }`'s payload of the type.
+    BoxDrop,
     Eq,
     Cmp(OrdBy),
 }
@@ -50,7 +63,13 @@ impl Module<'_> {
         let mut todo = vec![t.clone()];
         while let Some(t) = todo.pop() {
             match &t {
-                ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) | ValTy::Seq(_) | ValTy::Fn(..) => {
+                ValTy::List(_)
+                | ValTy::Map(..)
+                | ValTy::Set(_)
+                | ValTy::Seq(_)
+                | ValTy::Fn(..)
+                | ValTy::Str
+                | ValTy::Bytes => {
                     return true;
                 }
                 ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
@@ -67,9 +86,10 @@ impl Module<'_> {
                             continue;
                         };
                         for f in fs {
-                            if !self.boxed(*ty, &f) {
-                                todo.push(f);
+                            if self.boxed(*ty, &f) {
+                                return true;
                             }
+                            todo.push(f);
                         }
                     }
                 }
@@ -82,21 +102,9 @@ impl Module<'_> {
 
 impl Fn<'_, '_> {
     /// Adds an owner to the buffer at pointer `p` (its count word).
+    /// Null-safe; a static object is skipped, a freed one is a count error.
     pub(super) fn inc(&mut self, p: &str) {
-        let c = self.t();
-        self.line(&format!("{c} = load i64, ptr {p}"));
-        let n = self.t();
-        self.line(&format!("{n} = add i64 {c}, 1"));
-        self.line(&format!("store i64 {n}, ptr {p}"));
-    }
-
-    /// Drops an owner from the buffer at pointer `p`; never frees (BK-15).
-    pub(super) fn dec(&mut self, p: &str) {
-        let c = self.t();
-        self.line(&format!("{c} = load i64, ptr {p}"));
-        let n = self.t();
-        self.line(&format!("{n} = sub i64 {c}, 1"));
-        self.line(&format!("store i64 {n}, ptr {p}"));
+        self.line(&format!("call void @agl_rt_retain(ptr {p})"));
     }
 
     /// Retains value `v`: an owning position took a value it did not
@@ -106,6 +114,11 @@ impl Fn<'_, '_> {
             ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => {
                 let p = v.op.clone();
                 self.inc(&p);
+            }
+            ValTy::Str | ValTy::Bytes => {
+                let b = self.t();
+                self.line(&format!("{b} = extractvalue %str {}, 0", v.op));
+                self.line(&format!("call void @agl_rt_str_retain(ptr {b})"));
             }
             t if self.m.counted(t) => {
                 let t = t.clone();
@@ -127,8 +140,18 @@ impl Fn<'_, '_> {
         }
     }
 
+    /// The release helper of `t` as a call operand, `null` when a value
+    /// of `t` holds no count.
+    pub(super) fn release_fn(&mut self, t: &ValTy) -> String {
+        if self.m.counted(t) {
+            self.m.helper(Helper::Release, t)
+        } else {
+            "null".into()
+        }
+    }
+
     /// Retains the value of type `t` at pointer `p`.
-    fn retain_at(&mut self, p: &str, t: &ValTy) -> R<()> {
+    pub(super) fn retain_at(&mut self, p: &str, t: &ValTy) -> R<()> {
         if !self.m.counted(t) {
             return Ok(());
         }
@@ -137,6 +160,12 @@ impl Fn<'_, '_> {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 self.inc(&b);
+            }
+            // A `%str`'s first word points at its buffer's bytes.
+            ValTy::Str | ValTy::Bytes => {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {p}"));
+                self.line(&format!("call void @agl_rt_str_retain(ptr {b})"));
             }
             ValTy::Fn(..) | ValTy::Seq(_) => {
                 let env = self.t();
@@ -163,20 +192,176 @@ impl Fn<'_, '_> {
     }
 }
 
+impl Fn<'_, '_> {
+    /// Releases value `v`: its owner went (design 714).
+    pub(super) fn release(&mut self, v: &V) -> R<()> {
+        if !self.m.counted(&v.ty) {
+            return Ok(());
+        }
+        if matches!(v.ty, ValTy::Str | ValTy::Bytes) {
+            let b = self.t();
+            self.line(&format!("{b} = extractvalue %str {}, 0", v.op));
+            self.line(&format!("call void @agl_rt_str_release(ptr {b})"));
+            return Ok(());
+        }
+        let t = v.ty.clone();
+        let p = self.spill(v)?;
+        self.release_at(&p, &t)
+    }
+
+    /// Releases the value of type `t` at pointer `p`.
+    pub(super) fn release_at(&mut self, p: &str, t: &ValTy) -> R<()> {
+        if !self.m.counted(t) {
+            return Ok(());
+        }
+        match t {
+            ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {p}"));
+                let d = self.drop_fn(t);
+                self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
+            }
+            ValTy::Str | ValTy::Bytes => {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {p}"));
+                self.line(&format!("call void @agl_rt_str_release(ptr {b})"));
+            }
+            ValTy::Fn(..) | ValTy::Seq(_) => {
+                let env = self.t();
+                self.line(&format!(
+                    "{env} = getelementptr {FN_LTY}, ptr {p}, i32 0, i32 1"
+                ));
+                let e = self.t();
+                self.line(&format!("{e} = load ptr, ptr {env}"));
+                // A closure's environment, a `Seq`'s and a cursor each
+                // hold their drop function after the count.
+                self.line(&format!("call void @agl_rt_release_env(ptr {e})"));
+            }
+            _ => {
+                let h = self.m.helper(Helper::Release, t);
+                self.line(&format!("call void {h}(ptr {p})"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The drop function of buffer type `t` as a call operand: `null` for
+    /// a list whose elements hold no count.
+    fn drop_fn(&mut self, t: &ValTy) -> String {
+        match t {
+            ValTy::List(e) if !self.m.counted(e) => "null".into(),
+            _ => self.m.helper(Helper::Drop, t),
+        }
+    }
+
+    /// The body of `Drop` for buffer type `t` at `%p`.
+    fn drop_body(&mut self, t: &ValTy) -> R<()> {
+        match t {
+            ValTy::List(e) => {
+                let e = (**e).clone();
+                let el = self.lty(&e)?;
+                let lp = self.t();
+                self.line(&format!("{lp} = getelementptr i8, ptr %p, i64 8"));
+                let n = self.t();
+                self.line(&format!("{n} = load i64, ptr {lp}"));
+                let base = self.t();
+                self.line(&format!("{base} = getelementptr i8, ptr %p, i64 24"));
+                let k = self.alloca("i64");
+                self.line(&format!("store i64 0, ptr {k}"));
+                let (head, body, end) = (self.label("dh"), self.label("db"), self.label("de"));
+                self.br(&head);
+                self.start(&head);
+                let i = self.t();
+                self.line(&format!("{i} = load i64, ptr {k}"));
+                let more = self.t();
+                self.line(&format!("{more} = icmp slt i64 {i}, {n}"));
+                self.line(&format!("br i1 {more}, label %{body}, label %{end}"));
+                self.start(&body);
+                let x = self.t();
+                self.line(&format!("{x} = getelementptr {el}, ptr {base}, i64 {i}"));
+                self.release_at(&x, &e)?;
+                let nx = self.t();
+                self.line(&format!("{nx} = add i64 {i}, 1"));
+                self.line(&format!("store i64 {nx}, ptr {k}"));
+                self.br(&head);
+                self.start(&end);
+            }
+            ValTy::Map(..) | ValTy::Set(_) => {
+                let rp = self.t();
+                self.line(&format!("{rp} = getelementptr i8, ptr %p, i64 8"));
+                let root = self.t();
+                self.line(&format!("{root} = load ptr, ptr {rp}"));
+                let nd = self.m.helper(Helper::NodeDrop, t);
+                self.line(&format!("call void @agl_rt_release(ptr {root}, ptr {nd})"));
+            }
+            _ => return no("a drop of a value that is no buffer", None),
+        }
+        Ok(())
+    }
+
+    /// The body of `NodeDrop` for tree type `t`: the node at `%p` is
+    /// `{ count, left, right, height, entry }`.
+    fn node_drop_body(&mut self, t: &ValTy, k: usize) -> R<()> {
+        let e = match t {
+            ValTy::Map(key, v) => ValTy::Tuple(vec![(**key).clone(), (**v).clone()]),
+            ValTy::Set(x) => (**x).clone(),
+            _ => return no("a node drop of a value that is no tree", None),
+        };
+        let ep = self.t();
+        self.line(&format!("{ep} = getelementptr i8, ptr %p, i64 32"));
+        self.release_at(&ep, &e)?;
+        for off in [8, 16] {
+            let cp = self.t();
+            self.line(&format!("{cp} = getelementptr i8, ptr %p, i64 {off}"));
+            let c = self.t();
+            self.line(&format!("{c} = load ptr, ptr {cp}"));
+            self.line(&format!("call void @agl_rt_release(ptr {c}, ptr @h{k})"));
+        }
+        Ok(())
+    }
+}
+
+/// The declaration of a named type, whose fields may be boxed.
+fn decl_of(t: &ValTy) -> Option<agl_ir::TypeId> {
+    match t {
+        ValTy::Named { ty, .. } => Some(*ty),
+        _ => None,
+    }
+}
+
+impl Fn<'_, '_> {
+    /// The payload pointer of the box whose pointer is stored at `fp`: a
+    /// box is `{ i64 count, payload }`.
+    pub(super) fn unbox(&mut self, fp: &str) -> String {
+        let b = self.t();
+        self.line(&format!("{b} = load ptr, ptr {fp}"));
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
+        pay
+    }
+}
+
 /// Whether `t` is itself a counted buffer or a function value, retained
 /// without looking at fields.
 fn direct(t: &ValTy) -> bool {
     matches!(
         t,
-        ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) | ValTy::Seq(_) | ValTy::Fn(..)
+        ValTy::List(_)
+            | ValTy::Map(..)
+            | ValTy::Set(_)
+            | ValTy::Seq(_)
+            | ValTy::Fn(..)
+            | ValTy::Str
+            | ValTy::Bytes
     )
 }
 
 impl Fn<'_, '_> {
     /// The pointers to the fields of the value of type `t` at `p`, each
     /// with its type, for each variant (one for a record or tuple), after
-    /// following a box; and where the variant's tag is, for a sum.
-    fn parts(&mut self, p: &str, t: &ValTy) -> R<Parts> {
+    /// following a box when `follow` (else a boxed field's pointer is to
+    /// the box pointer); and where the variant's tag is, for a sum.
+    fn parts(&mut self, p: &str, t: &ValTy, follow: bool) -> R<Parts> {
         let l = self.lty(t)?;
         match t {
             ValTy::Tuple(ts) => {
@@ -220,10 +405,8 @@ impl Fn<'_, '_> {
                         self.line(&format!(
                             "{fp} = getelementptr {sl}, ptr {base}, i32 0, i32 {i}"
                         ));
-                        let at = if self.m.boxed(decl, ft) {
-                            let b = self.t();
-                            self.line(&format!("{b} = load ptr, ptr {fp}"));
-                            b
+                        let at = if follow && self.m.boxed(decl, ft) {
+                            self.unbox(&fp)
                         } else {
                             fp
                         };
@@ -244,7 +427,7 @@ impl Fn<'_, '_> {
         t: &ValTy,
         mut each: impl FnMut(&mut Self, &[(String, ValTy)]) -> R<()>,
     ) -> R<()> {
-        let (tag, vs) = self.parts(p, t)?;
+        let (tag, vs) = self.parts(p, t, false)?;
         let Some(tp) = tag else {
             if let Some(fs) = vs.first() {
                 each(self, fs)?;
@@ -360,8 +543,8 @@ impl Fn<'_, '_> {
                 self.br(&done);
             }
             _ => {
-                let (tag_a, va) = self.parts("%a", t)?;
-                let (tag_b, vb) = self.parts("%b", t)?;
+                let (tag_a, va) = self.parts("%a", t, true)?;
+                let (tag_b, vb) = self.parts("%b", t, true)?;
                 if let (Some(ta), Some(tb)) = (tag_a, tag_b) {
                     let (x, y) = (self.t(), self.t());
                     self.line(&format!("{x} = load i32, ptr {ta}"));
@@ -496,12 +679,64 @@ impl Fn<'_, '_> {
                 ("void @h{k}(ptr %p)", None, "ret void".to_string())
             }
             Helper::Retain => {
+                let decl = decl_of(&t);
                 me.by_variant("%p", &t, |me, fs| {
                     for (p, ft) in fs {
-                        me.retain_at(p, ft)?;
+                        if decl.is_some_and(|d| me.m.boxed(d, ft)) {
+                            let b = me.t();
+                            me.line(&format!("{b} = load ptr, ptr {p}"));
+                            me.inc(&b);
+                        } else {
+                            me.retain_at(p, ft)?;
+                        }
                     }
                     Ok(())
                 })?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::Release if direct(&t) => {
+                me.release_at("%p", &t)?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::Release => {
+                let decl = decl_of(&t);
+                me.by_variant("%p", &t, |me, fs| {
+                    for (p, ft) in fs {
+                        if decl.is_some_and(|d| me.m.boxed(d, ft)) {
+                            let b = me.t();
+                            me.line(&format!("{b} = load ptr, ptr {p}"));
+                            let d = if me.m.counted(ft) {
+                                me.m.helper(Helper::BoxDrop, ft)
+                            } else {
+                                "null".into()
+                            };
+                            me.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
+                        } else {
+                            me.release_at(p, ft)?;
+                        }
+                    }
+                    Ok(())
+                })?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::BoxDrop => {
+                let pay = me.t();
+                me.line(&format!("{pay} = getelementptr i8, ptr %p, i64 8"));
+                me.release_at(&pay, &t)?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::Drop => {
+                me.drop_body(&t)?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::NodeDrop => {
+                me.node_drop_body(&t, k)?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::EnvDrop => {
+                let caps = me.t();
+                me.line(&format!("{caps} = getelementptr i8, ptr %p, i64 16"));
+                me.release_at(&caps, &t)?;
                 ("void @h{k}(ptr %p)", None, "ret void".to_string())
             }
             Helper::Eq => {

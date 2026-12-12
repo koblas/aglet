@@ -4,12 +4,13 @@
 //! emitted code passes the element size and, for an element type that
 //! holds counted storage, a function that retains one element.
 //!
-//! A buffer with one owner is written in place; a shared one is copied
-//! first, its elements retained (BK-15). Growth copies into a new buffer
-//! rather than `realloc`, so a stale borrow never reads freed memory
-//! (nothing is freed, BK-12).
+//! A buffer with one owner is written in place (rule 3); a shared one is
+//! copied first, its elements retained, and the copy replaces this
+//! owner's reference to the original (design 714). Growth at one owner
+//! moves the elements to a new buffer and frees the old.
 
-use crate::sys::{alloc, out_of_memory};
+use crate::count;
+use crate::sys::out_of_memory;
 
 /// The header's size: count, len and cap.
 pub(crate) const HEAD: usize = 24;
@@ -62,7 +63,7 @@ pub(crate) fn new(cap: usize, esize: usize) -> *mut u8 {
     let Some(bytes) = list_bytes(cap, esize) else {
         out_of_memory();
     };
-    let l = alloc(bytes);
+    let l = count::new_obj(bytes);
     let h = head(l);
     h.count = 1;
     h.len = 0;
@@ -100,6 +101,8 @@ pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Ret
         let cap = head(l).len.max(0) as usize;
         // SAFETY: as above.
         unsafe { *slot = copy(l, esize.max(0) as usize, cap, retain) };
+        count::copied();
+        count::release_shared(l);
     }
 }
 
@@ -119,9 +122,15 @@ pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, re
         } else {
             h.len.max(0) as usize
         };
-        copy(l, esize.max(0) as usize, cap, retain)
+        let out = copy(l, esize.max(0) as usize, cap, retain);
+        count::copied();
+        count::release_shared(l);
+        out
     } else if need > h.cap {
-        copy(l, esize.max(0) as usize, grown(h.cap), None)
+        // One owner: the elements move to the grown buffer.
+        let out = copy(l, esize.max(0) as usize, grown(h.cap), None);
+        count::free_obj(l);
+        out
     } else {
         return;
     };
@@ -180,6 +189,9 @@ pub extern "C" fn agl_rt_list_sort(
         core::mem::swap(&mut src, &mut dst);
         width = width.saturating_mul(2);
     }
+    // The scratch buffer's elements are bit copies of `src`'s: freed
+    // without dropping them.
+    count::free_obj(dst);
     src
 }
 
@@ -222,8 +234,12 @@ pub extern "C" fn agl_rt_args() -> *mut u8 {
         // SAFETY: `argv` holds the program name then `n` NUL-terminated
         // strings, alive for the whole run.
         let a = crate::sys::cstr(unsafe { *argv.add(i + 1) });
+        // Each argument is copied into a counted buffer the list owns.
+        let p = crate::count::text_buf(a.len());
+        // SAFETY: `p` holds `a.len()` bytes; `a` does not overlap it.
+        unsafe { core::ptr::copy_nonoverlapping(a.as_ptr(), p, a.len()) };
         let s = crate::Str {
-            ptr: a.as_ptr(),
+            ptr: p,
             off: 0,
             len: a.len() as i64,
         };
@@ -271,6 +287,7 @@ mod tests {
 
     #[test]
     fn a_push_onto_a_shared_list_copies_once_to_the_grown_capacity() {
+        let _g = crate::count::serial();
         let l = ints(&[1, 2, 3]);
         head(l).count = 2;
         let mut slot = l;
@@ -278,7 +295,8 @@ mod tests {
         assert_ne!(slot, l);
         assert_eq!((head(slot).count, head(slot).cap), (1, 6));
         assert_eq!(read(slot), [1, 2, 3]);
-        assert_eq!(head(l).count, 2);
+        // The copy replaced this owner's reference to the original.
+        assert_eq!(head(l).count, 1);
         let grown = slot;
         agl_rt_list_reserve(&mut slot, 8, 1, None);
         assert_eq!(slot, grown);
@@ -292,6 +310,7 @@ mod tests {
 
     #[test]
     fn sort_is_stable_and_leaves_its_input() {
+        let _g = crate::count::serial();
         let xs: Vec<i64> = (0..37).map(|i| (i * 7919) % 50 * 10 + i % 3).collect();
         let l = ints(&xs);
         let sorted = agl_rt_list_sort(l, 8, by_tens, core::ptr::null_mut(), None);
