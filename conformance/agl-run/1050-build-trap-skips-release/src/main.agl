@@ -1,8 +1,9 @@
 module app
 
-// BK-5 and BK-20: a trap ends a compiled program at once, with the report
-// `agl run` prints and status 101. Nothing is released on that path, so the
-// compiled mode checks no live-allocation count for it.
+// A trap ends a compiled program with the report `agl run` prints and
+// status 101. Written for BK-5, when nothing was released on that path; the
+// unwinding of #712 releases the lists, and the compiled mode now checks
+// `live 0` here too.
 fn total(xs: List<Int>) -> Int {
   var sum = 9223372036854775800
   for x in xs {

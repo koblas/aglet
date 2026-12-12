@@ -1,0 +1,14 @@
+module app
+
+// The call-depth trap (DOC-SPEC 15) unwinds like any other: every frame's
+// list is released on the way out, so `live` is 0.
+fn down(n: Int, xs: List<Int>) -> Int {
+  let mine = [n, xs.len()]
+  return down(n + 1, mine) + 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("descending")?
+  io.console.print(f"{down(args.len(), [1])}")?
+  return Ok(())
+}

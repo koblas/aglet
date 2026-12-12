@@ -123,6 +123,8 @@ pub(crate) fn releases_at_last_use(ty: &ValTy) -> bool {
             | ValTy::Never
             | ValTy::Bool
             | ValTy::Int(_)
+            | ValTy::Instant
+            | ValTy::Duration
             | ValTy::Float(_)
             | ValTy::Str
             | ValTy::Bytes

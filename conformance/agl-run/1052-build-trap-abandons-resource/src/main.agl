@@ -1,0 +1,30 @@
+module app
+
+// DOC-SPEC 10 rule 5 and "Defer": a trap is a failure exit. The live
+// resource is abandoned (its fields released) and the pending deferred
+// call does not run.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.parts.len()
+  }
+}
+
+fn bump(a: Int) -> Int {
+  a + 9223372036854775807
+}
+
+fn staged(io: Io, k: Int) -> Result<Int, Cancelled> {
+  let u = Upload(name: f"u{k}", parts: [f"part {k}", "two"])
+  defer io.console.print("deferred: must not run")?
+  io.console.print("before the trap")?
+  let n = bump(k + 1)
+  return Ok(n + u.finish())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = staged(io, args.len())?
+  io.console.print(f"{n}")?
+  return Ok(())
+}

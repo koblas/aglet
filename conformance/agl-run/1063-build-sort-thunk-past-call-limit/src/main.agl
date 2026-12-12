@@ -1,0 +1,24 @@
+module app
+
+// A package `Ord` called by `sort` one call past the limit of 2 traps
+// `StackOverflow` at the `sort` before the comparison runs, and the list
+// is released as the trap unwinds (DOC-SPEC 15 "Bootstrap limits";
+// design 712). 0054 is the same program at its limit.
+type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    return self.n.cmp(other.n)
+  }
+}
+
+fn sorted(xs: List<Rank>) -> Int {
+  let ys = xs.sort()
+  return ys.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let xs = [Rank(3), Rank(args.len() + 1), Rank(2)]
+  io.console.print(f"{sorted(xs)}")?
+  return Ok(())
+}

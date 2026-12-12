@@ -1,14 +1,15 @@
 # Cases `agl build` refuses, one `name reason` a line (design 707, BK-7).
-0003-env-log-clock env, log and clock capabilities
-0005-tasks-seed-zero tasks
-0010-while-true-never resource, Option guard
-1006-fs-not-built fs capability
-1008-deadlock tasks and channels
-1009-net-not-built net capability
-1010-proc-not-built proc capability
-1011-rand-not-built rand capability
-1012-stdin-not-built stdin capability
-1013-http-serve-not-built http capability
-1014-secure-rand-not-built secure rand capability
-1015-foreign-not-built foreign code
+0005-tasks-seed-zero tasks (#711)
+1008-deadlock tasks and channels (#711)
+1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6)
+1009-net-not-built net: not built under the real `Io` by `agl run` either (AR-6)
+1010-proc-not-built proc: not built under the real `Io` by `agl run` either (AR-6)
+1011-rand-not-built rand: not built under the real `Io` by `agl run` either (AR-6)
+1012-stdin-not-built stdin: not built under the real `Io` by `agl run` either (AR-8)
+1013-http-serve-not-built http: not built under the real `Io` by `agl run` either (AR-6)
+1014-secure-rand-not-built secure rand: not built under the real `Io` by `agl run` either (AR-6)
+1015-foreign-not-built foreign code (#435)
 0029-build-par-map-not-built par_map runs on tasks (#711)
+0043-build-defer-call-leaves a deferred call that leaves its block (design 712)
+0047-build-time-rfc3339-not-built `std.time` members other than ms, since, to_ms and comparison (design 712)
+0052-build-instant-debug-not-built `string.debug` of an `Instant` needs `to_rfc3339` (design 712)

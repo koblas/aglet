@@ -1,0 +1,31 @@
+module app
+
+// `guard let Some(p) = e else { … }` binds the payload or runs `else`,
+// which must leave. The compiled mode owns a counted payload until its
+// scope ends and holds nothing while `else` runs (design 712).
+fn first(xs: List<String>) -> String {
+  guard let Some(s) = xs.first() else {
+    return "none"
+  }
+  return f"{s}!"
+}
+
+fn total(rows: List<List<Int>>) -> Int {
+  var sum = 0
+  for i in 0..<3 {
+    guard let Some(row) = rows.get(i) else {
+      break
+    }
+    sum = sum + row.len()
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let none: List<String> = []
+  let some = [f"x{k}", "y"]
+  io.console.print(f"{first(none)} {first(some)}")?
+  io.console.print(f"{total([[k], [k, k]])} {total([])}")?
+  return Ok(())
+}

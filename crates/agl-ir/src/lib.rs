@@ -364,6 +364,10 @@ pub enum ValTy {
     Fn(Vec<ValTy>, Box<ValTy>),
     /// The `Io` capability.
     Io,
+    /// `std.time`'s `Instant`: nanoseconds since 1970, in `Int`'s range.
+    Instant,
+    /// `std.time`'s `Duration`: nanoseconds, in `Int`'s range.
+    Duration,
     /// The `n`th type parameter of the declaration a
     /// [`TypeInfo::field_tys`] entry belongs to.
     Param(u32),

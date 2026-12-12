@@ -1,0 +1,8 @@
+{"level":"debug","message":"debug 0"}
+{"level":"info","message":"quote \" backslash \\ tab \t newline \n end"}
+{"level":"warn","message":"warn 0"}
+{"level":"error","message":"error 0"}
+{"level":"info","message":"with fields","user":"ann","n":"0"}
+{"level":"warn","message":"no fields"}
+{"level":"error","message":"escaped \"field\"","k\"ey":"va\\lue"}
+{"level":"debug","message":"debug with","a":"b"}

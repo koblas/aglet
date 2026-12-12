@@ -1,0 +1,34 @@
+module app
+
+// DOC-SPEC 10 rule 6: a resource inside `Option` or a tuple, finished
+// element by element. Compiled as the record of its fields (design 712).
+
+resource type Lease = { tag: String }
+
+impl Lease {
+  fn end(take self) -> Int {
+    self.tag.len()
+  }
+}
+
+fn open(k: Int) -> Option<Lease> {
+  if k > 0 {
+    return Some(Lease(f"t{k}"))
+  }
+  return None
+}
+
+fn pair(k: Int) -> (Lease, Lease) {
+  return (Lease(f"a{k}"), Lease(f"b{k}"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let o = open(args.len() + 1)
+  let n = match o {
+    Some(l) => l.end(),
+    None => 0,
+  }
+  let (x, y) = pair(args.len())
+  io.console.print(f"{n} {x.end()} {y.end()}")?
+  return Ok(())
+}

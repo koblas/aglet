@@ -1,0 +1,4 @@
+{"level":"info","message":"early deferred 0"}
+{"level":"info","message":"inner deferred a0"}
+{"level":"info","message":"outer deferred a0"}
+{"level":"info","message":"inner deferred long0"}

@@ -328,9 +328,9 @@ impl Fn<'_, '_> {
             *first = format!("ptr {env}");
         }
         let rl = self.lty(&ret)?;
-        self.line(&format!("call void @agl_rt_push(i32 {at})"));
+        self.push(at)?;
         let r = self.t();
-        self.line(&format!("{r} = call {rl} {fp}({})", ops.join(", ")));
+        self.call_eh(Some(&r), &format!("{rl} {fp}({})", ops.join(", ")), &[])?;
         self.line("call void @agl_rt_pop()");
         if ret == ValTy::Never {
             self.line("unreachable");

@@ -1,0 +1,46 @@
+module app
+
+// DOC-SPEC 10 rule 3: a resource that reaches the end of its scope
+// unfinished, on any path, is abandoned, exactly once. Finished on one
+// branch only; live at `break` and `continue`; returned from a function.
+resource type Lease = { tag: String, held: List<Int> }
+
+impl Lease {
+  fn end(take self) -> Int {
+    self.held.len()
+  }
+}
+
+fn open(k: Int) -> Lease {
+  return Lease(tag: f"lease {k}", held: [k, k + 1])
+}
+
+fn maybe(k: Int) -> Int {
+  let l = open(k)
+  var n = 0
+  if k > 0 {
+    n = l.end()
+  }
+  return n
+}
+
+fn looped(limit: Int) -> Int {
+  var total = 0
+  for i in 0..<6 {
+    let l = open(i)
+    if i == 1 {
+      continue
+    }
+    if i == limit {
+      break
+    }
+    total = total + l.end()
+  }
+  return total
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.console.print(f"{maybe(k)} {maybe(k + 1)} {looped(k + 4)}")?
+  return Ok(())
+}

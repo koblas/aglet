@@ -1,0 +1,12 @@
+module app
+
+import std.time
+
+// `std.time` members beyond `ms`, `since`, `to_ms` and comparison are not
+// compiled yet: `agl build` refuses this (BK-4); it stays on build-skip.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  let text = io.clock.now().to_rfc3339()
+  io.console.print(f"formatted: {text.len() > 0}")?
+  return Ok(())
+}

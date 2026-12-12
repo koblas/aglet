@@ -1,0 +1,47 @@
+module app
+
+// DOC-SPEC 10 "Defer" and DOC-SPEC 15 `defer` row: a failing deferred `?`
+// becomes the function's result. The calls deferred before it do not run,
+// and the resources they would have finished are abandoned.
+type Problem = | Refused(what: String)
+
+resource type Sink requires finish = { name: String, lines: List<String> }
+
+impl Sink {
+  fn finish(take self) -> Result<(), Problem> {
+    if self.name.len() > 3 {
+      return Err(Refused(self.name))
+    }
+    return Ok(())
+  }
+}
+
+fn say(io: Io, line: String) -> Result<(), Problem> {
+  match io.console.print(line) {
+    Ok(()) => Ok(()),
+    Err(_) => Err(Refused("console")),
+  }
+}
+
+fn run(io: Io, first: String; second: String) -> Result<String, Problem> {
+  let a = Sink(name: first, lines: [f"{first} line"])
+  defer a.finish()?
+  defer say(io, f"finishing {first}")?
+  let b = Sink(name: second, lines: [f"{second} line"])
+  defer b.finish()?
+  say(io, f"body of {first} and {second}")?
+  return Ok(f"{first} result")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  match run(io, f"a{k}", second: f"b{k}") {
+    Ok(n) => io.console.print(f"ok: {n}")?,
+    Err(Refused(what)) => io.console.print(f"refused {what}")?,
+  }
+  match run(io, f"c{k}", second: f"long{k}") {
+    Ok(n) => io.console.print(f"ok: {n}")?,
+    Err(Refused(what)) => io.console.print(f"refused {what}")?,
+  }
+  return Ok(())
+}

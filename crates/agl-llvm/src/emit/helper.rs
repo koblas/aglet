@@ -50,7 +50,7 @@ impl Module<'_> {
             Some(k) => k,
             None => {
                 self.helpers.push(key);
-                self.helper_queue.push(self.helpers.len() - 1);
+                self.helper_queue.push((self.helpers.len() - 1, self.site));
                 self.helpers.len() - 1
             }
         };
@@ -464,7 +464,7 @@ impl Fn<'_, '_> {
         };
         Ok(match &t {
             ValTy::Unit | ValTy::Never => "true".into(),
-            ValTy::Int(_) | ValTy::Bool => {
+            ValTy::Int(_) | ValTy::Bool | ValTy::Instant | ValTy::Duration => {
                 let (x, y) = load2(self);
                 let r = self.t();
                 self.line(&format!("{r} = icmp eq {l} {x}, {y}"));
@@ -613,9 +613,25 @@ impl Fn<'_, '_> {
             } else {
                 String::new()
             };
-            self.line(&format!("call void @agl_rt_push(i32 {site})"));
+            // The runtime calls this thunk, and no trap unwinds through
+            // the runtime: a trap is caught here, noted as pending and
+            // answered `Equal`; the runtime returns and its compiled caller
+            // raises it again (design 712).
+            let deep = self.t();
+            self.line(&format!("{deep} = call i1 @agl_rt_push(i32 {site})"));
+            let (go, ok) = (self.label("go"), self.label("ok"));
+            let (caught, failed, done) = (
+                self.label("caught"),
+                self.label("failed"),
+                self.label("done"),
+            );
+            self.line(&format!("br i1 {deep}, label %{failed}, label %{go}"));
+            self.start(&go);
             let o = self.t();
-            self.line(&format!("{o} = call {rl} @f{f}({l} {x}, {l} {y}{extra})"));
+            self.line(&format!(
+                "{o} = invoke {rl} @f{f}({l} {x}, {l} {y}{extra}) to label %{ok} unwind label %{caught}"
+            ));
+            self.start(&ok);
             self.line("call void @agl_rt_pop()");
             // `Less`, `Equal`, `Greater` are variants 0, 1 and 2.
             let tag = self.t();
@@ -623,14 +639,30 @@ impl Fn<'_, '_> {
             let r = self.t();
             self.line(&format!("{r} = sub i32 {tag}, 1"));
             self.line(&format!("store i32 {r}, ptr %r"));
+            self.br(&done);
+            self.start(&caught);
+            let lp = self.t();
+            self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
+            self.br(&failed);
+            self.start(&failed);
+            self.line("call void @agl_rt_set_pending()");
+            self.line("store i32 0, ptr %r");
+            self.br(&done);
+            self.start(&done);
+            self.eh = true;
             return Ok(());
         }
         let (lt, gt) = match t {
-            ValTy::Int(i) => {
+            // `Instant` and `Duration` are nanoseconds in an `Int`.
+            ValTy::Int(_) | ValTy::Instant | ValTy::Duration => {
                 let (x, y) = (self.t(), self.t());
                 self.line(&format!("{x} = load {l}, ptr %a"));
                 self.line(&format!("{y} = load {l}, ptr %b"));
-                let s = if super::signed(*i) { "s" } else { "u" };
+                let signed = match t {
+                    ValTy::Int(i) => super::signed(*i),
+                    _ => true,
+                };
+                let s = if signed { "s" } else { "u" };
                 let (lt, gt) = (self.t(), self.t());
                 self.line(&format!("{lt} = icmp {s}lt {l} {x}, {y}"));
                 self.line(&format!("{gt} = icmp {s}gt {l} {x}, {y}"));
@@ -754,7 +786,7 @@ impl Fn<'_, '_> {
         };
         let mut out = String::new();
         let sig = sig.replace("{k}", &k.to_string());
-        let _ = writeln!(out, "define private {sig} #0 {{\nentry:");
+        let _ = writeln!(out, "define private {sig} {} {{\nentry:", me.attrs());
         if let Some(sl) = slot {
             let _ = writeln!(out, "  %r = alloca {sl}");
             me.line(&format!("%rv = load {sl}, ptr %r"));

@@ -1,0 +1,21 @@
+module app
+
+// A package `cmp` that traps while `Seq.min` compares items: the report is
+// written once, as in agl run, and the compiled mode releases the items
+// and the cursor (design 712, `live 0`).
+type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    assert self.n >= 0 && other.n >= 0, "ranks are never negative"
+    return self.n.cmp(other.n)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let rs = [Rank(args.len() - 1), Rank(1), Rank(2)]
+  io.console.print("finding")?
+  let m = rs.seq().min()
+  io.console.print(f"{m.is_some()}")?
+  return Ok(())
+}

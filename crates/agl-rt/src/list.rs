@@ -172,7 +172,9 @@ pub extern "C" fn agl_rt_list_sort(
                 out += 1;
             };
             while a < mid && b < hi {
-                if cmp(ctx, at(src, es, b), at(src, es, a)) < 0 {
+                // Once a package `cmp` trapped, it is not called again
+                // (design 712): the rest merges in order, counts kept.
+                if !crate::unwind::pending() && cmp(ctx, at(src, es, b), at(src, es, a)) < 0 {
                     put(b);
                     b += 1;
                 } else {

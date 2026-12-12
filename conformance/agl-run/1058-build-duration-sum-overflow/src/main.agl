@@ -1,0 +1,18 @@
+module app
+
+import std.time
+
+// A `Duration` sum or difference past `Int`'s range traps `Overflow`
+// (decision SM-5), with the frames held by the caller released.
+fn later(d: time.Duration, k: Int) -> time.Duration {
+  let names = [f"step {k}", "two"]
+  return d + time.ms(names.len() * k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let near = time.ms(9223372036854) - time.ms(k + 4)
+  io.console.print(f"{later(near, k + 1)}")?
+  io.console.print(f"{later(near, k + 9)}")?
+  return Ok(())
+}

@@ -4,7 +4,9 @@
 //! as `agl run` writes it (AR-2, AR-17).
 //!
 //! `no_std`, C ABI, every symbol `agl_rt_*`. It reaches the OS through libc
-//! `write`, `malloc`, `exit`, `signal` and pthreads. The emitted module
+//! `write`, `malloc`, `exit`, `signal`, pthreads and, for the real `Io`'s
+//! capabilities (`cap`), `getenv`, `clock_gettime` and `nanosleep`
+//! (BK-2). The emitted module
 //! supplies `agl_program_main`, the location table `agl_locs`, the call
 //! limit `agl_calls_limit` and `main`'s stack size `agl_stack_bytes`.
 //! A counted object is freed when its last owner goes (`count`, design
@@ -20,11 +22,13 @@
 
 use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
+mod cap;
 mod count;
 mod float;
 mod list;
 mod text;
 mod tree;
+mod unwind;
 
 /// A string value: `len` bytes of UTF-8 at `ptr + off` (DOC-SPEC 15).
 #[repr(C)]
@@ -397,6 +401,54 @@ pub extern "C" fn agl_rt_show_int(out: *mut Str, v: i64, unsigned: i32) {
     str_of(out, buf.get(at..).unwrap_or_default());
 }
 
+/// `Show` of a `Duration` of `ns` nanoseconds or, when `debug` is set,
+/// its `string.debug` text (decision SM-5).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_show_duration(out: *mut Str, ns: i64, debug: i32) {
+    let mut buf = [0u8; 48];
+    let n = duration_text(ns, debug != 0, &mut buf);
+    str_of(out, buf.get(..n).unwrap_or_default());
+}
+
+/// `agl-interp`'s `show_duration` (`5ms`: the largest unit that divides
+/// `ns`, `0s` for zero) or, `debug`, its `debug_duration` (`time.ms(5)`,
+/// `time.ns(0)` for zero), written to `buf`; the length.
+fn duration_text(ns: i64, debug: bool, buf: &mut [u8; 48]) -> usize {
+    const UNITS: [(i64, &[u8], &[u8]); 6] = [
+        (3_600_000_000_000, b"h", b"hours"),
+        (60_000_000_000, b"m", b"minutes"),
+        (1_000_000_000, b"s", b"seconds"),
+        (1_000_000, b"ms", b"ms"),
+        (1_000, b"us", b"us"),
+        (1, b"ns", b"ns"),
+    ];
+    let (size, unit, call) = UNITS
+        .iter()
+        .find(|(size, ..)| ns != 0 && ns % size == 0)
+        .copied()
+        .unwrap_or((1, b"s", b"ns"));
+    let n = ns / size;
+    let mut digits = [0u8; 24];
+    let at = decimal(n.unsigned_abs(), n < 0, &mut digits);
+    let digits = digits.get(at..).unwrap_or_default();
+    let parts: [&[u8]; 5] = if debug {
+        [b"time.", call, b"(", digits, b")"]
+    } else {
+        [digits, unit, b"", b"", b""]
+    };
+    let mut len = 0;
+    for part in parts {
+        for &b in part {
+            if let Some(slot) = buf.get_mut(len) {
+                *slot = b;
+                len += 1;
+            }
+        }
+    }
+    len
+}
+
 /// Writes a new string holding a copy of `text` to `out`.
 #[cfg(not(test))]
 fn str_of(out: *mut Str, text: &[u8]) {
@@ -482,10 +534,11 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 }
 
 /// Opens a frame called from location `site`; past the `calls` limit it
-/// traps `StackOverflow` at `site`, as `agl run` does.
+/// reports a `StackOverflow` trap at `site`, as `agl run` does, opens no
+/// frame and returns true: the caller raises.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_push(site: i32) {
+pub extern "C" fn agl_rt_push(site: i32) -> bool {
     let depth = DEPTH.load(Ordering::Relaxed);
     // SAFETY: a constant the emitted module defines.
     let limit = unsafe { agl_calls_limit }.max(1) as usize;
@@ -508,6 +561,7 @@ pub extern "C" fn agl_rt_push(site: i32) {
             }
         }
         trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
+        return true;
     }
     if depth >= CAP.load(Ordering::Relaxed) {
         grow(depth, limit);
@@ -515,6 +569,7 @@ pub extern "C" fn agl_rt_push(site: i32) {
     // SAFETY: the stack holds `CAP > depth` entries.
     unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
     DEPTH.store(depth + 1, Ordering::Relaxed);
+    false
 }
 
 /// Doubles the shadow stack, to at most `limit` entries; `depth < limit`.
@@ -552,9 +607,10 @@ pub extern "C" fn agl_rt_pop() {
     DEPTH.store(depth.saturating_sub(1), Ordering::Relaxed);
 }
 
-/// The trap report (AR-17), then exit 101; nothing unwinds (BK-5).
+/// Writes the trap report (AR-17) from the shadow stack, which is intact
+/// here; the compiled caller then raises (design 712).
 #[cfg(not(test))]
-fn trap_with(kind: &[u8], msg: &[u8], site: i32) -> ! {
+fn trap_with(kind: &[u8], msg: &[u8], site: i32) {
     let at = loc(site);
     for part in [at, b": trap ", kind, b": ", msg, b"\n  ", at, b"\n"] {
         err(part);
@@ -568,20 +624,19 @@ fn trap_with(kind: &[u8], msg: &[u8], site: i32) -> ! {
             err(part);
         }
     }
-    die(101)
 }
 
-/// A trap of `kind` (NUL-terminated) with message `msg`, raised at `site`.
+/// Reports a trap of `kind` (NUL-terminated) with message `msg` at `site`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_trap(kind: *const u8, msg: *const Str, site: i32) -> ! {
+pub extern "C" fn agl_rt_trap(kind: *const u8, msg: *const Str, site: i32) {
     trap_with(cstr(kind), bytes(msg), site)
 }
 
-/// A trap of `kind` with message `msg`, both NUL-terminated.
+/// Reports a trap of `kind` with message `msg`, both NUL-terminated.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_trap_c(kind: *const u8, msg: *const u8, site: i32) -> ! {
+pub extern "C" fn agl_rt_trap_c(kind: *const u8, msg: *const u8, site: i32) {
     trap_with(cstr(kind), cstr(msg), site)
 }
 
@@ -832,6 +887,7 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
         }
     }
     stats_from_env();
+    cap::start_clock();
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
     ARGV.store(argv.cast_mut(), Ordering::Relaxed);
     // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and
@@ -923,6 +979,24 @@ mod tests {
         let mut buf = [0u8; 24];
         let at = decimal(v, neg, &mut buf);
         String::from_utf8(buf[at..].to_vec()).unwrap()
+    }
+
+    fn duration(ns: i64, debug: bool) -> String {
+        let mut buf = [0u8; 48];
+        let n = duration_text(ns, debug, &mut buf);
+        String::from_utf8(buf[..n].to_vec()).unwrap()
+    }
+
+    #[test]
+    fn duration_text_matches_the_interpreter() {
+        assert_eq!(duration(0, false), "0s");
+        assert_eq!(duration(0, true), "time.ns(0)");
+        assert_eq!(duration(5_000_000, false), "5ms");
+        assert_eq!(duration(-7_200_000_000_000, true), "time.hours(-2)");
+        assert_eq!(duration(90_000_000_000, false), "90s");
+        assert_eq!(duration(1_500, true), "time.ns(1500)");
+        assert_eq!(duration(i64::MIN, false), "-9223372036854775808ns");
+        assert_eq!(duration(i64::MIN, true), "time.ns(-9223372036854775808)");
     }
 
     #[test]

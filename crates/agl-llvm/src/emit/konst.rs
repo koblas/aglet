@@ -57,7 +57,7 @@ impl Module<'_> {
         let init = me.emit().map_err(|e| super::located(e, f.loc))?;
         Ok(format!(
             "{init}@cv{id} = internal global {rl} zeroinitializer\n@cd{id} = internal global i1 false\n\
-define private {rl} @c{id}() {{\nentry:\n  %d = load i1, ptr @cd{id}\n  br i1 %d, label %done, label %init\n\
+define private {rl} @c{id}() #0 {{\nentry:\n  %d = load i1, ptr @cd{id}\n  br i1 %d, label %done, label %init\n\
 init:\n  %v = call {rl} @ci{id}()\n  store {rl} %v, ptr @cv{id}\n  store i1 true, ptr @cd{id}\n  br label %done\n\
 done:\n  %r = load {rl}, ptr @cv{id}\n  ret {rl} %r\n}}\n\n"
         ))
@@ -73,7 +73,7 @@ impl Fn<'_, '_> {
         }
         let rl = self.lty(&ty)?;
         let r = self.t();
-        self.line(&format!("{r} = call {rl} @c{id}()"));
+        self.call_eh(Some(&r), &format!("{rl} @c{id}()"), &[])?;
         Ok(V { op: r, ty })
     }
 }

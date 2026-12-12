@@ -10,6 +10,7 @@
 //! return trace, `%trace` (16 site entries and a count, GT-9). A field
 //! whose type reaches its own declaration is a pointer to a box.
 
+mod cap;
 mod closure;
 mod float;
 mod helper;
@@ -177,9 +178,9 @@ struct Module<'p> {
     intrinsics: BTreeSet<String>,
     /// The contract-report printer of each type, `@r<k>`.
     printers: Vec<ValTy>,
-    /// Printers to emit: index, type, and the function whose contract
-    /// asked for it.
-    printer_queue: Vec<(usize, ValTy, FuncId)>,
+    /// Printers to emit: index, type, the function whose contract asked
+    /// for it, and where the first use was.
+    printer_queue: Vec<(usize, ValTy, FuncId, Option<Loc>)>,
     /// Every typed lambda, `@l<k>` for index `k`.
     lams: &'p [closure::Lam],
     lam_queue: Vec<usize>,
@@ -193,7 +194,11 @@ struct Module<'p> {
     thunks: HashSet<FuncId>,
     /// Every per-type helper, `@h<k>` for index `k` ([`helper`]).
     helpers: Vec<(helper::Helper, ValTy)>,
-    helper_queue: Vec<usize>,
+    /// Helpers to emit: index, and where the first use was.
+    helper_queue: Vec<(usize, Option<Loc>)>,
+    /// The expression being emitted, where a helper or printer it queues
+    /// reports a refusal of its own.
+    site: Option<Loc>,
     /// Every `Seq` source and adapter by kind and types, its thunks
     /// `@sq<k>s`, `@sq<k>n`, `@sq<k>c` ([`seq`]).
     seqs: Vec<(&'static str, Vec<ValTy>)>,
@@ -217,6 +222,7 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
         thunks: HashSet::new(),
         helpers: Vec::new(),
         helper_queue: Vec::new(),
+        site: None,
         seqs: Vec::new(),
         prog,
         opts,
@@ -263,10 +269,20 @@ impl<'p> Module<'p> {
                 me.emit().map_err(|e| located(e, loc))?
             } else if let Some(id) = self.const_queue.pop() {
                 self.konst(id)?
-            } else if let Some((k, t, owner)) = self.printer_queue.pop() {
-                Fn::printer(self, k, t, owner)?
-            } else if let Some(k) = self.helper_queue.pop() {
-                Fn::helper_def(self, k)?
+            } else if let Some((k, t, owner, site)) = self.printer_queue.pop() {
+                // What this printer queues reports at its site too.
+                self.site = site;
+                let def = Fn::printer(self, k, t, owner, site);
+                self.site = None;
+                def?
+            } else if let Some((k, site)) = self.helper_queue.pop() {
+                self.site = site;
+                let def = Fn::helper_def(self, k);
+                self.site = None;
+                match site {
+                    Some(at) => def.map_err(|e| located(e, at))?,
+                    None => def?,
+                }
             } else {
                 return Ok(());
             };
@@ -283,7 +299,7 @@ impl<'p> Module<'p> {
         }
         let k = self.printers.len();
         self.printers.push(t.clone());
-        self.printer_queue.push((k, t.clone(), owner));
+        self.printer_queue.push((k, t.clone(), owner, self.site));
         k
     }
 
@@ -323,6 +339,8 @@ impl<'p> Module<'p> {
             ValTy::Bytes => "Bytes".into(),
             ValTy::Fn(ps, r) => format!("fn({}) -> {}", list(ps, ", "), self.show_ty(r)),
             ValTy::Io => "Io".into(),
+            ValTy::Instant => "Instant".into(),
+            ValTy::Duration => "Duration".into(),
             ValTy::Param(_) => "a type parameter".into(),
             ValTy::Other(s) => s.clone(),
         }
@@ -433,6 +451,7 @@ impl<'p> Module<'p> {
             ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
+            ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
             ValTy::Float(f) => (float::flty(*f).into(), 8),
             ValTy::Fn(..) | ValTy::Seq(_) => (closure::FN_LTY.into(), 16),
             ValTy::Str | ValTy::Bytes => ("%str".into(), 24),
@@ -546,7 +565,7 @@ impl<'p> Module<'p> {
         };
         let _ = write!(
             self.out,
-            "define i32 @agl_program_main() #0 {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  call void @agl_rt_push(i32 {at})\n  %v = call {rl} @f{main}({params}{extra})\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = call %str @f{show}({el} %e)\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\n}}\n\n"
+            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} @f{main}({params}{extra}) to label %back unwind label %caught\nback:\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = invoke %str @f{show}({el} %e) to label %shown unwind label %showfail\nshown:\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void {rel_args}(ptr %ap)\n  ret i32 101\nshowfail:\n  %lp2 = landingpad {{ ptr, i32 }} catch ptr null\n{rel_ret}  ret i32 101\n}}\n\n"
         );
         let _ = self.func(show)?;
         Ok(())
@@ -598,7 +617,8 @@ impl<'p> Module<'p> {
         }
         head.push_str(&std::mem::take(&mut self.out));
         head.push_str(&std::mem::take(&mut self.globals));
-        head.push_str("attributes #0 = { \"probe-stack\"=\"inline-asm\" }\n");
+        // Unwind tables on every function: a trap unwinds through them.
+        head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
         head
     }
 
@@ -632,13 +652,19 @@ declare void @agl_rt_release_env(ptr)
 declare void @agl_rt_str_retain(ptr)
 declare void @agl_rt_str_release(ptr)
 declare void @agl_rt_print(ptr)
+declare void @agl_rt_log(ptr, ptr, ptr, i64)
+declare i1 @agl_rt_env_get(ptr, ptr)
+declare void @agl_rt_platform(ptr, ptr)
+declare i64 @agl_rt_clock_now()
+declare i1 @agl_rt_clock_sleep(i64)
 declare void @agl_rt_concat(ptr, ptr, ptr)
 declare void @agl_rt_show_int(ptr, i64, i32)
+declare void @agl_rt_show_duration(ptr, i64, i32)
 declare void @agl_rt_quote(ptr, ptr)
 declare void @agl_rt_cap(ptr, ptr)
 declare i64 @agl_rt_args_len()
 declare ptr @agl_rt_alloc(i64)
-declare void @agl_rt_push(i32)
+declare i1 @agl_rt_push(i32)
 declare void @agl_rt_pop()
 declare void @agl_rt_trap(ptr, ptr, i32)
 declare void @agl_rt_trap_c(ptr, ptr, i32)
@@ -701,6 +727,26 @@ count:
   ret void
 }
 
+; The one exception a trap throws (design 712): static, never counted, no
+; payload, as the report is written at the raise. 64 bytes, room for any
+; unwinder's private words.
+@agl_exc = internal global [8 x i64] [i64 5207593958010458689, i64 0, i64 0, i64 0, i64 0, i64 0, i64 0, i64 0], align 16
+
+declare i32 @_Unwind_RaiseException(ptr)
+declare i32 @agl_rt_personality(...)
+declare void @agl_rt_unwind_failed()
+declare void @agl_rt_set_pending()
+declare i1 @agl_rt_pending()
+
+; Throws the trap the runtime just reported; returns only into the
+; unwinder's failure, which ends the process with status 4.
+define void @agl_raise() #0 {
+entry:
+  %r = call i32 @_Unwind_RaiseException(ptr @agl_exc)
+  call void @agl_rt_unwind_failed()
+  unreachable
+}
+
 ";
 
 /// A loop being emitted: where `continue` and `break` go.
@@ -713,6 +759,9 @@ struct Loop {
     /// The list a `for` holds while it runs, released by an exit that
     /// leaves the loop past its end (design 714).
     count: Option<V>,
+    /// How many blocks were open outside the body: `break` and `continue`
+    /// emit the calls deferred by those past it.
+    defers: usize,
 }
 
 /// A pending temporary ([`Fn::hold`]): its spill slot, the slot's LLVM
@@ -766,6 +815,21 @@ struct Fn<'m, 'p> {
     /// Every such place: an exit that releases one zeroes it, as a loop
     /// may read into it again.
     naive_slots: HashSet<String>,
+    /// The cleanup pads emitted so far, by what they release: calls that
+    /// would leave the same values share one (design 712).
+    pads: HashMap<String, String>,
+    /// Set once the function has a landing pad, so it names the personality.
+    eh: bool,
+    /// Places only emitted code owns while it runs, released by a trap
+    /// unwinding from inside it ([`Fn::guarded`]).
+    transient: Vec<(String, ValTy)>,
+    /// The calls each open block deferred, outermost block first, each
+    /// block's in the order written: every normal exit emits those it
+    /// leaves inline, innermost first, newest first (design 712).
+    defers: Vec<Vec<Expr>>,
+    /// While deferred calls are emitted, how many loops were open: a
+    /// deferred call may not leave its block but by a failing `?`.
+    in_defer: Option<usize>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -824,23 +888,35 @@ impl<'m, 'p> Fn<'m, 'p> {
             last: crate::own::LastUses::default(),
             naive: Vec::new(),
             naive_slots: HashSet::new(),
+            pads: HashMap::new(),
+            eh: false,
+            transient: Vec::new(),
+            defers: Vec::new(),
+            in_defer: None,
         }
     }
 
     /// `@r<k>`: prints a value of type `t` as a contract report shows it,
-    /// for `owner`'s contract.
-    fn printer(m: &'m mut Module<'p>, k: usize, t: ValTy, owner: FuncId) -> R<String> {
+    /// for `owner`'s contract; a refusal is placed at `at`, its first use.
+    fn printer(
+        m: &'m mut Module<'p>,
+        k: usize,
+        t: ValTy,
+        owner: FuncId,
+        at: Option<Loc>,
+    ) -> R<String> {
         let prog = m.prog;
         let Some(f) = prog.funcs.get(owner as usize) else {
             return no("a call of a function that does not exist", None);
         };
         let l = m.lty(&t)?;
         let mut me = Fn::blank(m, owner, f, Vec::new(), ValTy::Str);
-        let site = f
-            .contract
-            .as_ref()
-            .and_then(|c| c.requires.first().or(c.ensures.first()))
-            .map_or(f.loc, |c| c.loc);
+        let site = at.unwrap_or_else(|| {
+            f.contract
+                .as_ref()
+                .and_then(|c| c.requires.first().or(c.ensures.first()))
+                .map_or(f.loc, |c| c.loc)
+        });
         let s = me
             .print(&V {
                 op: "%v".into(),
@@ -849,8 +925,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             .map_err(|e| located(e, site))?;
         me.line(&format!("ret %str {}", s.op));
         Ok(format!(
-            "define private %str @r{k}({l} %v) #0 {{\nentry:\n{}{}}}\n\n",
-            me.allocas, me.body
+            "define private %str @r{k}({l} %v) {} {{\nentry:\n{}{}}}\n\n",
+            me.attrs(),
+            me.allocas,
+            me.body
         ))
     }
 
@@ -1013,8 +1091,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             (None, None) => format!("{rl} @f{}", self.id),
         };
         Ok(format!(
-            "; {name}\ndefine {sym}({}) #0 {{\nentry:\n{}{}}}\n\n",
+            "; {name}\ndefine {sym}({}) {} {{\nentry:\n{}{}}}\n\n",
             params.join(", "),
+            self.attrs(),
             self.allocas,
             self.body
         ))
@@ -1055,7 +1134,8 @@ impl<'m, 'p> Fn<'m, 'p> {
         self.line(&format!(
             "call void @agl_rt_trap(ptr {kind}, ptr {p}, i32 {site})"
         ));
-        self.line("unreachable");
+        self.release_at(&p, &ValTy::Str)?;
+        self.raise()?;
         self.start(&ok);
         Ok(())
     }
@@ -1190,6 +1270,49 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(())
     }
 
+    /// A normal exit past the blocks from `from` on (DOC-SPEC 10, "Defer";
+    /// design 712): emits the calls they deferred, innermost block first,
+    /// newest first, each evaluated here (RS-17). `v`, the exit's owned
+    /// value, is held meanwhile, so a deferred `?` that fails, which leaves
+    /// as any `?` does and skips the calls not yet run, releases it.
+    fn deferred_with(&mut self, v: &V, from: usize) -> R<()> {
+        let calls: Vec<Expr> = self
+            .defers
+            .get(from..)
+            .unwrap_or_default()
+            .iter()
+            .rev()
+            .flat_map(|b| b.iter().rev())
+            .cloned()
+            .collect();
+        if calls.is_empty() || matches!(v.ty, ValTy::Never) {
+            return Ok(());
+        }
+        let held = self.hold(v)?;
+        let outer = self.in_defer;
+        let open = self.loops.len();
+        self.in_defer = Some(outer.map_or(open, |n| n.min(open)));
+        let mut r = Ok(true);
+        for c in &calls {
+            r = self.expr(c, None).and_then(|d| {
+                if matches!(d.ty, ValTy::Never) {
+                    // The calls after one that never returns are unreachable.
+                    return Ok(false);
+                }
+                if !list::reads_place(c) {
+                    self.release(&d)?;
+                }
+                Ok(true)
+            });
+            if !matches!(r, Ok(true)) {
+                break;
+            }
+        }
+        self.in_defer = outer;
+        r?;
+        self.unhold(held, false)
+    }
+
     /// Stores the zero value of `t` at `p`.
     fn zero_at(&mut self, p: &str, t: &ValTy) -> R<()> {
         let l = self.lty(t)?;
@@ -1272,6 +1395,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let w = self.widen64(v, *i)?;
                 let u = i32::from(*i == IntTy::UInt64);
                 self.text_call("agl_rt_show_int", &format!("i64 {w}, i32 {u}"), ValTy::Str)
+            }
+            ValTy::Duration => {
+                let a = format!("i64 {}, i32 0", v.op);
+                self.text_call("agl_rt_show_duration", &a, ValTy::Str)
             }
             ValTy::Bool => {
                 let (t, f) = (self.lit(b"true"), self.lit(b"false"));
@@ -1391,6 +1518,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 Ok(out)
             }
             ValTy::Int(_) | ValTy::Bool | ValTy::Unit => self.show(v, None),
+            ValTy::Duration => {
+                let a = format!("i64 {}, i32 1", v.op);
+                self.text_call("agl_rt_show_duration", &a, ValTy::Str)
+            }
             ValTy::Bytes => {
                 let p = self.spill(v)?;
                 self.text_call("agl_rt_bytes_debug", &format!("ptr {p}"), ValTy::Str)
@@ -1512,6 +1643,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             // A function value shows no more than that it is one.
             ValTy::Fn(..) => Ok(self.lit(b"<fn>")),
+            // Written as `time.parse_rfc3339(…)`, whose text is not built.
+            ValTy::Instant => no("the literal text of an `Instant`", None),
             other => no(
                 format!("a contract report showing `{}`", self.m.show_ty(other)),
                 None,
@@ -1627,23 +1760,23 @@ impl<'m, 'p> Fn<'m, 'p> {
     }
 
     /// Traps `kind` with `msg` at `loc`.
-    fn trap(&mut self, kind: &str, msg: &str, loc: Loc) {
+    fn trap(&mut self, kind: &str, msg: &str, loc: Loc) -> R<()> {
         let at = self.m.loc(loc);
-        self.trap_at(kind, msg, &at.to_string());
+        self.trap_at(kind, msg, &at.to_string())
     }
 
     /// As [`Fn::trap`], with the site an `i32` operand.
-    fn trap_at(&mut self, kind: &str, msg: &str, at: &str) {
+    fn trap_at(&mut self, kind: &str, msg: &str, at: &str) -> R<()> {
         let k = self.m.cstr(kind);
         let s = self.m.cstr(msg);
         self.line(&format!(
             "call void @agl_rt_trap_c(ptr {k}, ptr {s}, i32 {at})"
         ));
-        self.line("unreachable");
+        self.raise()
     }
 
     /// Branches on `bad`: true traps `Overflow` for type `i` at `loc`.
-    fn overflow_if(&mut self, bad: &str, i: IntTy, loc: Loc) {
+    fn overflow_if(&mut self, bad: &str, i: IntTy, loc: Loc) -> R<()> {
         let (t, ok) = (self.label("ovf"), self.label("fits"));
         self.line(&format!("br i1 {bad}, label %{t}, label %{ok}"));
         self.start(&t);
@@ -1651,8 +1784,131 @@ impl<'m, 'p> Fn<'m, 'p> {
             "Overflow",
             &format!("the result does not fit `{}`", i.name()),
             loc,
-        );
+        )?;
         self.start(&ok);
+        Ok(())
+    }
+
+    /// Throws the trap the runtime just reported out of this frame (design
+    /// 712); the block ends.
+    fn raise(&mut self) -> R<()> {
+        self.call_eh(None, "void @agl_raise()", &[])?;
+        self.line("unreachable");
+        Ok(())
+    }
+
+    /// Opens the frame of a call at `at` (an `i32` operand); past the call
+    /// limit the runtime reports the trap and this frame raises it.
+    fn push(&mut self, at: &str) -> R<()> {
+        let deep = self.t();
+        self.line(&format!("{deep} = call i1 @agl_rt_push(i32 {at})"));
+        let (raise, go) = (self.label("deep"), self.label("pushed"));
+        self.line(&format!("br i1 {deep}, label %{raise}, label %{go}"));
+        self.start(&raise);
+        self.raise()?;
+        self.start(&go);
+        Ok(())
+    }
+
+    /// Emits `call {call}`, its result named `lhs`. A trap through it
+    /// unwinds this frame, so when the frame holds counted values it is an
+    /// `invoke` whose cleanup pad releases what a `?` exit from here would,
+    /// less the places in `given`, whose values the callee took.
+    fn call_eh(&mut self, lhs: Option<&str>, call: &str, given: &[String]) -> R<()> {
+        let places: Vec<(String, ValTy)> = self
+            .scopes
+            .iter()
+            .flatten()
+            .chain(&self.transient)
+            .filter(|(p, _)| !given.contains(p))
+            .cloned()
+            .collect();
+        let counts: Vec<V> = self.loops.iter().filter_map(|l| l.count.clone()).collect();
+        let assign = lhs.map(|r| format!("{r} = ")).unwrap_or_default();
+        if places.is_empty() && counts.is_empty() {
+            self.line(&format!("{assign}call {call}"));
+            return Ok(());
+        }
+        let key = places
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .chain(counts.iter().map(|c| c.op.as_str()))
+            .collect::<Vec<_>>()
+            .join(",");
+        let (pad, new) = match self.pads.get(&key) {
+            Some(p) => (p.clone(), false),
+            None => (self.label("unwind"), true),
+        };
+        let ok = self.label("ret");
+        self.line(&format!(
+            "{assign}invoke {call} to label %{ok} unwind label %{pad}"
+        ));
+        if new {
+            self.pads.insert(key, pad.clone());
+            self.eh = true;
+            self.start(&pad);
+            let lp = self.t();
+            self.line(&format!("{lp} = landingpad {{ ptr, i32 }} cleanup"));
+            for (p, t) in places.iter().rev() {
+                self.release_at(p, t)?;
+            }
+            for c in &counts {
+                self.release(c)?;
+            }
+            self.line(&format!("resume {{ ptr, i32 }} {lp}"));
+        }
+        self.start(&ok);
+        Ok(())
+    }
+
+    /// After a member ordered by a package `cmp`, which the runtime calls
+    /// through a thunk that catches a trap and notes it pending: raises
+    /// that trap again here, `v`, the member's owned result, released
+    /// first (design 712).
+    fn reraise(&mut self, v: V, ord: Option<agl_ir::OrdBy>) -> R<V> {
+        if !matches!(ord, Some(agl_ir::OrdBy::Func(_))) || matches!(v.ty, ValTy::Never) {
+            return Ok(v);
+        }
+        let p = self.t();
+        self.line(&format!("{p} = call i1 @agl_rt_pending()"));
+        let (bad, ok) = (self.label("pending"), self.label("settled"));
+        self.line(&format!("br i1 {p}, label %{bad}, label %{ok}"));
+        self.start(&bad);
+        if self.m.counted(&v.ty) {
+            self.release(&v)?;
+        }
+        self.raise()?;
+        self.start(&ok);
+        Ok(v)
+    }
+
+    /// Emits `f` with the value of type `t` at place `p`, which only the
+    /// code `f` emits owns (a list being built, a cursor), released by a
+    /// trap unwinding from inside it. The normal paths release it
+    /// themselves.
+    pub(super) fn guarded<T>(
+        &mut self,
+        p: &str,
+        t: &ValTy,
+        f: impl FnOnce(&mut Self) -> R<T>,
+    ) -> R<T> {
+        if !self.m.counted(t) {
+            return f(self);
+        }
+        self.transient.push((p.to_string(), t.clone()));
+        let r = f(self);
+        self.transient.pop();
+        r
+    }
+
+    /// The attributes of this function's `define`: with the personality
+    /// once it has a landing pad.
+    fn attrs(&self) -> &'static str {
+        if self.eh {
+            "#0 personality ptr @agl_rt_personality"
+        } else {
+            "#0"
+        }
     }
 
     /// `v` as type `want`: a member put in its union, or a union widened
@@ -1742,6 +1998,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.at = Some(l);
         }
         let site = self.at.unwrap_or(self.f.loc);
+        let outer_site = self.m.site.replace(site);
         self.depth += 1;
         let r = if self.depth > MAX_DEPTH {
             no("an expression nested this deep", None)
@@ -1750,6 +2007,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         self.depth -= 1;
         self.at = outer;
+        self.m.site = outer_site;
         let v = r.map_err(|e| located(e, site))?;
         if self.m.opts.naive_counts
             && matches!(e, Expr::Local(_) | Expr::Field { .. })
@@ -2021,7 +2279,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                             } else {
                                 self.line(&format!("{bad} = icmp ne i{w} {}, 0", v.op));
                             }
-                            self.overflow_if(&bad, i, *loc);
+                            self.overflow_if(&bad, i, *loc)?;
                         }
                         let t = self.t();
                         self.line(&format!("{t} = sub i{w} 0, {}", v.op));
@@ -2134,7 +2392,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.join_arm(&mut out, v, &end)?;
                     self.start(&next);
                 }
-                self.trap("Assertion", "no `match` arm matched", *loc);
+                self.trap("Assertion", "no `match` arm matched", *loc)?;
                 self.start(&end);
                 let v = self.join_end(out)?;
                 if made {
@@ -2144,6 +2402,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Block { stmts, tail } => {
                 self.scopes.push(Vec::new());
+                self.defers.push(Vec::new());
                 for s in stmts {
                     self.stmt(s)?;
                 }
@@ -2159,10 +2418,16 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     None => V::unit(),
                 };
+                let from = self.defers.len().saturating_sub(1);
+                self.deferred_with(&v, from)?;
+                self.defers.pop();
                 self.close_scope()?;
                 Ok(v)
             }
             Expr::Return(v) => {
+                if self.in_defer.is_some() {
+                    return no("a deferred call that leaves its block", None);
+                }
                 let r = self.ret.clone();
                 let v = match v {
                     Some(x) => {
@@ -2171,6 +2436,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     None => V::unit(),
                 };
+                self.deferred_with(&v, 0)?;
                 self.ret_value(v)?;
                 self.dead();
                 Ok(V::never())
@@ -2182,9 +2448,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                     return no("a `break` outside a loop", Some(self.f.loc));
                 };
                 let target = if brk { l.end.clone() } else { l.cont.clone() };
+                let (depth, blocks) = (l.depth, l.defers);
+                if self.in_defer.zip(ix).is_some_and(|(open, i)| i < open) {
+                    return no("a deferred call that leaves its block", None);
+                }
+                self.deferred_with(&V::unit(), blocks)?;
                 // Leaves the body's scopes and every inner loop, whose
                 // lists it releases (design 714).
-                let depth = l.depth;
                 let inner: Vec<V> = ix
                     .and_then(|i| self.loops.get(i + 1..))
                     .unwrap_or_default()
@@ -2222,7 +2492,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.load(v.ty, &p)
             }
             Expr::Trap { kind, message, loc } => {
-                self.trap(kind, message, *loc);
+                self.trap(kind, message, *loc)?;
                 self.dead();
                 Ok(V::never())
             }
@@ -2250,8 +2520,99 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 Ok(v)
             }
+            Expr::Move(p) => self.move_field(p),
             other => no(describe(other), None),
         }
+    }
+
+    /// `guard let Some(pat) = value else { els }`: binds `pat` to the
+    /// payload, which the scope owns with the whole, or runs `els`, which
+    /// never falls through. A `None` holds nothing while `els` runs (NS-9).
+    fn guard(&mut self, pat: &Pat, value: &Expr, els: &Expr) -> R<()> {
+        let v = self.expr(value, None)?;
+        if matches!(v.ty, ValTy::Never) {
+            return Ok(());
+        }
+        let ValTy::Named { ty: decl, .. } = &v.ty else {
+            return no("this `guard let`", None);
+        };
+        let decl = *decl;
+        if decl != self.m.prog.prelude.option {
+            return no("this `guard let`", None);
+        }
+        let v = self.own(value, v)?;
+        let p = self.spill(&v)?;
+        let l = self.lty(&v.ty)?;
+        let tag = self.t();
+        self.line(&format!("{tag} = load i32, ptr {p}"));
+        let isok = self.t();
+        self.line(&format!("{isok} = icmp eq i32 {tag}, 0"));
+        let (ok, bad) = (self.label("guardok"), self.label("guardelse"));
+        self.line(&format!("br i1 {isok}, label %{ok}, label %{bad}"));
+        self.start(&bad);
+        self.expr(els, None)?;
+        self.line("unreachable");
+        self.start(&ok);
+        let fs = self.m.fields(&v.ty, Some(0))?;
+        let Some(ft) = fs.first().cloned() else {
+            return no("this `guard let`", None);
+        };
+        let sl = self.m.strukt(&fs, Some(decl), 0)?.0;
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+        let fp = self.t();
+        self.line(&format!(
+            "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
+        ));
+        let (fail, bound) = (self.label("guardfail"), self.label("guarded"));
+        self.pat(pat, &fp, &ft, &fail)?;
+        self.br(&bound);
+        self.start(&fail);
+        self.line("unreachable");
+        self.start(&bound);
+        self.own_place(p, v.ty.clone());
+        Ok(())
+    }
+
+    /// A field moved out of a record `take` gave (DOC-SPEC 10 rule 1),
+    /// such as a resource's field its finishing method finishes: read in
+    /// place, then zeroed, so the root's release abandons only the rest.
+    fn move_field(&mut self, p: &agl_ir::Place) -> R<V> {
+        let mut t = self.slot_ty(p.root);
+        let mut at = format!("%s{}", p.root);
+        for name in &p.fields {
+            let what = || format!("a move out of the field `{name}`");
+            let ValTy::Named { ty, .. } = &t else {
+                return no(what(), None);
+            };
+            let ty = *ty;
+            let Shape::Record(names) = &self.m.type_info(ty)?.shape else {
+                return no(what(), None);
+            };
+            let Some(i) = names.iter().position(|n| n == name) else {
+                return no(what(), None);
+            };
+            let fs = self.m.fields(&t, None)?;
+            let Some(ft) = fs.get(i).cloned() else {
+                return no(what(), None);
+            };
+            if self.m.boxed(ty, &ft) {
+                return no(what(), None);
+            }
+            let l = self.lty(&t)?;
+            let q = self.t();
+            self.line(&format!(
+                "{q} = getelementptr {l}, ptr {at}, i32 0, i32 {i}"
+            ));
+            (at, t) = (q, ft);
+        }
+        let v = self.load(t.clone(), &at)?;
+        if self.owned.contains(&p.root) {
+            self.zero_at(&at, &t)?;
+        } else {
+            self.retain(&v)?;
+        }
+        Ok(v)
     }
 
     fn join_arm(&mut self, j: &mut Join, v: V, end: &str) -> R<()> {
@@ -2428,6 +2789,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     cont: head.clone(),
                     end: end.clone(),
                     depth: self.scopes.len(),
+                    defers: self.defers.len(),
                     count: None,
                 });
                 self.expr(body, None)?;
@@ -2479,6 +2841,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     cont: step.clone(),
                     end: end.clone(),
                     depth: self.scopes.len(),
+                    defers: self.defers.len(),
                     count: None,
                 });
                 self.expr(body, None)?;
@@ -2519,9 +2882,24 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!(
                     "call void @agl_rt_trap(ptr {kind}, ptr {p}, i32 {at})"
                 ));
-                self.line("unreachable");
+                if self.made(message, &m) {
+                    self.release_at(&p, &ValTy::Str)?;
+                }
+                self.raise()?;
                 self.start(&ok);
             }
+            Stmt::Guard {
+                pat,
+                value,
+                error: None,
+                trace: None,
+                els,
+            } => self.guard(pat, value, els)?,
+            Stmt::Defer(call) => match self.defers.last_mut() {
+                // Emitted at each normal exit of its block ([`Fn::deferred_with`]).
+                Some(block) => block.push(call.clone()),
+                None => return no(describe_stmt(s), Some(self.f.loc)),
+            },
             other => return no(describe_stmt(other), Some(self.f.loc)),
         }
         Ok(())
@@ -2872,9 +3250,16 @@ impl<'m, 'p> Fn<'m, 'p> {
             ops.push(format!("i64 {mask}"));
         }
         let rl = self.lty(&types.ret)?;
-        self.line(&format!("call void @agl_rt_push(i32 {at})"));
+        self.push(&at.to_string())?;
+        // The `take` arguments are the callee's once it runs.
+        let given: Vec<String> = held
+            .iter()
+            .filter(|(_, release)| !release)
+            .filter_map(|(h, _)| h.as_ref().map(|(p, _, _)| p.clone()))
+            .collect();
         let r = self.t();
-        self.line(&format!("{r} = call {rl} @f{func}({})", ops.join(", ")));
+        let call = format!("{rl} @f{func}({})", ops.join(", "));
+        self.call_eh(Some(&r), &call, &given)?;
         self.line("call void @agl_rt_pop()");
         for (h, release) in held.into_iter().rev() {
             self.unhold(h, release && types.ret != ValTy::Never)?;
@@ -2979,11 +3364,16 @@ impl<'m, 'p> Fn<'m, 'p> {
         let b = self.eval(rhs, Some(&a.ty))?;
         let a = self.coerce(a, &b.ty, Some(loc))?;
         let (lt, eq) = match &a.ty {
-            ValTy::Int(i) => {
-                let s = if signed(*i) { "slt" } else { "ult" };
+            ValTy::Int(_) | ValTy::Instant | ValTy::Duration => {
+                // `Instant` and `Duration` are nanoseconds in an `Int`.
+                let i = match &a.ty {
+                    ValTy::Int(i) => *i,
+                    _ => IntTy::Int,
+                };
+                let s = if signed(i) { "slt" } else { "ult" };
                 let (lt, eq) = (self.t(), self.t());
-                self.line(&format!("{lt} = icmp {s} i{} {}, {}", bits(*i), a.op, b.op));
-                self.line(&format!("{eq} = icmp eq i{} {}, {}", bits(*i), a.op, b.op));
+                self.line(&format!("{lt} = icmp {s} i{} {}, {}", bits(i), a.op, b.op));
+                self.line(&format!("{eq} = icmp eq i{} {}, {}", bits(i), a.op, b.op));
                 (lt, eq)
             }
             ValTy::Float(t) => {
@@ -3095,6 +3485,20 @@ impl<'m, 'p> Fn<'m, 'p> {
                     ty: ValTy::Bool,
                 });
             }
+            ValTy::Duration if matches!(op, BinOp::Add | BinOp::Sub) => {
+                let name = if op == BinOp::Add { "add" } else { "sub" };
+                return self.checked(name, &a.op, &b.op, loc);
+            }
+            // Nanoseconds in an `Int`: ordered as signed integers.
+            ValTy::Instant | ValTy::Duration if cmp(true, op).is_some() => {
+                let t = self.t();
+                let c = cmp(true, op).unwrap_or("eq");
+                self.line(&format!("{t} = icmp {c} i64 {}, {}", a.op, b.op));
+                return Ok(V {
+                    op: t,
+                    ty: ValTy::Bool,
+                });
+            }
             _ if matches!(op, BinOp::Eq | BinOp::Ne) => {
                 let mut r = self.eq_values(&a, &b)?;
                 if op == BinOp::Ne {
@@ -3143,7 +3547,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.m.intrinsic(&format!("{pre}{name}"), w);
                     let bad = self.t();
                     self.line(&format!("{bad} = extractvalue {{ i{w}, i1 }} {pair}, 1"));
-                    self.overflow_if(&bad, i, loc);
+                    self.overflow_if(&bad, i, loc)?;
                     let t = self.t();
                     self.line(&format!("{t} = extractvalue {{ i{w}, i1 }} {pair}, 0"));
                     t
@@ -3174,7 +3578,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                         let bad = self.t();
                         self.line(&format!("{bad} = and i1 {neg1}, {min}"));
                         if checked {
-                            self.overflow_if(&bad, i, loc);
+                            self.overflow_if(&bad, i, loc)?;
                         }
                         let t = self.t();
                         self.line(&format!("{t} = sdiv i{w} {}, {}", a.op, b.op));
@@ -3230,14 +3634,17 @@ impl<'m, 'p> Fn<'m, 'p> {
             return no("a std member that does not exist", Some(loc));
         };
         let (owner, name) = (r.owner.as_str(), r.name.as_str());
-        if owner == "Seq" || (name == "seq" && matches!(owner, "List" | "Map" | "Set")) {
-            return self.seq_member(owner, name, args, loc, ord, want);
-        }
-        if matches!(owner, "List" | "list") {
-            return self.list_member(owner, name, args, loc, ord, want);
-        }
-        if matches!(owner, "Map" | "Set") {
-            return self.tree_member(owner, name, args, loc, ord, want);
+        let v = if owner == "Seq" || (name == "seq" && matches!(owner, "List" | "Map" | "Set")) {
+            Some(self.seq_member(owner, name, args, loc, ord, want)?)
+        } else if matches!(owner, "List" | "list") {
+            Some(self.list_member(owner, name, args, loc, ord, want)?)
+        } else if matches!(owner, "Map" | "Set") {
+            Some(self.tree_member(owner, name, args, loc, ord, want)?)
+        } else {
+            None
+        };
+        if let Some(v) = v {
+            return self.reraise(v, ord);
         }
         let mut vals = Vec::new();
         let mut held = Vec::new();
@@ -3254,6 +3661,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ..
                     }),
                 ) if matches!(owner, "Option" | "Result") => args.first().cloned(),
+                // `Log`'s fields, which may be written `[]`.
+                _ if owner == "Log" && vals.len() == 2 => {
+                    Some(ValTy::List(Box::new(ValTy::Tuple(vec![
+                        ValTy::Str,
+                        ValTy::Str,
+                    ]))))
+                }
                 _ => None,
             };
             let v = self.expr(x, w.as_ref())?;
@@ -3310,18 +3724,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let p = self.spill(&s)?;
                 self.line(&format!("call void @agl_rt_print(ptr {p})"));
                 self.release_at(&p, &ValTy::Str)?;
-                let res = ValTy::Named {
-                    ty: self.m.prog.prelude.result,
-                    args: vec![
-                        ValTy::Unit,
-                        ValTy::Named {
-                            ty: self.m.prog.prelude.cancelled,
-                            args: Vec::new(),
-                        },
-                    ],
-                };
-                let ok = self.build(&res, Some(0), &[V::unit()])?;
-                Ok(ok)
+                self.io_ok()
+            }
+            ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
+                self.cap_member(owner, name, vals, loc)
             }
             ("string", "debug") => {
                 let v = arg(0)?;
@@ -3450,7 +3856,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 let bad = self.t();
                 self.line(&format!("{bad} = icmp eq i{w} {}, {}", x.op, it.range().0));
-                self.overflow_if(&bad, it, loc);
+                self.overflow_if(&bad, it, loc)?;
                 let neg = self.t();
                 self.line(&format!("{neg} = icmp slt i{w} {}, 0", x.op));
                 let m = self.t();
@@ -3567,7 +3973,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("{ok} = load i32, ptr {okp}"));
                 let bad = self.t();
                 self.line(&format!("{bad} = icmp eq i32 {ok}, 0"));
-                self.overflow_if(&bad, it, loc);
+                self.overflow_if(&bad, it, loc)?;
                 Ok(V { op: r, ty })
             }
             _ => refuse(),
@@ -3661,9 +4067,13 @@ fn describe_stmt(s: &Stmt) -> String {
 }
 
 /// Whether `stmts` bind a slot, so a block of them opens a scope that may
-/// own what its tail reads.
+/// own what its tail reads, or defer a call, which runs after the tail is
+/// read and may end that scope's values: either way the block yields its
+/// tail owned.
 pub(super) fn binds(stmts: &[Stmt]) -> bool {
-    stmts.iter().any(|s| matches!(s, Stmt::Let(..)))
+    stmts
+        .iter()
+        .any(|s| matches!(s, Stmt::Let(..) | Stmt::Guard { .. } | Stmt::Defer(_)))
 }
 
 /// A limit as the `i64` the runtime reads: one past `i64::MAX` would read
@@ -3717,6 +4127,18 @@ mod tests {
         // A contract report of a `Seq` argument is still refused.
         assert!(text.contains("`Seq<Int>`"), "{text}");
         assert!(text.ends_with("is not compiled yet"), "{text}");
+    }
+
+    #[test]
+    fn a_queued_printer_refuses_at_the_expression_that_asked_for_it() {
+        let (prog, ir) = emit(
+            "import std.string\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let a = io.clock.now()\n  io.console.print(string.debug([a]))?\n  return Ok(())\n}\n",
+        );
+        let text = ir.unwrap_err().text(&prog);
+        assert!(
+            text.starts_with("agl: src/main.agl:7:20: the literal text of an `Instant`"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -3804,6 +4226,31 @@ mod tests {
         // counts the locals and `main`'s slots too.
         let slots = ir.unwrap().matches("= alloca %str").count();
         assert!(slots <= 12, "{slots} string slots");
+    }
+
+    #[test]
+    fn calls_in_a_frame_that_holds_a_list_share_one_cleanup_pad() {
+        let (_, ir) = emit(&format!(
+            "fn one(n: Int) -> Int {{\n  return n + 1\n}}\n\nfn run(n: Int) -> Int {{\n  let xs = [n, n]\n  let a = one(n)\n  let b = one(a)\n  return a + b + xs.len()\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        let func = |name: &str| {
+            ir.split("\n; ")
+                .find(|f| f.lines().next().is_some_and(|l| l.ends_with(name)))
+                .and_then(|f| f.split("\n}\n").next())
+                .unwrap_or_else(|| panic!("`{name}` is emitted"))
+        };
+        let run = func("run");
+        // Both calls to `one` hold `xs`, and so does each raise; the frame
+        // names the personality and has one pad, which releases and resumes.
+        assert!(run.contains("personality ptr @agl_rt_personality"));
+        assert_eq!(run.matches(" = invoke i64 @f").count(), 2);
+        assert_eq!(run.matches("landingpad { ptr, i32 } cleanup").count(), 1);
+        assert_eq!(run.matches("resume { ptr, i32 }").count(), 1);
+        // `one` holds nothing: plain calls, no personality.
+        let one = func("one");
+        assert!(!one.contains("personality"));
+        assert!(one.contains("call void @agl_raise()"));
     }
 
     #[test]

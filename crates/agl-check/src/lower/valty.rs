@@ -44,6 +44,8 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
             .and_then(|i| u32::try_from(i).ok())
             .map_or_else(|| ValTy::Other(format!("{t:?}")), ValTy::Param),
         Ty::Named(Def::Prelude("Io"), _) => ValTy::Io,
+        Ty::Named(Def::Std("time", "Instant"), _) => ValTy::Instant,
+        Ty::Named(Def::Std("time", "Duration"), _) => ValTy::Duration,
         // `Natural`, `Positive` and `Byte` refine `Int`.
         Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => {
             ValTy::Int(IntTy::Int)

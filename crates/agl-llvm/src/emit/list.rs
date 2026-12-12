@@ -68,6 +68,17 @@ impl Fn<'_, '_> {
         Ok(l)
     }
 
+    /// List buffer `l` of `e`, being built, spilled to a place for
+    /// [`Fn::guarded`]: the place and the list's type.
+    fn building(&mut self, l: &str, e: &ValTy) -> R<(String, ValTy)> {
+        let t = ValTy::List(Box::new(e.clone()));
+        let p = self.spill(&V {
+            op: l.to_string(),
+            ty: t.clone(),
+        })?;
+        Ok((p, t))
+    }
+
     /// Stores `v` as element `i` of `l`.
     pub(super) fn put(&mut self, l: &str, e: &ValTy, i: &str, v: &V) -> R<()> {
         let p = self.elem_ptr_of(l, e, i)?;
@@ -110,6 +121,7 @@ impl Fn<'_, '_> {
                 cont: step.clone(),
                 end: end.clone(),
                 depth: self.scopes.len(),
+                defers: self.defers.len(),
                 count: count.clone(),
             });
         }
@@ -530,9 +542,18 @@ impl Fn<'_, '_> {
                 let rt = (**ret).clone();
                 let n = self.list_len(&l);
                 let out = self.new_list(&rt, &n)?;
-                self.each(&l, &e, None, |me, x, i, _| {
-                    let y = me.apply(&f, &[x], loc)?;
-                    me.put(&out, &rt, i, &y)
+                // Its length grows with each item, so a trap in `f`
+                // releases what is built (design 712).
+                let (op, lt) = self.building(&out, &rt)?;
+                self.guarded(&op, &lt, |me| {
+                    me.each(&l, &e, None, |me, x, i, _| {
+                        let y = me.apply(&f, &[x], loc)?;
+                        me.put(&out, &rt, i, &y)?;
+                        let k = me.t();
+                        me.line(&format!("{k} = add i64 {i}, 1"));
+                        me.set_len(&out, &k);
+                        Ok(())
+                    })
                 })?;
                 self.set_len(&out, &n);
                 Ok(V {
@@ -552,31 +573,40 @@ impl Fn<'_, '_> {
                 self.line(&format!("store i64 0, ptr {k}"));
                 let hit = self.alloca("i64");
                 self.line(&format!("store i64 -1, ptr {hit}"));
-                self.each(&l, &e, None, |me, x, i, end| {
-                    let b = me.apply(&f, std::slice::from_ref(&x), loc)?;
-                    let (yes, no_) = (me.label("yes"), me.label("no"));
-                    let (on, off) = if name == "all" {
-                        (&no_, &yes)
-                    } else {
-                        (&yes, &no_)
-                    };
-                    me.line(&format!("br i1 {}, label %{on}, label %{off}", b.op));
-                    me.start(&yes);
-                    if name == "filter" {
-                        me.retain(&x)?;
-                        let at = me.t();
-                        me.line(&format!("{at} = load i64, ptr {k}"));
-                        me.put(&out, &e, &at, &x)?;
-                        let nx = me.t();
-                        me.line(&format!("{nx} = add i64 {at}, 1"));
-                        me.line(&format!("store i64 {nx}, ptr {k}"));
-                        me.br(&no_);
-                    } else {
-                        me.line(&format!("store i64 {i}, ptr {hit}"));
-                        me.br(end);
-                    }
-                    me.start(&no_);
-                    Ok(())
+                // A trap in `f` releases what `filter` has built.
+                let (op, lt) = if name == "filter" {
+                    self.building(&out, &e)?
+                } else {
+                    (String::new(), ValTy::Unit)
+                };
+                self.guarded(&op, &lt, |me| {
+                    me.each(&l, &e, None, |me, x, i, end| {
+                        let b = me.apply(&f, std::slice::from_ref(&x), loc)?;
+                        let (yes, no_) = (me.label("yes"), me.label("no"));
+                        let (on, off) = if name == "all" {
+                            (&no_, &yes)
+                        } else {
+                            (&yes, &no_)
+                        };
+                        me.line(&format!("br i1 {}, label %{on}, label %{off}", b.op));
+                        me.start(&yes);
+                        if name == "filter" {
+                            me.retain(&x)?;
+                            let at = me.t();
+                            me.line(&format!("{at} = load i64, ptr {k}"));
+                            me.put(&out, &e, &at, &x)?;
+                            let nx = me.t();
+                            me.line(&format!("{nx} = add i64 {at}, 1"));
+                            me.line(&format!("store i64 {nx}, ptr {k}"));
+                            me.set_len(&out, &nx);
+                            me.br(&no_);
+                        } else {
+                            me.line(&format!("store i64 {i}, ptr {hit}"));
+                            me.br(end);
+                        }
+                        me.start(&no_);
+                        Ok(())
+                    })
                 })?;
                 let h = self.t();
                 self.line(&format!("{h} = load i64, ptr {hit}"));
@@ -620,17 +650,20 @@ impl Fn<'_, '_> {
                 let al = self.lty(&at)?;
                 let acc = self.alloca(&al);
                 self.line(&format!("store {al} {}, ptr {acc}", init.op));
-                self.each(&l, &e, None, |me, x, _, _| {
-                    let a = me.load(at.clone(), &acc)?;
-                    let y = me.apply(&f, &[a.clone(), x], loc)?;
-                    if matches!(y.ty, ValTy::Never) {
-                        return Ok(());
-                    }
-                    let y = me.coerce(y, &at, Some(loc))?;
-                    // `f` read the old total, which goes.
-                    me.release(&a)?;
-                    me.line(&format!("store {al} {}, ptr {acc}", y.op));
-                    Ok(())
+                let acc_ty = at.clone();
+                self.guarded(&acc, &acc_ty, |me| {
+                    me.each(&l, &e, None, |me, x, _, _| {
+                        let a = me.load(at.clone(), &acc)?;
+                        let y = me.apply(&f, &[a.clone(), x], loc)?;
+                        if matches!(y.ty, ValTy::Never) {
+                            return Ok(());
+                        }
+                        let y = me.coerce(y, &at, Some(loc))?;
+                        // `f` read the old total, which goes.
+                        me.release(&a)?;
+                        me.line(&format!("store {al} {}, ptr {acc}", y.op));
+                        Ok(())
+                    })
                 })?;
                 self.load(at.clone(), &acc)
             }
@@ -734,22 +767,31 @@ impl Fn<'_, '_> {
                 // element; the sort moves them into `sorted`, and the
                 // elements move on into `out`, the keys released.
                 let keyed = self.new_list(&pt, &n)?;
-                self.each(&l, &e, None, |me, x, i, _| {
-                    let k = me.apply(&f, std::slice::from_ref(&x), loc)?;
-                    me.retain(&x)?;
-                    let (t1, t2) = (me.t(), me.t());
-                    let (kl, el) = (me.lty(&kt)?, me.lty(&e)?);
-                    me.line(&format!("{t1} = insertvalue {pl} undef, {kl} {}, 0", k.op));
-                    me.line(&format!("{t2} = insertvalue {pl} {t1}, {el} {}, 1", x.op));
-                    me.put(
-                        &keyed,
-                        &pt,
-                        i,
-                        &V {
-                            op: t2,
-                            ty: pt.clone(),
-                        },
-                    )
+                // Its length grows with each pair, so a trap in `f`
+                // releases what is built (design 712).
+                let (kp, klt) = self.building(&keyed, &pt)?;
+                self.guarded(&kp, &klt, |me| {
+                    me.each(&l, &e, None, |me, x, i, _| {
+                        let k = me.apply(&f, std::slice::from_ref(&x), loc)?;
+                        me.retain(&x)?;
+                        let (t1, t2) = (me.t(), me.t());
+                        let (kl, el) = (me.lty(&kt)?, me.lty(&e)?);
+                        me.line(&format!("{t1} = insertvalue {pl} undef, {kl} {}, 0", k.op));
+                        me.line(&format!("{t2} = insertvalue {pl} {t1}, {el} {}, 1", x.op));
+                        me.put(
+                            &keyed,
+                            &pt,
+                            i,
+                            &V {
+                                op: t2,
+                                ty: pt.clone(),
+                            },
+                        )?;
+                        let len = me.t();
+                        me.line(&format!("{len} = add i64 {i}, 1"));
+                        me.set_len(&keyed, &len);
+                        Ok(())
+                    })
                 })?;
                 self.set_len(&keyed, &n);
                 let sorted = self.sort_buf(&keyed, &pt, &kt, ord, loc, true)?;

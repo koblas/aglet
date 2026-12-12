@@ -1,0 +1,30 @@
+module app
+
+import std.string
+
+// DOC-SPEC 9 Trap and DOC-SPEC 15 Trap row: a trap unwinds through every
+// compiled frame, whose cleanup releases the counted values it holds: lists
+// and strings in several frames, a closure's captures, and a temporary held
+// in the middle of an expression. The compiled mode checks `live 0`.
+fn deepest(xs: List<Int>, top: Int) -> Int {
+  let local = [f"deep {xs.len()}", "kept"]
+  return top + xs.len() + local.len()
+}
+
+fn middle(xs: List<Int>, top: Int) -> Int {
+  let names = xs.map(fn(x) { f"n{x}" })
+  let add = fn(n: Int) { n + names.len() }
+  return add(deepest(xs, top))
+}
+
+fn outer(top: Int) -> String {
+  let xs = [1, 2, 3]
+  return f"{string.debug(xs)} {middle(xs, top)}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let held = [f"{args.len()}", "main"]
+  io.console.print(f"holding {held.len()}")?
+  io.console.print(outer(9223372036854775800 + args.len()))?
+  return Ok(())
+}

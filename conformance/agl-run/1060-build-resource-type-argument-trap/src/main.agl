@@ -1,0 +1,32 @@
+module app
+
+// DOC-SPEC 10 rule 6: a resource as the type argument of a resource type
+// is laid out as any field is. A trap while a `Holder<Lease>` is live
+// abandons it, the lease inside included (design 712).
+resource type Lease = { tag: String }
+
+impl Lease {
+  fn end(take self) -> Int {
+    self.tag.len()
+  }
+}
+
+resource type Holder<R> = { inner: R, names: List<String> }
+
+fn count<R>(h: Holder<R>) -> Int {
+  h.names.len()
+}
+
+fn bump(a: Int) -> Int {
+  a + 9223372036854775807
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let h = Holder(inner: Lease(f"t{k}"), names: [f"n{k}", "two"])
+  io.console.print(f"{count(h)} names")?
+  let n = bump(count(h))
+  let Holder(inner: l, names: _) = h
+  io.console.print(f"{n} {l.end()}")?
+  return Ok(())
+}

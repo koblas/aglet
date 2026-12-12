@@ -1,0 +1,17 @@
+ends 0: falling off
+ends 0 (renamed): second deferred
+ends 0 (renamed): first deferred
+ends 1: returning early
+ends 1: inner block
+ends 1: second deferred
+ends 1: first deferred
+loop 0 body
+loop 0 done
+loop 1 done
+loop 2 body
+loop 2 done
+loop 3 done
+block body
+block done
+loops end
+main done

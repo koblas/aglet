@@ -1,0 +1,53 @@
+module app
+
+// DOC-SPEC 10 rule 5: a resource lent to a callee stays its caller's. A
+// failing `?` in the callee returns it to the caller still live, and a
+// trap in the callee abandons it from the caller's frame, not the
+// callee's (design 712).
+type Problem = | TooShort(n: Int)
+
+resource type Sink requires finish = { name: String, lines: List<String> }
+
+impl Sink {
+  fn finish(take self) -> Int {
+    self.lines.len()
+  }
+}
+
+fn need(n: Int) -> Result<Int, Problem> {
+  if n < 3 {
+    return Err(TooShort(n))
+  }
+  return Ok(n)
+}
+
+fn checked(s: Sink, k: Int) -> Result<Int, Problem> {
+  let tag = f"{s.name}:{k}"
+  let n = need(s.lines.len() + k)?
+  return Ok(n + tag.len())
+}
+
+fn bump(a: Int) -> Int {
+  a + 9223372036854775807
+}
+
+fn widen(s: Sink) -> Int {
+  let copy = s.lines
+  return bump(copy.len())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let s = Sink(name: f"s{k}", lines: [f"line {k}"])
+  match checked(s, k) {
+    Ok(n) => io.console.print(f"ok {n}")?,
+    Err(TooShort(n)) => io.console.print(f"too short {n}")?,
+  }
+  match checked(s, k + 2) {
+    Ok(n) => io.console.print(f"ok {n}")?,
+    Err(TooShort(n)) => io.console.print(f"too short {n}")?,
+  }
+  let w = widen(s)
+  io.console.print(f"{w} {s.finish()}")?
+  return Ok(())
+}

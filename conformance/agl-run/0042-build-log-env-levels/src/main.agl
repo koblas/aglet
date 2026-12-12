@@ -1,0 +1,33 @@
+module app
+
+import std.env
+
+// The real `Io`'s `Log` writes one JSON object a line to standard error
+// (AR-4); `Env.get` reads the environment the process started with.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.log.debug(f"debug {k}")
+  io.log.info("quote \" backslash \\ tab \t newline \n end")
+  io.log.warn(f"warn {k}")
+  io.log.error(f"error {k}")
+  io.log.info_with("with fields", fields: [("user", "ann"), ("n", f"{k}")])
+  io.log.warn_with("no fields", fields: [])
+  io.log.error_with("escaped \"field\"", fields: [("k\"ey", "va\\lue")])
+  io.log.debug_with("debug with", fields: [("a", "b")])
+  match io.env.get("AGL_RUN_GREETING") {
+    Some(g) => io.console.print(f"greeting: {g}")?,
+    None => io.console.print("greeting: unset")?,
+  }
+  match io.env.get("AGL_RUN_EMPTY") {
+    Some(g) => io.console.print(f"empty: [{g}]")?,
+    None => io.console.print("empty: unset")?,
+  }
+  let p = io.env.platform()
+  let known = match p.os {
+    env.Linux => true,
+    env.MacOs => true,
+    env.Windows => false,
+  }
+  io.console.print(f"platform known: {known}")?
+  return Ok(())
+}

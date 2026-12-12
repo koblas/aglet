@@ -1,0 +1,253 @@
+//! The real `Io`'s `Env`, `Clock` and `Log`, and the `std.time` members
+//! `agl build` compiles (DOC-SPEC 13; design 712): each capability
+//! operation an `agl-rt` call (`cap.rs`) on the `Io` token, which is never
+//! read. `Instant` and `Duration` are `i64` nanoseconds, compared, ordered
+//! and laid out as an `Int`; `time.ms`, `Instant.since`, `Duration.to_ms`
+//! and `Duration`'s checked `+` and `-` are inline, and every other
+//! `std.time` member is refused (BK-4), as is an `Instant`'s literal text.
+
+use super::{Fn, R, V, no};
+use agl_ir::{IntTy, Loc, Shape, ValTy};
+
+const INT: ValTy = ValTy::Int(IntTy::Int);
+const NS_PER_MS: i64 = 1_000_000;
+
+impl Fn<'_, '_> {
+    /// `owner.name` of `Env`, `Clock`, `Log`, `time`, `Instant` or
+    /// `Duration` on the evaluated arguments `vals`, receiver first.
+    pub(super) fn cap_member(&mut self, owner: &str, name: &str, vals: &[V], loc: Loc) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
+        let arg = |k: usize| -> R<V> {
+            match vals.get(k) {
+                Some(v) => Ok(v.clone()),
+                None => refuse(),
+            }
+        };
+        match (owner, name) {
+            ("Log", _) => {
+                let (level, with) = match name {
+                    "debug" | "info" | "warn" | "error" => (name, false),
+                    "debug_with" => ("debug", true),
+                    "info_with" => ("info", true),
+                    "warn_with" => ("warn", true),
+                    "error_with" => ("error", true),
+                    _ => return refuse(),
+                };
+                self.log(level, with, vals, loc)
+            }
+            ("Env", "get") => {
+                let n = arg(1)?;
+                if n.ty != ValTy::Str {
+                    return refuse();
+                }
+                let pn = self.spill(&n)?;
+                let out = self.take("%str");
+                let ok = self.t();
+                self.line(&format!(
+                    "{ok} = call i1 @agl_rt_env_get(ptr {out}, ptr {pn})"
+                ));
+                let v = self.load(ValTy::Str, &out)?;
+                self.give("%str".into(), out);
+                self.option(ValTy::Str, &ok, &v)
+            }
+            ("Env", "platform") => self.platform(loc),
+            ("Clock", "now") => {
+                let t = self.t();
+                self.line(&format!("{t} = call i64 @agl_rt_clock_now()"));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Instant,
+                })
+            }
+            ("Clock", "sleep") => {
+                let d = arg(1)?;
+                if d.ty != ValTy::Duration {
+                    return refuse();
+                }
+                let ok = self.t();
+                self.line(&format!("{ok} = call i1 @agl_rt_clock_sleep(i64 {})", d.op));
+                let (ovf, fits) = (self.label("ovf"), self.label("fits"));
+                self.line(&format!("br i1 {ok}, label %{fits}, label %{ovf}"));
+                self.start(&ovf);
+                self.trap("Overflow", "the clock would pass the last `Instant`", loc)?;
+                self.start(&fits);
+                self.io_ok()
+            }
+            ("time", "ms") => {
+                let n = arg(0)?;
+                if n.ty != INT {
+                    return refuse();
+                }
+                self.checked("mul", &n.op, &NS_PER_MS.to_string(), loc)
+            }
+            ("Instant", "since") => {
+                let (a, b) = (arg(0)?, arg(1)?);
+                if a.ty != ValTy::Instant || b.ty != ValTy::Instant {
+                    return refuse();
+                }
+                self.checked("sub", &a.op, &b.op, loc)
+            }
+            ("Duration", "to_ms") => {
+                let d = arg(0)?;
+                if d.ty != ValTy::Duration {
+                    return refuse();
+                }
+                let t = self.t();
+                self.line(&format!("{t} = sdiv i64 {}, {NS_PER_MS}", d.op));
+                Ok(V { op: t, ty: INT })
+            }
+            _ => refuse(),
+        }
+    }
+
+    /// The `Ok(())` of a `Result<(), Cancelled>`, as the real `Io`'s
+    /// operations that cannot be cancelled here return.
+    pub(super) fn io_ok(&mut self) -> R<V> {
+        let res = ValTy::Named {
+            ty: self.m.prog.prelude.result,
+            args: vec![
+                ValTy::Unit,
+                ValTy::Named {
+                    ty: self.m.prog.prelude.cancelled,
+                    args: Vec::new(),
+                },
+            ],
+        };
+        self.build(&res, Some(0), &[V::unit()])
+    }
+
+    /// The `Duration` `a op b` (`add`, `sub` or `mul` on `i64`s), trapping
+    /// `Overflow` past `Int`'s range as `agl run` does.
+    pub(super) fn checked(&mut self, op: &str, a: &str, b: &str, loc: Loc) -> R<V> {
+        let pair = self.t();
+        self.line(&format!(
+            "{pair} = call {{ i64, i1 }} @llvm.s{op}.with.overflow.i64(i64 {a}, i64 {b})"
+        ));
+        self.m.intrinsic(&format!("s{op}"), 64);
+        let bad = self.t();
+        self.line(&format!("{bad} = extractvalue {{ i64, i1 }} {pair}, 1"));
+        let (ovf, fits) = (self.label("ovf"), self.label("fits"));
+        self.line(&format!("br i1 {bad}, label %{ovf}, label %{fits}"));
+        self.start(&ovf);
+        self.trap("Overflow", "the result does not fit `Duration`", loc)?;
+        self.start(&fits);
+        let t = self.t();
+        self.line(&format!("{t} = extractvalue {{ i64, i1 }} {pair}, 0"));
+        Ok(V {
+            op: t,
+            ty: ValTy::Duration,
+        })
+    }
+
+    /// `Log` at `level` with the message `vals[1]` and, `with`, the field
+    /// pairs `vals[2]`.
+    fn log(&mut self, level: &str, with: bool, vals: &[V], loc: Loc) -> R<V> {
+        let refuse = || no(format!("`Log.{level}` with these arguments"), Some(loc));
+        let Some(m) = vals.get(1).filter(|m| m.ty == ValTy::Str) else {
+            return refuse();
+        };
+        let pm = self.spill(m)?;
+        let (list, esize) = if with {
+            let pair = ValTy::Tuple(vec![ValTy::Str, ValTy::Str]);
+            let Some(l) = vals
+                .get(2)
+                .filter(|l| matches!(&l.ty, ValTy::List(e) if **e == pair))
+            else {
+                return refuse();
+            };
+            let op = l.op.clone();
+            (op, self.esize(&pair)?)
+        } else {
+            ("null".into(), "0".into())
+        };
+        let lv = self.m.cstr(level);
+        self.line(&format!(
+            "call void @agl_rt_log(ptr {lv}, ptr {pm}, ptr {list}, i64 {esize})"
+        ));
+        Ok(V::unit())
+    }
+
+    /// `Env.platform`: the `env.Platform` of the host the runtime reports.
+    fn platform(&mut self, loc: Loc) -> R<V> {
+        let std_ty = |m: &Self, name: &str| -> R<ValTy> {
+            match m.m.prog.std_type(name) {
+                Some(ty) => Ok(ValTy::Named {
+                    ty,
+                    args: Vec::new(),
+                }),
+                None => no(format!("`{name}`"), Some(loc)),
+            }
+        };
+        let (os_ty, arch_ty) = (std_ty(self, "env.Os")?, std_ty(self, "env.Arch")?);
+        let plat = std_ty(self, "env.Platform")?;
+        let (po, pa) = (self.take("i32"), self.take("i32"));
+        self.line(&format!("call void @agl_rt_platform(ptr {po}, ptr {pa})"));
+        let os = self.load(ValTy::Int(IntTy::Int32), &po)?;
+        let arch = self.load(ValTy::Int(IntTy::Int32), &pa)?;
+        self.give("i32".into(), po);
+        self.give("i32".into(), pa);
+        // The runtime's codes, in the order of `cap.rs`'s `platform_codes`.
+        let os = self.variant_of(&os_ty, &os.op, &["Linux", "MacOs", "Windows"], loc)?;
+        let arch = self.variant_of(&arch_ty, &arch.op, &["X64", "Arm64"], loc)?;
+        let ValTy::Named { ty, .. } = &plat else {
+            return no("`env.Platform`", Some(loc));
+        };
+        let Shape::Record(names) = &self.m.type_info(*ty)?.shape else {
+            return no("`env.Platform`", Some(loc));
+        };
+        let mut fields = Vec::new();
+        for n in names {
+            fields.push(match n.as_str() {
+                "os" => os.clone(),
+                "arch" => arch.clone(),
+                _ => return no(format!("the field `{n}` of `env.Platform`"), Some(loc)),
+            });
+        }
+        self.build(&plat, None, &fields)
+    }
+
+    /// The variant of fieldless sum `t` whose name is `names[code]`, for
+    /// the `i32` operand `code`.
+    fn variant_of(&mut self, t: &ValTy, code: &str, names: &[&str], loc: Loc) -> R<V> {
+        let ValTy::Named { ty, .. } = t else {
+            return no("this platform type", Some(loc));
+        };
+        let Shape::Sum(vs) = &self.m.type_info(*ty)?.shape else {
+            return no("this platform type", Some(loc));
+        };
+        let at: Vec<Option<usize>> = names
+            .iter()
+            .map(|n| vs.iter().position(|v| v.name == *n))
+            .collect();
+        let l = self.lty(t)?;
+        let mut out: Option<V> = None;
+        for (k, vi) in at.into_iter().enumerate() {
+            let Some(vi) = vi else {
+                return no(
+                    format!("the variant `{}`", names.get(k).unwrap_or(&"?")),
+                    Some(loc),
+                );
+            };
+            let v = self.build(t, Some(vi), &[])?;
+            out = Some(match out {
+                None => v,
+                Some(prev) => {
+                    let (is, r) = (self.t(), self.t());
+                    self.line(&format!("{is} = icmp eq i32 {code}, {k}"));
+                    self.line(&format!(
+                        "{r} = select i1 {is}, {l} {}, {l} {}",
+                        v.op, prev.op
+                    ));
+                    V {
+                        op: r,
+                        ty: t.clone(),
+                    }
+                }
+            });
+        }
+        match out {
+            Some(v) => Ok(v),
+            None => no("this platform type", Some(loc)),
+        }
+    }
+}
