@@ -1,0 +1,23 @@
+module app
+
+// DOC-SPEC 11 Scheduling; decision TK-2. Three tasks print three lines
+// each: with three ready tasks each decision is an `index(3)` draw of the
+// seed-0 stream, tasks that end draw again, and the group's end finds
+// every task done. The compiled order must equal `agl run`'s.
+fn chatter(io: Io, name: String) -> Result<Int, Cancelled> {
+  io.console.print(f"{name} one")?
+  io.console.print(f"{name} two")?
+  io.console.print(f"{name} three")?
+  return Ok(3)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let total = io.group(fn(g) -> Result<Int, Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    let c = g.spawn(fn(t) { chatter(t, "c") })
+    return Ok(a.join()? + b.join()? + c.join()?)
+  })?
+  io.console.print(f"total {total}")?
+  return Ok(())
+}

@@ -1,0 +1,38 @@
+module app
+
+// DOC-SPEC 11 Scheduling and DOC-SPEC 15 Loop row: a loop with no switch
+// point checks the preemption flag once per strip of iterations. The yield
+// is not a switch point: a long pure loop in one task beside a printing
+// task gives the same output as `agl run` (decision BK-32, ruling #728).
+fn busy(n: Int) -> Int {
+  var acc = 0
+  var i = 0
+  while i < n {
+    acc = (acc + i * 7) % 1000003
+    i = i + 1
+  }
+  return acc
+}
+
+fn printer(io: Io) -> Result<(), Cancelled> {
+  for i in 0..<5 {
+    io.console.print(f"tick {i}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let p = g.spawn(fn(t) { printer(t) })
+    let b = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      let r = busy(3000000)
+      t.console.print(f"busy {r}")?
+      return Ok(r)
+    })
+    p.join()?
+    let r = b.join()?
+    g.io.console.print(f"joined {r}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

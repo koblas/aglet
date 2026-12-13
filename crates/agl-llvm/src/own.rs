@@ -142,7 +142,8 @@ pub(crate) fn releases_at_last_use(ty: &ValTy) -> bool {
                 todo.extend(ps);
                 todo.push(r);
             }
-            ValTy::Io => return false,
+            // A task is released at its group's end.
+            ValTy::Io | ValTy::Group | ValTy::Task(_) => return false,
         }
     }
     true

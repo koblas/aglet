@@ -1279,6 +1279,56 @@ fn a_built_program_says_when_its_native_stack_runs_out() {
     );
 }
 
+/// A spawned task recursing `depth` calls deep, its result printed.
+fn deep_task(depth: &str) -> String {
+    format!(
+        "module app\n\nfn down(n: Int) -> Int {{\n  if n == 0 {{\n    return 0\n  }}\n  return down(n - 1) + 1\n}}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {{\n  let n = io.group(fn(g) -> Int {{\n    let t = g.spawn(fn(t) {{ down({depth} + args.len()) }})\n    return t.join()\n  }})\n  io.console.print(f\"{{n}}\")?\n  return Ok(())\n}}\n"
+    )
+}
+
+/// A compiled task runs as deep as the `calls` limit (BK-34), where
+/// `agl run`'s task thread may run out first: 46000 calls deep it
+/// prints, and past the limit it traps `StackOverflow` and frees all.
+#[test]
+fn build_deep_task_reaches_the_calls_limit() {
+    let d = package("build-deep-task", &[("src/main.agl", &deep_task("46000"))]);
+    let exe = d.join("prog");
+    let o = agl_build(&["-o", exe.to_str().expect("utf-8 path")], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let ran = Command::new(&exe).output().expect("run the build");
+    assert_eq!(code(&ran), 0, "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "46000\n");
+
+    let d = package(
+        "build-deep-task-limit",
+        &[("src/main.agl", &deep_task("2000"))],
+    );
+    std::fs::write(
+        d.join("agl.toml"),
+        "[package]\nname = \"app\"\n\n[bootstrap.limits]\ncalls = 1000\n",
+    )
+    .unwrap();
+    let exe = d.join("prog");
+    let o = agl_build(&["-o", exe.to_str().expect("utf-8 path")], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let stats = d.join("stats");
+    let ran = Command::new(&exe)
+        .env("AGL_RT_STATS", &stats)
+        .output()
+        .expect("run the build");
+    assert_eq!(code(&ran), 101, "{ran:?}");
+    let err = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        err.contains("trap StackOverflow: more than 1000 calls deep"),
+        "{err}"
+    );
+    assert!(
+        read(&stats).lines().any(|l| l == "live 0"),
+        "{}",
+        read(&stats)
+    );
+}
+
 #[test]
 fn build_writes_the_executable_where_o_says() {
     let d = package("build-output", &[("src/main.agl", BUILD_MAIN)]);

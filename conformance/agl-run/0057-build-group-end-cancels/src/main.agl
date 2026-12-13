@@ -1,0 +1,44 @@
+module app
+
+import std.time
+
+// DOC-SPEC 11 Groups rules 3 and 4, Cancellation: `cancel` sets a task's
+// flag and returns at once, and the group still waits for that task; at
+// the group's end every unjoined task is cancelled and waited for, and its
+// `String` result is released. A task spinning on `checkpoint` stops when
+// cancelled; a sleeping task wakes with `Err(Cancelled)`.
+fn spin(io: Io, name: String) -> String {
+  var n = 0
+  while io.checkpoint().is_ok() {
+    n = n + 1
+  }
+  io.log.info(f"{name} cancelled")
+  return f"{name} spun"
+}
+
+fn nap(io: Io) -> String {
+  match io.clock.sleep(time.seconds(5)) {
+    Ok(_) => "slept",
+    Err(_) => {
+      io.log.info("waiter cancelled")
+      return "woken"
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let spinner = g.spawn(fn(t) { spin(t, "spinner") })
+    let waiter = g.spawn(fn(t) { nap(t) })
+    let quick = g.spawn(fn(t) { f"quick {args.len()}" })
+    g.io.console.print("body runs")?
+    spinner.cancel()
+    g.io.console.print(f"joined {quick.join()}")?
+    if args.len() > 100 {
+      g.io.console.print(waiter.join())?
+    }
+    return Ok(())
+  })?
+  io.console.print("group done")?
+  return Ok(())
+}

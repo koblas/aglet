@@ -97,7 +97,7 @@ pub extern "C" fn agl_rt_list_new(cap: i64, esize: i64) -> *mut u8 {
 pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Retain) {
     // SAFETY: `slot` is the owner's live slot.
     let l = unsafe { *slot };
-    if head(l).count > 1 {
+    if count::owners(l) > 1 {
         let cap = head(l).len.max(0) as usize;
         // SAFETY: as above.
         unsafe { *slot = copy(l, esize.max(0) as usize, cap, retain) };
@@ -116,7 +116,7 @@ pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, re
     let h = head(l);
     let need = h.len.saturating_add(n.max(0));
     let grown = |cap: i64| need.max(cap.saturating_mul(2)).max(4) as usize;
-    let out = if h.count > 1 {
+    let out = if count::owners(l) > 1 {
         let cap = if need > h.len {
             grown(h.len)
         } else {
@@ -129,6 +129,7 @@ pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, re
     } else if need > h.cap {
         // One owner: the elements move to the grown buffer.
         let out = copy(l, esize.max(0) as usize, grown(h.cap), None);
+        count::carry(l, out);
         count::free_obj(l);
         out
     } else {
@@ -302,6 +303,20 @@ mod tests {
         let grown = slot;
         agl_rt_list_reserve(&mut slot, 8, 1, None);
         assert_eq!(slot, grown);
+    }
+
+    #[test]
+    fn a_grown_buffer_of_marked_storage_is_marked() {
+        let _g = crate::count::serial();
+        let l = ints(&[1, 2, 3]);
+        head(l).count = 1 | count::SHARED;
+        let cap = head(l).cap;
+        let mut slot = l;
+        agl_rt_list_reserve(&mut slot, 8, cap - 3 + 1, None);
+        assert_ne!(slot, l, "grown past its capacity");
+        assert!(count::marked(slot));
+        assert_eq!(count::owners(slot), 1);
+        assert_eq!(read(slot), [1, 2, 3]);
     }
 
     extern "C" fn by_tens(_: *mut u8, a: *const u8, b: *const u8) -> i32 {

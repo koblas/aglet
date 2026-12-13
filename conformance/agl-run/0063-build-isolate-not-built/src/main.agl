@@ -1,0 +1,21 @@
+module app
+
+// Decision BK-4: `isolate` is not compiled yet (#711), so `agl build`
+// refuses this program; `agl run` runs it.
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.isolate(fn(inner) {
+    inner.group(fn(g) {
+      let bad = g.spawn(fn(t) { grow(4611686018427387904 + args.len()) })
+      return bad.join()
+    })
+  })
+  match r {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(_) => io.console.print("trapped")?,
+  }
+  return Ok(())
+}

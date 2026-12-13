@@ -1,0 +1,20 @@
+module app
+
+
+// Decision TK-13 and DOC-SPEC 9: at most 1,024 spawned tasks are alive at
+// once; spawning one more raises `OutOfMemory` in the spawning task. Spawn
+// is not a switch point, so none of these tasks has run yet.
+fn many(g: Group, n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  let t = g.spawn(fn(io) { 1 })
+  let rest = many(g, n - 1)
+  return rest + t.join()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let total = io.group(fn(g) { many(g, 1025) })
+  io.console.print(f"spawned {total}")?
+  return Ok(())
+}

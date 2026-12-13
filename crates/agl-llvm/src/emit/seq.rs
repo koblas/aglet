@@ -253,7 +253,9 @@ impl Fn<'_, '_> {
         // iterable's (BK-17).
         let loc = loc_of(body).unwrap_or(at);
         let site = self.m.loc(loc).to_string();
+        let strip = self.strip_open(body, false);
         self.drain(items, &t, &site, true, |me, x, _| {
+            me.strip(strip.as_deref());
             // Each item is owned by its pass: the pattern's bindings
             // borrow from it, released at the pass's end or exit.
             let p = me.spill(&x)?;

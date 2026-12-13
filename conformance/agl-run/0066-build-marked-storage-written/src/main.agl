@@ -1,0 +1,37 @@
+module app
+
+import std.string
+
+// DOC-SPEC 15 "Value crossing tasks": a task's result moves, but the list
+// it holds twice has another owner, so that list is marked (GT-8). The
+// joiner takes the result apart and pushes, appends and replaces into
+// the marked list, through a copy or in place, marking what it stores
+// into marked storage (GT-7). The compiled mode checks `live 0` after
+// every task has ended: marked objects are counted and freed.
+fn pair(s: String) -> List<List<String>> {
+  let inner = [s]
+  return [inner, inner]
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let seed = f"s{args.len()}"
+  let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let t = g.spawn(fn(t) -> Result<List<List<String>>, Cancelled> {
+      t.checkpoint()?
+      return Ok(pair(seed))
+    })
+    var lists = t.join()?
+    let _ = lists.pop()
+    var mine = lists.pop().or([])
+    mine.push(f"{seed}-pushed")
+    mine.append([f"{seed}-appended", "static"])
+    let _ = mine.replace(0, f"{seed}-replaced")
+    for i in 0..<20 {
+      mine.push(f"n{i}")
+    }
+    return Ok(mine)
+  })?
+  io.console.print(f"{got.len()} {string.debug(got.first())} {string.debug(got.last())}")?
+  io.console.print(string.debug(got.slice(from: 0, to: 4)))?
+  return Ok(())
+}

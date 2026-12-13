@@ -1,0 +1,4 @@
+a sees job0
+b sees 3
+job0-done ["w0", "w1", "w2", "extra"]
+still job0 ["w0", "w1", "w2"]
