@@ -142,6 +142,26 @@ fn c_bytes(s: &[u8]) -> String {
     out
 }
 
+/// The globals that tell `agl-rt` which `Io` `main` gets (design 715):
+/// `@agl_simulated`, `@agl_seed` and `@agl_trace_path`, the trace file
+/// as a C string; `0`, `0` and null for the real `Io`.
+fn simulate_globals(sim: Option<&crate::Simulate>) -> String {
+    match sim {
+        None => "@agl_simulated = constant i8 0\n@agl_seed = constant i64 0\n@agl_trace_path = constant ptr null\n\n".into(),
+        Some(s) => {
+            let mut path = s.trace.as_bytes().to_vec();
+            path.push(0);
+            format!(
+                "@agl_trace_text = private constant [{} x i8] c\"{}\"\n@agl_simulated = constant i8 1\n@agl_seed = constant i64 {}\n@agl_trace_path = constant ptr @agl_trace_text\n\n",
+                path.len(),
+                c_bytes(&path),
+                // The seed's bits: LLVM reads an `i64` literal as signed.
+                s.seed.cast_signed()
+            )
+        }
+    }
+}
+
 /// Whether `t` mentions a type parameter.
 fn has_param(t: &ValTy) -> bool {
     match t {
@@ -646,6 +666,7 @@ impl<'p> Module<'p> {
             i64_of(self.opts.calls),
             i64_of(self.opts.stack_bytes)
         );
+        head.push_str(&simulate_globals(self.opts.simulate.as_ref()));
         head.push_str(RUNTIME_DECLS);
         for name in &self.intrinsics {
             head.push_str(name);
@@ -4374,6 +4395,7 @@ mod tests {
         calls: 100,
         stack_bytes: 1 << 20,
         naive_counts: false,
+        simulate: None,
     };
 
     /// `body` (after `module app`) lowered and emitted, on a large

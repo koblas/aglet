@@ -1,0 +1,320 @@
+//! The `conformance/run/` suite (DOC-SPEC 15, "Conformance suite"; design
+//! 715): each case is a package whose `main` runs under a simulated `Io`
+//! seeded with the case's `seed` file, in the interpreter and in the
+//! compiled build. Both must give the case's `stdout`, `stderr`, `status`
+//! and `trace.json`. An `args` file gives `main`'s arguments, one a line.
+//!
+//! The interpreter runs in-process (`driver::load`, then
+//! `agl_interp::run_main_simulated`); `UPDATE_EXPECT=1` rewrites the four
+//! files from it. The compiled build (`driver::link` with
+//! `Options::simulate`) runs with only `PATH` and `AGL_PROBE` in its
+//! environment, which the simulated `Io` must hide, and standard input
+//! closed, and is compared with the same files; it never writes them.
+//!
+//! `conformance/run/build-skip` lists, one `name reason` a line, the cases
+//! the link refuses: each must be refused with `is not compiled yet`, and
+//! one that links fails the test. A case named `0NNN` accepts (status 0)
+//! and one named `1NNN` rejects (C-4), except that a listed case may be
+//! rejected by the build alone. clang (`$AGL_CLANG`, else `clang`) must be
+//! present: without it the test fails rather than skips (BK-8).
+
+// reason: a test harness; a failed setup step should stop the test.
+#![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
+
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+use agl::driver;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/run")
+}
+
+fn skip_list() -> HashMap<String, String> {
+    let text = std::fs::read_to_string(root().join("build-skip")).unwrap_or_default();
+    text.lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (name, why) = l.split_once(' ').unwrap_or((l, ""));
+            (name.to_string(), why.trim().to_string())
+        })
+        .collect()
+}
+
+/// Whether a case named `name` accepts (C-4): `Some(true)` for
+/// `0NNN-name`, `Some(false)` for `1NNN-name`.
+fn accepts(name: &str) -> Option<bool> {
+    let (num, rest) = name.split_once('-')?;
+    let ok = num.len() == 4
+        && num.bytes().all(|b| b.is_ascii_digit())
+        && !rest.is_empty()
+        && rest
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    match num.as_bytes().first() {
+        Some(b'0') if ok => Some(true),
+        Some(b'1') if ok => Some(false),
+        _ => None,
+    }
+}
+
+/// How long a built program may run before it is killed and the case
+/// fails, so a miscompiled loop cannot hang the suite.
+const DEADLINE: Duration = Duration::from_secs(30);
+
+/// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
+fn output_within(mut cmd: Command) -> Option<Output> {
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    let drain = |r: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out = drain(
+        child
+            .stdout
+            .take()
+            .map(|r| Box::new(r) as Box<dyn Read + Send>),
+    );
+    let err = drain(
+        child
+            .stderr
+            .take()
+            .map(|r| Box::new(r) as Box<dyn Read + Send>),
+    );
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("wait") {
+            break status;
+        }
+        if start.elapsed() > DEADLINE {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    Some(Output {
+        status,
+        stdout: out.join().expect("stdout reader"),
+        stderr: err.join().expect("stderr reader"),
+    })
+}
+
+/// The four files a case compares, in order.
+const FILES: [&str; 4] = ["stdout", "stderr", "status", "trace.json"];
+
+/// Pushes a failure for each of `got` (in [`FILES`] order) that differs
+/// from the case's file; `who` names the build.
+fn compare(case: &Path, name: &str, who: &str, got: &[String; 4], failures: &mut Vec<String>) {
+    for (file, got) in FILES.iter().zip(got) {
+        let want = std::fs::read_to_string(case.join(file)).unwrap_or_default();
+        if &want != got {
+            failures.push(format!(
+                "{name} ({who}): {file} differs\n--- expected\n{want}--- actual\n{got}"
+            ));
+        }
+    }
+}
+
+#[test]
+fn sim_suite() {
+    let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let present = Command::new(&clang)
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success());
+    assert!(
+        present,
+        "`{clang} --version` failed: the compiled mode needs clang (BK-8)"
+    );
+    let update = std::env::var_os("UPDATE_EXPECT").is_some();
+    let skip = skip_list();
+    let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_suite");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    let mut cases: Vec<PathBuf> = std::fs::read_dir(root())
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    cases.sort();
+    assert!(!cases.is_empty(), "no conformance/run cases");
+    let mut failures = Vec::new();
+    for name in skip.keys() {
+        if !cases
+            .iter()
+            .any(|c| c.file_name().is_some_and(|n| n == name.as_str()))
+        {
+            failures.push(format!("build-skip: no case `{name}`"));
+        }
+    }
+    for case in cases {
+        let name = case.file_name().unwrap().to_string_lossy().into_owned();
+        // Lowering and the evaluator recurse: the stack `agl` gives them.
+        let job = {
+            let (case, name, out_dir) = (case.clone(), name.clone(), out_dir.clone());
+            let skipped = skip.contains_key(&name);
+            std::thread::Builder::new()
+                .stack_size(agl_interp::STACK_SIZE)
+                .spawn(move || check(&case, &name, &out_dir, skipped, update))
+                .unwrap()
+        };
+        failures.extend(
+            job.join()
+                .unwrap_or_else(|_| vec![format!("{name}: panicked")]),
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "{} conformance/run failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Runs `case` in the interpreter (blessing its files with `update`),
+/// then builds and runs it, or checks the link refuses it when
+/// `skipped`; what is wrong.
+fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -> Vec<String> {
+    let mut failures = Vec::new();
+    let seed_text = std::fs::read_to_string(case.join("seed")).unwrap_or_default();
+    let Ok(seed) = seed_text.trim().parse::<u64>() else {
+        return vec![format!("{name}: `seed` is not a number: `{seed_text}`")];
+    };
+    let args: Vec<String> = std::fs::read_to_string(case.join("args"))
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let (report, prog) = match driver::load(case) {
+        Ok(lowered) => lowered,
+        Err(e) => return vec![format!("{name}: does not load: {e:?}")],
+    };
+    let end = agl_interp::run_main_simulated(&prog, &args, report.limits, seed);
+    match accepts(name) {
+        None => failures.push(format!("{name}: not named 0NNN-name or 1NNN-name")),
+        Some(accepting) if accepting != (end.status == 0) && !skipped => failures.push(format!(
+            "{name}: exit status {}, but the case's name says it {}",
+            end.status,
+            if accepting { "accepts" } else { "rejects" }
+        )),
+        Some(_) => {}
+    }
+    let got = [
+        end.stdout,
+        end.stderr,
+        format!("{}\n", end.status),
+        end.trace,
+    ];
+    if update {
+        for (file, text) in FILES.iter().zip(&got) {
+            std::fs::write(case.join(file), text).unwrap();
+        }
+    } else {
+        compare(case, name, "interpreter", &got, &mut failures);
+    }
+    let exe = out_dir.join(name);
+    let trace = out_dir.join(format!("{name}.trace.json"));
+    let _ = std::fs::remove_file(&trace);
+    let opts = agl_llvm::Options {
+        simulate: Some(agl_llvm::Simulate {
+            seed,
+            trace: trace.to_string_lossy().into_owned(),
+        }),
+        ..driver::options(report.limits)
+    };
+    let linked = driver::link(&prog, &exe, opts);
+    match (linked, skipped) {
+        (Err(line), true) if line.contains("is not compiled yet") => return failures,
+        (Err(line), true) => {
+            failures.push(format!("{name}: in build-skip, but the link says: {line}"));
+            return failures;
+        }
+        (Ok(()), true) => {
+            failures.push(format!(
+                "{name}: in build-skip, but it builds; take it off the list"
+            ));
+            return failures;
+        }
+        (Err(line), false) => {
+            failures.push(format!("{name}: the build failed: {line}"));
+            return failures;
+        }
+        (Ok(()), false) => {}
+    }
+    let mut cmd = Command::new(&exe);
+    // Host variables the simulated environment must hide (0004).
+    cmd.args(&args)
+        .env_clear()
+        .env("PATH", "/bin")
+        .env("AGL_PROBE", "1")
+        .stdin(Stdio::null());
+    let Some(out) = output_within(cmd) else {
+        failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
+        return failures;
+    };
+    let got = [
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+        format!("{}\n", out.status.code().unwrap_or(-1)),
+        std::fs::read_to_string(&trace).unwrap_or_else(|_| "(no trace file)\n".into()),
+    ];
+    compare(case, name, "compiled", &got, &mut failures);
+    failures
+}
+
+/// A simulated `main` whose native stack runs out (`on_fault`) still
+/// writes its trace (SIM-1): the draws of the three tasks before it. The
+/// interpreter traps a stack overflow differently, so this is no
+/// `conformance/run` case.
+#[test]
+fn a_native_stack_fault_writes_the_trace() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_fault");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(
+        dir.join("agl.toml"),
+        "[package]\nname = \"app\"\n\n[bootstrap.limits]\nstack_mib = 1\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/main.agl"),
+        "module app\n\nfn deep(n: Int) -> Int {\n  if n == 0 {\n    return 0\n  }\n  return deep(n - 1) + 1\n}\n\nfn hello(io: Io) -> Result<(), Cancelled> {\n  return io.console.print(\"hello\")\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.group(fn(g) -> Result<(), Cancelled> {\n    let a = g.spawn(fn(t) { hello(t) })\n    let b = g.spawn(fn(t) { hello(t) })\n    a.join()?\n    b.join()?\n    return Ok(())\n  })?\n  io.console.print(f\"{deep(49000)}\")?\n  return Ok(())\n}\n",
+    )
+    .unwrap();
+    let (report, prog) = driver::load(&dir).expect("the program loads");
+    let (exe, trace) = (dir.join("prog"), dir.join("trace.json"));
+    let _ = std::fs::remove_file(&trace);
+    let opts = agl_llvm::Options {
+        simulate: Some(agl_llvm::Simulate {
+            seed: 1,
+            trace: trace.to_string_lossy().into_owned(),
+        }),
+        ..driver::options(report.limits)
+    };
+    driver::link(&prog, &exe, opts).expect("the program builds");
+    let mut cmd = Command::new(&exe);
+    cmd.env_clear().stdin(Stdio::null());
+    let out = output_within(cmd).expect("the program ends");
+    assert_eq!(out.status.code(), Some(101), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "agl: stack overflow: the program ran out of native stack\n"
+    );
+    let written = std::fs::read_to_string(&trace).expect("the trace is written");
+    assert!(
+        written.starts_with("[\n{\"kind\":\"task\",") && written.ends_with("}\n]\n"),
+        "{written}"
+    );
+}

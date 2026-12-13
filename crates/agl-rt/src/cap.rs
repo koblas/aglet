@@ -37,6 +37,14 @@ const NS_PER_SEC: i64 = 1_000_000_000;
 /// the monotonic time plus this is the `Instant` now.
 static ORIGIN: AtomicI64 = AtomicI64::new(0);
 
+/// 2000-01-01T00:00:00Z in nanoseconds since 1970: where the simulated
+/// clock starts (`agl-interp` `world::EPOCH`).
+pub(crate) const EPOCH: i64 = 946_684_800 * NS_PER_SEC;
+
+/// The simulated clock (design 715): it moves only when no task is ready
+/// and the scheduler jumps it to the earliest wake (DOC-SPEC 11).
+static NOW: AtomicI64 = AtomicI64::new(EPOCH);
+
 /// Clock `clock` in nanoseconds, saturating.
 fn read(clock: i32) -> i64 {
     let mut t = Timespec::default();
@@ -59,6 +67,9 @@ pub(crate) fn start_clock() {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_clock_now() -> i64 {
+    if crate::simulated() {
+        return NOW.load(Ordering::Relaxed);
+    }
     read(CLOCK_MONOTONIC).saturating_add(ORIGIN.load(Ordering::Relaxed))
 }
 
@@ -69,9 +80,14 @@ pub(crate) fn wake_time(now: i64, span: i64) -> Option<i64> {
 }
 
 /// Sleeps the worker until the clock reaches `wake`, as `agl run`'s
-/// `wait_until` does under the real `Io` when no task is ready.
+/// `wait_until` does under the real `Io` when no task is ready. Under the
+/// simulated `Io` the clock jumps there instead, never back.
 #[cfg(not(test))]
 pub(crate) fn sleep_until(wake: i64) {
+    if crate::simulated() {
+        NOW.fetch_max(wake, Ordering::Relaxed);
+        return;
+    }
     loop {
         let left = wake.saturating_sub(agl_rt_clock_now());
         if left <= 0 {
@@ -101,7 +117,8 @@ fn bad_name(name: &[u8]) -> bool {
 pub extern "C" fn agl_rt_env_get(out: *mut Str, name: *const Str) -> bool {
     put_str(out, core::ptr::null(), 0);
     let name = bytes(name);
-    if bad_name(name) {
+    // The simulated environment is empty.
+    if bad_name(name) || crate::simulated() {
         return false;
     }
     let n = name.len();
@@ -155,7 +172,13 @@ fn platform_codes() -> Option<(i32, i32)> {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_platform(os: *mut i32, arch: *mut i32) {
-    let Some((o, a)) = platform_codes() else {
+    // The simulated `Io` reports Linux on X64 (DOC-SPEC 13 "Platform.").
+    let codes = if crate::simulated() {
+        Some((0, 0))
+    } else {
+        platform_codes()
+    };
+    let Some((o, a)) = codes else {
         err(b"agl: `Env.platform` on a host that `env.Os` and `env.Arch` do not name is not built yet (decision AR-16)\n");
         die(2);
     };

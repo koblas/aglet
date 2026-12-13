@@ -576,11 +576,48 @@ pub struct RunEnd {
 /// (AR-17); a deadlock is 101 too (AR-5). No `main` (AR-1), what is not
 /// built, a failure of the process's own I/O and an internal error are 2.
 pub fn run_main(prog: &Program, args: &[String], limits: Limits) -> RunEnd {
+    run_main_in(prog, args, limits, world::World::real()).0
+}
+
+/// How `main` ended under a simulated `Io` (design 715): the exit status,
+/// what it printed (`Console`), its standard error (`Log`'s lines, then
+/// the report `agl run` would print), and its trace file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SimEnd {
+    pub status: u8,
+    pub stdout: String,
+    pub stderr: String,
+    pub trace: String,
+}
+
+/// Calls `prog`'s `main` as [`run_main`] does, ending by the same rules,
+/// but with a simulated `Io` seeded with `seed` (DOC-SPEC 11, 15; design
+/// 715): the virtual clock from `EPOCH`, no environment, Linux on X64,
+/// the scheduler's stream seeded with `seed`, and every draw recorded.
+pub fn run_main_simulated(prog: &Program, args: &[String], limits: Limits, seed: u64) -> SimEnd {
+    let (end, world) = run_main_in(prog, args, limits, world::World::new(seed));
+    let lines = |ls: &mut dyn Iterator<Item = &String>| ls.map(|l| format!("{l}\n")).collect();
+    SimEnd {
+        status: end.status,
+        stdout: lines(&mut world.printed.iter()),
+        stderr: lines(&mut world.log.iter().chain(&end.lines)),
+        trace: sched::Sched::trace_file(&world.sched.trace),
+    }
+}
+
+/// [`run_main`] in `world`: how it ended, and the world as it left it.
+fn run_main_in(
+    prog: &Program,
+    args: &[String],
+    limits: Limits,
+    world: world::World,
+) -> (RunEnd, world::World) {
     let Some(main) = prog.main else {
-        return RunEnd {
+        let end = RunEnd {
             status: 2,
             lines: vec!["agl: no `pub fn main` in the root module".to_string()],
         };
+        return (end, world);
     };
     let limits = Limits {
         test_steps: u64::MAX,
@@ -589,12 +626,15 @@ pub fn run_main(prog: &Program, args: &[String], limits: Limits) -> RunEnd {
     let mut interp = Interp::new(prog, limits);
     interp.warm_constants();
     let args = args.iter().map(|a| value::Value::string(a)).collect();
-    let (failure, status) = match interp.run_main(main, args) {
+    let ran = interp.run_main(main, args, world);
+    let world = std::mem::take(&mut interp.world);
+    let (failure, status) = match ran {
         Ok((_, None)) => {
-            return RunEnd {
+            let end = RunEnd {
                 status: 0,
                 lines: Vec::new(),
             };
+            return (end, world);
         }
         Ok((v, Some(text))) => {
             let (return_trace, trace_dropped) = match &v {
@@ -633,10 +673,11 @@ pub fn run_main(prog: &Program, args: &[String], limits: Limits) -> RunEnd {
             (failure, status)
         }
     };
-    RunEnd {
+    let end = RunEnd {
         status,
         lines: failure.text(),
-    }
+    };
+    (end, world)
 }
 
 fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {

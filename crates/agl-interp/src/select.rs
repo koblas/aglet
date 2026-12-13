@@ -10,6 +10,8 @@ use agl_ir::{Expr, Loc, SelectArm};
 /// An arm whose guard held, with what its entry evaluated.
 struct Live<'e> {
     arm: &'e SelectArm,
+    /// Its place among the `select`'s arms as written.
+    index: usize,
     chan: u32,
     send: bool,
     scope: u32,
@@ -58,6 +60,13 @@ impl Interp<'_> {
                 let Some(pick) = pick else {
                     return internal("a `select` drew past its arms");
                 };
+                if n > 1 && self.world.tracing() {
+                    let at = self.world.now - crate::world::EPOCH;
+                    let took = live.get(pick).map_or(pick, |a| a.index);
+                    self.world.sched.trace.push(format!(
+                        "{{\"kind\":\"select\",\"at\":{at},\"arms\":{n},\"took\":{took}}}"
+                    ));
+                }
                 return self.make(&mut live, pick, loc);
             }
             let me = self.me();
@@ -80,7 +89,7 @@ impl Interp<'_> {
     /// 3 and 4). A false guard skips the rest of its arm.
     fn enter_arms<'e>(&mut self, arms: &'e [SelectArm]) -> Eval<Vec<Live<'e>>> {
         let mut live = Vec::new();
-        for arm in arms {
+        for (index, arm) in arms.iter().enumerate() {
             if let Some(g) = &arm.guard {
                 match self.eval(g)? {
                     Value::Bool(true) => {}
@@ -103,6 +112,7 @@ impl Interp<'_> {
             };
             live.push(Live {
                 arm,
+                index,
                 chan,
                 send: message.is_some(),
                 scope: cap.scope,

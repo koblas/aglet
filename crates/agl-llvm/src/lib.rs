@@ -18,7 +18,7 @@ use agl_ir::{Loc, Program};
 pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libagl_rt.a"));
 
 /// What the build is told beyond the program.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Options {
     /// The `calls` limit: one more traps `StackOverflow` (BK-11).
     pub calls: usize,
@@ -28,6 +28,17 @@ pub struct Options {
     /// released after its statement. Only for measuring the pass (design
     /// 714, `AGL_BUILD_NAIVE_COUNTS`).
     pub naive_counts: bool,
+    /// Runs `main` under the simulated `Io` instead of the real one
+    /// (design 715); no command sets it, only the `run/` suite.
+    pub simulate: Option<Simulate>,
+}
+
+/// The simulated `Io` a build gives `main` (design 715): its seed, and
+/// the file the run writes its trace to.
+#[derive(Clone, Debug)]
+pub struct Simulate {
+    pub seed: u64,
+    pub trace: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

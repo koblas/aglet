@@ -1,0 +1,31 @@
+module app
+
+import std.time
+
+// DOC-SPEC 11: the virtual clock moves on its own only when no task is
+// ready. A task that keeps reaching switch points holds the clock still,
+// however many steps it takes, until it too waits.
+fn worker(io: Io, start: time.Instant) -> Result<(), Cancelled> {
+  for _ in 0..<200 {
+    io.checkpoint()?
+  }
+  io.console.print(f"worker done at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let s = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(30))?
+      t.console.print(f"sleeper woke at {t.clock.now().since(start).to_ms()} ms")?
+      return Ok(())
+    })
+    let w = g.spawn(fn(t) { worker(t, start) })
+    w.join()?
+    s.join()?
+    return Ok(())
+  })?
+  io.console.print(f"end at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

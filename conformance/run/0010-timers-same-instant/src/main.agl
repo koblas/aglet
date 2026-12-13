@@ -1,0 +1,32 @@
+module app
+
+import std.time
+
+// Two sleepers due at the same instant: both wake when the clock jumps
+// there, and the seeded scheduler orders them; the trace records the draw.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(100))?
+      t.console.print(f"a at {t.clock.now().since(start).to_ms()} ms")?
+      return Ok(())
+    })
+    let b = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(100))?
+      t.console.print(f"b at {t.clock.now().since(start).to_ms()} ms")?
+      return Ok(())
+    })
+    a.join()?
+    b.join()?
+    return Ok(())
+  })?
+  let x = io.clock.after(time.ms(50))
+  let y = io.clock.after(time.ms(50))
+  let which = select {
+    _ = x.recv(io) => "x",
+    _ = y.recv(io) => "y",
+  }?
+  io.console.print(f"{which} at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

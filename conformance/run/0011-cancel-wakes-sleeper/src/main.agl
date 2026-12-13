@@ -1,0 +1,29 @@
+module app
+
+import std.time
+
+// A sleeping task cancelled when its group's body ends wakes at that
+// instant, not at its own wake time: the clock never reaches 5 s. A
+// cancelled task cannot print, so it logs.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let napper = g.spawn(fn(t) -> String {
+      match t.clock.sleep(time.seconds(5)) {
+        Ok(_) => "slept",
+        Err(_) => {
+          t.log.info(f"woken at {t.clock.now().since(start).to_ms()} ms")
+          return "woken"
+        },
+      }
+    })
+    g.io.clock.sleep(time.ms(40))?
+    g.io.console.print("body ends")?
+    if args.len() > 100 {
+      g.io.console.print(napper.join())?
+    }
+    return Ok(())
+  })?
+  io.console.print(f"group done at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

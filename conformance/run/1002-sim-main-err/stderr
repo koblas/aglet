@@ -1,0 +1,4 @@
+error: late by 1500 ms
+  return trace:
+    src/main.agl:19:10  Err(…)
+    src/main.agl:25:19  ?

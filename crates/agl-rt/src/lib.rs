@@ -8,7 +8,9 @@
 //! capabilities (`cap`), `getenv`, `clock_gettime` and `nanosleep`
 //! (BK-2). The emitted module
 //! supplies `agl_program_main`, the location table `agl_locs`, the call
-//! limit `agl_calls_limit` and `main`'s stack size `agl_stack_bytes`.
+//! limit `agl_calls_limit`, `main`'s stack size `agl_stack_bytes`, and
+//! which `Io` `main` gets: `agl_simulated`, `agl_seed` and
+//! `agl_trace_path` (design 715).
 //! A counted object is freed when its last owner goes (`count`, design
 //! 714); `agl_release_globals`, emitted too, releases what the module's
 //! constants hold once `main` returns.
@@ -30,8 +32,30 @@ mod float;
 mod list;
 mod sched;
 mod text;
+mod trace;
 mod tree;
 mod unwind;
+
+/// Whether `main` runs under the simulated `Io` (design 715): the virtual
+/// clock, no environment, Linux on X64, the stream seeded with
+/// [`seed`], and the trace written at exit.
+#[cfg(not(test))]
+pub(crate) fn simulated() -> bool {
+    // SAFETY: an emitted constant.
+    unsafe { agl_simulated != 0 }
+}
+
+#[cfg(test)]
+pub(crate) fn simulated() -> bool {
+    false
+}
+
+/// The scheduler's seed: the simulated `Io`'s, 0 for the real one (AR-11).
+#[cfg(not(test))]
+pub(crate) fn seed() -> u64 {
+    // SAFETY: an emitted constant.
+    unsafe { agl_seed }.cast_unsigned()
+}
 
 /// A string value: `len` bytes of UTF-8 at `ptr + off` (DOC-SPEC 15).
 #[repr(C)]
@@ -77,6 +101,9 @@ unsafe extern "C" {
     static agl_locs: [*const u8; 0];
     static agl_calls_limit: i64;
     static agl_stack_bytes: i64;
+    static agl_simulated: u8;
+    static agl_seed: i64;
+    static agl_trace_path: *const u8;
 }
 
 /// `struct sigaction` with a plain handler (macOS).
@@ -217,7 +244,13 @@ mod sys {
         put(2, b);
     }
 
+    /// Exits with `code`, writing the trace first under the simulated
+    /// `Io` (design 715).
     pub(super) fn die(code: i32) -> ! {
+        if simulated() {
+            // SAFETY: an emitted constant.
+            crate::trace::write(unsafe { agl_trace_path });
+        }
         // SAFETY: libc `exit`; no unwinding (IMP-29).
         unsafe { exit(code) }
     }
@@ -1034,16 +1067,21 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
 }
 
 /// A fault on `main`'s thread: the native stack is exhausted (compiled
-/// code makes no other invalid access). Says so and ends the process
-/// with status 101; only async-signal-safe calls.
+/// code makes no other invalid access). Says so, writes the trace under
+/// the simulated `Io` (design 715, SIM-1), and ends the process with
+/// status 101; only async-signal-safe calls: the trace's write is
+/// `creat`, `write` and `close` of a buffer already made.
 #[cfg(not(test))]
 extern "C" fn on_fault(_: i32) {
     let msg = b"agl: stack overflow: the program ran out of native stack\n";
     // SAFETY: `write` and `_exit` are async-signal-safe.
-    unsafe {
-        write(2, msg.as_ptr(), msg.len());
-        _exit(101)
+    unsafe { write(2, msg.as_ptr(), msg.len()) };
+    if simulated() {
+        // SAFETY: an emitted constant.
+        trace::write(unsafe { agl_trace_path });
     }
+    // SAFETY: as above.
+    unsafe { _exit(101) }
 }
 
 /// The bytes of stack `main`'s thread gets from `agl_stack_bytes`: at

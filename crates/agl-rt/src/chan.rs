@@ -63,8 +63,10 @@ pub(crate) enum Wait {
 
 /// One live arm of a `select`, as the compiled code lays it out: the end,
 /// the scope of its capability, the slot of its message (a `send`) or of
-/// what it receives (a `recv`), whether it sends, and its status once
-/// made: 0 done (`Some` for a `recv`), 2 `Err(Closed)`, 3 `None`.
+/// what it receives (a `recv`), whether it sends, its status once made: 0
+/// done (`Some` for a `recv`), 2 `Err(Closed)`, 3 `None`; and its place
+/// among the `select`'s arms as written, which an arm whose guard is
+/// false leaves a gap in.
 #[repr(C)]
 pub struct Arm {
     end: *mut End,
@@ -72,6 +74,7 @@ pub struct Arm {
     slot: *mut u8,
     send: i32,
     status: i32,
+    index: i32,
 }
 
 /// A `send` or `recv` that completed; `Err(Cancelled)`; a `send` that
@@ -585,6 +588,10 @@ mod run {
                 };
                 // SAFETY: arm `i` of the caller's array.
                 let a = unsafe { &mut *arms.add(i) };
+                if k > 1 && crate::simulated() {
+                    let at = crate::sched::run::since_epoch(now());
+                    crate::trace::select(at, k, usize::try_from(a.index).unwrap_or(0));
+                }
                 // SAFETY: the arm's end holds the record.
                 let ch = unsafe { &mut *chan_of(a.end) };
                 a.status = if a.send == 0 {
@@ -798,10 +805,11 @@ mod tests {
     #[test]
     fn status_codes_and_the_arm_layout_keep_the_numbers_the_emitter_uses() {
         assert_eq!((OK, CANCELLED, CLOSED, NONE), (0, 1, 2, 3));
-        // `{ ptr, ptr, ptr, i32, i32 }`
-        assert_eq!(core::mem::size_of::<Arm>(), 32);
+        // `{ ptr, ptr, ptr, i32, i32, i32 }`
+        assert_eq!(core::mem::size_of::<Arm>(), 40);
         assert_eq!(core::mem::offset_of!(Arm, send), 24);
         assert_eq!(core::mem::offset_of!(Arm, status), 28);
+        assert_eq!(core::mem::offset_of!(Arm, index), 32);
     }
 
     #[test]
@@ -815,6 +823,7 @@ mod tests {
             slot: core::ptr::null_mut(),
             send,
             status: 0,
+            index: 0,
         };
         let a = [arm(rx, 0), arm(tx, 1)];
         let text = |w: Wait| {

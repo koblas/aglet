@@ -337,10 +337,11 @@ impl Fn<'_, '_> {
         loc: Loc,
         body_want: Option<&ValTy>,
     ) -> R<V> {
-        const ARM: &str = "{ ptr, ptr, ptr, i32, i32 }";
+        // `agl-rt` `chan::Arm`: end, scope, slot, send, status, and the
+        // arm's place as written.
+        const ARM: &str = "{ ptr, ptr, ptr, i32, i32, i32 }";
         let n = arms.len();
         let arr = self.alloca(&format!("[{n} x {ARM}]"));
-        let which = self.alloca(&format!("[{n} x i32]"));
         let k = self.alloca("i64");
         self.line(&format!("store i64 0, ptr {k}"));
         // The handles and messages held to the end, released by any exit.
@@ -408,7 +409,7 @@ impl Fn<'_, '_> {
             self.line(&format!("store i32 {send}, ptr {sp}"));
             let wp = self.t();
             self.line(&format!(
-                "{wp} = getelementptr [{n} x i32], ptr {which}, i64 0, i64 {at}"
+                "{wp} = getelementptr {ARM}, ptr {ap}, i32 0, i32 5"
             ));
             self.line(&format!("store i32 {i}, ptr {wp}"));
             let up = self.t();
@@ -446,7 +447,7 @@ impl Fn<'_, '_> {
         self.start(&chosen);
         let (wp, sp) = (self.t(), self.t());
         self.line(&format!(
-            "{wp} = getelementptr [{n} x i32], ptr {which}, i64 0, i64 {r}"
+            "{wp} = getelementptr [{n} x {ARM}], ptr {arr}, i64 0, i64 {r}, i32 5"
         ));
         let w = self.t();
         self.line(&format!("{w} = load i32, ptr {wp}"));

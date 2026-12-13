@@ -1,0 +1,5 @@
+# Cases `agl build` refuses, one `name reason` a line (design 715, as agl-run/build-skip).
+0013-sim-console-read-line console: the backend does not compile `read_line` yet (#736)
+0014-sim-rand-seeded rand: the backend does not compile `Rand` yet (#736)
+1004-sim-fs-not-built fs: the backend does not compile `Fs` yet (#736)
+1005-sim-foreign-not-built foreign code (#435)

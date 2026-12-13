@@ -492,17 +492,20 @@ impl<'p> Interp<'p> {
         }
     }
 
-    /// Runs the program's `main` with a fresh stack in the real world
-    /// (design 586), given the root `Io` and `args`: its result and, when
-    /// that is an `Err`, the error's `Show` text; or why it stopped.
+    /// Runs the program's `main` with a fresh stack in `world`, the real
+    /// one (design 586) or a simulated one (design 715), given the root
+    /// `Io` and `args`: its result and, when that is an `Err`, the error's
+    /// `Show` text; or why it stopped.
     pub(crate) fn run_main(
         &mut self,
         main: agl_ir::Main,
         args: Vec<Value>,
+        world: World,
     ) -> Result<(Value, Option<String>), Failure> {
         self.frames.clear();
         self.calls.clear();
-        self.world = World::real();
+        self.world = world;
+        self.world.main = true;
         self.scope = 0;
         self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
@@ -626,10 +629,15 @@ impl<'p> Interp<'p> {
         }
         // The interpreter cannot call C (DOC-SPEC 8), and stand-ins are
         // the test runner's (decision AR-15).
-        if self.world.real.is_some() {
+        if self.world.main {
+            let under = if self.world.real.is_some() {
+                "under the real `Io`"
+            } else {
+                "outside a test"
+            };
             return fail(
                 Stop::Unsupported(format!(
-                    "not built yet in the bootstrap interpreter: foreign fn `{}` under the real `Io` (decision AR-15)",
+                    "not built yet in the bootstrap interpreter: foreign fn `{}` {under} (decision AR-15)",
                     f.name
                 )),
                 at,

@@ -1,0 +1,9 @@
+[
+{"kind":"task","at":0,"ready":[0,1,2],"ran":1},
+{"kind":"task","at":0,"ready":[0,1,2],"ran":2},
+{"kind":"task","at":0,"ready":[0,1,2],"ran":0},
+{"kind":"task","at":0,"ready":[1,2],"ran":1},
+{"kind":"task","at":100000000,"ready":[1,2],"ran":2},
+{"kind":"task","at":100000000,"ready":[1,2],"ran":2},
+{"kind":"select","at":150000000,"arms":2,"took":0}
+]
