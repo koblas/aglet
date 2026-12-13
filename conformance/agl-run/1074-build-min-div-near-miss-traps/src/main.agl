@@ -1,0 +1,16 @@
+module app
+
+// DOC-SPEC 4: dividing the minimum by -1 traps `Overflow`, also where
+// the divisor's interval is -1 to 5 and only its zero is ruled out (#716).
+fn div(x: Int8, n: Natural) -> Int8 {
+  let d = Int8.truncate(n % 7 - 1)
+  if d != 0 {
+    return x / d
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{div(Int8.min_value, args.len())}")?
+  return Ok(())
+}

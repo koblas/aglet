@@ -979,6 +979,10 @@ pub(crate) struct Facts {
     /// Each of those whose result the interval rules prove fits its
     /// integer type's range, so it runs no check (design 437).
     pub(crate) fits: HashSet<u32>,
+    /// The untainted interval of each integer `/` and `%` divisor and
+    /// integer shift count that has one, so code generation drops the
+    /// guards it rules out (design 716).
+    pub(crate) known: HashMap<u32, (i128, i128)>,
     /// Each `f` literal placeholder: its type.
     pub(crate) show_tys: HashMap<u32, Ty>,
     /// Each `is` pattern: the member type it names.
@@ -7147,6 +7151,20 @@ impl Walk<'_, '_> {
             .map(|(&n, _)| n)
             .collect();
         abs_callees.sort_unstable();
+        // The count of each integer shift, whose guard its interval may
+        // rule out (design 716).
+        let mut shift_callees: Vec<u32> = self
+            .facts
+            .std
+            .iter()
+            .filter(|(_, s)| {
+                s.method
+                    && matches!(s.name.as_str(), "shift_left" | "shift_right")
+                    && is_int_owner(s.owner)
+            })
+            .map(|(&n, _)| n)
+            .collect();
+        shift_callees.sort_unstable();
         // `agl query interval` asks about a point of this file.
         let query = self
             .env
@@ -7158,6 +7176,7 @@ impl Walk<'_, '_> {
             || !self.req_sites.is_empty()
             || !self.arith_sites.is_empty()
             || !abs_callees.is_empty()
+            || !shift_callees.is_empty()
             || query.is_some()
         {
             let mut prover = interval::Prover::new(self);
@@ -7165,10 +7184,13 @@ impl Walk<'_, '_> {
             prover.divisors(&self.div_sites, &mut found);
             let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
             let fits = prover.fits(&self.arith_sites, &abs_callees);
+            let operands = prover.guarded(&self.div_sites, &shift_callees);
+            let known = prover.known(&operands);
             let answer = query.map(|at| prover.query(at));
             self.facts.interval = answer;
             self.facts.proved.extend(proved);
             self.facts.fits.extend(fits);
+            self.facts.known.extend(known);
             if self.env.api {
                 for (at, callee) in all_proved {
                     let item = match callee {

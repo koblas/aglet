@@ -1,0 +1,25 @@
+module app
+
+// DOC-SPEC 15 Int row: a shift count or divisor whose interval only
+// nearly fits keeps its guard in the compiled program (#716, BK-39).
+fn shifts(x: Int, y: Int8; k: Natural) -> Int {
+  let a = x.shift_left(k % 65)
+  let b = x.shift_right(k % 65)
+  let c = Int(y.shift_right(k % 9))
+  return a + b + c
+}
+
+fn rem(x: Int8, n: Natural) -> Int8 {
+  let d = Int8.truncate(n % 7 - 1)
+  if d != 0 {
+    return x % d
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len() + 64
+  io.console.print(f"{shifts(-5, -3, k: k)}")?
+  io.console.print(f"{rem(Int8.min_value, args.len())}")?
+  return Ok(())
+}

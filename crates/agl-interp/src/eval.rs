@@ -1343,6 +1343,7 @@ impl<'p> Interp<'p> {
                 codec,
                 stream,
                 overflow,
+                ..
             } => {
                 // A package `cmp` the native calls may itself call a native
                 // that orders another type.

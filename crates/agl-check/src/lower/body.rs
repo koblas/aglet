@@ -9,8 +9,8 @@ use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Ty};
 use agl_ir::{
-    self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy,
-    Overflow, Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
+    self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Known, Loc, MAX_DEPTH, Mode,
+    OrdBy, Overflow, Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
 };
 use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
@@ -477,6 +477,7 @@ impl<'c, 'a> Body<'c, 'a> {
                         loc,
                         op_at: loc,
                         overflow,
+                        divisor: None,
                     },
                     _ => Expr::Unsupported {
                         what: "internal error: a built-in method with one operand".into(),
@@ -1179,6 +1180,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     codec: None,
                     stream: None,
                     overflow: Overflow::None,
+                    count: None,
                 };
             }
             if s.method {
@@ -1582,6 +1584,12 @@ impl<'c, 'a> Body<'c, 'a> {
         } else {
             Overflow::Checked
         };
+        let count = match (method, name) {
+            (true, "shift_left" | "shift_right") => {
+                self.ast().first_arg(n).and_then(|e| self.known(e))
+            }
+            _ => None,
+        };
         Expr::Std {
             op: self.std_op_at(callee, owner, name),
             args: out,
@@ -1590,6 +1598,7 @@ impl<'c, 'a> Body<'c, 'a> {
             codec,
             stream,
             overflow,
+            count,
         }
     }
 
@@ -1952,6 +1961,10 @@ impl<'c, 'a> Body<'c, 'a> {
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div => self.overflow(n),
             _ => Overflow::None,
         };
+        let divisor = match op {
+            BinOp::Div | BinOp::Rem => self.known(r),
+            _ => None,
+        };
         Expr::Binary {
             op,
             lhs,
@@ -1959,7 +1972,15 @@ impl<'c, 'a> Body<'c, 'a> {
             loc,
             op_at,
             overflow,
+            divisor,
         }
+    }
+
+    /// The interval the checker proved for divisor or shift count `n`
+    /// (design 716); `None` keeps every guard.
+    fn known(&self, n: u32) -> Option<Box<Known>> {
+        let &(lo, hi) = self.facts()?.known.get(&n)?;
+        Some(Box::new(Known { lo, hi }))
     }
 
     fn if_expr(&mut self, n: u32) -> Expr {

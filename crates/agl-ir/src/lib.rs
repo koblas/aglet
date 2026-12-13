@@ -558,6 +558,14 @@ pub enum Overflow {
     Proved,
 }
 
+/// The interval the rules of DOC-SPEC 12 prove for an operand, both ends
+/// inclusive; code generation drops a check only on it (design 716).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Known {
+    pub lo: i128,
+    pub hi: i128,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnOp {
     Neg,
@@ -637,6 +645,8 @@ pub enum Expr {
         /// `Checked` for an integer member that can trap `Overflow`
         /// (`abs`, `pow`, `gcd`, `lcm`); only `abs` may be `Proved`.
         overflow: Overflow,
+        /// An integer shift's count, where its interval is known.
+        count: Option<Box<Known>>,
     },
     /// A named function used as a value.
     Func(FuncId),
@@ -732,6 +742,8 @@ pub enum Expr {
         loc: Loc,
         op_at: Loc,
         overflow: Overflow,
+        /// An integer `/` or `%`'s divisor, where its interval is known.
+        divisor: Option<Box<Known>>,
     },
     And(Box<Expr>, Box<Expr>),
     Or(Box<Expr>, Box<Expr>),

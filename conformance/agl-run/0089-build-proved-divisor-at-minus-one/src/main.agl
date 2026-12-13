@@ -1,0 +1,17 @@
+module app
+
+// DOC-SPEC 4 and DOC-SPEC 12: `100 / d` is proved to fit, so its `-1`
+// test goes and its zero test stays, while `100 % d` keeps both; at -1
+// the compiled program prints what `agl run` prints (#716, BK-39).
+fn div(n: Natural) -> Int {
+  let d = n % 3 - 1
+  if d != 0 {
+    return 100 / d + 100 % d
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{div(args.len())}")?
+  return Ok(())
+}

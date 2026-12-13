@@ -2251,27 +2251,70 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         out
     }
 
+    /// The interval of each node of `nodes` that has one and is not
+    /// tainted: an integer divisor or shift count whose guard code
+    /// generation drops where the interval excludes what it guards
+    /// against (design 716).
+    pub(super) fn known(&mut self, nodes: &[u32]) -> HashMap<u32, (i128, i128)> {
+        let mut out = HashMap::new();
+        for &n in nodes {
+            // An empty interval is no fact: the guard stays.
+            if let (Some(iv), false) = self.ivt(n)
+                && !iv.is_empty()
+            {
+                out.insert(n, (iv.lo, iv.hi));
+            }
+        }
+        out
+    }
+
+    /// The right operand of `/` or `%` node `n` when its left operand is
+    /// an integer: the divisor both E0710 and the dropped guards are
+    /// about (design 716).
+    fn int_divisor(&self, n: u32) -> Option<u32> {
+        let w = self.w;
+        let kids: Vec<u32> = w.ast.nodes(n).collect();
+        let [l, r] = kids.as_slice() else {
+            return None;
+        };
+        self.ty(*l)
+            .is_some_and(|t| matches!(w.env.root(t), Ty::Prim(p) if p.is_int()))
+            .then_some(*r)
+    }
+
+    /// The right operand of each integer `/` and `%` of `ops`, then the
+    /// count of each shift call whose callee is in `shift_callees`.
+    pub(super) fn guarded(&mut self, ops: &[u32], shift_callees: &[u32]) -> Vec<u32> {
+        let w = self.w;
+        let mut out = Vec::new();
+        for &c in shift_callees {
+            let Some(call) = self.parent(c) else { continue };
+            if self.kind(call) != Some(SyntaxKind::CallExpr) || w.ast.nodes(call).next() != Some(c)
+            {
+                continue;
+            }
+            out.extend(w.ast.first_arg(call));
+        }
+        out.extend(ops.iter().filter_map(|&n| self.int_divisor(n)));
+        out
+    }
+
     /// E0710 at each integer divisor whose interval holds zero and is not
     /// tainted.
     pub(super) fn divisors(&mut self, ops: &[u32], out: &mut Vec<Diagnostic>) {
         let w = self.w;
         for &n in ops {
-            let kids: Vec<u32> = w.ast.nodes(n).collect();
-            let [l, r] = kids.as_slice() else { continue };
-            let int = self
-                .ty(*l)
-                .is_some_and(|t| matches!(w.env.root(t), Ty::Prim(p) if p.is_int()));
-            if !int {
-                continue;
-            }
-            let (Some(d), taint) = self.ivt(*r) else {
+            let Some(r) = self.int_divisor(n) else {
                 continue;
             };
-            if taint || !d.holds(0) || self.nonzero(*r) {
+            let (Some(d), taint) = self.ivt(r) else {
+                continue;
+            };
+            if taint || !d.holds(0) || self.nonzero(r) {
                 continue;
             }
-            let (message, why) = self.why_divisor(*r, d);
-            let mut e = Diagnostic::error("contract-divisor-zero", w.ast.span(*r), message);
+            let (message, why) = self.why_divisor(r, d);
+            let mut e = Diagnostic::error("contract-divisor-zero", w.ast.span(r), message);
             e.interval = Some(Box::new(why));
             out.push(e);
         }
