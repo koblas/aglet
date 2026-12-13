@@ -526,6 +526,7 @@ fn builtin(cx: &Cx<'_>, head: &Head, law: Law, t: &Ty) -> FuncId {
         loc,
         op_at: loc,
         overflow: Overflow::None,
+        divisor: None,
     };
     // A prelude `Ordering` variant, found by name.
     let ordering = cx.ids.prelude.get("Ordering").copied().unwrap_or_default();

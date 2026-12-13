@@ -1,0 +1,45 @@
+module app
+
+// DOC-SPEC 4 and DOC-SPEC 15 Int row: where the interval rules of
+// section 12 prove a check cannot fire, the compiled program drops it
+// (#716, decision BK-39) and still prints what `agl run` prints.
+fn abs_of(x: Int8) -> Int8 {
+  if x > -128 {
+    return x.abs()
+  }
+  return 0
+}
+
+fn shifts(x: Int, y: Int8, u: UInt8; k: Natural) -> Int {
+  let a = x.shift_left(k % 64)
+  let b = x.shift_right(k % 64)
+  let c = Int(y.shift_left(k % 8))
+  let d = Int(u.shift_right(k % 8))
+  return a + b + c + d
+}
+
+fn divs(x: Int, n: Natural) -> Int {
+  let d = n % 9 + 1
+  return x % 8 + x / 7 + x / d + (-x) % 8
+}
+
+// A truncation has its type's whole range: the `if`s narrow the divisor
+// to -7 to -3, which holds neither 0 nor -1.
+fn neg_divs(x: Int8, n: Natural) -> Int8 {
+  let d = Int8.truncate(n % 5 - 7)
+  if d < -2 {
+    if d > -8 {
+      return x / d + x % d
+    }
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len() + 3
+  io.console.print(f"{abs_of(-127)} {abs_of(5)}")?
+  io.console.print(f"{shifts(-5, 3, 200, k: k)}")?
+  io.console.print(f"{divs(1000, k)} {divs(-1000, k)}")?
+  io.console.print(f"{neg_divs(101, k)} {neg_divs(-127, k)}")?
+  return Ok(())
+}

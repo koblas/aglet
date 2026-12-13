@@ -1,0 +1,15 @@
+module app
+
+// DOC-SPEC 4: `abs` whose operand's interval reaches the minimum keeps
+// its check in the compiled program and traps `Overflow` (#716).
+fn abs_of(x: Int8) -> Int8 {
+  if x < 100 {
+    return x.abs()
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{abs_of(Int8.min_value)}")?
+  return Ok(())
+}

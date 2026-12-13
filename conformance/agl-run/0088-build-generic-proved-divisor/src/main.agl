@@ -1,0 +1,15 @@
+module app
+
+// DOC-SPEC 15 Int row: a generic function's integer operations get the
+// interval facts of its instance, so a proved divisor drops its guards
+// in each instance alike (#716).
+fn rem_len<T>(xs: List<T>, x: Int) -> Int {
+  return x % 8 + xs.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = rem_len([1, 2], 13)
+  let b = rem_len(["a"], -13)
+  io.console.print(f"{a} {b}")?
+  return Ok(())
+}

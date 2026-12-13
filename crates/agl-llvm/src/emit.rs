@@ -25,8 +25,8 @@ mod tree;
 
 use crate::{BuildError, Options};
 use agl_ir::{
-    Arg, BinOp, Expr, FieldKey, Func, FuncId, IntTy, Loc, Num, Overflow, Pat, Program, Shape, Stmt,
-    TypeId, UnOp, ValTy,
+    Arg, BinOp, Expr, FieldKey, Func, FuncId, IntTy, Known, Loc, Num, Overflow, Pat, Program,
+    Shape, Stmt, TypeId, UnOp, ValTy,
 };
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -67,6 +67,15 @@ fn located(e: BuildError, at: Loc) -> BuildError {
         },
         e => e,
     }
+}
+
+/// What the checker proved about a std call's integer checks: `abs`
+/// drops its range check when `overflow` is `Proved`, a shift its count
+/// guard when `count` lies below the width (design 716).
+#[derive(Clone, Copy)]
+struct Proof<'e> {
+    overflow: Overflow,
+    count: Option<&'e Known>,
 }
 
 /// An emitted value: an LLVM operand and its type.
@@ -2249,8 +2258,20 @@ impl<'m, 'p> Fn<'m, 'p> {
                 proved,
             } => self.call(*func, args, *loc, proved),
             Expr::Std {
-                op, args, loc, ord, ..
-            } => self.std(*op, args, *loc, *ord, want),
+                op,
+                args,
+                loc,
+                ord,
+                overflow,
+                count,
+                ..
+            } => {
+                let proof = Proof {
+                    overflow: *overflow,
+                    count: count.as_deref(),
+                };
+                self.std(*op, args, *loc, *ord, want, proof)
+            }
             Expr::Cmp { lhs, rhs, loc } => self.builtin_cmp(lhs, rhs, *loc),
             Expr::Const(id) => self.read_const(*id),
             Expr::OrdTest { op, ord, .. } => {
@@ -2410,8 +2431,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 rhs,
                 loc,
                 overflow,
+                divisor,
                 ..
-            } => self.binary(*op, lhs, rhs, *loc, *overflow),
+            } => self.binary(*op, lhs, rhs, *loc, *overflow, divisor.as_deref()),
             Expr::And(a, b) | Expr::Or(a, b) => {
                 let is_and = matches!(e, Expr::And(..));
                 let r = self.alloca("i1");
@@ -3683,7 +3705,15 @@ impl<'m, 'p> Fn<'m, 'p> {
 
     /// `lhs op rhs`; an operand the expression made is released after the
     /// operator, which only reads it.
-    fn binary(&mut self, op: BinOp, lhs: &Expr, rhs: &Expr, loc: Loc, overflow: Overflow) -> R<V> {
+    fn binary(
+        &mut self,
+        op: BinOp,
+        lhs: &Expr,
+        rhs: &Expr,
+        loc: Loc,
+        overflow: Overflow,
+        divisor: Option<&Known>,
+    ) -> R<V> {
         let a = self.expr(lhs, None)?;
         let ha = if self.made(lhs, &a) {
             self.hold(&a)?
@@ -3696,14 +3726,25 @@ impl<'m, 'p> Fn<'m, 'p> {
         } else {
             None
         };
-        let r = self.binary_on(op, a, b, loc, overflow);
+        let r = self.binary_on(op, a, b, loc, overflow, divisor);
         let live = r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
         self.unhold(hb, live)?;
         self.unhold(ha, live)?;
         r
     }
 
-    fn binary_on(&mut self, op: BinOp, a: V, b: V, loc: Loc, overflow: Overflow) -> R<V> {
+    /// `a op b`. A `/` or `%` drops its zero test where `divisor` rules
+    /// zero out, and its `-1` handling where it rules `-1` out (design
+    /// 716).
+    fn binary_on(
+        &mut self,
+        op: BinOp,
+        a: V,
+        b: V,
+        loc: Loc,
+        overflow: Overflow,
+        divisor: Option<&Known>,
+    ) -> R<V> {
         let a = self.coerce(a, &b.ty, Some(loc))?;
         let cmp = |s: bool, op: BinOp| -> Option<&'static str> {
             Some(match (op, s) {
@@ -3824,18 +3865,25 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
             }
             BinOp::Div | BinOp::Rem => {
-                let zero = self.t();
-                self.line(&format!("{zero} = icmp eq i{w} {}, 0", b.op));
-                let (z, nz) = (self.label("divzero"), self.label("divok"));
-                self.line(&format!("br i1 {zero}, label %{z}, label %{nz}"));
-                self.start(&z);
-                let at = self.m.loc(loc);
-                let msg = self.m.cstr("not built yet in the bootstrap compiler: `contract-divisor-zero`, a divisor that may be zero (#103)");
-                self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {at})"));
-                self.line("unreachable");
-                self.start(&nz);
+                let excludes = |v: i128| divisor.is_some_and(|d| d.lo > v || d.hi < v);
+                if !excludes(0) {
+                    let zero = self.t();
+                    self.line(&format!("{zero} = icmp eq i{w} {}, 0", b.op));
+                    let (z, nz) = (self.label("divzero"), self.label("divok"));
+                    self.line(&format!("br i1 {zero}, label %{z}, label %{nz}"));
+                    self.start(&z);
+                    let at = self.m.loc(loc);
+                    let msg = self.m.cstr("not built yet in the bootstrap compiler: `contract-divisor-zero`, a divisor that may be zero (#103)");
+                    self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {at})"));
+                    self.line("unreachable");
+                    self.start(&nz);
+                }
                 let is_div = op == BinOp::Div;
-                if s {
+                // `MIN / -1` overflows and `MIN % -1` traps in LLVM: only
+                // a divisor that may be `-1` needs the test, and a proved
+                // `/` cannot overflow.
+                let neg1 = s && !excludes(-1) && (checked || !is_div);
+                if neg1 {
                     let neg1 = self.t();
                     self.line(&format!("{neg1} = icmp eq i{w} {}, -1", b.op));
                     if is_div {
@@ -3843,9 +3891,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                         self.line(&format!("{min} = icmp eq i{w} {}, {}", a.op, i.range().0));
                         let bad = self.t();
                         self.line(&format!("{bad} = and i1 {neg1}, {min}"));
-                        if checked {
-                            self.overflow_if(&bad, i, loc)?;
-                        }
+                        self.overflow_if(&bad, i, loc)?;
                         let t = self.t();
                         self.line(&format!("{t} = sdiv i{w} {}, {}", a.op, b.op));
                         t
@@ -3856,6 +3902,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                         self.line(&format!("{r} = srem i{w} {}, {safe}", a.op));
                         r
                     }
+                } else if s {
+                    let t = self.t();
+                    let ins = if is_div { "sdiv" } else { "srem" };
+                    self.line(&format!("{t} = {ins} i{w} {}, {}", a.op, b.op));
+                    t
                 } else {
                     let t = self.t();
                     let ins = if is_div { "udiv" } else { "urem" };
@@ -3895,6 +3946,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         loc: Loc,
         ord: Option<agl_ir::OrdBy>,
         want: Option<&ValTy>,
+        proof: Proof<'_>,
     ) -> R<V> {
         let Some(r) = self.m.prog.std.get(op as usize) else {
             return no("a std member that does not exist", Some(loc));
@@ -3968,7 +4020,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 Ok(r)
             })
         } else {
-            self.std_on(owner, name, &vals, loc, want)
+            self.std_on(owner, name, &vals, loc, want, proof)
         };
         let live = r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
         for h in held.into_iter().rev() {
@@ -3986,6 +4038,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         vals: &[V],
         loc: Loc,
         want: Option<&ValTy>,
+        proof: Proof<'_>,
     ) -> R<V> {
         let arg = |k: usize| -> R<V> {
             match vals.get(k) {
@@ -4034,7 +4087,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let Some(it) = int_named(owner) else {
                     return no(format!("`{owner}.{name}`"), Some(loc));
                 };
-                self.int_member(it, name, vals, loc, want)
+                self.int_member(it, name, vals, loc, proof)
             }
         }
     }
@@ -4045,7 +4098,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         name: &str,
         vals: &[V],
         loc: Loc,
-        _want: Option<&ValTy>,
+        proof: Proof<'_>,
     ) -> R<V> {
         let w = bits(it);
         let s = signed(it);
@@ -4107,6 +4160,26 @@ impl<'m, 'p> Fn<'m, 'p> {
                     return refuse();
                 };
                 let c64 = self.widen64(y, ct)?;
+                let ins = match (name, s) {
+                    ("shift_left", _) => "shl",
+                    (_, true) => "ashr",
+                    _ => "lshr",
+                };
+                if proof
+                    .count
+                    .is_some_and(|k| k.lo >= 0 && k.hi < i128::from(w))
+                {
+                    let c = if w == 64 {
+                        c64
+                    } else {
+                        let tr = self.t();
+                        self.line(&format!("{tr} = trunc i64 {c64} to i{w}"));
+                        tr
+                    };
+                    let t = self.t();
+                    self.line(&format!("{t} = {ins} i{w} {}, {c}", x.op));
+                    return Ok(V { op: t, ty });
+                }
                 let big = self.t();
                 // A negative count reads as huge: at or past the width.
                 self.line(&format!("{big} = icmp uge i64 {c64}, {w}"));
@@ -4119,11 +4192,6 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.line(&format!("{c} = select i1 {big}, i{w} 0, i{w} {tr}"));
                 }
                 let sh = self.t();
-                let ins = match (name, s) {
-                    ("shift_left", _) => "shl",
-                    (_, true) => "ashr",
-                    _ => "lshr",
-                };
                 self.line(&format!("{sh} = {ins} i{w} {}, {c}", x.op));
                 let past = if name == "shift_right" && s {
                     let neg = self.t();
@@ -4142,9 +4210,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                 if !s {
                     return Ok(x);
                 }
-                let bad = self.t();
-                self.line(&format!("{bad} = icmp eq i{w} {}, {}", x.op, it.range().0));
-                self.overflow_if(&bad, it, loc)?;
+                if proof.overflow != Overflow::Proved {
+                    let bad = self.t();
+                    self.line(&format!("{bad} = icmp eq i{w} {}, {}", x.op, it.range().0));
+                    self.overflow_if(&bad, it, loc)?;
+                }
                 let neg = self.t();
                 self.line(&format!("{neg} = icmp slt i{w} {}, 0", x.op));
                 let m = self.t();
@@ -4607,5 +4677,260 @@ mod tests {
         assert_eq!(i64_of(usize::MAX), i64::MAX);
         assert_eq!(i64_of(1 << 63), i64::MAX);
         assert_eq!(i64_of(50_000), 50_000);
+    }
+
+    /// The emitted text of function `name` in the module for `body`,
+    /// from its `; name` comment to its closing brace (#716).
+    fn func_ir(body: &str, name: &str) -> String {
+        func_text(&emit(body).1.unwrap(), name)
+    }
+
+    /// The text of function `app.<name>` in module text `ir`.
+    fn func_text(ir: &str, name: &str) -> String {
+        let comment = format!("app.{name}");
+        ir.split("\n; ")
+            .find(|f| f.lines().next() == Some(comment.as_str()))
+            .and_then(|f| f.split("\n}\n").next())
+            .unwrap_or_else(|| panic!("`{name}` is emitted"))
+            .to_string()
+    }
+
+    /// How many lines of `f` hold every one of `parts`.
+    fn lines_with(f: &str, parts: &[&str]) -> usize {
+        f.lines()
+            .filter(|l| parts.iter().all(|p| l.contains(p)))
+            .count()
+    }
+
+    /// `main` calling `f(args.len())`, for a test whose `f` takes a
+    /// `Natural`.
+    const MAIN_F: &str = "pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let r = f(args.len())\n  io.console.print(f\"{r}\")?\n  return Ok(())\n}\n";
+
+    /// Overflow intrinsic calls in `f`.
+    fn intrinsics(f: &str) -> usize {
+        lines_with(f, &[".with.overflow.i"])
+    }
+
+    #[test]
+    fn a_counter_below_its_bound_steps_with_no_check() {
+        // DOC-SPEC 12 for-loop and `while` rows: `i + 1` is proved; the
+        // sum into a `var` is not, since a `var` has its type's range.
+        let f = func_ir(
+            &format!(
+                "fn run(n: Int) -> Int {{\n  var s = 0\n  for i in 0..<n {{\n    let a = i + 1\n    s = s + a\n  }}\n  return s\n}}\n\n{MAIN}"
+            ),
+            "run",
+        );
+        assert_eq!(intrinsics(&f), 1, "{f}");
+        let f = func_ir(
+            &format!(
+                "fn run(n: Int) -> Int {{\n  var i = 0\n  var acc = 0\n  while i < n {{\n    acc = acc + 1\n    i = i + 1\n  }}\n  return acc\n}}\n\n{MAIN}"
+            ),
+            "run",
+        );
+        assert_eq!(intrinsics(&f), 1, "{f}");
+    }
+
+    #[test]
+    fn a_proved_abs_has_no_minimum_compare() {
+        let src = |guard: &str| {
+            format!(
+                "fn g(x: Int8) -> Int8 {{\n  if {guard} {{\n    return x.abs()\n  }}\n  return 0\n}}\n\nfn run(n: Int) -> Int {{\n  return Int(g(Int8.truncate(n)))\n}}\n\n{MAIN}"
+            )
+        };
+        let proved = func_ir(&src("x > -128"), "g");
+        assert_eq!(
+            lines_with(&proved, &["icmp eq i8", ", -128"]),
+            0,
+            "{proved}"
+        );
+        let kept = func_ir(&src("x < 100"), "g");
+        assert_eq!(lines_with(&kept, &["icmp eq i8", ", -128"]), 1, "{kept}");
+    }
+
+    /// The shift-count guards in `f` for `x.<op>(<count>)` on `ty`.
+    fn shift_guards(ty: &str, op: &str, count: &str) -> usize {
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let x: {ty} = {ty}.truncate(k + 3)\n  return Int(x.{op}({count}))\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        lines_with(&f, &["icmp uge i64"])
+    }
+
+    #[test]
+    fn a_shift_count_proved_below_the_width_has_no_guard() {
+        assert_eq!(shift_guards("Int", "shift_left", "3"), 0);
+        assert_eq!(shift_guards("Int", "shift_right", "k % 64"), 0);
+        assert_eq!(shift_guards("Int8", "shift_left", "k % 8"), 0);
+        assert_eq!(shift_guards("Int8", "shift_right", "k % 8"), 0);
+        assert_eq!(shift_guards("UInt8", "shift_left", "k % 8"), 0);
+    }
+
+    #[test]
+    fn a_shift_count_that_may_reach_the_width_keeps_its_guard() {
+        assert_eq!(shift_guards("Int", "shift_right", "k % 65"), 1);
+        assert_eq!(shift_guards("Int8", "shift_left", "k % 9"), 1);
+        assert_eq!(shift_guards("UInt8", "shift_left", "k % 9"), 1);
+        assert_eq!(shift_guards("Int", "shift_left", "k"), 1);
+        // A narrowing ends at an assignment (DOC-SPEC 12).
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  var c = k\n  if c < 8 {{\n    c = c + 60\n    return 5.shift_left(c)\n  }}\n  return 0\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(lines_with(&f, &["icmp uge i64"]), 1, "{f}");
+        // Below the width on loop entry, past it on the second pass.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  var r = 0\n  var c = k\n  if c < 8 {{\n    for _ in 0..<2 {{\n      r = r + 5.shift_left(c)\n      c = c + 70\n    }}\n  }}\n  return r\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(lines_with(&f, &["icmp uge i64"]), 1, "{f}");
+    }
+
+    /// The zero tests and `-1` compares of the divisions in `f`.
+    fn div_guards(f: &str) -> (usize, usize) {
+        (
+            lines_with(f, &["call void @agl_rt_stop"]),
+            f.lines()
+                .filter(|l| l.contains("icmp eq i") && l.ends_with(", -1"))
+                .count(),
+        )
+    }
+
+    #[test]
+    fn a_divisor_proved_away_from_zero_and_minus_one_has_no_guard() {
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let x = k - 500\n  let d = k % 9 + 1\n  return x % 8 + x / 7 + x / d + (-x) % 8\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f), (0, 0), "{f}");
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let u: UInt32 = UInt32.truncate(k)\n  return Int(u % 8)\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f).0, 0, "{f}");
+        // A `!= 0` guard on a divisor whose interval starts at 0 trims
+        // that end: 1 to the maximum, both guards go.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  var x: Int = 5\n  var d: Natural = k % 6\n  if d != 0 {{\n    x = x / d\n  }}\n  d = d + 1\n  return x + d\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f), (0, 0), "{f}");
+        // Wholly negative: -7 to -3 holds neither zero nor -1. A
+        // truncation has its type's whole range: the `if`s narrow it.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let x: Int8 = Int8.truncate(k)\n  let d = Int8.truncate(k / 3)\n  if d < -2 {{\n    if d > -8 {{\n      return Int(x / d + x % d)\n    }}\n  }}\n  return 0\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f), (0, 0), "{f}");
+    }
+
+    #[test]
+    fn a_divisor_that_may_be_zero_but_not_minus_one_keeps_only_its_zero_test() {
+        // From source a `!= 0` guard on a divisor whose interval starts
+        // at 0 trims that end (see the test above), so the emitter alone
+        // is given 0 to 5 on a checked `/` and on a `%`: the zero test
+        // stays, the `-1` handling goes.
+        for op in ["/", "%"] {
+            let (mut prog, _) = emit(&format!(
+                "fn f(x: Int8; d: Int8) -> Int8 {{\n  if d != 0 {{\n    return x {op} d\n  }}\n  return 0\n}}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {{\n  let r = f(Int8.truncate(args.len()), d: 3)\n  io.console.print(f\"{{r}}\")?\n  return Ok(())\n}}\n"
+            ));
+            let mut seen = 0;
+            for func in prog.funcs.iter_mut().filter(|f| f.name == "app.f") {
+                each_division(&mut func.body, &mut |divisor, overflow| {
+                    assert_eq!(
+                        *overflow,
+                        if op == "/" {
+                            Overflow::Checked
+                        } else {
+                            Overflow::None
+                        }
+                    );
+                    *divisor = Some(Box::new(agl_ir::Known { lo: 0, hi: 5 }));
+                    seen += 1;
+                });
+            }
+            assert_eq!(seen, 1, "{op}");
+            let f = func_text(&module(&prog, OPTS).unwrap(), "f");
+            assert_eq!(div_guards(&f), (1, 0), "{op}: {f}");
+        }
+    }
+
+    /// Calls `f` with the divisor interval and overflow mode of each `/`
+    /// and `%` in `e`, for the shapes a test builds: blocks, `if`s and
+    /// `return`s.
+    fn each_division(
+        e: &mut agl_ir::Expr,
+        f: &mut dyn FnMut(&mut Option<Box<agl_ir::Known>>, &mut Overflow),
+    ) {
+        use agl_ir::{Expr, Stmt};
+        match e {
+            Expr::Binary {
+                op: BinOp::Div | BinOp::Rem,
+                overflow,
+                divisor,
+                ..
+            } => f(divisor, overflow),
+            Expr::Block { stmts, tail } => {
+                for s in stmts {
+                    if let Stmt::Expr(e) | Stmt::Let(_, e) = s {
+                        each_division(e, f);
+                    }
+                }
+                if let Some(t) = tail {
+                    each_division(t, f);
+                }
+            }
+            Expr::If { then, els, .. } => {
+                each_division(then, f);
+                if let Some(e) = els {
+                    each_division(e, f);
+                }
+            }
+            Expr::Return(Some(e)) => each_division(e, f),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn a_divisor_whose_interval_holds_zero_or_minus_one_keeps_its_guard() {
+        // Nonzero only by the `!= 0` guard, not by its interval: the zero
+        // test stays (BK-39). `100 / d` is proved to fit: no `-1` test.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let d = k - 3\n  if d != 0 {{\n    return 100 / d\n  }}\n  return 0\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f), (1, 0), "{f}");
+        // -1 to 5: zero ruled out by the guard only; `MIN % -1` handled.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let x: Int8 = Int8.truncate(k)\n  let d = Int8.truncate(k % 7 - 1)\n  if d != 0 {{\n    return Int(x % d)\n  }}\n  return 0\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f), (1, 1), "{f}");
+        // Exactly -1: no zero test, but `MIN / -1` still overflows.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  let x: Int8 = Int8.truncate(k)\n  let d: Int8 = -1\n  return Int(x / d)\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(div_guards(&f), (0, 1), "{f}");
     }
 }

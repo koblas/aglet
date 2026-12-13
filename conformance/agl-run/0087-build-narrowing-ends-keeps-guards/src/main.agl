@@ -1,0 +1,29 @@
+module app
+
+// DOC-SPEC 12: a narrowing ends at an assignment, so the compiled
+// program keeps the guard the narrowing would have dropped (#716).
+fn shift(x: Int; k: Natural) -> Int {
+  var c = k
+  if c < 8 {
+    c = c + 64
+    return x.shift_left(c)
+  }
+  return -1
+}
+
+fn rem(x: Int, n: Natural) -> Int {
+  var d = (n + 1) % 5 - 1
+  if d != -1 {
+    d = d - 1
+    if d != 0 {
+      return x % d
+    }
+  }
+  return 7
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{shift(5, k: args.len())}")?
+  io.console.print(f"{rem(Int.min_value, args.len())}")?
+  return Ok(())
+}

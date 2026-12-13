@@ -250,6 +250,15 @@ impl<'a> Ast<'a> {
             .unwrap_or_default()
     }
 
+    /// The expression of the first argument of call `call`: the count of
+    /// a shift call, whose interval the checker proves and lowering looks
+    /// up by this node (design 716).
+    pub(crate) fn first_arg(&self, call: u32) -> Option<u32> {
+        let list = self.node_of(call, SyntaxKind::ArgList)?;
+        let arg = self.node_of(list, SyntaxKind::Arg)?;
+        self.nodes(arg).next()
+    }
+
     /// The qualifier of a path node: a `lower` token followed directly by
     /// `.` among the direct tokens of `n`, as in `quotes.Quote`.
     pub(crate) fn qualifier(&self, n: u32) -> Option<u32> {

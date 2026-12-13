@@ -576,6 +576,7 @@ mod tests {
                 codec: None,
                 stream: None,
                 overflow: agl_ir::Overflow::Checked,
+                count: None,
             }),
         ]);
         let m = mutated(&body);
