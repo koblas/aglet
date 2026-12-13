@@ -17,6 +17,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use agl::driver::{self, agl_files, files_where, relative};
 use agl::guide;
 
 // `print!` and friends panic when the stream fails, as it does when the
@@ -35,7 +36,6 @@ macro_rules! errln {
     ($($a:tt)*) => {{ let _ = writeln!(std::io::stderr().lock(), $($a)*); }};
 }
 
-mod build;
 mod query;
 
 #[derive(Parser)]
@@ -262,10 +262,6 @@ fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u
         Ok(lowered) => lowered,
         Err(status) => return status,
     };
-    if program.main.is_none() {
-        errln!("agl: no `pub fn main` in the root module");
-        return USAGE;
-    }
     let out = match output {
         Some(p) => p.to_path_buf(),
         None => {
@@ -274,21 +270,13 @@ fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u
         }
     };
     let opts = agl_llvm::Options {
-        calls: report.limits.calls,
-        stack_bytes: report.limits.stack,
         naive_counts: std::env::var_os("AGL_BUILD_NAIVE_COUNTS").is_some_and(|v| v == "1"),
+        ..driver::options(report.limits)
     };
-    let ll = match agl_llvm::emit(&program, opts) {
-        Ok(ll) => ll,
-        Err(e) => {
-            errln!("{}", e.text(&program));
-            return USAGE;
-        }
-    };
-    match build::link(&ll, &out) {
+    match driver::link(&program, &out, opts) {
         Ok(()) => OK,
-        Err(why) => {
-            errln!("agl: internal error: {why}");
+        Err(line) => {
+            errln!("{line}");
             USAGE
         }
     }
@@ -374,48 +362,12 @@ fn print_diags(file: &SourceFile, diags: &[Diagnostic], json: bool, to_stderr: b
     }
 }
 
-/// Every `.agl` file under `root`, sorted. Symlinked directories are not
-/// followed, so a link cycle cannot repeat files.
-fn agl_files(root: &Path) -> Vec<PathBuf> {
-    files_where(root, &|name| name.ends_with(".agl"))
-}
-
 /// Every file called `file` under `root`, sorted.
 fn files_named(root: &Path, file: &str) -> Vec<PathBuf> {
     if root.is_file() {
         return Vec::new();
     }
     files_where(root, &|name| name == file)
-}
-
-/// Every file under `root` whose name passes `keep`, sorted, skipping
-/// hidden directories and `target`. `root` itself when it is a file.
-fn files_where(root: &Path, keep: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
-    fn walk(dir: &Path, keep: &dyn Fn(&str) -> bool, out: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for e in entries.flatten() {
-            let Ok(kind) = e.file_type() else { continue };
-            let name = e.file_name();
-            let name = name.to_string_lossy();
-            if kind.is_dir() {
-                if !name.starts_with('.') && name != "target" {
-                    walk(&e.path(), keep, out);
-                }
-            } else if keep(&name) {
-                out.push(e.path());
-            }
-        }
-    }
-    let mut out = Vec::new();
-    if root.is_file() {
-        out.push(root.to_path_buf());
-    } else {
-        walk(root, keep, &mut out);
-    }
-    out.sort();
-    out
 }
 
 fn check(root: &Path, json: bool) -> u8 {
@@ -485,21 +437,12 @@ fn load_with_dependencies(
     root: &Path,
     src: agl_check::PackageSource,
 ) -> Result<agl_check::build::Build, u8> {
-    let root_abs = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut failed = Vec::new();
-    let build = agl_check::build::load_build(src, &root_abs.to_string_lossy(), &mut |s, _| {
-        read_dependency(&root_abs, s).unwrap_or_else(|e| {
-            failed.push(e);
-            None
-        })
-    });
-    if !failed.is_empty() {
+    driver::load_with_dependencies(root, src).map_err(|failed| {
         for e in &failed {
             errln!("agl: {e}");
         }
-        return Err(USAGE);
-    }
-    Ok(build)
+        USAGE
+    })
 }
 
 /// The check `agl fix` repairs: `agl check`'s, without the diagnostics
@@ -512,42 +455,6 @@ fn check_for_fix(root: &Path, src: agl_check::PackageSource) -> Result<agl_check
             .retain(|d| !agl_check::build::is_build_diagnostic(d.code));
     }
     Ok(report)
-}
-
-/// A path dependency of the package at `root`: its `agl.toml` and its
-/// `src/**/*.agl` files (design 62). `Ok(None)` when there is no
-/// `agl.toml` there, and for a git package, which is not read before step
-/// 3; `Err` names a file that exists but could not be read.
-fn read_dependency(
-    root: &Path,
-    source: &agl_check::build::Source,
-) -> Result<Option<agl_check::build::Loaded>, String> {
-    let agl_check::build::Source::Path(rel) = source else {
-        return Ok(None);
-    };
-    let dir = root.join(rel);
-    let path = dir.join("agl.toml");
-    let manifest = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("{}: {e}", path.display())),
-    };
-    let mut files = Vec::new();
-    for path in agl_files(&dir.join("src")) {
-        let Some(rel) = relative(&dir, &path) else {
-            continue;
-        };
-        if !agl_check::is_source_path(&rel) {
-            continue;
-        }
-        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        files.push((rel, bytes));
-    }
-    Ok(Some(agl_check::build::Loaded {
-        source: source.clone(),
-        package: agl_check::PackageSource { manifest, files },
-        hash: None,
-    }))
 }
 
 /// A backstop on `agl fix`'s passes. Nested fixes land one level a pass
@@ -717,43 +624,10 @@ fn chosen_fixes(diags: &[Diagnostic], review: bool) -> Vec<&[diag::Edit]> {
 /// Reads a package: `agl.toml` and every source file under `src/` and
 /// `spec/`. `Err` is a reported failure's exit status.
 fn read_package(root: &Path, manifest: &Path) -> Result<agl_check::PackageSource, u8> {
-    let manifest = std::fs::read(manifest).map_err(|e| {
-        errln!("agl: {}: {e}", manifest.display());
+    driver::read_package(root, manifest).map_err(|e| {
+        errln!("agl: {e}");
         USAGE
-    })?;
-    let mut files = Vec::new();
-    let paths = agl_files(&root.join("src"))
-        .into_iter()
-        .chain(agl_files(&root.join("spec")));
-    for path in paths {
-        let Some(rel) = relative(root, &path) else {
-            continue;
-        };
-        if !agl_check::is_source_path(&rel) {
-            continue;
-        }
-        let bytes = std::fs::read(&path).map_err(|e| {
-            errln!("agl: {}: {e}", path.display());
-            USAGE
-        })?;
-        files.push((rel, bytes));
-    }
-    if files.is_empty() {
-        errln!("agl: no .agl files under {}/src or spec", root.display());
-        return Err(USAGE);
-    }
-    Ok(agl_check::PackageSource { manifest, files })
-}
-
-/// `path` relative to `root`, written with `/`.
-fn relative(root: &Path, path: &Path) -> Option<String> {
-    let rel = path.strip_prefix(root).ok()?;
-    Some(
-        rel.components()
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/"),
-    )
+    })
 }
 
 /// Prints a package report; its exit status.
@@ -849,23 +723,19 @@ fn run_cmd(root: &Path, args: &[String], json: bool) -> u8 {
 }
 
 /// The package at `root` checked and lowered with its dependencies, for
-/// `agl test` and `agl run`: the code runs against the lowered build,
-/// dependency code included (decision LK-52). Layout is not judged: no
-/// `format` diagnostic prints or stops it (spec section 14). A package
-/// with any other diagnostic prints them (as JSON with `json`); then, or
-/// when the package cannot be read, the exit status to stop with.
+/// `agl test`, `agl run` and `agl build` ([`driver::load`]). A package
+/// with a diagnostic prints them (as JSON with `json`); then, or when the
+/// package cannot be read, the exit status to stop with.
 fn lower_root(root: &Path, json: bool) -> Result<(agl_check::Report, agl_ir::Program), u8> {
-    let manifest = root.join("agl.toml");
-    if !manifest.is_file() {
-        errln!("agl: {}: not a package (no agl.toml)", root.display());
-        return Err(USAGE);
-    }
-    let src = read_package(root, &manifest)?;
-    let build = load_with_dependencies(root, src)?;
-    let (report, program) = agl_check::build::lower_build(build);
-    match program {
-        Some(program) => Ok((report, program)),
-        None => {
+    match driver::load(root) {
+        Ok(lowered) => Ok(lowered),
+        Err(driver::LoadError::Read(lines)) => {
+            for e in &lines {
+                errln!("agl: {e}");
+            }
+            Err(USAGE)
+        }
+        Err(driver::LoadError::Report(report)) => {
             let status = print_report(&report, json);
             Err(if status == OK { REPORTED } else { status })
         }

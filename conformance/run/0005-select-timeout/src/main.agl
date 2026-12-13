@@ -1,0 +1,41 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// `after` arms fire in virtual time: the shorter timer wins and the
+// elapsed time is exact. Two ready arms draw from the seeded stream.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  let late = io.clock.after(time.ms(500))
+  let soon = io.clock.after(time.ms(10))
+  let which = select {
+    _ = late.recv(io) => "late",
+    _ = soon.recv(io) => "soon",
+  }?
+  io.console.print(f"{which} at {io.clock.now().since(start).to_ms()} ms")?
+  let (atx, arx) = task.channel<String>(io, capacity: 4)
+  let (btx, brx) = task.channel<String>(io, capacity: 4)
+  for i in 0..<3 {
+    match atx.send(io, f"a{i}") {
+      _ => {},
+    }
+    match btx.send(io, f"b{i}") {
+      _ => {},
+    }
+  }
+  for _ in 0..<6 {
+    let got = select {
+      m = arx.recv(io) => f"a {string.debug(m)}",
+      m = brx.recv(io) => f"b {string.debug(m)}",
+    }?
+    io.console.print(got)?
+  }
+  let timed = select {
+    m = arx.recv(io) => f"a {string.debug(m)}",
+    _ = io.clock.after(time.ms(250)).recv(io) => "timed out",
+  }?
+  io.console.print(f"{timed} at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

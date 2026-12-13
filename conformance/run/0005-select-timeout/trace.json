@@ -1,0 +1,5 @@
+[
+{"kind":"select","at":10000000,"arms":2,"took":1},
+{"kind":"select","at":10000000,"arms":2,"took":1},
+{"kind":"select","at":10000000,"arms":2,"took":1}
+]

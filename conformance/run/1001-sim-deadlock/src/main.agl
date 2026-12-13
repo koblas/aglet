@@ -1,0 +1,16 @@
+module app
+
+import std.task
+
+// No task ready and no timer pending: a deadlock, reported as `agl run`
+// reports it (BK-37), with the trace written up to it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("waiting")?
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  match rx.recv(io)? {
+    Some(n) => io.console.print(f"got {n}")?,
+    None => io.console.print("closed")?,
+  }
+  tx.close(io)
+  return Ok(())
+}

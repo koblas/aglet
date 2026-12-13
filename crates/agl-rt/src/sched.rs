@@ -162,8 +162,9 @@ pub(crate) fn group_done<T, G>(mut tasks: impl Iterator<Item = State<T, G>>) -> 
 /// What a decision chose.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Next {
-    /// Run task `i`.
-    Run(usize),
+    /// Run task `i`, picked among `n` ready tasks: with two or more, the
+    /// pick drew (the trace records it).
+    Run(usize, usize),
     /// None is ready: wait for the clock to reach the earliest wake.
     Wait(i64),
     /// None is ready or sleeping: every task waits for another.
@@ -182,7 +183,7 @@ pub(crate) fn decide<W: Tasks>(w: &mut W, now: i64, rng: &mut SplitMix64) -> Nex
         n => Some(rng.index(n)),
     };
     if let Some(i) = at.and_then(|at| (0..w.len()).filter(|i| ready(w, i)).nth(at)) {
-        return Next::Run(i);
+        return Next::Run(i, n);
     }
     let wake = (0..w.len())
         .filter_map(|i| match w.state(i) {
@@ -453,7 +454,7 @@ pub(crate) mod run {
                     main: task(null_mut(), null_mut()),
                     live: List::new(),
                     running: null_mut(),
-                    rng: SplitMix64::new(0),
+                    rng: SplitMix64::new(crate::seed()),
                     zombie: (null_mut(), 0),
                     next_task: 1,
                     next_chan: 0,
@@ -606,8 +607,13 @@ pub(crate) mod run {
             // A decision leaves the timers alone: the earliest is looked
             // for only when no task can run.
             match super::decide(&mut w.live, now, &mut w.rng) {
-                Next::Run(i) => match w.live.get(i) {
-                    Some(t) => return t,
+                Next::Run(i, n) => match w.live.get(i) {
+                    Some(t) => {
+                        if n > 1 && crate::simulated() {
+                            trace_decision(&w.live, now, t);
+                        }
+                        return t;
+                    }
                     None => internal(b"a decision picked no task"),
                 },
                 Next::Wait(t) => cap::sleep_until(next_timer(now).map_or(t, |x| x.min(t))),
@@ -617,6 +623,25 @@ pub(crate) mod run {
                 },
             }
         }
+    }
+
+    /// Records the decision at `now` that picked `ran` among the ready
+    /// tasks of `live`, which drew: [`super::decide`] found two or more
+    /// (design 715, "The trace").
+    fn trace_decision(live: &List<*mut Task>, now: i64, ran: *mut Task) {
+        // SAFETY: live tasks are records.
+        let id = |t: *mut Task| unsafe { (*t).id };
+        let ready = (0..live.len)
+            .filter_map(|i| live.get(i))
+            // SAFETY: as above.
+            .filter(|t| matches!(unsafe { (**t).state }, State::Ready))
+            .map(id);
+        crate::trace::task(since_epoch(now), ready, id(ran));
+    }
+
+    /// `now` as nanoseconds since the simulated clock's start.
+    pub(crate) fn since_epoch(now: i64) -> u64 {
+        now.saturating_sub(cap::EPOCH).max(0).cast_unsigned()
     }
 
     /// Delivers each due `after` timer in the order made, dropping one
@@ -1210,18 +1235,18 @@ mod tests {
     fn a_channel_waiter_wakes_when_its_channel_or_scope_lets_it() {
         let mut w = Fake::new(&[State::Ready, State::Chan]);
         let mut rng = SplitMix64::new(0);
-        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(0));
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(0, 1));
         w.states[0] = State::Chan;
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Stuck);
         w.cancelled[1] = true;
-        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1));
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1, 1));
     }
 
     #[test]
     fn one_ready_task_runs_with_no_draw() {
         let mut w = Fake::new(&[Sleep(100), Ready, Done, Running]);
         let mut rng = SplitMix64::new(0);
-        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1));
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1, 1));
         assert_eq!(rng.next(), SplitMix64::new(0).next());
     }
 
@@ -1231,7 +1256,7 @@ mod tests {
         let mut rng = SplitMix64::new(0);
         let mut want = SplitMix64::new(0);
         let at = want.index(3);
-        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run([0, 2, 4][at]));
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run([0, 2, 4][at], 3));
         assert_eq!(rng.next(), want.next());
     }
 
@@ -1241,7 +1266,7 @@ mod tests {
         let mut rng = SplitMix64::new(0);
         assert_eq!(decide(&mut w, 9, &mut rng), Next::Wait(10));
         assert_eq!(w.states, [Sleep(10), Sleep(20)]);
-        assert_eq!(decide(&mut w, 10, &mut rng), Next::Run(0));
+        assert_eq!(decide(&mut w, 10, &mut rng), Next::Run(0, 1));
         assert_eq!(w.states, [Ready, Sleep(20)]);
     }
 
@@ -1249,7 +1274,7 @@ mod tests {
     fn a_sleeper_in_a_cancelled_scope_is_ready_before_its_time() {
         let mut w = Fake::new(&[Sleep(100), Sleep(50)]);
         w.cancelled[0] = true;
-        assert_eq!(decide(&mut w, 0, &mut SplitMix64::new(0)), Next::Run(0));
+        assert_eq!(decide(&mut w, 0, &mut SplitMix64::new(0)), Next::Run(0, 1));
         assert_eq!(w.states[1], Sleep(50));
     }
 
@@ -1260,18 +1285,18 @@ mod tests {
         w.groups = vec![0, 1, 1];
         let mut rng = SplitMix64::new(0);
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Wait(5));
-        assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(2));
+        assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(2, 1));
         w.states[2] = Done;
-        assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(1));
+        assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(1, 1));
         assert_eq!(w.states[0], GroupEnd(1));
         w.states[1] = Done;
-        assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(0));
+        assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(0, 1));
     }
 
     #[test]
     fn with_none_ready_or_sleeping_every_task_waits_for_another() {
         let mut w = Fake::new(&[Join(1), Join(0), Sleep(3)]);
-        assert_eq!(decide(&mut w, 3, &mut SplitMix64::new(0)), Next::Run(2));
+        assert_eq!(decide(&mut w, 3, &mut SplitMix64::new(0)), Next::Run(2, 1));
         w.states[2] = Done;
         assert_eq!(decide(&mut w, 3, &mut SplitMix64::new(0)), Next::Stuck);
     }

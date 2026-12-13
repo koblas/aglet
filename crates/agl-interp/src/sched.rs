@@ -209,6 +209,9 @@ pub(crate) struct Sched {
     pub(crate) steps: u64,
     /// Seeded like `Rand`, a stream of its own (decision TK-2).
     rng: SplitMix64,
+    /// One JSON record per draw of `rng` under a simulated `main`, in
+    /// order (design 715, "The trace").
+    pub(crate) trace: Vec<String>,
 }
 
 impl Sched {
@@ -224,6 +227,7 @@ impl Sched {
             stacks: 0,
             steps: 0,
             rng: SplitMix64::new(seed),
+            trace: Vec::new(),
         }
     }
 
@@ -267,6 +271,16 @@ impl Sched {
             Some(i) => Ok(i),
             None => internal("the scheduler's generator gave no draw"),
         }
+    }
+
+    /// The trace file of `records` (design 715, "The trace"): `[]` and a
+    /// newline when there are none, else one record a line between `[`
+    /// and `]`, joined by commas.
+    pub(crate) fn trace_file(records: &[String]) -> String {
+        if records.is_empty() {
+            return "[]\n".into();
+        }
+        format!("[\n{}\n]\n", records.join(",\n"))
     }
 
     pub(crate) fn done(&self, id: u32) -> bool {
@@ -399,7 +413,16 @@ impl World {
                 1 => ready.first().copied(),
                 n => {
                     let at = self.sched.rng.index(n).unwrap_or(0);
-                    ready.get(at).copied()
+                    let ran = ready.get(at).copied();
+                    if let (true, Some(ran)) = (self.tracing(), ran) {
+                        let ids: Vec<String> = ready.iter().map(u32::to_string).collect();
+                        let at = self.now - crate::world::EPOCH;
+                        self.sched.trace.push(format!(
+                            "{{\"kind\":\"task\",\"at\":{at},\"ready\":[{}],\"ran\":{ran}}}",
+                            ids.join(",")
+                        ));
+                    }
+                    ran
                 }
             };
             self.sched.ready = ready;
@@ -889,8 +912,9 @@ impl<'p> Interp<'p> {
             };
             let who = match t.spawned {
                 Some(at) => format!("task {i} (spawned at {})", place(at)),
-                // Under `agl run` the first task is `main` (design 586).
-                None if self.world.real.is_some() => "`main`".to_string(),
+                // Running `main`, the first task is `main` (designs 586
+                // and 715).
+                None if self.world.main => "`main`".to_string(),
                 None => "the test".to_string(),
             };
             let what = match wait {
@@ -1194,5 +1218,35 @@ mod tests {
         }
         assert!(matches!(w.decide(), Decision::Deadlock));
         drop(tx);
+    }
+
+    /// `agl-rt` `sched.rs` `trace_file_has_the_interpreter_s_form` holds
+    /// the same three texts (design 715).
+    #[test]
+    fn the_trace_file_has_one_record_a_line() {
+        let rec = |s: &str| s.to_string();
+        assert_eq!(Sched::trace_file(&[]), "[]\n");
+        assert_eq!(Sched::trace_file(&[rec("{\"a\":1}")]), "[\n{\"a\":1}\n]\n");
+        assert_eq!(
+            Sched::trace_file(&[rec("{\"a\":1}"), rec("{\"b\":2}")]),
+            "[\n{\"a\":1},\n{\"b\":2}\n]\n"
+        );
+    }
+
+    #[test]
+    fn only_a_simulated_main_records_draws() {
+        let mut w = World::new(3);
+        for _ in 0..2 {
+            blocked(&mut w, Wait::Sleep(0));
+        }
+        w.main = true;
+        assert!(matches!(w.decide(), Decision::Run(_)));
+        assert_eq!(w.sched.trace.len(), 1, "{:?}", w.sched.trace);
+        let mut t = World::new(3);
+        for _ in 0..2 {
+            blocked(&mut t, Wait::Sleep(0));
+        }
+        assert!(matches!(t.decide(), Decision::Run(_)));
+        assert!(t.sched.trace.is_empty(), "a test's world records nothing");
     }
 }

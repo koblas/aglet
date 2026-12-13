@@ -1,0 +1,32 @@
+module app
+
+import std.string
+import std.task
+
+// A `select` whose first arm's guard is false: the trace's `took` is the
+// arm's place as written, so it counts the arm that is off.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (atx, arx) = task.channel<String>(io, capacity: 4)
+  let (btx, brx) = task.channel<String>(io, capacity: 4)
+  let (ctx, crx) = task.channel<String>(io, capacity: 4)
+  for i in 0..<2 {
+    match atx.send(io, f"a{i}") {
+      _ => {},
+    }
+    match btx.send(io, f"b{i}") {
+      _ => {},
+    }
+    match ctx.send(io, f"c{i}") {
+      _ => {},
+    }
+  }
+  for _ in 0..<4 {
+    let got = select {
+      m = arx.recv(io) if args.len() > 100 => f"a {string.debug(m)}",
+      m = brx.recv(io) => f"b {string.debug(m)}",
+      m = crx.recv(io) => f"c {string.debug(m)}",
+    }?
+    io.console.print(got)?
+  }
+  return Ok(())
+}

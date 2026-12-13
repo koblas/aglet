@@ -1,0 +1,11 @@
+module app
+
+// DOC-SPEC 13: log output is one JSON object per line on standard error,
+// under the simulated `Io` as under the real one.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("start")?
+  io.log.info("to standard error")
+  io.log.warn_with("with fields", fields: [("k", "v"), ("n", "2")])
+  io.console.print("end")?
+  return Ok(())
+}

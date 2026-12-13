@@ -1,0 +1,26 @@
+module app
+
+// A trap in a task under the simulated `Io`: AR-17's report, 101, and the
+// trace up to the trap.
+fn chatter(io: Io, name: String) -> Result<(), Cancelled> {
+  for i in 0..<3 {
+    io.console.print(f"{name} {i}")?
+  }
+  return Ok(())
+}
+
+fn bump(n: Int) -> Int {
+  n + 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    a.join()?
+    b.join()?
+    g.io.console.print(f"{bump(9223372036854775807 - args.len())}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

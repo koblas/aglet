@@ -1,0 +1,25 @@
+module app
+
+// 0002 under the largest seed, 2^64 - 1: the seed reaches the compiled
+// program as an `i64` and must come back as the same `u64`, so both builds
+// draw the same order.
+fn chatter(io: Io, name: String) -> Result<(), Cancelled> {
+  for i in 0..<3 {
+    io.console.print(f"{name} {i}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    let c = g.spawn(fn(t) { chatter(t, "c") })
+    a.join()?
+    b.join()?
+    c.join()?
+    return Ok(())
+  })?
+  io.console.print("done")?
+  return Ok(())
+}

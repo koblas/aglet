@@ -243,6 +243,9 @@ pub(crate) struct World {
     /// the virtual one follows. The natives that reach the host branch
     /// on it.
     pub(crate) real: Option<crate::host::Wall>,
+    /// Set while a program's `main` runs, with the real `Io` or a
+    /// simulated one (design 715), rather than a test.
+    pub(crate) main: bool,
 }
 
 impl Default for World {
@@ -287,7 +290,14 @@ impl World {
             forall: SplitMix64::new(SplitMix64::new(seed).next()),
             forall_failed: false,
             real: None,
+            main: false,
         }
+    }
+
+    /// Whether the scheduler's draws are recorded: under a simulated
+    /// `main` only (design 715, "The trace").
+    pub(crate) fn tracing(&self) -> bool {
+        self.main && self.real.is_none()
     }
 
     /// The world `agl run` gives `main` (design 586): the clock starts at
@@ -378,6 +388,7 @@ impl World {
             forall: SplitMix64::new(0),
             forall_failed: false,
             real: None,
+            main: false,
         }
     }
 

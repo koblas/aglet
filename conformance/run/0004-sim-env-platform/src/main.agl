@@ -1,0 +1,27 @@
+module app
+
+import std.env
+
+// The simulated `Io`'s environment is empty and its platform is Linux on
+// X64, whatever the host is (DOC-SPEC 13 "Platform.").
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.env.get("PATH") {
+    Some(_) => io.console.print("PATH set")?,
+    None => io.console.print("PATH unset")?,
+  }
+  // The harness runs the built program with `AGL_PROBE` set on the host.
+  match io.env.get("AGL_PROBE") {
+    Some(_) => io.console.print("AGL_PROBE set")?,
+    None => io.console.print("AGL_PROBE unset")?,
+  }
+  let p = io.env.platform()
+  match p.os {
+    env.Linux => io.console.print("os Linux")?,
+    _ => io.console.print("os other")?,
+  }
+  match p.arch {
+    env.X64 => io.console.print("arch X64")?,
+    _ => io.console.print("arch other")?,
+  }
+  return Ok(())
+}

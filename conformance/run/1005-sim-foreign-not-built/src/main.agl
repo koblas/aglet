@@ -1,0 +1,11 @@
+module app
+
+pub foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+// A foreign function under the simulated `main`: no stand-in can be set
+// outside a test, so it stops as not built, exit 2.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  io.console.print(f"{bound(3)}")?
+  return Ok(())
+}

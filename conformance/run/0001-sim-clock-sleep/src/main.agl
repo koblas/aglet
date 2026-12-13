@@ -1,0 +1,15 @@
+module app
+
+import std.time
+
+// DOC-SPEC 15: a run case's `main` receives a simulated `Io`, so virtual
+// time is exact. The clock moves only by the sleep, which takes no host time.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.console.print(f"before {io.clock.now().since(start).to_ms()} ms")?
+  io.clock.sleep(time.seconds(2))?
+  io.console.print(f"elapsed {io.clock.now().since(start).to_ms()} ms")?
+  io.clock.sleep(time.ms(250))?
+  io.console.print(f"elapsed {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

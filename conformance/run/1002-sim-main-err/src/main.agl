@@ -1,0 +1,28 @@
+module app
+
+import std.time
+
+pub type Problem =
+  | Late(ms: Int)
+
+impl Show for Problem {
+  fn show(self) -> String {
+    match self {
+      Late(ms) => f"late by {ms} ms",
+    }
+  }
+}
+
+fn wait(io: Io) -> Result<Int, Problem | Cancelled> {
+  let start = io.clock.now()
+  io.clock.sleep(time.ms(1500))?
+  return Err(Late(io.clock.now().since(start).to_ms()))
+}
+
+// `main` returning `Err` under the simulated `Io`: AR-2's report, exit 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), Problem | Cancelled> {
+  io.console.print("start")?
+  let n = wait(io)?
+  io.console.print(f"{n}")?
+  return Ok(())
+}
