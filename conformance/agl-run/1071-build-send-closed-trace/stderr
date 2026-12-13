@@ -1,0 +1,4 @@
+error: Closed
+  return trace:
+    src/main.agl:9:3   send
+    src/main.agl:9:17  ?

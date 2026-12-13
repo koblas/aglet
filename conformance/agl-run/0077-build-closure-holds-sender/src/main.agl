@@ -1,0 +1,83 @@
+module app
+
+import std.task
+
+// DOC-SPEC 10 rule 1: a closure that captures a `Sender` holds it to the end
+// of the closure's own scope. `arm` returns a closure that is the only
+// holder of `tx`; it is last called early, and the channel closes only when
+// `ping` goes out of scope at the end of `pinger`, after its lines. `watch`
+// returns one whose type shows no `Io` and no handle (a closure cannot
+// capture a capability, so it cannot send; it holds `tx` all the same):
+// the channel closes only when `hold` goes at the end of `holder`.
+fn arm(g: Group, n: Int) -> fn(Io, Int) -> Bool {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 4)
+  let reader = g.spawn(fn(t) -> Result<(), Cancelled> {
+    while let Some(n) = rx.recv(t)? {
+      t.console.print(f"reader got {n}")?
+    }
+    t.console.print("reader sees closed")?
+    return Ok(())
+  })
+  if n > 100 {
+    reader.cancel()
+  }
+  return fn(io: Io, k: Int) -> Bool {
+    return match tx.send(io, k) {
+      Ok(_) => true,
+      Err(_) => false,
+    }
+  }
+}
+
+fn pinger(g: Group, n: Int) -> Result<(), Cancelled> {
+  let ping = arm(g, n)
+  g.io.console.print(f"sent {ping(g.io, 1)}")?
+  g.io.checkpoint()?
+  g.io.console.print("pinger after last use")?
+  g.io.checkpoint()?
+  g.io.checkpoint()?
+  g.io.console.print("pinger ends")?
+  return Ok(())
+}
+
+fn watch(g: Group, n: Int) -> fn(Int) -> Bool {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 4)
+  let watcher = g.spawn(fn(t) -> Result<(), Cancelled> {
+    while let Some(n) = rx.recv(t)? {
+      t.console.print(f"watcher got {n}")?
+    }
+    t.console.print("watcher sees closed")?
+    return Ok(())
+  })
+  if n > 100 {
+    watcher.cancel()
+  }
+  return fn(k: Int) -> Bool {
+    let (_, m) = (tx, k)
+    return m > 0
+  }
+}
+
+fn holder(g: Group, n: Int) -> Result<(), Cancelled> {
+  let hold = watch(g, n)
+  g.io.console.print(f"held {hold(2)}")?
+  g.io.checkpoint()?
+  g.io.console.print("holder after last use")?
+  g.io.checkpoint()?
+  g.io.checkpoint()?
+  g.io.console.print("holder ends")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    pinger(g, args.len())?
+    g.io.checkpoint()?
+    g.io.checkpoint()?
+    holder(g, args.len())?
+    g.io.checkpoint()?
+    g.io.checkpoint()?
+    g.io.console.print("body ends")?
+    return Ok(())
+  })
+}

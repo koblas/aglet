@@ -1,0 +1,12 @@
+b Some("b0")
+a Some("a0")
+b Some("b1")
+a Some("a1")
+sent Ok(())
+b Some("b2")
+every arm off
+left over Some("msg4")
+body sends
+woke with d Some(1)
+woke with c Some(2)
+body ends

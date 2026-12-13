@@ -1,0 +1,75 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Select rules 1-8 and TK-16, TK-17, TK-22: with several arms
+// ready, one draw of the scheduler's stream picks among them in written
+// order; a false guard skips its arm; `else` runs when every arm is off; a
+// `send` arm not chosen releases its `String` message; a select with
+// nothing ready waits, and is woken by a sender; a waiting select whose
+// group ends gets `Err(Cancelled)`.
+fn pick(io: Io, a: Receiver<String>, out: Sender<String>, n: Int; b: Receiver<String>, open: Bool)
+  -> Result<String, Cancelled>
+{
+  return select {
+    m = a.recv(io) if open => f"a {string.debug(m)}",
+    m = b.recv(io) => f"b {string.debug(m)}",
+    r = out.send(io, f"msg{n}") if n % 2 == 0 => f"sent {string.debug(r)}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (atx, arx) = task.channel<String>(io, capacity: 4)
+  let (btx, brx) = task.channel<String>(io, capacity: 4)
+  let (otx, orx) = task.channel<String>(io, capacity: 1)
+  for i in 0..<3 {
+    match atx.send(io, f"a{i}") {
+      _ => {},
+    }
+    match btx.send(io, f"b{i}") {
+      _ => {},
+    }
+  }
+  for n in 0..<6 {
+    io.console.print(pick(io, arx, otx, n + args.len(), b: brx, open: n < 4)?)?
+  }
+  let off = select {
+    m = arx.recv(io) if args.len() > 100 => f"a {string.debug(m)}",
+    else => "every arm off",
+  }?
+  io.console.print(off)?
+  io.console.print(f"left over {string.debug(orx.recv(io)?)}")?
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (ctx, crx) = task.channel<Int>(g.io, capacity: 1)
+    let (dtx, drx) = task.channel<Int>(g.io, capacity: 1)
+    let waiter = g.spawn(fn(t) -> Result<(), Cancelled> {
+      for _ in 0..<2 {
+        let got = select {
+          m = crx.recv(t) => f"c {string.debug(m)}",
+          m = drx.recv(t) => f"d {string.debug(m)}",
+        }?
+        t.console.print(f"woke with {got}")?
+      }
+      let last = select {
+        m = crx.recv(t) => f"c {string.debug(m)}",
+      }
+      t.log.info(f"last select {string.debug(last)}")
+      return Ok(())
+    })
+    g.io.console.print("body sends")?
+    match dtx.send(g.io, 1) {
+      _ => {},
+    }
+    g.io.checkpoint()?
+    match ctx.send(g.io, 2) {
+      _ => {},
+    }
+    g.io.checkpoint()?
+    g.io.console.print("body ends")?
+    if args.len() > 100 {
+      waiter.join()?
+    }
+    return Ok(())
+  })
+}

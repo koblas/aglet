@@ -45,8 +45,18 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
             .map_or_else(|| ValTy::Other(format!("{t:?}")), ValTy::Param),
         Ty::Named(Def::Prelude("Io"), _) => ValTy::Io,
         Ty::Named(Def::Prelude("Group"), _) => ValTy::Group,
-        Ty::Named(Def::Prelude("Task"), args) => match args.as_slice() {
-            [t] => ValTy::Task(Box::new(walk(ids, t, params, depth + 1))),
+        Ty::Named(
+            d @ (Def::Prelude("Task" | "Sender" | "Receiver") | Def::Std("task", "Locked")),
+            args,
+        ) => match (d, args.as_slice()) {
+            (Def::Prelude("Task"), [x]) => ValTy::Task(Box::new(walk(ids, x, params, depth + 1))),
+            (Def::Prelude("Sender"), [x]) => {
+                ValTy::Sender(Box::new(walk(ids, x, params, depth + 1)))
+            }
+            (Def::Prelude("Receiver"), [x]) => {
+                ValTy::Receiver(Box::new(walk(ids, x, params, depth + 1)))
+            }
+            (Def::Std(..), [x]) => ValTy::Locked(Box::new(walk(ids, x, params, depth + 1))),
             _ => ValTy::Other(format!("{t:?}")),
         },
         Ty::Named(Def::Std("time", "Instant"), _) => ValTy::Instant,

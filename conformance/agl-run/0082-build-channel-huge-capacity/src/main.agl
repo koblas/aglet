@@ -1,0 +1,46 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Channels: a capacity bounds what may queue, it does not
+// reserve room. Channels of `Int` and of `String` with the largest
+// capacities take messages and give them back in order.
+fn ints(io: Io, cap: Positive) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: cap)
+  for i in 0..<10 {
+    match tx.send(io, i * 7) {
+      Ok(_) => {},
+      Err(_) => io.console.print("closed")?,
+    }
+  }
+  tx.close(io)
+  var sum = 0
+  while let Some(m) = rx.recv(io)? {
+    sum = sum + m
+  }
+  io.console.print(f"ints {cap}: {sum}")?
+  return Ok(())
+}
+
+fn words(io: Io, cap: Positive) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<String>(io, capacity: cap)
+  for w in ["seven", "eight", "nine", "ten", "eleven"] {
+    match tx.send(io, w) {
+      Ok(_) => {},
+      Err(_) => io.console.print("closed")?,
+    }
+  }
+  io.console.print(string.debug(rx.recv(io)?))?
+  io.console.print(string.debug(rx.recv(io)?))?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  ints(io, (4611686018427387904 + k).max(1))?
+  ints(io, (9223372036854775807 - k).max(1))?
+  words(io, (4611686018427387904 + k).max(1))?
+  words(io, (9223372036854775807 - k).max(1))?
+  return Ok(())
+}

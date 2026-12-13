@@ -1,0 +1,56 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Channels: after `close`, `send` gives `Err(Closed)` and
+// `recv` drains the buffer, then gives `None`; once the last `Receiver` is
+// released, `send` gives `Err(Closed)`; a task waiting in `recv` when its
+// group ends unjoined gets `Err(Cancelled)` (TK-5) and logs it. `String` messages left
+// in a buffer are released with the channel.
+fn try_send(io: Io, tx: Sender<String>, m: String) -> String {
+  return match tx.send(io, m) {
+    Ok(_) => "ok",
+    Err(e) => string.debug(e),
+  }
+}
+
+fn lonely(io: Io) -> Sender<String> {
+  let (tx, _) = task.channel<String>(io, capacity: 4)
+  return tx
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<String>(io, capacity: 3)
+  io.console.print(try_send(io, tx, "one"))?
+  io.console.print(try_send(io, tx, f"two{args.len()}"))?
+  tx.close(io)
+  tx.close(io)
+  io.console.print(try_send(io, tx, "three"))?
+  io.console.print(string.debug(rx.recv(io)?))?
+  io.console.print(string.debug(rx.recv(io)?))?
+  io.console.print(string.debug(rx.recv(io)?))?
+  let gone = lonely(io)
+  io.console.print(try_send(io, gone, "nobody"))?
+  let (ktx, krx) = task.channel<String>(io, capacity: 2)
+  io.console.print(try_send(io, ktx, f"kept{args.len()}"))?
+  io.console.print(try_send(io, ktx, f"spare{args.len()}"))?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let (wtx, wrx) = task.channel<Int>(g.io, capacity: 1)
+    let waiter = g.spawn(fn(t) {
+      let seen = match wrx.recv(t) {
+        Ok(m) => f"waiter got {string.debug(m)}",
+        Err(e) => f"waiter {string.debug(e)}",
+      }
+      t.log.info(seen)
+    })
+    g.io.checkpoint()?
+    if args.len() > 100 {
+      waiter.join()
+      wtx.close(g.io)
+    }
+    return Ok(())
+  })?
+  io.console.print(f"left {string.debug(krx.recv(io)?)}")?
+  return Ok(())
+}

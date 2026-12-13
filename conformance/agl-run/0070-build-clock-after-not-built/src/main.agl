@@ -2,8 +2,8 @@ module app
 
 import std.time
 
-// Decision BK-4: `Clock.after` is not compiled yet (#711), so `agl build`
-// refuses this program; `agl run` runs it.
+// `Clock.after` (DOC-SPEC 11 Timers): its `Receiver` gets the `Instant`
+// once the timer fires, under `agl build` as under `agl run` (design 711).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   match io.clock.after(time.ms(1)).recv(io)? {
     Some(_) => io.console.print("fired")?,

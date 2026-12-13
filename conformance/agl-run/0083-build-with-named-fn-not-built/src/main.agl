@@ -1,0 +1,17 @@
+module app
+
+import std.task
+
+// `Locked.with` of a named function: `agl run` runs it on the cell's
+// value; a build refuses it for now, since only a literal is known to
+// take its `mut` parameter by pointer (#734).
+fn bump(v: mut Int) -> Int {
+  v = v + 1
+  return v
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(io, 1 + args.len())
+  io.console.print(f"{cell.with(io, bump)?}")?
+  return Ok(())
+}

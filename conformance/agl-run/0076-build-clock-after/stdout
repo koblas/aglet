@@ -1,0 +1,5 @@
+fired true, waited true
+again none true
+channel Some("ready0")
+timed out
+soon

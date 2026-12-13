@@ -2,8 +2,8 @@ module app
 
 import std.task
 
-// Decision BK-4: `task.locked` is not compiled yet (#711), so `agl build`
-// refuses this program; `agl run` runs it.
+// `task.locked` and `Locked.read` (DOC-SPEC 11 Shared state): `agl build`
+// and `agl run` print the same (design 711).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, args.len())
   match cell.read(io) {

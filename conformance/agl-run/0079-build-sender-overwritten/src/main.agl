@@ -1,0 +1,55 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 10 rule 1 (last sentence) and TK-25: a `Sender` that an
+// assignment overwrites is released at that assignment, through a `mut`
+// parameter too, so a reader waiting on its channel sees it closed before
+// the writer's next line. A `_` in a destructure releases its handle at
+// once: `send` on the kept `Sender` gives `Err(Closed)`.
+fn open(g: Group, name: String, n: Int) -> Sender<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let listener = g.spawn(fn(t) -> Result<(), Cancelled> {
+    while let Some(m) = rx.recv(t)? {
+      t.console.print(f"{name} got {m}")?
+    }
+    t.console.print(f"{name} closed")?
+    return Ok(())
+  })
+  if n > 100 {
+    listener.cancel()
+  }
+  return tx
+}
+
+fn swap(io: Io, tx: mut Sender<Int>; other: Sender<Int>) -> Result<(), Cancelled> {
+  tx = other
+  io.checkpoint()?
+  io.console.print("swap after assignment")?
+  match tx.send(io, 3) {
+    Ok(_) => {},
+    Err(_) => io.console.print("send failed")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (lone, _) = task.channel<Int>(io, capacity: 1)
+  io.console.print(f"lone {string.debug(lone.send(io, 1))}")?
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let n = args.len()
+    var tx = open(g, "a", n)
+    match tx.send(g.io, 1 + n) {
+      Ok(_) => {},
+      Err(_) => g.io.console.print("send failed")?,
+    }
+    tx = open(g, "b", n)
+    g.io.checkpoint()?
+    g.io.console.print("body after assignment")?
+    swap(g.io, mut tx, other: open(g, "c", n))?
+    g.io.checkpoint()?
+    g.io.console.print("body ends")?
+    return Ok(())
+  })
+}

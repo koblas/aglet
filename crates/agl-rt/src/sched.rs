@@ -58,6 +58,8 @@ pub(crate) enum State<T, G> {
     Join(T),
     /// Until every task of the group ends.
     GroupEnd(G),
+    /// In `send`, `recv` or `select`, as the task's record says.
+    Chan,
     Done,
 }
 
@@ -74,6 +76,54 @@ pub(crate) trait Tasks {
     fn done(&self, t: Self::Task) -> bool;
     /// Whether every task of group `g` not yet joined has ended.
     fn all_done(&self, g: Self::Group) -> bool;
+    /// Whether task `i`, in [`State::Chan`], can go on: a scope it waits
+    /// through is cancelled, or an operation it waits for can complete.
+    fn chan_ready(&self, i: usize) -> bool;
+}
+
+/// Writes `v` in decimal.
+pub(crate) fn number(v: u64, put: &mut dyn FnMut(&[u8])) {
+    let mut buf = [0u8; 24];
+    let at = crate::decimal(v, false, &mut buf);
+    put(buf.get(at..).unwrap_or_default());
+}
+
+/// The text of a deadlock report line's subject (`agl-interp`
+/// `deadlock_report`): `main`, or task `id` spawned at `spawned`.
+pub(crate) fn write_who(id: u64, spawned: &[u8], put: &mut dyn FnMut(&[u8])) {
+    if id == 0 {
+        put(b"`main`");
+        return;
+    }
+    put(b"task ");
+    number(id, put);
+    put(b" (spawned at ");
+    put(spawned);
+    put(b")");
+}
+
+/// What a task in `state` waits for, after ` waits at <loc> `, when the
+/// state is no channel wait: `for task N to end` (`joined` is N), `for
+/// the tasks of the group opened at <loc>`, `for the clock`.
+pub(crate) fn write_state<T, G>(
+    state: State<T, G>,
+    joined: u64,
+    opened: &[u8],
+    put: &mut dyn FnMut(&[u8]),
+) {
+    match state {
+        State::Join(_) => {
+            put(b"for task ");
+            number(joined, put);
+            put(b" to end");
+        }
+        State::GroupEnd(_) => {
+            put(b"for the tasks of the group opened at ");
+            put(opened);
+        }
+        State::Sleep(_) => put(b"for the clock"),
+        State::Ready | State::Running | State::Chan | State::Done => {}
+    }
 }
 
 /// Makes ready each blocked task that can go on, until nothing more
@@ -88,6 +138,7 @@ pub(crate) fn refresh<W: Tasks>(w: &mut W, now: i64) {
                 Some(State::Sleep(until)) => w.cancelled(i) || now >= until,
                 Some(State::Join(t)) => w.done(t),
                 Some(State::GroupEnd(g)) => w.all_done(g),
+                Some(State::Chan) => w.chan_ready(i),
                 _ => continue,
             };
             if ready {
@@ -219,8 +270,9 @@ pub(crate) fn admit(live: usize, len: usize) -> Result<*mut u8, &'static [u8]> {
 }
 
 #[cfg(not(test))]
-mod run {
+pub(crate) mod run {
     use super::{Next, SplitMix64, Tasks};
+    use crate::chan::{self, Chan, Wait};
     use crate::count::Drop;
     use crate::sys::{alloc, die, err};
     use crate::{Regs, agl_stack_bytes, arch, cap, free, realloc, stack_size, trap_with};
@@ -273,6 +325,13 @@ mod run {
         outcome: Outcome,
         /// Cancelled: the group's end need not cancel it.
         settled: bool,
+        /// 0 for `main`, then in spawn order, never reused.
+        id: u64,
+        /// The site it was spawned at, and where it last blocked.
+        spawned: i32,
+        at: i32,
+        /// What it waits for in [`super::State::Chan`].
+        wait: Wait,
     }
 
     #[repr(C)]
@@ -284,6 +343,8 @@ mod run {
         tasks: List<*mut Task>,
         /// The first task to end in a trap (TK-7).
         failure: *mut Task,
+        /// The site of the `io.group` call.
+        opened: i32,
     }
 
     /// A growable array of raw `malloc` memory.
@@ -333,6 +394,22 @@ mod run {
             self.len -= 1;
         }
 
+        /// Keeps the entries `keep` says to, in order, in one pass.
+        fn retain(&mut self, mut keep: impl FnMut(T) -> bool) {
+            let mut kept = 0;
+            for i in 0..self.len {
+                // SAFETY: `kept <= i < len`, both inside the block.
+                unsafe {
+                    let v = *self.ptr.add(i);
+                    if keep(v) {
+                        self.ptr.add(kept).write(v);
+                        kept += 1;
+                    }
+                }
+            }
+            self.len = kept;
+        }
+
         fn free(&mut self) {
             // SAFETY: null or a block `realloc` returned, freed once.
             unsafe { free(self.ptr.cast()) };
@@ -350,6 +427,16 @@ mod run {
         rng: SplitMix64,
         /// The stack of a task that ended, unmapped once another runs.
         zombie: (*mut u8, usize),
+        /// The ids the next task and the next channel get.
+        next_task: u64,
+        next_chan: u64,
+        /// The channels with an `after` timer pending, in the order made;
+        /// each entry holds a reference to its record.
+        timers: List<*mut Chan>,
+        /// No listed timer fires before this; `i64::MAX` with none.
+        timer_due: i64,
+        /// A listed timer's last `Receiver` went since the last walk.
+        timer_gone: bool,
     }
 
     static WORLD: AtomicPtr<World> = AtomicPtr::new(null_mut());
@@ -368,6 +455,11 @@ mod run {
                     running: null_mut(),
                     rng: SplitMix64::new(0),
                     zombie: (null_mut(), 0),
+                    next_task: 1,
+                    next_chan: 0,
+                    timers: List::new(),
+                    timer_due: i64::MAX,
+                    timer_gone: false,
                 });
                 (*w).running = &raw mut (*w).main;
                 (*w).main.state = State::Running;
@@ -401,11 +493,15 @@ mod run {
             drop: None,
             outcome: Outcome::Running,
             settled: false,
+            id: 0,
+            spawned: -1,
+            at: -1,
+            wait: Wait::None,
         }
     }
 
     /// A runtime fault that is not a trap: status 4.
-    fn internal(what: &[u8]) -> ! {
+    pub(crate) fn internal(what: &[u8]) -> ! {
         err(b"agl: internal error: ");
         err(what);
         err(b"\n");
@@ -414,7 +510,7 @@ mod run {
 
     /// Whether a blocking call through `s` gives `Err(Cancelled)`: `s` or
     /// an ancestor is cancelled.
-    fn blocked(mut s: *mut Scope) -> bool {
+    pub(crate) fn blocked(mut s: *mut Scope) -> bool {
         // SAFETY: scopes outlive the calls made through them.
         unsafe {
             while !s.is_null() {
@@ -478,6 +574,24 @@ mod run {
         fn all_done(&self, g: *mut Group) -> bool {
             all_done(g)
         }
+
+        fn chan_ready(&self, i: usize) -> bool {
+            // SAFETY: as above.
+            let Some((wait, scope)) = self.get(i).map(|t| unsafe { ((*t).wait, (*t).waits_in) })
+            else {
+                return false;
+            };
+            // SAFETY: a waiter's channels are held by its ends.
+            let ch = |c: *mut Chan| unsafe { &*c };
+            match wait {
+                Wait::None => false,
+                Wait::Recv(c) => blocked(scope) || ch(c).recv_ready(),
+                Wait::Send(c) => blocked(scope) || ch(c).send_ready(),
+                Wait::Select(a, n) => chan::arms(a, n)
+                    .iter()
+                    .any(|arm| chan::arm_ready(arm, |s| blocked(s.cast()))),
+            }
+        }
     }
 
     /// One scheduling decision (`World::decide`): the next task to run.
@@ -487,16 +601,152 @@ mod run {
     fn decide() -> *mut Task {
         loop {
             let now = cap::agl_rt_clock_now();
+            fire_timers(now);
             let w = world();
+            // A decision leaves the timers alone: the earliest is looked
+            // for only when no task can run.
             match super::decide(&mut w.live, now, &mut w.rng) {
                 Next::Run(i) => match w.live.get(i) {
                     Some(t) => return t,
                     None => internal(b"a decision picked no task"),
                 },
-                Next::Wait(t) => cap::sleep_until(t),
-                Next::Stuck => internal(b"every task waits for another"),
+                Next::Wait(t) => cap::sleep_until(next_timer(now).map_or(t, |x| x.min(t))),
+                Next::Stuck => match next_timer(now) {
+                    Some(t) => cap::sleep_until(t),
+                    None => deadlock(),
+                },
             }
         }
+    }
+
+    /// Delivers each due `after` timer in the order made, dropping one
+    /// whose `Receiver` is gone (`World::fire_timers`; TK-4, TK-18).
+    /// The list is walked only when a timer may be due or one's
+    /// `Receiver` went: otherwise each entry would stay as it is.
+    fn fire_timers(now: i64) {
+        let w = world();
+        if now < w.timer_due && !w.timer_gone {
+            return;
+        }
+        let mut due = i64::MAX;
+        w.timers.retain(|c| {
+            let keep = chan::fire(c, now);
+            if keep {
+                due = chan::timer_after(c, now).map_or(due, |t| due.min(t));
+            } else {
+                chan::unhold(c);
+            }
+            keep
+        });
+        w.timer_due = due;
+        w.timer_gone = false;
+    }
+
+    /// The last `Receiver` of a channel with a pending timer went: the
+    /// next decision drops the timer (TK-18).
+    pub(crate) fn timer_gone() {
+        world().timer_gone = true;
+    }
+
+    /// The earliest pending timer after `now` that can be seen.
+    fn next_timer(now: i64) -> Option<i64> {
+        let timers = &world().timers;
+        (0..timers.len)
+            .filter_map(|i| timers.get(i))
+            .filter_map(|c| chan::timer_after(c, now))
+            .min()
+    }
+
+    /// No task can run and nothing is pending (DOC-SPEC 11 Scheduling;
+    /// TK-9, BK-37): the report `agl run` writes, one line per blocked
+    /// task in id order, then exit 101 at once, nothing unwound.
+    fn deadlock() -> ! {
+        let w = world();
+        let mut put = |b: &[u8]| err(b);
+        put(crate::sys::loc(w.main.at));
+        put(b": deadlock: no task can run\n");
+        for i in 0..w.live.len {
+            let Some(t) = w.live.get(i) else { continue };
+            // SAFETY: live tasks are records; a joined task's and a
+            // group's live while waited for.
+            unsafe {
+                let state = (*t).state;
+                if matches!(state, State::Ready | State::Running | State::Done) {
+                    continue;
+                }
+                put(b"  ");
+                super::write_who((*t).id, crate::sys::loc((*t).spawned), &mut put);
+                put(b" waits at ");
+                put(crate::sys::loc((*t).at));
+                put(b" ");
+                let joined = match state {
+                    State::Join(j) => (*j).id,
+                    _ => 0,
+                };
+                let opened = match state {
+                    State::GroupEnd(g) => crate::sys::loc((*g).opened),
+                    _ => b"",
+                };
+                super::write_state(state, joined, opened, &mut put);
+                chan::write_wait((*t).wait, &mut put);
+                put(b"\n");
+            }
+        }
+        die(101)
+    }
+
+    /// The clock a timer is set by.
+    pub(crate) fn now() -> i64 {
+        cap::agl_rt_clock_now()
+    }
+
+    /// A fresh channel id.
+    pub(crate) fn new_chan_id() -> u64 {
+        let w = world();
+        let id = w.next_chan;
+        w.next_chan += 1;
+        id
+    }
+
+    /// Lists pending timer `c`, whose reference the list now holds.
+    pub(crate) fn add_timer(c: *mut Chan) {
+        let w = world();
+        w.timers.push(c);
+        // SAFETY: the list now holds the record.
+        if let Some(t) = unsafe { (*c).timer } {
+            w.timer_due = w.timer_due.min(t);
+        }
+    }
+
+    /// `main` returned: the timers still pending never fire, and the list
+    /// lets go of their channels.
+    pub(crate) fn drop_timers() {
+        let mut timers = core::mem::replace(&mut world().timers, List::new());
+        for i in 0..timers.len {
+            if let Some(c) = timers.get(i) {
+                chan::unhold(c);
+            }
+        }
+        timers.free();
+    }
+
+    /// One draw among `n` ready choices (TK-16): none below 2.
+    pub(crate) fn draw(n: usize) -> usize {
+        if n < 2 { 0 } else { world().rng.index(n) }
+    }
+
+    /// The running task blocks on channels in `wait` through `scope`, at
+    /// `site`, until a decision picks it again.
+    pub(crate) fn block(wait: Wait, scope: *mut Scope, site: i32) {
+        let me = world().running;
+        // SAFETY: the running task's record.
+        unsafe {
+            (*me).wait = wait;
+            (*me).at = site;
+        }
+        pause(State::Chan, scope);
+        // SAFETY: as above.
+        unsafe { (*me).wait = Wait::None };
     }
 
     /// Unmaps the stack of a task that ended, now that it no longer runs.
@@ -543,9 +793,12 @@ mod run {
 
     /// A switch point where the running task could go on (TK-3). With no
     /// other task alive the decision is the running task, unseen.
-    fn yield_now() {
+    pub(crate) fn yield_now() {
         if world().live.len > 1 {
             pause(State::Ready, null_mut());
+        } else {
+            // The decision `agl run` makes here still fires timers.
+            fire_timers(cap::agl_rt_clock_now());
         }
     }
 
@@ -602,7 +855,7 @@ mod run {
 
     /// `io.group`: a group whose scope is a child of `parent`.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_group_open(parent: *mut Scope) -> *mut Group {
+    pub extern "C" fn agl_rt_group_open(parent: *mut Scope, site: i32) -> *mut Group {
         let g: *mut Group = alloc(core::mem::size_of::<Group>()).cast();
         // SAFETY: a fresh block the size of a `Group`.
         unsafe {
@@ -613,6 +866,7 @@ mod run {
                 },
                 tasks: List::new(),
                 failure: null_mut(),
+                opened: site,
             });
         }
         g
@@ -641,6 +895,7 @@ mod run {
                 }
             }
             while !all_done(g) {
+                (*world().running).at = (*g).opened;
                 pause(State::GroupEnd(g), null_mut());
             }
             for i in 0..(*g).tasks.len {
@@ -712,6 +967,9 @@ mod run {
             (*t).size = size;
             (*t).drop = drop;
             (*t).sp = arch::init_stack(stack.add(len), start, t.cast());
+            (*t).id = w.next_task;
+            (*t).spawned = site;
+            w.next_task += 1;
             (*g).tasks.push(t);
         }
         w.live.push(t);
@@ -782,12 +1040,13 @@ mod run {
     /// (TK-6). The join takes the handle, so the task's record and slot
     /// are freed and its group forgets it.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_join(t: *mut Task, out: *mut u8) -> i32 {
+    pub extern "C" fn agl_rt_join(t: *mut Task, out: *mut u8, site: i32) -> i32 {
         yield_now();
         // SAFETY: a handle names a record until it is joined or its group
         // ends; `out` holds the task's `size`-byte value.
         unsafe {
             while !done(t) {
+                (*world().running).at = site;
                 pause(State::Join(t), null_mut());
             }
             let code = match (*t).outcome {
@@ -896,6 +1155,11 @@ mod tests {
         }
 
         /// The tasks of group `g` are those in it, less the one ending it.
+        /// A channel waiter here goes on when its scope is cancelled.
+        fn chan_ready(&self, i: usize) -> bool {
+            self.cancelled[i]
+        }
+
         fn all_done(&self, g: usize) -> bool {
             group_done(
                 (0..self.len())
@@ -918,6 +1182,40 @@ mod tests {
     }
 
     use State::{Done, GroupEnd, Join, Ready, Running, Sleep};
+
+    #[test]
+    fn deadlock_lines_name_the_task_and_what_it_waits_for() {
+        let line = |id: u64, state: State<usize, usize>| {
+            let mut out = Vec::new();
+            let mut put = |b: &[u8]| out.extend_from_slice(b);
+            write_who(id, b"src/main.agl:4:5", &mut put);
+            put(b" waits at src/main.agl:9:1 ");
+            write_state(state, 7, b"src/main.agl:2:3", &mut put);
+            String::from_utf8(out).unwrap()
+        };
+        assert_eq!(
+            line(3, State::GroupEnd(0)),
+            "task 3 (spawned at src/main.agl:4:5) waits at src/main.agl:9:1 \
+             for the tasks of the group opened at src/main.agl:2:3"
+        );
+        assert_eq!(
+            line(0, State::Join(1)),
+            "`main` waits at src/main.agl:9:1 for task 7 to end"
+        );
+        // A channel wait's text comes from the task's record.
+        assert_eq!(line(0, State::Chan), "`main` waits at src/main.agl:9:1 ");
+    }
+
+    #[test]
+    fn a_channel_waiter_wakes_when_its_channel_or_scope_lets_it() {
+        let mut w = Fake::new(&[State::Ready, State::Chan]);
+        let mut rng = SplitMix64::new(0);
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(0));
+        w.states[0] = State::Chan;
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Stuck);
+        w.cancelled[1] = true;
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1));
+    }
 
     #[test]
     fn one_ready_task_runs_with_no_draw() {

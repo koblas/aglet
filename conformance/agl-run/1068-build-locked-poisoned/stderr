@@ -1,0 +1,11 @@
+{"level":"info","message":"watch 0: [\"seed0\"]"}
+{"level":"info","message":"watch 1: [\"seed0\"]"}
+{"level":"info","message":"watch 2: [\"seed0\"]"}
+{"level":"info","message":"watch 3: [\"seed0\"]"}
+{"level":"info","message":"watch 4: Poisoned"}
+{"level":"info","message":"watch cancelled: Cancelled"}
+src/main.agl:17:15: trap Overflow: the result does not fit `Int`
+  src/main.agl:17:15
+  src/main.agl:14:10
+  src/main.agl:56:35
+  src/main.agl:56:19

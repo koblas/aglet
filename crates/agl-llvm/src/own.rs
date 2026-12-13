@@ -5,7 +5,7 @@
 //! its value is moved or released there rather than at its scope's end
 //! (BK-18). Walks with an explicit stack, as every consumer of the IR does.
 
-use agl_ir::{Arg, Expr, Lambda, Pat, Slot, Stmt, ValTy};
+use agl_ir::{Arg, Expr, Lambda, Pat, Slot, Stmt, TypeId, TypeInfo, ValTy};
 use std::collections::{HashMap, HashSet};
 
 /// The last uses of the slots a body binds with a plain `let`.
@@ -21,12 +21,17 @@ pub(crate) struct LastUses {
 }
 
 /// The last uses of every slot `body` binds with `let x = …`, a slot no
-/// `defer` reads whose type `slot_tys` says may go at its last use. A
+/// `defer` reads that [`slot_releases`] lets go at its last use. A
 /// slot is dead after the last statement of its block that mentions it,
 /// unless the block's tail does. Lambda bodies are separate functions; a
 /// closure mentions the slots it captures. Each block's statements are
 /// walked once, for all its `let` slots together.
-pub(crate) fn last_uses(body: &Expr, lambdas: &[Lambda], slot_tys: &[ValTy]) -> LastUses {
+pub(crate) fn last_uses(
+    body: &Expr,
+    lambdas: &[Lambda],
+    slot_tys: &[ValTy],
+    types: &[TypeInfo],
+) -> LastUses {
     let mut out = LastUses::default();
     let mut deferred = HashSet::new();
     let mut blocks = Vec::new();
@@ -53,9 +58,11 @@ pub(crate) fn last_uses(body: &Expr, lambdas: &[Lambda], slot_tys: &[ValTy]) -> 
             .iter()
             .enumerate()
             .filter_map(|(i, st)| match st {
-                Stmt::Let(Pat::Bind(s), _)
+                Stmt::Let(Pat::Bind(s), init)
                     if !deferred.contains(s)
-                        && slot_tys.get(*s as usize).is_some_and(releases_at_last_use) =>
+                        && slot_tys
+                            .get(*s as usize)
+                            .is_some_and(|t| slot_releases(init, t, slot_tys, lambdas, types)) =>
                 {
                     Some((i, *s))
                 }
@@ -108,16 +115,72 @@ pub(crate) fn last_uses(body: &Expr, lambdas: &[Lambda], slot_tys: &[ValTy]) -> 
     out
 }
 
-/// Whether a slot of type `ty` may be released at its last use rather
+/// Whether a value of type `ty` may be released at its last use rather
 /// than at its scope's end (BK-18). Rule 1 of DOC-SPEC 10 keeps a handle
-/// (`Sender`, `Receiver`, `Locked`, a resource) to its scope's end; none
-/// is compiled yet. When one is, this is false for it and for every type
-/// that holds one, and the check must see the slot types emission
-/// settles, not a type parameter or a type left for emission to fill in,
-/// which today count as value types. `Io` is a capability, not a value.
-pub(crate) fn releases_at_last_use(ty: &ValTy) -> bool {
+/// (`Sender`, `Receiver`, `Locked`) to its scope's end (IMP-20), so this
+/// is false for a handle and for every type that holds one: through type
+/// arguments and, for a record or enum, its declared fields in `types`.
+/// The check must see the slot types emission settles, not a type
+/// parameter or a type left for emission to fill in, which count as
+/// value types. `Io` is a capability, not a value. A function value's
+/// type does not show its captures: [`slot_releases`] decides a slot.
+pub(crate) fn releases_at_last_use(ty: &ValTy, types: &[TypeInfo]) -> bool {
+    !any_part(ty, types, is_handle)
+}
+
+/// Whether `t` is a handle, a capability or a task: what stays to its
+/// scope's end.
+fn is_handle(t: &ValTy) -> bool {
+    matches!(
+        t,
+        ValTy::Io
+            | ValTy::Group
+            | ValTy::Task(_)
+            | ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_)
+    )
+}
+
+/// Whether slot `s` of type `ty`, bound by `let s = init`, may be
+/// released at its last use (design 711). A function value or a `Seq`
+/// may hold a handle its type does not show: a closure literal goes at
+/// its last use when nothing it captures stays; one from a call, a
+/// parameter or a field stays always.
+fn slot_releases(
+    init: &Expr,
+    ty: &ValTy,
+    slot_tys: &[ValTy],
+    lambdas: &[Lambda],
+    types: &[TypeInfo],
+) -> bool {
+    let stays = |t: &ValTy| any_part(t, types, |t| is_handle(t) || may_capture(t));
+    match (ty, init) {
+        (ValTy::Fn(..), Expr::Closure(id)) => lambdas.get(*id as usize).is_some_and(|l| {
+            l.captures
+                .iter()
+                .map(|(o, _)| o)
+                .chain(&l.takes)
+                .all(|s| slot_tys.get(*s as usize).is_some_and(|t| !stays(t)))
+        }),
+        _ => !stays(ty),
+    }
+}
+
+/// Whether `t` is a value that may capture: a function or a `Seq`.
+fn may_capture(t: &ValTy) -> bool {
+    matches!(t, ValTy::Fn(..) | ValTy::Seq(_))
+}
+
+/// Whether `ty` or a type in it, through type arguments, parameter and
+/// result types and declared fields, is one `hit` picks.
+fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> bool {
     let mut todo = vec![ty];
+    let mut seen: HashSet<TypeId> = HashSet::new();
     while let Some(t) = todo.pop() {
+        if hit(t) {
+            return true;
+        }
         match t {
             ValTy::Unit
             | ValTy::Never
@@ -130,8 +193,14 @@ pub(crate) fn releases_at_last_use(ty: &ValTy) -> bool {
             | ValTy::Bytes
             | ValTy::Param(_)
             | ValTy::Other(_) => {}
-            ValTy::Tuple(ts) | ValTy::Union(ts) | ValTy::Named { args: ts, .. } => {
-                todo.extend(ts);
+            ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts),
+            ValTy::Named { ty, args } => {
+                todo.extend(args);
+                if seen.insert(*ty)
+                    && let Some(info) = types.get(*ty as usize)
+                {
+                    todo.extend(info.field_tys.iter().flatten());
+                }
             }
             ValTy::List(t) | ValTy::Set(t) | ValTy::Seq(t) => todo.push(t),
             ValTy::Map(k, v) => {
@@ -142,11 +211,17 @@ pub(crate) fn releases_at_last_use(ty: &ValTy) -> bool {
                 todo.extend(ps);
                 todo.push(r);
             }
-            // A task is released at its group's end.
-            ValTy::Io | ValTy::Group | ValTy::Task(_) => return false,
+            // A task is released at its group's end; what a handle holds
+            // is the handle's.
+            ValTy::Io
+            | ValTy::Group
+            | ValTy::Task(_)
+            | ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_) => {}
         }
     }
-    true
+    false
 }
 
 /// How a statement or expression mentions one slot.
@@ -516,7 +591,7 @@ mod tests {
 
     /// [`last_uses`] with every slot a `String`.
     fn last(body: &Expr, lambdas: &[Lambda]) -> LastUses {
-        last_uses(body, lambdas, &vec![ValTy::Str; 10])
+        last_uses(body, lambdas, &vec![ValTy::Str; 10], &[])
     }
 
     #[test]
@@ -525,20 +600,43 @@ mod tests {
         let list = ValTy::List(Box::new(ValTy::Str));
         let map = ValTy::Map(Box::new(int.clone()), Box::new(list.clone()));
         let f = ValTy::Fn(vec![list.clone()], Box::new(ValTy::Bytes));
+        let record = |fields: Vec<ValTy>| agl_ir::TypeInfo {
+            name: "R".into(),
+            shape: agl_ir::Shape::Record(vec!["x".into(); fields.len()]),
+            field_tys: vec![fields],
+        };
+        // Type 0 holds a `Sender` in a field; type 1 only a list.
+        let sender = ValTy::Sender(Box::new(int.clone()));
+        let types = [
+            record(vec![int.clone(), sender.clone()]),
+            record(vec![list.clone()]),
+        ];
+        let named = |ty| ValTy::Named { ty, args: vec![] };
         for t in [
             &int,
             &list,
             &map,
+            &ValTy::Tuple(vec![map.clone(), int.clone()]),
+            &ValTy::Param(0),
+            &named(1),
             &f,
             &ValTy::Tuple(vec![map.clone(), f.clone()]),
-            &ValTy::Param(0),
         ] {
-            assert!(releases_at_last_use(t), "{t:?}");
+            assert!(releases_at_last_use(t, &types), "{t:?}");
         }
-        // `Io` stands in for a handle: it and what holds it stay.
-        let holds = ValTy::List(Box::new(ValTy::Tuple(vec![int, ValTy::Io])));
-        for t in [&ValTy::Io, &holds] {
-            assert!(!releases_at_last_use(t), "{t:?}");
+        // A handle and what holds one stay.
+        let holds = ValTy::List(Box::new(ValTy::Tuple(vec![int.clone(), sender.clone()])));
+        for t in [
+            &ValTy::Io,
+            &sender,
+            &ValTy::Receiver(Box::new(int.clone())),
+            &ValTy::Locked(Box::new(list.clone())),
+            &holds,
+            &ValTy::Fn(vec![], Box::new(sender.clone())),
+            &named(0),
+            &ValTy::Union(vec![named(1), named(0)]),
+        ] {
+            assert!(!releases_at_last_use(t, &types), "{t:?}");
         }
         // let a = 0; let b = a; (): `a` is of a type that stays to its end.
         let body = block(vec![
@@ -546,7 +644,7 @@ mod tests {
             Stmt::Let(Pat::Bind(1), Expr::Local(0)),
             Stmt::Expr(Expr::Unit),
         ]);
-        let l = last_uses(&body, &[], &[holds, ValTy::Str]);
+        let l = last_uses(&body, &[], &[holds, ValTy::Str], &types);
         assert!(l.moves.is_empty());
         assert!(l.after.values().all(|v| v == &[1]));
     }
@@ -664,5 +762,36 @@ mod tests {
             unreachable!()
         };
         assert_eq!(after_of(&l, &stmts[2]), vec![1, 3]);
+    }
+
+    #[test]
+    fn a_function_value_stays_unless_a_literal_captures_no_handle() {
+        let int = ValTy::Int(agl_ir::IntTy::Int32);
+        let f = ValTy::Fn(vec![int.clone()], Box::new(ValTy::Bool));
+        let lam = |captures: Vec<(Slot, Slot)>| Lambda {
+            loc: agl_ir::Loc::default(),
+            params: Vec::new(),
+            captures,
+            takes: Vec::new(),
+            slots: 1,
+            body: Expr::Unit,
+        };
+        // Slot 0 a `Sender`, 1 a string, 2 a function value.
+        let slots = [ValTy::Sender(Box::new(int.clone())), ValTy::Str, f.clone()];
+        let lams = [lam(vec![(0, 0)]), lam(vec![(1, 0)]), lam(vec![(2, 0)])];
+        let goes = |init: &Expr, ty: &ValTy| slot_releases(init, ty, &slots, &lams, &[]);
+        assert!(!goes(&Expr::Closure(0), &f), "captures a `Sender`");
+        assert!(goes(&Expr::Closure(1), &f), "captures a string only");
+        assert!(!goes(&Expr::Closure(2), &f), "captures a function value");
+        assert!(!goes(&Expr::Local(2), &f), "a copy of a function value");
+        assert!(
+            !goes(&Expr::Unit, &ValTy::Seq(Box::new(int.clone()))),
+            "a `Seq` from a call"
+        );
+        assert!(
+            !goes(&Expr::Unit, &ValTy::Tuple(vec![int.clone(), f.clone()])),
+            "a function value inside"
+        );
+        assert!(goes(&Expr::Unit, &ValTy::List(Box::new(int))));
     }
 }

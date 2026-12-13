@@ -10,6 +10,7 @@
 use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
 use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Pat, Program, ValTy};
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 /// The LLVM type of every function value.
@@ -21,11 +22,36 @@ pub(super) struct Lam {
     pub(super) lambda: LambdaId,
     pub(super) params: Vec<ValTy>,
     pub(super) func: Func,
+    /// The literal is `Locked.with`'s argument, `fn(mut T) -> R`: its
+    /// parameter is the caller's slot, passed by pointer (design 711).
+    pub(super) mut_param: bool,
+}
+
+/// The lambdas written as the function argument of a `Locked.with` call,
+/// the one place a lambda with a `mut` parameter is compiled.
+fn with_literals(prog: &Program) -> HashSet<LambdaId> {
+    let mut out = HashSet::new();
+    let mut todo: Vec<&Expr> = prog.funcs.iter().map(|f| &f.body).collect();
+    todo.extend(prog.lambdas.iter().map(|l| &l.body));
+    while let Some(e) = todo.pop() {
+        if let Expr::Std { op, args, .. } = e
+            && prog
+                .std
+                .get(*op as usize)
+                .is_some_and(|r| r.owner == "Locked" && r.name == "with")
+            && let Some(Arg::Value(Expr::Closure(id))) = args.get(2)
+        {
+            out.insert(*id);
+        }
+        crate::own::children(e, &mut todo);
+    }
+    out
 }
 
 /// Every typed lambda of `prog`, each a [`Func`] with no parameters of
 /// its own: [`Fn::emit`] binds its environment and parameter patterns.
 pub(super) fn lams(prog: &Program) -> Vec<Lam> {
+    let with = with_literals(prog);
     let mut out = Vec::new();
     for (owner, f) in prog.funcs.iter().enumerate() {
         let Some(types) = &f.types else { continue };
@@ -50,6 +76,7 @@ pub(super) fn lams(prog: &Program) -> Vec<Lam> {
                     contract: None,
                     types: Some(Box::new(lt.frame.clone())),
                 },
+                mut_param: with.contains(&lt.lambda),
             });
         }
     }
@@ -125,11 +152,23 @@ impl Fn<'_, '_> {
         let Some(lam) = self.m.lams.get(k) else {
             return no("a lambda that does not exist", None);
         };
-        let (lambda, ptys) = (lam.lambda, lam.params.clone());
+        let (lambda, ptys, by_ref) = (lam.lambda, lam.params.clone(), lam.mut_param);
         let Some(l) = self.m.prog.lambdas.get(lambda as usize) else {
             return no("a lambda that does not exist", None);
         };
         let mut params = vec!["ptr %env".to_string(), "i32 %site".to_string()];
+        if by_ref {
+            // `Locked.with`'s function: its one parameter is the slot the
+            // cell's value was taken into, as a named function's `mut`
+            // parameter is the caller's slot.
+            let [Pat::Bind(s)] = l.params.as_slice() else {
+                return no("a `mut` parameter written as a pattern", Some(l.loc));
+            };
+            params.push(format!("ptr %s{s}"));
+            self.mut_slot = Some(*s);
+            self.owned.insert(*s);
+            self.mutable.insert(*s);
+        }
         let env = self.env_lty(&l.captures)?;
         for (i, (_, inner)) in l.captures.iter().enumerate() {
             let t = self.slot_ty(*inner);
@@ -143,7 +182,8 @@ impl Fn<'_, '_> {
             self.line(&format!("{v} = load {lt}, ptr {p}"));
             self.line(&format!("store {lt} {v}, ptr %s{inner}"));
         }
-        for (i, (pat, t)) in l.params.iter().zip(&ptys).enumerate() {
+        let by_value = if by_ref { &[][..] } else { l.params.as_slice() };
+        for (i, (pat, t)) in by_value.iter().zip(&ptys).enumerate() {
             let lt = self.lty(t)?;
             params.push(format!("{lt} %a{i}"));
             if let Pat::Bind(s) = pat {

@@ -368,6 +368,12 @@ pub enum ValTy {
     Group,
     /// `Task<T>`, the handle of a spawned task giving `T`.
     Task(Box<ValTy>),
+    /// `Sender<T>`, a channel's sending end (DOC-SPEC 11, "Channels").
+    Sender(Box<ValTy>),
+    /// `Receiver<T>`, a channel's receiving end.
+    Receiver(Box<ValTy>),
+    /// `task.Locked<T>` (DOC-SPEC 11, "Shared state").
+    Locked(Box<ValTy>),
     /// `std.time`'s `Instant`: nanoseconds since 1970, in `Int`'s range.
     Instant,
     /// `std.time`'s `Duration`: nanoseconds, in `Int`'s range.

@@ -1,0 +1,832 @@
+//! Channels, `select`, `Clock.after` timers and `Locked` cells of a
+//! compiled program (DOC-SPEC 11 "Channels", "Select", "Timers", "Shared
+//! state"; design 711 part 2). Each operation ports `agl run`'s
+//! (`agl-interp` `natives/task.rs`, `select.rs`, `sched.rs`) onto the one
+//! worker of [`crate::sched`], so a build prints what `agl run` prints:
+//! messages are queued, never handed off (BK-36), and one worker takes no
+//! lock (BK-35).
+//!
+//! A channel is a [`Chan`] record; `Sender` and `Receiver` are each a
+//! pointer to a counted [`End`] whose copies share it. The record has its
+//! own count of references: an end, an entry of the pending-timer list.
+//! A message is `size` bytes copied in and out; the record releases what
+//! is left in its buffer when it goes.
+
+use crate::count::{self, Drop};
+use crate::sys;
+
+/// A channel (`agl-interp` `sched.rs` `Chan`).
+#[repr(C)]
+pub(crate) struct Chan {
+    /// In creation order from 0, never reused: what a deadlock report
+    /// prints.
+    pub(crate) id: u64,
+    /// The capacity the program asked for: how many messages may queue.
+    cap: usize,
+    len: usize,
+    head: usize,
+    /// Bytes of one message.
+    size: usize,
+    /// The ring buffer, `room` messages, grown on demand up to `cap`.
+    buf: *mut u8,
+    room: usize,
+    pub(crate) closed: bool,
+    /// Live `Sender` ends and `Receiver` ends.
+    pub(crate) senders: usize,
+    pub(crate) receivers: usize,
+    /// `Clock.after`'s pending timer: a live sender until it fires (TK-11).
+    pub(crate) timer: Option<i64>,
+    /// The ends and timer-list entries that reach the record.
+    refs: usize,
+    /// Releases one buffered message, given a pointer to it.
+    release: Drop,
+}
+
+/// A `Sender` or `Receiver`: a counted object its copies share. When its
+/// last owner goes, [`agl_rt_end_drop`] takes it off its channel.
+#[repr(C)]
+pub struct End {
+    count: i64,
+    chan: *mut Chan,
+    sender: bool,
+}
+
+/// What a blocked task waits for on channels, beside its state.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Wait {
+    None,
+    Recv(*mut Chan),
+    Send(*mut Chan),
+    /// The arms of a `select`, `n` of them.
+    Select(*const Arm, usize),
+}
+
+/// One live arm of a `select`, as the compiled code lays it out: the end,
+/// the scope of its capability, the slot of its message (a `send`) or of
+/// what it receives (a `recv`), whether it sends, and its status once
+/// made: 0 done (`Some` for a `recv`), 2 `Err(Closed)`, 3 `None`.
+#[repr(C)]
+pub struct Arm {
+    end: *mut End,
+    scope: *mut u8,
+    slot: *mut u8,
+    send: i32,
+    status: i32,
+}
+
+/// A `send` or `recv` that completed; `Err(Cancelled)`; a `send` that
+/// gives `Err(Closed)`; a `recv` that gives `None`.
+pub(crate) const OK: i32 = 0;
+pub(crate) const CANCELLED: i32 = 1;
+pub(crate) const CLOSED: i32 = 2;
+pub(crate) const NONE: i32 = 3;
+
+/// The messages a channel's buffer has room for when made; it doubles
+/// as they queue, up to the channel's capacity.
+const FIRST_ROOM: usize = 4;
+
+impl Chan {
+    /// A record with no ends and no references yet.
+    fn make(id: u64, cap: usize, size: usize, release: Drop) -> *mut Chan {
+        let c: *mut Chan = count::new_obj(core::mem::size_of::<Chan>()).cast();
+        let cap = cap.max(1);
+        let room = cap.min(FIRST_ROOM);
+        let buf = sys::alloc(room * size.max(1));
+        // SAFETY: a fresh block the size of a `Chan`.
+        unsafe {
+            c.write(Chan {
+                id,
+                cap,
+                len: 0,
+                head: 0,
+                size,
+                buf,
+                room,
+                closed: false,
+                senders: 0,
+                receivers: 0,
+                timer: None,
+                refs: 0,
+                release,
+            });
+        }
+        c
+    }
+
+    pub(crate) fn no_sender(&self) -> bool {
+        self.senders == 0 && self.timer.is_none()
+    }
+
+    /// Whether a `recv` can complete now.
+    pub(crate) fn recv_ready(&self) -> bool {
+        self.len > 0 || self.closed || self.no_sender()
+    }
+
+    /// Whether a `send` can complete now.
+    pub(crate) fn send_ready(&self) -> bool {
+        self.len < self.cap || self.closed || self.receivers == 0
+    }
+
+    /// Whether a `send` gives `Err(Closed)`.
+    pub(crate) fn send_closed(&self) -> bool {
+        self.closed || self.receivers == 0
+    }
+
+    /// Slot `i` of the ring, counted from the start of the buffer.
+    fn at(&self, i: usize) -> *mut u8 {
+        // SAFETY: `i % room < room`, inside the buffer.
+        unsafe { self.buf.add((i % self.room) * self.size) }
+    }
+
+    /// Doubles the buffer, at most to `cap`, with the queued messages
+    /// moved to its start in order. A size past memory is out of memory.
+    fn grow(&mut self) {
+        let room = self.room.saturating_mul(2).min(self.cap);
+        let Some(bytes) = room.checked_mul(self.size.max(1)) else {
+            sys::out_of_memory();
+        };
+        let buf = sys::alloc(bytes);
+        for i in 0..self.len {
+            // SAFETY: a queued message of `size` bytes to slot `i < room`
+            // of the new block.
+            unsafe {
+                core::ptr::copy_nonoverlapping(
+                    self.at(self.head + i),
+                    buf.add(i * self.size),
+                    self.size,
+                );
+            }
+        }
+        sys::free_raw(self.buf);
+        self.buf = buf;
+        self.room = room;
+        self.head = 0;
+    }
+
+    /// Queues the `size`-byte message at `m`; the channel owns it now.
+    /// The caller has checked `len < cap`.
+    fn push(&mut self, m: *const u8) {
+        if self.len == self.room {
+            self.grow();
+        }
+        let to = self.at(self.head + self.len);
+        // SAFETY: a free slot of `size` bytes; `m` holds a message.
+        unsafe { core::ptr::copy_nonoverlapping(m, to, self.size) };
+        self.len += 1;
+    }
+
+    /// Moves the oldest message to `out`; false when none is queued.
+    fn pop(&mut self, out: *mut u8) -> bool {
+        if self.len == 0 {
+            return false;
+        }
+        let from = self.at(self.head);
+        // SAFETY: a queued message of `size` bytes; `out` holds as many.
+        unsafe { core::ptr::copy_nonoverlapping(from, out, self.size) };
+        self.head = (self.head + 1) % self.room;
+        self.len -= 1;
+        true
+    }
+
+    /// Whether the operation of `send` (else `recv`) can complete now.
+    pub(crate) fn ready(&self, send: bool) -> bool {
+        if send {
+            self.send_ready()
+        } else {
+            self.recv_ready()
+        }
+    }
+}
+
+/// One more reference to channel `c`.
+fn hold(c: *mut Chan) {
+    // SAFETY: a live record.
+    unsafe { (*c).refs += 1 };
+}
+
+/// Drops a reference to channel `c`; at the last, the messages left in
+/// its buffer are released and the record freed.
+pub(crate) fn unhold(c: *mut Chan) {
+    // SAFETY: a live record, freed only here.
+    unsafe {
+        (*c).refs = (*c).refs.saturating_sub(1);
+        if (*c).refs > 0 {
+            return;
+        }
+        if let Some(r) = (*c).release {
+            for i in 0..(*c).len {
+                r((*c).at((*c).head + i));
+            }
+        }
+        sys::free_raw((*c).buf);
+        count::free_obj(c.cast());
+    }
+}
+
+/// A new end of channel `c`, one owner, marked: ends cross tasks.
+fn end(c: *mut Chan, sender: bool) -> *mut End {
+    let e: *mut End = count::new_obj(core::mem::size_of::<End>()).cast();
+    hold(c);
+    // SAFETY: a fresh block the size of an `End`; `c` is live.
+    unsafe {
+        e.write(End {
+            count: 1 | count::SHARED,
+            chan: c,
+            sender,
+        });
+        if sender {
+            (*c).senders += 1;
+        } else {
+            (*c).receivers += 1;
+        }
+    }
+    e
+}
+
+/// The channel end `e` names.
+fn chan_of(e: *const End) -> *mut Chan {
+    // SAFETY: an end lives while a handle names it.
+    unsafe { (*e).chan }
+}
+
+/// The last owner of end `e` went: one `Sender` (or `Receiver`) fewer
+/// on its channel. The count module frees `e` after.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
+    let e: *mut End = e.cast();
+    let c = chan_of(e);
+    // SAFETY: the end's channel is live while the end is.
+    unsafe {
+        if (*e).sender {
+            (*c).senders = (*c).senders.saturating_sub(1);
+        } else {
+            (*c).receivers = (*c).receivers.saturating_sub(1);
+            #[cfg(not(test))]
+            if (*c).receivers == 0 && (*c).timer.is_some() {
+                crate::sched::run::timer_gone();
+            }
+        }
+    }
+    unhold(c);
+}
+
+/// A pending timer's turn at a decision at `now` (`World::fire_timers`):
+/// one whose `Receiver` is gone is dropped (TK-18); a due one queues its
+/// `Instant`. False when the entry leaves the list, which the caller then
+/// drops its reference for.
+pub(crate) fn fire(c: *mut Chan, now: i64) -> bool {
+    // SAFETY: a listed timer's record is live: the list holds it.
+    let ch = unsafe { &mut *c };
+    if ch.receivers == 0 {
+        ch.timer = None;
+        return false;
+    }
+    match ch.timer {
+        Some(t) if t <= now => {
+            ch.push((&raw const t).cast());
+            ch.timer = None;
+            false
+        }
+        Some(_) => true,
+        None => false,
+    }
+}
+
+/// When pending timer `c` fires, if after `now` and it can still be
+/// seen.
+pub(crate) fn timer_after(c: *const Chan, now: i64) -> Option<i64> {
+    // SAFETY: as in [`fire`].
+    let ch = unsafe { &*c };
+    ch.timer.filter(|t| *t > now && ch.receivers > 0)
+}
+
+/// Whether arm `a` can go on: its scope is cancelled (`blocked`) or its
+/// operation can complete.
+pub(crate) fn arm_ready(a: &Arm, blocked: impl Fn(*mut u8) -> bool) -> bool {
+    // SAFETY: a waiting select's ends are held by its frame.
+    blocked(a.scope) || unsafe { (*chan_of(a.end)).ready(a.send != 0) }
+}
+
+/// The arms `arms..arms + n` as a slice.
+pub(crate) fn arms<'a>(arms: *const Arm, n: usize) -> &'a [Arm] {
+    if arms.is_null() || n == 0 {
+        return &[];
+    }
+    // SAFETY: the compiled select's array of `n` arms, live while it waits.
+    unsafe { core::slice::from_raw_parts(arms, n) }
+}
+
+/// Writes what a task blocked in `wait` waits for, as a deadlock report
+/// line ends (`agl-interp` `deadlock_report`).
+pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
+    let id = |c: *mut Chan, put: &mut dyn FnMut(&[u8])| {
+        // SAFETY: a waiter's channel is live.
+        crate::sched::number(unsafe { (*c).id }, put);
+    };
+    match wait {
+        Wait::None => {}
+        Wait::Recv(c) => {
+            put(b"to receive on channel ");
+            id(c, put);
+        }
+        Wait::Send(c) => {
+            put(b"to send on channel ");
+            id(c, put);
+        }
+        Wait::Select(a, n) => {
+            put(b"to select: ");
+            for (i, arm) in arms(a, n).iter().enumerate() {
+                if i > 0 {
+                    put(b", ");
+                }
+                put(if arm.send != 0 {
+                    b"send on channel " as &[u8]
+                } else {
+                    b"receive on channel "
+                });
+                id(chan_of(arm.end), put);
+            }
+        }
+    }
+}
+
+/// A `Locked` cell (`agl-interp` `CellRec`): a counted object marked at
+/// creation, its value after this head. While `Locked.with` runs the
+/// value is out and the slot empty.
+#[repr(C)]
+pub struct Cell {
+    count: i64,
+    size: usize,
+    release: Drop,
+    poisoned: bool,
+    full: bool,
+}
+
+fn value_of(c: *mut Cell) -> *mut u8 {
+    // SAFETY: the value follows the head in the same block.
+    unsafe { c.cast::<u8>().add(core::mem::size_of::<Cell>()) }
+}
+
+/// Stores the `size`-byte value at `v` into cell `c`'s empty slot, and
+/// marks it: it can be read by any task (GT-17, GT-19).
+fn put_value(c: *mut Cell, v: *const u8) {
+    // SAFETY: a live cell whose slot holds `size` bytes.
+    unsafe {
+        core::ptr::copy_nonoverlapping(v, value_of(c), (*c).size);
+        (*c).full = true;
+        count::agl_rt_mark_into(value_of(c), (*c).release);
+    }
+}
+
+/// `task.locked(io, value)`: a cell that owns the `size`-byte value at
+/// `v`, whose `Release` helper is `release`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_locked(v: *const u8, size: i64, release: Drop) -> *mut Cell {
+    let size = usize::try_from(size).unwrap_or(0);
+    let c: *mut Cell = count::new_obj(core::mem::size_of::<Cell>() + size).cast();
+    // SAFETY: a fresh block of a head and `size` bytes.
+    unsafe {
+        c.write(Cell {
+            count: 1 | count::SHARED,
+            size,
+            release,
+            poisoned: false,
+            full: false,
+        });
+    }
+    put_value(c, v);
+    c
+}
+
+/// The checks `read` and `with` make first: `Err(Cancelled)` (1) when
+/// `cancelled`, then `Err(Poisoned)` (2) (TK-5).
+fn cell_check(c: *mut Cell, cancelled: bool) -> i32 {
+    if cancelled {
+        return CANCELLED;
+    }
+    // SAFETY: a live cell.
+    if unsafe { (*c).poisoned } { 2 } else { OK }
+}
+
+/// `Locked.read` after the cancellation check: 0 when the value was
+/// copied to `out` (the caller adds its owner), else the error.
+pub(crate) fn read(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
+    let st = cell_check(c, cancelled);
+    if st == OK {
+        // SAFETY: a full slot of `size` bytes; `out` holds as many.
+        unsafe { core::ptr::copy_nonoverlapping(value_of(c), out, (*c).size) };
+    }
+    st
+}
+
+/// `Locked.with` takes the value out to `out`, leaving the slot empty.
+pub(crate) fn take(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
+    let st = read(c, cancelled, out);
+    if st == OK {
+        // SAFETY: a live cell.
+        unsafe { (*c).full = false };
+    }
+    st
+}
+
+/// `Locked.with`'s body returned: its value goes back into the cell.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_with_put(c: *mut Cell, v: *const u8) {
+    put_value(c, v);
+}
+
+/// `Locked.with`'s body trapped: the cell is poisoned, its slot stays
+/// empty; the unwind releases the value.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_poison(c: *mut Cell) {
+    // SAFETY: a live cell.
+    unsafe { (*c).poisoned = true };
+}
+
+/// The last owner of cell `c` went: its value, unless the slot is empty,
+/// is released. The count module frees `c` after.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_cell_drop(c: *mut u8) {
+    let c: *mut Cell = c.cast();
+    // SAFETY: a cell whose last owner went.
+    unsafe {
+        if (*c).full
+            && let Some(r) = (*c).release
+        {
+            (*c).full = false;
+            r(value_of(c));
+        }
+    }
+}
+
+#[cfg(not(test))]
+mod run {
+    use super::{Arm, CANCELLED, CLOSED, Cell, Chan, End, NONE, OK, Wait, chan_of, end, hold};
+    use crate::count::Drop;
+    use crate::sched::run::{Scope, block, blocked, draw, new_chan_id, yield_now};
+    use crate::sched::run::{add_timer, now};
+
+    /// `task.channel(io, capacity: cap)` of `size`-byte messages that
+    /// `release` releases: writes the `Sender` and the `Receiver` to
+    /// `out`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_channel(cap: i64, size: i64, release: Drop, out: *mut *mut End) {
+        let cap = usize::try_from(cap).unwrap_or(1);
+        let size = usize::try_from(size).unwrap_or(0);
+        let c = Chan::make(new_chan_id(), cap, size, release);
+        // SAFETY: `out` holds two pointers.
+        unsafe {
+            out.write(end(c, true));
+            out.add(1).write(end(c, false));
+        }
+    }
+
+    /// `io.clock.after(span)`: a `Receiver` of a capacity-1 channel whose
+    /// pending timer queues the `Instant` it fires at (TK-11). Null when
+    /// that instant is past `Instant`'s range, which the caller traps.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_after(span: i64) -> *mut End {
+        let Some(at) = crate::cap::wake_time(now(), span) else {
+            return core::ptr::null_mut();
+        };
+        let c = Chan::make(new_chan_id(), 1, 8, None);
+        // SAFETY: a fresh record.
+        unsafe { (*c).timer = Some(at) };
+        let rx = end(c, false);
+        hold(c);
+        add_timer(c);
+        rx
+    }
+
+    /// `Sender.close`: not a switch point.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_close(e: *mut End) {
+        // SAFETY: a live end's channel.
+        unsafe { (*chan_of(e)).closed = true };
+    }
+
+    /// `Sender.send` through `scope` of the message at `m`, at `site`
+    /// (`agl-interp` `send`): a decision, then `OK` once queued (the
+    /// channel owns the message), `CANCELLED` or `CLOSED` (the caller
+    /// still does).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_send(e: *mut End, scope: *mut Scope, m: *const u8, site: i32) -> i32 {
+        let c = chan_of(e);
+        yield_now();
+        loop {
+            if blocked(scope) {
+                return CANCELLED;
+            }
+            // SAFETY: the caller's end holds the record.
+            let ch = unsafe { &mut *c };
+            if ch.send_closed() {
+                return CLOSED;
+            }
+            if ch.len < ch.cap {
+                ch.push(m);
+                return OK;
+            }
+            block(Wait::Send(c), scope, site);
+        }
+    }
+
+    /// `Receiver.recv` through `scope` into `out`, at `site`: `OK` with a
+    /// message, `NONE` once closed or with no sender left and drained,
+    /// or `CANCELLED`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_recv(e: *mut End, scope: *mut Scope, out: *mut u8, site: i32) -> i32 {
+        let c = chan_of(e);
+        yield_now();
+        loop {
+            if blocked(scope) {
+                return CANCELLED;
+            }
+            // SAFETY: as in `agl_rt_send`.
+            let ch = unsafe { &mut *c };
+            if ch.pop(out) {
+                return OK;
+            }
+            if ch.recv_ready() {
+                return NONE;
+            }
+            block(Wait::Recv(c), scope, site);
+        }
+    }
+
+    /// `select` over `n` live arms at `site` (`agl-interp` `select.rs`):
+    /// a decision; -1 when no arm is live (`else`); -2 when a live arm's
+    /// scope is cancelled (rule 8); else the index of the arm made, its
+    /// `status` set: the ready arms in written order and one draw when
+    /// two or more are (TK-16).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_select(arms: *mut Arm, n: i64, site: i32) -> i64 {
+        let n = usize::try_from(n).unwrap_or(0);
+        yield_now();
+        if n == 0 {
+            return -1;
+        }
+        loop {
+            let live = super::arms(arms, n);
+            if live.iter().any(|a| blocked(a.scope.cast())) {
+                return -2;
+            }
+            let ready = |a: &Arm| super::arm_ready(a, |_| false);
+            let k = live.iter().filter(|a| ready(a)).count();
+            if k > 0 {
+                let at = draw(k);
+                let pick = live
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, a)| ready(a))
+                    .nth(at)
+                    .map(|(i, _)| i);
+                let Some(i) = pick else {
+                    crate::sched::run::internal(b"a `select` drew past its arms");
+                };
+                // SAFETY: arm `i` of the caller's array.
+                let a = unsafe { &mut *arms.add(i) };
+                // SAFETY: the arm's end holds the record.
+                let ch = unsafe { &mut *chan_of(a.end) };
+                a.status = if a.send == 0 {
+                    if ch.pop(a.slot) { OK } else { NONE }
+                } else if ch.send_closed() {
+                    CLOSED
+                } else {
+                    ch.push(a.slot);
+                    OK
+                };
+                return i as i64;
+            }
+            block(Wait::Select(arms, n), core::ptr::null_mut(), site);
+        }
+    }
+
+    /// `Locked.read` through `scope`: 0 with the value copied to `out`,
+    /// 1 `Err(Cancelled)`, 2 `Err(Poisoned)`. Not a switch point.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_read(c: *mut Cell, scope: *mut Scope, out: *mut u8) -> i32 {
+        super::read(c, blocked(scope), out)
+    }
+
+    /// `Locked.with` through `scope` takes the value out to `out`, as
+    /// [`agl_rt_read`] reads it.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_with_take(c: *mut Cell, scope: *mut Scope, out: *mut u8) -> i32 {
+        super::take(c, blocked(scope), out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    extern "C" fn release_none(_: *mut u8) {}
+
+    #[test]
+    fn a_timer_whose_receiver_is_gone_is_dropped_unfired() {
+        let c = Chan::make(0, 1, 8, None);
+        let rx = end(c, false);
+        // SAFETY: a fresh record.
+        unsafe { (*c).timer = Some(10) };
+        hold(c);
+        assert!(fire(c, 5), "not due yet: kept");
+        assert_eq!(timer_after(c, 5), Some(10));
+        agl_rt_end_drop(rx.cast());
+        // SAFETY: the timer list's reference keeps the record.
+        assert_eq!(unsafe { (*c).receivers }, 0);
+        assert_eq!(timer_after(c, 5), None, "no wait for a timer nobody sees");
+        assert!(!fire(c, 20), "dropped");
+        // SAFETY: as above.
+        unsafe {
+            assert_eq!((*c).len, 0, "nothing queued");
+            assert_eq!((*c).timer, None);
+        }
+    }
+
+    #[test]
+    fn a_due_timer_queues_its_instant_and_counts_as_a_sender_until_then() {
+        let c = Chan::make(0, 1, 8, None);
+        let _rx = end(c, false);
+        // SAFETY: a fresh record.
+        let ch = unsafe { &mut *c };
+        ch.timer = Some(10);
+        assert!(!ch.recv_ready(), "a pending timer is a live sender");
+        assert!(!fire(c, 10));
+        let mut at = 0i64;
+        assert!(ch.pop((&raw mut at).cast()));
+        assert_eq!(at, 10);
+        assert!(ch.recv_ready(), "fired, no sender: `None` next");
+    }
+
+    /// The sum of the messages [`sum_release`] released.
+    static SUMMED: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
+
+    extern "C" fn sum_release(m: *mut u8) {
+        // SAFETY: an `Int` message.
+        let v = unsafe { *m.cast::<i64>() };
+        SUMMED.fetch_add(v, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[test]
+    fn end_counts_follow_the_ends_and_free_the_record_at_the_last() {
+        let _serial = crate::count::serial();
+        SUMMED.store(0, core::sync::atomic::Ordering::Relaxed);
+        let c = Chan::make(3, 5, 8, Some(sum_release));
+        let (tx, rx) = (end(c, true), end(c, false));
+        // SAFETY: the ends keep the record.
+        let ch = unsafe { &mut *c };
+        assert_eq!((ch.senders, ch.receivers, ch.refs), (1, 1, 2));
+        assert_eq!(ch.room, FIRST_ROOM, "room grows on demand");
+        let mut out = 0i64;
+        // 1 2 3 4 queued, 1 2 taken, 5 6 7 queued: the ring wrapped, then
+        // grew while wrapped.
+        for m in 1..=7i64 {
+            assert!(ch.send_ready());
+            ch.push((&raw const m).cast());
+            if m <= 2 {
+                assert!(ch.pop((&raw mut out).cast()));
+                assert_eq!(out, m);
+            }
+        }
+        assert_eq!((ch.len, ch.room), (5, 5), "doubled, at most `cap`");
+        assert!(!ch.send_ready(), "full at `cap`");
+        assert!(ch.pop((&raw mut out).cast()));
+        assert_eq!(out, 3, "in order across the growth");
+        let m = 8i64;
+        ch.push((&raw const m).cast());
+        assert!(ch.pop((&raw mut out).cast()));
+        assert_eq!(out, 4);
+        assert!(ch.head + ch.len > ch.room, "wrapped as the record goes");
+        agl_rt_end_drop(tx.cast());
+        assert_eq!(ch.senders, 0);
+        assert!(ch.recv_ready(), "messages, then `None`");
+        assert!(!ch.send_closed(), "a `Receiver` is left");
+        assert_eq!(ch.refs, 1);
+        agl_rt_end_drop(rx.cast());
+        assert_eq!(
+            SUMMED.load(core::sync::atomic::Ordering::Relaxed),
+            5 + 6 + 7 + 8,
+            "each message left released once, at the last end"
+        );
+    }
+
+    #[test]
+    fn a_huge_capacity_takes_memory_only_as_messages_queue() {
+        let c = Chan::make(0, usize::MAX, 8, None);
+        let _rx = end(c, false);
+        // SAFETY: the end keeps the record.
+        let ch = unsafe { &mut *c };
+        for m in 0..9i64 {
+            ch.push((&raw const m).cast());
+        }
+        assert_eq!((ch.len, ch.room), (9, 16));
+        let mut out = 0i64;
+        assert!(ch.pop((&raw mut out).cast()));
+        assert_eq!(out, 0);
+    }
+
+    #[test]
+    fn a_full_channel_waits_and_a_receiverless_one_is_closed() {
+        let c = Chan::make(0, 1, 8, None);
+        let (tx, rx) = (end(c, true), end(c, false));
+        // SAFETY: the ends keep the record.
+        let ch = unsafe { &mut *c };
+        let m = 1i64;
+        ch.push((&raw const m).cast());
+        assert!(!ch.send_ready(), "full");
+        agl_rt_end_drop(rx.cast());
+        assert!(
+            ch.send_ready() && ch.send_closed(),
+            "no `Receiver`: `Err(Closed)`"
+        );
+        let _ = tx;
+    }
+
+    /// Each test that counts releases has its own counter: tests run on
+    /// threads at once.
+    static RELEASED_EMPTY: core::sync::atomic::AtomicUsize =
+        core::sync::atomic::AtomicUsize::new(0);
+    static RELEASED_FULL: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+    extern "C" fn count_empty(_: *mut u8) {
+        RELEASED_EMPTY.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    extern "C" fn count_full(_: *mut u8) {
+        RELEASED_FULL.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[test]
+    fn an_empty_locked_slot_is_not_released_again() {
+        let _serial = crate::count::serial();
+        let v = 5i64;
+        let c = agl_rt_locked((&raw const v).cast(), 8, Some(count_empty));
+        // Marking the value as it goes in visits it once.
+        let before = RELEASED_EMPTY.load(core::sync::atomic::Ordering::Relaxed);
+        let mut out = 0i64;
+        assert_eq!(take(c, false, (&raw mut out).cast()), OK);
+        assert_eq!(out, 5);
+        agl_rt_poison(c);
+        agl_rt_cell_drop(c.cast());
+        assert_eq!(
+            RELEASED_EMPTY.load(core::sync::atomic::Ordering::Relaxed),
+            before
+        );
+        assert_eq!(read(c, false, (&raw mut out).cast()), 2, "poisoned");
+        assert_eq!(
+            read(c, true, (&raw mut out).cast()),
+            CANCELLED,
+            "cancelled first"
+        );
+    }
+
+    #[test]
+    fn a_full_locked_slot_is_released_once() {
+        let _serial = crate::count::serial();
+        let v = 5i64;
+        let c = agl_rt_locked((&raw const v).cast(), 8, Some(count_full));
+        let before = RELEASED_FULL.load(core::sync::atomic::Ordering::Relaxed);
+        agl_rt_cell_drop(c.cast());
+        agl_rt_cell_drop(c.cast());
+        assert_eq!(
+            RELEASED_FULL.load(core::sync::atomic::Ordering::Relaxed),
+            before + 1
+        );
+    }
+
+    /// `agl-llvm` `emit/chan.rs` and the `Arm` it lays out use these.
+    #[test]
+    fn status_codes_and_the_arm_layout_keep_the_numbers_the_emitter_uses() {
+        assert_eq!((OK, CANCELLED, CLOSED, NONE), (0, 1, 2, 3));
+        // `{ ptr, ptr, ptr, i32, i32 }`
+        assert_eq!(core::mem::size_of::<Arm>(), 32);
+        assert_eq!(core::mem::offset_of!(Arm, send), 24);
+        assert_eq!(core::mem::offset_of!(Arm, status), 28);
+    }
+
+    #[test]
+    fn a_waiter_s_report_names_its_channels() {
+        let c = Chan::make(2, 1, 8, None);
+        let d = Chan::make(5, 1, 8, None);
+        let (rx, tx) = (end(c, false), end(d, true));
+        let arm = |e: *mut End, send: i32| Arm {
+            end: e,
+            scope: core::ptr::null_mut(),
+            slot: core::ptr::null_mut(),
+            send,
+            status: 0,
+        };
+        let a = [arm(rx, 0), arm(tx, 1)];
+        let text = |w: Wait| {
+            let mut out = Vec::new();
+            write_wait(w, &mut |b: &[u8]| out.extend_from_slice(b));
+            String::from_utf8(out).unwrap()
+        };
+        assert_eq!(text(Wait::Recv(c)), "to receive on channel 2");
+        assert_eq!(text(Wait::Send(d)), "to send on channel 5");
+        assert_eq!(
+            text(Wait::Select(a.as_ptr(), 2)),
+            "to select: receive on channel 2, send on channel 5"
+        );
+    }
+}

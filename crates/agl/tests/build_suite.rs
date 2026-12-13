@@ -130,12 +130,15 @@ fn count_failure(ran: &Output, stats: &Path, want: &str) -> Option<String> {
     if status == 3 || stderr.contains("agl: count error") {
         return Some("a count reached zero twice (`agl: count error`)".into());
     }
-    // The runtime's direct exits (out of memory, native stack overflow)
-    // write no stats file; an unwound trap does. Both signals are needed:
-    // a trap that exited without unwinding must still fail the check.
+    // The runtime's direct exits (out of memory, native stack overflow, a
+    // deadlock: BK-37) write no stats file; an unwound trap does. Both
+    // signals are needed: a trap that exited without unwinding must still
+    // fail the check.
     let direct_exit = status == 101
         && !stats.exists()
-        && (stderr.contains("agl: out of memory") || stderr.contains("agl: stack overflow"));
+        && (stderr.contains("agl: out of memory")
+            || stderr.contains("agl: stack overflow")
+            || stderr.contains(": deadlock: no task can run\n"));
     if !matches!(status, 0 | 1 | 101) || direct_exit {
         return None;
     }

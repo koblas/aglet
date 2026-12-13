@@ -1,0 +1,22 @@
+module app
+
+import std.string
+import std.task
+
+// Decision BK-4: a message that holds a `Sender` or a `Locked` cell is not
+// compiled yet (#734), so `agl build` refuses this program; `agl run` runs
+// it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (rtx, rrx) = task.channel<Int>(io, capacity: 1)
+  let (otx, orx) = task.channel<Sender<Int>>(io, capacity: 1)
+  match otx.send(io, rtx) {
+    Ok(_) => {},
+    Err(_) => io.console.print("closed")?,
+  }
+  match orx.recv(io)? {
+    Some(s) => io.console.print(f"sent {s.send(io, 4).is_ok()}")?,
+    None => io.console.print("none")?,
+  }
+  io.console.print(f"got {string.debug(rrx.recv(io)?)}")?
+  return Ok(())
+}

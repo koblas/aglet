@@ -24,6 +24,7 @@ use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
 mod arch;
 mod cap;
+mod chan;
 mod count;
 mod float;
 mod list;
@@ -243,13 +244,16 @@ mod sys {
         unsafe { core::ffi::CStr::from_ptr(p.cast()).to_bytes() }
     }
 
-    /// The text of location `site`, `file:line:col`.
+    /// The text of location `site`, `file:line:col`; empty for no site.
     pub(super) fn loc<'a>(site: i32) -> &'a [u8] {
+        let Some(i) = super::loc_index(site) else {
+            return &[];
+        };
         // SAFETY: the emitted table holds a pointer for every index the
         // emitted code passes.
         unsafe {
             let table = agl_locs.as_ptr();
-            cstr(*table.add(site as usize))
+            cstr(*table.add(i))
         }
     }
 
@@ -939,9 +943,31 @@ fn pow(x: i64, e: i64) -> (i64, bool) {
     (acc, true)
 }
 
+/// The index in `agl_locs` of location `site`; none for a negative site,
+/// which a task with no spawn site (`main`) or no wait yet carries.
+fn loc_index(site: i32) -> Option<usize> {
+    usize::try_from(site).ok()
+}
+
+/// How many kinds of return-trace site an entry tells apart: an entry is
+/// a location index times this, plus the kind's index in [`SITE_LABELS`].
+const SITE_KINDS: i32 = 8;
+
+/// What a return trace prints after each site's location, by kind: an
+/// `Err(…)`, a `?`, then the runtime operations that start a trace
+/// (AR-2, `agl-interp` `trace::SiteKind`).
+const SITE_LABELS: [&str; 7] = ["Err(…)", "?", "select", "send", "recv", "read", "with"];
+
+/// The label of trace entry `e`.
+fn site_label(e: i32) -> &'static [u8] {
+    SITE_LABELS
+        .get(e.rem_euclid(SITE_KINDS) as usize)
+        .map_or(b"?", |s| s.as_bytes())
+}
+
 /// `main`'s `Err` report (AR-2): `error:` and the error's `Show` text,
 /// then the return trace, at most 16 sites (GT-9, TR-5). Each entry is a
-/// location index times two, plus one for a `?`.
+/// location index times [`SITE_KINDS`] plus its kind.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_report_err(text: *const Str, trace: *const i32, count: i32) {
@@ -955,20 +981,22 @@ pub extern "C" fn agl_rt_report_err(text: *const Str, trace: *const i32, count: 
     }
     // SAFETY: the trace holds 16 entries.
     let entries = unsafe { core::slice::from_raw_parts(trace, kept) };
-    let width = entries.iter().map(|&e| loc(e / 2).len()).max().unwrap_or(0);
+    let width = entries
+        .iter()
+        .map(|&e| loc(e / SITE_KINDS).len())
+        .max()
+        .unwrap_or(0);
     err(b"  return trace:\n");
     for &e in entries {
-        let at = loc(e / 2);
+        let at = loc(e / SITE_KINDS);
         err(b"    ");
         err(at);
         for _ in at.len()..width {
             err(b" ");
         }
-        err(if e % 2 == 1 {
-            b"  ?\n" as &[u8]
-        } else {
-            "  Err(…)\n".as_bytes()
-        });
+        err(b"  ");
+        err(site_label(e));
+        err(b"\n");
     }
     if count > kept {
         let mut buf = [0u8; 24];
@@ -997,6 +1025,7 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
         sigaltstack(&ss, core::ptr::null_mut());
         let status = agl_program_main();
         agl_release_globals();
+        sched::run::drop_timers();
         status
     };
     write_report();
@@ -1126,6 +1155,33 @@ fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_negative_site_names_no_location() {
+        assert_eq!(loc_index(-1), None, "`main`'s spawn site");
+        assert_eq!(loc_index(i32::MIN), None);
+        assert_eq!(loc_index(0), Some(0));
+        assert_eq!(loc_index(7), Some(7));
+    }
+
+    /// `agl-llvm` `emit.rs` `SITE_KINDS` and `Site` emit these numbers.
+    #[test]
+    fn site_kinds_and_labels_keep_the_numbers_the_emitter_uses() {
+        assert_eq!(SITE_KINDS, 8);
+        let label = |kind: i32| std::str::from_utf8(site_label(3 * SITE_KINDS + kind)).unwrap();
+        let want = [
+            (0, "Err(…)"),
+            (1, "?"),
+            (2, "select"),
+            (3, "send"),
+            (4, "recv"),
+            (5, "read"),
+            (6, "with"),
+        ];
+        for (kind, text) in want {
+            assert_eq!(label(kind), text, "kind {kind}");
+        }
+    }
 
     fn text(v: u64, neg: bool) -> String {
         let mut buf = [0u8; 24];

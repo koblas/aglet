@@ -1,0 +1,8 @@
+lone Err(Closed)
+a got 1
+a closed
+body after assignment
+b closed
+swap after assignment
+c got 3
+body ends

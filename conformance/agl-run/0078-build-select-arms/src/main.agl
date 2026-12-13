@@ -1,0 +1,88 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Select rules 3, 4 and 5: on entry the arms are evaluated
+// top to bottom, each guard before its channel; a false guard skips the
+// arm's channel expression (no `evaluate b` line); a closed channel is always
+// ready; a `recv` arm binds `None` once its channel is closed and drained,
+// and a `send` arm binds `Err(Closed)` on a closed channel.
+fn noted(io: Io, label: String, rx: Receiver<Int>) -> Receiver<Int> {
+  io.log.info(f"evaluate {label}")
+  return rx
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (atx, arx) = task.channel<Int>(io, capacity: 1)
+  let (btx, brx) = task.channel<Int>(io, capacity: 1)
+  atx.close(io)
+  match btx.send(io, 5 + args.len()) {
+    Ok(_) => {},
+    Err(_) => io.console.print("b closed")?,
+  }
+  let first = select {
+    m = noted(io, "a", arx).recv(io) if args.len() == 0 => f"a {string.debug(m)}",
+    m = noted(io, "b", brx).recv(io) if args.len() > 0 => f"b {string.debug(m)}",
+    m = noted(io, "c", brx).recv(io) if args.len() > 100 => f"c {string.debug(m)}",
+    else => "every arm off",
+  }?
+  let both = select {
+    m = noted(io, "d", brx).recv(io) => f"d {string.debug(m)}",
+    m = noted(io, "e", arx).recv(io) => f"e {string.debug(m)}",
+  }?
+  io.console.print(both)?
+  io.console.print(first)?
+  btx.close(io)
+  let second = select {
+    r = btx.send(io, 9) => f"send {string.debug(r)}",
+  }?
+  io.console.print(second)?
+  let third = select {
+    m = brx.recv(io) => f"b {string.debug(m)}",
+  }?
+  io.console.print(third)?
+  let fourth = select {
+    m = brx.recv(io) => f"b {string.debug(m)}",
+  }?
+  io.console.print(fourth)?
+  // Rule 5's second clause: the last `Receiver` is gone, so the `send`
+  // arm binds `Err(Closed)` though nobody closed the channel.
+  let (ctx, _) = task.channel<Int>(io, capacity: 1)
+  let fifth = select {
+    r = ctx.send(io, 3) => f"gone {string.debug(r)}",
+  }?
+  io.console.print(fifth)?
+  // One arm yields its message, another `None`, first or second.
+  let (wtx, wrx) = task.channel<String>(io, capacity: 1)
+  match wtx.send(io, f"word{args.len()}") {
+    Ok(_) => {},
+    Err(_) => io.console.print("w closed")?,
+  }
+  let got: Option<String> = select {
+    m = wrx.recv(io) => m,
+    _ = noted(io, "f", arx).recv(io) if args.len() > 100 => None,
+  }?
+  io.console.print(f"got {string.debug(got)}")?
+  let none: Option<String> = select {
+    _ = noted(io, "g", arx).recv(io) => None,
+    m = wrx.recv(io) if args.len() > 100 => m,
+  }?
+  io.console.print(f"none {string.debug(none)}")?
+  let typed = select {
+    m = wrx.recv(io) if args.len() > 100 => m,
+    _ = noted(io, "h", arx).recv(io) => None,
+  }?
+  io.console.print(f"typed {string.debug(typed)}")?
+  // No type wanted: the first arm's gives the second its own.
+  io.console
+    .print(
+      string.debug(
+        select {
+          m = wrx.recv(io) if args.len() > 100 => m,
+          _ = noted(io, "i", arx).recv(io) => None,
+        }?,
+      ),
+    )?
+  return Ok(())
+}

@@ -1,0 +1,10 @@
+e None
+a None
+send Err(Closed)
+b Some(5)
+b None
+gone Err(Closed)
+got Some("word0")
+none None
+typed None
+None

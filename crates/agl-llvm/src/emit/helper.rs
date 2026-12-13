@@ -69,7 +69,10 @@ impl Module<'_> {
                 | ValTy::Seq(_)
                 | ValTy::Fn(..)
                 | ValTy::Str
-                | ValTy::Bytes => {
+                | ValTy::Bytes
+                | ValTy::Sender(_)
+                | ValTy::Receiver(_)
+                | ValTy::Locked(_) => {
                     return true;
                 }
                 ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
@@ -111,7 +114,12 @@ impl Fn<'_, '_> {
     /// allocate (BK-15).
     pub(super) fn retain(&mut self, v: &V) -> R<()> {
         match &v.ty {
-            ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => {
+            ValTy::List(_)
+            | ValTy::Map(..)
+            | ValTy::Set(_)
+            | ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_) => {
                 let p = v.op.clone();
                 self.inc(&p);
             }
@@ -156,7 +164,12 @@ impl Fn<'_, '_> {
             return Ok(());
         }
         match t {
-            ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => {
+            ValTy::List(_)
+            | ValTy::Map(..)
+            | ValTy::Set(_)
+            | ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_) => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 self.inc(&b);
@@ -219,6 +232,17 @@ impl Fn<'_, '_> {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 let d = self.drop_fn(t);
+                self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
+            }
+            // A channel end and a cell drop through the runtime (`chan.rs`).
+            ValTy::Sender(_) | ValTy::Receiver(_) | ValTy::Locked(_) => {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {p}"));
+                let d = if matches!(t, ValTy::Locked(_)) {
+                    "@agl_rt_cell_drop"
+                } else {
+                    "@agl_rt_end_drop"
+                };
                 self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
             }
             ValTy::Str | ValTy::Bytes => {
@@ -353,6 +377,9 @@ fn direct(t: &ValTy) -> bool {
             | ValTy::Fn(..)
             | ValTy::Str
             | ValTy::Bytes
+            | ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_)
     )
 }
 

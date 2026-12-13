@@ -1,0 +1,47 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11 Channels: `send` waits while the buffer is full, `recv`
+// while it is empty, and the order of the waits and wakes is `agl run`'s
+// seed-0 schedule (BK-35). Two producers share a capacity-2 channel; the
+// consumer reads until the last `Sender`, held by the producers' closures,
+// is released at their ends. `String` messages cross tasks.
+fn produce(t: Io, tx: Sender<String>, name: String, n: Int) -> Result<(), Cancelled> {
+  for i in 0..<n {
+    match tx.send(t, f"{name}{i}") {
+      Ok(_) => t.console.print(f"{name} sent {i}")?,
+      Err(_) => t.console.print(f"{name} closed")?,
+    }
+  }
+  return Ok(())
+}
+
+fn start(g: Group, tx: Sender<String>, name: String, n: Int) -> Task<Result<(), Cancelled>> {
+  return g.spawn(fn(t) { produce(t, tx, name, n) })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let total = io.group(fn(g) -> Result<Int, Cancelled> {
+    let rx = feed(g, args.len())
+    var count = 0
+    while let Some(m) = rx.recv(g.io)? {
+      g.io.console.print(f"got {m}")?
+      count = count + 1
+    }
+    return Ok(count)
+  })?
+  io.console.print(f"total {total}")?
+  return Ok(())
+}
+
+fn feed(g: Group, extra: Int) -> Receiver<String> {
+  let (tx, rx) = task.channel<String>(g.io, capacity: 2)
+  let a = start(g, tx, "a", 4 + extra)
+  let b = start(g, tx, "b", 3)
+  if extra > 100 {
+    a.cancel()
+    b.cancel()
+  }
+  return rx
+}
