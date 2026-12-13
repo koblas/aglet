@@ -555,12 +555,21 @@ impl Fn<'_, '_> {
                 })?;
                 self.load(ValTy::Bool, &r)
             }
-            "map" => {
+            // `par_map` is `map` on the calling task, in order, with no
+            // draw (BK-36); its input and results cross tasks (D-77), so
+            // they are marked as a spawn's would be.
+            "map" | "par_map" => {
                 let f = arg(1)?;
                 let ValTy::Fn(_, ret) = &f.ty else {
                     return refuse();
                 };
                 let rt = (**ret).clone();
+                if name == "par_map" {
+                    self.mark(&V {
+                        op: l.clone(),
+                        ty: list_of(e.clone()),
+                    })?;
+                }
                 let n = self.list_len(&l);
                 let out = self.new_list(&rt, &n)?;
                 // Its length grows with each item, so a trap in `f`
@@ -577,10 +586,14 @@ impl Fn<'_, '_> {
                     })
                 })?;
                 self.set_len(&out, &n);
-                Ok(V {
+                let out = V {
                     op: out,
                     ty: list_of(rt),
-                })
+                };
+                if name == "par_map" {
+                    self.mark(&out)?;
+                }
+                Ok(out)
             }
             "filter" | "find" | "any" | "all" => {
                 let f = arg(1)?;

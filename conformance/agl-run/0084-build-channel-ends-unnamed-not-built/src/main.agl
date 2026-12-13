@@ -1,0 +1,12 @@
+module app
+
+import std.task
+
+// `task.channel` whose ends are both discarded: `agl run` makes and drops
+// the channel; a build refuses it for now, since neither a named end nor
+// an expected `Sender` or `Receiver` type gives its message type (#734).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (_, _) = task.channel<Int>(io, capacity: 1 + args.len())
+  io.console.print("made and dropped")?
+  return Ok(())
+}

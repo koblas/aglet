@@ -1,0 +1,15 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11 Select rule 5 and AR-2: a `send` arm binds `Err(Closed)` when
+// the last `Receiver` is gone (a `_` in a destructure releases it at once);
+// propagated, its return trace starts at the `select`.
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let (tx, _) = task.channel<Int>(io, capacity: 1)
+  let r = select {
+    r = tx.send(io, 1) => r,
+  }?
+  r?
+  return Ok(())
+}

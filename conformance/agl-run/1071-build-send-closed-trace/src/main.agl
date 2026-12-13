@@ -1,0 +1,11 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11 Channels and AR-2: `send` gives `Err(Closed)` once the last
+// `Receiver` is gone; propagated, its return trace starts at the `send`.
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let (tx, _) = task.channel<Int>(io, capacity: 1)
+  tx.send(io, 1)?
+  return Ok(())
+}

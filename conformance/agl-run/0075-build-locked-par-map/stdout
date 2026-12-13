@@ -1,0 +1,5 @@
+a saw 6, b saw 5
+before ["start0"]
+after ["start0", "a0", "b0", "a1", "b1", "a2"]
+["<start0>", "<a0>", "<b0>", "<a1>", "<b1>", "<a2>"]
+true

@@ -1,0 +1,4 @@
+error: Closed
+  return trace:
+    src/main.agl:10:11  select
+    src/main.agl:13:4   ?

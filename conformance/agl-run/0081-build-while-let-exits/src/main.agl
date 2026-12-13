@@ -1,0 +1,63 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Channels: `while let Some(m) = rx.recv(io)?` leaves its loop
+// by `continue` to the next message, by `break`, and by a `?` that fails
+// in its body, each releasing the message it bound; the messages still
+// queued go with the channel at its scope's end.
+type Problem =
+  | Refused(what: String)
+  | Stopped
+
+fn check(m: String) -> Result<Int, Problem> {
+  if m.starts_with("bad") {
+    return Err(Refused(m))
+  }
+  return Ok(m.len())
+}
+
+fn fill(io: Io, words: List<String>) -> Result<Receiver<String>, Problem> {
+  let (tx, rx) = task.channel<String>(io, capacity: 8)
+  for w in words {
+    match tx.send(io, w) {
+      Ok(_) => {},
+      Err(_) => return Err(Stopped),
+    }
+  }
+  tx.close(io)
+  return Ok(rx)
+}
+
+fn total(io: Io, words: List<String>) -> Result<Int, Problem | Cancelled> {
+  let rx = fill(io, words)?
+  var sum = 0
+  while let Some(m) = rx.recv(io)? {
+    if m.starts_with("skip") {
+      continue
+    }
+    if m == "stop" {
+      break
+    }
+    sum = sum + check(m)?
+  }
+  return Ok(sum)
+}
+
+fn show(io: Io, words: List<String>) -> Result<(), Cancelled> {
+  match total(io, words) {
+    Ok(n) => io.console.print(f"total {n}")?,
+    Err(e) => io.console.print(f"failed {string.debug(e)}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = f"{args.len()}"
+  show(io, [f"one{k}", f"skip{k}", f"three{k}"])?
+  show(io, [f"one{k}", f"stop{k}", "stop", f"left{k}", f"over{k}"])?
+  show(io, [f"one{k}", "stop", f"left{k}"])?
+  show(io, [f"one{k}", f"bad{k}", f"left{k}", f"over{k}"])?
+  return Ok(())
+}

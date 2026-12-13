@@ -66,10 +66,14 @@ impl Fn<'_, '_> {
     }
 
     /// Whether `body` holds a switch point (TK-3) outside a closure: a
-    /// `Console` call, `checkpoint`, `sleep`, `join` or a group.
-    fn switches(&self, body: &Expr) -> bool {
+    /// `Console` call, `checkpoint`, `sleep`, `join`, a group, `send`,
+    /// `recv` or `select`.
+    pub(super) fn switches(&self, body: &Expr) -> bool {
         let mut todo = vec![body];
         while let Some(e) = todo.pop() {
+            if matches!(e, Expr::Select { .. }) {
+                return true;
+            }
             if let Expr::Std { op, .. } = e
                 && let Some(r) = self.m.prog.std.get(*op as usize)
                 && matches!(
@@ -78,6 +82,8 @@ impl Fn<'_, '_> {
                         | ("Io", "checkpoint" | "group")
                         | ("Clock", "sleep")
                         | ("Task", "join")
+                        | ("Sender", "send")
+                        | ("Receiver", "recv")
                 )
             {
                 return true;
@@ -143,7 +149,10 @@ impl Fn<'_, '_> {
         let at = self.m.loc(loc).to_string();
         self.push(&at)?;
         let g = self.t();
-        self.line(&format!("{g} = call ptr @agl_rt_group_open(ptr {})", io.op));
+        self.line(&format!(
+            "{g} = call ptr @agl_rt_group_open(ptr {}, i32 {at})",
+            io.op
+        ));
         let depth = self.t();
         self.line(&format!("{depth} = call i64 @agl_rt_depth()"));
         let (fp, env) = (self.t(), self.t());
@@ -257,9 +266,10 @@ impl Fn<'_, '_> {
         };
         let t = (**t).clone();
         let out = self.alloca(&self.lty(&t)?);
+        let at = self.m.loc(loc);
         let st = self.t();
         self.line(&format!(
-            "{st} = call i32 @agl_rt_join(ptr {}, ptr {out})",
+            "{st} = call i32 @agl_rt_join(ptr {}, ptr {out}, i32 {at})",
             task.op
         ));
         let bad = self.t();

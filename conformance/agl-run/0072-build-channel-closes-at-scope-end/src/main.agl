@@ -1,0 +1,42 @@
+module app
+
+import std.task
+
+// DOC-SPEC 10 rule 1: a channel closes when its last `Sender` is released,
+// at the end of the scope of its last binding, never at that binding's
+// last use. `feed`'s own `tx` ends with `feed`; the producer's captured
+// `tx` is last used by `ping`, early, and the producer then prints past
+// switch points. The body sees `closed` only after `producer ends`.
+fn feed(g: Group, n: Int) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let producer = g.spawn(fn(t) -> Result<(), Cancelled> {
+    let ping = fn(io: Io, k: Int) -> Bool {
+      match tx.send(io, k) {
+        Ok(_) => true,
+        Err(_) => false,
+      }
+    }
+    t.console.print(f"sent {ping(t, n)}")?
+    t.checkpoint()?
+    t.console.print("producer after last use")?
+    t.checkpoint()?
+    t.checkpoint()?
+    t.console.print("producer ends")?
+    return Ok(())
+  })
+  if n > 100 {
+    producer.cancel()
+  }
+  return rx
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let rx = feed(g, args.len() + 1)
+    while let Some(n) = rx.recv(g.io)? {
+      g.io.console.print(f"got {n}")?
+    }
+    g.io.console.print("closed")?
+    return Ok(())
+  })
+}

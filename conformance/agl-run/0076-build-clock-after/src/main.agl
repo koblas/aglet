@@ -1,0 +1,39 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// DOC-SPEC 11 Timers and decisions TK-4, TK-11, TK-18: `after` gives a
+// capacity-1 channel whose pending timer counts as a live sender, so a
+// lone `recv` waits for it instead of deadlocking; a second `recv` gets
+// `None`. In a `select`, a ready channel wins over a timer not yet due,
+// and a timer arm wins when nothing else comes. Timers fire in the order
+// made.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  let once = io.clock.after(time.ms(20))
+  let first = once.recv(io)?
+  io.console.print(f"fired {first.is_some()}, waited {io.clock.now().since(start) >= time.ms(20)}")?
+  io.console.print(f"again none {once.recv(io)?.is_none()}")?
+  let (tx, rx) = task.channel<String>(io, capacity: 1)
+  match tx.send(io, f"ready{args.len()}") {
+    Ok(_) => {},
+    Err(_) => io.console.print("closed")?,
+  }
+  for _ in 0..<2 {
+    let got = select {
+      m = rx.recv(io) => f"channel {string.debug(m)}",
+      _ = io.clock.after(time.ms(250)).recv(io) => "timed out",
+    }?
+    io.console.print(got)?
+  }
+  let late = io.clock.after(time.ms(500))
+  let soon = io.clock.after(time.ms(10))
+  let which = select {
+    _ = late.recv(io) => "late",
+    _ = soon.recv(io) => "soon",
+  }?
+  io.console.print(which)?
+  return Ok(())
+}

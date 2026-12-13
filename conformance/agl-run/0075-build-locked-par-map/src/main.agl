@@ -1,0 +1,41 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Shared state and Data parallelism, DOC-SPEC 10 rule 4 (D-77):
+// two tasks append to one `Locked<List<String>>` with `with`, which is not
+// a switch point; `read` returns a copy that later writes do not change;
+// values stored into and read out of the cell, and `par_map`'s inputs and
+// results, cross tasks. `par_map`'s result equals `map`'s.
+fn add(io: Io, cell: task.Locked<List<String>>, who: String, n: Int)
+  -> Result<Int, task.Poisoned | Cancelled>
+{
+  var size = 0
+  for i in 0..<n {
+    size = cell.with(io, fn(mut items) {
+      items.push(f"{who}{i}")
+      return items.len()
+    })?
+    io.checkpoint()?
+  }
+  return Ok(size)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(io, [f"start{args.len()}"])
+  let before = cell.read(io)?
+  io.group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+    let a = g.spawn(fn(t) { add(t, cell, "a", 3) })
+    let b = g.spawn(fn(t) { add(t, cell, "b", 2) })
+    g.io.console.print(f"a saw {a.join()?}, b saw {b.join()?}")?
+    return Ok(())
+  })?
+  let after = cell.read(io)?
+  io.console.print(f"before {string.debug(before)}")?
+  io.console.print(f"after {string.debug(after)}")?
+  let words = after.par_map(fn(w) { f"<{w}>" })
+  io.console.print(string.debug(words))?
+  io.console.print(string.debug(words == after.map(fn(w) { f"<{w}>" })))?
+  return Ok(())
+}

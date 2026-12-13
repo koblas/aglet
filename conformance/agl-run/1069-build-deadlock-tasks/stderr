@@ -1,0 +1,7 @@
+src/main.agl:58:5: deadlock: no task can run
+  `main` waits at src/main.agl:58:5 for task 1 to end
+  task 1 (spawned at src/main.agl:21:18) waits at src/main.agl:22:13 to receive on channel 0
+  task 2 (spawned at src/main.agl:28:18) waits at src/main.agl:30:15 to send on channel 1
+  task 3 (spawned at src/main.agl:37:19) waits at src/main.agl:38:18 to select: receive on channel 0, send on channel 2
+  task 4 (spawned at src/main.agl:45:18) waits at src/main.agl:54:16 for task 5 to end
+  task 5 (spawned at src/main.agl:47:21) waits at src/main.agl:48:17 to receive on channel 0

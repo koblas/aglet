@@ -1,0 +1,73 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Shared state and IMP-21: a trap inside `with` poisons the
+// cell, so a later `read` from a scope the trap has not cancelled gets
+// `Err(Poisoned)`, and once that scope is cancelled too, `Err(Cancelled)`
+// (TK-5: cancellation is checked first). The value the body held is released by the unwind; the
+// inner group raises the trap in its task, and the outer group in `main`.
+fn grow(io: Io, cell: task.Locked<List<String>>, n: Int)
+  -> Result<String, task.Poisoned | Cancelled>
+{
+  return cell.with(io, fn(mut items) {
+    items.push(f"item{n}")
+    let big = 4611686018427387904 + n
+    return f"{big * 4}"
+  })
+}
+
+fn sum(n: Int) -> Int {
+  var total = 0
+  for i in 0..<n {
+    total = total + i
+  }
+  return total
+}
+
+fn watch(io: Io, cell: task.Locked<List<String>>) -> Result<(), Cancelled> {
+  for i in 0..<10 {
+    io.log.info(f"watch {i}: {look(io, cell)}")
+    match io.checkpoint() {
+      Ok(_) => {},
+      Err(e) => {
+        io.log.info(f"watch cancelled: {look(io, cell)}")
+        return Err(e)
+      },
+    }
+  }
+  return Ok(())
+}
+
+fn look(io: Io, cell: task.Locked<List<String>>) -> String {
+  return match cell.read(io) {
+    Ok(items) => string.debug(items),
+    Err(e) => string.debug(e),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(io, [f"seed{args.len()}"])
+  return io.group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+    let watcher = g.spawn(fn(t) { watch(t, cell) })
+    let nest = g.spawn(fn(t) -> Result<String, task.Poisoned | Cancelled> {
+      return t.group(fn(h) -> Result<String, task.Poisoned | Cancelled> {
+        let bad = h.spawn(fn(u) { grow(u, cell, args.len()) })
+        let s1 = h.spawn(fn(u) { sum(1000) })
+        let s2 = h.spawn(fn(u) { sum(2000) })
+        let s3 = h.spawn(fn(u) { sum(3000) })
+        if args.len() > 100 {
+          h.io.console.print(f"{s1.join() + s2.join() + s3.join()}")?
+        }
+        return bad.join()
+      })
+    })
+    g.io.console.print("body waits")?
+    watcher.join()?
+    if args.len() > 100 {
+      g.io.console.print(nest.join()?)?
+    }
+    return Ok(())
+  })
+}

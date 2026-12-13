@@ -11,6 +11,7 @@
 //! whose type reaches its own declaration is a pointer to a box.
 
 mod cap;
+mod chan;
 mod closure;
 mod float;
 mod helper;
@@ -34,6 +35,21 @@ type R<T> = Result<T, BuildError>;
 
 /// How deep a type is laid out or an expression emitted before refusing.
 const MAX_DEPTH: usize = 2_000;
+
+/// A return-trace entry is a location index times this plus its [`Site`]
+/// (`agl-rt` `SITE_KINDS`).
+const SITE_KINDS: usize = 8;
+
+/// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
+#[derive(Clone, Copy)]
+enum Site {
+    Try = 1,
+    Select = 2,
+    Send = 3,
+    Recv = 4,
+    Read = 5,
+    With = 6,
+}
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
     Err(BuildError::NotCompiled {
@@ -345,6 +361,9 @@ impl<'p> Module<'p> {
             ValTy::Io => "Io".into(),
             ValTy::Group => "Group".into(),
             ValTy::Task(t) => format!("Task<{}>", self.show_ty(t)),
+            ValTy::Sender(t) => format!("Sender<{}>", self.show_ty(t)),
+            ValTy::Receiver(t) => format!("Receiver<{}>", self.show_ty(t)),
+            ValTy::Locked(t) => format!("task.Locked<{}>", self.show_ty(t)),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
             ValTy::Param(_) => "a type parameter".into(),
@@ -461,7 +480,10 @@ impl<'p> Module<'p> {
             | ValTy::Set(_)
             | ValTy::Io
             | ValTy::Group
-            | ValTy::Task(_) => ("ptr".into(), 8),
+            | ValTy::Task(_)
+            | ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_) => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
             ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
@@ -672,11 +694,24 @@ declare i64 @agl_rt_clock_now()
 declare i32 @agl_rt_sleep(ptr, i64)
 declare ptr @agl_rt_root()
 declare i1 @agl_rt_io_point(ptr)
-declare ptr @agl_rt_group_open(ptr)
+declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
-declare i32 @agl_rt_join(ptr, ptr)
+declare i32 @agl_rt_join(ptr, ptr, i32)
 declare void @agl_rt_cancel(ptr)
+declare void @agl_rt_channel(i64, i64, ptr, ptr)
+declare ptr @agl_rt_after(i64)
+declare void @agl_rt_close(ptr)
+declare i32 @agl_rt_send(ptr, ptr, ptr, i32)
+declare i32 @agl_rt_recv(ptr, ptr, ptr, i32)
+declare i64 @agl_rt_select(ptr, i64, i32)
+declare void @agl_rt_end_drop(ptr)
+declare ptr @agl_rt_locked(ptr, i64, ptr)
+declare i32 @agl_rt_read(ptr, ptr, ptr)
+declare i32 @agl_rt_with_take(ptr, ptr, ptr)
+declare void @agl_rt_with_put(ptr, ptr)
+declare void @agl_rt_poison(ptr)
+declare void @agl_rt_cell_drop(ptr)
 @agl_rt_preempt_flag = external global i8
 declare void @agl_rt_mark_into(ptr, ptr)
 declare void @agl_rt_preempt()
@@ -827,11 +862,16 @@ struct Fn<'m, 'p> {
     owner: FuncId,
     /// Set when this is lambda `k`'s body, `@l<k>`.
     lam: Option<usize>,
+    /// A lambda's `mut` parameter slot, the caller's (`Locked.with`).
+    mut_slot: Option<u32>,
     /// Set when this is constant `id`'s initializer, `@ci<id>`.
     konst: Option<u32>,
     /// Slots the body can change: `var`s it assigns or passes `mut`, and
     /// `mut` parameters ([`crate::own::mutated`]).
     mutable: HashSet<u32>,
+    /// The message type of the channel a `let (tx, rx) = …` binds, while
+    /// its value is emitted: what `task.channel` makes.
+    chan_msg: Option<ValTy>,
     /// Where `let` slots are moved or released early (BK-18).
     last: crate::own::LastUses,
     /// Under [`Options::naive_counts`], the places holding the place
@@ -877,7 +917,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 .map(|p| p.slot),
         );
         if !me.m.opts.naive_counts {
-            me.last = crate::own::last_uses(&f.body, &me.m.prog.lambdas, &types.slots);
+            me.last =
+                crate::own::last_uses(&f.body, &me.m.prog.lambdas, &types.slots, &me.m.prog.types);
         }
         Ok(me)
     }
@@ -908,8 +949,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             at: None,
             owner: id,
             lam: None,
+            mut_slot: None,
             konst: None,
             mutable: HashSet::new(),
+            chan_msg: None,
             last: crate::own::LastUses::default(),
             naive: Vec::new(),
             naive_slots: HashSet::new(),
@@ -1098,7 +1141,8 @@ impl<'m, 'p> Fn<'m, 'p> {
         let mut slots = String::new();
         for s in 0..self.f.slots {
             let is_mut = |p: &agl_ir::Param| p.slot == s && p.mode == agl_ir::Mode::Mut;
-            if self.lam.is_none() && self.f.params.iter().any(is_mut) {
+            if (self.lam.is_none() && self.f.params.iter().any(is_mut)) || self.mut_slot == Some(s)
+            {
                 continue;
             }
             let l = match self.slot_ty(s) {
@@ -1835,6 +1879,26 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(())
     }
 
+    /// In a cleanup pad: releases what a trap unwinding from here leaves,
+    /// as [`Fn::call_eh`]'s pads do.
+    fn release_frame(&mut self) -> R<()> {
+        let places: Vec<(String, ValTy)> = self
+            .scopes
+            .iter()
+            .flatten()
+            .chain(&self.transient)
+            .cloned()
+            .collect();
+        let counts: Vec<V> = self.loops.iter().filter_map(|l| l.count.clone()).collect();
+        for (p, t) in places.iter().rev() {
+            self.release_at(p, t)?;
+        }
+        for c in &counts {
+            self.release(c)?;
+        }
+        Ok(())
+    }
+
     /// Emits `call {call}`, its result named `lhs`. A trap through it
     /// unwinds this frame, so when the frame holds counted values it is an
     /// `invoke` whose cleanup pad releases what a `?` exit from here would,
@@ -2507,7 +2571,17 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.dead();
                 Ok(V::never())
             }
-            Expr::Try { value, loc } => self.try_(value, *loc),
+            Expr::Try { value, loc } => self.try_(value, want, *loc),
+            Expr::Select { arms, els, loc } => {
+                // The type of `Ok(body)` the caller wants is the bodies'.
+                let body = match want {
+                    Some(ValTy::Named { ty, args }) if *ty == self.m.prog.prelude.result => {
+                        args.first()
+                    }
+                    _ => None,
+                };
+                self.select(arms, els.as_deref(), *loc, body)
+            }
             Expr::ErrAt { value, from, loc } => {
                 let v = self.expr(value, want)?;
                 if !self.m.is_result(&v.ty) {
@@ -2525,7 +2599,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     None => self.line(&format!("store %trace zeroinitializer, ptr {tp}")),
                 }
-                let at = self.m.loc(*loc) * 2;
+                let at = self.m.loc(*loc) * SITE_KINDS;
                 self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {at})"));
                 self.load(v.ty, &p)
             }
@@ -2748,7 +2822,21 @@ impl<'m, 'p> Fn<'m, 'p> {
                     Pat::Bind(s) => Some(self.slot_ty(*s)),
                     _ => None,
                 };
-                let v = self.eval(e, want.as_ref())?;
+                // A tuple naming a channel end gives `task.channel` its
+                // message type.
+                self.chan_msg = match pat {
+                    Pat::Tuple(ps) => ps.iter().find_map(|p| match p {
+                        Pat::Bind(s) => match self.slot_ty(*s) {
+                            ValTy::Sender(m) | ValTy::Receiver(m) => Some(*m),
+                            _ => None,
+                        },
+                        _ => None,
+                    }),
+                    _ => None,
+                };
+                let v = self.eval(e, want.as_ref());
+                self.chan_msg = None;
+                let v = v?;
                 if matches!(v.ty, ValTy::Never) {
                     return Ok(());
                 }
@@ -2762,9 +2850,30 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line("unreachable");
                 self.start(&ok);
                 // A plain binding owns the value; a pattern's bindings
-                // borrow from the whole, which the scope owns instead.
-                match pat {
-                    Pat::Bind(s) => self.own_slot(*s),
+                // borrow from the whole, which the scope owns instead. A
+                // flat tuple holding a handle gives each name its part,
+                // and a `_` part goes at once (DOC-SPEC 10 rule 1,
+                // design 711).
+                match (pat, &v.ty) {
+                    (Pat::Bind(s), _) => self.own_slot(*s),
+                    (Pat::Tuple(ps), ValTy::Tuple(ts))
+                        if ps.iter().all(|p| matches!(p, Pat::Bind(_) | Pat::Wild))
+                            && !crate::own::releases_at_last_use(&v.ty, &self.m.prog.types) =>
+                    {
+                        let l = self.lty(&v.ty)?;
+                        for (i, (part, t)) in ps.iter().zip(ts).enumerate() {
+                            match part {
+                                Pat::Bind(s) => self.own_slot(*s),
+                                _ => {
+                                    let fp = self.t();
+                                    self.line(&format!(
+                                        "{fp} = getelementptr {l}, ptr {p}, i32 0, i32 {i}"
+                                    ));
+                                    self.release_at(&fp, t)?;
+                                }
+                            }
+                        }
+                    }
                     _ => self.own_place(p, v.ty.clone()),
                 }
             }
@@ -2834,6 +2943,59 @@ impl<'m, 'p> Fn<'m, 'p> {
                 });
                 self.expr(body, None)?;
                 self.loops.pop();
+                self.br(&head);
+                self.start(&end);
+            }
+            // `loop { match value { Some(pat) => body, _ => break } }`
+            // (design 711): each pass owns the `Option` it made, and the
+            // bindings borrow from it until the pass ends.
+            Stmt::WhileSome { pat, value, body } => {
+                let (head, inner, end) = (
+                    self.label("wlet"),
+                    self.label("wlbody"),
+                    self.label("wlend"),
+                );
+                let strip = self.strip_open(body, self.switches(value));
+                self.br(&head);
+                self.start(&head);
+                self.strip(strip.as_deref());
+                let depth = self.scopes.len();
+                self.scopes.push(Vec::new());
+                let v = self.eval(value, None)?;
+                if matches!(v.ty, ValTy::Never) {
+                    self.scopes.pop();
+                    self.br(&end);
+                    self.start(&end);
+                    return Ok(());
+                }
+                let made = self.made(value, &v);
+                let p = self.spill(&v)?;
+                let some = Pat::Ctor {
+                    name: "Some".into(),
+                    fields: vec![(FieldKey::Only, pat.clone())],
+                };
+                let none = self.label("wlnone");
+                self.pat(&some, &p, &v.ty, &none)?;
+                self.br(&inner);
+                self.start(&none);
+                if made {
+                    self.release_at(&p, &v.ty)?;
+                }
+                self.br(&end);
+                self.start(&inner);
+                if made {
+                    self.own_place(p, v.ty.clone());
+                }
+                self.loops.push(Loop {
+                    cont: head.clone(),
+                    end: end.clone(),
+                    depth,
+                    defers: self.defers.len(),
+                    count: None,
+                });
+                self.expr(body, None)?;
+                self.loops.pop();
+                self.close_scope()?;
                 self.br(&head);
                 self.start(&end);
             }
@@ -3324,8 +3486,16 @@ impl<'m, 'p> Fn<'m, 'p> {
         })
     }
 
-    fn try_(&mut self, value: &Expr, loc: Loc) -> R<V> {
-        let v = self.expr(value, None)?;
+    /// `value?` where the caller wants `want`: a `select`'s bodies are
+    /// of that type.
+    fn try_(&mut self, value: &Expr, want: Option<&ValTy>, loc: Loc) -> R<V> {
+        let v = match value {
+            Expr::Select { arms, els, loc } => {
+                let body = want.filter(|w| !matches!(w, ValTy::Never));
+                self.select(arms, els.as_deref(), *loc, body)?
+            }
+            _ => self.expr(value, None)?,
+        };
         let ValTy::Named { ty: decl, args } = &v.ty else {
             return no("this `?`", Some(loc));
         };
@@ -3355,7 +3525,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.line(&format!(
                 "{ep} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
             ));
-            let e = self.load(err_ty, &ep)?;
+            let e = self.take_part(value, &v.ty, &p, *decl, err_ty, &ep)?;
             // The error leaves as the result while the place keeps it (BK-15).
             if list::reads_place(value) {
                 self.retain(&e)?;
@@ -3380,7 +3550,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 "{to} = getelementptr {rl}, ptr {rp}, i32 0, i32 2"
             ));
             self.line(&format!("store %trace {tr}, ptr {to}"));
-            let at = self.m.loc(loc) * 2 + 1;
+            let at = self.m.loc(loc) * SITE_KINDS + Site::Try as usize;
             self.line(&format!("call void @agl_trace_push(ptr {to}, i32 {at})"));
             let out = self.load(ret, &rp)?;
             self.give(rl, rp);
@@ -3401,8 +3571,34 @@ impl<'m, 'p> Fn<'m, 'p> {
         self.line(&format!(
             "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
         ));
-        let out = self.load(ft, &fp)?;
+        let out = self.take_part(value, &v.ty, &p, *decl, ft, &fp)?;
         self.give(l, p);
+        Ok(out)
+    }
+
+    /// The payload of type `ft` at `fp` in the `Result` or `Option` of
+    /// type `whole` at `p`, the value of `value`, that `?` takes out. A
+    /// payload of the same declaration is boxed: it is read through its
+    /// box, and when `value` made the whole, the payload gets an owner
+    /// of its own before the whole, box included, is released.
+    fn take_part(
+        &mut self,
+        value: &Expr,
+        whole: &ValTy,
+        p: &str,
+        decl: TypeId,
+        ft: ValTy,
+        fp: &str,
+    ) -> R<V> {
+        if !self.m.boxed(decl, &ft) {
+            return self.load(ft, fp);
+        }
+        let inner = self.unbox(fp);
+        let out = self.load(ft, &inner)?;
+        if !list::reads_place(value) {
+            self.retain(&out)?;
+            self.release_at(p, whole)?;
+        }
         Ok(out)
     }
 
@@ -3695,6 +3891,16 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let Some(v) = v {
             return self.reraise(v, ord);
         }
+        // Only a literal is known to take its parameter by pointer
+        // ([`closure::Lam::mut_param`]).
+        if (owner, name) == ("Locked", "with")
+            && !matches!(args.get(2), Some(Arg::Value(Expr::Closure(_))))
+        {
+            return no(
+                "`Locked.with` of a function that is not a literal",
+                Some(loc),
+            );
+        }
         let mut vals = Vec::new();
         let mut held = Vec::new();
         for a in args {
@@ -3784,6 +3990,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.io_result(&c)
             }
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc),
+            ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
+                self.chan_member(owner, name, vals, loc, want)
+            }
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
@@ -4143,6 +4352,23 @@ fn i64_of(n: usize) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
+    #[test]
+    fn site_kinds_keep_the_numbers_the_runtime_reads() {
+        assert_eq!(SITE_KINDS, 8);
+        let kinds = [
+            (Site::Try, 1, "?"),
+            (Site::Select, 2, "select"),
+            (Site::Send, 3, "send"),
+            (Site::Recv, 4, "recv"),
+            (Site::Read, 5, "read"),
+            (Site::With, 6, "with"),
+        ];
+        for (site, n, label) in kinds {
+            assert_eq!(site as i32, n, "{label}");
+        }
+    }
 
     const OPTS: Options = Options {
         calls: 100,

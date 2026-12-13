@@ -1,0 +1,69 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11 Scheduling and decision TK-9: when no task can run and no
+// timer is pending, the run stops with a report listing what each task
+// waits for, in task order: a receive, a send on a full channel, a
+// select, a join by `main` and by a task. `main`'s `defer` does not run.
+// Exit status 101.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  defer io.console.print("deferred in main")?
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (atx, arx) = task.channel<Int>(g.io, capacity: 1)
+    let (btx, brx) = task.channel<String>(g.io, capacity: 1)
+    let (ctx, crx) = task.channel<Int>(g.io, capacity: 1)
+    match ctx.send(g.io, 1) {
+      Ok(_) => g.io.console.print("body filled c")?,
+      Err(_) => g.io.console.print("c closed")?,
+    }
+    let reader = g.spawn(fn(t) -> Result<(), Cancelled> {
+      match arx.recv(t)? {
+        Some(n) => t.console.print(f"reader got {n}")?,
+        None => t.console.print("reader closed")?,
+      }
+      return Ok(())
+    })
+    let writer = g.spawn(fn(t) -> Result<(), Cancelled> {
+      for i in 0..<3 {
+        match btx.send(t, f"m{i}") {
+          Ok(_) => t.console.print(f"writer sent {i}")?,
+          Err(_) => t.console.print("writer closed")?,
+        }
+      }
+      return Ok(())
+    })
+    let chooser = g.spawn(fn(t) -> Result<(), Cancelled> {
+      let what = select {
+        m = arx.recv(t) => f"chose recv {string.debug(m)}",
+        r = ctx.send(t, 2) => f"chose send {string.debug(r)}",
+      }?
+      t.console.print(what)?
+      return Ok(())
+    })
+    let nester = g.spawn(fn(t) -> Result<(), Cancelled> {
+      return t.group(fn(h) -> Result<(), Cancelled> {
+        let inner = h.spawn(fn(u) -> Result<(), Cancelled> {
+          match arx.recv(u)? {
+            Some(n) => u.console.print(f"inner got {n}")?,
+            None => u.console.print("inner closed")?,
+          }
+          return Ok(())
+        })
+        return inner.join()
+      })
+    })
+    g.io.console.print("body waits")?
+    reader.join()?
+    if args.len() > 100 {
+      writer.join()?
+      chooser.join()?
+      nester.join()?
+      atx.close(g.io)
+      g.io.console.print(string.debug(brx.recv(g.io)?))?
+      g.io.console.print(string.debug(crx.recv(g.io)?))?
+    }
+    return Ok(())
+  })
+}

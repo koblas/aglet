@@ -1,0 +1,14 @@
+module app
+
+import std.time
+
+// `Clock.after` for a `Duration` that would move the clock past the last
+// `Instant` traps `Overflow` when the timer is made (decision SM-5).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.console.print("before the timer")?
+  let late = io.clock.after(time.ms(9223372036854 + k))
+  io.console.print("after the timer: must not print")?
+  io.console.print(f"{late.recv(io)? == None}")?
+  return Ok(())
+}
