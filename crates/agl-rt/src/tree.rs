@@ -81,9 +81,14 @@ fn height(n: *mut u8) -> i64 {
 }
 
 fn inc(n: *mut u8) {
-    if !n.is_null() {
-        node(n).count += 1;
-    }
+    count::retain(n);
+}
+
+/// The count of a node a change makes, one owner. `marked` throughout a
+/// change: the tree it writes is marked (GT-7), so a node the change makes
+/// or copies is linked into marked storage and is marked too.
+fn one(marked: bool) -> i64 {
+    if marked { 1 | count::SHARED } else { 1 }
 }
 
 fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
@@ -136,8 +141,8 @@ impl Iterator for Walk {
 
 /// Node `n` as one this owner may write: itself when it has one owner,
 /// else a copy with one, its children and entry given an owner more.
-fn writable(n: *mut u8, d: &Desc) -> *mut u8 {
-    if node(n).count <= 1 {
+fn writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
+    if count::owners(n) <= 1 {
         return n;
     }
     let size = NODE + esize(d);
@@ -145,7 +150,7 @@ fn writable(n: *mut u8, d: &Desc) -> *mut u8 {
     // SAFETY: both hold `size` bytes.
     unsafe { core::ptr::copy_nonoverlapping(n, c, size) };
     let nc = node(c);
-    nc.count = 1;
+    nc.count = one(marked);
     inc(nc.left);
     inc(nc.right);
     if let Some(r) = d.retain {
@@ -157,12 +162,12 @@ fn writable(n: *mut u8, d: &Desc) -> *mut u8 {
     c
 }
 
-fn fresh(d: &Desc, e: *const u8) -> *mut u8 {
+fn fresh(d: &Desc, e: *const u8, marked: bool) -> *mut u8 {
     let n = count::new_obj(NODE + esize(d));
     // SAFETY: `n` holds an entry after the node fields.
     unsafe { core::ptr::copy_nonoverlapping(e, entry(n), esize(d)) };
     let nn = node(n);
-    nn.count = 1;
+    nn.count = one(marked);
     nn.left = core::ptr::null_mut();
     nn.right = core::ptr::null_mut();
     nn.height = 1;
@@ -175,8 +180,8 @@ fn fix(n: *mut u8) {
 }
 
 /// `n`, writable, turned right: its left child, made writable, on top.
-fn rotate_right(n: *mut u8, d: &Desc) -> *mut u8 {
-    let l = writable(node(n).left, d);
+fn rotate_right(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
+    let l = writable(node(n).left, d, marked);
     node(n).left = node(l).right;
     node(l).right = n;
     fix(n);
@@ -184,8 +189,8 @@ fn rotate_right(n: *mut u8, d: &Desc) -> *mut u8 {
     l
 }
 
-fn rotate_left(n: *mut u8, d: &Desc) -> *mut u8 {
-    let r = writable(node(n).right, d);
+fn rotate_left(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
+    let r = writable(node(n).right, d, marked);
     node(n).right = node(r).left;
     node(r).left = n;
     fix(n);
@@ -194,40 +199,40 @@ fn rotate_left(n: *mut u8, d: &Desc) -> *mut u8 {
 }
 
 /// Writable `n` with its children's heights at most two apart.
-fn balance(n: *mut u8, d: &Desc) -> *mut u8 {
+fn balance(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     fix(n);
     let (l, r) = (node(n).left, node(n).right);
     let bf = height(l) - height(r);
     if bf > 1 {
         if height(node(l).left) < height(node(l).right) {
-            let l = writable(l, d);
-            node(n).left = rotate_left(l, d);
+            let l = writable(l, d, marked);
+            node(n).left = rotate_left(l, d, marked);
         }
-        return rotate_right(n, d);
+        return rotate_right(n, d, marked);
     }
     if bf < -1 {
         if height(node(r).right) < height(node(r).left) {
-            let r = writable(r, d);
-            node(n).right = rotate_right(r, d);
+            let r = writable(r, d, marked);
+            node(n).right = rotate_right(r, d, marked);
         }
-        return rotate_left(n, d);
+        return rotate_left(n, d, marked);
     }
     n
 }
 
 /// Subtree `n` with entry `e`: a new node, or the value of the entry
 /// with an equal key replaced. `added` is set for a new node.
-fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool) -> *mut u8 {
+fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool, marked: bool) -> *mut u8 {
     if n.is_null() {
         *added = true;
-        return fresh(d, e);
+        return fresh(d, e, marked);
     }
     let c = order(d, e, entry(n));
-    let n = writable(n, d);
+    let n = writable(n, d, marked);
     if c < 0 {
-        node(n).left = insert(node(n).left, d, e, added);
+        node(n).left = insert(node(n).left, d, e, added, marked);
     } else if c > 0 {
-        node(n).right = insert(node(n).right, d, e, added);
+        node(n).right = insert(node(n).right, d, e, added, marked);
     } else {
         let off = d.voff.clamp(0, d.esize.max(0)) as usize;
         // The stored key stays, so the new one goes; the new value
@@ -245,12 +250,12 @@ fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool) -> *mut u8 {
         }
         return n;
     }
-    balance(n, d)
+    balance(n, d, marked)
 }
 
 /// Subtree `n` without its least entry, which is moved to `dst`.
-fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8) -> *mut u8 {
-    let n = writable(n, d);
+fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8, marked: bool) -> *mut u8 {
+    let n = writable(n, d, marked);
     if node(n).left.is_null() {
         // SAFETY: both entries hold `esize` bytes.
         unsafe { core::ptr::copy_nonoverlapping(entry(n), dst, esize(d)) };
@@ -259,22 +264,22 @@ fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8) -> *mut u8 {
         count::free_obj(n);
         return right;
     }
-    node(n).left = remove_min(node(n).left, d, dst);
-    balance(n, d)
+    node(n).left = remove_min(node(n).left, d, dst, marked);
+    balance(n, d, marked)
 }
 
 /// Subtree `n` without the entry whose key is `key`, which it holds;
 /// that entry is copied to `out`.
-fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8) -> *mut u8 {
+fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8, marked: bool) -> *mut u8 {
     if n.is_null() {
         return n;
     }
     let c = order(d, key, entry(n));
-    let n = writable(n, d);
+    let n = writable(n, d, marked);
     if c < 0 {
-        node(n).left = remove(node(n).left, d, key, out);
+        node(n).left = remove(node(n).left, d, key, out, marked);
     } else if c > 0 {
-        node(n).right = remove(node(n).right, d, key, out);
+        node(n).right = remove(node(n).right, d, key, out, marked);
     } else {
         // SAFETY: both entries hold `esize` bytes.
         unsafe { core::ptr::copy_nonoverlapping(entry(n), out, esize(d)) };
@@ -284,9 +289,9 @@ fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8) -> *mut u8 {
             count::free_obj(n);
             return if l.is_null() { r } else { l };
         }
-        node(n).right = remove_min(r, d, entry(n));
+        node(n).right = remove_min(r, d, entry(n), marked);
     }
-    balance(n, d)
+    balance(n, d, marked)
 }
 
 fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
@@ -315,7 +320,7 @@ fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
 fn unique(slot: *mut *mut u8) -> *mut u8 {
     // SAFETY: `slot` is the owner's live slot.
     let h = unsafe { *slot };
-    if head(h).count <= 1 {
+    if count::owners(h) <= 1 {
         return h;
     }
     let root = head(h).root;
@@ -330,8 +335,22 @@ fn unique(slot: *mut *mut u8) -> *mut u8 {
 
 /// Entry `e` put in writable tree `h`.
 fn put(h: *mut u8, d: &Desc, e: *const u8) {
+    let marked = count::marked(h);
+    if marked {
+        // Stored into marked storage, the entry is marked (GT-7).
+        let off = d.voff.clamp(0, d.esize.max(0)) as usize;
+        count::cross(true, || {
+            if let Some(r) = d.release_key {
+                r(e.cast_mut());
+            }
+            if let Some(r) = d.release_val {
+                // SAFETY: the value sits at `off` in the entry.
+                r(unsafe { e.cast_mut().add(off) });
+            }
+        });
+    }
     let mut added = false;
-    let root = insert(head(h).root, d, e, &mut added);
+    let root = insert(head(h).root, d, e, &mut added, marked);
     let hh = head(h);
     hh.root = root;
     if added {
@@ -392,7 +411,7 @@ pub extern "C" fn agl_rt_tree_remove(
         return false;
     }
     let h = unique(slot);
-    let root = remove(head(h).root, d, key, out);
+    let root = remove(head(h).root, d, key, out, count::marked(h));
     let hh = head(h);
     hh.root = root;
     hh.len -= 1;
@@ -633,5 +652,95 @@ mod tests {
                 check_counts(&slots);
             }
         }
+    }
+
+    /// The release of a `Map<Int, Box>` value: the box pointer.
+    extern "C" fn release_box(v: *mut u8) {
+        // SAFETY: the value is a counted object's pointer.
+        count::release(unsafe { v.cast::<*mut u8>().read() }, None);
+    }
+
+    /// A `Map<Int, Box>` descriptor.
+    fn box_map() -> Desc {
+        Desc {
+            release_val: Some(release_box),
+            ..int_map()
+        }
+    }
+
+    /// A counted box with one owner.
+    fn boxed() -> *mut u8 {
+        let p = count::new_obj(8);
+        // SAFETY: `p` holds a count.
+        unsafe { p.cast::<i64>().write(1) };
+        p
+    }
+
+    /// Every node of tree `h`.
+    fn nodes(h: *mut u8) -> Vec<*mut u8> {
+        let (mut out, mut stack) = (Vec::new(), vec![head(h).root]);
+        while let Some(n) = stack.pop() {
+            if !n.is_null() {
+                out.push(n);
+                stack.extend([node(n).left, node(n).right]);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_change_of_a_marked_tree_marks_the_nodes_and_entries_it_makes() {
+        let _g = count::serial();
+        let d = box_map();
+        let (marked, plain) = (agl_rt_tree_new(), agl_rt_tree_new());
+        head(marked).count |= count::SHARED;
+        let (mut slot, mut other) = (marked, plain);
+        let mut boxes = Vec::new();
+        for k in [2i64, 1, 3] {
+            let b = boxed();
+            boxes.push(b);
+            agl_rt_tree_insert(&mut slot, &d, [k, b as i64].as_ptr().cast());
+            agl_rt_tree_insert(&mut other, &d, [k, boxed() as i64].as_ptr().cast());
+        }
+        assert_eq!(slot, marked, "one owner: written in place");
+        assert_eq!(nodes(marked).len(), 3);
+        for n in nodes(marked) {
+            assert!(count::marked(n));
+            assert_eq!(count::owners(n), 1);
+        }
+        assert!(
+            boxes
+                .iter()
+                .all(|b| count::marked(*b) && count::owners(*b) == 1)
+        );
+        assert!(nodes(other).iter().all(|n| !count::marked(*n)));
+    }
+
+    /// `by_key`, after an insert into the unmarked tree whose slot is
+    /// `ctx`: a package `cmp` that changes another map.
+    extern "C" fn by_key_meddling(ctx: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        let d = int_map();
+        agl_rt_tree_insert(ctx.cast(), &d, [0i64, 0].as_ptr().cast());
+        by_key(ctx, a, b)
+    }
+
+    #[test]
+    fn a_compare_that_changes_another_tree_leaves_the_mark_of_this_one() {
+        let _g = count::serial();
+        let mut other = agl_rt_tree_new();
+        let d = Desc {
+            cmp: by_key_meddling,
+            ctx: (&raw mut other).cast(),
+            ..int_map()
+        };
+        let h = agl_rt_tree_new();
+        head(h).count |= count::SHARED;
+        let mut slot = h;
+        for k in [1i64, 2, 3] {
+            agl_rt_tree_insert(&mut slot, &d, [k, k].as_ptr().cast());
+        }
+        assert_eq!(nodes(h).len(), 3);
+        assert!(nodes(h).iter().all(|n| count::marked(*n)));
+        assert!(nodes(other).iter().all(|n| !count::marked(*n)));
     }
 }

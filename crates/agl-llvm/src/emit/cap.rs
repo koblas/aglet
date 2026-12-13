@@ -11,6 +11,7 @@ use agl_ir::{IntTy, Loc, Shape, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 const NS_PER_MS: i64 = 1_000_000;
+const NS_PER_SEC: i64 = 1_000_000_000;
 
 impl Fn<'_, '_> {
     /// `owner.name` of `Env`, `Clock`, `Log`, `time`, `Instant` or
@@ -64,21 +65,31 @@ impl Fn<'_, '_> {
                 if d.ty != ValTy::Duration {
                     return refuse();
                 }
-                let ok = self.t();
-                self.line(&format!("{ok} = call i1 @agl_rt_clock_sleep(i64 {})", d.op));
+                // A switch point through the clock's scope (design 711).
+                let io = arg(0)?;
+                let st = self.t();
+                self.line(&format!(
+                    "{st} = call i32 @agl_rt_sleep(ptr {}, i64 {})",
+                    io.op, d.op
+                ));
+                let past = self.t();
+                self.line(&format!("{past} = icmp eq i32 {st}, 2"));
                 let (ovf, fits) = (self.label("ovf"), self.label("fits"));
-                self.line(&format!("br i1 {ok}, label %{fits}, label %{ovf}"));
+                self.line(&format!("br i1 {past}, label %{ovf}, label %{fits}"));
                 self.start(&ovf);
                 self.trap("Overflow", "the clock would pass the last `Instant`", loc)?;
                 self.start(&fits);
-                self.io_ok()
+                let c = self.t();
+                self.line(&format!("{c} = icmp eq i32 {st}, 1"));
+                self.io_result(&c)
             }
-            ("time", "ms") => {
+            ("time", "ms" | "seconds") => {
                 let n = arg(0)?;
                 if n.ty != INT {
                     return refuse();
                 }
-                self.checked("mul", &n.op, &NS_PER_MS.to_string(), loc)
+                let unit = if name == "ms" { NS_PER_MS } else { NS_PER_SEC };
+                self.checked("mul", &n.op, &unit.to_string(), loc)
             }
             ("Instant", "since") => {
                 let (a, b) = (arg(0)?, arg(1)?);

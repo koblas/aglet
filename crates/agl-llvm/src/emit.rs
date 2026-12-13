@@ -18,6 +18,7 @@ mod konst;
 mod list;
 mod seq;
 mod sum;
+mod task;
 mod text;
 mod tree;
 
@@ -204,6 +205,8 @@ struct Module<'p> {
     seqs: Vec<(&'static str, Vec<ValTy>)>,
     /// `@agl_release_globals`, made once every constant read is known.
     globals: String,
+    /// The spawn sites emitted, each with an entry `@task<k>` ([`task`]).
+    spawns: usize,
 }
 
 pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
@@ -237,6 +240,7 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
         printers: Vec::new(),
         printer_queue: Vec::new(),
         globals: String::new(),
+        spawns: 0,
     };
     m.drain()?;
     m.driver(main.func, main.show_err)?;
@@ -339,6 +343,8 @@ impl<'p> Module<'p> {
             ValTy::Bytes => "Bytes".into(),
             ValTy::Fn(ps, r) => format!("fn({}) -> {}", list(ps, ", "), self.show_ty(r)),
             ValTy::Io => "Io".into(),
+            ValTy::Group => "Group".into(),
+            ValTy::Task(t) => format!("Task<{}>", self.show_ty(t)),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
             ValTy::Param(_) => "a type parameter".into(),
@@ -447,8 +453,15 @@ impl<'p> Module<'p> {
             return no("a type nested this deep", None);
         }
         Ok(match t {
-            ValTy::Unit | ValTy::Never | ValTy::Io => ("i8".into(), 8),
-            ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => ("ptr".into(), 8),
+            ValTy::Unit | ValTy::Never => ("i8".into(), 8),
+            // A capability is its scope; a group and a task handle are
+            // runtime records (`agl-rt` `sched`).
+            ValTy::List(_)
+            | ValTy::Map(..)
+            | ValTy::Set(_)
+            | ValTy::Io
+            | ValTy::Group
+            | ValTy::Task(_) => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
             ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
@@ -536,7 +549,7 @@ impl<'p> Module<'p> {
             .iter()
             .map(|p| match slot_tys.get(p.slot as usize) {
                 Some(ValTy::List(_)) => "ptr %args",
-                _ => "i8 0",
+                _ => "ptr %io",
             })
             .collect::<Vec<_>>()
             .join(", ");
@@ -565,7 +578,7 @@ impl<'p> Module<'p> {
         };
         let _ = write!(
             self.out,
-            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} @f{main}({params}{extra}) to label %back unwind label %caught\nback:\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = invoke %str @f{show}({el} %e) to label %shown unwind label %showfail\nshown:\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void {rel_args}(ptr %ap)\n  ret i32 101\nshowfail:\n  %lp2 = landingpad {{ ptr, i32 }} catch ptr null\n{rel_ret}  ret i32 101\n}}\n\n"
+            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  %io = call ptr @agl_rt_root()\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} @f{main}({params}{extra}) to label %back unwind label %caught\nback:\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = invoke %str @f{show}({el} %e) to label %shown unwind label %showfail\nshown:\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void {rel_args}(ptr %ap)\n  ret i32 101\nshowfail:\n  %lp2 = landingpad {{ ptr, i32 }} catch ptr null\n{rel_ret}  ret i32 101\n}}\n\n"
         );
         let _ = self.func(show)?;
         Ok(())
@@ -656,7 +669,19 @@ declare void @agl_rt_log(ptr, ptr, ptr, i64)
 declare i1 @agl_rt_env_get(ptr, ptr)
 declare void @agl_rt_platform(ptr, ptr)
 declare i64 @agl_rt_clock_now()
-declare i1 @agl_rt_clock_sleep(i64)
+declare i32 @agl_rt_sleep(ptr, i64)
+declare ptr @agl_rt_root()
+declare i1 @agl_rt_io_point(ptr)
+declare ptr @agl_rt_group_open(ptr)
+declare i1 @agl_rt_group_end(ptr, i32)
+declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
+declare i32 @agl_rt_join(ptr, ptr)
+declare void @agl_rt_cancel(ptr)
+@agl_rt_preempt_flag = external global i8
+declare void @agl_rt_mark_into(ptr, ptr)
+declare void @agl_rt_preempt()
+declare i64 @agl_rt_depth()
+declare void @agl_rt_set_depth(i64)
 declare void @agl_rt_concat(ptr, ptr, ptr)
 declare void @agl_rt_show_int(ptr, i64, i32)
 declare void @agl_rt_show_duration(ptr, i64, i32)
@@ -2194,9 +2219,11 @@ impl<'m, 'p> Fn<'m, 'p> {
             } => self.construct(*ty, *targs, *variant, args, want),
             Expr::Field { base, name, loc } => {
                 let b = self.expr(base, None)?;
-                if b.ty == ValTy::Io {
+                // `io.console`, `g.io`: the same scope (DOC-SPEC 15
+                // Capability row; a group's record starts with its scope).
+                if b.ty == ValTy::Io || (b.ty == ValTy::Group && name == "io") {
                     return Ok(V {
-                        op: "0".into(),
+                        op: b.op,
                         ty: ValTy::Io,
                     });
                 }
@@ -2415,6 +2442,17 @@ impl<'m, 'p> Fn<'m, 'p> {
                             self.retain(&v)?;
                         }
                         v
+                    }
+                    // A block that ends by leaving (`{ log(); return x }`
+                    // as a `match` arm) has no value.
+                    None if matches!(
+                        stmts.last(),
+                        Some(Stmt::Expr(
+                            Expr::Return(_) | Expr::Break(_) | Expr::Continue(_)
+                        ))
+                    ) =>
+                    {
+                        V::never()
                     }
                     None => V::unit(),
                 };
@@ -2780,11 +2818,13 @@ impl<'m, 'p> Fn<'m, 'p> {
             Stmt::While { cond, body } => {
                 let (head, inner, end) =
                     (self.label("while"), self.label("body"), self.label("wend"));
+                let strip = self.strip_open(body, false);
                 self.br(&head);
                 self.start(&head);
                 let c = self.eval(cond, Some(&ValTy::Bool))?;
                 self.line(&format!("br i1 {}, label %{inner}, label %{end}", c.op));
                 self.start(&inner);
+                self.strip(strip.as_deref());
                 self.loops.push(Loop {
                     cont: head.clone(),
                     end: end.clone(),
@@ -2823,6 +2863,14 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let lt = self.lty(&lo.ty)?;
                 let k = self.alloca(&lt);
                 self.line(&format!("store {lt} {}, ptr {k}", lo.op));
+                // A range of literals proves its trip count (GT-3).
+                let small = match (low, high) {
+                    (Expr::Int(a, _), Expr::Int(b, _)) => {
+                        b.saturating_sub(*a).saturating_add(i128::from(*inclusive)) <= task::STRIP
+                    }
+                    _ => false,
+                };
+                let strip = self.strip_open(body, small);
                 let (head, inner, step, end) = (
                     self.label("for"),
                     self.label("fbody"),
@@ -2833,6 +2881,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("{first} = icmp {cmp} i{w} {}, {}", lo.op, hi.op));
                 self.line(&format!("br i1 {first}, label %{inner}, label %{end}"));
                 self.start(&inner);
+                self.strip(strip.as_deref());
                 let kv = self.load(lo.ty.clone(), &k)?;
                 let kp = self.spill(&kv)?;
                 let fail = self.label("forpat");
@@ -3719,13 +3768,22 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         match (owner, name) {
             ("Console", "print") => {
-                let s = arg(1)?;
+                // A switch point; a cancelled scope prints nothing.
+                let (io, s) = (arg(0)?, arg(1)?);
                 let s = self.show(&s, Some(loc))?;
                 let p = self.spill(&s)?;
+                let c = self.t();
+                self.line(&format!("{c} = call i1 @agl_rt_io_point(ptr {})", io.op));
+                let (out, after) = (self.label("print"), self.label("printed"));
+                self.line(&format!("br i1 {c}, label %{after}, label %{out}"));
+                self.start(&out);
                 self.line(&format!("call void @agl_rt_print(ptr {p})"));
+                self.br(&after);
+                self.start(&after);
                 self.release_at(&p, &ValTy::Str)?;
-                self.io_ok()
+                self.io_result(&c)
             }
+            ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc),
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
@@ -4114,6 +4172,49 @@ mod tests {
     }
 
     const MAIN: &str = "pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{run(args.len())}\")?\n  return Ok(())\n}\n";
+
+    /// How many strip checks (GT-3) the module for `run`'s `body` has.
+    fn strip_checks(body: &str) -> usize {
+        let (_, ir) = emit(&format!("fn run(n: Int) -> Int {{\n{body}}}\n\n{MAIN}"));
+        ir.unwrap().matches("call void @agl_rt_preempt()").count()
+    }
+
+    #[test]
+    fn a_loop_with_no_switch_point_checks_the_preemption_flag() {
+        let pure = "  var s = 0\n  var i = 0\n  while i < n {\n    s = s + i\n    i = i + 1\n  }\n  for j in 0..<n {\n    s = s + j\n  }\n  for x in [n, n] {\n    s = s + x\n  }\n  return s\n";
+        assert_eq!(strip_checks(pure), 3);
+    }
+
+    #[test]
+    fn a_range_of_at_most_one_strip_has_no_check() {
+        let small = "  var s = n\n  for j in 0..<4096 {\n    s = s + j\n  }\n  for j in 1..=4096 {\n    s = s + j\n  }\n  return s\n";
+        assert_eq!(strip_checks(small), 0);
+        let large = "  var s = n\n  for j in 0..=4096 {\n    s = s + j\n  }\n  return s\n";
+        assert_eq!(strip_checks(large), 1);
+    }
+
+    #[test]
+    fn a_push_of_counted_storage_marks_it_when_the_list_is_marked() {
+        let marks = |e: &str, x: &str| {
+            let (_, ir) = emit(&format!(
+                "fn run(n: Int) -> Int {{\n  var xs: List<{e}> = []\n  xs.push({x})\n  return xs.len() + n\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        assert_eq!(marks("String", "f\"{n}\""), 1);
+        assert_eq!(marks("Int", "n"), 0);
+    }
+
+    #[test]
+    fn a_loop_whose_body_has_a_switch_point_has_no_check() {
+        let (_, ir) = emit(
+            "pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  var i = 0\n  while i < args.len() {\n    io.console.print(\"x\")?\n    i = i + 1\n  }\n  return Ok(())\n}\n",
+        );
+        assert_eq!(
+            ir.unwrap().matches("call void @agl_rt_preempt()").count(),
+            0
+        );
+    }
 
     #[test]
     fn a_refusal_spells_the_type_and_says_where() {

@@ -1,0 +1,25 @@
+module app
+
+import std.time
+
+// DOC-SPEC 11 Scheduling: a sleep is a switch point, and a sleeping task
+// lets the others run. The gap between the wakes is wide, so no host's
+// timing can put both at one decision.
+fn nap(io: Io, name: String, ms: Int) -> Result<(), Cancelled> {
+  io.console.print(f"{name} sleeps")?
+  io.clock.sleep(time.ms(ms))?
+  io.console.print(f"{name} woke")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let slow = g.spawn(fn(t) { nap(t, "slow", 300) })
+    let quick = g.spawn(fn(t) { nap(t, "quick", 0) })
+    slow.join()?
+    quick.join()?
+    return Ok(())
+  })?
+  io.console.print("both woke")?
+  return Ok(())
+}

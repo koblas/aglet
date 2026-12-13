@@ -1,0 +1,19 @@
+module app
+
+import std.task
+
+// Decision BK-4: channels are not compiled yet (#711), so `agl build`
+// refuses this program; `agl run` runs it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  match tx.send(io, 7) {
+    Ok(_) => io.console.print("sent")?,
+    Err(_) => io.console.print("send failed")?,
+  }
+  tx.close(io)
+  match rx.recv(io)? {
+    Some(n) => io.console.print(f"got {n}")?,
+    None => io.console.print("closed")?,
+  }
+  return Ok(())
+}

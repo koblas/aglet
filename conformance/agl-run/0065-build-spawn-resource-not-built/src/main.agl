@@ -1,0 +1,21 @@
+module app
+
+// Decision BK-4: a resource moved into a task is not compiled yet (#729),
+// so `agl build` refuses this program; `agl run` runs it.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len()
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let up = Upload(name: "x", parts: ["p"])
+    let t = g.spawn(fn(t) { up.finish() })
+    g.io.console.print(f"finished {t.join()}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

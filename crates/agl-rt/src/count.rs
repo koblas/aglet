@@ -1,7 +1,7 @@
 //! Reference counts (DOC-SPEC 10, rules 1 to 3; design 714): every
-//! counted object starts with an `i64` count. Bit 63 is reserved for
-//! counts shared across tasks; bit 62 marks a static object, which retain
-//! and release skip (BK-19).
+//! counted object starts with an `i64` count. Bit 63 marks storage that
+//! has crossed tasks, whose count ops are atomic (GT-7, design 711); bit
+//! 62 marks a static object, which retain and release skip (BK-19).
 //!
 //! A release that drops the last owner does not free at once: the object
 //! and its drop function go on a worklist that the outermost release
@@ -13,12 +13,23 @@
 //! a count error rather than a write into reused memory.
 
 use crate::sys;
-use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering, fence};
 
 /// The count bit of a static object.
 pub(crate) const STATIC: i64 = 1 << 62;
 
-/// The count a quarantined object is left with.
+/// The count bit of storage that has crossed tasks (GT-7): its count
+/// operations are atomic.
+pub(crate) const SHARED: i64 = i64::MIN;
+
+/// Both top bits: plain, static, shared, or (both set) the poison.
+const TOP: i64 = SHARED | STATIC;
+
+/// The owners in a count word.
+const OWNERS: i64 = !TOP;
+
+/// The count a quarantined object is left with: both top bits set, which
+/// no live object has.
 const POISON: i64 = -0x0DEA_D000;
 
 /// Releases what an object holds, before it is freed.
@@ -29,10 +40,8 @@ static COPIES: AtomicI64 = AtomicI64::new(0);
 static ALLOCS: AtomicI64 = AtomicI64::new(0);
 static CHECKED: AtomicBool = AtomicBool::new(false);
 
-/// The worklist of objects whose last owner went: `LEN` items of `CAP`.
-static WORK: AtomicPtr<Item> = AtomicPtr::new(core::ptr::null_mut());
-static LEN: AtomicUsize = AtomicUsize::new(0);
-static CAP: AtomicUsize = AtomicUsize::new(0);
+/// The worklist of objects whose last owner went.
+static WORK: Stack<Item> = Stack::new();
 static DRAINING: AtomicBool = AtomicBool::new(false);
 
 #[repr(C)]
@@ -139,46 +148,167 @@ fn hold_back(p: *mut u8, size: usize, objects: usize, max_bytes: usize) {
     }
 }
 
-fn count<'a>(p: *mut u8) -> &'a mut i64 {
-    // SAFETY: callers pass a live counted object.
-    unsafe { &mut *p.cast::<i64>() }
+/// The count word of live object `p`, loaded and stored atomically: a
+/// marked object's may be touched by several workers.
+fn word<'a>(p: *mut u8) -> &'a AtomicI64 {
+    // SAFETY: callers pass a live counted object, whose count word is an
+    // aligned `i64` at its start.
+    unsafe { AtomicI64::from_ptr(p.cast::<i64>()) }
 }
 
-/// Adds an owner to object `p`; null and static objects are skipped.
+/// How many owners object `p` has, for a uniqueness test: the mark is
+/// masked, and a static object has as many as bit 62 says.
+pub(crate) fn owners(p: *mut u8) -> i64 {
+    word(p).load(Ordering::Relaxed) & !SHARED
+}
+
+/// Whether object `p` is marked: it has crossed tasks (GT-7).
+pub(crate) fn marked(p: *mut u8) -> bool {
+    word(p).load(Ordering::Relaxed) & TOP == SHARED
+}
+
+/// Marks new object `p`, one owner, when `from` is marked: a buffer
+/// that replaces marked storage stays marked.
+pub(crate) fn carry(from: *mut u8, p: *mut u8) {
+    if marked(from) {
+        word(p).fetch_or(SHARED, Ordering::Relaxed);
+    }
+}
+
+/// Adds an owner to object `p`; null and static objects are skipped. A
+/// marked object's count is added to atomically (GT-7).
 pub(crate) fn retain(p: *mut u8) {
     if p.is_null() {
         return;
     }
-    let c = count(p);
-    // Checked first: the poisoned count is negative, so bit 62 is set.
-    if *c <= 0 {
-        sys::count_error();
+    let w = word(p);
+    let c = w.load(Ordering::Relaxed);
+    match c & TOP {
+        0 if c > 0 => w.store(c + 1, Ordering::Relaxed),
+        STATIC => {}
+        SHARED if c & OWNERS > 0 => {
+            w.fetch_add(1, Ordering::Relaxed);
+        }
+        // No owner, or both top bits (the poison): a freed object.
+        _ => sys::count_error(),
     }
-    if *c & STATIC != 0 {
-        return;
-    }
-    *c += 1;
 }
 
 /// Drops an owner of object `p`; at the last, `drop` then free, through
-/// the worklist. Null and static objects are skipped.
+/// the worklist. Null and static objects are skipped. A marked object's
+/// count is taken from atomically, released, and the free waits on an
+/// acquire fence (GT-7). In a crossing walk ([`cross`]) it drops nothing
+/// and reaches `p` instead.
 pub(crate) fn release(p: *mut u8, drop: Drop) {
     if p.is_null() {
         return;
     }
-    let c = count(p);
-    // As in [`retain`]: a poisoned count is an error, not a static one.
-    if *c <= 0 {
-        sys::count_error();
-    }
-    if *c & STATIC != 0 {
+    if VISITING.load(Ordering::Relaxed) {
+        reach(p, drop);
         return;
     }
-    if *c > 1 {
-        *c -= 1;
+    let w = word(p);
+    let c = w.load(Ordering::Relaxed);
+    match c & TOP {
+        0 if c > 1 => w.store(c - 1, Ordering::Relaxed),
+        0 if c == 1 => free_later(p, drop),
+        STATIC => {}
+        SHARED if c & OWNERS > 0 => {
+            if w.fetch_sub(1, Ordering::Release) & OWNERS == 1 {
+                fence(Ordering::Acquire);
+                free_later(p, drop);
+            }
+        }
+        _ => sys::count_error(),
+    }
+}
+
+/// Whether a crossing walk is running: [`release`] reaches instead.
+static VISITING: AtomicBool = AtomicBool::new(false);
+/// Whether the object being walked marks all it reaches.
+static WHOLE: AtomicBool = AtomicBool::new(false);
+/// The objects a crossing walk reached and has yet to walk.
+static MARKS: Stack<Mark> = Stack::new();
+
+#[derive(Clone, Copy)]
+struct Mark {
+    obj: *mut u8,
+    walk: Drop,
+    whole: bool,
+}
+
+/// Runs `visit`, whose releases name what a crossing value holds, as a
+/// crossing walk (DOC-SPEC 15 row Value crossing tasks; GT-8): each
+/// object reached with several owners is marked with everything it
+/// reaches; one with one owner is left as it is and walked, so nested
+/// storage with another owner is marked. `whole` marks every object
+/// reached. A drop function walks its object: in the walk its releases
+/// drop nothing. Static and marked objects are not walked; everything a
+/// marked object reaches is marked already. In constant stack.
+///
+/// One worker: the walk is the worker's, and nothing switches inside it.
+pub(crate) fn cross(whole: bool, visit: impl FnOnce()) {
+    VISITING.store(true, Ordering::Relaxed);
+    WHOLE.store(whole, Ordering::Relaxed);
+    visit();
+    while let Some(m) = MARKS.pop() {
+        WHOLE.store(m.whole, Ordering::Relaxed);
+        if let Some(walk) = m.walk {
+            walk(m.obj);
+        }
+    }
+    VISITING.store(false, Ordering::Relaxed);
+}
+
+/// Object `p`, walked by `walk`, reached by a crossing walk.
+fn reach(p: *mut u8, walk: Drop) {
+    let w = word(p);
+    let c = w.load(Ordering::Relaxed);
+    match c & TOP {
+        STATIC | SHARED => return,
+        0 if c > 0 => {}
+        _ => sys::count_error(),
+    }
+    let whole = WHOLE.load(Ordering::Relaxed) || c > 1;
+    if whole {
+        w.store(c | SHARED, Ordering::Relaxed);
+    }
+    if walk.is_some() {
+        MARKS.push(Mark {
+            obj: p,
+            walk,
+            whole,
+        });
+    }
+}
+
+/// Crosses closure environment `env` to a task it is spawned with. The
+/// spawner keeps its owner and the task holds one more, so the walk
+/// reaches `env` with two and marks it and all it reaches; `whole` stays
+/// false, as nothing else need be forced.
+pub(crate) fn cross_env(env: *mut u8) {
+    if env.is_null() {
         return;
     }
-    free_later(p, drop);
+    cross(false, || agl_rt_release_env(env));
+}
+
+/// Crosses the value at `v`, whose `Release` helper is `release`, moved
+/// with one owner: a task's result.
+pub(crate) fn cross_value(v: *mut u8, release: Drop) {
+    if let Some(r) = release {
+        cross(false, || r(v));
+    }
+}
+
+/// A write in place stored the value at `v`, whose `Release` helper is
+/// `release`, into marked storage: marks what it holds and everything
+/// that reaches (GT-7).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_mark_into(v: *mut u8, release: Drop) {
+    if let Some(r) = release {
+        cross(true, || r(v));
+    }
 }
 
 /// Drops an owner of object `p`, which another owner still holds.
@@ -193,14 +323,14 @@ pub(crate) fn free_later(p: *mut u8, drop: Drop) {
         free_obj(p);
         return;
     };
-    push(Item {
+    WORK.push(Item {
         obj: p,
         drop: Some(drop),
     });
     if DRAINING.swap(true, Ordering::Relaxed) {
         return;
     }
-    while let Some(it) = pop() {
+    while let Some(it) = WORK.pop() {
         if let Some(d) = it.drop {
             d(it.obj);
         }
@@ -209,29 +339,49 @@ pub(crate) fn free_later(p: *mut u8, drop: Drop) {
     DRAINING.store(false, Ordering::Relaxed);
 }
 
-fn push(it: Item) {
-    let (len, cap) = (LEN.load(Ordering::Relaxed), CAP.load(Ordering::Relaxed));
-    let size = core::mem::size_of::<Item>();
-    if len == cap {
-        let grown = cap.saturating_mul(2).max(64);
-        let Some(bytes) = grown.checked_mul(size) else {
-            sys::out_of_memory();
-        };
-        let old = WORK.load(Ordering::Relaxed);
-        let p = sys::grow_raw(old.cast(), cap * size, bytes);
-        WORK.store(p.cast(), Ordering::Relaxed);
-        CAP.store(grown, Ordering::Relaxed);
-    }
-    // SAFETY: the worklist holds `CAP > len` items.
-    unsafe { WORK.load(Ordering::Relaxed).add(len).write(it) };
-    LEN.store(len + 1, Ordering::Relaxed);
+/// A growable stack of `T` in a static, `len` of `cap` items at `ptr`.
+struct Stack<T> {
+    ptr: AtomicPtr<T>,
+    len: AtomicUsize,
+    cap: AtomicUsize,
 }
 
-fn pop() -> Option<Item> {
-    let len = LEN.load(Ordering::Relaxed).checked_sub(1)?;
-    LEN.store(len, Ordering::Relaxed);
-    // SAFETY: item `len` was pushed and not yet popped.
-    Some(unsafe { WORK.load(Ordering::Relaxed).add(len).read() })
+impl<T: Copy> Stack<T> {
+    const fn new() -> Self {
+        Stack {
+            ptr: AtomicPtr::new(core::ptr::null_mut()),
+            len: AtomicUsize::new(0),
+            cap: AtomicUsize::new(0),
+        }
+    }
+
+    fn push(&self, it: T) {
+        let (len, cap) = (
+            self.len.load(Ordering::Relaxed),
+            self.cap.load(Ordering::Relaxed),
+        );
+        let size = core::mem::size_of::<T>();
+        if len == cap {
+            let grown = cap.saturating_mul(2).max(64);
+            let Some(bytes) = grown.checked_mul(size) else {
+                sys::out_of_memory();
+            };
+            let old = self.ptr.load(Ordering::Relaxed);
+            let p = sys::grow_raw(old.cast(), cap * size, bytes);
+            self.ptr.store(p.cast(), Ordering::Relaxed);
+            self.cap.store(grown, Ordering::Relaxed);
+        }
+        // SAFETY: the stack holds `cap > len` items.
+        unsafe { self.ptr.load(Ordering::Relaxed).add(len).write(it) };
+        self.len.store(len + 1, Ordering::Relaxed);
+    }
+
+    fn pop(&self) -> Option<T> {
+        let len = self.len.load(Ordering::Relaxed).checked_sub(1)?;
+        self.len.store(len, Ordering::Relaxed);
+        // SAFETY: item `len` was pushed and not yet popped.
+        Some(unsafe { self.ptr.load(Ordering::Relaxed).add(len).read() })
+    }
 }
 
 /// The bytes of a new string buffer `{ count, bytes… }` of `n` bytes,
@@ -321,6 +471,124 @@ mod tests {
         p
     }
 
+    fn count(p: *mut u8) -> i64 {
+        word(p).load(Ordering::Relaxed)
+    }
+
+    /// A node `{ count, a, b }` of count `n` and children `a` and `b`,
+    /// each null or a node.
+    fn node(n: i64, a: *mut u8, b: *mut u8) -> *mut u8 {
+        let p = new_obj(24);
+        // SAFETY: `p` holds a count and two pointers.
+        unsafe {
+            p.cast::<i64>().write(n);
+            p.cast::<*mut u8>().add(1).write(a);
+            p.cast::<*mut u8>().add(2).write(b);
+        }
+        p
+    }
+
+    static WALKED: AtomicUsize = AtomicUsize::new(0);
+
+    /// A node's drop: releases both children, as an emitted drop does.
+    extern "C" fn drop_node(p: *mut u8) {
+        WALKED.fetch_add(1, Ordering::Relaxed);
+        for k in 1..3 {
+            // SAFETY: a node holds two pointers after its count.
+            let c = unsafe { p.cast::<*mut u8>().add(k).read() };
+            release(c, Some(drop_node));
+        }
+    }
+
+    /// The `Release` helper of a value that is one node pointer.
+    extern "C" fn release_ptr(v: *mut u8) {
+        // SAFETY: the value is a node pointer.
+        release(unsafe { v.cast::<*mut u8>().read() }, Some(drop_node));
+    }
+
+    fn is_marked(p: *mut u8) -> bool {
+        count(p) & TOP == SHARED
+    }
+
+    #[test]
+    fn storage_with_several_owners_is_marked_with_all_it_reaches() {
+        let _g = serial();
+        let grand = node(1, core::ptr::null_mut(), core::ptr::null_mut());
+        let child = node(1, grand, core::ptr::null_mut());
+        let root = node(2, child, core::ptr::null_mut());
+        let mut v = root;
+        cross_value((&raw mut v).cast(), Some(release_ptr));
+        assert!(is_marked(root) && is_marked(child) && is_marked(grand));
+        assert_eq!(owners(root), 2);
+        assert_eq!((owners(child), owners(grand)), (1, 1));
+        assert!(!VISITING.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_moved_value_marks_only_nested_storage_with_another_owner() {
+        let _g = serial();
+        let deep = node(1, core::ptr::null_mut(), core::ptr::null_mut());
+        let held = node(2, deep, core::ptr::null_mut());
+        let lone = node(1, core::ptr::null_mut(), core::ptr::null_mut());
+        let child = node(1, held, lone);
+        let root = node(1, child, core::ptr::null_mut());
+        let mut v = root;
+        cross_value((&raw mut v).cast(), Some(release_ptr));
+        assert!(!is_marked(root) && !is_marked(child) && !is_marked(lone));
+        assert!(is_marked(held) && is_marked(deep));
+        assert_eq!((owners(root), owners(held), owners(deep)), (1, 2, 1));
+    }
+
+    #[test]
+    fn a_write_into_marked_storage_marks_what_it_stores() {
+        let _g = serial();
+        let inner = node(1, core::ptr::null_mut(), core::ptr::null_mut());
+        let stored = node(1, inner, core::ptr::null_mut());
+        let mut v = stored;
+        agl_rt_mark_into((&raw mut v).cast(), Some(release_ptr));
+        assert!(is_marked(stored) && is_marked(inner));
+        // A buffer that replaces marked storage keeps the mark.
+        let (old, grown) = (stored, obj(1));
+        carry(old, grown);
+        assert!(is_marked(grown));
+        assert_eq!(owners(grown), 1);
+        let (plain, fresh) = (obj(1), obj(1));
+        carry(plain, fresh);
+        assert!(!is_marked(fresh));
+    }
+
+    #[test]
+    fn a_static_object_is_never_marked_or_walked() {
+        let _g = serial();
+        let child = node(1, core::ptr::null_mut(), core::ptr::null_mut());
+        let s = node(STATIC | 1, child, core::ptr::null_mut());
+        let before = WALKED.load(Ordering::Relaxed);
+        let mut v = s;
+        agl_rt_mark_into((&raw mut v).cast(), Some(release_ptr));
+        assert_eq!(count(s), STATIC | 1);
+        assert!(!is_marked(child));
+        assert_eq!(WALKED.load(Ordering::Relaxed), before);
+    }
+
+    #[test]
+    fn a_marked_count_is_counted_and_freed_at_its_last_owner() {
+        let _g = serial();
+        let p = node(SHARED | 2, core::ptr::null_mut(), core::ptr::null_mut());
+        retain(p);
+        assert_eq!(count(p), SHARED | 3);
+        release(p, Some(drop_node));
+        release(p, Some(drop_node));
+        assert_eq!(count(p), SHARED | 1);
+        assert_eq!(owners(p), 1);
+        let before = WALKED.load(Ordering::Relaxed);
+        release(p, Some(drop_node));
+        assert_eq!(WALKED.load(Ordering::Relaxed), before + 1);
+        // A marked count with no owner is a freed object.
+        let q = obj(SHARED);
+        assert!(std::panic::catch_unwind(|| retain(q)).is_err());
+        assert!(std::panic::catch_unwind(|| release(q, None)).is_err());
+    }
+
     /// Empties the quarantine without freeing what it held.
     fn empty_quarantine() {
         for s in &RING {
@@ -380,7 +648,7 @@ mod tests {
             let p = obj(n);
             assert!(std::panic::catch_unwind(|| retain(p)).is_err());
             assert!(std::panic::catch_unwind(|| release(p, None)).is_err());
-            assert_eq!(*count(p), n);
+            assert_eq!(count(p), n);
         }
     }
 
@@ -408,7 +676,7 @@ mod tests {
         let before = DROPPED.load(Ordering::Relaxed);
         release(next, Some(drop_link));
         assert_eq!(DROPPED.load(Ordering::Relaxed) - before, 1_000_000);
-        assert_eq!(LEN.load(Ordering::Relaxed), 0);
+        assert_eq!(WORK.len.load(Ordering::Relaxed), 0);
     }
 
     #[test]
@@ -420,7 +688,7 @@ mod tests {
         retain(p);
         release(p, None);
         release(p, None);
-        assert_eq!(*count(p), STATIC | 1);
+        assert_eq!(count(p), STATIC | 1);
     }
 
     #[test]
@@ -428,14 +696,14 @@ mod tests {
         let _g = serial();
         let b = text_buf(3);
         let obj = b.wrapping_sub(8);
-        assert_eq!(*count(obj), 1);
+        assert_eq!(count(obj), 1);
         text_retain(b);
-        assert_eq!(*count(obj), 2);
+        assert_eq!(count(obj), 2);
         agl_rt_str_release(b);
-        assert_eq!(*count(obj), 1);
+        assert_eq!(count(obj), 1);
         // A zeroed `Str` has a null `ptr`: no buffer, nothing counted.
         agl_rt_str_retain(core::ptr::null());
         agl_rt_str_release(core::ptr::null());
-        assert_eq!(*count(obj), 1);
+        assert_eq!(count(obj), 1);
     }
 }

@@ -22,10 +22,12 @@
 
 use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
+mod arch;
 mod cap;
 mod count;
 mod float;
 mod list;
+mod sched;
 mod text;
 mod tree;
 mod unwind;
@@ -135,6 +137,11 @@ const EINTR: i32 = 4;
 static STACK: AtomicPtr<i32> = AtomicPtr::new(core::ptr::null_mut());
 static CAP: AtomicUsize = AtomicUsize::new(0);
 static DEPTH: AtomicUsize = AtomicUsize::new(0);
+/// The running task's trap report (BK-33): `REPORT_LEN` bytes of a
+/// `REPORT_CAP`-byte block, written to stderr only when `main` ends.
+static REPORT: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
+static REPORT_LEN: AtomicUsize = AtomicUsize::new(0);
+static REPORT_CAP: AtomicUsize = AtomicUsize::new(0);
 static ARGC: AtomicI64 = AtomicI64::new(0);
 /// The process's `argv`, for [`list::agl_rt_args`].
 static ARGV: AtomicPtr<*const u8> = AtomicPtr::new(core::ptr::null_mut());
@@ -607,13 +614,157 @@ pub extern "C" fn agl_rt_pop() {
     DEPTH.store(depth.saturating_sub(1), Ordering::Relaxed);
 }
 
-/// Writes the trap report (AR-17) from the shadow stack, which is intact
-/// here; the compiled caller then raises (design 712).
+/// The running task's shadow-stack depth, which a catch point other than
+/// a task's entry restores after a trap unwound frames that never popped.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_depth() -> i64 {
+    DEPTH.load(Ordering::Relaxed) as i64
+}
+
+/// Restores a depth [`agl_rt_depth`] gave.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_set_depth(depth: i64) {
+    DEPTH.store(usize::try_from(depth).unwrap_or(0), Ordering::Relaxed);
+}
+
+/// The per-task runtime state the scheduler swaps at a switch: the
+/// shadow stack (BK-6), the call depth (D-80), the pending-trap flag
+/// (BK-27) and the trap report (BK-33).
+#[derive(Clone, Copy)]
+pub(crate) struct Regs {
+    stack: *mut i32,
+    cap: usize,
+    depth: usize,
+    pending: bool,
+    report: *mut u8,
+    report_len: usize,
+    report_cap: usize,
+}
+
+impl Regs {
+    /// A task that has not run: no frames, no report.
+    pub(crate) const EMPTY: Regs = Regs {
+        stack: core::ptr::null_mut(),
+        cap: 0,
+        depth: 0,
+        pending: false,
+        report: core::ptr::null_mut(),
+        report_len: 0,
+        report_cap: 0,
+    };
+
+    /// The running task's state.
+    pub(crate) fn save() -> Regs {
+        Regs {
+            stack: STACK.load(Ordering::Relaxed),
+            cap: CAP.load(Ordering::Relaxed),
+            depth: DEPTH.load(Ordering::Relaxed),
+            pending: unwind::pending(),
+            report: REPORT.load(Ordering::Relaxed),
+            report_len: REPORT_LEN.load(Ordering::Relaxed),
+            report_cap: REPORT_CAP.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Makes this the running task's state.
+    pub(crate) fn load(&self) {
+        STACK.store(self.stack, Ordering::Relaxed);
+        CAP.store(self.cap, Ordering::Relaxed);
+        DEPTH.store(self.depth, Ordering::Relaxed);
+        unwind::put_pending(self.pending);
+        REPORT.store(self.report, Ordering::Relaxed);
+        REPORT_LEN.store(self.report_len, Ordering::Relaxed);
+        REPORT_CAP.store(self.report_cap, Ordering::Relaxed);
+    }
+
+    /// Frees the shadow stack of a task that has ended, keeping its
+    /// report.
+    #[cfg(not(test))]
+    pub(crate) fn drop_stack(&mut self) {
+        // SAFETY: null or a block `realloc` returned, freed once.
+        unsafe { free(self.stack.cast()) };
+        self.stack = core::ptr::null_mut();
+        self.cap = 0;
+        self.depth = 0;
+    }
+
+    /// Frees the report, which nothing will raise.
+    #[cfg(not(test))]
+    pub(crate) fn drop_report(&mut self) {
+        // SAFETY: null or a block `realloc` returned, freed once.
+        unsafe { free(self.report) };
+        self.report = core::ptr::null_mut();
+        self.report_len = 0;
+        self.report_cap = 0;
+    }
+
+    /// Moves this report to the running task, whose own report (there is
+    /// none while it runs code that can raise) is dropped: a re-raise of a
+    /// task's trap (TK-6, TK-7) writes nothing of its own.
+    #[cfg(not(test))]
+    pub(crate) fn move_report(&mut self) {
+        let mut mine = Regs::save();
+        mine.drop_report();
+        mine.report = self.report;
+        mine.report_len = self.report_len;
+        mine.report_cap = self.report_cap;
+        mine.load();
+        self.report = core::ptr::null_mut();
+        self.report_len = 0;
+        self.report_cap = 0;
+    }
+}
+
+/// Appends `b` to the running task's trap report; no memory for it ends
+/// the process with `agl: out of memory`.
+#[cfg(not(test))]
+fn report(b: &[u8]) {
+    let (p, len, cap) = (
+        REPORT.load(Ordering::Relaxed),
+        REPORT_LEN.load(Ordering::Relaxed),
+        REPORT_CAP.load(Ordering::Relaxed),
+    );
+    let need = len.saturating_add(b.len());
+    let p = if need > cap {
+        let cap = need.max(cap.saturating_mul(2)).max(256);
+        // SAFETY: `p` is null or a block `realloc` returned.
+        let q = unsafe { realloc(p, cap) };
+        if q.is_null() {
+            out_of_memory();
+        }
+        REPORT.store(q, Ordering::Relaxed);
+        REPORT_CAP.store(cap, Ordering::Relaxed);
+        q
+    } else {
+        p
+    };
+    // SAFETY: the block holds `cap >= len + b.len()` bytes.
+    unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(len), b.len()) };
+    REPORT_LEN.store(need, Ordering::Relaxed);
+}
+
+/// Writes the running task's trap report to stderr: `main`'s driver has
+/// ended with it (BK-33).
+#[cfg(not(test))]
+fn write_report() {
+    let p = REPORT.load(Ordering::Relaxed);
+    let len = REPORT_LEN.load(Ordering::Relaxed);
+    if !p.is_null() && len > 0 {
+        // SAFETY: the report's first `len` bytes were written.
+        err(unsafe { core::slice::from_raw_parts(p, len) });
+    }
+}
+
+/// Formats the trap report (AR-17) from the shadow stack, which is intact
+/// here, into the running task's report; the compiled caller then raises
+/// (design 712).
 #[cfg(not(test))]
 fn trap_with(kind: &[u8], msg: &[u8], site: i32) {
     let at = loc(site);
     for part in [at, b": trap ", kind, b": ", msg, b"\n  ", at, b"\n"] {
-        err(part);
+        report(part);
     }
     let depth = DEPTH.load(Ordering::Relaxed);
     let stack = STACK.load(Ordering::Relaxed);
@@ -621,7 +772,7 @@ fn trap_with(kind: &[u8], msg: &[u8], site: i32) {
         // SAFETY: entries below `depth` were written by `agl_rt_push`.
         let s = unsafe { *stack.add(i) };
         for part in [b"  " as &[u8], loc(s), b"\n"] {
-            err(part);
+            report(part);
         }
     }
 }
@@ -848,6 +999,7 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
         agl_release_globals();
         status
     };
+    write_report();
     STATUS.store(i64::from(status), Ordering::Relaxed);
     core::ptr::null_mut()
 }

@@ -1,0 +1,6 @@
+{"level":"info","message":"body print 2 cancelled"}
+{"level":"info","message":"sibling cancelled"}
+src/main.agl:11:10: trap Overflow: the result does not fit `Int`
+  src/main.agl:11:10
+  src/main.agl:28:31
+  src/main.agl:28:15

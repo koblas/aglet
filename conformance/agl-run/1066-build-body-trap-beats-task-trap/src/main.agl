@@ -1,0 +1,23 @@
+module app
+
+// Decision TK-7: when a task traps and the body traps too, the body's trap
+// goes on; the task's report is never written.
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+fn shrink(n: Int) -> Int {
+  return n - 9223372036854775807
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.group(fn(g) -> Int {
+    let bad = g.spawn(fn(t) { grow(4611686018427387904 + args.len()) })
+    if g.io.checkpoint().is_ok() && args.len() > 100 {
+      return bad.join()
+    }
+    return shrink(-2 - args.len())
+  })
+  io.console.print(f"got {r}")?
+  return Ok(())
+}

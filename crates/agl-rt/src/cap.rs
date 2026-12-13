@@ -64,23 +64,18 @@ pub extern "C" fn agl_rt_clock_now() -> i64 {
 
 /// The time `span` nanoseconds after `now`, a negative span counting as
 /// none; `None` past `Instant`'s range.
-fn wake_time(now: i64, span: i64) -> Option<i64> {
+pub(crate) fn wake_time(now: i64, span: i64) -> Option<i64> {
     now.checked_add(span.max(0))
 }
 
-/// `Clock.sleep`: sleeps until the clock passes `span` nanoseconds from
-/// now. False, without sleeping, when that time is past `Instant`'s range,
-/// which the caller traps.
+/// Sleeps the worker until the clock reaches `wake`, as `agl run`'s
+/// `wait_until` does under the real `Io` when no task is ready.
 #[cfg(not(test))]
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_clock_sleep(span: i64) -> bool {
-    let Some(wake) = wake_time(agl_rt_clock_now(), span) else {
-        return false;
-    };
+pub(crate) fn sleep_until(wake: i64) {
     loop {
         let left = wake.saturating_sub(agl_rt_clock_now());
         if left <= 0 {
-            return true;
+            return;
         }
         let req = Timespec {
             sec: left / NS_PER_SEC,

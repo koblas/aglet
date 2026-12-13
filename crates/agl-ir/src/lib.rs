@@ -364,6 +364,10 @@ pub enum ValTy {
     Fn(Vec<ValTy>, Box<ValTy>),
     /// The `Io` capability.
     Io,
+    /// A task group's `Group` (DOC-SPEC 11).
+    Group,
+    /// `Task<T>`, the handle of a spawned task giving `T`.
+    Task(Box<ValTy>),
     /// `std.time`'s `Instant`: nanoseconds since 1970, in `Int`'s range.
     Instant,
     /// `std.time`'s `Duration`: nanoseconds, in `Int`'s range.

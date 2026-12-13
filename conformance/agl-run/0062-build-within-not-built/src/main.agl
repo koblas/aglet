@@ -1,0 +1,19 @@
+module app
+
+import std.time
+
+// Decision BK-4: `within` is not compiled yet (#711), so `agl build`
+// refuses this program; `agl run` runs it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(50), fn(inner) {
+    inner.group(fn(g) {
+      let job = g.spawn(fn(t) { t.clock.sleep(time.seconds(5)).is_ok() })
+      return job.join()
+    })
+  })
+  match r {
+    TimedOut => io.console.print("timed out")?,
+    Finished(v) => io.console.print(f"finished {v}")?,
+  }
+  return Ok(())
+}

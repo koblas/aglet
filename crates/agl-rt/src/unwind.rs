@@ -21,6 +21,11 @@ pub(crate) fn pending() -> bool {
     PENDING.load(Ordering::Relaxed)
 }
 
+/// Sets the flag to a task's saved value at a switch.
+pub(crate) fn put_pending(v: bool) {
+    PENDING.store(v, Ordering::Relaxed);
+}
+
 /// A callback thunk caught a trap.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]

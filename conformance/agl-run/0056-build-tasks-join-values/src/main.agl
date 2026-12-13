@@ -1,0 +1,38 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 rule 4 and DOC-SPEC 15 "Value crossing tasks": a captured
+// `String` shared with the spawning task, a captured list, and task
+// results that are a `String` and a `List<String>` cross tasks. The
+// compiled mode checks `live 0` after every task has ended.
+fn words(prefix: String, n: Int) -> List<String> {
+  var out: List<String> = []
+  for i in 0..<n {
+    out.push(f"{prefix}{i}")
+  }
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let name = f"job{args.len()}"
+  let shared = words("w", 3)
+  let both = io.group(fn(g) -> Result<String, Cancelled> {
+    let a = g.spawn(fn(t) -> Result<String, Cancelled> {
+      t.console.print(f"a sees {name}")?
+      return Ok(f"{name}-done")
+    })
+    let b = g.spawn(fn(t) -> Result<List<String>, Cancelled> {
+      t.console.print(f"b sees {shared.len()}")?
+      var mine = shared
+      mine.push("extra")
+      return Ok(mine)
+    })
+    let x = a.join()?
+    let y = b.join()?
+    return Ok(f"{x} {string.debug(y)}")
+  })?
+  io.console.print(both)?
+  io.console.print(f"still {name} {string.debug(shared)}")?
+  return Ok(())
+}

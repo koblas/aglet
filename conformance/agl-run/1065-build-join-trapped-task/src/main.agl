@@ -1,0 +1,17 @@
+module app
+
+// Decision TK-6: joining a task that trapped raises the same trap, with
+// the task's own trace, in the joiner. The body's list is released.
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.group(fn(g) -> Int {
+    let kept = [f"k{args.len()}", "two"]
+    let bad = g.spawn(fn(t) { grow(4611686018427387904 + args.len()) })
+    return bad.join() + kept.len()
+  })
+  io.console.print(f"got {r}")?
+  return Ok(())
+}

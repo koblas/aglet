@@ -87,6 +87,25 @@ impl Fn<'_, '_> {
         Ok(())
     }
 
+    /// A write in place stored the value at `v`, of type `t`, into the
+    /// counted object `into`: when that is marked, so is what `v` holds
+    /// (GT-7). A plain count's test is one load and a sign test.
+    pub(super) fn mark_into(&mut self, into: &str, v: &str, t: &ValTy) {
+        if !self.m.counted(t) {
+            return;
+        }
+        let (c, m) = (self.t(), self.t());
+        self.line(&format!("{c} = load i64, ptr {into}"));
+        self.line(&format!("{m} = icmp slt i64 {c}, 0"));
+        let (yes, done) = (self.label("marked"), self.label("unmarked"));
+        self.line(&format!("br i1 {m}, label %{yes}, label %{done}"));
+        self.start(&yes);
+        let h = self.m.helper(Helper::Release, t);
+        self.line(&format!("call void @agl_rt_mark_into(ptr {v}, ptr {h})"));
+        self.br(&done);
+        self.start(&done);
+    }
+
     /// Emits a loop over the elements of `l`, calling `body` with each
     /// element, its index and the label that leaves the loop. With
     /// `loop_`, `break` and `continue` inside reach this loop, and an
@@ -208,7 +227,9 @@ impl Fn<'_, '_> {
             self.inc(&l);
         }
         let owned = (count != Traversal::None).then(|| items.clone());
+        let strip = self.strip_open(body, false);
         self.each(&l, &e, Some(owned), |me, x, _, _| {
+            me.strip(strip.as_deref());
             let p = me.spill(&x)?;
             let fail = me.label("forpat");
             let ok = me.label("forok");
@@ -976,6 +997,8 @@ impl Fn<'_, '_> {
                 let l = self.unique(slot, e, Some("1"))?;
                 let n = self.list_len(&l);
                 self.put(&l, e, &n, &x)?;
+                let p = self.elem_ptr_of(&l, e, &n)?;
+                self.mark_into(&l, &p, e);
                 let m = self.t();
                 self.line(&format!("{m} = add i64 {n}, 1"));
                 self.set_len(&l, &m);
@@ -989,6 +1012,10 @@ impl Fn<'_, '_> {
                 let k = self.list_len(&ys.op);
                 let l = self.unique(slot, e, Some(&k))?;
                 let n = self.list_len(&l);
+                // The copies share their storage with `ys`'s elements:
+                // into a marked list, `ys` is marked whole.
+                let yp = self.spill(&ys)?;
+                self.mark_into(&l, &yp, &ys.ty);
                 self.copy_elems(&ys.op, "0", &l, &n, &k, e)?;
                 let m = self.t();
                 self.line(&format!("{m} = add i64 {n}, {k}"));
@@ -1020,6 +1047,8 @@ impl Fn<'_, '_> {
                     "replace" => {
                         let x = arg(1)?;
                         self.put(&l, e, &i, &x)?;
+                        let p = self.elem_ptr_of(&l, e, &i)?;
+                        self.mark_into(&l, &p, e);
                     }
                     _ => {
                         let (from, rest, m) = (self.t(), self.t(), self.t());

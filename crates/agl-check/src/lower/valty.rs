@@ -44,6 +44,11 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
             .and_then(|i| u32::try_from(i).ok())
             .map_or_else(|| ValTy::Other(format!("{t:?}")), ValTy::Param),
         Ty::Named(Def::Prelude("Io"), _) => ValTy::Io,
+        Ty::Named(Def::Prelude("Group"), _) => ValTy::Group,
+        Ty::Named(Def::Prelude("Task"), args) => match args.as_slice() {
+            [t] => ValTy::Task(Box::new(walk(ids, t, params, depth + 1))),
+            _ => ValTy::Other(format!("{t:?}")),
+        },
         Ty::Named(Def::Std("time", "Instant"), _) => ValTy::Instant,
         Ty::Named(Def::Std("time", "Duration"), _) => ValTy::Duration,
         // `Natural`, `Positive` and `Byte` refine `Int`.

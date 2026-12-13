@@ -1,0 +1,37 @@
+module app
+
+import std.time
+
+// DOC-SPEC 11 Cancellation: cancelling a scope cancels its descendants. A
+// task opens a group of its own whose task sleeps; the outer body returns
+// without joining, so the grandchild's sleep gives `Err(Cancelled)` at
+// once, and the inner `join` (now in a cancelled scope) keeps waiting and
+// returns the task's own result (Groups rule 3).
+fn outcome(r: Result<(), Cancelled>) -> String {
+  match r {
+    Ok(_) => "slept",
+    Err(_) => "cancelled",
+  }
+}
+
+fn middle(io: Io) -> Result<(), Cancelled> {
+  let got = io.group(fn(g) -> String {
+    let deep = g.spawn(fn(t) { outcome(t.clock.sleep(time.seconds(5))) })
+    return deep.join()
+  })
+  io.log.info(f"inner joined {got}")
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let m = g.spawn(fn(t) { middle(t) })
+    g.io.console.print("outer body returns")?
+    if args.len() > 100 {
+      m.join()?
+    }
+    return Ok(())
+  })?
+  io.console.print("outer done")?
+  return Ok(())
+}

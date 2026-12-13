@@ -1,0 +1,43 @@
+module app
+
+import std.time
+
+// DOC-SPEC 11 Groups rule 5, DOC-SPEC 9; decision TK-7. A task traps: its
+// group is cancelled at once, so the body's next print gives
+// `Err(Cancelled)` and a sleeping sibling wakes; the group waits, then the
+// trap goes on in the opener. The body's `String` and the sibling's result
+// are released on the way (the compiled mode checks `live 0`).
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+fn nap(io: Io) -> String {
+  match io.clock.sleep(time.seconds(10)) {
+    Ok(_) => "sibling slept",
+    Err(_) => {
+      io.log.info("sibling cancelled")
+      return "sibling cancelled"
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let held = f"held {args.len()}"
+  let r = io.group(fn(g) -> String {
+    let sibling = g.spawn(fn(t) { nap(t) })
+    let bad = g.spawn(fn(t) { grow(4611686018427387904 + args.len()) })
+    let mine = f"body {held}"
+    for i in 0..<8 {
+      if g.io.console.print(f"body {i}").is_err() {
+        g.io.log.info(f"body print {i} cancelled")
+        break
+      }
+    }
+    if args.len() > 100 {
+      return f"{sibling.join()} {bad.join()}"
+    }
+    return mine
+  })
+  io.console.print(r)?
+  return Ok(())
+}
