@@ -379,6 +379,21 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
             "Cancelled" => vec![vec![]],
             "Ordering" => vec![vec![]; 3],
             "TrapKind" => vec![vec![]; 6],
+            // DOC-SPEC 9's order, as `Shape::Record` above names them.
+            "Trap" => {
+                let Some(kind) = ids.prelude.get("TrapKind") else {
+                    continue;
+                };
+                vec![vec![
+                    ir::ValTy::Named {
+                        ty: *kind,
+                        args: Vec::new(),
+                    },
+                    ir::ValTy::Str,
+                    ir::ValTy::Str,
+                    ir::ValTy::List(Box::new(ir::ValTy::Str)),
+                ]]
+            }
             _ => continue,
         };
         if let Some(t) = prog.types.get_mut(*id as usize) {

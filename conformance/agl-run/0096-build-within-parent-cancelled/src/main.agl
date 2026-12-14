@@ -1,0 +1,20 @@
+module app
+
+import std.time
+
+// `within` gives `TimedOut` only when its own scope is cancelled or its
+// deadline passed (IMP-18): a task cancelled while its body sleeps still
+// gets `Finished`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) {
+    let t = g.spawn(fn(t) {
+      let r = t.within(time.seconds(10), fn(inner) { inner.clock.sleep(time.ms(1)).is_ok() })
+      match r {
+        Finished(v) => t.log.info(f"finished {v}"),
+        TimedOut => t.log.info("timed out"),
+      }
+    })
+    t.cancel()
+  })
+  return Ok(())
+}

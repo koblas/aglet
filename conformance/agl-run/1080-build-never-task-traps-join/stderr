@@ -1,0 +1,4 @@
+src/main.agl:6:3: trap Assertion: never
+  src/main.agl:6:3
+  src/main.agl:22:29
+  src/main.agl:22:13

@@ -1,0 +1,6 @@
+{"level":"info","message":"cancelled"}
+{"level":"info","message":"cancelled"}
+{"level":"info","message":"cancelled"}
+src/main.agl:14:11: trap OutOfMemory: more than 1024 tasks at once
+  src/main.agl:14:11
+  src/main.agl:9:1

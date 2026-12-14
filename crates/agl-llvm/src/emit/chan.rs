@@ -29,6 +29,9 @@ impl Fn<'_, '_> {
     ) -> R<V> {
         match (owner, name, vals) {
             ("task", "channel", [_, cap]) => self.channel(cap, want, loc),
+            ("task", "each", [io, items, body, limit]) => {
+                self.each_task(io, items, body, limit, loc)
+            }
             ("Sender", "send", [tx, io, m]) => self.send(tx, io, m, loc),
             ("Sender", "close", [tx, _]) => {
                 self.line(&format!("call void @agl_rt_close(ptr {})", tx.op));
@@ -152,11 +155,6 @@ impl Fn<'_, '_> {
                 Some(loc),
             );
         };
-        // DOC-SPEC 10 bans a `Receiver` or a function in a message; a
-        // `Sender` or a `Locked` in one is not compiled yet (#734).
-        if !crate::own::releases_at_last_use(&msg, &self.m.prog.types) {
-            return no("a message holding a `Sender` or a `Locked`", Some(loc));
-        }
         let size = self.size_of(&msg)?;
         let rel = self.release_fn(&msg);
         let out = self.alloca("[2 x ptr]");

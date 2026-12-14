@@ -1,0 +1,25 @@
+module app
+
+// `isolate` turns a trap into `Err(Trap)` (DOC-SPEC 9): the message keeps
+// its newlines and `path:line:col` text, and the trace holds the `isolate`
+// call.
+fn boom(n: Int) -> Int {
+  assert n > 100, "line one\n  src/main.agl:1:1\nline: three"
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.isolate(fn(inner) { boom(args.len()) })
+  match r {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(t) => {
+      io.console.print(f"msg=[{t.message}]")?
+      io.console.print(f"loc=[{t.location}]")?
+      io.console.print(f"trace={t.trace.len()}")?
+      for p in t.trace {
+        io.console.print(p)?
+      }
+    },
+  }
+  return Ok(())
+}

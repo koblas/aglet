@@ -1,7 +1,7 @@
 module app
 
-// Decision BK-4: `isolate` is not compiled yet (#711), so `agl build`
-// refuses this program; `agl run` runs it.
+// `isolate` catches a task's trap that its group raises again: the build
+// gives `Err` as `agl run` does (#734).
 fn grow(n: Int) -> Int {
   return n * 4
 }

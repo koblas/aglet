@@ -20,6 +20,10 @@ use std::fmt::Write as _;
 /// flag (GT-3).
 pub(super) const STRIP: i128 = 4096;
 
+/// A runtime scope record (`agl-rt` `sched.rs` `Scope`), as the frame of
+/// a `within`, `shielded` or `isolate` call holds it: 24 bytes, 8-aligned.
+const SCOPE_LTY: &str = "{ ptr, i64, i64 }";
+
 impl Fn<'_, '_> {
     /// Opens the preemption check of a loop whose body is `body` (GT-3,
     /// DOC-SPEC 15 row Loop): a pass counter, zeroed here, before the loop.
@@ -102,6 +106,9 @@ impl Fn<'_, '_> {
         };
         match (owner, name, rest) {
             ("Io", "group", [body]) => self.group(recv, body, loc),
+            ("Io", "within", [limit, body]) => self.timed(recv, limit, false, body, loc),
+            ("Io", "shielded", [limit, body]) => self.timed(recv, limit, true, body, loc),
+            ("Io", "isolate", [body]) => self.isolate(recv, body, loc),
             ("Io", "checkpoint", []) => {
                 let c = self.t();
                 self.line(&format!("{c} = call i1 @agl_rt_io_point(ptr {})", recv.op));
@@ -136,6 +143,24 @@ impl Fn<'_, '_> {
         Ok(V { op: r, ty: ok.ty })
     }
 
+    /// The running task's shadow-stack depth, kept in a frame slot for a
+    /// catch point's landing pad: clang `-O0` hands a pad a register
+    /// value from before the `invoke` unreloaded, so it goes through
+    /// memory, `volatile`.
+    fn save_depth(&mut self) -> String {
+        let (d, slot) = (self.t(), self.alloca("i64"));
+        self.line(&format!("{d} = call i64 @agl_rt_depth()"));
+        self.line(&format!("store volatile i64 {d}, ptr {slot}"));
+        slot
+    }
+
+    /// Restores the depth [`Fn::save_depth`] kept in `slot`.
+    fn restore_depth(&mut self, slot: &str) {
+        let d = self.t();
+        self.line(&format!("{d} = load volatile i64, ptr {slot}"));
+        self.line(&format!("call void @agl_rt_set_depth(i64 {d})"));
+    }
+
     /// `io.group(body)` through `io`'s scope, at `loc`.
     fn group(&mut self, io: &V, body: &V, loc: Loc) -> R<V> {
         let ValTy::Fn(ps, ret) = &body.ty else {
@@ -153,8 +178,7 @@ impl Fn<'_, '_> {
             "{g} = call ptr @agl_rt_group_open(ptr {}, i32 {at})",
             io.op
         ));
-        let depth = self.t();
-        self.line(&format!("{depth} = call i64 @agl_rt_depth()"));
+        let depth = self.save_depth();
         let (fp, env) = (self.t(), self.t());
         self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
         self.line(&format!("{env} = extractvalue {FN_LTY} {}, 1", body.op));
@@ -177,7 +201,7 @@ impl Fn<'_, '_> {
         self.start(&caught);
         let lp = self.t();
         self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
-        self.line(&format!("call void @agl_rt_set_depth(i64 {depth})"));
+        self.restore_depth(&depth);
         self.line("call void @agl_rt_pop()");
         self.line(&format!("call i1 @agl_rt_group_end(ptr {g}, i32 1)"));
         self.br(&again);
@@ -209,32 +233,229 @@ impl Fn<'_, '_> {
         Ok(value)
     }
 
+    /// `io.within(limit, body)`, or `io.shielded(limit, body)` when
+    /// `shield`, at `loc` (DOC-SPEC 11): the body runs in the current task
+    /// with an `Io` of a scope in this frame; `TimedOut` when that scope's
+    /// deadline passed or it was cancelled before the body returned, its
+    /// value released (IMP-18). Neither is a switch point (TK-3); a trap
+    /// unwinds through.
+    fn timed(&mut self, io: &V, limit: &V, shield: bool, body: &V, loc: Loc) -> R<V> {
+        let ValTy::Fn(ps, ret) = &body.ty else {
+            return no("`Io.within` of this value", Some(loc));
+        };
+        let ([pt], ret) = (ps.as_slice(), (**ret).clone()) else {
+            return no("`Io.within` of this value", Some(loc));
+        };
+        let pt = pt.clone();
+        let s = self.alloca(SCOPE_LTY);
+        if shield {
+            self.line(&format!(
+                "call void @agl_rt_scope_shielded(ptr {s}, ptr {}, i64 {})",
+                io.op, limit.op
+            ));
+        } else {
+            self.line(&format!(
+                "call void @agl_rt_scope_child(ptr {s}, ptr {}, i64 {}, i1 true)",
+                io.op, limit.op
+            ));
+        }
+        let v = self.apply(
+            body,
+            &[V {
+                op: s.clone(),
+                ty: pt,
+            }],
+            loc,
+        )?;
+        if matches!(v.ty, ValTy::Never) {
+            return Ok(v);
+        }
+        let tt = ValTy::Named {
+            ty: self.m.prog.prelude.timed,
+            args: vec![ret],
+        };
+        let l = self.lty(&tt)?;
+        let slot = self.alloca(&l);
+        let late = self.t();
+        self.line(&format!(
+            "{late} = call i1 @agl_rt_scope_timed_out(ptr {s})"
+        ));
+        let (out, fin, done) = (
+            self.label("timedout"),
+            self.label("finished"),
+            self.label("timed"),
+        );
+        self.line(&format!("br i1 {late}, label %{out}, label %{fin}"));
+        self.start(&out);
+        self.release(&v)?;
+        let t = self.build(&tt, Some(1), &[])?;
+        self.line(&format!("store {l} {}, ptr {slot}", t.op));
+        self.br(&done);
+        self.start(&fin);
+        let f = self.build(&tt, Some(0), &[v])?;
+        self.line(&format!("store {l} {}, ptr {slot}", f.op));
+        self.br(&done);
+        self.start(&done);
+        self.load(tt, &slot)
+    }
+
+    /// `io.isolate(body)` at `loc` (DOC-SPEC 9; TK-12): the body runs in
+    /// the current task, in a child scope in this frame, through `invoke`;
+    /// a trap is caught as `Err(Trap)`, built from the trap held as data,
+    /// and its report dropped. Its site is pushed, as a group's is, so a
+    /// trace holds the `isolate` call.
+    fn isolate(&mut self, io: &V, body: &V, loc: Loc) -> R<V> {
+        let ValTy::Fn(ps, ret) = &body.ty else {
+            return no("`Io.isolate` of this value", Some(loc));
+        };
+        if ps.len() != 1 {
+            return no("`Io.isolate` of this value", Some(loc));
+        }
+        let ret = (**ret).clone();
+        let rl = self.lty(&ret)?;
+        let trap = ValTy::Named {
+            ty: self.m.prog.prelude.trap,
+            args: Vec::new(),
+        };
+        let res = ValTy::Named {
+            ty: self.m.prog.prelude.result,
+            args: vec![ret.clone(), trap.clone()],
+        };
+        let resl = self.lty(&res)?;
+        let slot = self.alloca(&resl);
+        let s = self.alloca(SCOPE_LTY);
+        self.line(&format!(
+            "call void @agl_rt_scope_child(ptr {s}, ptr {}, i64 0, i1 false)",
+            io.op
+        ));
+        let at = self.m.loc(loc).to_string();
+        self.push(&at)?;
+        let depth = self.save_depth();
+        let (fp, env) = (self.t(), self.t());
+        self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
+        self.line(&format!("{env} = extractvalue {FN_LTY} {}, 1", body.op));
+        let (back, caught, done) = (
+            self.label("isolated"),
+            self.label("isolatecaught"),
+            self.label("isolatedone"),
+        );
+        let v = self.t();
+        self.line(&format!(
+            "{v} = invoke {rl} {fp}(ptr {env}, i32 {at}, ptr {s}) to label %{back} unwind label %{caught}"
+        ));
+        self.eh = true;
+        self.start(&caught);
+        let lp = self.t();
+        self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
+        self.restore_depth(&depth);
+        self.line("call void @agl_rt_pop()");
+        let t = self.caught_trap(&trap, loc)?;
+        let e = self.build(&res, Some(1), &[t])?;
+        self.line(&format!("store {resl} {}, ptr {slot}", e.op));
+        self.br(&done);
+        self.start(&back);
+        self.line("call void @agl_rt_pop()");
+        if matches!(ret, ValTy::Never) {
+            self.line("unreachable");
+        } else {
+            let value = V {
+                op: v,
+                ty: ret.clone(),
+            };
+            let ok = self.build(&res, Some(0), &[value])?;
+            self.line(&format!("store {resl} {}, ptr {slot}", ok.op));
+            self.br(&done);
+        }
+        self.start(&done);
+        self.load(res, &slot)
+    }
+
+    /// The `Trap` the running task's trap data describes, its report then
+    /// dropped (`agl-rt` `agl_rt_caught`).
+    fn caught_trap(&mut self, trap: &ValTy, loc: Loc) -> R<V> {
+        let kind_id = self.m.prog.prelude.trap_kind;
+        let agl_ir::Shape::Sum(vs) = &self.m.type_info(kind_id)?.shape else {
+            return no("the prelude `TrapKind`", Some(loc));
+        };
+        let names: Vec<String> = vs.iter().map(|v| v.name.clone()).collect();
+        let n = names.len();
+        let table = self.alloca(&format!("[{n} x ptr]"));
+        for (i, name) in names.iter().enumerate() {
+            let c = self.m.cstr(name);
+            let p = self.t();
+            self.line(&format!(
+                "{p} = getelementptr [{n} x ptr], ptr {table}, i32 0, i32 {i}"
+            ));
+            self.line(&format!("store ptr {c}, ptr {p}"));
+        }
+        let kind_ty = ValTy::Named {
+            ty: kind_id,
+            args: Vec::new(),
+        };
+        let kl = self.lty(&kind_ty)?;
+        let ks = self.alloca(&kl);
+        let k0 = self.build(&kind_ty, Some(0), &[])?;
+        self.line(&format!("store {kl} {}, ptr {ks}", k0.op));
+        let ix = self.alloca("i64");
+        let sl = self.lty(&ValTy::Str)?;
+        let (ms, ls) = (self.alloca(&sl), self.alloca(&sl));
+        let ts = self.alloca("ptr");
+        self.line(&format!(
+            "call void @agl_rt_caught(ptr {table}, i64 {n}, ptr {ix}, ptr {ms}, ptr {ls}, ptr {ts})"
+        ));
+        // A `TrapKind` is its variant's tag at offset 0, as `build` writes.
+        let (k64, k32) = (self.t(), self.t());
+        self.line(&format!("{k64} = load i64, ptr {ix}"));
+        self.line(&format!("{k32} = trunc i64 {k64} to i32"));
+        self.line(&format!("store i32 {k32}, ptr {ks}"));
+        let kind = self.load(kind_ty, &ks)?;
+        let msg = self.load(ValTy::Str, &ms)?;
+        let at = self.load(ValTy::Str, &ls)?;
+        let trace = self.load(ValTy::List(Box::new(ValTy::Str)), &ts)?;
+        self.build(trap, None, &[kind, msg, at, trace])
+    }
+
     /// `g.spawn(body)` at `loc`: the task takes an owner of `body`.
     fn spawn(&mut self, g: &V, body: &V, loc: Loc) -> R<V> {
         let ValTy::Fn(ps, ret) = &body.ty else {
             return no("`Group.spawn` of this value", Some(loc));
         };
-        if ps.len() != 1 || matches!(**ret, ValTy::Never) {
+        if ps.len() != 1 {
             return no("`Group.spawn` of this value", Some(loc));
         }
         let ret = (**ret).clone();
+        let never = matches!(ret, ValTy::Never);
         let rl = self.lty(&ret)?;
         let at = self.m.loc(loc).to_string();
         let k = self.m.spawns;
         self.m.spawns += 1;
+        // A body typed `Never` only ends in a trap: its slot is never
+        // written.
+        let ok = if never {
+            "  unreachable\n".to_string()
+        } else {
+            format!(
+                "  call void @agl_rt_pop()\n  store {rl} %v, ptr %slot\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n"
+            )
+        };
         let _ = write!(
             self.m.out,
-            "define i32 @task{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n  store {rl} %v, ptr %slot\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 1\n}}\n\n"
+            "define i32 @task{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t) to label %ok unwind label %caught\nok:\n{ok}caught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 1\n}}\n\n"
         );
         self.retain(body)?;
-        let drop = if self.m.counted(&ret) {
+        let drop = if !never && self.m.counted(&ret) {
             self.m.helper(Helper::Release, &ret)
         } else {
             "null".into()
         };
-        let (sz, n) = (self.t(), self.t());
-        self.line(&format!("{sz} = getelementptr {rl}, ptr null, i32 1"));
-        self.line(&format!("{n} = ptrtoint ptr {sz} to i64"));
+        let n = if never {
+            "0".to_string()
+        } else {
+            let (sz, n) = (self.t(), self.t());
+            self.line(&format!("{sz} = getelementptr {rl}, ptr null, i32 1"));
+            self.line(&format!("{n} = ptrtoint ptr {sz} to i64"));
+            n
+        };
         let (fp, env) = (self.t(), self.t());
         self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
         self.line(&format!("{env} = extractvalue {FN_LTY} {}, 1", body.op));
@@ -259,6 +480,72 @@ impl Fn<'_, '_> {
         })
     }
 
+    /// `task.each(io, items, body, limit:)` at `loc` (DOC-SPEC 11): the
+    /// runtime's `agl_rt_each` runs the bodies, each through an entry
+    /// `@each<k>` that loads its item from the task's slot, calls `body`
+    /// with the task's `Io` and the item, and leaves the result in the
+    /// slot. The items and the results cross tasks, so both are marked;
+    /// the call holds one owner of `body`, which the runtime releases. A
+    /// body's trap is raised here.
+    pub(super) fn each_task(&mut self, io: &V, items: &V, body: &V, limit: &V, loc: Loc) -> R<V> {
+        let refuse = || no("`task.each` of these values", Some(loc));
+        let (ValTy::List(e), ValTy::Fn(ps, ret)) = (&items.ty, &body.ty) else {
+            return refuse();
+        };
+        let (e, ret) = ((**e).clone(), (**ret).clone());
+        let [_, p] = ps.as_slice() else {
+            return refuse();
+        };
+        let il = self.lty(&e)?;
+        if matches!(ret, ValTy::Never) || self.lty(p)? != il {
+            return refuse();
+        }
+        let rl = self.lty(&ret)?;
+        let at = self.m.loc(loc).to_string();
+        let k = self.m.spawns;
+        self.m.spawns += 1;
+        let _ = write!(
+            self.m.out,
+            "define i32 @each{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %x = load {il}, ptr %slot\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {il} %x) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n  store {rl} %v, ptr %slot\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  ret i32 1\n}}\n\n"
+        );
+        self.mark(items)?;
+        self.retain(body)?;
+        let drop = if self.m.counted(&ret) {
+            self.m.helper(Helper::Release, &ret)
+        } else {
+            "null".into()
+        };
+        let n = self.list_len(&items.op);
+        let out = self.new_list(&ret, &n)?;
+        let (isz, rsz) = (self.esize(&e)?, self.esize(&ret)?);
+        let from = self.elem_ptr_of(&items.op, &e, "0")?;
+        let to = self.elem_ptr_of(&out, &ret, "0")?;
+        let (fp, env) = (self.t(), self.t());
+        self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
+        self.line(&format!("{env} = extractvalue {FN_LTY} {}, 1", body.op));
+        let st = self.t();
+        self.line(&format!(
+            "{st} = call i32 @agl_rt_each(ptr {}, ptr {from}, i64 {n}, i64 {isz}, ptr @each{k}, ptr {fp}, ptr {env}, i64 {rsz}, ptr {drop}, ptr {to}, i64 {}, i32 {at})",
+            io.op, limit.op
+        ));
+        let list = V {
+            op: out,
+            ty: ValTy::List(Box::new(ret)),
+        };
+        let bad = self.t();
+        self.line(&format!("{bad} = icmp ne i32 {st}, 0"));
+        let (raise, ok) = (self.label("eachtrap"), self.label("eached"));
+        self.line(&format!("br i1 {bad}, label %{raise}, label %{ok}"));
+        // The runtime released the results it had; the list is empty.
+        self.start(&raise);
+        self.release(&list)?;
+        self.raise()?;
+        self.start(&ok);
+        self.set_len(&list.op, &n);
+        self.mark(&list)?;
+        Ok(list)
+    }
+
     /// `task.join()`: the task's value, or its trap raised here (TK-6).
     fn join(&mut self, task: &V, loc: Loc) -> R<V> {
         let ValTy::Task(t) = &task.ty else {
@@ -279,6 +566,11 @@ impl Fn<'_, '_> {
         self.start(&raise);
         self.raise()?;
         self.start(&ok);
+        if matches!(t, ValTy::Never) {
+            self.line("unreachable");
+            self.dead();
+            return Ok(V::never());
+        }
         self.load(t, &out)
     }
 }

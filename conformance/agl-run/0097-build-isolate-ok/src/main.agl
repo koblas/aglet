@@ -1,0 +1,17 @@
+module app
+
+import std.task
+
+// `isolate` of a body that returns gives `Ok` with its value (DOC-SPEC 9),
+// and `task.each` over no items gives no results.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.isolate(fn(inner) { 1 + args.len() })
+  match r {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(_) => io.console.print("trapped")?,
+  }
+  let none: List<Int> = []
+  let e = task.each(io, none, fn(t, i) -> Int { i }, limit: 1)
+  io.console.print(f"{e.len()} items")?
+  return Ok(())
+}

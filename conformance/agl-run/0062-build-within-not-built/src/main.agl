@@ -2,8 +2,8 @@ module app
 
 import std.time
 
-// Decision BK-4: `within` is not compiled yet (#711), so `agl build`
-// refuses this program; `agl run` runs it.
+// `within` over a group whose task sleeps past the deadline: the build
+// times out at 50 ms as `agl run` does (#734).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.within(time.ms(50), fn(inner) {
     inner.group(fn(g) {

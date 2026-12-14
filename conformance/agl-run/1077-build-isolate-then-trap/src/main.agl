@@ -1,0 +1,17 @@
+module app
+
+// A trap `isolate` caught leaves no report behind: a later trap prints
+// only its own.
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.isolate(fn(inner) { grow(4611686018427387904 + args.len()) })
+  match r {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(_) => io.console.print("caught")?,
+  }
+  io.console.print(f"{grow(4611686018427387904 + args.len() + 1)}")?
+  return Ok(())
+}

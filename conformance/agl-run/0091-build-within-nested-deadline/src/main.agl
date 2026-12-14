@@ -1,0 +1,22 @@
+module app
+
+import std.time
+
+// A child's deadline is never later than its parent's (DOC-SPEC 11): the
+// inner `within` asks for 10 s but is cancelled at the outer 20 ms.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(20), fn(outer) -> Bool {
+    let inner = outer.within(time.seconds(10), fn(i) {
+      i.clock.sleep(time.seconds(5)).is_ok()
+    })
+    return match inner {
+      Finished(v) => v,
+      TimedOut => false,
+    }
+  })
+  match r {
+    Finished(v) => io.console.print(f"finished {v}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

@@ -1,0 +1,21 @@
+module app
+
+// A spawned body typed `Never` compiles and runs: it traps, the trap
+// reaches the group and `isolate` catches it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.isolate(fn(inner) -> Int {
+    inner.group(fn(g) -> Int {
+      let t = g.spawn(fn(t) {
+        assert args.len() > 3, "dies"
+        for {}
+      })
+      t.cancel()
+      return 5
+    })
+  })
+  match r {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(t) => io.console.print(f"caught {t.message}")?,
+  }
+  return Ok(())
+}

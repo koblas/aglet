@@ -238,6 +238,9 @@ struct Module<'p> {
     const_seen: HashSet<u32>,
     /// The named functions used as values, each with a thunk `@k<id>`.
     thunks: HashSet<FuncId>,
+    /// The named functions given to `Locked.with`, each with a thunk
+    /// `@km<id>` that passes its `mut` parameter by pointer.
+    mut_thunks: HashSet<FuncId>,
     /// Every per-type helper, `@h<k>` for index `k` ([`helper`]).
     helpers: Vec<(helper::Helper, ValTy)>,
     /// Helpers to emit: index, and where the first use was.
@@ -268,6 +271,7 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
         lam_queue: Vec::new(),
         lam_seen: HashSet::new(),
         thunks: HashSet::new(),
+        mut_thunks: HashSet::new(),
         helpers: Vec::new(),
         helper_queue: Vec::new(),
         site: None,
@@ -728,7 +732,12 @@ declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
 declare i32 @agl_rt_join(ptr, ptr, i32)
+declare i32 @agl_rt_each(ptr, ptr, i64, i64, ptr, ptr, ptr, i64, ptr, ptr, i64, i32)
 declare void @agl_rt_cancel(ptr)
+declare void @agl_rt_scope_child(ptr, ptr, i64, i1)
+declare void @agl_rt_scope_shielded(ptr, ptr, i64)
+declare i1 @agl_rt_scope_timed_out(ptr)
+declare void @agl_rt_caught(ptr, i64, ptr, ptr, ptr, ptr)
 declare void @agl_rt_channel(i64, i64, ptr, ptr)
 declare ptr @agl_rt_after(i64)
 declare void @agl_rt_close(ptr)
@@ -2877,6 +2886,17 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }),
                     _ => None,
                 };
+                // Both ends dropped at once: nothing is ever queued, so
+                // any message type serves; the call's own type argument
+                // is not in the IR.
+                let unnamed = match pat {
+                    Pat::Wild => true,
+                    Pat::Tuple(ps) => ps.iter().all(|p| matches!(p, Pat::Wild)),
+                    _ => false,
+                };
+                if self.chan_msg.is_none() && unnamed && matches!(e, Expr::Std { .. }) {
+                    self.chan_msg = Some(ValTy::Unit);
+                }
                 let v = self.eval(e, want.as_ref());
                 self.chan_msg = None;
                 let v = v?;
@@ -3964,15 +3984,23 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let Some(v) = v {
             return self.reraise(v, ord);
         }
-        // Only a literal is known to take its parameter by pointer
-        // ([`closure::Lam::mut_param`]).
-        if (owner, name) == ("Locked", "with")
-            && !matches!(args.get(2), Some(Arg::Value(Expr::Closure(_))))
-        {
-            return no(
-                "`Locked.with` of a function that is not a literal",
-                Some(loc),
-            );
+        // Only a literal ([`closure::Lam::mut_param`]) or a named function
+        // (its thunk `@km<id>`) is known to take its parameter by pointer.
+        let mut with_fn = None;
+        if (owner, name) == ("Locked", "with") {
+            with_fn = match args.get(2) {
+                Some(Arg::Value(Expr::Closure(_))) => None,
+                Some(Arg::Value(Expr::Func(id))) => match self.with_func_value(*id)? {
+                    Some(f) => Some(f),
+                    None => return no("`Locked.with` of this function", Some(loc)),
+                },
+                _ => {
+                    return no(
+                        "`Locked.with` of a function that is not a literal",
+                        Some(loc),
+                    );
+                }
+            };
         }
         let mut vals = Vec::new();
         let mut held = Vec::new();
@@ -3980,6 +4008,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             let Arg::Value(x) = a else {
                 return no(format!("`{owner}.{name}` with a `mut` argument"), Some(loc));
             };
+            if vals.len() == 2
+                && let Some(f) = with_fn.take()
+            {
+                vals.push(f);
+                continue;
+            }
             // `or`'s fallback has the type of the receiver's payload.
             let w = match (name, vals.first()) {
                 (

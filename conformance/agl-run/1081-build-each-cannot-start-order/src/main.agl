@@ -1,0 +1,30 @@
+module app
+
+import std.task
+
+// After a body that cannot start, `task.each` waits once for every running
+// body, as a group's end does (BK-42): the bodies' log lines keep
+// `agl run`'s order.
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var xs: List<Int> = []
+  for i in 0..<1030 {
+    xs.push(i)
+  }
+  let r = task.each(io, xs, fn(t, i) -> Int {
+    var k = 0
+    while k < i % 4 {
+      if t.checkpoint().is_err() {
+        k = k + 0
+      }
+      k = k + 1
+    }
+    if i < 6 || i > 1018 {
+      t.log.info(f"{i} {t.checkpoint().is_ok()}")
+      t.log.info(f"{i} again {t.checkpoint().is_ok()}")
+    }
+    return i
+  }, limit: 1030)
+  io.console.print(f"{r.len()}")?
+  return Ok(())
+}

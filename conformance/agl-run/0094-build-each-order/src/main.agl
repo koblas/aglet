@@ -1,0 +1,15 @@
+module app
+
+import std.string
+import std.task
+
+// `task.each` with `limit: 2` returns its results in input order
+// (DOC-SPEC 11, decision TK-14).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = task.each(io, [1, 2, 3, 4], fn(t, i) -> Int {
+    let ok = t.checkpoint().is_ok()
+    return if ok { i * 10 } else { 0 }
+  }, limit: 2)
+  io.console.print(string.debug(r))?
+  return Ok(())
+}

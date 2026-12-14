@@ -76,7 +76,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 
 | Compiles | Refused for now |
 | --- | --- |
-| `Int` and the sized integer types, with every overflow, division and shift check | `within`, `shielded`, `isolate`, `task.each`, `Group.lines` and `Group.chunks`, a spawned body that never returns, a resource passed across tasks, a message that holds a `Sender` or a `Locked`, `Locked.with` of a function that is not a literal, and `task.channel` where no end is named and no `Sender` or `Receiver` type is expected |
+| `Int` and the sized integer types, with every overflow, division and shift check | `Group.lines` and `Group.chunks`, and a resource passed across tasks |
 | `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc`, `Rand`, `Console.read_line`, `http.serve` and `Secure`, which `agl run` does not build yet either |
 | `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | A deferred call that leaves its block, as with a `return` inside an argument |
 | Generic functions and types, one copy per set of type arguments | |
@@ -85,28 +85,30 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | `io.console.print`, `String` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
 | Resource types and `defer`, with abandon actions on `?` exits and traps | `std.time` members other than `ms`, `since`, `to_ms`, comparison and `Duration` arithmetic and printing |
 | `Env.get`, `Env.platform`, `Clock.now`, `Clock.sleep`, `Clock.after` and every `Log` method | |
-| Tasks and groups, channels, `select`, `Locked` and `par_map` | |
+| Tasks and groups, channels, `select`, `Locked` and `par_map` | `Locked.with` given a parameter of function type |
+| `within`, `shielded`, `isolate` and `task.each` | `task.each` whose body is typed `Never` |
 
 A refused program stops the build with one line naming what does not compile:
 
 ```rust title="AGL"
 module app
 
-import std.time
+fn pass(n: Int) -> Int { n }
+
+fn first(io: Io) -> Result<Int, Cancelled> {
+  defer pass(if true { return Ok(1) } else { 2 })
+  return Ok(0)
+}
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let r = io.within(time.ms(50), fn(inner) { inner.clock.sleep(time.ms(10)).is_ok() })
-  match r {
-    TimedOut => io.console.print("timed out")?,
-    Finished(slept) => io.console.print(f"slept {slept}")?,
-  }
+  io.console.print(f"{first(io)?}")?
   return Ok(())
 }
 ```
 
 <!-- agl: exit 2 -->
 ```text title="agl build"
-agl: src/main.agl:6:11: `Io.within` is not compiled yet
+agl: src/main.agl:6:9: a deferred call that leaves its block is not compiled yet
 ```
 
 `agl run` runs such a program in the interpreter.

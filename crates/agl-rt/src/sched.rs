@@ -58,6 +58,9 @@ pub(crate) enum State<T, G> {
     Join(T),
     /// Until every task of the group ends.
     GroupEnd(G),
+    /// In `task.each`: until more tasks of the group have ended than
+    /// the count it saw. Cancellation does not wake it.
+    AnyDone(G, usize),
     /// In `send`, `recv` or `select`, as the task's record says.
     Chan,
     Done,
@@ -76,6 +79,8 @@ pub(crate) trait Tasks {
     fn done(&self, t: Self::Task) -> bool;
     /// Whether every task of group `g` not yet joined has ended.
     fn all_done(&self, g: Self::Group) -> bool;
+    /// How many tasks of group `g` have ended.
+    fn ended_in(&self, g: Self::Group) -> usize;
     /// Whether task `i`, in [`State::Chan`], can go on: a scope it waits
     /// through is cancelled, or an operation it waits for can complete.
     fn chan_ready(&self, i: usize) -> bool;
@@ -117,7 +122,7 @@ pub(crate) fn write_state<T, G>(
             number(joined, put);
             put(b" to end");
         }
-        State::GroupEnd(_) => {
+        State::GroupEnd(_) | State::AnyDone(..) => {
             put(b"for the tasks of the group opened at ");
             put(opened);
         }
@@ -138,6 +143,7 @@ pub(crate) fn refresh<W: Tasks>(w: &mut W, now: i64) {
                 Some(State::Sleep(until)) => w.cancelled(i) || now >= until,
                 Some(State::Join(t)) => w.done(t),
                 Some(State::GroupEnd(g)) => w.all_done(g),
+                Some(State::AnyDone(g, seen)) => w.ended_in(g) > seen,
                 Some(State::Chan) => w.chan_ready(i),
                 _ => continue,
             };
@@ -283,11 +289,35 @@ pub(crate) mod run {
     type State = super::State<*mut Task, *mut Group>;
 
     /// A cancellation scope (DOC-SPEC 11): cancelled when it or an
-    /// ancestor is.
+    /// ancestor up to a shield is, or when a deadline on that walk passed
+    /// (`agl-interp` `world.rs` `Scope`). `within`, `shielded` and
+    /// `isolate` keep theirs in the emitted frame: the emitter's
+    /// `SCOPE_LTY` has this size and alignment.
     #[repr(C)]
     pub struct Scope {
         parent: *mut Scope,
         cancelled: bool,
+        /// Whether `deadline` holds one.
+        has_deadline: bool,
+        /// Nothing above reaches it: its deadline is its own.
+        shield: bool,
+        deadline: i64,
+    }
+
+    // The emitter's `SCOPE_LTY`, `{ ptr, i64, i64 }`.
+    const _: () =
+        assert!(core::mem::size_of::<Scope>() == 24 && core::mem::align_of::<Scope>() == 8);
+
+    impl Scope {
+        const fn child(parent: *mut Scope) -> Scope {
+            Scope {
+                parent,
+                cancelled: false,
+                has_deadline: false,
+                shield: false,
+                deadline: 0,
+            }
+        }
     }
 
     #[derive(Clone, Copy, PartialEq, Eq)]
@@ -342,6 +372,8 @@ pub(crate) mod run {
         /// The tasks not yet joined, in the order spawned; `join` frees
         /// a task's record and takes it out.
         tasks: List<*mut Task>,
+        /// How many of `tasks` have ended.
+        ended: usize,
         /// The first task to end in a trap (TK-7).
         failure: *mut Task,
         /// The site of the `io.group` call.
@@ -475,10 +507,7 @@ pub(crate) mod run {
     /// A task record in `group`, its scope a child of `parent`.
     fn task(parent: *mut Scope, group: *mut Group) -> Task {
         Task {
-            scope: Scope {
-                parent,
-                cancelled: false,
-            },
+            scope: Scope::child(parent),
             state: State::Ready,
             waits_in: null_mut(),
             group,
@@ -509,19 +538,100 @@ pub(crate) mod run {
         die(4)
     }
 
-    /// Whether a blocking call through `s` gives `Err(Cancelled)`: `s` or
-    /// an ancestor is cancelled.
+    /// Whether a blocking call through `s` gives `Err(Cancelled)` now
+    /// (`World::blocked`; SM-2): `s` or an ancestor up to and including
+    /// the nearest shield is cancelled, or a deadline on that walk is at
+    /// or before now. A passed deadline cancels the scope that holds it.
     pub(crate) fn blocked(mut s: *mut Scope) -> bool {
+        let now = cap::agl_rt_clock_now();
+        let mut hit = false;
         // SAFETY: scopes outlive the calls made through them.
         unsafe {
             while !s.is_null() {
-                if (*s).cancelled {
-                    return true;
+                if (*s).has_deadline && (*s).deadline <= now {
+                    (*s).cancelled = true;
                 }
-                s = (*s).parent;
+                hit |= (*s).cancelled;
+                s = if (*s).shield { null_mut() } else { (*s).parent };
             }
         }
-        false
+        hit
+    }
+
+    /// The earliest deadline of `s` and its ancestors, up to and including
+    /// the nearest shield (`World::deadline`).
+    fn deadline(mut s: *mut Scope) -> Option<i64> {
+        let mut best: Option<i64> = None;
+        // SAFETY: as in `blocked`.
+        unsafe {
+            while !s.is_null() {
+                if (*s).has_deadline {
+                    best = Some(best.map_or((*s).deadline, |b| b.min((*s).deadline)));
+                }
+                s = if (*s).shield { null_mut() } else { (*s).parent };
+            }
+        }
+        best
+    }
+
+    /// Writes into `s` a scope under `parent` whose own deadline is
+    /// `own`, or none; a deadline past `Instant`'s range never comes.
+    fn open_scope(s: *mut Scope, parent: *mut Scope, own: Option<i64>, shield: bool) {
+        let deadline = match (own, shield) {
+            (own, true) => own,
+            (Some(o), false) => Some(deadline(parent).map_or(o, |d| d.min(o))),
+            (None, false) => deadline(parent),
+        };
+        if s.is_null() {
+            internal(b"a scope with no record");
+        }
+        // SAFETY: `s` is the emitted frame's scope record, uninitialised.
+        unsafe {
+            s.write(Scope {
+                parent,
+                cancelled: false,
+                has_deadline: deadline.is_some(),
+                shield,
+                deadline: deadline.unwrap_or(0),
+            });
+        }
+    }
+
+    /// `now + max(limit, 0)`, or none past `Instant`'s range.
+    fn after(limit: i64) -> Option<i64> {
+        cap::agl_rt_clock_now().checked_add(limit.max(0))
+    }
+
+    /// `within` (and `isolate`, with no limit): writes into `s` a child of
+    /// `parent` whose deadline is `limit` from now, or the parent's when
+    /// that is earlier (`World::child`).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_scope_child(
+        s: *mut Scope,
+        parent: *mut Scope,
+        limit: i64,
+        has_limit: bool,
+    ) {
+        let own = if has_limit { after(limit) } else { None };
+        open_scope(s, parent, own, false);
+    }
+
+    /// `shielded`: writes into `s` a shielded child of `parent`, its
+    /// deadline `limit` from now and its own (`World::shielded`).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_scope_shielded(s: *mut Scope, parent: *mut Scope, limit: i64) {
+        open_scope(s, parent, after(limit), true);
+    }
+
+    /// Whether a `within` or `shielded` body that returned gives
+    /// `TimedOut` (`natives/sys.rs` `timed`; IMP-18): the deadline walked
+    /// up to the shield is at or before now, or the scope's own flag is
+    /// set. An ancestor's flag alone does not count.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_scope_timed_out(s: *mut Scope) -> bool {
+        let now = cap::agl_rt_clock_now();
+        // SAFETY: the emitted frame's scope record, written by an open.
+        deadline(s).is_some_and(|d| d <= now) || unsafe { s.as_ref() }.is_some_and(|s| s.cancelled)
     }
 
     fn done(t: *mut Task) -> bool {
@@ -539,6 +649,11 @@ pub(crate) mod run {
                 .filter_map(|i| tasks.get(i))
                 .map(|t| unsafe { (*t).state }),
         )
+    }
+
+    fn ended_in(g: *mut Group) -> usize {
+        // SAFETY: as in `all_done`.
+        unsafe { (*g).ended }
     }
 
     /// The live tasks, as a decision scans them.
@@ -574,6 +689,10 @@ pub(crate) mod run {
 
         fn all_done(&self, g: *mut Group) -> bool {
             all_done(g)
+        }
+
+        fn ended_in(&self, g: *mut Group) -> usize {
+            ended_in(g)
         }
 
         fn chan_ready(&self, i: usize) -> bool {
@@ -673,13 +792,38 @@ pub(crate) mod run {
         world().timer_gone = true;
     }
 
-    /// The earliest pending timer after `now` that can be seen.
+    /// The earliest instant after `now` at which something pending
+    /// happens, besides a sleeper's wake (`agl-interp` `next_timer`): an
+    /// `after` timer that can be seen, or a deadline over a blocked task's
+    /// scope or a waiting `select` arm's, up to a shield.
     fn next_timer(now: i64) -> Option<i64> {
-        let timers = &world().timers;
-        (0..timers.len)
+        let w = world();
+        let timers = &w.timers;
+        let mut best = (0..timers.len)
             .filter_map(|i| timers.get(i))
             .filter_map(|c| chan::timer_after(c, now))
-            .min()
+            .min();
+        let mut offer = |t: Option<i64>| {
+            if let Some(t) = t.filter(|t| *t > now) {
+                best = Some(best.map_or(t, |b| b.min(t)));
+            }
+        };
+        for i in 0..w.live.len {
+            let Some(t) = w.live.get(i) else { continue };
+            // SAFETY: live tasks are records; a waiting select's arms
+            // live in its frame.
+            let (state, waits_in, wait) = unsafe { ((*t).state, (*t).waits_in, (*t).wait) };
+            if matches!(state, State::Ready | State::Running | State::Done) {
+                continue;
+            }
+            offer(deadline(waits_in));
+            if let Wait::Select(a, n) = wait {
+                for arm in chan::arms(a, n) {
+                    offer(deadline(chan::arm_scope(arm).cast()));
+                }
+            }
+        }
+        best
     }
 
     /// No task can run and nothing is pending (DOC-SPEC 11 Scheduling;
@@ -709,7 +853,7 @@ pub(crate) mod run {
                     _ => 0,
                 };
                 let opened = match state {
-                    State::GroupEnd(g) => crate::sys::loc((*g).opened),
+                    State::GroupEnd(g) | State::AnyDone(g, _) => crate::sys::loc((*g).opened),
                     _ => b"",
                 };
                 super::write_state(state, joined, opened, &mut put);
@@ -885,11 +1029,9 @@ pub(crate) mod run {
         // SAFETY: a fresh block the size of a `Group`.
         unsafe {
             g.write(Group {
-                scope: Scope {
-                    parent,
-                    cancelled: false,
-                },
+                scope: Scope::child(parent),
                 tasks: List::new(),
+                ended: 0,
                 failure: null_mut(),
                 opened: site,
             });
@@ -921,7 +1063,9 @@ pub(crate) mod run {
             }
             while !all_done(g) {
                 (*world().running).at = (*g).opened;
-                pause(State::GroupEnd(g), null_mut());
+                // It waits in the scope the group was opened through,
+                // whose deadline the clock may stop at.
+                pause(State::GroupEnd(g), (*g).scope.parent);
             }
             for i in 0..(*g).tasks.len {
                 if let Some(t) = (*g).tasks.get(i)
@@ -966,6 +1110,27 @@ pub(crate) mod run {
         drop: Drop,
         site: i32,
     ) -> *mut Task {
+        let size = usize::try_from(size).unwrap_or(0);
+        let t = new_task(g, entry, func, env, size, drop, site);
+        if !t.is_null() {
+            // The environment crosses to the task (GT-8).
+            crate::count::cross_env(env);
+        }
+        t
+    }
+
+    /// A ready task in `g` running `entry(task, func, env, slot)` with a
+    /// `size`-byte slot, `drop` releasing a value left in it; null, with
+    /// the `OutOfMemory` report at `site` written, when it cannot start.
+    fn new_task(
+        g: *mut Group,
+        entry: Entry,
+        func: *mut u8,
+        env: *mut u8,
+        size: usize,
+        drop: Drop,
+        site: i32,
+    ) -> *mut Task {
         let w = world();
         // SAFETY: a constant the emitted module defines.
         let len = stack_size(unsafe { agl_stack_bytes });
@@ -976,9 +1141,6 @@ pub(crate) mod run {
                 return null_mut();
             }
         };
-        let size = usize::try_from(size).unwrap_or(0);
-        // The environment crosses to the task (GT-8).
-        crate::count::cross_env(env);
         let t: *mut Task = alloc(core::mem::size_of::<Task>()).cast();
         // SAFETY: a fresh record and a fresh stack of `len` bytes.
         unsafe {
@@ -999,6 +1161,114 @@ pub(crate) mod run {
         }
         w.live.push(t);
         t
+    }
+
+    /// `task.each(io, items, body, limit:)` (DOC-SPEC 11; `agl-interp`
+    /// `natives/task.rs` `each`): a group of its own under `io`, with at
+    /// most `limit` bodies in flight, started in input order; starting is
+    /// not a switch point. Body `k` runs `entry(task, func, env, slot)` on
+    /// a slot holding item `k` of the `n` at `items`, `item` bytes each,
+    /// and leaves its `size`-byte result there, which moves to `out` in
+    /// input order once every body has ended. With none to start it waits
+    /// in [`State::AnyDone`] through `io`, a decision (TK-2). After a trap,
+    /// or a body that could not start, it starts no more and waits for
+    /// every running body, which cancelling the group reaches; then it
+    /// releases the results with `drop`, and
+    /// returns 1, the trap's report now the running task's, which the
+    /// caller raises. 0 when every body returned. The call holds one owner
+    /// of `env`, which it releases.
+    // reason: an entry the emitted code calls with one operand a value.
+    #[allow(clippy::too_many_arguments)]
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_each(
+        io: *mut Scope,
+        items: *const u8,
+        n: i64,
+        item: i64,
+        entry: Entry,
+        func: *mut u8,
+        env: *mut u8,
+        size: i64,
+        drop: Drop,
+        out: *mut u8,
+        limit: i64,
+        site: i32,
+    ) -> i32 {
+        let n = usize::try_from(n).unwrap_or(0);
+        let item = usize::try_from(item).unwrap_or(0);
+        let size = usize::try_from(size).unwrap_or(0);
+        let limit = usize::try_from(limit).unwrap_or(0).max(1);
+        let g = agl_rt_group_open(io, site);
+        // The environment crosses to the bodies, which share the call's
+        // owner (GT-8).
+        crate::count::cross_env(env);
+        let mut next = 0;
+        // A task that could not start: its `OutOfMemory` report is the
+        // running task's.
+        let mut oom = false;
+        // SAFETY: `g` is the record opened above, freed at the end; its
+        // tasks are records until then, each slot `item.max(size)` bytes;
+        // `items` holds `n` items and `out` room for `n` results.
+        let failed = unsafe {
+            loop {
+                while !oom
+                    && (*g).failure.is_null()
+                    && (*g).tasks.len.saturating_sub((*g).ended) < limit
+                    && next < n
+                {
+                    let t = new_task(g, entry, func, env, item.max(size), drop, site);
+                    if t.is_null() {
+                        oom = true;
+                        (*g).scope.cancelled = true;
+                        break;
+                    }
+                    core::ptr::copy_nonoverlapping(items.add(next * item), (*t).slot, item);
+                    next += 1;
+                }
+                if oom {
+                    // As `agl-interp`'s `each` after a failed start: the
+                    // group's end, one wait for every body (BK-42).
+                    while !all_done(g) {
+                        (*world().running).at = (*g).opened;
+                        pause(State::GroupEnd(g), (*g).scope.parent);
+                    }
+                    break;
+                }
+                let seen = (*g).ended;
+                // Above, `next < n` with no failure stops only at `limit`.
+                if (*g).tasks.len == seen && (oom || !(*g).failure.is_null() || next == n) {
+                    break;
+                }
+                (*world().running).at = site;
+                pause(State::AnyDone(g, seen), io);
+            }
+            let failure = (*g).failure;
+            let failed = oom || !failure.is_null();
+            // Every body has ended; task `k` ran item `k`.
+            for k in 0..(*g).tasks.len {
+                let Some(t) = (*g).tasks.get(k) else { continue };
+                if (*t).outcome == Outcome::Value {
+                    if failed {
+                        if let Some(d) = drop {
+                            d((*t).slot);
+                        }
+                    } else {
+                        core::ptr::copy_nonoverlapping((*t).slot, out.add(k * size), size);
+                    }
+                }
+                if !oom && t == failure {
+                    (*t).regs.move_report();
+                }
+                (*t).regs.drop_report();
+                free((*t).slot);
+                free(t.cast());
+            }
+            (*g).tasks.free();
+            free(g.cast());
+            failed
+        };
+        crate::count::agl_rt_release_env(env);
+        i32::from(failed)
     }
 
     /// The first code a spawned task runs, on its own stack.
@@ -1041,6 +1311,7 @@ pub(crate) mod run {
                 (*t).outcome = Outcome::Value;
             }
             (*t).state = State::Done;
+            (*(*t).group).ended += 1;
             if let Some(at) = (0..w.live.len).find(|i| w.live.get(*i) == Some(t)) {
                 w.live.remove(at);
             }
@@ -1072,7 +1343,10 @@ pub(crate) mod run {
         unsafe {
             while !done(t) {
                 (*world().running).at = site;
-                pause(State::Join(t), null_mut());
+                // It waits in the scope it runs in, whose deadline the
+                // clock may stop at: a handle cannot be captured (E0441),
+                // so that is the scope of the task's group.
+                pause(State::Join(t), &raw mut (*(*t).group).scope);
             }
             let code = match (*t).outcome {
                 Outcome::Value => {
@@ -1094,6 +1368,7 @@ pub(crate) mod run {
             let tasks = &mut (*g).tasks;
             if let Some(at) = (0..tasks.len).find(|i| tasks.get(*i) == Some(t)) {
                 tasks.remove(at);
+                (*g).ended = (*g).ended.saturating_sub(1);
             }
             (*t).regs.drop_report();
             free((*t).slot);
@@ -1185,6 +1460,12 @@ mod tests {
             self.cancelled[i]
         }
 
+        fn ended_in(&self, g: usize) -> usize {
+            (0..self.len())
+                .filter(|i| self.groups[*i] == g && self.states[*i] == State::Done)
+                .count()
+        }
+
         fn all_done(&self, g: usize) -> bool {
             group_done(
                 (0..self.len())
@@ -1206,7 +1487,7 @@ mod tests {
         assert!(!ended(&[Ready]));
     }
 
-    use State::{Done, GroupEnd, Join, Ready, Running, Sleep};
+    use State::{AnyDone, Done, GroupEnd, Join, Ready, Running, Sleep};
 
     #[test]
     fn deadlock_lines_name_the_task_and_what_it_waits_for() {
@@ -1291,6 +1572,22 @@ mod tests {
         assert_eq!(w.states[0], GroupEnd(1));
         w.states[1] = Done;
         assert_eq!(decide(&mut w, 5, &mut rng), Next::Run(0, 1));
+    }
+
+    #[test]
+    fn an_each_wait_goes_on_once_another_of_its_tasks_ends() {
+        // Task 0 waits in `each` over group 1, tasks 1 to 3, one ended.
+        let mut w = Fake::new(&[AnyDone(1, 1), Done, Sleep(5), Running]);
+        w.groups = vec![0, 1, 1, 1];
+        w.cancelled[0] = true;
+        let mut rng = SplitMix64::new(0);
+        assert_eq!(
+            decide(&mut w, 0, &mut rng),
+            Next::Wait(5),
+            "cancellation does not wake it"
+        );
+        w.states[3] = Done;
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(0, 1));
     }
 
     #[test]

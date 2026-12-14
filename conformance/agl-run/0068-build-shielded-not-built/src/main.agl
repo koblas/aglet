@@ -2,8 +2,8 @@ module app
 
 import std.time
 
-// Decision BK-4: `shielded` is not compiled yet (#711), so `agl build`
-// refuses this program; `agl run` runs it.
+// `shielded` of a body that returns at once gives `Finished` in the build
+// as in `agl run` (#734).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   match io.shielded(time.ms(50), fn(inner) { args.len() + 1 }) {
     Finished(v) => io.console.print(f"finished {v}")?,

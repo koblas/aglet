@@ -498,10 +498,9 @@ impl Interp<'_> {
                 let item = items.get(next).cloned().unwrap_or_default();
                 match self.start_task(g, body.clone(), vec![item], loc) {
                     Ok(id) => started.push((id, next)),
-                    Err(e) => {
-                        self.kill_group(g)?;
-                        return Err(e);
-                    }
+                    // A task that could not start traps as the group's
+                    // body would: the group is cancelled and waited for.
+                    Err(e) => return self.end_group(g, Err(e), loc),
                 }
                 next += 1;
                 running += 1;

@@ -1,0 +1,25 @@
+{"level":"info","message":"1 false"}
+{"level":"info","message":"1020 false"}
+{"level":"info","message":"1020 again false"}
+{"level":"info","message":"3 false"}
+{"level":"info","message":"3 again false"}
+{"level":"info","message":"4 false"}
+{"level":"info","message":"4 again false"}
+{"level":"info","message":"0 false"}
+{"level":"info","message":"0 again false"}
+{"level":"info","message":"1 again false"}
+{"level":"info","message":"1019 false"}
+{"level":"info","message":"1019 again false"}
+{"level":"info","message":"1021 false"}
+{"level":"info","message":"1022 false"}
+{"level":"info","message":"5 false"}
+{"level":"info","message":"1022 again false"}
+{"level":"info","message":"5 again false"}
+{"level":"info","message":"1021 again false"}
+{"level":"info","message":"2 false"}
+{"level":"info","message":"1023 false"}
+{"level":"info","message":"2 again false"}
+{"level":"info","message":"1023 again false"}
+src/main.agl:14:11: trap OutOfMemory: more than 1024 tasks at once
+  src/main.agl:14:11
+  src/main.agl:9:1

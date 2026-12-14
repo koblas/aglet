@@ -1,0 +1,23 @@
+module app
+
+import std.time
+
+// A shielded deadline is its own (DOC-SPEC 11): the outer `within` passes
+// its 10 ms deadline while the shielded 30 ms sleep runs to the end, and
+// then times out.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(10), fn(inner) {
+    let s = inner.shielded(time.ms(50), fn(sh) { sh.clock.sleep(time.ms(30)).is_ok() })
+    let text = match s {
+      Finished(v) => f"shielded finished {v}",
+      TimedOut => "shielded timed out",
+    }
+    inner.log.info(text)
+    return 1
+  })
+  match r {
+    Finished(v) => io.console.print(f"within finished {v}")?,
+    TimedOut => io.console.print("within timed out")?,
+  }
+  return Ok(())
+}
