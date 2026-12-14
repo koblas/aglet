@@ -1,0 +1,15 @@
+module app
+
+import std.stream
+
+// Design 743: a reader over another reader (a `Reader` as a source) stays
+// refused by `agl build` (decision BK-4) until #749.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let inner = stream.Reader.sized(take stream.memory("ab\ncd\n".to_bytes()), buffer: 2)
+  let r = stream.Reader.over(take inner)
+  match r.read_line()? {
+    Some(line) => io.console.print(line)?,
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

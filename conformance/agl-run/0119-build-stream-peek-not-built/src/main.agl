@@ -1,0 +1,12 @@
+module app
+
+import std.stream
+
+// Design 743: `peek` and the other readers' members outside this slice
+// stay refused by `agl build` (decision BK-4) until #749.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.memory("abc".to_bytes()))
+  let b = r.peek(2)?
+  io.console.print(f"{b.len()}")?
+  return Ok(())
+}

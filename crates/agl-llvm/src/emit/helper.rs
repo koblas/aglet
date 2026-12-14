@@ -46,6 +46,10 @@ pub(super) enum Helper {
     BoxDrop,
     Eq,
     Cmp(OrdBy),
+    /// `i64 (ptr value, ptr out, i64 max, ptr err, i32 site)`: the fill
+    /// thunk of a package source type, its `fill` the function
+    /// ([`Fn::fill_body`]).
+    Fill(agl_ir::FuncId),
 }
 
 impl Module<'_> {
@@ -78,7 +82,9 @@ impl Module<'_> {
                 | ValTy::Bytes
                 | ValTy::Sender(_)
                 | ValTy::Receiver(_)
-                | ValTy::Locked(_) => {
+                | ValTy::Locked(_)
+                | ValTy::Reader
+                | ValTy::Memory => {
                     return true;
                 }
                 ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
@@ -125,7 +131,9 @@ impl Fn<'_, '_> {
             | ValTy::Set(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
-            | ValTy::Locked(_) => {
+            | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory => {
                 let p = v.op.clone();
                 self.inc(&p);
             }
@@ -175,7 +183,9 @@ impl Fn<'_, '_> {
             | ValTy::Set(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
-            | ValTy::Locked(_) => {
+            | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 self.inc(&b);
@@ -241,13 +251,18 @@ impl Fn<'_, '_> {
                 self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
             }
             // A channel end and a cell drop through the runtime (`chan.rs`).
-            ValTy::Sender(_) | ValTy::Receiver(_) | ValTy::Locked(_) => {
+            ValTy::Sender(_)
+            | ValTy::Receiver(_)
+            | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
-                let d = if matches!(t, ValTy::Locked(_)) {
-                    "@agl_rt_cell_drop"
-                } else {
-                    "@agl_rt_end_drop"
+                let d = match t {
+                    ValTy::Locked(_) => "@agl_rt_cell_drop",
+                    ValTy::Reader => "@agl_rt_reader_drop",
+                    ValTy::Memory => "@agl_rt_memory_drop",
+                    _ => "@agl_rt_end_drop",
                 };
                 self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
             }
@@ -386,6 +401,8 @@ fn direct(t: &ValTy) -> bool {
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory
     )
 }
 
@@ -817,6 +834,14 @@ impl Fn<'_, '_> {
                 (
                     "i32 @h{k}(ptr %ctx, ptr %a, ptr %b)",
                     Some("i32"),
+                    String::new(),
+                )
+            }
+            Helper::Fill(fill) => {
+                me.fill_body(&t, fill)?;
+                (
+                    "i64 @h{k}(ptr %v, ptr %out, i64 %max, ptr %err, i32 %site)",
+                    Some("i64"),
                     String::new(),
                 )
             }

@@ -1,0 +1,71 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 Streams: a package source. Decision ST-3: a reader asks its
+// source for its buffer size, only when the buffer is empty; a `read` of at
+// least the buffer size with the buffer empty asks for `max` directly.
+pub resource type Asks = { left: Int }
+
+impl stream.Source for Asks {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Ok(None)
+    }
+    self.left = self.left - 1
+    buffer = f"[{max}]\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+// A package source over a reader it holds, upper-casing what it reads
+// and counting its refills (DOC-SPEC 13: "a package makes its own stream").
+pub resource type Upper = { inner: stream.Reader<stream.Memory>, fills: Int }
+
+impl stream.Source for Upper {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.fills = self.fills + 1
+    guard let Some(chunk) = self.inner.read(max: max)? else {
+      return Ok(None)
+    }
+    buffer = chunk.to_string().or("").upper().to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let a = stream.Reader.over(take Asks(2))
+  first: while true {
+    match a.read_line()? {
+      Some(line) => io.console.print(line)?,
+      None => break first,
+    }
+  }
+  let s = stream.Reader.sized(take Asks(3), buffer: 5)
+  match s.read(max: 2)? {
+    Some(b) => io.console.print(b.to_string().or("?"))?,
+    None => io.console.print("none")?,
+  }
+  match s.read(max: 40)? {
+    Some(b) => io.console.print(b.to_string().or("?"))?,
+    None => io.console.print("none")?,
+  }
+  match s.read(max: 40)? {
+    Some(b) => io.console.print(b.to_string().or("?"))?,
+    None => io.console.print("none")?,
+  }
+  s.close()
+  let inner = stream.Reader.sized(take stream.memory("ab\ncd\n".to_bytes()), buffer: 4)
+  let u = stream.Reader.over(take Upper(inner: inner, fills: 0))
+  upper: while true {
+    match u.read_line()? {
+      Some(line) => io.console.print(line)?,
+      None => break upper,
+    }
+  }
+  return Ok(())
+}

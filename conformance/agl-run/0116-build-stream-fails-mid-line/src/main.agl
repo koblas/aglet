@@ -1,0 +1,33 @@
+module app
+
+import std.stream
+import std.string
+
+// Decision ST-20: a refill that fails while `read_line` gathers a line
+// gives the error, and the bytes gathered for that line are dropped; the
+// next call starts a new line.
+pub resource type Half = { n: Int }
+
+impl stream.Source for Half {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.n = self.n + 1
+    if self.n == 2 {
+      return Err(stream.Failed("mid"))
+    }
+    if self.n >= 4 {
+      return Ok(None)
+    }
+    buffer = f"{buffer.len()}{self.n}".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take Half(0))
+  io.console.print(string.debug(r.read_line()))?
+  io.console.print(string.debug(r.read_line()))?
+  io.console.print(string.debug(r.read_line()))?
+  return Ok(())
+}

@@ -1,0 +1,62 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 Streams: code that accepts any stream is generic over the
+// source (the spec's own `count_lines`), and a generic resource type holds
+// a reader of any source. Decision BK-49: a package refill is one indirect
+// call under `agl build`, which changes no output.
+fn count_lines<S: stream.Source>(source: stream.Reader<S>) -> Result<Int, stream.Error | Cancelled> {
+  var n = 0
+  read: while true {
+    match source.read_line()? {
+      Some(_) => {
+        n = n + 1
+      },
+      None => break read,
+    }
+  }
+  return Ok(n)
+}
+
+pub resource type Twice = { left: Int }
+
+impl stream.Source for Twice {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Ok(None)
+    }
+    self.left = self.left - 1
+    buffer = "t\nt\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub resource type Wrap<S: stream.Source> = { inner: stream.Reader<S>, seen: Int }
+
+impl<S: stream.Source> stream.Source for Wrap<S> {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    guard let Some(chunk) = self.inner.read(max: max)? else {
+      return Ok(None)
+    }
+    self.seen = self.seen + chunk.len()
+    buffer = chunk
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let m = stream.Reader.sized(take stream.memory("a\nb\n".to_bytes()), buffer: 1)
+  let a = count_lines(m)?
+  let t = stream.Reader.over(take Twice(2))
+  let b = count_lines(t)?
+  let inner = stream.Reader.over(take Twice(1))
+  let w = stream.Reader.over(take Wrap(inner: inner, seen: 0))
+  let c = count_lines(w)?
+  io.console.print(f"{a} {b} {c}")?
+  return Ok(())
+}

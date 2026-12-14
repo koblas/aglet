@@ -1,0 +1,38 @@
+module app
+
+import std.stream
+import std.string
+
+// DOC-SPEC 13 Streams, "a stream call returns stream.Error": a package
+// source whose refill fails gives its own error to the reader's caller,
+// and `main`'s `?` reports it.
+pub resource type Fails = { after: Int }
+
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.after == 0 {
+      return Err(stream.Failed("disk on fire"))
+    }
+    self.after = self.after - 1
+    buffer = "ok\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take Fails(1))
+  match r.read_line() {
+    Ok(Some(line)) => io.console.print(line)?,
+    Ok(None) => io.console.print("end")?,
+    Err(e) => io.console.print(f"early {string.debug(e)}")?,
+  }
+  match r.read_line() {
+    Err(stream.Failed(reason)) => io.console.print(f"failed: {reason}")?,
+    _ => io.console.print("other")?,
+  }
+  let line = r.read_line()?
+  io.console.print(f"not reached {line.is_some()}")?
+  return Ok(())
+}

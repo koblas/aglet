@@ -139,6 +139,8 @@ fn is_handle(t: &ValTy) -> bool {
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory
     )
 }
 
@@ -218,7 +220,9 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
             | ValTy::Task(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
-            | ValTy::Locked(_) => {}
+            | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory => {}
         }
     }
     false

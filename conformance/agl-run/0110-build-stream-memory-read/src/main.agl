@@ -1,0 +1,28 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 Streams, decisions ST-3, ST-4: `read(max)` gives at most
+// `max` bytes from the buffer, refilling only when it is empty; `sized`
+// sets the buffer; `None` at the end. A reader left unclosed is abandoned
+// at the end of its scope (ST-1).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("abcdefgh".to_bytes()), buffer: 3)
+  read: while true {
+    match r.read(max: 2)? {
+      Some(b) => {
+        let text = b.to_string().or("?")
+        io.console.print(f"<{text}>")?
+      },
+      None => break read,
+    }
+  }
+  let big = stream.Reader.over(take stream.memory("0123456789".to_bytes()))
+  match big.read(max: 100)? {
+    Some(b) => io.console.print(f"{b.len()}")?,
+    None => io.console.print("none")?,
+  }
+  let line = big.read_line()?
+  io.console.print(f"{line.is_some()}")?
+  return Ok(())
+}

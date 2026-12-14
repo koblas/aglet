@@ -1,0 +1,27 @@
+module app
+
+import std.stream
+
+// Decision ST-7: a line gathered over several refills reads whole, a
+// character split across refills included, and `\r\n` split across two.
+// Decision ST-16: allocation follows the data, never a `sized` buffer or
+// a `max`, so the largest counts read a short source.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("h\u{e9}llo wide line\r\nab".to_bytes()), buffer: 2)
+  read: while true {
+    match r.read_line()? {
+      Some(line) => io.console.print(f"[{line}]")?,
+      None => break read,
+    }
+  }
+  let big = stream.Reader.sized(take stream.memory("x\nyz".to_bytes()), buffer: 9223372036854775807)
+  match big.read_line()? {
+    Some(line) => io.console.print(f"[{line}]")?,
+    None => io.console.print("none")?,
+  }
+  match big.read(max: 9223372036854775807)? {
+    Some(b) => io.console.print(f"{b.len()}")?,
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

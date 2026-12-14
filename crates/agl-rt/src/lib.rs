@@ -31,6 +31,7 @@ mod count;
 mod float;
 mod list;
 mod sched;
+mod stream;
 mod text;
 mod trace;
 mod tree;
@@ -1094,7 +1095,16 @@ const SITE_KINDS: i32 = 8;
 /// What a return trace prints after each site's location, by kind: an
 /// `Err(…)`, a `?`, then the runtime operations that start a trace
 /// (AR-2, `agl-interp` `trace::SiteKind`).
-const SITE_LABELS: [&str; 7] = ["Err(…)", "?", "select", "send", "recv", "read", "with"];
+const SITE_LABELS: [&str; 8] = [
+    "Err(…)",
+    "?",
+    "select",
+    "send",
+    "recv",
+    "read",
+    "with",
+    "read_line",
+];
 
 /// The label of trace entry `e`.
 fn site_label(e: i32) -> &'static [u8] {

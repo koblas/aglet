@@ -18,6 +18,7 @@ mod helper;
 mod konst;
 mod list;
 mod seq;
+mod stream;
 mod sum;
 mod task;
 mod text;
@@ -49,6 +50,7 @@ enum Site {
     Recv = 4,
     Read = 5,
     With = 6,
+    ReadLine = 7,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -76,6 +78,8 @@ fn located(e: BuildError, at: Loc) -> BuildError {
 struct Proof<'e> {
     overflow: Overflow,
     count: Option<&'e Known>,
+    /// The package source a `Reader.over` or `Reader.sized` is made over.
+    stream: Option<agl_ir::StreamImpl>,
 }
 
 /// An emitted value: an LLVM operand and its type.
@@ -397,6 +401,8 @@ impl<'p> Module<'p> {
             ValTy::Sender(t) => format!("Sender<{}>", self.show_ty(t)),
             ValTy::Receiver(t) => format!("Receiver<{}>", self.show_ty(t)),
             ValTy::Locked(t) => format!("task.Locked<{}>", self.show_ty(t)),
+            ValTy::Reader => "stream.Reader".into(),
+            ValTy::Memory => "stream.Memory".into(),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
             ValTy::Param(_) => "a type parameter".into(),
@@ -516,7 +522,9 @@ impl<'p> Module<'p> {
             | ValTy::Task(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
-            | ValTy::Locked(_) => ("ptr".into(), 8),
+            | ValTy::Locked(_)
+            | ValTy::Reader
+            | ValTy::Memory => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
             ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
@@ -745,6 +753,15 @@ declare ptr @agl_rt_after(i64)
 declare void @agl_rt_close(ptr)
 declare i32 @agl_rt_send(ptr, ptr, ptr, i32)
 declare i32 @agl_rt_recv(ptr, ptr, ptr, i32)
+declare i1 @agl_rt_from_hex(ptr, ptr)
+declare ptr @agl_rt_memory(ptr)
+declare void @agl_rt_memory_drop(ptr)
+declare ptr @agl_rt_reader_memory(ptr, i64)
+declare ptr @agl_rt_reader_package(ptr, ptr, ptr, i64)
+declare void @agl_rt_reader_drop(ptr)
+declare void @agl_rt_reader_close(ptr)
+declare i32 @agl_rt_reader_read(ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_reader_read_line(ptr, ptr, ptr, i32)
 declare i64 @agl_rt_select(ptr, i64, i32)
 declare void @agl_rt_end_drop(ptr)
 declare ptr @agl_rt_locked(ptr, i64, ptr)
@@ -1554,13 +1571,23 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.load(ValTy::Str, &out)
             }
             ValTy::Named { ty, .. } => {
-                // A sum whose variants carry nothing shows its variant's
-                // name, as `Cancelled`.
+                // `Cancelled` shows as `cancelled` (decision SM-6), as
+                // `agl run`'s `show_text` has it.
+                if *ty == self.m.prog.prelude.cancelled {
+                    return Ok(self.lit(b"cancelled"));
+                }
+                // Any other sum whose variants carry nothing shows its
+                // variant's name, as its `string.debug` text does.
                 let info = self.m.type_info(*ty)?;
                 let Shape::Sum(vs) = &info.shape else {
                     return no(format!("`Show` of `{}`", info.name), loc);
                 };
                 if vs.iter().any(|v| !v.fields.is_empty()) {
+                    // A std error type shows as its `string.debug` text,
+                    // cut as `agl run` cuts it (decision SM-6).
+                    if self.m.prog.std_types.iter().any(|(_, id)| id == ty) {
+                        return self.render(v);
+                    }
                     return no(format!("`Show` of `{}`", info.name), loc);
                 }
                 let names: Vec<String> = vs.iter().map(|v| v.name.clone()).collect();
@@ -2275,11 +2302,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 ord,
                 overflow,
                 count,
+                stream,
                 ..
             } => {
                 let proof = Proof {
                     overflow: *overflow,
                     count: count.as_deref(),
+                    stream: *stream,
                 };
                 self.std(*op, args, *loc, *ord, want, proof)
             }
@@ -2962,6 +2991,22 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.line(&format!("store {l} {}, ptr %s{}", v.op, place.root));
                 }
             }
+            // A field of a record in a slot, written in place; a boxed
+            // field is shared and refused (BK-12).
+            Stmt::Assign(place, e) => {
+                let loc = loc_of(e).unwrap_or(self.f.loc);
+                let (at, t) = self.place_slot(&Arg::Mut(place.clone()), loc)?;
+                let v = self.eval(e, Some(&t))?;
+                if !matches!(v.ty, ValTy::Never) {
+                    let v = self.own(e, v)?;
+                    let v = self.coerce(v, &t, Some(loc))?;
+                    if self.owned.contains(&place.root) {
+                        self.release_at(&at, &t)?;
+                    }
+                    let l = self.lty(&t)?;
+                    self.line(&format!("store {l} {}, ptr {at}", v.op));
+                }
+            }
             Stmt::ForEach {
                 pat,
                 items,
@@ -3181,6 +3226,18 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(())
     }
 
+    /// Tests that the union at `p` (type `ty`) holds member `ix`, branching
+    /// to `fail` when not; gives the address of its payload.
+    fn union_member(&mut self, p: &str, ty: &ValTy, ix: usize, fail: &str) -> R<String> {
+        let l = self.lty(ty)?;
+        let tag = self.t();
+        self.line(&format!("{tag} = load i32, ptr {p}"));
+        self.test(&format!("icmp eq i32 {tag}, {ix}"), fail);
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+        Ok(pay)
+    }
+
     /// Tests the value at `p` (type `ty`) against `pat`, binding its
     /// slots; a mismatch branches to `fail`.
     fn pat(&mut self, pat: &Pat, p: &str, ty: &ValTy, fail: &str) -> R<()> {
@@ -3271,15 +3328,30 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let Some(mt) = ms.get(ix).cloned() else {
                     return no("this `is` pattern", None);
                 };
-                let l = self.lty(ty)?;
-                let tag = self.t();
-                self.line(&format!("{tag} = load i32, ptr {p}"));
-                self.test(&format!("icmp eq i32 {tag}, {ix}"), fail);
-                let pay = self.t();
-                self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
+                let pay = self.union_member(p, ty, ix, fail)?;
                 self.pat(pat, &pay, &mt, fail)
             }
             Pat::Ctor { name, fields } => {
+                if let ValTy::Union(ms) = ty {
+                    // The one member of the union with this variant.
+                    let mut with = ms.iter().enumerate().filter(|(_, m)| {
+                        match m {
+                        ValTy::Named { ty: d, .. } => self.m.type_info(*d).is_ok_and(|i| {
+                            matches!(&i.shape, Shape::Sum(vs) if vs.iter().any(|v| v.name == *name))
+                        }),
+                        _ => false,
+                    }
+                    });
+                    // The lowered pattern carries the variant's name, not
+                    // its type: a name two members carry is refused
+                    // (`agl-run/0123-build-union-variant-pattern-not-built`).
+                    let (Some((ix, mt)), None) = (with.next(), with.next()) else {
+                        return no(format!("the pattern `{name}`"), None);
+                    };
+                    let mt = mt.clone();
+                    let pay = self.union_member(p, ty, ix, fail)?;
+                    return self.pat(pat, &pay, &mt, fail);
+                }
                 let ValTy::Named { ty: decl, .. } = ty else {
                     return no(format!("the pattern `{name}`"), None);
                 };
@@ -4106,11 +4178,16 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
+            ("stream" | "Reader" | "Memory" | "Writer", _) => {
+                self.stream_member(owner, name, vals, loc, proof.stream)
+            }
             ("string", "debug") => {
                 let v = arg(0)?;
                 self.printed(&v)
             }
-            ("String" | "Bytes" | "string", _) => self.text_member(owner, name, vals, loc),
+            ("String" | "Bytes" | "string", _) | ("bytes", "from_hex") => {
+                self.text_member(owner, name, vals, loc)
+            }
             ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),
             (_, "to_float") if int_named(owner).is_some() => {
                 let x = arg(0)?;
@@ -4491,6 +4568,7 @@ mod tests {
             (Site::Recv, 4, "recv"),
             (Site::Read, 5, "read"),
             (Site::With, 6, "with"),
+            (Site::ReadLine, 7, "read_line"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");
