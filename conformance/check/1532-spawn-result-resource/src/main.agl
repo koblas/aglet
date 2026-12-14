@@ -1,0 +1,29 @@
+module app
+
+// Decision BK-45, DOC-SPEC 6 Type arguments and DOC-SPEC 10 rule 6:
+// `spawn<T>` uses `T` in `Task<T>`, not a resource type, so a task's
+// result cannot hold a resource: `T = Option<Upload>` is rejected. The
+// accepting side is any `spawn` of plain data (`agl-run/0055`).
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len()
+  }
+}
+
+fn make(name: String) -> Upload {
+  Upload(name: name, parts: [])
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) -> Option<Upload> { Some(make("x")) })
+    match t.join() {
+      Some(u) => g.io.console.print(f"{u.finish()}")?,
+      None => g.io.console.print("none")?,
+    }
+    return Ok(())
+  })?
+  return Ok(())
+}

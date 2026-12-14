@@ -10,4 +10,3 @@
 0043-build-defer-call-leaves a deferred call that leaves its block (design 712)
 0047-build-time-rfc3339-not-built `std.time` members other than ms, since, to_ms and comparison (design 712)
 0052-build-instant-debug-not-built `string.debug` of an `Instant` needs `to_rfc3339` (design 712)
-0065-build-spawn-resource-not-built a resource moved into a task (#729)

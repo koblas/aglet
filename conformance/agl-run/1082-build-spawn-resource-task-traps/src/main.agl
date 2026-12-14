@@ -1,0 +1,29 @@
+module app
+
+// DOC-SPEC 10 rule 5, DOC-SPEC 15 Traps: a task traps while it holds the
+// resource its literal took; the unwind abandons it in the task, then the
+// group raises the trap in its opener.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len() + self.parts.len()
+  }
+}
+
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let u = Upload(name: f"doomed {args.len()}", parts: ["a"])
+    let t = g.spawn(fn(t) -> Int {
+      let big = grow(4611686018427387904 + u.parts.len())
+      return big + u.finish()
+    })
+    g.io.console.print(f"joined {t.join()}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

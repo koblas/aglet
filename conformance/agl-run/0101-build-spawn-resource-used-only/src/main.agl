@@ -1,0 +1,29 @@
+module app
+
+// DOC-SPEC 10 rules 3 and 7: a spawned task takes every resource its
+// literal uses. One it only reads is abandoned when the task's scope ends
+// (silent for a user type; the compiled mode checks `live 0`). A `group`
+// literal that finishes a resource with no counted field takes it into an
+// environment that holds nothing counted.
+resource type Note = { name: String, lines: List<String> }
+
+resource type Pin = { x: Int, y: Int }
+
+impl Pin {
+  fn drop(take self) -> Int {
+    self.x + self.y
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let p = Pin(x: args.len(), y: 2)
+  let pinned = io.group(fn(g) { p.drop() })
+  io.console.print(f"pin {pinned}")?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let n = Note(name: f"note {args.len()}", lines: ["a", f"b{args.len()}"])
+    let t = g.spawn(fn(t) { n.lines.len() + n.name.len() })
+    g.io.console.print(f"read {t.join()}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

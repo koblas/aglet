@@ -1,0 +1,45 @@
+module app
+
+import std.time
+
+// DOC-SPEC 10 rules 5 and 7, DOC-SPEC 11 Groups rule 4: two tasks each
+// take a resource. The quick one finishes its own after a short sleep; the
+// slow one is still asleep when the body ends, is cancelled, and abandons
+// its resource on the `?` exit. A cancelled task cannot print, so it logs.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len() + self.parts.len()
+  }
+}
+
+fn hold(io: Io, u: take Upload, wait: Int) -> Result<Int, Cancelled> {
+  let slept = io.clock.sleep(time.ms(wait))
+  if slept.is_err() {
+    io.log.info(f"{u.name} cancelled")
+  }
+  slept?
+  return Ok(u.finish())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let q = Upload(name: "quick", parts: ["a"])
+    let s = Upload(name: "slow", parts: ["b", "c"])
+    let quick = g.spawn(fn(t) { hold(t, take q, 10) })
+    let slow = g.spawn(fn(t) { hold(t, take s, 5000) })
+    match quick.join() {
+      Ok(n) => g.io.console.print(f"quick finished {n}")?,
+      Err(_) => g.io.console.print("quick cancelled")?,
+    }
+    g.io.console.print("body ends")?
+    if args.len() > 100 {
+      g.io.console.print(f"{slow.join().is_ok()}")?
+    }
+    return Ok(())
+  })?
+  io.console.print(f"group done at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

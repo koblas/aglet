@@ -1,0 +1,5 @@
+src/main.agl:18:10: trap Overflow: the result does not fit `Int`
+  src/main.agl:18:10
+  src/main.agl:31:32
+  src/main.agl:27:3
+  src/main.agl:26:1
