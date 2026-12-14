@@ -1,0 +1,101 @@
+module app
+
+import std.bytes
+import std.stream
+import std.time
+
+// Decision TK-20: the reading task stops at the end of input; after
+// sending an `Err`; when a read gives `Err(Cancelled)`, sending nothing;
+// and when its send gives `Closed` because no receiver is left. Each stop
+// closes the channel. ST-7: a line that is not UTF-8 is sent as `Err`.
+
+// The first refill gives a line from memory; the second fails with `Ended`.
+pub resource type Breaks = { inner: stream.Reader<stream.Memory>, calls: Int }
+
+impl stream.Source for Breaks {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.calls = self.calls + 1
+    if self.calls == 2 {
+      return Err(stream.Ended)
+    }
+    let line = self.inner.read_line()?.or("")
+    buffer = f"{line}\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+// A source whose second refill gives `Err(Cancelled)`.
+pub resource type Stops = { left: Int }
+
+impl stream.Source for Stops {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Err(Cancelled)
+    }
+    self.left = self.left - 1
+    buffer = "on\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+// One part per refill; a refill past `most` trips an assertion, so the
+// output shows how far a reader ran.
+pub resource type Parts = { parts: List<String>, at: Natural, most: Int }
+
+impl stream.Source for Parts {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
+    guard let Some(part) = self.parts.get(self.at) else {
+      return Ok(None)
+    }
+    self.at = self.at + 1
+    buffer = part.to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+fn drain(io: Io, inbox: Receiver<Result<String, stream.Error>>) -> Result<String, Cancelled> {
+  var seen = ""
+  while let Some(item) = inbox.recv(io)? {
+    let text = match item {
+      Ok(x) => x,
+      Err(e) => f"error {e}",
+    }
+    seen = f"{seen}[{text}]"
+  }
+  return Ok(seen)
+}
+
+fn take_one(g: Group) -> Result<String, Cancelled> {
+  let parts = stream.Reader.over(take Parts(parts: ["a\n", "b\n", "c\n", "d\n"], at: 0, most: 2))
+  let inbox = g.lines(take parts)
+  guard let Some(item) = inbox.recv(g.io)? else {
+    return Ok("")
+  }
+  return Ok(item.or(""))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let inner = stream.Reader.over(take stream.memory("first\nsecond\n".to_bytes()))
+    let breaks = stream.Reader.over(take Breaks(inner: inner, calls: 0))
+    let a = drain(g.io, g.lines(take breaks))?
+    g.io.console.print(f"error {a}")?
+    let data = bytes.from_hex("610aff0a620a").or(Bytes.empty())
+    let b = drain(g.io, g.lines(take stream.Reader.over(take stream.memory(data))))?
+    g.io.console.print(f"utf8 {b}")?
+    let c = drain(g.io, g.lines(take stream.Reader.over(take Stops(1))))?
+    g.io.console.print(f"cancelled {c}")?
+    let first = take_one(g)?
+    g.io.clock.sleep(time.seconds(1))?
+    g.io.console.print(f"no receiver {first}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

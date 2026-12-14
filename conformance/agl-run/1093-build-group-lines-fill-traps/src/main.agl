@@ -1,0 +1,32 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 9, decision TK-20: a trap inside a package `fill`, run by the
+// reading task of `g.chunks`, reaches the group's opener.
+pub resource type Broken = { n: Int }
+
+impl stream.Source for Broken {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.n = self.n + 1
+    buffer = "xy".to_bytes()
+    if self.n > 1 {
+      return Ok(Positive.of(self.n + 9223372036854775806))
+    }
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let inbox = g.chunks(take stream.Reader.over(take Broken(args.len())), max: 8)
+    while let Some(item) = inbox.recv(g.io)? {
+      g.io.console.print(f"{item.is_ok()}")?
+    }
+    return Ok(())
+  })?
+  io.console.print("not reached")?
+  return Ok(())
+}

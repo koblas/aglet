@@ -75,7 +75,7 @@ impl Fn<'_, '_> {
     }
 
     /// The size in bytes of a value of `t`, as an `i64` operand.
-    fn size_of(&mut self, t: &ValTy) -> R<String> {
+    pub(super) fn size_of(&mut self, t: &ValTy) -> R<String> {
         let l = self.lty(t)?;
         let (sz, n) = (self.t(), self.t());
         self.line(&format!("{sz} = getelementptr {l}, ptr null, i32 1"));

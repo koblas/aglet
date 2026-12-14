@@ -1,0 +1,40 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 11 "Blocking I/O goes behind a channel", decision TK-19: the
+// channel of `g.lines` holds one item, so a slow consumer slows the
+// reader. The consumer takes one line and the group ends: the reading
+// task has refilled at most three times (the line taken, one in the
+// channel, one held in its `send`); a fourth refill would trip the
+// assertion and trap. The
+// group cancels the task at its end and waits for it; the item it holds
+// is lost.
+pub resource type Parts = { parts: List<String>, at: Natural, most: Int }
+
+impl stream.Source for Parts {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
+    guard let Some(part) = self.parts.get(self.at) else {
+      return Ok(None)
+    }
+    self.at = self.at + 1
+    buffer = part.to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let first = io.group(fn(g) -> Result<String, Cancelled> {
+    let reader = stream.Reader.over(take Parts(parts: ["a\n", "b\n", "c\n", "d\n"], at: 0, most: 3))
+    let inbox = g.lines(take reader)
+    g.io.console.print("started")?
+    let item = inbox.recv(g.io)?
+    g.io.console.print("took one")?
+    return Ok(item.map(fn(r) { r.or("error") }).or("none"))
+  })?
+  io.console.print(f"first {first}")?
+  return Ok(())
+}

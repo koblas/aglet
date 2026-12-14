@@ -1,0 +1,46 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 9, decision TK-20: a trap inside a package `fill`, reached
+// through another reader's `fill` run by the reading task of `g.lines`,
+// reaches the group's opener.
+pub resource type Inner = { n: Int }
+
+impl stream.Source for Inner {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.n = self.n + 1
+    buffer = "xy\n".to_bytes()
+    if self.n > 1 {
+      return Ok(Positive.of(self.n + 9223372036854775806))
+    }
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub resource type Outer = { inner: stream.Reader<Inner> }
+
+impl stream.Source for Outer {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    let line = self.inner.read_line()?.or("")
+    buffer = f"{line}\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let inner = stream.Reader.over(take Inner(args.len()))
+    let inbox = g.lines(take stream.Reader.over(take Outer(inner)))
+    while let Some(item) = inbox.recv(g.io)? {
+      g.io.console.print(item.or("err"))?
+    }
+    return Ok(())
+  })?
+  io.console.print("not reached")?
+  return Ok(())
+}

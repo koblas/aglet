@@ -115,6 +115,8 @@ impl Fn<'_, '_> {
                 self.io_result(&c)
             }
             ("Group", "spawn", [body]) => self.spawn(recv, body, loc),
+            ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc),
+            ("Group", "chunks", [reader, max]) => self.group_reader(recv, reader, Some(max), loc),
             ("Task", "join", []) => self.join(recv, loc),
             ("Task", "cancel", []) => {
                 self.line(&format!("call void @agl_rt_cancel(ptr {})", recv.op));

@@ -1,0 +1,3 @@
+src/main.agl:13:11: deadlock: no task can run
+  `main` waits at src/main.agl:13:11 to receive on channel 1
+  task 1 (spawned at src/main.agl:11:14) waits at src/main.agl:11:14 to send on channel 0

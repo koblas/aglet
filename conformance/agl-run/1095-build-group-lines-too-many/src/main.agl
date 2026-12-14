@@ -1,0 +1,17 @@
+module app
+
+import std.stream
+
+// Decision TK-13: at most 1,024 spawned tasks alive at once, the reading
+// tasks of `g.lines` included; one more traps `OutOfMemory`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    var inboxes: List<Receiver<Result<String, stream.Error>>> = []
+    for i in 0..<1025 {
+      inboxes.push(g.lines(take stream.Reader.over(take stream.memory(f"{i}\n".to_bytes()))))
+    }
+    g.io.console.print(f"{inboxes.len()}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

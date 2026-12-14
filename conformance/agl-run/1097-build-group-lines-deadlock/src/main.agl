@@ -1,0 +1,18 @@
+module app
+
+// Decision TK-9: when every task waits, the run ends with a deadlock
+// report; the reading task of `g.lines` waits to send at the `lines`
+// call, where it was spawned.
+import std.stream
+import std.task
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let rx = g.lines(take stream.Reader.over(take stream.memory("a\nb\nc\n".to_bytes())))
+    let (tx, other) = task.channel<Int>(g.io, capacity: 1)
+    match other.recv(g.io)? { Some(_) => {}, None => {}, }
+    tx.close(g.io)
+    match rx.recv(g.io)? { Some(_) => {}, None => {}, }
+    return Ok(())
+  })
+}

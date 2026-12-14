@@ -1,0 +1,30 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 11 "Blocking I/O goes behind a channel", decisions TK-19,
+// TK-21, BK-32: two reading tasks of `g.chunks` and a consumer that
+// prints from both, under a non-zero seed; the order of the sends and
+// receives follows the seeded draws.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = stream.Reader.sized(take stream.memory("aaaaaaa".to_bytes()), buffer: 3)
+    let b = stream.Reader.over(take stream.memory("bbbbb".to_bytes()))
+    let left = g.chunks(take a, max: 2)
+    let right = g.chunks(take b, max: 2)
+    let job: Task<Result<(), Cancelled>> = g.spawn(fn(t) {
+      while let Some(item) = right.recv(t)? {
+        let text = item.map(fn(x) { x.to_string().or("?") }).or("error")
+        t.console.print(f"right {text}")?
+      }
+      return Ok(())
+    })
+    while let Some(item) = left.recv(g.io)? {
+      let text = item.map(fn(x) { x.to_string().or("?") }).or("error")
+      g.io.console.print(f"left {text}")?
+    }
+    job.join()?
+    return Ok(())
+  })?
+  return Ok(())
+}
