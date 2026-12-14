@@ -1,0 +1,22 @@
+module app
+
+// DOC-SPEC 10 rule 7: a resource made outside a group reaches a task
+// through two literals. The `group` literal takes it (its `spawn`
+// literal does), and the task takes it from there and finishes it.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len() + self.parts.len()
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = Upload(name: f"outer{args.len()}", parts: ["p", "q"])
+  let n = io.group(fn(g) {
+    let t = g.spawn(fn(t) { a.finish() })
+    return t.join()
+  })
+  io.console.print(f"finished {n}")?
+  return Ok(())
+}

@@ -1,7 +1,7 @@
 module app
 
-// Decision BK-4: a resource moved into a task is not compiled yet (#729),
-// so `agl build` refuses this program; `agl run` runs it.
+// DOC-SPEC 10 rule 7: a resource moved into a spawned task and finished
+// there. The case kept its name when it left `build-skip` (decision C-6).
 resource type Upload requires finish = { name: String, parts: List<String> }
 
 impl Upload {

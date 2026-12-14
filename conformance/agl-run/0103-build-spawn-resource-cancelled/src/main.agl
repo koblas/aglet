@@ -1,0 +1,50 @@
+module app
+
+import std.time
+
+// DOC-SPEC 10 rule 5, DOC-SPEC 11 Groups rule 4: a resource held by a
+// cancelled literal is abandoned on its `?` exit. The first group's body
+// returns with no switch point after its spawn, so its end cancels the
+// task before it ever runs: the task's entry still runs, and `hold`'s
+// first sleep returns `Err(Cancelled)`. In the second group a task is
+// cancelled mid-sleep by `cancel`; last, a `within` literal is cancelled
+// by its deadline.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len() + self.parts.len()
+  }
+}
+
+fn hold(io: Io, u: take Upload) -> Result<Int, Cancelled> {
+  io.clock.sleep(time.seconds(10))?
+  return Ok(u.finish())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = Upload(name: f"never ran {k}", parts: [f"a{k}"])
+    let late = g.spawn(fn(t) { hold(t, take a) })
+    if k > 100 {
+      g.io.console.print(f"{late.join().is_ok()}")?
+    }
+    return Ok(())
+  })?
+  io.console.print("first group ended")?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let b = Upload(name: f"slept {k}", parts: [f"b{k}"])
+    let napper = g.spawn(fn(t) { hold(t, take b) })
+    g.io.clock.sleep(time.ms(5))?
+    napper.cancel()
+    g.io.console.print("second body ends")?
+    return Ok(())
+  })?
+  let c = Upload(name: f"deadline {k}", parts: [f"c{k}"])
+  match io.within(time.ms(10), fn(w) { hold(w, take c) }) {
+    Finished(r) => io.console.print(f"within finished {r.is_ok()}")?,
+    TimedOut => io.console.print("within timed out")?,
+  }
+  return Ok(())
+}

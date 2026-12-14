@@ -1,0 +1,30 @@
+module app
+
+import std.time
+
+// Decision BK-46: the call-depth trap at a `shielded`'s push comes before
+// its literal runs, so the literal never takes its resource into its
+// frame; the closure's environment abandons it as the unwind releases it.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len() + self.parts.len()
+  }
+}
+
+fn down(io: Io, n: Int, u: take Upload) -> Int {
+  if n == 0 {
+    match io.shielded(time.seconds(5), fn(s) { u.finish() }) {
+      Finished(v) => return v,
+      TimedOut => return 0,
+    }
+  }
+  return down(io, n - 1, take u)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let u = Upload(name: f"deep {args.len()}", parts: [f"a{args.len()}"])
+  io.console.print(f"finished {down(io, 48, take u)}")?
+  return Ok(())
+}

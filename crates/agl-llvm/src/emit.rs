@@ -4707,6 +4707,47 @@ mod tests {
     }
 
     #[test]
+    fn a_literal_that_takes_a_resource_sets_taken_before_anything_unwinds() {
+        let (_, ir) = emit(
+            "resource type Up requires finish = { name: String, parts: List<String> }\n\nimpl Up {\n  fn finish(take self) -> Int {\n    self.name.len()\n  }\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let u = Up(name: f\"a{args.len()}\", parts: [])\n  let n = io.group(fn(g) { u.finish() })\n  io.console.print(f\"{n}\")?\n  return Ok(())\n}\n",
+        );
+        let ir = ir.unwrap();
+        let lam = ir
+            .split("\n; ")
+            .find(|f| f.lines().next().is_some_and(|l| l.contains("<lambda")))
+            .and_then(|f| f.split("\n}\n").next())
+            .unwrap();
+        // The flag is set before the literal's first call or invoke.
+        let set = lam.find("store i8 1, ptr").unwrap();
+        let first_call = lam.find(" call ").into_iter().chain(lam.find(" invoke "));
+        assert!(first_call.min().is_none_or(|c| set < c));
+        // The environment's drop abandons the taken capture only while
+        // the flag is 0.
+        assert!(ir.contains("icmp eq i8"));
+        assert!(ir.contains("untaken"));
+    }
+
+    #[test]
+    fn a_taken_mask_bit_past_the_64th_is_never_set() {
+        assert!(closure::is_taken(1, 0));
+        assert!(!closure::is_taken(1, 1));
+        assert!(closure::is_taken(1 << 63, 63));
+        assert!(!closure::is_taken(u64::MAX, 64));
+    }
+
+    #[test]
+    fn a_taken_bit_reads_back_as_its_capture_alone() {
+        assert_eq!(closure::taken_bit(63), Some(1 << 63));
+        assert_eq!(closure::taken_bit(64), None);
+        for i in 0..64 {
+            let bit = closure::taken_bit(i).unwrap();
+            for j in 0..=64 {
+                assert_eq!(closure::is_taken(bit, j), i == j, "bit {i}, capture {j}");
+            }
+        }
+    }
+
+    #[test]
     fn a_limit_past_i64_is_clamped() {
         assert_eq!(i64_of(usize::MAX), i64::MAX);
         assert_eq!(i64_of(1 << 63), i64::MAX);

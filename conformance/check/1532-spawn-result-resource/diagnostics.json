@@ -1,0 +1,21 @@
+[
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`spawn`'s type argument `T` would be `Option<Upload>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 21
+      }
+    }
+  }
+]

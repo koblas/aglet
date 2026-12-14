@@ -36,6 +36,12 @@ pub(super) enum Helper {
     /// `void (ptr env)`: a closure environment's captures, the tuple type
     /// at byte 16, after the count and this function.
     EnvDrop,
+    /// `void (ptr env)`: the environment `{ i64 count, ptr drop, i8 taken,
+    /// captures… }` of a literal that takes a resource, the captures the
+    /// tuple type's elements. Bit `i` of the mask marks capture `i` as
+    /// taken: released only while `taken` is 0, the literal never called,
+    /// newest first; the others always (design 729).
+    TakenEnvDrop(u64),
     /// `void (ptr box)`: a box `{ count, payload }`'s payload of the type.
     BoxDrop,
     Eq,
@@ -796,6 +802,10 @@ impl Fn<'_, '_> {
                 let caps = me.t();
                 me.line(&format!("{caps} = getelementptr i8, ptr %p, i64 16"));
                 me.release_at(&caps, &t)?;
+                ("void @h{k}(ptr %p)", None, "ret void".to_string())
+            }
+            Helper::TakenEnvDrop(mask) => {
+                me.taken_env_drop_body(&t, mask)?;
                 ("void @h{k}(ptr %p)", None, "ret void".to_string())
             }
             Helper::Eq => {

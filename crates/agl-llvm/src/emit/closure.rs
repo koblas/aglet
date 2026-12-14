@@ -1,8 +1,11 @@
 //! Function values (DOC-SPEC 15 lowering table; design 713). A function
 //! value is `{ ptr fn, ptr env }`: `fn` takes `(ptr env, i32 site,
 //! params…)`. A lambda's `env` is a counted box `{ i64 count, ptr drop,
-//! captures… }`, `drop` releasing the captures when it is freed;
-//! a named function used as a value is a thunk `@k<id>` with a null `env`
+//! captures… }`, `drop` releasing the captures when it is freed. A literal
+//! that takes a resource has `i8 taken` after `drop`: its taken captures
+//! move in, its call moves them into its frame and sets `taken`, and the
+//! environment abandons them only if that call never happened (design
+//! 729). A named function used as a value is a thunk `@k<id>` with a null `env`
 //! that passes `site` on to a contract. The caller of a function value
 //! pushes its site on the shadow stack, as `agl-interp`'s `call_value`
 //! opens a frame for a closure or a named function.
@@ -25,6 +28,26 @@ pub(super) struct Lam {
     /// The literal is `Locked.with`'s argument, `fn(mut T) -> R`: its
     /// parameter is the caller's slot, passed by pointer (design 711).
     pub(super) mut_param: bool,
+}
+
+/// Whether bit `i` of a [`Helper::TakenEnvDrop`] mask is set.
+pub(super) fn is_taken(mask: u64, i: usize) -> bool {
+    u32::try_from(i)
+        .ok()
+        .and_then(|i| mask.checked_shr(i))
+        .is_some_and(|m| m & 1 == 1)
+}
+
+/// The [`Helper::TakenEnvDrop`] mask bit of capture `i`, the one
+/// [`is_taken`] reads back; `None` past the 64th capture.
+pub(super) fn taken_bit(i: usize) -> Option<u64> {
+    u32::try_from(i).ok().and_then(|i| 1u64.checked_shl(i))
+}
+
+/// The index of an environment's first capture: after the count and the
+/// drop function, and the `taken` flag when the literal `takes`.
+fn env_first(takes: bool) -> usize {
+    if takes { 3 } else { 2 }
 }
 
 /// The lambdas written as the function argument of a `Locked.with` call,
@@ -225,18 +248,34 @@ impl Fn<'_, '_> {
             self.owned.insert(*s);
             self.mutable.insert(*s);
         }
-        let env = self.env_lty(&l.captures)?;
-        for (i, (_, inner)) in l.captures.iter().enumerate() {
+        let takes = !l.takes.is_empty();
+        let env = self.env_lty(&l.captures, takes)?;
+        let first = env_first(takes);
+        for (i, (outer, inner)) in l.captures.iter().enumerate() {
             let t = self.slot_ty(*inner);
             let lt = self.lty(&t)?;
             let p = self.t();
             self.line(&format!(
                 "{p} = getelementptr {env}, ptr %env, i32 0, i32 {}",
-                i + 2
+                i + first
             ));
             let v = self.t();
             self.line(&format!("{v} = load {lt}, ptr {p}"));
             self.line(&format!("store {lt} {v}, ptr %s{inner}"));
+            // A taken capture moves into this frame, which owns it from
+            // here as it owns a `take` parameter (design 729).
+            if l.takes.contains(outer) {
+                self.own_slot(*inner);
+            }
+        }
+        if takes {
+            // Set before anything can unwind: from here the environment
+            // no longer abandons what it moved in.
+            let p = self.t();
+            self.line(&format!(
+                "{p} = getelementptr {env}, ptr %env, i32 0, i32 2"
+            ));
+            self.line(&format!("store i8 1, ptr {p}"));
         }
         let by_value = if by_ref { &[][..] } else { l.params.as_slice() };
         for (i, (pat, t)) in by_value.iter().zip(&ptys).enumerate() {
@@ -259,13 +298,68 @@ impl Fn<'_, '_> {
         Ok(params)
     }
 
-    /// The LLVM type of an environment holding `captures`.
-    fn env_lty(&self, captures: &[(u32, u32)]) -> R<String> {
+    /// The LLVM type of an environment holding `captures`, with the
+    /// `taken` flag when the literal `takes` a resource.
+    fn env_lty(&self, captures: &[(u32, u32)], takes: bool) -> R<String> {
+        let tys: Vec<ValTy> = captures.iter().map(|(_, i)| self.slot_ty(*i)).collect();
+        self.env_lty_of(&tys, takes)
+    }
+
+    /// The LLVM type of an environment of captures typed `tys`.
+    fn env_lty_of(&self, tys: &[ValTy], takes: bool) -> R<String> {
         let mut parts = vec!["i64".to_string(), "ptr".to_string()];
-        for (_, inner) in captures {
-            parts.push(self.lty(&self.slot_ty(*inner))?);
+        if takes {
+            parts.push("i8".into());
+        }
+        for t in tys {
+            parts.push(self.lty(t)?);
         }
         Ok(format!("{{ {} }}", parts.join(", ")))
+    }
+
+    /// The body of [`Helper::TakenEnvDrop`] for captures `t` at `%p`: the
+    /// captures the mask leaves out released, then, while `taken` is 0,
+    /// the taken ones abandoned newest first (DOC-SPEC 10 rule 3; a user
+    /// resource's abandon releases its counted fields).
+    pub(super) fn taken_env_drop_body(&mut self, t: &ValTy, mask: u64) -> R<()> {
+        let ValTy::Tuple(caps) = t else {
+            return no("an environment whose captures are no tuple", None);
+        };
+        let env_l = self.env_lty_of(caps, true)?;
+        let field = |me: &mut Self, i: usize| {
+            let p = me.t();
+            me.line(&format!(
+                "{p} = getelementptr {env_l}, ptr %p, i32 0, i32 {}",
+                env_first(true) + i
+            ));
+            p
+        };
+        for (i, c) in caps.iter().enumerate() {
+            if !is_taken(mask, i) {
+                let p = field(self, i);
+                self.release_at(&p, c)?;
+            }
+        }
+        let fp = self.t();
+        self.line(&format!(
+            "{fp} = getelementptr {env_l}, ptr %p, i32 0, i32 2"
+        ));
+        let f = self.t();
+        self.line(&format!("{f} = load i8, ptr {fp}"));
+        let never = self.t();
+        self.line(&format!("{never} = icmp eq i8 {f}, 0"));
+        let (abandon, done) = (self.label("untaken"), self.label("envdone"));
+        self.line(&format!("br i1 {never}, label %{abandon}, label %{done}"));
+        self.start(&abandon);
+        for (i, c) in caps.iter().enumerate().rev() {
+            if is_taken(mask, i) {
+                let p = field(self, i);
+                self.release_at(&p, c)?;
+            }
+        }
+        self.br(&done);
+        self.start(&done);
+        Ok(())
     }
 
     /// A closure of lambda `id`: its environment built from this frame.
@@ -276,9 +370,7 @@ impl Fn<'_, '_> {
         let Some(l) = self.m.prog.lambdas.get(id as usize) else {
             return no("a lambda that does not exist", None);
         };
-        if !l.takes.is_empty() {
-            return no("a lambda that takes a resource", Some(l.loc));
-        }
+        let takes = !l.takes.is_empty();
         let Some(lam) = self.m.lams.get(k) else {
             return no("a lambda that does not exist", None);
         };
@@ -291,20 +383,31 @@ impl Fn<'_, '_> {
             return no("a lambda lowering does not type", None);
         };
         let ty = ValTy::Fn(lam.params.clone(), Box::new(ret));
-        let mut parts = vec!["i64".to_string(), "ptr".to_string()];
         let mut caps = Vec::new();
-        for (outer, inner) in &l.captures {
+        let mut mask = 0u64;
+        for (i, (outer, inner)) in l.captures.iter().enumerate() {
             let t = inner_slots
                 .get(*inner as usize)
                 .cloned()
                 .unwrap_or(ValTy::Other("a capture past the frame".into()));
-            parts.push(self.lty(&t)?);
             let c = self.load_slot(*outer, &t)?;
-            // An environment is an owner of what it captures (BK-15).
-            self.retain(&c)?;
+            if l.takes.contains(outer) {
+                // A taken capture moves in (DOC-SPEC 10 rule 7): the slot
+                // is zeroed, so this frame's releases of it do nothing.
+                let Some(bit) = taken_bit(i) else {
+                    return no("a literal that takes past its 64th capture", Some(l.loc));
+                };
+                mask |= bit;
+                self.zero_slot(*outer)?;
+            } else {
+                // An environment is an owner of what it captures (BK-15).
+                self.retain(&c)?;
+            }
             caps.push(c);
         }
-        let env_l = format!("{{ {} }}", parts.join(", "));
+        let tys: Vec<ValTy> = caps.iter().map(|c| c.ty.clone()).collect();
+        let env_l = self.env_lty_of(&tys, takes)?;
+        let first = env_first(takes);
         let env = if caps.is_empty() {
             "null".to_string()
         } else {
@@ -315,13 +418,21 @@ impl Fn<'_, '_> {
             let env = self.t();
             self.line(&format!("{env} = call ptr @agl_rt_alloc(i64 {n})"));
             self.line(&format!("store i64 1, ptr {env}"));
-            // The drop function releases the captures (design 714).
-            let tys = ValTy::Tuple(caps.iter().map(|c| c.ty.clone()).collect());
-            let drop = if self.m.counted(&tys) {
-                self.m.helper(Helper::EnvDrop, &tys)
-            } else {
-                "null".into()
+            // The drop function releases the captures (design 714), and
+            // abandons a taken one the literal never took (design 729).
+            let tys = ValTy::Tuple(tys);
+            let drop = match (self.m.counted(&tys), takes) {
+                (false, _) => "null".into(),
+                (true, false) => self.m.helper(Helper::EnvDrop, &tys),
+                (true, true) => self.m.helper(Helper::TakenEnvDrop(mask), &tys),
             };
+            if takes {
+                let p = self.t();
+                self.line(&format!(
+                    "{p} = getelementptr {env_l}, ptr {env}, i32 0, i32 2"
+                ));
+                self.line(&format!("store i8 0, ptr {p}"));
+            }
             let dp = self.t();
             self.line(&format!(
                 "{dp} = getelementptr {env_l}, ptr {env}, i32 0, i32 1"
@@ -331,7 +442,7 @@ impl Fn<'_, '_> {
                 let p = self.t();
                 self.line(&format!(
                     "{p} = getelementptr {env_l}, ptr {env}, i32 0, i32 {}",
-                    i + 2
+                    i + first
                 ));
                 let cl = self.lty(&c.ty)?;
                 self.line(&format!("store {cl} {}, ptr {p}", c.op));

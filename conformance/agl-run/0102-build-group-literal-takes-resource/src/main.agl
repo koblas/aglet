@@ -1,0 +1,51 @@
+module app
+
+import std.time
+
+// DOC-SPEC 10 rule 7: a `group`, `within` or `shielded` literal runs
+// once in the calling task. A resource it finishes is taken; one it only
+// uses is lent and stays the caller's. A literal that finishes it on one
+// branch takes it, so the other branch abandons it at the literal's end.
+resource type Upload requires finish = { name: String, parts: List<String> }
+
+impl Upload {
+  fn finish(take self) -> Int {
+    self.name.len() + self.parts.len()
+  }
+}
+
+resource type Note = { name: String, lines: List<String> }
+
+impl Note {
+  fn close(take self) -> Int {
+    self.lines.len()
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = Upload(name: f"alpha{args.len()}", parts: ["1"])
+  let n = io.group(fn(g) { a.finish() })
+  io.console.print(f"group {n}")?
+  let b = Upload(name: f"beta{args.len()}", parts: ["1", "2"])
+  match io.within(time.seconds(5), fn(w) { b.finish() }) {
+    Finished(v) => io.console.print(f"within {v}")?,
+    TimedOut => io.console.print("within timed out")?,
+  }
+  let c = Upload(name: f"gamma{args.len()}", parts: [])
+  match io.shielded(time.seconds(5), fn(s) { c.finish() }) {
+    Finished(v) => io.console.print(f"shielded {v}")?,
+    TimedOut => io.console.print("shielded timed out")?,
+  }
+  let d = Upload(name: f"delta{args.len()}", parts: ["x"])
+  let seen = io.group(fn(g) { d.name.len() + d.parts.len() })
+  io.console.print(f"lent {seen}, then {d.finish()}")?
+  let e = Note(name: f"eps{args.len()}", lines: ["y"])
+  let m = io.group(fn(g) -> Int {
+    if args.len() > 5 {
+      return e.close()
+    }
+    return e.name.len()
+  })
+  io.console.print(f"branch {m}")?
+  return Ok(())
+}
