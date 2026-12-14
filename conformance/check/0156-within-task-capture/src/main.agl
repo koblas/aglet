@@ -1,0 +1,57 @@
+module app
+
+import std.time
+
+// #746, option A: a function literal written directly as the argument of
+// `within` or `shielded` may capture a `Task` (decisions TK-27, BK-47).
+
+fn show(t: Timed<Int>) -> Int {
+  match t {
+    Finished(n) => n,
+    TimedOut => 0,
+  }
+}
+
+// Joined inside `within`: the timed wait of DOC-SPEC 11 Groups rule 3.
+fn timed_join(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    return show(g.io.within(time.ms(5), fn(w) { t.join() }))
+  })
+}
+
+// Joined inside `shielded`.
+fn shielded_join(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 2 })
+    return show(g.io.shielded(time.ms(5), fn(w) { t.join() }))
+  })
+}
+
+// Every closure on the path is a `within` or `shielded` literal.
+fn nested(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 3 })
+    let outer = g.io
+      .within(time.ms(50), fn(w) {
+        show(w.within(time.ms(5), fn(v) { t.join() }))
+      })
+    return show(outer)
+  })
+}
+
+fn peek(t: Task<Int>) -> Int { 0 }
+
+// Only read inside the literal: lent for the call, joined after it.
+fn lent(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 4 })
+    let n = show(g.io.within(time.ms(5), fn(w) { peek(t) }))
+    return n + t.join()
+  })
+}
+
+// A task the function owns may be joined inside the literal.
+fn owned(io: Io, t: take Task<Int>) -> Int {
+  show(io.within(time.ms(5), fn(w) { t.join() }))
+}

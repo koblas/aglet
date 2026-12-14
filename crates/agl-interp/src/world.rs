@@ -472,11 +472,12 @@ impl World {
         u32::try_from(self.scopes.len() - 1).unwrap_or(0)
     }
 
-    /// Cancels `scope`, and so its descendants up to a shield.
-    pub(crate) fn cancel(&mut self, scope: u32) {
-        if let Some(s) = self.scopes.get_mut(scope as usize) {
-            s.cancelled = true;
-        }
+    /// Cancels `scope`, and so its descendants up to a shield. Whether it
+    /// was not cancelled before.
+    pub(crate) fn cancel(&mut self, scope: u32) -> bool {
+        self.scopes
+            .get_mut(scope as usize)
+            .is_some_and(|s| !std::mem::replace(&mut s.cancelled, true))
     }
 
     /// The earliest deadline of `scope` and its ancestors, up to and

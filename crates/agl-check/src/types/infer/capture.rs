@@ -18,6 +18,12 @@ pub(super) const SECOND_CLASS: &[&str] = &[
     "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Test", "Task",
 ];
 
+/// Whether `t` is the prelude `Task`: the one second-class type a `within`
+/// or `shielded` literal may capture (decision TK-27).
+pub(super) fn is_task(t: &Ty) -> bool {
+    matches!(t, Ty::Named(Def::Prelude("Task"), _))
+}
+
 /// Whether a value of `t` is itself second-class: a capability, `Task`,
 /// or a std type that holds a capability (`rand.Secure`).
 pub(crate) fn second_class(t: &Ty) -> bool {
@@ -1213,8 +1219,11 @@ impl Walk<'_, '_> {
     /// written directly as the argument of `Io.group`, `Io.within`,
     /// `Io.shielded` or `Group.spawn`, which may use a surrounding resource
     /// (spec section 10, rule 7). Each such literal is recorded for the
-    /// linearity pass, with whether it is `spawn`'s.
-    fn scoped_path(&mut self, outer: u32) -> Tri {
+    /// linearity pass, with whether it is `spawn`'s. With `task`, the
+    /// binding of a captured `Task`, only `Io.within` and `Io.shielded`
+    /// count: the literals that may capture one (decision TK-27). Each
+    /// accepted (literal, task) pair is recorded too.
+    fn scoped_path(&mut self, outer: u32, task: Option<usize>) -> Tri {
         let Some(from) = self.frames.iter().position(|f| f.node == outer) else {
             return Tri::No;
         };
@@ -1245,9 +1254,17 @@ impl Walk<'_, '_> {
                     Tri::No
                 };
             };
+            if task.is_some() && !self.lin.task_callees.contains(callee) {
+                return Tri::No;
+            }
             if let Some(f) = self.frames.get(i) {
                 found.push((f.node, *spawn));
             }
+        }
+        if let Some(id) = task {
+            self.lin
+                .task_caps
+                .extend(found.iter().map(|&(l, _)| (l, id)));
         }
         self.lin.scoped.extend(found);
         Tri::Yes
@@ -1259,8 +1276,11 @@ impl Walk<'_, '_> {
         let resource = |w: &Self, t: &Ty| !holds_second_class(t, 0) && w.holds_or_may(t, true);
         {
             let t = self.tab.resolve(t);
-            if !second_class(&t) && resource(self, &t) {
-                match self.scoped_path(lambda) {
+            // A `Task` is captured as a resource by a `within` or
+            // `shielded` literal (#746, decision TK-27).
+            let task = is_task(&t);
+            if task || !second_class(&t) && resource(self, &t) {
+                match self.scoped_path(lambda, task.then_some(id)) {
                     Tri::Yes => return,
                     Tri::Unknown => {
                         self.lin.capture_errs.insert(id);

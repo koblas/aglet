@@ -1,0 +1,22 @@
+module app
+
+import std.time
+
+// #746: a task that traps, joined inside `within`: the join passes the
+// trap to the joiner (TK-6), and nothing catches it (DOC-SPEC 9).
+// Expected: the assertion trap on stderr, status 101.
+fn boom(n: Int) -> Int {
+  assert n > 100, "boom"
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(x) { boom(args.len()) })
+    match g.io.within(time.seconds(5), fn(w) { t.join() }) {
+      Finished(n) => g.io.console.print(f"finished {n}")?,
+      TimedOut => g.io.console.print("timed out")?,
+    }
+    return Ok(())
+  })
+}

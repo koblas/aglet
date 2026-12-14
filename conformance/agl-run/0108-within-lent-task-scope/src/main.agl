@@ -1,0 +1,68 @@
+module app
+
+import std.time
+
+// #746: a `within` literal that only reads a captured task borrows it
+// (spec section 10 rule 7, decision BK-47), so the task is still owned
+// and joined after. Then, inside a `within`, a nested `group` and a
+// `shielded` each exit normally and give the running scope back: a join
+// after them still waits under the `within`'s deadline, so at it the join
+// cancels the sleeping task (BK-48), which logs "cancelled", and `within`
+// gives `TimedOut`. Were the scope left at the shield, or put back to one
+// outside the `within`, the join would not be cancelled: the task would
+// sleep its second out and log "slept".
+// Expected stdout: "peeked 3", "joined 7", "after group: timed out",
+// "after shielded: timed out"; stderr: "a cancelled", "b cancelled".
+
+fn peek(t: Task<Int>) -> Int {
+  3
+}
+
+fn slow(x: Io, name: String) -> Int {
+  match x.clock.sleep(time.seconds(1)) {
+    Ok(_) => {
+      x.log.info(f"{name} slept")
+      return 1
+    },
+    Err(_) => {
+      x.log.info(f"{name} cancelled")
+      return 2
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(x) -> Int { 7 })
+    match g.io.within(time.seconds(5), fn(w) { peek(t) }) {
+      Finished(n) => g.io.console.print(f"peeked {n}")?,
+      TimedOut => g.io.console.print("peek timed out")?,
+    }
+    let v = t.join()
+    g.io.console.print(f"joined {v}")?
+    let a = g.spawn(fn(x) -> Int { slow(x, "a") })
+    let after_group = g.io
+      .within(time.ms(10), fn(w) -> Int {
+        let k = w.group(fn(h) -> Int { 0 })
+        return k + a.join()
+      })
+    match after_group {
+      Finished(n) => g.io.console.print(f"after group: finished {n}")?,
+      TimedOut => g.io.console.print("after group: timed out")?,
+    }
+    let b = g.spawn(fn(x) -> Int { slow(x, "b") })
+    let after_shielded = g.io
+      .within(time.ms(10), fn(w) -> Int {
+        let k = match w.shielded(time.seconds(5), fn(s) -> Int { 0 }) {
+          Finished(n) => n,
+          TimedOut => 0,
+        }
+        return k + b.join()
+      })
+    match after_shielded {
+      Finished(n) => g.io.console.print(f"after shielded: finished {n}")?,
+      TimedOut => g.io.console.print("after shielded: timed out")?,
+    }
+    return Ok(())
+  })
+}

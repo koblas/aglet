@@ -1,0 +1,29 @@
+module app
+
+import std.time
+
+// #746: at the deadline the `within` scope is cancelled, so the join
+// sets the task's cancellation flag and keeps waiting (DOC-SPEC 11 Groups
+// rule 3, decision BK-48). The task's sleep gives `Err(Cancelled)`; it
+// logs (its console is cancelled too) and returns, and `within` gives
+// `TimedOut` (IMP-18). The elapsed time is pinned by run/0022, where the
+// clock is simulated.
+// Expected: the "task cancelled" log line, then "timed out".
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(x) -> Int {
+      match x.clock.sleep(time.seconds(60)) {
+        Ok(_) => return 1,
+        Err(_) => {
+          x.log.info("task cancelled")
+          return 2
+        },
+      }
+    })
+    match g.io.within(time.ms(10), fn(w) { t.join() }) {
+      Finished(n) => g.io.console.print(f"finished {n}")?,
+      TimedOut => g.io.console.print("timed out")?,
+    }
+    return Ok(())
+  })
+}

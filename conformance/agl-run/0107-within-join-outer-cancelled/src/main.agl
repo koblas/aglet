@@ -1,0 +1,70 @@
+module app
+
+import std.time
+
+// #746: the join's wait scope is cancelled from outside it. The task's
+// group is outside both scopes, so only the join can reach it. An outer
+// `within` (10 ms) holds an inner one (60 s, which inherits the outer
+// 10 ms, agl-run/0091) that joins the task: the outer deadline cancels
+// the inner scope, the join sets the task's flag and keeps waiting
+// (DOC-SPEC 11 Groups rule 3, BK-48), the task logs and returns, and both
+// `within`s give `TimedOut` (IMP-18).
+//
+// Then a `shielded` join under a `within` whose deadline passes: the
+// shield stops the cancel reaching the join, and the task's group is
+// inside the shield too, so nothing cancels the task. It sleeps its
+// 20 ms and returns 1, which the join gives back inside the shield; the
+// `within` gives `TimedOut` because its body ran past 5 ms (IMP-18).
+// Expected: log lines "task cancelled", "inner timed out", "shielded 1";
+// stdout "outer timed out", "shielded within timed out". No second
+// "task cancelled".
+fn sleeper(x: Io) -> Int {
+  match x.clock.sleep(time.ms(20)) {
+    Ok(_) => 1,
+    Err(_) => {
+      x.log.info("task cancelled")
+      2
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(x) { sleeper(x) })
+    let outer = g.io
+      .within(time.ms(10), fn(o) -> Int {
+        match o.within(time.seconds(60), fn(w) { t.join() }) {
+          Finished(n) => o.log.info(f"inner finished {n}"),
+          TimedOut => o.log.info("inner timed out"),
+        }
+        return 0
+      })
+    match outer {
+      Finished(_) => g.io.console.print("outer finished")?,
+      TimedOut => g.io.console.print("outer timed out")?,
+    }
+    return Ok(())
+  })?
+  let shielded = io.within(time.ms(5), fn(o) -> Int {
+    let s = o.shielded(time.seconds(60), fn(sh) -> Int {
+      sh.group(fn(g) -> Int {
+        let t = g.spawn(fn(x) { sleeper(x) })
+        let n = match g.io.shielded(time.seconds(60), fn(w) { t.join() }) {
+          Finished(n) => n,
+          TimedOut => 0,
+        }
+        g.io.log.info(f"shielded {n}")
+        return n
+      })
+    })
+    return match s {
+      Finished(n) => n,
+      TimedOut => 0,
+    }
+  })
+  match shielded {
+    Finished(n) => io.console.print(f"shielded within finished {n}")?,
+    TimedOut => io.console.print("shielded within timed out")?,
+  }
+  return Ok(())
+}

@@ -541,8 +541,12 @@ impl Walk<'_, '_> {
             // A literal written as the argument of these may use a
             // surrounding resource (spec section 10, rule 7).
             match (owner, member) {
-                (Owner::Prelude("Io"), "group" | "within" | "shielded") => {
+                (Owner::Prelude("Io"), "group") => {
                     self.lin.scoped_callees.insert(n, false);
+                }
+                (Owner::Prelude("Io"), "within" | "shielded") => {
+                    self.lin.scoped_callees.insert(n, false);
+                    self.lin.task_callees.insert(n);
                 }
                 (Owner::Prelude("Group"), "spawn") => {
                     self.lin.scoped_callees.insert(n, true);
