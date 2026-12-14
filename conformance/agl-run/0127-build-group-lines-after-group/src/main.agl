@@ -1,0 +1,21 @@
+module app
+
+// DOC-SPEC 11: the group cancels the reading task when it ends and waits
+// for it; the item the task holds is lost and the channel closes, so a
+// receive after the group gives `None`.
+import std.stream
+
+fn memory(text: String) -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory(text.to_bytes()))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let inbox = io.group(fn(g) -> Receiver<Result<String, stream.Error>> {
+    return g.lines(take memory("a\nb\nc\nd\n"))
+  })
+  while let Some(item) = inbox.recv(io)? {
+    io.console.print(item.or("error"))?
+  }
+  io.console.print("closed")?
+  return Ok(())
+}

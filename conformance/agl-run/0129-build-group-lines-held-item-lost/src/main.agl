@@ -1,0 +1,25 @@
+module app
+
+import std.stream
+import std.time
+
+// DOC-SPEC 11, decision TK-20: the reading task runs while the group
+// waits, sending `a` and holding `b` in a send that waits. The group's end
+// cancels the task: the held item is lost and the channel closes, so a
+// receive after the group gives `a`, then `None`.
+fn memory(text: String) -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory(text.to_bytes()))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let inbox = io.group(fn(g) -> Result<Receiver<Result<String, stream.Error>>, Cancelled> {
+    let rx = g.lines(take memory("a\nb\nc\nd\n"))
+    g.io.clock.sleep(time.seconds(1))?
+    return Ok(rx)
+  })?
+  while let Some(item) = inbox.recv(io)? {
+    io.console.print(item.or("error"))?
+  }
+  io.console.print("closed")?
+  return Ok(())
+}

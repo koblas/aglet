@@ -39,7 +39,7 @@ const MAX_DEPTH: usize = 2_000;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 8;
+const SITE_KINDS: usize = 10;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -51,6 +51,8 @@ enum Site {
     Read = 5,
     With = 6,
     ReadLine = 7,
+    Lines = 8,
+    Chunks = 9,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -4560,7 +4562,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 8);
+        assert_eq!(SITE_KINDS, 10);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4569,6 +4571,8 @@ mod tests {
             (Site::Read, 5, "read"),
             (Site::With, 6, "with"),
             (Site::ReadLine, 7, "read_line"),
+            (Site::Lines, 8, "lines"),
+            (Site::Chunks, 9, "chunks"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");

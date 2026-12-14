@@ -1,0 +1,103 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 11 "Blocking I/O goes behind a channel": `g.lines` and
+// `g.chunks` start a task in the group that reads and sends each item.
+// Decision TK-21: a chunk is one `read(max)`, so it follows the reader's
+// buffer. Decision TK-3: neither is a switch point, as `spawn` is not.
+pub resource type Parts = { parts: List<String>, at: Natural }
+
+impl stream.Source for Parts {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    guard let Some(part) = self.parts.get(self.at) else {
+      return Ok(None)
+    }
+    self.at = self.at + 1
+    buffer = part.to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+fn memory(text: String) -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory(text.to_bytes()))
+}
+
+fn drain<T: Show>(io: Io, inbox: Receiver<Result<T, stream.Error>>) -> Result<String, Cancelled> {
+  var seen = ""
+  while let Some(item) = inbox.recv(io)? {
+    let text = match item {
+      Ok(x) => f"{x}",
+      Err(e) => f"error {e}",
+    }
+    seen = f"{seen}[{text}]"
+  }
+  return Ok(seen)
+}
+
+fn sizes(io: Io, inbox: Receiver<Result<Bytes, stream.Error>>) -> Result<String, Cancelled> {
+  var seen = ""
+  while let Some(item) = inbox.recv(io)? {
+    let n = item.map(fn(b) { Int(b.len()) }).or(-1)
+    seen = f"{seen} {n}"
+  }
+  return Ok(seen)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let lines = drain(g.io, g.lines(take memory("one\ntwo\r\n\nlast")))?
+    g.io.console.print(f"lines {lines}")?
+    let empty = drain(g.io, g.lines(take memory("")))?
+    g.io.console.print(f"empty {empty}")?
+    let parts = stream.Reader.over(take Parts(parts: ["abcdef", "gh", "ijklmno"], at: 0))
+    let chunks = sizes(g.io, g.chunks(take parts, max: 4))?
+    g.io.console.print(f"chunks{chunks}")?
+    let sized = stream.Reader.sized(take stream.memory("0123456789abcdefghij".to_bytes()), buffer: 10)
+    let follow = sizes(g.io, g.chunks(take sized, max: 4))?
+    g.io.console.print(f"follow{follow}")?
+    return Ok(())
+  })?
+  // Two readers drained in turn, carrying on with one when the other ends.
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let alpha = g.lines(take memory("a1\na2\na3\n"))
+    let beta = g.lines(take memory("b1\n"))
+    var alpha_open = true
+    var beta_open = true
+    while alpha_open || beta_open {
+      if alpha_open {
+        match alpha.recv(g.io)? {
+          Some(Ok(line)) => g.io.console.print(line)?,
+          Some(Err(_)) => g.io.console.print("alpha failed")?,
+          None => {
+            alpha_open = false
+          },
+        }
+      }
+      if beta_open {
+        match beta.recv(g.io)? {
+          Some(Ok(line)) => g.io.console.print(line)?,
+          Some(Err(_)) => g.io.console.print("beta failed")?,
+          None => {
+            beta_open = false
+          },
+        }
+      }
+    }
+    return Ok(())
+  })?
+  // Not a switch point: the spawned task runs only at the `join`.
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let job = g.spawn(fn(t) { t.log.info("task") })
+    let a = g.lines(take memory("x\n"))
+    let b = g.chunks(take memory("y"), max: 1)
+    g.io.log.info("body")
+    job.join()
+    let got = [a.recv(g.io).is_ok(), b.recv(g.io).is_ok()]
+    g.io.console.print(f"{got.len()}")?
+    return Ok(())
+  })?
+  return Ok(())
+}

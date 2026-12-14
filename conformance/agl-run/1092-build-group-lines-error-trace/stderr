@@ -1,0 +1,5 @@
+error: Failed("disk on fire")
+  return trace:
+    src/main.agl:24:17  lines
+    src/main.agl:26:22  ?
+    src/main.agl:30:5   ?

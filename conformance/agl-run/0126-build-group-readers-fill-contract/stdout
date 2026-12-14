@@ -1,0 +1,9 @@
+empty lines error Failed("fill broke its contract")
+empty lines closed
+empty chunks error Failed("fill broke its contract")
+empty chunks closed
+long lines error Failed("fill broke its contract")
+long lines closed
+long chunks error Failed("fill broke its contract")
+long chunks closed
+done

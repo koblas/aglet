@@ -1,0 +1,4 @@
+src/main.agl:11:20: trap OutOfMemory: more than 1024 tasks at once
+  src/main.agl:11:20
+  src/main.agl:8:3
+  src/main.agl:7:1

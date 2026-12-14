@@ -1,0 +1,4 @@
+error [first][error Ended]
+utf8 [a][error Failed("not UTF-8 text")]
+cancelled [on]
+no receiver a

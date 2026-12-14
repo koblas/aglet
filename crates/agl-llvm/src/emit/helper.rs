@@ -50,6 +50,10 @@ pub(super) enum Helper {
     /// thunk of a package source type, its `fill` the function
     /// ([`Fn::fill_body`]).
     Fill(agl_ir::FuncId),
+    /// `i32 (ptr task, ptr func, ptr env, ptr slot)`: the entry of the
+    /// task `g.chunks` (true) or `g.lines` (false) starts, the type its
+    /// messages ([`Fn::pump_body`]).
+    Pump(bool),
 }
 
 impl Module<'_> {
@@ -842,6 +846,14 @@ impl Fn<'_, '_> {
                 (
                     "i64 @h{k}(ptr %v, ptr %out, i64 %max, ptr %err, i32 %site)",
                     Some("i64"),
+                    String::new(),
+                )
+            }
+            Helper::Pump(chunks) => {
+                me.pump_body(&t, chunks)?;
+                (
+                    "i32 @h{k}(ptr %t, ptr %f, ptr %env, ptr %slot)",
+                    Some("i32"),
                     String::new(),
                 )
             }
