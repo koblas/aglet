@@ -1,0 +1,28 @@
+module app
+
+import std.time
+
+// A shielded scope ignores its parent's cancellation (DOC-SPEC 11): the
+// task's scope is cancelled when the group's body ends, but its shielded
+// sleep runs to the end and can still print.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) {
+      let r = t.shielded(time.seconds(5), fn(sh) {
+        let slept = sh.clock.sleep(time.ms(30)).is_ok()
+        return sh.console.print(f"shielded slept {slept}").is_ok()
+      })
+      match r {
+        Finished(v) => t.log.info(f"finished {v}"),
+        TimedOut => t.log.info("timed out"),
+      }
+    })
+    g.io.clock.sleep(time.ms(5))?
+    if args.len() > 100 {
+      t.join()
+    }
+    return Ok(())
+  })?
+  io.console.print("group done")?
+  return Ok(())
+}

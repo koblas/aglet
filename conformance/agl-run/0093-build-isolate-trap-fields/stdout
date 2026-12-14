@@ -1,0 +1,9 @@
+msg=[line one
+  src/main.agl:1:1
+line: three]
+loc=[src/main.agl:7:3]
+trace=4
+src/main.agl:7:3
+src/main.agl:12:34
+src/main.agl:12:11
+src/main.agl:11:1

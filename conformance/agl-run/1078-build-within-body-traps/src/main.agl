@@ -1,0 +1,18 @@
+module app
+
+import std.time
+
+// A trap inside a `within` body unwinds through the scope (DOC-SPEC 9):
+// the same report and status as `agl run`.
+fn grow(n: Int) -> Int {
+  return n * 4
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.seconds(5), fn(inner) { grow(4611686018427387904 + args.len()) })
+  match r {
+    Finished(v) => io.console.print(f"finished {v}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

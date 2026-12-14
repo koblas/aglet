@@ -2,8 +2,8 @@ module app
 
 import std.task
 
-// Decision BK-4: `task.each` is not compiled yet (#711), so `agl build`
-// refuses this program; `agl run` runs it.
+// `task.each` with `limit: 1` runs its bodies one at a time, in order,
+// in the build as in `agl run` (#734).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = task.each(io, ["x", "y"], fn(t, s) { t.console.print(s) }, limit: 1)
   io.console.print(f"{r.len()} done")?

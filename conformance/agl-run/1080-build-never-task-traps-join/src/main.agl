@@ -1,0 +1,27 @@
+module app
+
+// A task whose body is typed `Never` traps; joining it passes the trap to
+// the joiner (TK-6), caught by `isolate` the first time and not the second.
+fn boom(n: Int) -> Never {
+  assert n > 100, "never"
+  for {}
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.isolate(fn(inner) -> Int {
+    inner.group(fn(g) -> Int {
+      let t = g.spawn(fn(t) { boom(args.len()) })
+      return t.join()
+    })
+  })
+  match r {
+    Ok(_) => io.console.print("ok")?,
+    Err(t) => io.console.print(f"caught {t.message} {t.trace.len()}")?,
+  }
+  let n = io.group(fn(g) -> Int {
+    let t = g.spawn(fn(t) { boom(args.len()) })
+    return t.join()
+  })
+  io.console.print(f"{n}")?
+  return Ok(())
+}

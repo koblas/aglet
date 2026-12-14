@@ -1,0 +1,19 @@
+module app
+
+import std.task
+
+// A named function with a contract given to `Locked.with` runs its
+// contract under the cell as `agl run` does.
+fn bump(v: mut Int) -> Int
+  requires v >= 0
+{
+  v = v + 1
+  return v
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(io, 41 + args.len())
+  io.console.print(f"got {cell.with(io, bump)?}")?
+  io.console.print(f"again {cell.with(io, bump)?}")?
+  return Ok(())
+}

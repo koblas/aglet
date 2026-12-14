@@ -1,0 +1,24 @@
+module app
+
+import std.time
+
+// A deadline over a task's join: the task's sleep through it gives
+// `Err(Cancelled)`, which the join returns, and the `within` gives
+// `TimedOut`. The case checks the result and the time elapsed; no program
+// can tell which scope the join waits in (DOC-SPEC 11 Scheduling).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  let r = io.within(time.ms(10), fn(inner) {
+    inner.group(fn(g) -> Result<(), Cancelled> {
+      let t = g.spawn(fn(t) -> Result<(), Cancelled> {
+        return t.clock.sleep(time.ms(50))
+      })
+      return t.join()
+    })
+  })
+  match r {
+    Finished(v) => io.console.print(f"finished {v.is_ok()} at {io.clock.now().since(start).to_ms()} ms")?,
+    TimedOut => io.console.print(f"timed out at {io.clock.now().since(start).to_ms()} ms")?,
+  }
+  return Ok(())
+}

@@ -1,0 +1,26 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// `task.each` with `limit: 2` interleaves its bodies by the seed and
+// returns results in input order (decision TK-14); one inside a `within`
+// whose deadline passes is cancelled and gives `TimedOut`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = task.each(io, [1, 2, 3], fn(t, i) -> Int {
+    let a = t.checkpoint().is_ok()
+    let b = t.console.print(f"body {i}").is_ok()
+    return if a && b { i * 10 } else { 0 }
+  }, limit: 2)
+  io.console.print(string.debug(r))?
+  let start = io.clock.now()
+  let w = io.within(time.ms(5), fn(inner) {
+    task.each(inner, [1, 2], fn(t, i) { t.clock.sleep(time.ms(10)).is_ok() }, limit: 1)
+  })
+  match w {
+    Finished(v) => io.console.print(f"finished {string.debug(v)}")?,
+    TimedOut => io.console.print(f"timed out at {io.clock.now().since(start).to_ms()} ms")?,
+  }
+  return Ok(())
+}

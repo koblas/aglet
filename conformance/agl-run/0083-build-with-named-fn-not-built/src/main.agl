@@ -2,9 +2,9 @@ module app
 
 import std.task
 
-// `Locked.with` of a named function: `agl run` runs it on the cell's
-// value; a build refuses it for now, since only a literal is known to
-// take its `mut` parameter by pointer (#734).
+// `Locked.with` of a named function: both builds run it on the cell's
+// value, the build through a thunk that passes its `mut` parameter by
+// pointer, as a literal's is (#734).
 fn bump(v: mut Int) -> Int {
   v = v + 1
   return v

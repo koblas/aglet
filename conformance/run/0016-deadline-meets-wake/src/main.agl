@@ -1,0 +1,26 @@
+module app
+
+import std.time
+
+// A deadline and a sleeper's wake fall due at the same instant: the sleep
+// through the deadline gives `Err(Cancelled)` (decision SM-2), the other
+// wakes, and the two ready tasks draw from the seeded stream.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(10))?
+      t.console.print(f"task woke at {t.clock.now().since(start).to_ms()} ms")?
+      return Ok(())
+    })
+    let r = g.io.within(time.ms(10), fn(inner) {
+      inner.clock.sleep(time.ms(10)).is_ok()
+    })
+    match r {
+      Finished(v) => g.io.console.print(f"finished {v}")?,
+      TimedOut => g.io.console.print(f"timed out at {g.io.clock.now().since(start).to_ms()} ms")?,
+    }
+    return t.join()
+  })?
+  return Ok(())
+}

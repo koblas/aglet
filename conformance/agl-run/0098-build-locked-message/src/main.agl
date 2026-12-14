@@ -1,0 +1,24 @@
+module app
+
+import std.task
+
+// A message that holds a `Locked` cell is sent, received and used: the
+// build counts the cell through the channel and matches `agl run`
+// (BK-38).
+fn bump(v: mut Int) -> Int {
+  v = v + 1
+  return v
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let (tx, rx) = task.channel<task.Locked<Int>>(io, capacity: 1)
+  match tx.send(io, task.locked(io, 41 + args.len())) {
+    Ok(_) => {},
+    Err(_) => io.console.print("closed")?,
+  }
+  match rx.recv(io)? {
+    Some(cell) => io.console.print(f"got {cell.with(io, bump)?}")?,
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

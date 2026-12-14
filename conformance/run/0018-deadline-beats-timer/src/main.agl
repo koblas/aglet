@@ -1,0 +1,27 @@
+module app
+
+import std.time
+
+// A deadline beats a timer due at the same instant (decisions TK-4,
+// SM-2): the `select` is cancelled rather than taking the timer's arm.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  let r = io.within(time.ms(10), fn(inner) -> String {
+    let tm = inner.clock.after(time.ms(10))
+    let got = select {
+      _ = tm.recv(inner) => "timer",
+    }
+    let text = match got {
+      Ok(w) => w,
+      Err(_) => "cancelled",
+    }
+    inner.log.info(f"select gave {text}")
+    return text
+  })
+  match r {
+    Finished(v) => io.console.print(f"finished {v}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  io.console.print(f"at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

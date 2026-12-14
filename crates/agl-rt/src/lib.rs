@@ -170,6 +170,9 @@ static DEPTH: AtomicUsize = AtomicUsize::new(0);
 static REPORT: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
 static REPORT_LEN: AtomicUsize = AtomicUsize::new(0);
 static REPORT_CAP: AtomicUsize = AtomicUsize::new(0);
+/// The running task's trap as data, beside its report: a [`TrapData`]
+/// block, or null. `isolate` builds its `Trap` from it (design 734).
+static TRAP: AtomicPtr<TrapData> = AtomicPtr::new(core::ptr::null_mut());
 static ARGC: AtomicI64 = AtomicI64::new(0);
 /// The process's `argv`, for [`list::agl_rt_args`].
 static ARGV: AtomicPtr<*const u8> = AtomicPtr::new(core::ptr::null_mut());
@@ -678,6 +681,7 @@ pub(crate) struct Regs {
     report: *mut u8,
     report_len: usize,
     report_cap: usize,
+    trap: *mut TrapData,
 }
 
 impl Regs {
@@ -690,6 +694,7 @@ impl Regs {
         report: core::ptr::null_mut(),
         report_len: 0,
         report_cap: 0,
+        trap: core::ptr::null_mut(),
     };
 
     /// The running task's state.
@@ -702,6 +707,7 @@ impl Regs {
             report: REPORT.load(Ordering::Relaxed),
             report_len: REPORT_LEN.load(Ordering::Relaxed),
             report_cap: REPORT_CAP.load(Ordering::Relaxed),
+            trap: TRAP.load(Ordering::Relaxed),
         }
     }
 
@@ -714,6 +720,7 @@ impl Regs {
         REPORT.store(self.report, Ordering::Relaxed);
         REPORT_LEN.store(self.report_len, Ordering::Relaxed);
         REPORT_CAP.store(self.report_cap, Ordering::Relaxed);
+        TRAP.store(self.trap, Ordering::Relaxed);
     }
 
     /// Frees the shadow stack of a task that has ended, keeping its
@@ -735,6 +742,9 @@ impl Regs {
         self.report = core::ptr::null_mut();
         self.report_len = 0;
         self.report_cap = 0;
+        // SAFETY: null or a block `alloc` returned, freed once.
+        unsafe { free(self.trap.cast()) };
+        self.trap = core::ptr::null_mut();
     }
 
     /// Moves this report to the running task, whose own report (there is
@@ -747,11 +757,105 @@ impl Regs {
         mine.report = self.report;
         mine.report_len = self.report_len;
         mine.report_cap = self.report_cap;
+        mine.trap = self.trap;
         mine.load();
         self.report = core::ptr::null_mut();
         self.report_len = 0;
         self.report_cap = 0;
+        self.trap = core::ptr::null_mut();
     }
+}
+
+/// A trap held as data (design 734): its kind, message and site, and the
+/// shadow stack under it, never parsed back from the printed report. One
+/// block: this header, `depth` sites, then the kind's and the message's
+/// bytes.
+#[repr(C)]
+pub(crate) struct TrapData {
+    site: i32,
+    depth: usize,
+    kind_len: usize,
+    msg_len: usize,
+}
+
+/// Keeps the running task's trap as data, replacing any held.
+#[cfg(not(test))]
+fn hold_trap(kind: &[u8], msg: &[u8], site: i32) {
+    let depth = DEPTH.load(Ordering::Relaxed);
+    let stack = STACK.load(Ordering::Relaxed);
+    let head = core::mem::size_of::<TrapData>();
+    let sites = depth.saturating_mul(4);
+    let p = alloc(
+        head.saturating_add(sites)
+            .saturating_add(kind.len())
+            .saturating_add(msg.len()),
+    );
+    // SAFETY: a fresh block holding the header, the sites and the bytes;
+    // entries below `depth` of the shadow stack were written.
+    unsafe {
+        p.cast::<TrapData>().write(TrapData {
+            site,
+            depth,
+            kind_len: kind.len(),
+            msg_len: msg.len(),
+        });
+        if depth > 0 {
+            core::ptr::copy_nonoverlapping(stack.cast::<u8>(), p.add(head), sites);
+        }
+        let k = p.add(head + sites);
+        core::ptr::copy_nonoverlapping(kind.as_ptr(), k, kind.len());
+        core::ptr::copy_nonoverlapping(msg.as_ptr(), k.add(kind.len()), msg.len());
+        free(TRAP.swap(p.cast(), Ordering::Relaxed).cast());
+    }
+}
+
+/// `isolate` caught a trap (DOC-SPEC 9; design 734): writes the `Trap`'s
+/// fields from the running task's trap data, `kind` as the index of its
+/// name among the `n` NUL-terminated `names` (`TrapKind`'s variants in
+/// order), the trace as the trap's site then the shadow stack from the
+/// top; then drops the report, so a later trap prints only its own.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_caught(
+    names: *const *const u8,
+    n: i64,
+    kind: *mut i64,
+    msg: *mut Str,
+    location: *mut Str,
+    trace: *mut *mut u8,
+) {
+    let t = TRAP.load(Ordering::Relaxed);
+    if t.is_null() {
+        sched::run::internal(b"a caught trap with no report");
+    }
+    let head = core::mem::size_of::<TrapData>();
+    // SAFETY: a block `hold_trap` wrote; `names` holds `n` pointers; the
+    // out pointers are the emitted frame's.
+    unsafe {
+        let d = &*t;
+        let sites = core::slice::from_raw_parts(t.cast::<u8>().add(head).cast::<i32>(), d.depth);
+        let k = t.cast::<u8>().add(head + d.depth * 4);
+        let kname = core::slice::from_raw_parts(k, d.kind_len);
+        let text = core::slice::from_raw_parts(k.add(d.kind_len), d.msg_len);
+        let n = usize::try_from(n).unwrap_or(0);
+        let Some(ix) = (0..n).find(|i| cstr(*names.add(*i)) == kname) else {
+            sched::run::internal(b"a trap of an unknown kind");
+        };
+        kind.write(ix as i64);
+        str_of(msg, text);
+        str_of(location, loc(d.site));
+        let es = core::mem::size_of::<Str>();
+        let l = list::new(d.depth + 1, es);
+        let all = core::iter::once(d.site).chain(sites.iter().rev().copied());
+        for (i, s) in all.enumerate() {
+            str_of(list::at(l, es, i).cast::<Str>(), loc(s));
+        }
+        list::set_len(l, d.depth + 1);
+        trace.write(l);
+    }
+    let mut r = Regs::save();
+    r.drop_report();
+    r.load();
 }
 
 /// Appends `b` to the running task's trap report; no memory for it ends
@@ -799,6 +903,7 @@ fn write_report() {
 /// (design 712).
 #[cfg(not(test))]
 fn trap_with(kind: &[u8], msg: &[u8], site: i32) {
+    hold_trap(kind, msg, site);
     let at = loc(site);
     for part in [at, b": trap ", kind, b": ", msg, b"\n  ", at, b"\n"] {
         report(part);

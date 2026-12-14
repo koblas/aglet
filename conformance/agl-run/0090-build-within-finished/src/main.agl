@@ -1,0 +1,17 @@
+module app
+
+import std.time
+
+// A `within` body that returns before its deadline gives `Finished` with
+// the body's value (DOC-SPEC 11).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.seconds(5), fn(inner) -> Int {
+    let slept = inner.clock.sleep(time.ms(1)).is_ok()
+    return if slept { 7 } else { 0 }
+  })
+  match r {
+    Finished(v) => io.console.print(f"finished {v}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

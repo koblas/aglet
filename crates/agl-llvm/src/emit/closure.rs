@@ -124,6 +124,7 @@ impl Module<'_> {
             return Ok(ty);
         }
         let rl = self.lty(&types.ret)?;
+        let contract = f.contract.is_some();
         let mut params = vec!["ptr %env".to_string(), "i32 %site".to_string()];
         let mut args = Vec::new();
         for (i, p) in ps.iter().enumerate() {
@@ -131,21 +132,76 @@ impl Module<'_> {
             params.push(format!("{l} %a{i}"));
             args.push(format!("{l} %a{i}"));
         }
-        if f.contract.is_some() {
+        self.write_thunk(&format!("k{id}"), id, &rl, &params, args, contract);
+        Ok(ty)
+    }
+
+    /// Defines thunk `@<name>(params)`, which calls `@f<id>(args)`: a
+    /// function with a contract takes the caller's site and no frame
+    /// after them.
+    fn write_thunk(
+        &mut self,
+        name: &str,
+        id: FuncId,
+        rl: &str,
+        params: &[String],
+        mut args: Vec<String>,
+        contract: bool,
+    ) {
+        if contract {
             args.push("i32 %site".into());
             args.push("i64 0".into());
         }
         let _ = write!(
             self.out,
-            "define private {rl} @k{id}({}) #0 {{\nentry:\n  %r = call {rl} @f{id}({})\n  ret {rl} %r\n}}\n\n",
+            "define private {rl} @{name}({}) #0 {{\nentry:\n  %r = call {rl} @f{id}({})\n  ret {rl} %r\n}}\n\n",
             params.join(", "),
             args.join(", ")
         );
-        Ok(ty)
+    }
+
+    /// `@km<id>`, the thunk of named function `id` given to `Locked.with`:
+    /// its one parameter is `mut`, taken by pointer as a `with` literal's
+    /// is. `None` for a function of any other shape.
+    fn mut_thunk(&mut self, id: FuncId) -> R<Option<ValTy>> {
+        let f = self.func(id)?;
+        let Some(types) = &f.types else {
+            return Ok(None);
+        };
+        let [p] = f.params.as_slice() else {
+            return Ok(None);
+        };
+        if p.mode != agl_ir::Mode::Mut {
+            return Ok(None);
+        }
+        let pt = types
+            .slots
+            .get(p.slot as usize)
+            .cloned()
+            .unwrap_or(ValTy::Other("a parameter past the frame".into()));
+        let ty = ValTy::Fn(vec![pt], Box::new(types.ret.clone()));
+        if !self.mut_thunks.insert(id) {
+            return Ok(Some(ty));
+        }
+        let rl = self.lty(&types.ret)?;
+        let contract = f.contract.is_some();
+        let params = ["ptr %env", "i32 %site", "ptr %a0"].map(String::from);
+        let args = vec!["ptr %a0".to_string()];
+        self.write_thunk(&format!("km{id}"), id, &rl, &params, args, contract);
+        Ok(Some(ty))
     }
 }
 
 impl Fn<'_, '_> {
+    /// Named function `id` as the function `Locked.with` calls, its `mut`
+    /// parameter by pointer; `None` when it has no such single parameter.
+    pub(super) fn with_func_value(&mut self, id: FuncId) -> R<Option<V>> {
+        let Some(ty) = self.m.mut_thunk(id)? else {
+            return Ok(None);
+        };
+        Ok(Some(self.fn_value(&format!("@km{id}"), "null", ty)))
+    }
+
     /// The parameters and prologue of a lambda's function `@l<k>`: its
     /// captures loaded from `env`, its arguments matched to its patterns.
     pub(super) fn lambda_prologue(&mut self, k: usize) -> R<Vec<String>> {

@@ -3,9 +3,9 @@ module app
 import std.string
 import std.task
 
-// Decision BK-4: a message that holds a `Sender` or a `Locked` cell is not
-// compiled yet (#734), so `agl build` refuses this program; `agl run` runs
-// it.
+// A message that holds a `Sender` is sent, received and used: the build
+// counts the handle through the channel and matches `agl run` (BK-38,
+// #734).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (rtx, rrx) = task.channel<Int>(io, capacity: 1)
   let (otx, orx) = task.channel<Sender<Int>>(io, capacity: 1)

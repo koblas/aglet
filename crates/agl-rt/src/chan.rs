@@ -303,6 +303,11 @@ pub(crate) fn timer_after(c: *const Chan, now: i64) -> Option<i64> {
     ch.timer.filter(|t| *t > now && ch.receivers > 0)
 }
 
+/// The scope arm `a` waits through.
+pub(crate) fn arm_scope(a: &Arm) -> *mut u8 {
+    a.scope
+}
+
 /// Whether arm `a` can go on: its scope is cancelled (`blocked`) or its
 /// operation can complete.
 pub(crate) fn arm_ready(a: &Arm, blocked: impl Fn(*mut u8) -> bool) -> bool {

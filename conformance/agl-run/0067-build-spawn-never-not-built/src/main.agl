@@ -1,8 +1,8 @@
 module app
 
-// Decision BK-4: a task whose body is typed `Never` is not compiled yet
-// (#711), so `agl build` refuses this program; `agl run` runs it. The
-// task is spawned only with more than 100 arguments.
+// A task whose body is typed `Never` compiles: its slot is never written
+// (#734). The task is spawned only with more than 100 arguments, so
+// both builds print the group's value.
 fn forever() -> Never {
   for {}
 }

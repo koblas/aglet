@@ -1,0 +1,31 @@
+module app
+
+import std.time
+
+// A task's scope is cancelled when its group's body ends; its shielded
+// sleep still runs to the end, and the group's end waits for it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) {
+      let r = t.shielded(time.seconds(1), fn(sh) -> Bool {
+        let slept = sh.clock.sleep(time.ms(30)).is_ok()
+        let at = sh.clock.now().since(start).to_ms()
+        return sh.console.print(f"shielded slept {slept} at {at} ms").is_ok()
+      })
+      let plain = t.clock.sleep(time.ms(1)).is_ok()
+      match r {
+        Finished(v) => t.log.info(f"finished {v}, then slept {plain}"),
+        TimedOut => t.log.info("timed out"),
+      }
+    })
+    g.io.clock.sleep(time.ms(5))?
+    g.io.console.print("body ends")?
+    if args.len() > 100 {
+      t.join()
+    }
+    return Ok(())
+  })?
+  io.console.print(f"group done at {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

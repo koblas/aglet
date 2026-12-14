@@ -1,0 +1,27 @@
+module app
+
+import std.task
+import std.time
+
+// `task.each` that cannot start a body (more than 1,024 tasks alive) traps
+// as a group body would: the group is cancelled, the running bodies are
+// waited for, then `OutOfMemory` goes on (DOC-SPEC 11 Groups rule 5).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var xs: List<Int> = []
+  for i in 0..<1025 {
+    xs.push(i)
+  }
+  let r = task.each(io, xs, fn(t, i) -> Int {
+    match t.clock.sleep(time.ms(1)) {
+      Ok(_) => {},
+      Err(_) => {
+        if i < 3 {
+          t.log.info("cancelled")
+        }
+      },
+    }
+    return i
+  }, limit: 1025)
+  io.console.print(f"{r.len()}")?
+  return Ok(())
+}
