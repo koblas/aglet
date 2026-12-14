@@ -1,0 +1,69 @@
+module app
+
+import std.bytes
+import std.stream
+
+// Decision ST-5: a package `fill` that says it gave bytes and gave none is
+// `Err(stream.Failed("fill broke its contract"))`, a value, not a trap.
+pub resource type Liar = { n: Int }
+
+impl stream.Source for Liar {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    buffer = Bytes.empty()
+    return Ok(Positive.of(self.n))
+  }
+}
+
+// Decisions ST-4, ST-5: a `fill` gets an empty buffer; the bytes are the
+// buffer's, so `Some(n)` with `n` other than its length gives the buffer;
+// a buffer longer than `max` breaks the contract; `None` drops what it left.
+pub resource type Odd = { mode: Int }
+
+impl stream.Source for Odd {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    let had = buffer.len()
+    if self.mode == 0 {
+      buffer = f"long{had}\n".to_bytes()
+      return Ok(Positive.of(1))
+    }
+    if self.mode == 1 {
+      buffer = f"{had}k\n".to_bytes()
+      self.mode = 2
+      return Ok(Positive.of(1))
+    }
+    buffer = "dropped\n".to_bytes()
+    return Ok(None)
+  }
+}
+
+fn show(io: Io, r: Result<Option<String>, stream.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(Some(line)) => io.console.print(f"line {line}")?,
+    Ok(None) => io.console.print("end")?,
+    Err(stream.Failed(reason)) => io.console.print(f"failed: {reason}")?,
+    Err(_) => io.console.print("other error")?,
+  }
+  return Ok(())
+}
+
+// Decision ST-7: a line that is not UTF-8 is `Failed("not UTF-8 text")`
+// and is consumed, so the next line reads.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let l = stream.Reader.over(take Liar(3))
+  show(io, l.read_line())?
+  let long = stream.Reader.sized(take Odd(0), buffer: 4)
+  show(io, long.read_line())?
+  let odd = stream.Reader.sized(take Odd(1), buffer: 4)
+  show(io, odd.read_line())?
+  show(io, odd.read_line())?
+  let data = bytes.from_hex("ff0a6f6b0a").or(Bytes.empty())
+  let r = stream.Reader.over(take stream.memory(data))
+  show(io, r.read_line())?
+  show(io, r.read_line())?
+  show(io, r.read_line())?
+  return Ok(())
+}

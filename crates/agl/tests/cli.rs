@@ -1329,6 +1329,36 @@ fn build_deep_task_reaches_the_calls_limit() {
     );
 }
 
+/// Design 743: a reader over a package source, run to its end or
+/// failing mid-line, leaves nothing live at exit (`AGL_RT_STATS`).
+#[test]
+fn a_built_stream_reader_leaves_nothing_live() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/agl-run");
+    for case in [
+        "0111-build-stream-package-fill",
+        "0116-build-stream-fails-mid-line",
+    ] {
+        let out = dir(&format!("build-stream-live-{case}"));
+        let exe = out.join("prog");
+        let o = agl_build(
+            &["-o", exe.to_str().expect("utf-8 path")],
+            &cases.join(case),
+        );
+        assert_eq!(code(&o), 0, "{case}: {o:?}");
+        let stats = out.join("stats");
+        let ran = Command::new(&exe)
+            .env("AGL_RT_STATS", &stats)
+            .output()
+            .expect("run the build");
+        assert_eq!(code(&ran), 0, "{case}: {ran:?}");
+        assert!(
+            read(&stats).lines().any(|l| l == "live 0"),
+            "{case}: {}",
+            read(&stats)
+        );
+    }
+}
+
 #[test]
 fn build_writes_the_executable_where_o_says() {
     let d = package("build-output", &[("src/main.agl", BUILD_MAIN)]);

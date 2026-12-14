@@ -1,0 +1,32 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 Streams and decision SM-6: a package source whose refill
+// gives `Err(Cancelled)` passes it to the reader's caller, and `main`'s
+// `?` reports it as `Cancelled` shows, `cancelled`.
+pub resource type Stops = { after: Int }
+
+impl stream.Source for Stops {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.after == 0 {
+      return Err(Cancelled)
+    }
+    self.after = self.after - 1
+    buffer = "ok\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take Stops(1))
+  match r.read_line() {
+    Ok(Some(line)) => io.console.print(line)?,
+    _ => io.console.print("other")?,
+  }
+  let line = r.read_line()?
+  io.console.print(f"not reached {line.is_some()}")?
+  return Ok(())
+}

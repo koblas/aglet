@@ -283,6 +283,53 @@ pub extern "C" fn agl_rt_bytes_zeroed(out: *mut Str, n: i64) {
     put_str(out, p, n);
 }
 
+/// The value of hex digit `c`, either case.
+fn hex_digit(c: u8) -> Option<u8> {
+    match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// The bytes hex text `s` spells into `out`, which holds `s.len() / 2`;
+/// false on an odd length or a bad digit (`agl-interp`'s `from_hex`).
+fn from_hex_into(s: &[u8], out: &mut [u8]) -> bool {
+    if !s.len().is_multiple_of(2) {
+        return false;
+    }
+    for (pair, o) in s.chunks(2).zip(out.iter_mut()) {
+        match (
+            pair.first().copied().and_then(hex_digit),
+            pair.get(1).copied().and_then(hex_digit),
+        ) {
+            (Some(hi), Some(lo)) => *o = hi * 16 + lo,
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// `bytes.from_hex(s)`: true with the bytes in `out`; false with `out`
+/// empty.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_from_hex(out: *mut Str, s: *const Str) -> bool {
+    let s = bytes(s);
+    let n = s.len() / 2;
+    let p = text_buf(n);
+    // SAFETY: `p` holds `n` bytes.
+    let buf = unsafe { core::slice::from_raw_parts_mut(p, n) };
+    if from_hex_into(s, buf) {
+        put_str(out, p, n);
+        return true;
+    }
+    crate::count::agl_rt_str_release(p);
+    put_str(out, core::ptr::null(), 0);
+    false
+}
+
 /// Whether `Bytes` `s` is UTF-8 (`Bytes.to_string`).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
@@ -345,5 +392,14 @@ mod tests {
         assert_eq!(clamp(4, 2, 99), (2, 4));
         assert_eq!(clamp(4, 3, 1), (3, 3));
         assert_eq!(bound(-5), 0);
+    }
+
+    #[test]
+    fn hex_takes_either_case_and_refuses_an_odd_length_or_a_bad_digit() {
+        let mut out = [0u8; 3];
+        assert!(from_hex_into(b"ff0A6f", &mut out));
+        assert_eq!(out, [0xff, 0x0a, 0x6f]);
+        assert!(!from_hex_into(b"abc", &mut out));
+        assert!(!from_hex_into(b"0g", &mut out));
     }
 }

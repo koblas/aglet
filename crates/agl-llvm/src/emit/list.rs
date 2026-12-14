@@ -257,12 +257,7 @@ impl Fn<'_, '_> {
         let mut at = format!("%s{}", p.root);
         let mut t = self.slot_ty(p.root);
         for name in &p.fields {
-            let refuse = || {
-                no(
-                    format!("a `mut` argument that names the field `{name}`"),
-                    Some(loc),
-                )
-            };
+            let refuse = || no(format!("writing the field `{name}` in place"), Some(loc));
             let ValTy::Named { ty: decl, .. } = &t else {
                 return refuse();
             };

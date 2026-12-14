@@ -378,6 +378,11 @@ pub enum ValTy {
     Instant,
     /// `std.time`'s `Duration`: nanoseconds, in `Int`'s range.
     Duration,
+    /// `stream.Reader<S>` for any `S`: every member works the same
+    /// whatever the source (design 743).
+    Reader,
+    /// `stream.Memory`, the source over bytes already held.
+    Memory,
     /// The `n`th type parameter of the declaration a
     /// [`TypeInfo::field_tys`] entry belongs to.
     Param(u32),

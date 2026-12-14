@@ -1,0 +1,27 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 Streams, decision ST-7: `read_line` over a memory source
+// strips `\n` and `\r\n`, gives a last line with no newline, then `None`.
+// `close` releases the reader early.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.memory("one\ntwo\r\n\nlast".to_bytes()))
+  read: while true {
+    match r.read_line()? {
+      Some(line) => io.console.print(f"[{line}]")?,
+      None => break read,
+    }
+  }
+  match r.read_line()? {
+    Some(_) => io.console.print("more")?,
+    None => io.console.print("still none")?,
+  }
+  r.close()
+  let e = stream.Reader.over(take stream.memory(Bytes.empty()))
+  match e.read_line()? {
+    Some(_) => io.console.print("a line")?,
+    None => io.console.print("empty")?,
+  }
+  return Ok(())
+}

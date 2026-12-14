@@ -1,0 +1,24 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 15 Trap row: a trap inside a package `fill` called by the
+// reader ends the program with the same report under both builds.
+pub resource type Broken = { n: Int }
+
+impl stream.Source for Broken {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    buffer = "x\n".to_bytes()
+    return Ok(Positive.of(self.n + 9223372036854775807))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take Broken(args.len() + 1))
+  io.console.print("before")?
+  let line = r.read_line()?
+  io.console.print(f"after {line.is_some()}")?
+  return Ok(())
+}

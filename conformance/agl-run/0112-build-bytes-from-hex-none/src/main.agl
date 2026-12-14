@@ -1,0 +1,19 @@
+module app
+
+import std.bytes
+
+// DOC-SPEC 13 `bytes.from_hex`: an odd length or a digit that is not hex
+// gives `None`; the empty string gives `Some` of no bytes.
+fn shown(s: String) -> String {
+  match bytes.from_hex(s) {
+    Some(b) => f"Some({b.len()})",
+    None => "None",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for s in ["abc", "0g", "", "0a"] {
+    io.console.print(f"{s}: {shown(s)}")?
+  }
+  return Ok(())
+}
