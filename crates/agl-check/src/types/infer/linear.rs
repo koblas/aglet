@@ -85,6 +85,13 @@ pub(super) struct Facts {
     /// Callees (`io.group`, `g.spawn`, …) whose literal argument may use a
     /// surrounding resource, and whether the callee is `spawn`.
     pub(super) scoped_callees: HashMap<u32, bool>,
+    /// Those of them whose literal may capture a `Task` too: `Io.within`
+    /// and `Io.shielded` (decision TK-27).
+    pub(super) task_callees: HashSet<u32>,
+    /// The (literal, binding) pairs where a `within` or `shielded` literal
+    /// captures a surrounding `Task` and the capture check accepted it. A
+    /// task capture it rejected is not a use the literal gives away.
+    pub(super) task_caps: HashSet<(u32, usize)>,
     /// The literals written as their argument that use one, likewise.
     pub(super) scoped: HashMap<u32, bool>,
     /// The bindings each scoped literal gives away on some path.
@@ -399,8 +406,9 @@ impl<'r, 'e, 'a> Flow<'r, 'e, 'a> {
 }
 
 impl Flow<'_, '_, '_> {
-    /// The surrounding resources scoped literal `l` uses (spec section 10,
-    /// rule 7): each binding's key, its first use in `l`, and its type.
+    /// The surrounding resources and tasks scoped literal `l` uses (spec
+    /// section 10, rule 7): each binding's key, its first use in `l`, and
+    /// its type.
     fn captures_of(&self, l: u32) -> Vec<(usize, u32, Ty)> {
         let ast = self.w.ast;
         let within = ast.span(l);
@@ -425,7 +433,10 @@ impl Flow<'_, '_, '_> {
                 continue;
             }
             let t = self.w.tab.resolve(&t);
-            if self.w.holds_or_may(&t, false) {
+            // A captured `Task` follows rule 7 too (decision BK-47), where
+            // the capture check accepted it: a rejected one has its error.
+            let task = super::capture::is_task(&t) && self.w.lin.task_caps.contains(&(l, id));
+            if task || self.w.holds_or_may(&t, false) {
                 out.push((id, n, t));
             }
         }

@@ -1,0 +1,4 @@
+src/main.agl:9:3: trap Assertion: boom
+  src/main.agl:9:3
+  src/main.agl:15:29
+  src/main.agl:15:13

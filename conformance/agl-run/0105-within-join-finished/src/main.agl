@@ -1,0 +1,20 @@
+module app
+
+import std.time
+
+// #746: joined inside `within` (DOC-SPEC 11 Groups rule 3), a task that
+// finishes before the deadline gives `Finished` with its result.
+// Expected: "finished 7".
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(x) -> Int {
+      let _ = x.clock.sleep(time.ms(1)).is_ok()
+      return 7
+    })
+    match g.io.within(time.seconds(5), fn(w) { t.join() }) {
+      Finished(n) => g.io.console.print(f"finished {n}")?,
+      TimedOut => g.io.console.print("timed out")?,
+    }
+    return Ok(())
+  })
+}

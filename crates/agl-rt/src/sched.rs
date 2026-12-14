@@ -77,6 +77,9 @@ pub(crate) trait Tasks {
     /// Whether the scope task `i` sleeps in, or an ancestor, is cancelled.
     fn cancelled(&self, i: usize) -> bool;
     fn done(&self, t: Self::Task) -> bool;
+    /// Cancels task `t`'s scope, for a `join` whose waiting scope is
+    /// cancelled (BK-48); whether it was not cancelled before.
+    fn forward(&mut self, t: Self::Task) -> bool;
     /// Whether every task of group `g` not yet joined has ended.
     fn all_done(&self, g: Self::Group) -> bool;
     /// How many tasks of group `g` have ended.
@@ -141,7 +144,14 @@ pub(crate) fn refresh<W: Tasks>(w: &mut W, now: i64) {
         for i in 0..w.len() {
             let ready = match w.state(i) {
                 Some(State::Sleep(until)) => w.cancelled(i) || now >= until,
-                Some(State::Join(t)) => w.done(t),
+                Some(State::Join(t)) => {
+                    // A cancelled wait cancels the task and keeps
+                    // waiting, in this step (Groups rule 3, BK-48).
+                    if !w.done(t) && w.cancelled(i) && w.forward(t) {
+                        changed = true;
+                    }
+                    w.done(t)
+                }
                 Some(State::GroupEnd(g)) => w.all_done(g),
                 Some(State::AnyDone(g, seen)) => w.ended_in(g) > seen,
                 Some(State::Chan) => w.chan_ready(i),
@@ -341,6 +351,10 @@ pub(crate) mod run {
         state: State,
         /// The scope whose cancellation a sleep checks.
         waits_in: *mut Scope,
+        /// The scope it runs in, which a `join` waits through (BK-48): the
+        /// innermost `group`, `within`, `shielded` or `isolate` body it is
+        /// in; null for its own scope (`agl-interp` `Interp::scope`).
+        runs_in: *mut Scope,
         group: *mut Group,
         sp: *mut u8,
         stack: *mut u8,
@@ -510,6 +524,7 @@ pub(crate) mod run {
             scope: Scope::child(parent),
             state: State::Ready,
             waits_in: null_mut(),
+            runs_in: null_mut(),
             group,
             sp: null_mut(),
             stack: null_mut(),
@@ -640,6 +655,15 @@ pub(crate) mod run {
         unsafe { (*t).state == State::Done }
     }
 
+    /// Cancels task `t`'s scope: `Task.cancel`, the end of its group's
+    /// body, a `join` whose waiting scope is cancelled (BK-48). Whether it
+    /// was not cancelled before.
+    fn cancel_task(t: *mut Task) -> bool {
+        // SAFETY: a task record lives until its group ends, and only its
+        // group, its joiner or its holder cancels it.
+        unsafe { !core::mem::replace(&mut (*t).scope.cancelled, true) }
+    }
+
     fn all_done(g: *mut Group) -> bool {
         // SAFETY: a group record lives until its end returns.
         let tasks = unsafe { &(*g).tasks };
@@ -685,6 +709,10 @@ pub(crate) mod run {
 
         fn done(&self, t: *mut Task) -> bool {
             done(t)
+        }
+
+        fn forward(&mut self, t: *mut Task) -> bool {
+            cancel_task(t)
         }
 
         fn all_done(&self, g: *mut Group) -> bool {
@@ -1057,7 +1085,7 @@ pub(crate) mod run {
                     if let Some(t) = (*g).tasks.get(i)
                         && !(*t).settled
                     {
-                        (*t).scope.cancelled = true;
+                        cancel_task(t);
                     }
                 }
             }
@@ -1342,11 +1370,17 @@ pub(crate) mod run {
         // ends; `out` holds the task's `size`-byte value.
         unsafe {
             while !done(t) {
-                (*world().running).at = site;
+                let me = world().running;
+                (*me).at = site;
                 // It waits in the scope it runs in, whose deadline the
-                // clock may stop at: a handle cannot be captured (E0441),
-                // so that is the scope of the task's group.
-                pause(State::Join(t), &raw mut (*(*t).group).scope);
+                // clock may stop at and whose cancellation it forwards
+                // (BK-48): a `within` literal may capture the task.
+                let s = if (*me).runs_in.is_null() {
+                    &raw mut (*me).scope
+                } else {
+                    (*me).runs_in
+                };
+                pause(State::Join(t), s);
             }
             let code = match (*t).outcome {
                 Outcome::Value => {
@@ -1377,15 +1411,32 @@ pub(crate) mod run {
         }
     }
 
+    /// Makes `s` the scope the running task runs in, for a `group`,
+    /// `within`, `shielded` or `isolate` body; gives the one it replaces,
+    /// for [`agl_rt_leave`] after the body, or at the catch point a trap
+    /// out of it reaches.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_enter(s: *mut Scope) -> *mut Scope {
+        let me = world().running;
+        // SAFETY: the running task's record.
+        unsafe { core::mem::replace(&mut (*me).runs_in, s) }
+    }
+
+    /// Restores the scope [`agl_rt_enter`] gave.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_leave(s: *mut Scope) {
+        let me = world().running;
+        // SAFETY: the running task's record.
+        unsafe { (*me).runs_in = s };
+    }
+
     /// `task.cancel()`: cancels the task's scope; the group's end still
     /// waits for it.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_cancel(t: *mut Task) {
+        cancel_task(t);
         // SAFETY: a cancelled task's record lives until its group ends.
-        unsafe {
-            (*t).scope.cancelled = true;
-            (*t).settled = true;
-        }
+        unsafe { (*t).settled = true };
     }
 }
 
@@ -1452,6 +1503,11 @@ mod tests {
 
         fn done(&self, t: usize) -> bool {
             self.states[t] == State::Done
+        }
+
+        /// A task's own scope is the one it waits in.
+        fn forward(&mut self, t: usize) -> bool {
+            !std::mem::replace(&mut self.cancelled[t], true)
         }
 
         /// The tasks of group `g` are those in it, less the one ending it.
@@ -1521,6 +1577,18 @@ mod tests {
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Stuck);
         w.cancelled[1] = true;
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1, 1));
+    }
+
+    #[test]
+    fn a_cancelled_join_cancels_its_task_in_the_same_step_and_keeps_waiting() {
+        // Task 0 joins task 2 through a cancelled scope; task 2 sleeps
+        // long after now, and task 1 joins it through a live one.
+        let mut w = Fake::new(&[Join(2), Join(2), Sleep(1_000)]);
+        w.cancelled[0] = true;
+        let mut rng = SplitMix64::new(1);
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(2, 1));
+        assert_eq!(w.states, vec![Join(2), Join(2), Ready]);
+        assert_eq!(rng.next(), SplitMix64::new(1).next(), "no draw");
     }
 
     #[test]

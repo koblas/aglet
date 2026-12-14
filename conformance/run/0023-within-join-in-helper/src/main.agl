@@ -1,0 +1,45 @@
+module app
+
+import std.time
+
+// #746, seeded: the join that forwards a `within` deadline (BK-48) is in
+// a helper the literal calls, and the task is joined after an `isolate`
+// whose body trapped. A join waits in the scope it runs in, the innermost
+// `group`, `within`, `shielded` or `isolate` body, wherever the `join` is
+// written; the trap leaves the running scope as it was before `isolate`.
+fn sleeper(x: Io, ms: Int) -> Int {
+  match x.clock.sleep(time.ms(ms)) {
+    Ok(_) => ms,
+    Err(_) => {
+      x.log.info(f"cancelled after {ms}")
+      return 0 - ms
+    },
+  }
+}
+
+fn finish(t: take Task<Int>) -> Int {
+  t.join()
+}
+
+fn boom(n: Int) -> Int {
+  assert n > 100, "boom"
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let slow = g.spawn(fn(x) { sleeper(x, 50) })
+    match g.io.within(time.ms(10), fn(w) { finish(take slow) }) {
+      Finished(n) => g.io.console.print(f"slow finished {n}")?,
+      TimedOut => g.io
+        .console
+        .print(f"slow timed out at {g.io.clock.now().since(start).to_ms()} ms")?,
+    }
+    let late = g.spawn(fn(x) { sleeper(x, 5) })
+    let caught = g.io.isolate(fn(w) -> Int { boom(args.len()) })
+    g.io.console.print(f"isolate ok {caught.is_ok()}")?
+    g.io.console.print(f"late finished {finish(take late)}")?
+    return Ok(())
+  })
+}

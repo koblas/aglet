@@ -44,7 +44,7 @@ A resource is linear: it is never copied, and a closure captures by value. Only 
 
 closure captures a capability or task
 
-A closure must not capture a capability or a task: it could carry the authority out of the scope that owns it. A closure that needs authority declares a parameter for it.
+A closure must not capture a capability or a task: it could carry the authority out of the scope that owns it. A closure that needs authority declares a parameter for it. The one exception: a function literal written directly as the argument of `within` or `shielded` runs once, in the calling task, and may capture a task, so `g.io.within(d, fn(w) { t.join() })` is a timed join.
 
 **Example.** `apply(fn(k) { tick(io.clock) })`.
 

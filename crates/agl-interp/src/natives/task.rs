@@ -403,9 +403,8 @@ impl Interp<'_> {
                     Ended::Taken => internal("a task joined twice"),
                 };
             }
-            // Cancelling the waiting scope reaches the task through the
-            // tree: a task cannot be captured (E0441), so its scope is
-            // below the joiner's.
+            // A cancelled waiting scope cancels the task where the
+            // scheduler looks at the waiters (`World::refresh`, BK-48).
             self.switch(Wait::Join(id), self.scope, loc)?;
         }
     }

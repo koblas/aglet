@@ -1,0 +1,214 @@
+module app
+
+import std.time
+
+// #746: the capture of a `Task` is allowed only in a literal written
+// directly as the argument of `within` or `shielded` (TK-27); every other
+// closure keeps `closure-capability-capture-forbidden` (DOC-SPEC 8).
+
+fn show(t: Timed<Int>) -> Int {
+  match t {
+    Finished(n) => n,
+    TimedOut => 0,
+  }
+}
+
+// Stored in a `let` first: not written as the argument.
+fn stored(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let body = fn(w: Io) -> Int { t.join() }
+    return show(g.io.within(time.ms(5), body))
+  })
+}
+
+// A plain closure inside a `within` literal.
+fn inner_closure(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    return show(
+      g.io
+        .within(time.ms(5), fn(w) {
+          let f = fn() -> Int { t.join() }
+          return f()
+        }),
+    )
+  })
+}
+
+// A `spawn` literal: the task would go to another task.
+fn in_spawn(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let u = g.spawn(fn(x) { t.join() })
+    return u.join()
+  })
+}
+
+// A `within` literal inside a `spawn` literal: the path holds `spawn`.
+fn within_in_spawn(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let u = g.spawn(fn(x) {
+      show(x.within(time.ms(5), fn(w) { t.join() }))
+    })
+    return u.join()
+  })
+}
+
+// A `group` literal.
+fn in_group(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    return g.io.group(fn(h) -> Int { t.join() })
+  })
+}
+
+// A `within` literal inside a `group` literal: the path holds `group`.
+fn within_in_group(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    return g.io
+      .group(fn(h) -> Int {
+        show(h.io.within(time.ms(5), fn(w) { t.join() }))
+      })
+  })
+}
+
+// An `isolate` literal.
+fn in_isolate(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    return match g.io.isolate(fn(w) -> Int { t.join() }) {
+      Ok(n) => n,
+      Err(_) => 0,
+    }
+  })
+}
+
+// A capability is still never captured, even by a `within` literal.
+fn captures_io(io: Io) -> Int {
+  show(
+    io.within(time.ms(5), fn(w) -> Int {
+      let _ = io.clock.now()
+      return 1
+    }),
+  )
+}
+
+// The task escapes the literal as its result.
+fn escapes(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    return match g.io.within(time.ms(5), fn(w) { t }) {
+      Finished(u) => u.join(),
+      TimedOut => 0,
+    }
+  })
+}
+
+// Joined in the literal: taken, so a later use is E0501.
+fn joined_then_used(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let n = show(g.io.within(time.ms(5), fn(w) { t.join() }))
+    return n + t.join()
+  })
+}
+
+// Cancelled in the literal: taken too.
+fn cancelled_then_used(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let _ = g.io
+      .within(time.ms(5), fn(w) -> Int {
+        t.cancel()
+        return 0
+      })
+    return t.join()
+  })
+}
+
+// Joined on one path only: taken on some path, so a later use is E0501.
+fn one_path(io: Io; flag: Bool) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let n = show(
+      g.io
+        .within(time.ms(5), fn(w) -> Int {
+          if flag {
+            return t.join()
+          }
+          return 0
+        }),
+    )
+    return n + t.join()
+  })
+}
+
+// A borrowed task may not be joined, inside the literal as outside it.
+fn borrowed(io: Io, t: Task<Int>) -> Int {
+  show(io.within(time.ms(5), fn(w) { t.join() }))
+}
+
+// A borrowed task may not be cancelled in the literal either.
+fn borrowed_cancelled(io: Io, t: Task<Int>) -> Int {
+  show(
+    io.within(time.ms(5), fn(w) -> Int {
+      t.cancel()
+      return 0
+    }),
+  )
+}
+
+// Moved to another binding in the literal: taken, so a later use is E0501.
+fn rebound_then_used(io: Io) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let n = show(
+      g.io
+        .within(time.ms(5), fn(w) -> Int {
+          let u = t
+          return u.join()
+        }),
+    )
+    return n + t.join()
+  })
+}
+
+resource type R = { n: Int }
+
+fn use_r(r: R) -> Int {
+  r.n
+}
+
+// A `spawn` literal that may capture a resource: its rejected task
+// capture is the one error, so the later `t.join()` is no E0501.
+fn spawn_with_resource(io: Io, r: take R) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let u = g.spawn(fn(x) { use_r(r) + t.join() })
+    return u.join() + t.join()
+  })
+}
+
+// A `group` literal that may capture a resource: likewise one error.
+fn group_with_resource(io: Io, r: take R) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let n = g.io.group(fn(h) -> Int { use_r(r) + t.join() })
+    return n + t.join()
+  })
+}
+
+// A `within` literal inside a `spawn` literal that captures a resource:
+// likewise one error.
+fn within_in_resource_spawn(io: Io, r: take R) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { 1 })
+    let u = g.spawn(fn(x) {
+      use_r(r) + show(x.within(time.ms(5), fn(w) { t.join() }))
+    })
+    return u.join() + t.join()
+  })
+}

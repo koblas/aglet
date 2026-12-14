@@ -161,6 +161,23 @@ impl Fn<'_, '_> {
         self.line(&format!("call void @agl_rt_set_depth(i64 {d})"));
     }
 
+    /// Makes scope `s` the one the running task runs in, which a `join`
+    /// waits through (BK-48), keeping the one it replaces in a frame slot,
+    /// `volatile` as [`Fn::save_depth`]'s is, for [`Fn::leave_scope`].
+    fn enter_scope(&mut self, s: &str) -> String {
+        let (old, slot) = (self.t(), self.alloca("ptr"));
+        self.line(&format!("{old} = call ptr @agl_rt_enter(ptr {s})"));
+        self.line(&format!("store volatile ptr {old}, ptr {slot}"));
+        slot
+    }
+
+    /// Restores the running scope [`Fn::enter_scope`] kept in `slot`.
+    fn leave_scope(&mut self, slot: &str) {
+        let old = self.t();
+        self.line(&format!("{old} = load volatile ptr, ptr {slot}"));
+        self.line(&format!("call void @agl_rt_leave(ptr {old})"));
+    }
+
     /// `io.group(body)` through `io`'s scope, at `loc`.
     fn group(&mut self, io: &V, body: &V, loc: Loc) -> R<V> {
         let ValTy::Fn(ps, ret) = &body.ty else {
@@ -179,6 +196,7 @@ impl Fn<'_, '_> {
             io.op
         ));
         let depth = self.save_depth();
+        let runs = self.enter_scope(&g);
         let (fp, env) = (self.t(), self.t());
         self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
         self.line(&format!("{env} = extractvalue {FN_LTY} {}, 1", body.op));
@@ -202,12 +220,14 @@ impl Fn<'_, '_> {
         let lp = self.t();
         self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
         self.restore_depth(&depth);
+        self.leave_scope(&runs);
         self.line("call void @agl_rt_pop()");
         self.line(&format!("call i1 @agl_rt_group_end(ptr {g}, i32 1)"));
         self.br(&again);
         self.start(&again);
         self.raise()?;
         self.start(&back);
+        self.leave_scope(&runs);
         self.line("call void @agl_rt_pop()");
         let st = self.t();
         self.line(&format!("{st} = call i1 @agl_rt_group_end(ptr {g}, i32 0)"));
@@ -259,6 +279,9 @@ impl Fn<'_, '_> {
                 io.op, limit.op
             ));
         }
+        // A trap out of the body restores the running scope at the catch
+        // point it reaches.
+        let runs = self.enter_scope(&s);
         let v = self.apply(
             body,
             &[V {
@@ -270,6 +293,7 @@ impl Fn<'_, '_> {
         if matches!(v.ty, ValTy::Never) {
             return Ok(v);
         }
+        self.leave_scope(&runs);
         let tt = ValTy::Named {
             ty: self.m.prog.prelude.timed,
             args: vec![ret],
@@ -331,6 +355,7 @@ impl Fn<'_, '_> {
         let at = self.m.loc(loc).to_string();
         self.push(&at)?;
         let depth = self.save_depth();
+        let runs = self.enter_scope(&s);
         let (fp, env) = (self.t(), self.t());
         self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
         self.line(&format!("{env} = extractvalue {FN_LTY} {}, 1", body.op));
@@ -348,12 +373,14 @@ impl Fn<'_, '_> {
         let lp = self.t();
         self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
         self.restore_depth(&depth);
+        self.leave_scope(&runs);
         self.line("call void @agl_rt_pop()");
         let t = self.caught_trap(&trap, loc)?;
         let e = self.build(&res, Some(1), &[t])?;
         self.line(&format!("store {resl} {}, ptr {slot}", e.op));
         self.br(&done);
         self.start(&back);
+        self.leave_scope(&runs);
         self.line("call void @agl_rt_pop()");
         if matches!(ret, ValTy::Never) {
             self.line("unreachable");

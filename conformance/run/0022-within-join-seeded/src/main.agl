@@ -1,0 +1,33 @@
+module app
+
+import std.time
+
+// #746, seeded: timed joins in both builds, one that finishes and one
+// that times out. The join forwards the deadline's cancel in the same
+// step, with no draw of its own (BK-48), so both builds' traces, output
+// and elapsed times match.
+fn sleeper(x: Io, ms: Int) -> Int {
+  match x.clock.sleep(time.ms(ms)) {
+    Ok(_) => ms,
+    Err(_) => 0 - ms,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let fast = g.spawn(fn(x) { sleeper(x, 3) })
+    let slow = g.spawn(fn(x) { sleeper(x, 50) })
+    match g.io.within(time.ms(10), fn(w) { fast.join() }) {
+      Finished(n) => g.io.console.print(f"fast finished {n}")?,
+      TimedOut => g.io.console.print("fast timed out")?,
+    }
+    match g.io.within(time.ms(10), fn(w) { slow.join() }) {
+      Finished(n) => g.io.console.print(f"slow finished {n}")?,
+      TimedOut => g.io
+        .console
+        .print(f"slow timed out at {g.io.clock.now().since(start).to_ms()} ms")?,
+    }
+    return Ok(())
+  })
+}

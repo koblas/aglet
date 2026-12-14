@@ -1,0 +1,611 @@
+[
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 43
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 43
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 52
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 63
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 72
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 72
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 46,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 82
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 82
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 46,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 92
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "this closure returns `Task<Int>`, a task, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`t` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t` is given away here",
+        "span": {
+          "end": {
+            "col": 51,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 50,
+            "line": 114
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`t` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t` is given away here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 125
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 125
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`t` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t` is given away here",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 140
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 140
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 145
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 145
+      }
+    }
+  },
+  {
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 150
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 150
+              }
+            }
+          }
+        ],
+        "title": "take `t` with `take`"
+      }
+    ],
+    "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 151
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 151
+      }
+    }
+  },
+  {
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 155
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 155
+              }
+            }
+          }
+        ],
+        "title": "take `t` with `take`"
+      }
+    ],
+    "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`t` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t` is given away here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 171
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 171
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 175
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 175
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 190
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 190
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 190
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 190
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 199
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 199
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 199
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 199
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `t`, a task (`Task<Int>`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 209
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 209
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 53,
+        "line": 210
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 52,
+        "line": 210
+      }
+    }
+  }
+]

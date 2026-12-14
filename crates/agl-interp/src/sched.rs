@@ -508,7 +508,15 @@ impl World {
                                     NetWait::Read | NetWait::Reply => ch.recv_ready(),
                                 })
                     }
-                    Wait::Join(other) => self.sched.done(other),
+                    Wait::Join(other) => {
+                        // A cancelled wait cancels the task and keeps
+                        // waiting, in this step (Groups rule 3, BK-48).
+                        if !self.sched.done(other) && self.blocked(scope) && self.cancel_task(other)
+                        {
+                            changed = true;
+                        }
+                        self.sched.done(other)
+                    }
                     Wait::GroupEnd(g) => self.sched.all_ended(g),
                     Wait::AnyDone(g, seen) => self.sched.ended_in(g) > seen,
                     Wait::Select => {
@@ -550,11 +558,15 @@ impl World {
     }
 
     /// Cancels task `id`'s scope: `Task.cancel`, a cancelled `join`, the
-    /// end of its group's body.
-    pub(crate) fn cancel_task(&mut self, id: u32) {
-        if let Some(s) = self.sched.tasks.get(id as usize).map(|t| t.scope) {
-            self.cancel(s);
-        }
+    /// end of its group's body, and a `join` whose waiting scope is
+    /// cancelled (DOC-SPEC 11, Groups rule 3; decision BK-48). Whether the
+    /// scope was not cancelled before, so waiters must be looked at again.
+    pub(crate) fn cancel_task(&mut self, id: u32) -> bool {
+        self.sched
+            .tasks
+            .get(id as usize)
+            .map(|t| t.scope)
+            .is_some_and(|s| self.cancel(s))
     }
 
     /// The earliest instant after now at which something pending happens:
