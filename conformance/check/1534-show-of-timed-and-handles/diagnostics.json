@@ -1,0 +1,135 @@
+[
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Timed<String>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(r)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Io` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Sender<Int>` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Box<Timed<Int>>` does not implement `Show`, so `{…}` cannot embed it: its `impl Show` holds only where `Timed<Int>: Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Timed<Int>` does not implement `Show`, which `shown`'s parameter `T` needs: pass a type that implements `Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Timed<Int>` has no field or method `show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 33
+      }
+    }
+  }
+]

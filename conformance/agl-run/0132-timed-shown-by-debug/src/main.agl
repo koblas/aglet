@@ -1,0 +1,12 @@
+module app
+
+import std.string
+import std.time
+
+// #753: `Timed` has no `Show`; its text is `string.debug`'s, in both
+// builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(1000), fn(w) { "x" })
+  io.console.print(f"{string.debug(r)}")?
+  return Ok(())
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Timed<Int>` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; wrap it in a `type` of your own that has `impl Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 65,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 55,
+        "line": 5
+      }
+    }
+  }
+]

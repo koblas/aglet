@@ -1,0 +1,7 @@
+module app
+
+// `Sender` has no `Show`, and a package cannot give a prelude type one:
+// the advice is to wrap it (DOC-SPEC 3, decision GN-30).
+pub fn main(io: Io, args: List<String>) -> Result<(), Sender<Int>> {
+  Ok(())
+}

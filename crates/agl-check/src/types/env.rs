@@ -2772,7 +2772,7 @@ impl<'a> Env<'a> {
 
     /// Whether every member of `t` is known: a package record, sum or
     /// newtype, a tuple or `()` (decision MB-2), a primitive, a listed
-    /// prelude type, or a std type with no fields.
+    /// prelude type or prelude sum, or a std type with no fields.
     pub(crate) fn closed(&self, t: &Ty) -> bool {
         if matches!(
             t,
@@ -2786,11 +2786,13 @@ impl<'a> Env<'a> {
         // built-in interface methods and the package's impls (SB-1).
         match t {
             Ty::Prim(_) => return true,
-            // `Trap` is a record: its fields (DOC-SPEC 9) and the rest.
+            // `Trap` is a record: its fields (DOC-SPEC 9) and the rest. The
+            // sums `Timed` and `TrapKind` have no listing: only the
+            // package's impls (decision GN-30).
             Ty::Named(Def::Prelude(n), _) => {
                 return CAPABILITY_OWNERS.contains(n)
                     || super::std_sigs::Owner::of(t).is_some()
-                    || *n == "Trap";
+                    || matches!(*n, "Trap" | "Timed" | "TrapKind");
             }
             Ty::Named(Def::Std(m, n), _) => return self.std.sealed(m, n),
             _ => {}
