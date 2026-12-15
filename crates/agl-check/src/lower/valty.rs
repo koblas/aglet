@@ -80,10 +80,9 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 _ => other(t),
             }
         }
-        // A `mut` or `take` parameter has no compiled form yet.
-        Ty::Fn(ps, ret) if ps.iter().all(|(m, _)| *m == Mode::Read) => ValTy::Fn(
+        Ty::Fn(ps, ret) => ValTy::Fn(
             ps.iter()
-                .map(|(_, p)| walk(ids, p, params, depth + 1))
+                .map(|(m, p)| (ir_mode(*m), walk(ids, p, params, depth + 1)))
                 .collect(),
             Box::new(walk(ids, ret, params, depth + 1)),
         ),
@@ -100,7 +99,16 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
             },
             None => other(t),
         },
-        Ty::Unknown | Ty::Fn(..) | Ty::Var(_) => other(t),
+        Ty::Unknown | Ty::Var(_) => other(t),
+    }
+}
+
+/// The IR's form of parameter mode `m`.
+pub(super) fn ir_mode(m: Mode) -> ir::Mode {
+    match m {
+        Mode::Read => ir::Mode::Read,
+        Mode::Mut => ir::Mode::Mut,
+        Mode::Take => ir::Mode::Take,
     }
 }
 

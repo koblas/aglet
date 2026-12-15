@@ -1,0 +1,15 @@
+module app
+
+// A lambda called through a function value assigns its `mut` parameter
+// whole, then traps: the report matches `agl run`, and the old and new lists
+// are each released once (CL-10; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var xs = [1, 2]
+  let f = fn(mut ys: List<Int>, n: Int) {
+    ys = [7, 8, 9]
+    let _ = n + 9223372036854775807
+  }
+  f(mut xs, args.len() + 1)
+  io.console.print(f"{xs.len()}")?
+  return Ok(())
+}

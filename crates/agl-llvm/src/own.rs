@@ -211,7 +211,7 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
                 todo.push(v);
             }
             ValTy::Fn(ps, r) => {
-                todo.extend(ps);
+                todo.extend(ps.iter().map(|(_, p)| p));
                 todo.push(r);
             }
             // A task is released at its group's end; what a handle holds
@@ -547,7 +547,7 @@ pub(crate) fn mutated(body: &Expr) -> HashSet<Slot> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agl_ir::Place;
+    use agl_ir::{Mode, Place};
 
     fn block(stmts: Vec<Stmt>) -> Expr {
         Expr::Block { stmts, tail: None }
@@ -606,7 +606,7 @@ mod tests {
         let int = ValTy::Int(agl_ir::IntTy::Int32);
         let list = ValTy::List(Box::new(ValTy::Str));
         let map = ValTy::Map(Box::new(int.clone()), Box::new(list.clone()));
-        let f = ValTy::Fn(vec![list.clone()], Box::new(ValTy::Bytes));
+        let f = ValTy::Fn(vec![(Mode::Read, list.clone())], Box::new(ValTy::Bytes));
         let record = |fields: Vec<ValTy>| agl_ir::TypeInfo {
             name: "R".into(),
             shape: agl_ir::Shape::Record(vec!["x".into(); fields.len()]),
@@ -774,7 +774,7 @@ mod tests {
     #[test]
     fn a_function_value_stays_unless_a_literal_captures_no_handle() {
         let int = ValTy::Int(agl_ir::IntTy::Int32);
-        let f = ValTy::Fn(vec![int.clone()], Box::new(ValTy::Bool));
+        let f = ValTy::Fn(vec![(Mode::Read, int.clone())], Box::new(ValTy::Bool));
         let lam = |captures: Vec<(Slot, Slot)>| Lambda {
             loc: agl_ir::Loc::default(),
             params: Vec::new(),

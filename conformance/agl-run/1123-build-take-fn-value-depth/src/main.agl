@@ -1,0 +1,15 @@
+module app
+
+import std.stream
+
+// At `calls = 1`, a named function called through a function value is one
+// call too deep, as in `agl run` (decision BK-54): the trap comes before the
+// callee takes its argument, so the caller abandons the reader and the leak
+// check is clean (#758).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let g = consume
+  g(take stream.Reader.over(take stream.memory("cd".to_bytes())))
+  return Ok(())
+}
+
+fn consume(r: take stream.Reader<stream.Memory>) {}

@@ -1,0 +1,82 @@
+module app
+
+import std.stream
+
+// The stream makers used as values make their stream over a package source
+// or sink, chosen by the value's type argument (decision ST-15), in both
+// builds (decision BK-55; #758).
+pub resource type Twice = { left: Int }
+
+impl stream.Source for Twice {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Ok(None)
+    }
+    self.left = self.left - 1
+    buffer = f"line {self.left}\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub resource type Count = { n: Int }
+
+impl stream.Sink for Count {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + data.len()
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let over: fn(take Twice) -> stream.Reader<Twice> = stream.Reader.over
+  let r = over(take Twice(2))
+  lines: while true {
+    match r.read_line()? {
+      Some(line) => io.console.print(line)?,
+      None => break lines,
+    }
+  }
+
+  let sized: fn(take stream.Memory, Positive) -> stream.Reader<stream.Memory> = stream.Reader.sized
+  io.console.print(first(sized, "xy\nz\n"))?
+
+  // Copied, passed, dropped at scope end and captured by a task.
+  let wover: fn(take Count) -> stream.Writer<Count> = stream.Writer.over
+  let copy = wover
+  let w = make_writer(copy)
+  w.write_string("abc")?
+  w.finish()?
+  io.console.print("written")?
+  let got = io.group(fn(g) {
+    let t = g.spawn(fn(c) {
+      let r2 = over(take Twice(1))
+      return match r2.read_line() {
+        Ok(Some(line)) => line,
+        _ => "none",
+      }
+    })
+    return t.join()
+  })
+  io.console.print(got)?
+  // Passed straight as an argument, with no local.
+  io.console.print(first(stream.Reader.sized, "pq\nr\n"))?
+  return Ok(())
+}
+
+fn first(make: fn(take stream.Memory, Positive) -> stream.Reader<stream.Memory>, text: String) -> String {
+  let r = make(take stream.memory(text.to_bytes()), 2)
+  return match r.read_line() {
+    Ok(Some(line)) => line,
+    _ => "none",
+  }
+}
+
+fn make_writer(make: fn(take Count) -> stream.Writer<Count>) -> stream.Writer<Count> {
+  make(take Count(0))
+}

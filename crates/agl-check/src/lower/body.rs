@@ -314,7 +314,10 @@ impl<'c, 'a> Body<'c, 'a> {
         let slots = (0..open.next)
             .map(|s| open.slot_tys.get(&s).map_or_else(valty::untyped, one))
             .collect();
-        let params = ps.iter().map(|(_, t)| one(t)).collect();
+        let params = ps
+            .iter()
+            .map(|(m, t)| (valty::ir_mode(*m), one(t)))
+            .collect();
         let ret = one(&ret);
         self.lambda_tys.push(ir::LambdaTypes {
             lambda,
@@ -1212,6 +1215,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 ord,
                 codec,
                 stream,
+                ty: self.std_value_ty(n, s.owner, &s.name),
                 loc: self.loc(n),
                 overflow,
             };
@@ -1600,6 +1604,36 @@ impl<'c, 'a> Body<'c, 'a> {
             overflow,
             count,
         }
+    }
+
+    /// The function type of std member `owner.name` used as a value at
+    /// node `callee`: a stream maker's, from its source or sink type
+    /// argument (ST-15); any other member's is [`ir::ValTy::Other`], which
+    /// the compiled backend refuses (BK-4).
+    fn std_value_ty(&self, callee: u32, owner: &str, name: &str) -> ir::ValTy {
+        let param = match (owner, name) {
+            ("Reader", "over" | "sized") => "S",
+            ("Writer", "over") => "K",
+            _ => return ir::ValTy::Other(format!("`{owner}.{name}` as a value")),
+        };
+        let t = self
+            .facts()
+            .and_then(|f| f.targs.get(&callee))
+            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
+            .map(|(_, t)| self.ty(t));
+        let Some(t) = t else {
+            return ir::ValTy::Other(format!("`{owner}.{name}` as a value"));
+        };
+        let mut ps = vec![(Mode::Take, valty::val_ty(self.cx.ids, self.cx.env, &t, &[]))];
+        if name == "sized" {
+            ps.push((Mode::Read, ir::ValTy::Int(IntTy::Int)));
+        }
+        let made = if owner == "Writer" {
+            ir::ValTy::Writer
+        } else {
+            ir::ValTy::Reader
+        };
+        ir::ValTy::Fn(ps, Box::new(made))
     }
 
     /// The package stream that `Reader.over`, `Reader.sized` or

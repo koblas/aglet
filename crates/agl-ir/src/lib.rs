@@ -327,7 +327,8 @@ pub struct FuncTypes {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LambdaTypes {
     pub lambda: LambdaId,
-    pub params: Vec<ValTy>,
+    /// Each parameter's mode and type, in order.
+    pub params: Vec<(Mode, ValTy)>,
     pub frame: FuncTypes,
 }
 
@@ -360,8 +361,9 @@ pub enum ValTy {
     Set(Box<ValTy>),
     /// `Seq<T>`.
     Seq(Box<ValTy>),
-    /// A function value whose parameters are all read parameters.
-    Fn(Vec<ValTy>, Box<ValTy>),
+    /// A function value: each parameter's mode and type, and the result.
+    /// Modes are part of the type (SL-23).
+    Fn(Vec<(Mode, ValTy)>, Box<ValTy>),
     /// The `Io` capability.
     Io,
     /// A task group's `Group` (DOC-SPEC 11).
@@ -673,6 +675,9 @@ pub enum Expr {
         /// `Writer.over` used as a value, chosen for its type argument
         /// (#201).
         stream: Option<StreamImpl>,
+        /// The value's own function type; [`ValTy::Other`] for a member
+        /// the compiled backend does not build as a value.
+        ty: ValTy,
         /// Where the member is named.
         loc: Loc,
         /// `Checked` for a member that can trap `Overflow` (`gcd`, `lcm`):

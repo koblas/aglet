@@ -1,0 +1,33 @@
+module app
+
+import std.task
+
+// `Locked.with` is given a function value, not a literal: a local holding a
+// named function, a local holding a lambda, and a parameter. Each writes the
+// cell's value through its `mut` parameter, and both builds print the same
+// (decision BK-56; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(io, [1, 2])
+  let f: fn(mut List<Int>) -> () = replace
+  cell.with(io, f)?
+  let g = fn(mut v: List<Int>) -> Int {
+    v = [5]
+    return v.len()
+  }
+  let got = cell.with(io, g)?
+  io.console.print(f"{got}")?
+  let n = via(io, cell, replace)?
+  io.console.print(f"{n}")?
+  return Ok(())
+}
+
+fn via(io: Io, cell: task.Locked<List<Int>>, h: fn(mut List<Int>) -> ())
+  -> Result<Int, task.Poisoned | Cancelled>
+{
+  cell.with(io, h)?
+  return cell.with(io, fn(mut v) { v.len() })
+}
+
+fn replace(xs: mut List<Int>) {
+  xs = [3, 2, 1]
+}

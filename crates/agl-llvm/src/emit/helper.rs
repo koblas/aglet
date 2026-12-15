@@ -61,6 +61,15 @@ pub(super) enum Helper {
     /// task `g.chunks` (true) or `g.lines` (false) starts, the type its
     /// messages ([`Fn::pump_body`]).
     Pump(bool),
+    /// `ptr (ptr env, i32 site, take src[, i64 size])`, the type its
+    /// function type: std maker `Reader.over`, `Reader.sized` (`sized`)
+    /// or `Writer.over` (`writer`) as a value, over package stream
+    /// `stream` if any ([`Fn::maker_body`]; BK-55).
+    Maker {
+        writer: bool,
+        sized: bool,
+        stream: Option<agl_ir::StreamImpl>,
+    },
 }
 
 impl Module<'_> {
@@ -772,6 +781,7 @@ impl Fn<'_, '_> {
         };
         let f = m.func(main.func)?;
         let mut me = Fn::blank(m, main.func, f, Vec::new(), ValTy::Unit);
+        let maker_sig;
         let (sig, slot, ret) = match kind {
             Helper::Retain if direct(&t) => {
                 me.retain_at("%p", &t)?;
@@ -885,6 +895,14 @@ impl Fn<'_, '_> {
                     Some("i32"),
                     String::new(),
                 )
+            }
+            Helper::Maker {
+                writer,
+                sized,
+                stream,
+            } => {
+                maker_sig = me.maker_body(&t, writer, sized, stream)?;
+                (maker_sig.as_str(), Some("ptr"), String::new())
             }
         };
         let mut out = String::new();

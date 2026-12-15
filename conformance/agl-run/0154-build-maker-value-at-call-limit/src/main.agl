@@ -1,0 +1,16 @@
+module app
+
+import std.stream
+
+// At `calls = 1`, a stream maker called through a function value counts no
+// frame, as in `agl run`, where a std function value is no call of a
+// package function (decision BK-54; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let make: fn(take stream.Memory) -> stream.Reader<stream.Memory> = stream.Reader.over
+  let r = make(take stream.memory("ab\n".to_bytes()))
+  match r.read_line()? {
+    Some(line) => io.console.print(line)?,
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

@@ -1,0 +1,18 @@
+module app
+
+import std.stream
+
+// A lambda with a capture, called through a function value, traps after
+// taking a reader: the lambda's frame releases it once; the report and its
+// stack match `agl run`, and the leak check is clean (DOC-SPEC 15 `take`
+// row; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let k = [1, 2]
+  let lam = fn(take r: stream.Reader<stream.Memory>, n: Int) -> Int {
+    let _ = n + 9223372036854775807
+    return k.len()
+  }
+  let m = lam(take stream.Reader.over(take stream.memory("ab".to_bytes())), args.len() + 1)
+  io.console.print(f"{m}")?
+  return Ok(())
+}

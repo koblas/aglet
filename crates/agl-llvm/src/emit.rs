@@ -198,7 +198,7 @@ fn has_param(t: &ValTy) -> bool {
         }
         ValTy::List(x) | ValTy::Set(x) | ValTy::Seq(x) => has_param(x),
         ValTy::Map(k, v) => has_param(k) || has_param(v),
-        ValTy::Fn(ps, r) => ps.iter().any(has_param) || has_param(r),
+        ValTy::Fn(ps, r) => ps.iter().any(|(_, p)| has_param(p)) || has_param(r),
         _ => false,
     }
 }
@@ -217,7 +217,7 @@ fn subst(t: &ValTy, args: &[ValTy]) -> ValTy {
         ValTy::Seq(x) => ValTy::Seq(Box::new(subst(x, args))),
         ValTy::Map(k, v) => ValTy::Map(Box::new(subst(k, args)), Box::new(subst(v, args))),
         ValTy::Fn(ps, r) => ValTy::Fn(
-            ps.iter().map(|x| subst(x, args)).collect(),
+            ps.iter().map(|(m, x)| (*m, subst(x, args))).collect(),
             Box::new(subst(r, args)),
         ),
         ValTy::Named { ty, args: a } => ValTy::Named {
@@ -256,9 +256,6 @@ struct Module<'p> {
     const_seen: HashSet<u32>,
     /// The named functions used as values, each with a thunk `@k<id>`.
     thunks: HashSet<FuncId>,
-    /// The named functions given to `Locked.with`, each with a thunk
-    /// `@km<id>` that passes its `mut` parameter by pointer.
-    mut_thunks: HashSet<FuncId>,
     /// Every per-type helper, `@h<k>` for index `k` ([`helper`]).
     helpers: Vec<(helper::Helper, ValTy)>,
     /// Helpers to emit: index, and where the first use was.
@@ -281,34 +278,9 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
     };
     let lams = closure::lams(prog);
     let consts = konst::funcs(prog);
-    let mut m = Module {
-        lams: &lams,
-        consts: &consts,
-        const_queue: Vec::new(),
-        const_seen: HashSet::new(),
-        lam_queue: Vec::new(),
-        lam_seen: HashSet::new(),
-        thunks: HashSet::new(),
-        mut_thunks: HashSet::new(),
-        helpers: Vec::new(),
-        helper_queue: Vec::new(),
-        site: None,
-        seqs: Vec::new(),
-        prog,
-        opts,
-        out: String::new(),
-        strings: Vec::new(),
-        string_ix: HashMap::new(),
-        locs: Vec::new(),
-        loc_ix: HashMap::new(),
-        queue: vec![main.func, main.show_err],
-        seen: HashSet::from([main.func, main.show_err]),
-        intrinsics: BTreeSet::new(),
-        printers: Vec::new(),
-        printer_queue: Vec::new(),
-        globals: String::new(),
-        spawns: 0,
-    };
+    let mut m = Module::new(prog, opts, &lams, &consts);
+    m.queue = vec![main.func, main.show_err];
+    m.seen = HashSet::from([main.func, main.show_err]);
     m.drain()?;
     m.driver(main.func, main.show_err)?;
     m.drain()?;
@@ -318,6 +290,42 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
 }
 
 impl<'p> Module<'p> {
+    /// A module of `prog` with nothing emitted or queued yet.
+    fn new(
+        prog: &'p Program,
+        opts: Options,
+        lams: &'p [closure::Lam],
+        consts: &'p [Option<Func>],
+    ) -> Self {
+        Module {
+            lams,
+            consts,
+            const_queue: Vec::new(),
+            const_seen: HashSet::new(),
+            lam_queue: Vec::new(),
+            lam_seen: HashSet::new(),
+            thunks: HashSet::new(),
+            helpers: Vec::new(),
+            helper_queue: Vec::new(),
+            site: None,
+            seqs: Vec::new(),
+            prog,
+            opts,
+            out: String::new(),
+            strings: Vec::new(),
+            string_ix: HashMap::new(),
+            locs: Vec::new(),
+            loc_ix: HashMap::new(),
+            queue: Vec::new(),
+            seen: HashSet::new(),
+            intrinsics: BTreeSet::new(),
+            printers: Vec::new(),
+            printer_queue: Vec::new(),
+            globals: String::new(),
+            spawns: 0,
+        }
+    }
+
     /// Emits every queued function and report printer, and those they
     /// queue in turn.
     fn drain(&mut self) -> R<()> {
@@ -408,7 +416,17 @@ impl<'p> Module<'p> {
             ValTy::Seq(x) => format!("Seq<{}>", self.show_ty(x)),
             ValTy::Map(k, v) => format!("Map<{}, {}>", self.show_ty(k), self.show_ty(v)),
             ValTy::Bytes => "Bytes".into(),
-            ValTy::Fn(ps, r) => format!("fn({}) -> {}", list(ps, ", "), self.show_ty(r)),
+            ValTy::Fn(ps, r) => {
+                let ps: Vec<String> = ps
+                    .iter()
+                    .map(|(m, p)| match m {
+                        agl_ir::Mode::Read => self.show_ty(p),
+                        agl_ir::Mode::Mut => format!("mut {}", self.show_ty(p)),
+                        agl_ir::Mode::Take => format!("take {}", self.show_ty(p)),
+                    })
+                    .collect();
+                format!("fn({}) -> {}", ps.join(", "), self.show_ty(r))
+            }
             ValTy::Io => "Io".into(),
             ValTy::Group => "Group".into(),
             ValTy::Task(t) => format!("Task<{}>", self.show_ty(t)),
@@ -676,6 +694,14 @@ impl<'p> Module<'p> {
                 n = s.len(),
             );
         }
+        // The environment of every std function value: a static object
+        // with no drop, which every count operation skips (BK-55), and
+        // which tells a call through a value to count no frame (BK-54).
+        let _ = writeln!(
+            head,
+            "{} = private global {{ i64, ptr }} {{ i64 {STATIC_COUNT}, ptr null }}, align 8",
+            closure::STD_ENV
+        );
         let mut table = Vec::new();
         for (i, l) in self.locs.clone().iter().enumerate() {
             let file = self
@@ -952,8 +978,8 @@ struct Fn<'m, 'p> {
     owner: FuncId,
     /// Set when this is lambda `k`'s body, `@l<k>`.
     lam: Option<usize>,
-    /// A lambda's `mut` parameter slot, the caller's (`Locked.with`).
-    mut_slot: Option<u32>,
+    /// A lambda's `mut` parameter slots, each the caller's place.
+    mut_slots: HashSet<u32>,
     /// Set when this is constant `id`'s initializer, `@ci<id>`.
     konst: Option<u32>,
     /// Slots the body can change: `var`s it assigns or passes `mut`, and
@@ -1039,7 +1065,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             at: None,
             owner: id,
             lam: None,
-            mut_slot: None,
+            mut_slots: HashSet::new(),
             konst: None,
             mutable: HashSet::new(),
             chan_msg: None,
@@ -1179,9 +1205,6 @@ impl<'m, 'p> Fn<'m, 'p> {
         for (i, p) in self.f.params.iter().enumerate() {
             let t = self.slot_ty(p.slot);
             if p.mode == agl_ir::Mode::Mut {
-                if self.lam.is_some() {
-                    return no("a `mut` parameter of a lambda", Some(self.f.loc));
-                }
                 continue;
             }
             let l = self.lty(&t)?;
@@ -1231,7 +1254,8 @@ impl<'m, 'p> Fn<'m, 'p> {
         let mut slots = String::new();
         for s in 0..self.f.slots {
             let is_mut = |p: &agl_ir::Param| p.slot == s && p.mode == agl_ir::Mode::Mut;
-            if (self.lam.is_none() && self.f.params.iter().any(is_mut)) || self.mut_slot == Some(s)
+            if (self.lam.is_none() && self.f.params.iter().any(is_mut))
+                || self.mut_slots.contains(&s)
             {
                 continue;
             }
@@ -2278,6 +2302,13 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Closure(id) => self.closure(*id),
             Expr::Func(id) => self.func_value(*id),
+            Expr::StdFunc {
+                op,
+                stream,
+                ty,
+                loc,
+                ..
+            } => self.std_func_value(*op, *stream, ty, *loc),
             Expr::CallValue { callee, args, loc } => self.call_value(callee, args, *loc),
             Expr::Local(s) => {
                 let t = self.slot_ty(*s);
@@ -4081,36 +4112,12 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let Some(v) = v {
             return self.reraise(v, ord);
         }
-        // Only a literal ([`closure::Lam::mut_param`]) or a named function
-        // (its thunk `@km<id>`) is known to take its parameter by pointer.
-        let mut with_fn = None;
-        if (owner, name) == ("Locked", "with") {
-            with_fn = match args.get(2) {
-                Some(Arg::Value(Expr::Closure(_))) => None,
-                Some(Arg::Value(Expr::Func(id))) => match self.with_func_value(*id)? {
-                    Some(f) => Some(f),
-                    None => return no("`Locked.with` of this function", Some(loc)),
-                },
-                _ => {
-                    return no(
-                        "`Locked.with` of a function that is not a literal",
-                        Some(loc),
-                    );
-                }
-            };
-        }
         let mut vals = Vec::new();
         let mut held = Vec::new();
         for a in args {
             let Arg::Value(x) = a else {
                 return no(format!("`{owner}.{name}` with a `mut` argument"), Some(loc));
             };
-            if vals.len() == 2
-                && let Some(f) = with_fn.take()
-            {
-                vals.push(f);
-                continue;
-            }
             // `or`'s fallback has the type of the receiver's payload.
             let w = match (name, vals.first()) {
                 (
@@ -4646,6 +4653,31 @@ mod tests {
     fn strip_checks(body: &str) -> usize {
         let (_, ir) = emit(&format!("fn run(n: Int) -> Int {{\n{body}}}\n\n{MAIN}"));
         ir.unwrap().matches("call void @agl_rt_preempt()").count()
+    }
+
+    /// A refusal writes a function type as the program does, its
+    /// parameter modes included (BK-50, SL-23).
+    #[test]
+    fn a_function_type_is_shown_with_its_parameter_modes() {
+        let (prog, _) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n  return n\n}}\n\n{MAIN}"
+        ));
+        let m = Module::new(&prog, OPTS, &[], &[]);
+        let list = ValTy::List(Box::new(ValTy::Int(agl_ir::IntTy::Int)));
+        let f = |mode| ValTy::Fn(vec![(mode, list.clone())], Box::new(ValTy::Unit));
+        assert_eq!(m.show_ty(&f(agl_ir::Mode::Mut)), "fn(mut List<Int>) -> ()");
+        assert_eq!(
+            m.show_ty(&f(agl_ir::Mode::Take)),
+            "fn(take List<Int>) -> ()"
+        );
+        let mixed = ValTy::Fn(
+            vec![
+                (agl_ir::Mode::Read, ValTy::Str),
+                (agl_ir::Mode::Mut, list.clone()),
+            ],
+            Box::new(ValTy::Bool),
+        );
+        assert_eq!(m.show_ty(&mixed), "fn(String, mut List<Int>) -> Bool");
     }
 
     #[test]

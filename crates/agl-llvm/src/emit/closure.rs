@@ -6,28 +6,35 @@
 //! move in, its call moves them into its frame and sets `taken`, and the
 //! environment abandons them only if that call never happened (design
 //! 729). A named function used as a value is a thunk `@k<id>` with a null `env`
-//! that passes `site` on to a contract. The caller of a function value
-//! pushes its site on the shadow stack, as `agl-interp`'s `call_value`
-//! opens a frame for a closure or a named function.
+//! that passes `site` on to a contract. A std stream maker used as a value
+//! (BK-55) is a thunk `@h<k>` over the direct call, its `env` the static
+//! sentinel [`STD_ENV`] that every count operation skips. The caller of a
+//! function value pushes its site on the shadow stack, as `agl-interp`'s
+//! `call_value` opens a frame for a closure or a named function; when the
+//! value's type has a `take` parameter (the only type a maker can have) it
+//! skips the push if `env` is [`STD_ENV`], as `agl run` counts no frame
+//! for a std value (BK-54).
 
 use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
-use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Pat, Program, ValTy};
-use std::collections::HashSet;
+use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Mode, Pat, Program, StreamImpl, ValTy};
 use std::fmt::Write as _;
 
 /// The LLVM type of every function value.
 pub(super) const FN_LTY: &str = "{ ptr, ptr }";
 
+/// The environment of a std function value (BK-55): a static object the
+/// count operations skip, told apart from a lambda's or a thunk's so the
+/// call counts no frame (BK-54).
+pub(super) const STD_ENV: &str = "@agl_std_env";
+
 /// One lambda of one function instance, as a function of its own.
 pub(super) struct Lam {
     pub(super) owner: FuncId,
     pub(super) lambda: LambdaId,
-    pub(super) params: Vec<ValTy>,
+    /// Each parameter's mode and type.
+    pub(super) params: Vec<(Mode, ValTy)>,
     pub(super) func: Func,
-    /// The literal is `Locked.with`'s argument, `fn(mut T) -> R`: its
-    /// parameter is the caller's slot, passed by pointer (design 711).
-    pub(super) mut_param: bool,
 }
 
 /// Whether bit `i` of a [`Helper::TakenEnvDrop`] mask is set.
@@ -50,31 +57,9 @@ fn env_first(takes: bool) -> usize {
     if takes { 3 } else { 2 }
 }
 
-/// The lambdas written as the function argument of a `Locked.with` call,
-/// the one place a lambda with a `mut` parameter is compiled.
-fn with_literals(prog: &Program) -> HashSet<LambdaId> {
-    let mut out = HashSet::new();
-    let mut todo: Vec<&Expr> = prog.funcs.iter().map(|f| &f.body).collect();
-    todo.extend(prog.lambdas.iter().map(|l| &l.body));
-    while let Some(e) = todo.pop() {
-        if let Expr::Std { op, args, .. } = e
-            && prog
-                .std
-                .get(*op as usize)
-                .is_some_and(|r| r.owner == "Locked" && r.name == "with")
-            && let Some(Arg::Value(Expr::Closure(id))) = args.get(2)
-        {
-            out.insert(*id);
-        }
-        crate::own::children(e, &mut todo);
-    }
-    out
-}
-
 /// Every typed lambda of `prog`, each a [`Func`] with no parameters of
 /// its own: [`Fn::emit`] binds its environment and parameter patterns.
 pub(super) fn lams(prog: &Program) -> Vec<Lam> {
-    let with = with_literals(prog);
     let mut out = Vec::new();
     for (owner, f) in prog.funcs.iter().enumerate() {
         let Some(types) = &f.types else { continue };
@@ -99,7 +84,6 @@ pub(super) fn lams(prog: &Program) -> Vec<Lam> {
                     contract: None,
                     types: Some(Box::new(lt.frame.clone())),
                 },
-                mut_param: with.contains(&lt.lambda),
             });
         }
     }
@@ -126,128 +110,63 @@ impl Module<'_> {
         let Some(types) = &f.types else {
             return no(format!("`{}`, which lowering does not type", f.name), None);
         };
-        let mut ps = Vec::new();
-        for p in &f.params {
-            if !matches!(p.mode, agl_ir::Mode::Read) {
-                return no(
-                    "a function with a `mut` or `take` parameter as a value",
-                    None,
-                );
-            }
-            ps.push(
-                types
+        let ps: Vec<(Mode, ValTy)> = f
+            .params
+            .iter()
+            .map(|p| {
+                let t = types
                     .slots
                     .get(p.slot as usize)
                     .cloned()
-                    .unwrap_or(ValTy::Other("a parameter past the frame".into())),
-            );
-        }
+                    .unwrap_or(ValTy::Other("a parameter past the frame".into()));
+                (p.mode, t)
+            })
+            .collect();
         let ty = ValTy::Fn(ps.clone(), Box::new(types.ret.clone()));
         if !self.thunks.insert(id) {
             return Ok(ty);
         }
         let rl = self.lty(&types.ret)?;
-        let contract = f.contract.is_some();
         let mut params = vec!["ptr %env".to_string(), "i32 %site".to_string()];
         let mut args = Vec::new();
-        for (i, p) in ps.iter().enumerate() {
-            let l = self.lty(p)?;
+        // Each argument goes on in its mode: a `mut` one is the caller's
+        // place, as the direct call passes it (DOC-SPEC 15).
+        for (i, (m, p)) in ps.iter().enumerate() {
+            let l = match m {
+                Mode::Mut => "ptr".to_string(),
+                Mode::Read | Mode::Take => self.lty(p)?,
+            };
             params.push(format!("{l} %a{i}"));
             args.push(format!("{l} %a{i}"));
         }
-        self.write_thunk(&format!("k{id}"), id, &rl, &params, args, contract);
-        Ok(ty)
-    }
-
-    /// Defines thunk `@<name>(params)`, which calls `@f<id>(args)`: a
-    /// function with a contract takes the caller's site and no frame
-    /// after them.
-    fn write_thunk(
-        &mut self,
-        name: &str,
-        id: FuncId,
-        rl: &str,
-        params: &[String],
-        mut args: Vec<String>,
-        contract: bool,
-    ) {
-        if contract {
+        // A function with a contract takes the caller's site and no
+        // frame after its arguments.
+        if f.contract.is_some() {
             args.push("i32 %site".into());
             args.push("i64 0".into());
         }
         let _ = write!(
             self.out,
-            "define private {rl} @{name}({}) #0 {{\nentry:\n  %r = call {rl} @f{id}({})\n  ret {rl} %r\n}}\n\n",
+            "define private {rl} @k{id}({}) #0 {{\nentry:\n  %r = call {rl} @f{id}({})\n  ret {rl} %r\n}}\n\n",
             params.join(", "),
             args.join(", ")
         );
-    }
-
-    /// `@km<id>`, the thunk of named function `id` given to `Locked.with`:
-    /// its one parameter is `mut`, taken by pointer as a `with` literal's
-    /// is. `None` for a function of any other shape.
-    fn mut_thunk(&mut self, id: FuncId) -> R<Option<ValTy>> {
-        let f = self.func(id)?;
-        let Some(types) = &f.types else {
-            return Ok(None);
-        };
-        let [p] = f.params.as_slice() else {
-            return Ok(None);
-        };
-        if p.mode != agl_ir::Mode::Mut {
-            return Ok(None);
-        }
-        let pt = types
-            .slots
-            .get(p.slot as usize)
-            .cloned()
-            .unwrap_or(ValTy::Other("a parameter past the frame".into()));
-        let ty = ValTy::Fn(vec![pt], Box::new(types.ret.clone()));
-        if !self.mut_thunks.insert(id) {
-            return Ok(Some(ty));
-        }
-        let rl = self.lty(&types.ret)?;
-        let contract = f.contract.is_some();
-        let params = ["ptr %env", "i32 %site", "ptr %a0"].map(String::from);
-        let args = vec!["ptr %a0".to_string()];
-        self.write_thunk(&format!("km{id}"), id, &rl, &params, args, contract);
-        Ok(Some(ty))
+        Ok(ty)
     }
 }
 
 impl Fn<'_, '_> {
-    /// Named function `id` as the function `Locked.with` calls, its `mut`
-    /// parameter by pointer; `None` when it has no such single parameter.
-    pub(super) fn with_func_value(&mut self, id: FuncId) -> R<Option<V>> {
-        let Some(ty) = self.m.mut_thunk(id)? else {
-            return Ok(None);
-        };
-        Ok(Some(self.fn_value(&format!("@km{id}"), "null", ty)))
-    }
-
     /// The parameters and prologue of a lambda's function `@l<k>`: its
     /// captures loaded from `env`, its arguments matched to its patterns.
     pub(super) fn lambda_prologue(&mut self, k: usize) -> R<Vec<String>> {
         let Some(lam) = self.m.lams.get(k) else {
             return no("a lambda that does not exist", None);
         };
-        let (lambda, ptys, by_ref) = (lam.lambda, lam.params.clone(), lam.mut_param);
+        let (lambda, ptys) = (lam.lambda, lam.params.clone());
         let Some(l) = self.m.prog.lambdas.get(lambda as usize) else {
             return no("a lambda that does not exist", None);
         };
         let mut params = vec!["ptr %env".to_string(), "i32 %site".to_string()];
-        if by_ref {
-            // `Locked.with`'s function: its one parameter is the slot the
-            // cell's value was taken into, as a named function's `mut`
-            // parameter is the caller's slot.
-            let [Pat::Bind(s)] = l.params.as_slice() else {
-                return no("a `mut` parameter written as a pattern", Some(l.loc));
-            };
-            params.push(format!("ptr %s{s}"));
-            self.mut_slot = Some(*s);
-            self.owned.insert(*s);
-            self.mutable.insert(*s);
-        }
         let takes = !l.takes.is_empty();
         let env = self.env_lty(&l.captures, takes)?;
         let first = env_first(takes);
@@ -277,13 +196,32 @@ impl Fn<'_, '_> {
             ));
             self.line(&format!("store i8 1, ptr {p}"));
         }
-        let by_value = if by_ref { &[][..] } else { l.params.as_slice() };
-        for (i, (pat, t)) in by_value.iter().zip(&ptys).enumerate() {
+        for (i, (pat, (mode, t))) in l.params.iter().zip(&ptys).enumerate() {
+            if *mode == Mode::Mut {
+                // The caller's place itself, as a named function's `mut`
+                // parameter is (DOC-SPEC 15); the checker makes it a name.
+                let Pat::Bind(s) = pat else {
+                    return no("a `mut` parameter written as a pattern", Some(l.loc));
+                };
+                params.push(format!("ptr %s{s}"));
+                self.mut_slots.insert(*s);
+                self.owned.insert(*s);
+                self.mutable.insert(*s);
+                continue;
+            }
             let lt = self.lty(t)?;
             params.push(format!("{lt} %a{i}"));
             if let Pat::Bind(s) = pat {
                 self.line(&format!("store {lt} %a{i}, ptr %s{s}"));
+                // A `take` parameter is the lambda's to release (design
+                // 714).
+                if *mode == Mode::Take {
+                    self.own_slot(*s);
+                }
                 continue;
+            }
+            if *mode == Mode::Take {
+                return no("a `take` parameter written as a pattern", Some(l.loc));
             }
             let p = self.alloca(&lt);
             self.line(&format!("store {lt} %a{i}, ptr {p}"));
@@ -458,6 +396,38 @@ impl Fn<'_, '_> {
         Ok(self.fn_value(&format!("@k{id}"), "null", ty))
     }
 
+    /// Std member `op` as a value of type `ty`: a stream maker is the
+    /// thunk of its direct call over `stream`, its environment
+    /// [`STD_ENV`] (BK-55); any other member is refused (BK-4).
+    pub(super) fn std_func_value(
+        &mut self,
+        op: u32,
+        stream: Option<StreamImpl>,
+        ty: &ValTy,
+        loc: Loc,
+    ) -> R<V> {
+        let refuse = || no("a function used as a value", Some(loc));
+        let Some(r) = self.m.prog.std.get(op as usize) else {
+            return refuse();
+        };
+        let (writer, sized) = match (r.owner.as_str(), r.name.as_str()) {
+            ("Reader", "over") => (false, false),
+            ("Reader", "sized") => (false, true),
+            ("Writer", "over") => (true, false),
+            _ => return refuse(),
+        };
+        if !matches!(ty, ValTy::Fn(..)) {
+            return refuse();
+        }
+        let kind = Helper::Maker {
+            writer,
+            sized,
+            stream,
+        };
+        let h = self.m.helper(kind, ty);
+        Ok(self.fn_value(&h, STD_ENV, ty.clone()))
+    }
+
     pub(super) fn fn_value(&mut self, f: &str, env: &str, ty: ValTy) -> V {
         let a = self.t();
         self.line(&format!("{a} = insertvalue {FN_LTY} poison, ptr {f}, 0"));
@@ -476,33 +446,59 @@ impl Fn<'_, '_> {
             return no("a call of a value that is no function", Some(loc));
         };
         let ps = ps.clone();
-        // A callee or argument the call made is held until it returns,
-        // then released: a lambda reads its parameters (design 714).
+        // A callee or read argument the call made is held until it
+        // returns, then released; a `take` argument is held until the call
+        // gives it to the callee, as a direct call's is (design 714).
         let mut held = Vec::new();
         if self.made(callee, &f) {
-            held.push(self.hold(&f)?);
+            held.push((self.hold(&f)?, true));
         }
         let mut vals = Vec::new();
-        for (a, p) in args.iter().zip(&ps) {
+        for (a, (mode, p)) in args.iter().zip(&ps) {
+            if *mode == Mode::Mut {
+                // The caller's place itself, written in place (CL-10).
+                let (s, _) = self.place_slot(a, loc)?;
+                vals.push(V {
+                    op: s,
+                    ty: p.clone(),
+                });
+                continue;
+            }
             let Arg::Value(x) = a else {
-                return no("a `mut` argument", Some(loc));
+                return no(
+                    "a `mut` argument to a parameter that is not `mut`",
+                    Some(loc),
+                );
             };
             let v = self.eval(x, Some(p))?;
             if matches!(v.ty, ValTy::Never) {
-                for h in held.into_iter().rev() {
+                for (h, _) in held.into_iter().rev() {
                     self.unhold(h, false)?;
                 }
                 return Ok(V::never());
             }
+            if *mode == Mode::Take {
+                // An owning position (BK-15).
+                let v = self.own(x, v)?;
+                held.push((self.hold(&v)?, false));
+                vals.push(v);
+                continue;
+            }
             if self.made(x, &v) {
-                held.push(self.hold(&v)?);
+                held.push((self.hold(&v)?, true));
             }
             vals.push(v);
         }
-        let r = self.apply(&f, &vals, loc)?;
+        let given: Vec<String> = held
+            .iter()
+            .filter(|(_, release)| !release)
+            .filter_map(|(h, _)| h.as_ref().map(|(p, _, _)| p.clone()))
+            .collect();
+        let at = self.m.loc(loc).to_string();
+        let r = self.apply_given(&f, &vals, &given, &at, Some(loc))?;
         let live = !matches!(r.ty, ValTy::Never);
-        for h in held.into_iter().rev() {
-            self.unhold(h, live)?;
+        for (h, release) in held.into_iter().rev() {
+            self.unhold(h, release && live)?;
         }
         Ok(r)
     }
@@ -517,12 +513,33 @@ impl Fn<'_, '_> {
     /// As [`Fn::apply`], with the site an `i32` operand: a `Seq` thunk
     /// pushes the site its consumer was called at, known at run time.
     pub(super) fn apply_at(&mut self, f: &V, args: &[V], at: &str, loc: Option<Loc>) -> R<V> {
+        self.apply_given(f, args, &[], at, loc)
+    }
+
+    /// As [`Fn::apply_at`], each argument passed in its parameter's mode
+    /// (a `mut` one's operand is the address of the caller's place).
+    /// `given` holds the `take` arguments, the callee's once it is called:
+    /// a trap in it does not release them here. A std function value
+    /// (its environment [`STD_ENV`]) pushes no frame, as `agl run` counts
+    /// none for it (BK-54); only a type with a `take` parameter can be one.
+    fn apply_given(
+        &mut self,
+        f: &V,
+        args: &[V],
+        given: &[String],
+        at: &str,
+        loc: Option<Loc>,
+    ) -> R<V> {
         let ValTy::Fn(ps, ret) = &f.ty else {
             return no("a call of a value that is no function", loc);
         };
         let (ps, ret) = (ps.clone(), (**ret).clone());
         let mut ops = vec![String::new(), format!("i32 {at}")];
-        for (v, p) in args.iter().zip(&ps) {
+        for (v, (m, p)) in args.iter().zip(&ps) {
+            if *m == Mode::Mut {
+                ops.push(format!("ptr {}", v.op));
+                continue;
+            }
             let v = self.coerce(v.clone(), p, loc)?;
             let l = self.lty(p)?;
             ops.push(format!("{l} {}", v.op));
@@ -535,10 +552,33 @@ impl Fn<'_, '_> {
             *first = format!("ptr {env}");
         }
         let rl = self.lty(&ret)?;
-        self.push(at)?;
+        let std = if ps.iter().any(|(m, _)| *m == Mode::Take) {
+            let s = self.t();
+            self.line(&format!("{s} = icmp eq ptr {env}, {STD_ENV}"));
+            let (skip, push) = (self.label("stdcall"), self.label("framecall"));
+            self.line(&format!("br i1 {s}, label %{skip}, label %{push}"));
+            self.start(&push);
+            self.push(at)?;
+            self.br(&skip);
+            self.start(&skip);
+            Some(s)
+        } else {
+            self.push(at)?;
+            None
+        };
         let r = self.t();
-        self.call_eh(Some(&r), &format!("{rl} {fp}({})", ops.join(", ")), &[])?;
-        self.line("call void @agl_rt_pop()");
+        self.call_eh(Some(&r), &format!("{rl} {fp}({})", ops.join(", ")), given)?;
+        match std {
+            Some(s) => {
+                let (pop, popped) = (self.label("pop"), self.label("popped"));
+                self.line(&format!("br i1 {s}, label %{popped}, label %{pop}"));
+                self.start(&pop);
+                self.line("call void @agl_rt_pop()");
+                self.br(&popped);
+                self.start(&popped);
+            }
+            None => self.line("call void @agl_rt_pop()"),
+        }
         if ret == ValTy::Never {
             self.line("unreachable");
             self.dead();

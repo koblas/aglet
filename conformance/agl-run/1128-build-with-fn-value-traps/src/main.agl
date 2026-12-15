@@ -1,0 +1,18 @@
+module app
+
+import std.task
+
+// A named function given to `Locked.with` through a local assigns the cell's
+// value through its `mut` parameter, then traps: the report and its stack
+// match `agl run`, and the leak check is clean (decision BK-56; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(io, [1, 2])
+  let f: fn(mut List<Int>) -> () = boom
+  cell.with(io, f)?
+  return Ok(())
+}
+
+fn boom(xs: mut List<Int>) {
+  xs = [9]
+  let _ = xs.len() + 9223372036854775807
+}

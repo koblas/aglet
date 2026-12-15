@@ -1,8 +1,7 @@
 module app
 
-// A function value whose parameter is `mut` has no compiled form yet:
-// `agl build` refuses it, naming the type as the program writes it, never
-// in the compiler's debug form (#730).
+// A lambda with a `mut` parameter, called through a function value, changes
+// the caller's place in both builds (DOC-SPEC 15 `mut` row, CL-10; #758).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var xs = [1, 2]
   apply(fn(mut ys: List<Int>) -> () { ys.push(3) }, mut xs)

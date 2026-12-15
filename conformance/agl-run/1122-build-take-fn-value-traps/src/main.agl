@@ -1,0 +1,20 @@
+module app
+
+import std.stream
+
+// A callee reached through a function value traps after taking a reader:
+// the callee's frame releases it once, through a named function and a
+// lambda; the report and its stack match `agl run`, and the leak check is
+// clean (DOC-SPEC 15 `take` row; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let lam: fn(take stream.Reader<stream.Memory>, Int) -> Int = fn(take r, n) { n }
+  let r = stream.Reader.over(take stream.memory("ab".to_bytes()))
+  io.console.print(f"{lam(take r, 1)}")?
+  let g = consume
+  g(take stream.Reader.over(take stream.memory("cd".to_bytes())), args.len() + 1)
+  return Ok(())
+}
+
+fn consume(r: take stream.Reader<stream.Memory>, n: Int) {
+  let _ = n + 9223372036854775807
+}
