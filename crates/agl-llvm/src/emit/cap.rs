@@ -1,13 +1,13 @@
 //! The real `Io`'s `Env`, `Clock` and `Log`, and the `std.time` members
 //! `agl build` compiles (DOC-SPEC 13; design 712): each capability
 //! operation an `agl-rt` call (`cap.rs`) on the `Io` token, which is never
-//! read. `Instant` and `Duration` are `i64` nanoseconds, compared, ordered
-//! and laid out as an `Int`; `time.ms`, `Instant.since`, `Duration.to_ms`
-//! and `Duration`'s checked `+` and `-` are inline, and every other
-//! `std.time` member is refused (BK-4), as is an `Instant`'s literal text.
+//! read. `Instant` and `Duration` are `i64` nanoseconds from 1970 UTC,
+//! compared, ordered and laid out as an `Int`; their arithmetic is inline
+//! and checked, and RFC 3339 text both ways is an `agl-rt` call (`time.rs`,
+//! design 762).
 
 use super::{Fn, R, V, no};
-use agl_ir::{IntTy, Loc, Shape, ValTy};
+use agl_ir::{FloatTy, IntTy, Loc, Shape, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 const NS_PER_MS: i64 = 1_000_000;
@@ -83,20 +83,68 @@ impl Fn<'_, '_> {
                 self.line(&format!("{c} = icmp eq i32 {st}, 1"));
                 self.io_result(&c)
             }
-            ("time", "ms" | "seconds") => {
+            ("time", "ns") => {
                 let n = arg(0)?;
                 if n.ty != INT {
                     return refuse();
                 }
-                let unit = if name == "ms" { NS_PER_MS } else { NS_PER_SEC };
-                self.checked("mul", &n.op, &unit.to_string(), loc)
+                Ok(V {
+                    op: n.op,
+                    ty: ValTy::Duration,
+                })
+            }
+            ("time", "us" | "ms" | "seconds" | "minutes" | "hours") => {
+                let n = arg(0)?;
+                if n.ty != INT {
+                    return refuse();
+                }
+                let unit = match name {
+                    "us" => 1_000,
+                    "ms" => NS_PER_MS,
+                    "seconds" => NS_PER_SEC,
+                    "minutes" => 60 * NS_PER_SEC,
+                    _ => 3_600 * NS_PER_SEC,
+                };
+                let unit = unit.to_string();
+                self.checked("mul", &n.op, &unit, ValTy::Duration, loc)
+            }
+            ("time", "parse_rfc3339") => {
+                let s = arg(0)?;
+                if s.ty != ValTy::Str {
+                    return refuse();
+                }
+                let ps = self.spill(&s)?;
+                let out = self.take("i64");
+                let ok = self.t();
+                self.line(&format!(
+                    "{ok} = call i1 @agl_rt_parse_rfc3339(ptr {out}, ptr {ps})"
+                ));
+                let v = self.load(ValTy::Instant, &out)?;
+                self.give("i64".into(), out);
+                self.option(ValTy::Instant, &ok, &v)
             }
             ("Instant", "since") => {
                 let (a, b) = (arg(0)?, arg(1)?);
                 if a.ty != ValTy::Instant || b.ty != ValTy::Instant {
                     return refuse();
                 }
-                self.checked("sub", &a.op, &b.op, loc)
+                self.checked("sub", &a.op, &b.op, ValTy::Duration, loc)
+            }
+            ("Instant", "plus" | "minus") => {
+                let (a, d) = (arg(0)?, arg(1)?);
+                if a.ty != ValTy::Instant || d.ty != ValTy::Duration {
+                    return refuse();
+                }
+                let op = if name == "plus" { "add" } else { "sub" };
+                self.checked(op, &a.op, &d.op, ValTy::Instant, loc)
+            }
+            ("Instant", "to_rfc3339") => {
+                let a = arg(0)?;
+                if a.ty != ValTy::Instant {
+                    return refuse();
+                }
+                let args = format!("i64 {}", a.op);
+                self.text_call("agl_rt_to_rfc3339", &args, ValTy::Str)
             }
             ("Duration", "to_ms") => {
                 let d = arg(0)?;
@@ -106,6 +154,27 @@ impl Fn<'_, '_> {
                 let t = self.t();
                 self.line(&format!("{t} = sdiv i64 {}, {NS_PER_MS}", d.op));
                 Ok(V { op: t, ty: INT })
+            }
+            ("Duration", "to_seconds") => {
+                let d = arg(0)?;
+                if d.ty != ValTy::Duration {
+                    return refuse();
+                }
+                let (f, t) = (self.t(), self.t());
+                self.line(&format!("{f} = sitofp i64 {} to double", d.op));
+                let sec = super::float::float_const(1e9, FloatTy::Float);
+                self.line(&format!("{t} = fdiv double {f}, {sec}"));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Float(FloatTy::Float),
+                })
+            }
+            ("Duration", "times") => {
+                let (d, n) = (arg(0)?, arg(1)?);
+                if d.ty != ValTy::Duration || n.ty != INT {
+                    return refuse();
+                }
+                self.checked("mul", &d.op, &n.op, ValTy::Duration, loc)
             }
             _ => refuse(),
         }
@@ -127,9 +196,9 @@ impl Fn<'_, '_> {
         self.build(&res, Some(0), &[V::unit()])
     }
 
-    /// The `Duration` `a op b` (`add`, `sub` or `mul` on `i64`s), trapping
-    /// `Overflow` past `Int`'s range as `agl run` does.
-    pub(super) fn checked(&mut self, op: &str, a: &str, b: &str, loc: Loc) -> R<V> {
+    /// The `ty` (`Duration` or `Instant`) `a op b` (`add`, `sub` or `mul`
+    /// on `i64`s), trapping `Overflow` past `Int`'s range as `agl run` does.
+    pub(super) fn checked(&mut self, op: &str, a: &str, b: &str, ty: ValTy, loc: Loc) -> R<V> {
         let pair = self.t();
         self.line(&format!(
             "{pair} = call {{ i64, i1 }} @llvm.s{op}.with.overflow.i64(i64 {a}, i64 {b})"
@@ -140,14 +209,16 @@ impl Fn<'_, '_> {
         let (ovf, fits) = (self.label("ovf"), self.label("fits"));
         self.line(&format!("br i1 {bad}, label %{ovf}, label %{fits}"));
         self.start(&ovf);
-        self.trap("Overflow", "the result does not fit `Duration`", loc)?;
+        let what = self.m.show_ty(&ty);
+        self.trap(
+            "Overflow",
+            &format!("the result does not fit `{what}`"),
+            loc,
+        )?;
         self.start(&fits);
         let t = self.t();
         self.line(&format!("{t} = extractvalue {{ i64, i1 }} {pair}, 0"));
-        Ok(V {
-            op: t,
-            ty: ValTy::Duration,
-        })
+        Ok(V { op: t, ty })
     }
 
     /// `Log` at `level` with the message `vals[1]` and, `with`, the field

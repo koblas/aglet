@@ -33,6 +33,7 @@ mod list;
 mod sched;
 mod stream;
 mod text;
+mod time;
 mod trace;
 mod tree;
 mod unwind;

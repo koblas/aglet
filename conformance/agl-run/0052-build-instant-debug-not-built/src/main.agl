@@ -2,9 +2,8 @@ module app
 
 import std.string
 
-// `string.debug` of an `Instant` writes `time.parse_rfc3339(…)`, whose
-// text is not compiled yet: `agl build` refuses this at the call (BK-4);
-// it stays on build-skip.
+// `string.debug` of an `Instant` writes `time.parse_rfc3339(…)` (decision
+// SM-5) under `agl build` as under `agl run` (design 762).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let now = io.clock.now()
   io.console.print(f"{string.debug([now]).len() > 0}")?

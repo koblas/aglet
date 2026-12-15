@@ -562,6 +562,9 @@ pub(crate) fn base_name(path: &str) -> &str {
 }
 
 // ---- RFC 3339 (decision SM-3) ----
+//
+// `agl-rt/src/time.rs` mirrors the civil-date helpers, the parse grammar and
+// the writer below for `agl build`: change one, change the other.
 
 fn days_from_civil(y: i128, m: i128, d: i128) -> i128 {
     let y = if m <= 2 { y - 1 } else { y };

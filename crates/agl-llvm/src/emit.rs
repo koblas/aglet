@@ -807,6 +807,9 @@ declare void @agl_rt_set_depth(i64)
 declare void @agl_rt_concat(ptr, ptr, ptr)
 declare void @agl_rt_show_int(ptr, i64, i32)
 declare void @agl_rt_show_duration(ptr, i64, i32)
+declare void @agl_rt_to_rfc3339(ptr, i64)
+declare void @agl_rt_debug_instant(ptr, i64)
+declare i1 @agl_rt_parse_rfc3339(ptr, ptr)
 declare void @agl_rt_quote(ptr, ptr)
 declare void @agl_rt_cap(ptr, ptr)
 declare i64 @agl_rt_args_len()
@@ -1809,8 +1812,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             // A function value shows no more than that it is one.
             ValTy::Fn(..) => Ok(self.lit(b"<fn>")),
-            // Written as `time.parse_rfc3339(…)`, whose text is not built.
-            ValTy::Instant => no("the literal text of an `Instant`", None),
+            ValTy::Instant => {
+                let a = format!("i64 {}", v.op);
+                self.text_call("agl_rt_debug_instant", &a, ValTy::Str)
+            }
             other => no(
                 format!("a contract report showing `{}`", self.m.show_ty(other)),
                 None,
@@ -3899,7 +3904,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             ValTy::Duration if matches!(op, BinOp::Add | BinOp::Sub) => {
                 let name = if op == BinOp::Add { "add" } else { "sub" };
-                return self.checked(name, &a.op, &b.op, loc);
+                return self.checked(name, &a.op, &b.op, ValTy::Duration, loc);
             }
             // Nanoseconds in an `Int`: ordered as signed integers.
             ValTy::Instant | ValTy::Duration if cmp(true, op).is_some() => {
@@ -4697,11 +4702,12 @@ mod tests {
     #[test]
     fn a_queued_printer_refuses_at_the_expression_that_asked_for_it() {
         let (prog, ir) = emit(
-            "import std.string\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let a = io.clock.now()\n  io.console.print(string.debug([a]))?\n  return Ok(())\n}\n",
+            "fn f(xs: List<Seq<Int>>; k: Int) -> Int\n  requires k > 0\n{\n  return 1\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let _ = f([[1].seq()], k: args.len())\n  return Ok(())\n}\n",
         );
         let text = ir.unwrap_err().text(&prog);
         assert!(
-            text.starts_with("agl: src/main.agl:7:20: the literal text of an `Instant`"),
+            // The `requires` clause whose report queued the list printer.
+            text.starts_with("agl: src/main.agl:4:3: a contract report showing `Seq<Int>`"),
             "{text}"
         );
     }

@@ -1,0 +1,21 @@
+module app
+
+import std.time
+
+// `Instant.minus` before the first `Instant` traps `Overflow` naming
+// `Instant`, not `Duration` (decision SM-5).
+fn pull(i: time.Instant, k: Int) -> time.Instant {
+  return i.minus(time.ns(k))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  match time.parse_rfc3339("1677-09-21T00:12:43.145224193Z") {
+    Some(i) => {
+      io.console.print(pull(i, k + 1).to_rfc3339())?
+      io.console.print(pull(i, k + 2).to_rfc3339())?
+    },
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

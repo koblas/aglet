@@ -1,0 +1,17 @@
+module app
+
+import std.time
+
+// `Duration.times` past `Int`'s range traps `Overflow` naming `Duration`
+// (decision SM-5).
+fn scale(d: time.Duration, k: Int) -> time.Duration {
+  return d.times(k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let hour = time.hours(k + 1)
+  io.console.print(f"{scale(hour, k + 2562047)}")?
+  io.console.print(f"{scale(hour, k + 2562048)}")?
+  return Ok(())
+}

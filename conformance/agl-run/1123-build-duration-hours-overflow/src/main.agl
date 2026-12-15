@@ -1,0 +1,16 @@
+module app
+
+import std.time
+
+// `time.hours` of a count whose nanoseconds pass `Int`'s range traps
+// `Overflow` naming `Duration` (decision SM-5).
+fn span(k: Int) -> time.Duration {
+  return time.hours(k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.console.print(f"{span(k + 2562047)}")?
+  io.console.print(f"{span(k + 2562048)}")?
+  return Ok(())
+}

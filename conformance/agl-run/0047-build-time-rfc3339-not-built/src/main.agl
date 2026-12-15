@@ -2,8 +2,8 @@ module app
 
 import std.time
 
-// `std.time` members beyond `ms`, `since`, `to_ms` and comparison are not
-// compiled yet: `agl build` refuses this (BK-4); it stays on build-skip.
+// `Instant.to_rfc3339` of the clock's `now` under `agl build` (decision SM-3;
+// design 762).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.clock.sleep(time.ms(1))?
   let text = io.clock.now().to_rfc3339()
