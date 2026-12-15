@@ -15,3 +15,5 @@
 0121-build-stream-maker-value-not-built stream makers as values (ST-15), outside design 743 (#749)
 0122-build-assign-boxed-field-not-built assigning a boxed field, shared and never written in place (BK-12, BK-30)
 0123-build-union-variant-pattern-not-built a constructor pattern on a union whose name two members carry: the lowered pattern names no member (#750)
+0131-build-mut-fn-param-not-built a function value with a `mut` or `take` parameter (BK-4); its refusal is pinned in `build-stderr` (BK-50)
+1099-build-rand-param-not-built rand: not built under the real `Io` by `agl run` either (AR-6); refused at the member call, not the `Rand` parameter, pinned in `build-stderr` (BK-50)

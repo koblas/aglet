@@ -3071,6 +3071,12 @@ pub(crate) const ACCESSORS: &[(&str, &str, &str)] = &[
     ("Group", "io", "Io"),
 ];
 
+/// Whether `name` is `Io` or a capability member an `Io` accessor gives
+/// (`Console`, `Clock`, …): the compiled backend's `Io` token (BK-50).
+pub(crate) fn is_io_member(name: &str) -> bool {
+    name == "Io" || ACCESSORS.iter().any(|(o, _, t)| *o == "Io" && *t == name)
+}
+
 /// The type of accessor `name` of capability `t`.
 fn accessor(t: &Ty, name: &str) -> Option<Ty> {
     let Ty::Named(Def::Prelude(c), _) = t else {

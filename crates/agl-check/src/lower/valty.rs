@@ -42,8 +42,10 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
             .iter()
             .position(|q| q == p)
             .and_then(|i| u32::try_from(i).ok())
-            .map_or_else(|| ValTy::Other(format!("{t:?}")), ValTy::Param),
-        Ty::Named(Def::Prelude("Io"), _) => ValTy::Io,
+            .map_or_else(|| other(t), ValTy::Param),
+        // A capability member is the scope it came from, as `io.console`
+        // is: BK-31's `Io` token, its members told apart by name (#730).
+        Ty::Named(Def::Prelude(n), _) if crate::types::is_io_member(n) => ValTy::Io,
         Ty::Named(Def::Prelude("Group"), _) => ValTy::Group,
         Ty::Named(
             d @ (Def::Prelude("Task" | "Sender" | "Receiver") | Def::Std("task", "Locked")),
@@ -57,7 +59,7 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 ValTy::Receiver(Box::new(walk(ids, x, params, depth + 1)))
             }
             (Def::Std(..), [x]) => ValTy::Locked(Box::new(walk(ids, x, params, depth + 1))),
-            _ => ValTy::Other(format!("{t:?}")),
+            _ => other(t),
         },
         Ty::Named(Def::Std("time", "Instant"), _) => ValTy::Instant,
         Ty::Named(Def::Std("time", "Duration"), _) => ValTy::Duration,
@@ -74,7 +76,7 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 ("Set", [item]) => ValTy::Set(one(item)),
                 ("Seq", [item]) => ValTy::Seq(one(item)),
                 ("Map", [k, v]) => ValTy::Map(one(k), one(v)),
-                _ => ValTy::Other(format!("{t:?}")),
+                _ => other(t),
             }
         }
         // A `mut` or `take` parameter has no compiled form yet.
@@ -87,7 +89,7 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         Ty::Named(Def::Pkg { .. }, _) if ids.env.refinement_base(t).is_some() => {
             match ids.env.refinement_base(t) {
                 Some(base) => walk(ids, &base, params, depth + 1),
-                None => ValTy::Other(format!("{t:?}")),
+                None => other(t),
             }
         }
         Ty::Named(def, args) => match named(ids.ids, def) {
@@ -95,10 +97,16 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 ty,
                 args: all(args),
             },
-            None => ValTy::Other(format!("{t:?}")),
+            None => other(t),
         },
-        Ty::Unknown | Ty::Fn(..) | Ty::Var(_) => ValTy::Other(format!("{t:?}")),
+        Ty::Unknown | Ty::Fn(..) | Ty::Var(_) => other(t),
     }
+}
+
+/// The [`ValTy::Other`] of `t`, which a refusal names as a program
+/// writes it, never in the compiler's debug form (#730).
+fn other(t: &Ty) -> ValTy {
+    ValTy::Other(crate::types::plain(t))
 }
 
 fn prim(p: Prim) -> ValTy {

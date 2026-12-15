@@ -1,0 +1,15 @@
+module app
+
+// A function value whose parameter is `mut` has no compiled form yet:
+// `agl build` refuses it, naming the type as the program writes it, never
+// in the compiler's debug form (#730).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var xs = [1, 2]
+  apply(fn(mut ys: List<Int>) -> () { ys.push(3) }, mut xs)
+  io.console.print(f"{xs.len()}")?
+  return Ok(())
+}
+
+fn apply(f: fn(mut List<Int>) -> (), xs: mut List<Int>) {
+  f(mut xs)
+}
