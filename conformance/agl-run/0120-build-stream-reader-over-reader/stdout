@@ -1,0 +1,6 @@
+ab
+line one
+line two three
+line four
+Some(bytes.from_hex("7879"))
+closed

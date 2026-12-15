@@ -39,7 +39,7 @@ const MAX_DEPTH: usize = 2_000;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 10;
+const SITE_KINDS: usize = 16;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -53,6 +53,12 @@ enum Site {
     ReadLine = 7,
     Lines = 8,
     Chunks = 9,
+    Peek = 10,
+    ReadExact = 11,
+    ReadUntil = 12,
+    ReadAll = 13,
+    ReadInto = 14,
+    Fill = 15,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -764,6 +770,12 @@ declare void @agl_rt_reader_drop(ptr)
 declare void @agl_rt_reader_close(ptr)
 declare i32 @agl_rt_reader_read(ptr, i64, ptr, ptr, i32)
 declare i32 @agl_rt_reader_read_line(ptr, ptr, ptr, i32)
+declare ptr @agl_rt_reader_reader(ptr, i64)
+declare i32 @agl_rt_memory_fill(ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_reader_peek(ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_reader_read_exact(ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_reader_read_until(ptr, i64, i64, ptr, ptr, i32)
+declare i32 @agl_rt_reader_read_all(ptr, i64, ptr, ptr, i32)
 declare i64 @agl_rt_select(ptr, i64, i32)
 declare void @agl_rt_end_drop(ptr)
 declare ptr @agl_rt_locked(ptr, i64, ptr)
@@ -4036,6 +4048,11 @@ impl<'m, 'p> Fn<'m, 'p> {
             Some(self.list_member(owner, name, args, loc, ord, want)?)
         } else if matches!(owner, "Map" | "Set") {
             Some(self.tree_member(owner, name, args, loc, ord, want)?)
+        } else if matches!(
+            (owner, name),
+            ("Reader", "read_into" | "fill") | ("Memory", "fill")
+        ) {
+            Some(self.stream_into(owner, name, args, loc)?)
         } else {
             None
         };
@@ -4544,7 +4561,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 10);
+        assert_eq!(SITE_KINDS, 16);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4555,6 +4572,12 @@ mod tests {
             (Site::ReadLine, 7, "read_line"),
             (Site::Lines, 8, "lines"),
             (Site::Chunks, 9, "chunks"),
+            (Site::Peek, 10, "peek"),
+            (Site::ReadExact, 11, "read_exact"),
+            (Site::ReadUntil, 12, "read_until"),
+            (Site::ReadAll, 13, "read_all"),
+            (Site::ReadInto, 14, "read_into"),
+            (Site::Fill, 15, "fill"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");

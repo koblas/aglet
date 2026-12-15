@@ -1,0 +1,5 @@
+bytes.from_hex("616263")
+exact err Ended
+Some(bytes.from_hex("616263"))
+bytes.from_hex("616263")
+Some(3) bytes.from_hex("616263")

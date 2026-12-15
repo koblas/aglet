@@ -1,0 +1,26 @@
+module app
+
+import std.stream
+
+// Design 749: stream writers stay refused by `agl build` (decision BK-4)
+// until #757.
+pub resource type Count = { n: Int }
+
+impl stream.Sink for Count {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + data.len()
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Count(0))
+  w.write_string("abc")?
+  w.finish()?
+  io.console.print("done")?
+  return Ok(())
+}

@@ -1,5 +1,5 @@
-//! `std.stream` readers over memory and package sources (DOC-SPEC 13,
-//! "Streams"; design 743), each a call into `agl-rt`'s `stream.rs`. A
+//! `std.stream` readers over memory, package sources and other readers
+//! (DOC-SPEC 13, "Streams"; designs 743, 749), each a call into `agl-rt`'s `stream.rs`. A
 //! `Reader` and a `Memory` are pointers to counted runtime objects; the
 //! buffer and line logic is the runtime's. A package source is boxed into
 //! the reader with its type's fill thunk, a helper that calls the
@@ -8,7 +8,7 @@
 
 use super::helper::Helper;
 use super::{Fn, R, Site, V, no};
-use agl_ir::{FuncId, Loc, Shape, StreamImpl, ValTy};
+use agl_ir::{Arg, FuncId, IntTy, Loc, Shape, StreamImpl, ValTy};
 
 /// Runtime codes (`agl-rt` `stream.rs`).
 const NONE: i32 = 0;
@@ -17,6 +17,31 @@ const ERR: i32 = 2;
 const CONTRACT: i32 = 3;
 const NOT_UTF8: i32 = 4;
 const TRAP: i32 = 5;
+const ENDED: i32 = 6;
+const TOO_LONG: i32 = 7;
+
+const INT: ValTy = ValTy::Int(IntTy::Int);
+
+/// What a read's `SOME` and `NONE` give as its `Ok` value.
+enum Got<'a> {
+    /// `Option<payload>`, the payload read from `out`.
+    Maybe(ValTy),
+    /// The `Bytes` read from `out`; the read never gives `NONE`.
+    Bytes,
+    /// `Option<Int>`, the count: the bytes replace the `Bytes` at `slot`,
+    /// released first when the slot is `owned`, and `NONE` empties it.
+    Into { slot: &'a str, owned: bool },
+}
+
+/// What a read's codes past `NOT_UTF8` mean.
+#[derive(Clone, Copy)]
+enum Short<'a> {
+    Never,
+    /// `ENDED`: `stream.Ended` (ST-11).
+    Ended,
+    /// `TOO_LONG`: `Failed("more than <max> bytes")` (ST-9).
+    Past(&'a V),
+}
 
 /// The `stream.Failed` reasons for `CONTRACT` and `NOT_UTF8`, shared by
 /// `Reader.read` and the reading tasks.
@@ -46,7 +71,7 @@ const ENV_SITE: usize = 6;
 impl Fn<'_, '_> {
     /// `owner.name` of `stream`, `Reader` or `Memory` on the evaluated
     /// arguments `vals`; `source` is the package source a maker is made
-    /// over. The members outside design 743 are refused (#749).
+    /// over. Writers (#757) and other members are refused.
     pub(super) fn stream_member(
         &mut self,
         owner: &str,
@@ -74,11 +99,53 @@ impl Fn<'_, '_> {
             }
             ("Reader", "read", [r, max]) if r.ty == ValTy::Reader => {
                 let call = format!("@agl_rt_reader_read(ptr {}, i64 {}", r.op, max.op);
-                self.reader_read(&call, ValTy::Bytes, Site::Read, loc)
+                self.reader_read(
+                    &call,
+                    Got::Maybe(ValTy::Bytes),
+                    Short::Never,
+                    Site::Read,
+                    loc,
+                )
             }
             ("Reader", "read_line", [r]) if r.ty == ValTy::Reader => {
                 let call = format!("@agl_rt_reader_read_line(ptr {}", r.op);
-                self.reader_read(&call, ValTy::Str, Site::ReadLine, loc)
+                self.reader_read(
+                    &call,
+                    Got::Maybe(ValTy::Str),
+                    Short::Never,
+                    Site::ReadLine,
+                    loc,
+                )
+            }
+            ("Reader", "peek", [r, count]) if r.ty == ValTy::Reader => {
+                let call = format!("@agl_rt_reader_peek(ptr {}, i64 {}", r.op, count.op);
+                self.reader_read(&call, Got::Bytes, Short::Never, Site::Peek, loc)
+            }
+            ("Reader", "read_exact", [r, count]) if r.ty == ValTy::Reader => {
+                let call = format!("@agl_rt_reader_read_exact(ptr {}, i64 {}", r.op, count.op);
+                self.reader_read(&call, Got::Bytes, Short::Ended, Site::ReadExact, loc)
+            }
+            ("Reader", "read_until", [r, d, max]) if r.ty == ValTy::Reader => {
+                let ValTy::Int(it) = d.ty else {
+                    return no("`Reader.read_until` with this delimiter", Some(loc));
+                };
+                let d = self.widen64(d, it)?;
+                let call = format!(
+                    "@agl_rt_reader_read_until(ptr {}, i64 {d}, i64 {}",
+                    r.op, max.op
+                );
+                let got = Got::Maybe(ValTy::Bytes);
+                self.reader_read(&call, got, Short::Never, Site::ReadUntil, loc)
+            }
+            ("Reader", "read_all", [r, max]) if r.ty == ValTy::Reader => {
+                let call = format!("@agl_rt_reader_read_all(ptr {}, i64 {}", r.op, max.op);
+                self.reader_read(&call, Got::Bytes, Short::Past(max), Site::ReadAll, loc)
+            }
+            // A boxed reader is the reader: every package fill is already
+            // an indirect call (BK-49, BK-51). The result is one more owner.
+            ("Reader", "boxed", [r]) if r.ty == ValTy::Reader => {
+                self.retain(r)?;
+                Ok(r.clone())
             }
             ("Reader", "close", [r]) if r.ty == ValTy::Reader => {
                 self.line(&format!("call void @agl_rt_reader_close(ptr {})", r.op));
@@ -89,9 +156,9 @@ impl Fn<'_, '_> {
     }
 
     /// `Reader.over` or `Reader.sized` (`name`) of `src` with a buffer of
-    /// `size` bytes: a `Memory`, or a package value boxed into the reader
-    /// with an owner of its own. Any other source is refused, never read
-    /// as a `Memory`.
+    /// `size` bytes: a `Memory`, a `Reader`, or a package value boxed into
+    /// the reader with an owner of its own. Any other source is refused,
+    /// never read as a `Memory`.
     fn reader_over(
         &mut self,
         name: &str,
@@ -105,6 +172,12 @@ impl Fn<'_, '_> {
             (ValTy::Memory, _) => {
                 self.line(&format!(
                     "{r} = call ptr @agl_rt_reader_memory(ptr {}, i64 {size})",
+                    src.op
+                ));
+            }
+            (ValTy::Reader, _) => {
+                self.line(&format!(
+                    "{r} = call ptr @agl_rt_reader_reader(ptr {}, i64 {size})",
                     src.op
                 ));
             }
@@ -159,6 +232,13 @@ impl Fn<'_, '_> {
 
     /// `stream.Failed(reason)` as `stream.Error | Cancelled`.
     fn failed(&mut self, reason: &[u8], err: &ValTy, loc: Loc) -> R<V> {
+        let s = self.lit(reason);
+        self.stream_err("Failed", &[s], err, loc)
+    }
+
+    /// `stream.<variant>(fields)`, which it takes, as `stream.Error |
+    /// Cancelled`.
+    fn stream_err(&mut self, variant: &str, fields: &[V], err: &ValTy, loc: Loc) -> R<V> {
         let Some(e) = self.m.prog.std_type("stream.Error") else {
             return no("`stream.Error`", Some(loc));
         };
@@ -166,22 +246,82 @@ impl Fn<'_, '_> {
         let Shape::Sum(vs) = &info.shape else {
             return no("`stream.Error`", Some(loc));
         };
-        let Some(v) = vs.iter().position(|v| v.name == "Failed") else {
-            return no("`stream.Failed`", Some(loc));
+        let Some(v) = vs.iter().position(|v| v.name == variant) else {
+            return no(format!("`stream.{variant}`"), Some(loc));
         };
         let et = ValTy::Named {
             ty: e,
             args: Vec::new(),
         };
-        let s = self.lit(reason);
-        let ev = self.build(&et, Some(v), &[s])?;
+        let ev = self.build(&et, Some(v), fields)?;
         self.coerce(ev, err, Some(loc))
     }
 
+    /// `Reader.read_into`, `Reader.fill` or `Memory.fill` (`owner.name`)
+    /// on `args`: receiver, `mut` buffer, `max:`. A read whose bytes
+    /// replace the buffer's, which `None` empties and an `Err` leaves as
+    /// it was (ST-4); gives the count.
+    pub(super) fn stream_into(&mut self, owner: &str, name: &str, args: &[Arg], loc: Loc) -> R<V> {
+        let refuse = || no(format!("`{owner}.{name}` with these arguments"), Some(loc));
+        let [recv, buf @ Arg::Mut(p), Arg::Value(max)] = args else {
+            return refuse();
+        };
+        // `fill` is the `Source` member, whose receiver is `mut`: the
+        // reader or memory is read where it is.
+        let (r, held) = match recv {
+            Arg::Mut(_) => {
+                let (s, t) = self.place_slot(recv, loc)?;
+                (self.load(t, &s)?, None)
+            }
+            Arg::Value(x) => {
+                let r = self.expr(x, None)?;
+                if matches!(r.ty, ValTy::Never) {
+                    return Ok(V::never());
+                }
+                let held = if self.made(x, &r) {
+                    self.hold(&r)?
+                } else {
+                    None
+                };
+                (r, held)
+            }
+        };
+        let m = self.expr(max, Some(&INT))?;
+        if matches!(m.ty, ValTy::Never) {
+            self.unhold(held, false)?;
+            return Ok(V::never());
+        }
+        let (func, site) = match (owner, &r.ty) {
+            ("Reader", ValTy::Reader) if name == "fill" => ("agl_rt_reader_read", Site::Fill),
+            ("Reader", ValTy::Reader) => ("agl_rt_reader_read", Site::ReadInto),
+            ("Memory", ValTy::Memory) => ("agl_rt_memory_fill", Site::Fill),
+            _ => return refuse(),
+        };
+        let (slot, t) = self.place_slot(buf, loc)?;
+        if t != ValTy::Bytes {
+            return refuse();
+        }
+        let owned = self.owned.contains(&p.root);
+        let call = format!("@{func}(ptr {}, i64 {}", r.op, m.op);
+        let got = Got::Into { slot: &slot, owned };
+        let v = self.reader_read(&call, got, Short::Never, site, loc);
+        let live = v.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        self.unhold(held, live)?;
+        v
+    }
+
     /// A read through runtime call `call` (its arguments before `out`,
-    /// `err` and the site), giving `Result<Option<payload>, stream.Error |
-    /// Cancelled>`; a trap in a package `fill` is raised again here.
-    fn reader_read(&mut self, call: &str, payload: ValTy, site: Site, loc: Loc) -> R<V> {
+    /// `err` and the site), giving `Result<ok, stream.Error | Cancelled>`
+    /// where `got` says what `ok` is and `short` what codes past
+    /// `NOT_UTF8` mean; a trap in a package `fill` is raised again here.
+    fn reader_read(
+        &mut self,
+        call: &str,
+        got: Got<'_>,
+        short: Short<'_>,
+        site: Site,
+        loc: Loc,
+    ) -> R<V> {
         let err = self.stream_error_ty(loc)?;
         let el = self.lty(&err)?;
         let out = self.alloca("%str");
@@ -200,18 +340,39 @@ impl Fn<'_, '_> {
         self.line(&format!("{p} = call i1 @agl_rt_pending()"));
         self.raise()?;
         self.start(&fine);
+        let payload = match &got {
+            Got::Maybe(p) => p.clone(),
+            Got::Bytes => ValTy::Bytes,
+            Got::Into { .. } => INT,
+        };
         let opt = ValTy::Named {
             ty: self.m.prog.prelude.option,
             args: vec![payload.clone()],
         };
+        let ok = match got {
+            Got::Bytes => ValTy::Bytes,
+            _ => opt.clone(),
+        };
         let res = ValTy::Named {
             ty: self.m.prog.prelude.result,
-            args: vec![opt.clone(), err.clone()],
+            args: vec![ok, err.clone()],
         };
         let rl = self.lty(&res)?;
         let slot = self.alloca(&rl);
         let done = self.label("readdone");
-        let codes = [NONE, SOME, ERR, CONTRACT, NOT_UTF8];
+        // The first code is the switch's default.
+        let mut codes = match got {
+            Got::Bytes => vec![SOME, ERR, CONTRACT],
+            _ => vec![NONE, SOME, ERR, CONTRACT],
+        };
+        if payload == ValTy::Str {
+            codes.push(NOT_UTF8);
+        }
+        match short {
+            Short::Never => {}
+            Short::Ended => codes.push(ENDED),
+            Short::Past(_) => codes.push(TOO_LONG),
+        }
         let labels: Vec<String> = codes.iter().map(|_| self.label("readcase")).collect();
         let cases: Vec<String> = codes
             .iter()
@@ -227,20 +388,50 @@ impl Fn<'_, '_> {
         let trace = at * super::SITE_KINDS + site as usize;
         for (code, l) in codes.iter().zip(&labels) {
             self.start(l);
-            let r = match *code {
-                NONE => {
+            let r = match (*code, &got) {
+                (NONE, _) => {
+                    if let Got::Into { slot: b, owned } = got {
+                        if owned {
+                            self.release_at(b, &ValTy::Bytes)?;
+                        }
+                        self.line(&format!("store %str zeroinitializer, ptr {b}"));
+                    }
                     let o = self.build(&opt, Some(1), &[])?;
                     self.build(&res, Some(0), &[o])?
                 }
-                SOME => {
+                (SOME, Got::Bytes) => {
+                    let v = self.load(ValTy::Bytes, &out)?;
+                    self.build(&res, Some(0), &[v])?
+                }
+                (SOME, Got::Into { slot: b, owned }) => {
+                    let v = self.load(ValTy::Bytes, &out)?;
+                    if *owned {
+                        self.release_at(b, &ValTy::Bytes)?;
+                    }
+                    self.line(&format!("store %str {}, ptr {b}", v.op));
+                    let n = self.t();
+                    self.line(&format!("{n} = extractvalue %str {}, 2", v.op));
+                    let o = self.build(&opt, Some(0), &[V { op: n, ty: INT }])?;
+                    self.build(&res, Some(0), &[o])?
+                }
+                (SOME, Got::Maybe(_)) => {
                     let v = self.load(payload.clone(), &out)?;
                     let o = self.build(&opt, Some(0), &[v])?;
                     self.build(&res, Some(0), &[o])?
                 }
-                _ => {
-                    let e = match *code {
-                        ERR => self.load(err.clone(), &errp)?,
-                        CONTRACT => self.failed(CONTRACT_REASON, &err, loc)?,
+                (code, _) => {
+                    let e = match (code, short) {
+                        (ERR, _) => self.load(err.clone(), &errp)?,
+                        (CONTRACT, _) => self.failed(CONTRACT_REASON, &err, loc)?,
+                        (ENDED, _) => self.stream_err("Ended", &[], &err, loc)?,
+                        (TOO_LONG, Short::Past(max)) => {
+                            let a = self.lit(b"more than ");
+                            let n = self.show(max, Some(loc))?;
+                            let a = self.concat(&a, &n)?;
+                            let b = self.lit(b" bytes");
+                            let reason = self.concat(&a, &b)?;
+                            self.stream_err("Failed", &[reason], &err, loc)?
+                        }
                         _ => self.failed(NOT_UTF8_REASON, &err, loc)?,
                     };
                     self.build(&res, Some(1), &[e])?
@@ -637,8 +828,8 @@ mod tests {
     #[test]
     fn codes_keep_the_numbers_the_runtime_returns() {
         assert_eq!(
-            (NONE, SOME, ERR, CONTRACT, NOT_UTF8, TRAP),
-            (0, 1, 2, 3, 4, 5)
+            (NONE, SOME, ERR, CONTRACT, NOT_UTF8, TRAP, ENDED, TOO_LONG),
+            (0, 1, 2, 3, 4, 5, 6, 7)
         );
         assert_eq!((FILL_NONE, FILL_ERR, FILL_TRAP), (-1, -2, -3));
     }

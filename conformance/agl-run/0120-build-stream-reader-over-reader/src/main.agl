@@ -1,0 +1,55 @@
+module app
+
+import std.stream
+import std.string
+
+// DOC-SPEC 13: `Reader<S>` implements `Source`, so a reader reads another
+// reader, to any depth. A line crosses the inner readers' refills; `close`
+// of the outer reader closes the inner ones too (decision ST-1).
+pub resource type Up = { inner: stream.Reader<stream.Memory>, fills: Int }
+
+impl stream.Source for Up {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.fills = self.fills + 1
+    return self.inner.fill(mut buffer, max: max)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let inner = stream.Reader.sized(take stream.memory("ab\ncd\n".to_bytes()), buffer: 2)
+  let r = stream.Reader.over(take inner)
+  match r.read_line()? {
+    Some(line) => io.console.print(line)?,
+    None => io.console.print("none")?,
+  }
+
+  let deep = stream.Reader
+    .sized(
+      take stream.Reader
+        .sized(
+          take stream.Reader
+            .sized(take stream.memory("one\ntwo three\nfour".to_bytes()), buffer: 3),
+          buffer: 2,
+        ),
+      buffer: 5,
+    )
+  read: while true {
+    match deep.read_line()? {
+      Some(line) => io.console.print(f"line {line}")?,
+      None => break read,
+    }
+  }
+
+  let pkg = stream.Reader
+    .sized(
+      take Up(inner: stream.Reader.over(take stream.memory("xyz\n".to_bytes())), fills: 0),
+      buffer: 2,
+    )
+  let outer = stream.Reader.over(take pkg)
+  io.console.print(f"{string.debug(outer.read_until(121, max: 10)?)}")?
+  outer.close()
+  io.console.print("closed")?
+  return Ok(())
+}

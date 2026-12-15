@@ -1,0 +1,4 @@
+exact err Failed("boom")
+next Some(bytes.from_hex("313b323b"))
+all err Failed("boom")
+next Some(bytes.from_hex("343b"))

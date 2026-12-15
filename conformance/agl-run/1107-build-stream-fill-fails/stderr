@@ -1,0 +1,4 @@
+error: Failed("boom")
+  return trace:
+    src/main.agl:29:11  fill
+    src/main.agl:29:34  ?
