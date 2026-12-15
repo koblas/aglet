@@ -1,0 +1,34 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 15 Trap row: a package `finish` run by `Writer.finish` at
+// the call limit traps StackOverflow at the `finish`, the same under
+// both builds.
+
+pub resource type Tally = { s: String }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+fn down(w: take stream.Writer<Tally>, k: Int) -> Result<(), stream.Error | Cancelled> {
+  if k == 0 {
+    return w.finish()
+  }
+  return down(take w, k - 1)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Tally("abc"))
+  io.console.print("before")?
+  down(take w, 3 + args.len())?
+  io.console.print("after")?
+  return Ok(())
+}

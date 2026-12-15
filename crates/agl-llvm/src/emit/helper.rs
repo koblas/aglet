@@ -50,6 +50,13 @@ pub(super) enum Helper {
     /// thunk of a package source type, its `fill` the function
     /// ([`Fn::fill_body`]).
     Fill(agl_ir::FuncId),
+    /// `i64 (ptr value, ptr data, ptr err, i32 site)`: the drain thunk of
+    /// a package sink type, its `drain` the function ([`Fn::sink_body`]).
+    Drain(agl_ir::FuncId),
+    /// `i64 (ptr value, ptr err, i32 site)`: the finish thunk of a
+    /// package sink type, its `finish` the function, which takes the value
+    /// ([`Fn::sink_body`]).
+    Finish(agl_ir::FuncId),
     /// `i32 (ptr task, ptr func, ptr env, ptr slot)`: the entry of the
     /// task `g.chunks` (true) or `g.lines` (false) starts, the type its
     /// messages ([`Fn::pump_body`]).
@@ -88,6 +95,7 @@ impl Module<'_> {
                 | ValTy::Receiver(_)
                 | ValTy::Locked(_)
                 | ValTy::Reader
+                | ValTy::Writer
                 | ValTy::Memory => {
                     return true;
                 }
@@ -137,6 +145,7 @@ impl Fn<'_, '_> {
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
             | ValTy::Reader
+            | ValTy::Writer
             | ValTy::Memory => {
                 let p = v.op.clone();
                 self.inc(&p);
@@ -189,6 +198,7 @@ impl Fn<'_, '_> {
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
             | ValTy::Reader
+            | ValTy::Writer
             | ValTy::Memory => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
@@ -259,12 +269,14 @@ impl Fn<'_, '_> {
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
             | ValTy::Reader
+            | ValTy::Writer
             | ValTy::Memory => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 let d = match t {
                     ValTy::Locked(_) => "@agl_rt_cell_drop",
                     ValTy::Reader => "@agl_rt_reader_drop",
+                    ValTy::Writer => "@agl_rt_writer_drop",
                     ValTy::Memory => "@agl_rt_memory_drop",
                     _ => "@agl_rt_end_drop",
                 };
@@ -406,6 +418,7 @@ fn direct(t: &ValTy) -> bool {
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
             | ValTy::Reader
+            | ValTy::Writer
             | ValTy::Memory
     )
 }
@@ -845,6 +858,22 @@ impl Fn<'_, '_> {
                 me.fill_body(&t, fill)?;
                 (
                     "i64 @h{k}(ptr %v, ptr %out, i64 %max, ptr %err, i32 %site)",
+                    Some("i64"),
+                    String::new(),
+                )
+            }
+            Helper::Drain(drain) => {
+                me.sink_body(&t, drain, true)?;
+                (
+                    "i64 @h{k}(ptr %v, ptr %data, ptr %err, i32 %site)",
+                    Some("i64"),
+                    String::new(),
+                )
+            }
+            Helper::Finish(finish) => {
+                me.sink_body(&t, finish, false)?;
+                (
+                    "i64 @h{k}(ptr %v, ptr %err, i32 %site)",
                     Some("i64"),
                     String::new(),
                 )

@@ -1,0 +1,67 @@
+module app
+
+import std.stream
+
+// Design 757: a drain that fails breaks the writer. Every later `write`,
+// `drain`, `flush`, `copy_to` into it and `finish` gives the kept error
+// again (ST-17), and a writer over a broken writer breaks too; the last reaches `main`'s `?`, whose return trace names
+// only that call (ST-28).
+pub resource type Refuses = { n: Int }
+
+impl stream.Sink for Refuses {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + 1
+    return Err(stream.Failed(f"refused {self.n}"))
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+fn text(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+// `n` bytes of `x`.
+fn xs(n: Int) -> Bytes {
+  var s = ""
+  var i = 0
+  while i < n {
+    s = f"{s}x"
+    i = i + 1
+  }
+  return s.to_bytes()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  // A writer over a writer: the inner writer's failed drain breaks the
+  // outer one too, and each keeps the error.
+  let v = stream.Writer.over(take stream.Writer.over(take Refuses(0)))
+  io.console.print(text(v.write(xs(9000))))?
+  io.console.print(text(v.flush()))?
+  io.console.print(text(v.write_string("x")))?
+  io.console.print(text(v.finish()))?
+
+  let w = stream.Writer.over(take Refuses(0))
+  w.write_string("kept")?
+  io.console.print(text(w.flush()))?
+  io.console.print(text(w.flush()))?
+  io.console.print(text(w.write_string("more")))?
+  io.console.print(text(w.drain("more".to_bytes())))?
+  let r = stream.Reader.over(take stream.memory("abc".to_bytes()))
+  let copied = match r.copy_to(w) {
+    Ok(n) => f"{n}",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+  io.console.print(copied)?
+  r.close()
+  w.finish()?
+  io.console.print("not reached")?
+  return Ok(())
+}

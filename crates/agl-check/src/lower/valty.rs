@@ -64,6 +64,7 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         Ty::Named(Def::Std("time", "Instant"), _) => ValTy::Instant,
         Ty::Named(Def::Std("time", "Duration"), _) => ValTy::Duration,
         Ty::Named(Def::Std("stream", "Reader"), _) => ValTy::Reader,
+        Ty::Named(Def::Std("stream", "Writer"), _) => ValTy::Writer,
         Ty::Named(Def::Std("stream", "Memory"), _) => ValTy::Memory,
         // `Natural`, `Positive` and `Byte` refine `Int`.
         Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => {

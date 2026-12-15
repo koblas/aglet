@@ -1,0 +1,97 @@
+module app
+
+import std.stream
+
+// Design 757: a writer left on a `?` exit is abandoned (ST-1): its
+// buffered bytes are dropped and its sink abandoned, never drained or
+// finished. Each sink here traps if any of its code runs, so a drop that
+// flushed or finished would end the program.
+pub resource type Broken = { n: Int }
+
+impl stream.Sink for Broken {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + 9223372036854775807
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    let _ = self.n + 9223372036854775807
+    return Ok(())
+  }
+}
+
+// Refuses every drain; traps if finished.
+pub resource type Refuses = { n: Int }
+
+impl stream.Sink for Refuses {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    return Err(stream.Failed("refused"))
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    let _ = self.n + 9223372036854775807
+    return Ok(())
+  }
+}
+
+// A package sink holding a boxed writer.
+pub resource type Relay requires finish = { out: stream.Writer<stream.Boxed> }
+
+impl stream.Sink for Relay {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    return self.out.write(data)
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return self.out.finish()
+  }
+}
+
+fn fails(why: String) -> Result<(), stream.Error | Cancelled> {
+  return Err(stream.Failed(why))
+}
+
+fn text(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+// A writer over a writer, with bytes buffered in both.
+fn nested(n: Int) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take stream.Writer.over(take Broken(n)))
+  w.write_string("x")?
+  w.flush()?
+  w.write_string("y")?
+  fails("nested")?
+  return w.finish()
+}
+
+// A package sink holding a boxed writer with bytes buffered.
+fn relayed(n: Int) -> Result<(), stream.Error | Cancelled> {
+  let inner = stream.Writer.over(take Broken(n)).boxed()
+  let w = stream.Writer.over(take Relay(inner))
+  w.write_string("x")?
+  w.flush()?
+  w.write_string("y")?
+  fails("relayed")?
+  return w.finish()
+}
+
+// A broken writer, left after `?` gave its kept error.
+fn broken(n: Int) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Refuses(n))
+  w.write_string("x")?
+  w.flush()?
+  return w.finish()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let n = args.len() + 1
+  io.console.print(text(nested(n)))?
+  io.console.print(text(relayed(n)))?
+  io.console.print(text(broken(n)))?
+  return Ok(())
+}

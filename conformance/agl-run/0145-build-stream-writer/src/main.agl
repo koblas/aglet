@@ -2,8 +2,8 @@ module app
 
 import std.stream
 
-// Design 749: stream writers stay refused by `agl build` (decision BK-4)
-// until #757.
+// Design 757 (#757): a writer over a package sink, the issue's example,
+// prints the same under both builds.
 pub resource type Count = { n: Int }
 
 impl stream.Sink for Count {

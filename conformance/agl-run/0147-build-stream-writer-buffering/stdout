@@ -1,0 +1,10 @@
+drains 8100,103,
+drains 8192,1,
+ok
+refused 8192
+refused 8192
+drains 10,9000,5,
+drains 5,3,
+drains 9000,4,
+drains 5,9000,
+drains 7,9000,

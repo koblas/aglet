@@ -381,6 +381,8 @@ pub enum ValTy {
     /// `stream.Reader<S>` for any `S`: every member works the same
     /// whatever the source (design 743).
     Reader,
+    /// `stream.Writer<K>` for any `K`, `Boxed` included (design 757).
+    Writer,
     /// `stream.Memory`, the source over bytes already held.
     Memory,
     /// The `n`th type parameter of the declaration a

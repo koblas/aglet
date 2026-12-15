@@ -1,0 +1,29 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 15 Trap row: a trap inside a package `drain`, reached through
+// `flush`, ends the program with the same report and status under both
+// builds.
+pub resource type Broken = { n: Int }
+
+impl stream.Sink for Broken {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + 9223372036854775807
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Broken(args.len() + 1))
+  w.write_string("x")?
+  io.console.print("before")?
+  w.flush()?
+  io.console.print("after")?
+  w.finish()?
+  return Ok(())
+}

@@ -19,6 +19,9 @@ const NOT_UTF8: i32 = 4;
 const TRAP: i32 = 5;
 const ENDED: i32 = 6;
 const TOO_LONG: i32 = 7;
+/// A writer member's `Ok`, and its kept error copied out (design 757).
+const OK: i32 = 0;
+const KEPT: i32 = 8;
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
@@ -53,7 +56,8 @@ const FILL_NONE: i64 = -1;
 const FILL_ERR: i64 = -2;
 const FILL_TRAP: i64 = -3;
 
-/// The buffer a reader has unless `sized` says (ST-3).
+/// The buffer a reader or writer has unless `sized` says (ST-3), and the
+/// most `copy_to` reads at a time, passed to `agl_rt_copy_to`.
 const BUFFER: i64 = 8192;
 
 /// The environment of a reading task: count, drop function, `taken`, the
@@ -151,8 +155,188 @@ impl Fn<'_, '_> {
                 self.line(&format!("call void @agl_rt_reader_close(ptr {})", r.op));
                 Ok(V::unit())
             }
+            ("Reader", "copy_to", [r, w]) if r.ty == ValTy::Reader && w.ty == ValTy::Writer => {
+                // Read a default buffer at a time (`agl-rt` `agl_rt_copy_to`).
+                let call = format!("@agl_rt_copy_to(ptr {}, ptr {}, i64 {BUFFER}", r.op, w.op);
+                self.writer_call(&call, true, Site::CopyTo, loc)
+            }
+            ("Writer", "over", [snk]) => self.writer_over(snk, source, loc),
+            ("Writer", "write" | "write_string", [w, data])
+                if w.ty == ValTy::Writer && matches!(data.ty, ValTy::Bytes | ValTy::Str) =>
+            {
+                let site = match name {
+                    "write" => Site::Write,
+                    _ => Site::WriteString,
+                };
+                let p = self.spill(data)?;
+                let call = format!("@agl_rt_writer_write(ptr {}, ptr {p}", w.op);
+                self.writer_call(&call, false, site, loc)
+            }
+            ("Writer", "flush", [w]) if w.ty == ValTy::Writer => {
+                let call = format!("@agl_rt_writer_flush(ptr {}", w.op);
+                self.writer_call(&call, false, Site::Flush, loc)
+            }
+            ("Writer", "finish", [w]) if w.ty == ValTy::Writer => {
+                let call = format!("@agl_rt_writer_finish(ptr {}", w.op);
+                self.writer_call(&call, false, Site::Finish, loc)
+            }
+            // As `Reader.boxed`: every package drain is already an
+            // indirect call (BK-51, BK-52).
+            ("Writer", "boxed", [w]) if w.ty == ValTy::Writer => {
+                self.retain(w)?;
+                Ok(w.clone())
+            }
             _ => no(format!("`{owner}.{name}`"), Some(loc)),
         }
+    }
+
+    /// `Writer.over` of `snk`: a `Writer`, or a package value boxed into
+    /// the writer with an owner of its own and its type's drain and finish
+    /// thunks. Any other sink is refused, never read as a package (BK-4).
+    fn writer_over(&mut self, snk: &V, sink: Option<StreamImpl>, loc: Loc) -> R<V> {
+        let err = self.stream_error_ty(loc)?;
+        let (_, eb) = self.m.layout(&err, 0)?;
+        let (er, ed) = (self.retain_fn(&err), self.release_fn(&err));
+        let tail = format!("i64 {BUFFER}, i64 {eb}, ptr {er}, ptr {ed}");
+        let w = self.t();
+        match (&snk.ty, sink) {
+            (ValTy::Writer, _) => {
+                self.line(&format!(
+                    "{w} = call ptr @agl_rt_writer_writer(ptr {}, {tail})",
+                    snk.op
+                ));
+            }
+            (ValTy::Named { .. }, Some(StreamImpl::Sink { drain, finish })) => {
+                let t = snk.ty.clone();
+                let d = self.m.helper(Helper::Drain(drain), &t);
+                let f = self.m.helper(Helper::Finish(finish), &t);
+                let (b, drop) = self.box_value(snk)?;
+                self.line(&format!(
+                    "{w} = call ptr @agl_rt_writer_package(ptr {b}, ptr {drop}, ptr {d}, ptr {f}, {tail})"
+                ));
+            }
+            (t, _) => {
+                let t = self.m.show_ty(t);
+                return no(format!("`Writer.over` over a `{t}` sink"), Some(loc));
+            }
+        }
+        Ok(V {
+            op: w,
+            ty: ValTy::Writer,
+        })
+    }
+
+    /// A box `{ i64 count, payload }` holding a new owner of package value
+    /// `v`, and the drop of its payload (`null` when it holds no count).
+    fn box_value(&mut self, v: &V) -> R<(String, String)> {
+        let t = v.ty.clone();
+        self.retain(v)?;
+        let (l, bytes) = self.m.layout(&t, 0)?;
+        let b = self.t();
+        self.line(&format!("{b} = call ptr @agl_rt_alloc(i64 {})", bytes + 8));
+        self.line(&format!("store i64 1, ptr {b}"));
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
+        self.line(&format!("store {l} {}, ptr {pay}", v.op));
+        let drop = if self.m.counted(&t) {
+            self.m.helper(Helper::BoxDrop, &t)
+        } else {
+            "null".into()
+        };
+        Ok((b, drop))
+    }
+
+    /// A writer member through runtime call `call` (its arguments before
+    /// `err` and the site), giving `Result<(), stream.Error | Cancelled>`,
+    /// or with `count` (`copy_to`) `Result<Natural, …>`, the count read
+    /// from an `out` slot passed before `err`. A kept error (`KEPT`) is a
+    /// copy this result takes an owner of; a trap in a package `fill`,
+    /// `drain` or `finish` is raised again here. Not a switch point.
+    fn writer_call(&mut self, call: &str, count: bool, site: Site, loc: Loc) -> R<V> {
+        let err = self.stream_error_ty(loc)?;
+        let el = self.lty(&err)?;
+        let out = if count {
+            Some(self.alloca("i64"))
+        } else {
+            None
+        };
+        let errp = self.alloca(&el);
+        let at = self.m.loc(loc);
+        let outarg = out
+            .as_ref()
+            .map(|o| format!("ptr {o}, "))
+            .unwrap_or_default();
+        let st = self.t();
+        self.line(&format!(
+            "{st} = call i32 {call}, {outarg}ptr {errp}, i32 {at})"
+        ));
+        let trapped = self.t();
+        self.line(&format!("{trapped} = icmp eq i32 {st}, {TRAP}"));
+        let (bad, fine) = (self.label("sinktrap"), self.label("wrote"));
+        self.line(&format!("br i1 {trapped}, label %{bad}, label %{fine}"));
+        self.start(&bad);
+        let p = self.t();
+        self.line(&format!("{p} = call i1 @agl_rt_pending()"));
+        self.raise()?;
+        self.start(&fine);
+        let ok = if count { INT } else { ValTy::Unit };
+        let res = ValTy::Named {
+            ty: self.m.prog.prelude.result,
+            args: vec![ok, err.clone()],
+        };
+        let rl = self.lty(&res)?;
+        let slot = self.alloca(&rl);
+        let done = self.label("wrotedone");
+        // The first code is the switch's default.
+        let mut codes = vec![OK, ERR, KEPT];
+        if count {
+            codes.push(CONTRACT);
+        }
+        let labels: Vec<String> = codes.iter().map(|_| self.label("writecase")).collect();
+        let cases: Vec<String> = codes
+            .iter()
+            .zip(&labels)
+            .skip(1)
+            .map(|(c, l)| format!("i32 {c}, label %{l}"))
+            .collect();
+        let first = labels.first().cloned().unwrap_or_default();
+        self.line(&format!(
+            "switch i32 {st}, label %{first} [ {} ]",
+            cases.join(" ")
+        ));
+        let trace = at * super::SITE_KINDS + site as usize;
+        for (code, l) in codes.iter().zip(&labels) {
+            self.start(l);
+            let r = match (*code, &out) {
+                (OK, Some(o)) => {
+                    let n = self.t();
+                    self.line(&format!("{n} = load i64, ptr {o}"));
+                    self.build(&res, Some(0), &[V { op: n, ty: INT }])?
+                }
+                (OK, None) => self.build(&res, Some(0), &[V::unit()])?,
+                (code, _) => {
+                    let e = match code {
+                        CONTRACT => self.failed(CONTRACT_REASON, &err, loc)?,
+                        _ => self.load(err.clone(), &errp)?,
+                    };
+                    if code == KEPT {
+                        self.retain(&e)?;
+                    }
+                    self.build(&res, Some(1), &[e])?
+                }
+            };
+            self.line(&format!("store {rl} {}, ptr {slot}", r.op));
+            if *code != OK {
+                let tp = self.t();
+                self.line(&format!(
+                    "{tp} = getelementptr {rl}, ptr {slot}, i32 0, i32 2"
+                ));
+                self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {trace})"));
+            }
+            self.br(&done);
+        }
+        self.start(&done);
+        self.load(res, &slot)
     }
 
     /// `Reader.over` or `Reader.sized` (`name`) of `src` with a buffer of
@@ -182,22 +366,8 @@ impl Fn<'_, '_> {
                 ));
             }
             (ValTy::Named { .. }, Some(StreamImpl::Source { fill })) => {
-                let t = src.ty.clone();
-                let thunk = self.m.helper(Helper::Fill(fill), &t);
-                self.retain(src)?;
-                let (l, bytes) = self.m.layout(&t, 0)?;
-                let b = self.t();
-                // A box is `{ i64 count, payload }`, owned by the reader.
-                self.line(&format!("{b} = call ptr @agl_rt_alloc(i64 {})", bytes + 8));
-                self.line(&format!("store i64 1, ptr {b}"));
-                let pay = self.t();
-                self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
-                self.line(&format!("store {l} {}, ptr {pay}", src.op));
-                let drop = if self.m.counted(&t) {
-                    self.m.helper(Helper::BoxDrop, &t)
-                } else {
-                    "null".into()
-                };
+                let thunk = self.m.helper(Helper::Fill(fill), &src.ty);
+                let (b, drop) = self.box_value(src)?;
                 self.line(&format!(
                     "{r} = call ptr @agl_rt_reader_package(ptr {b}, ptr {drop}, ptr {thunk}, i64 {size})"
                 ));
@@ -306,6 +476,53 @@ impl Fn<'_, '_> {
         let got = Got::Into { slot: &slot, owned };
         let v = self.reader_read(&call, got, Short::Never, site, loc);
         let live = v.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        self.unhold(held, live)?;
+        v
+    }
+
+    /// `Writer.drain(data)` on `args`, the `Sink` member, whose receiver
+    /// is `mut`: the writer is used where it is. The same as `write`.
+    pub(super) fn writer_drain(&mut self, args: &[Arg], loc: Loc) -> R<V> {
+        let refuse = || no("`Writer.drain` with these arguments", Some(loc));
+        let [recv, Arg::Value(data)] = args else {
+            return refuse();
+        };
+        let (w, held) = match recv {
+            Arg::Mut(_) => {
+                let (s, t) = self.place_slot(recv, loc)?;
+                (self.load(t, &s)?, None)
+            }
+            Arg::Value(x) => {
+                let w = self.expr(x, None)?;
+                if matches!(w.ty, ValTy::Never) {
+                    return Ok(V::never());
+                }
+                let held = if self.made(x, &w) {
+                    self.hold(&w)?
+                } else {
+                    None
+                };
+                (w, held)
+            }
+        };
+        let d = self.expr(data, Some(&ValTy::Bytes))?;
+        if matches!(d.ty, ValTy::Never) {
+            self.unhold(held, false)?;
+            return Ok(V::never());
+        }
+        let dheld = if self.made(data, &d) {
+            self.hold(&d)?
+        } else {
+            None
+        };
+        if w.ty != ValTy::Writer || d.ty != ValTy::Bytes {
+            return refuse();
+        }
+        let p = self.spill(&d)?;
+        let call = format!("@agl_rt_writer_write(ptr {}, ptr {p}", w.op);
+        let v = self.writer_call(&call, false, Site::Drain, loc);
+        let live = v.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        self.unhold(dheld, live)?;
         self.unhold(held, live)?;
         v
     }
@@ -818,6 +1035,96 @@ impl Fn<'_, '_> {
         self.eh = true;
         Ok(())
     }
+
+    /// The body of package sink type `t`'s drain thunk (`drain`) or
+    /// finish thunk, `func` its member: `i64 (ptr %v, ptr %data, ptr %err,
+    /// i32 %site)` or `i64 (ptr %v, ptr %err, i32 %site)` to `%r`. It
+    /// calls `func` with the value at `%v`, by pointer for `drain` (`mut
+    /// self`) and moved out for `finish` (`take self`), and for a drain
+    /// the bytes at `%data`, in a frame opened at `%site`; it gives `0`
+    /// for `Ok(())` or `-2` with the error at `%err`. A trap is caught,
+    /// noted pending, and gives `-3` (design 712).
+    pub(super) fn sink_body(&mut self, t: &ValTy, func: FuncId, drain: bool) -> R<()> {
+        let callee = self.m.func(func)?;
+        let contracted = callee.contract.is_some();
+        let Some(rt) = callee.types.as_ref().map(|ts| ts.ret.clone()) else {
+            return no(
+                format!("`{}`, which lowering does not type", callee.name),
+                None,
+            );
+        };
+        let loc = callee.loc;
+        let err = self.stream_error_ty(loc)?;
+        let ValTy::Named { args, .. } = &rt else {
+            return no(format!("the sink of `{}`", self.m.show_ty(t)), Some(loc));
+        };
+        if args.get(1) != Some(&err) {
+            return no(
+                format!("the sink of `{}` with this error type", self.m.show_ty(t)),
+                Some(loc),
+            );
+        }
+        let rl = self.lty(&rt)?;
+        let el = self.lty(&err)?;
+        let extra = if contracted { ", i32 %site, i64 0" } else { "" };
+        let deep = self.t();
+        self.line(&format!("{deep} = call i1 @agl_rt_push(i32 %site)"));
+        let (go, ok, caught) = (self.label("go"), self.label("ok"), self.label("caught"));
+        let (shallow, failed, done) = (
+            self.label("shallow"),
+            self.label("failed"),
+            self.label("done"),
+        );
+        self.line(&format!("br i1 {deep}, label %{shallow}, label %{go}"));
+        self.start(&go);
+        let args = if drain {
+            let d = self.t();
+            self.line(&format!("{d} = load %str, ptr %data"));
+            format!("ptr %v, %str {d}")
+        } else {
+            let l = self.lty(t)?;
+            let x = self.t();
+            self.line(&format!("{x} = load {l}, ptr %v"));
+            format!("{l} {x}")
+        };
+        let o = self.t();
+        self.line(&format!(
+            "{o} = invoke {rl} @f{func}({args}{extra}) to label %{ok} unwind label %{caught}"
+        ));
+        self.start(&ok);
+        self.line("call void @agl_rt_pop()");
+        let res = V { op: o, ty: rt };
+        let tag = self.tag(&res)?;
+        let (okl, errl) = (self.label("drained"), self.label("drainerr"));
+        let is_ok = self.t();
+        self.line(&format!("{is_ok} = icmp eq i32 {tag}, 0"));
+        self.line(&format!("br i1 {is_ok}, label %{okl}, label %{errl}"));
+        self.start(&okl);
+        self.line("store i64 0, ptr %r");
+        self.br(&done);
+        self.start(&errl);
+        let e = self.payload(&res, 1)?;
+        self.line(&format!("store {el} {}, ptr %err", e.op));
+        self.line(&format!("store i64 {FILL_ERR}, ptr %r"));
+        self.br(&done);
+        self.start(&caught);
+        let lp = self.t();
+        self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
+        self.br(&failed);
+        // Past the call limit `finish` never ran: its value is dropped here.
+        self.start(&shallow);
+        if !drain {
+            self.release_at("%v", t)?;
+        }
+        self.br(&failed);
+        self.start(&failed);
+        self.line("call void @agl_rt_set_pending()");
+        self.line(&format!("store i64 {FILL_TRAP}, ptr %r"));
+        self.br(&done);
+        self.start(&done);
+        self.eh = true;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -832,5 +1139,6 @@ mod tests {
             (0, 1, 2, 3, 4, 5, 6, 7)
         );
         assert_eq!((FILL_NONE, FILL_ERR, FILL_TRAP), (-1, -2, -3));
+        assert_eq!((OK, KEPT), (0, 8));
     }
 }

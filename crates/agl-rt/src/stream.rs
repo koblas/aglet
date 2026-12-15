@@ -1,6 +1,7 @@
-//! Stream readers over memory, package sources and other readers (DOC-SPEC
-//! 13, "Streams"; designs 743, 749), a port of `agl-interp`'s
-//! `natives/stream.rs` `Reader`.
+//! Stream readers over memory, package sources and other readers, and
+//! writers over package sinks and other writers (DOC-SPEC 13, "Streams";
+//! designs 743, 749, 757), a port of `agl-interp`'s `natives/stream.rs`
+//! `Reader` and `Writer`.
 //!
 //! A `Memory` and a `Reader` are counted objects; the emitted code holds
 //! a pointer to one. A reader owns its source: a `Memory`, another
@@ -274,16 +275,25 @@ fn src_fill(r: *mut Reader, max: i64, out: *mut Str, err: *mut u8, site: i32) ->
     };
     // SAFETY: the box's value follows its count word.
     let n = fill(unsafe { src.add(8) }, out, max, err, site);
+    if n == FILL_NONE {
+        return NONE;
+    }
+    let st = thunk_code(n, SOME);
+    if st == SOME && (n == 0 || n > max) {
+        // SAFETY: the thunk wrote the buffer to `out`.
+        agl_rt_str_release(unsafe { (*out).ptr });
+        return CONTRACT;
+    }
+    st
+}
+
+/// A package thunk's return `n` (`fill`, `drain`, `finish`) as a member's
+/// code: [`ERR`] for `-2`, [`TRAP`] for `-3` or below, `ok` otherwise.
+fn thunk_code(n: i64, ok: i32) -> i32 {
     match n {
-        FILL_NONE => NONE,
         FILL_ERR => ERR,
         n if n <= FILL_TRAP => TRAP,
-        n if n == 0 || n > max => {
-            // SAFETY: the thunk wrote the buffer to `out`.
-            agl_rt_str_release(unsafe { (*out).ptr });
-            CONTRACT
-        }
-        _ => SOME,
+        _ => ok,
     }
 }
 
@@ -341,6 +351,7 @@ pub extern "C" fn agl_rt_reader_read(
 
 /// A line being gathered over refills: `len` bytes of a text buffer of
 /// `cap` at `p`.
+#[repr(C)]
 struct Gathered {
     p: *mut u8,
     len: usize,
@@ -633,6 +644,292 @@ pub extern "C" fn agl_rt_reader_read_all(
     SOME
 }
 
+/// `Ok(())`, or `Ok(n)` of `copy_to` with `n` at its `out`.
+pub(crate) const OK: i32 = 0;
+/// The writer's kept error, copied to the member's `err`: the caller
+/// takes an owner of its copy, the writer keeps its own (ST-17).
+pub(crate) const KEPT: i32 = 8;
+
+/// A package sink's drain: the bytes at `data` to the value at `v`,
+/// called from the member at location `site`. `0` for `Ok(())`; `-2`
+/// with the error moved to `err`; `-3` for a trap, noted pending.
+pub(crate) type DrainFn = extern "C" fn(*mut u8, *const Str, *mut u8, i32) -> i64;
+
+/// A package sink's finish, which takes the value at `v`: codes as
+/// [`DrainFn`].
+pub(crate) type FinishFn = extern "C" fn(*mut u8, *mut u8, i32) -> i64;
+
+/// A buffered writer (ST-3): `buf` holds what no drain took yet, a fresh
+/// text buffer after each drain, which may keep the one it was given.
+/// The kept error, `err_bytes` of it, follows the struct; `err_retain`
+/// and `err_drop` add and drop an owner of what it holds.
+#[repr(C)]
+pub struct Writer {
+    count: i64,
+    buf: Gathered,
+    size: i64,
+    /// A box `{ count, value }` of a package sink, or an inner writer;
+    /// null once finished.
+    snk: *mut u8,
+    snk_drop: Drop,
+    /// `None` for an inner writer, drained with its `write`.
+    drain: Option<DrainFn>,
+    finish: Option<FinishFn>,
+    broken: bool,
+    err_bytes: i64,
+    err_retain: Drop,
+    err_drop: Drop,
+}
+
+fn new_writer(
+    snk: *mut u8,
+    snk_drop: Drop,
+    fns: Option<(DrainFn, FinishFn)>,
+    size: i64,
+    err: (i64, Drop, Drop),
+) -> *mut Writer {
+    let (err_bytes, err_retain, err_drop) = err;
+    let bytes = core::mem::size_of::<Writer>() + usize::try_from(err_bytes).unwrap_or(0);
+    let w: *mut Writer = new_obj(bytes).cast();
+    // SAFETY: a fresh block the size of a `Writer` and its kept error.
+    unsafe {
+        w.write(Writer {
+            count: 1,
+            buf: Gathered::new(),
+            size: size.max(1),
+            snk,
+            snk_drop,
+            drain: fns.map(|f| f.0),
+            finish: fns.map(|f| f.1),
+            broken: false,
+            err_bytes: err_bytes.max(0),
+            err_retain,
+            err_drop,
+        });
+    }
+    w
+}
+
+/// Where writer `w`'s kept error lives.
+fn kept_at(w: *mut Writer) -> *mut u8 {
+    // SAFETY: the kept error follows the struct in the same block.
+    unsafe { w.cast::<u8>().add(core::mem::size_of::<Writer>()) }
+}
+
+/// Copies `w`'s kept error to `err`: [`KEPT`].
+fn give_kept(w: *mut Writer, err: *mut u8) -> i32 {
+    // SAFETY: a broken writer; `err` is a slot for the error.
+    unsafe { core::ptr::copy_nonoverlapping(kept_at(w), err, (*w).err_bytes as usize) };
+    KEPT
+}
+
+/// `Writer.over` of a package sink: `b` is a box `{ count, value }` the
+/// writer takes, `drop` releases what the value holds (its abandon),
+/// `drain` and `finish` the thunks of its type's members. `err` is the
+/// size of `stream.Error | Cancelled` and its retain and release.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_writer_package(
+    b: *mut u8,
+    drop: Drop,
+    drain: DrainFn,
+    finish: FinishFn,
+    size: i64,
+    err_bytes: i64,
+    err_retain: Drop,
+    err_drop: Drop,
+) -> *mut Writer {
+    let err = (err_bytes, err_retain, err_drop);
+    new_writer(b, drop, Some((drain, finish)), size, err)
+}
+
+/// `Writer.over` of writer `inner`, of which the writer takes one more
+/// owner: its drains are `inner`'s writes, its finish `inner`'s finish.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_writer_writer(
+    inner: *mut Writer,
+    size: i64,
+    err_bytes: i64,
+    err_retain: Drop,
+    err_drop: Drop,
+) -> *mut Writer {
+    count::retain(inner.cast());
+    let err = (err_bytes, err_retain, err_drop);
+    new_writer(inner.cast(), Some(agl_rt_writer_drop), None, size, err)
+}
+
+/// The last owner of writer `w` went: its buffer and kept error are
+/// released and its sink abandoned, running no sink code (ST-1). Only
+/// releases: a crossing walk calls it too.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_writer_drop(w: *mut u8) {
+    let w: *mut Writer = w.cast();
+    // SAFETY: a writer whose last owner went.
+    unsafe {
+        count::release((*w).snk, (*w).snk_drop);
+        agl_rt_str_release((*w).buf.p);
+        if (*w).broken
+            && let Some(d) = (*w).err_drop
+        {
+            d(kept_at(w));
+        }
+    }
+}
+
+/// Drains `data` into `w`'s sink. A failure breaks the writer, which
+/// keeps the error (ST-17): [`OK`], [`KEPT`] or [`TRAP`].
+fn writer_drain(w: *mut Writer, data: *const Str, err: *mut u8, site: i32) -> i32 {
+    // SAFETY: a live writer.
+    let (snk, drain) = unsafe { ((*w).snk, (*w).drain) };
+    if snk.is_null() {
+        return OK;
+    }
+    let st = match drain {
+        // SAFETY: the box's value follows its count word.
+        Some(f) => thunk_code(f(unsafe { snk.add(8) }, data, err, site), OK),
+        None => agl_rt_writer_write(snk.cast(), data, err, site),
+    };
+    if st == OK || st == TRAP {
+        return st;
+    }
+    // SAFETY: a live writer; `err` holds the error, `err_bytes` of it.
+    unsafe {
+        core::ptr::copy_nonoverlapping(err, kept_at(w), (*w).err_bytes as usize);
+        (*w).broken = true;
+        // An inner writer's error is a copy: this writer takes an owner.
+        if st == KEPT
+            && let Some(r) = (*w).err_retain
+        {
+            r(kept_at(w));
+        }
+    }
+    KEPT
+}
+
+/// `Writer.write(data)` (also `drain`, `write_string`): buffered, the
+/// buffer drained first when `data` would pass its size, and `data`
+/// drained directly when at least that size (ST-3, ST-30).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_writer_write(
+    w: *mut Writer,
+    data: *const Str,
+    err: *mut u8,
+    site: i32,
+) -> i32 {
+    // SAFETY: a live writer; the emitted code passes a live `Str`.
+    let (broken, held, size, d) = unsafe { ((*w).broken, (*w).buf.len, (*w).size, &*data) };
+    if broken {
+        return give_kept(w, err);
+    }
+    if (held as i64).saturating_add(d.len) > size {
+        let st = agl_rt_writer_flush(w, err, site);
+        if st != OK {
+            return st;
+        }
+        if d.len >= size {
+            return writer_drain(w, data, err, site);
+        }
+    }
+    // SAFETY: a live writer.
+    unsafe { (*w).buf.push(view(d)) };
+    OK
+}
+
+/// `Writer.flush()`: drains the buffer when it holds anything.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_writer_flush(w: *mut Writer, err: *mut u8, site: i32) -> i32 {
+    // SAFETY: a live writer.
+    let (broken, held) = unsafe { ((*w).broken, (*w).buf.len) };
+    if broken {
+        return give_kept(w, err);
+    }
+    if held == 0 {
+        return OK;
+    }
+    // SAFETY: a live writer; the buffer goes to the drain whole.
+    let data = unsafe { core::mem::replace(&mut (*w).buf, Gathered::new()).done() };
+    let st = writer_drain(w, &data, err, site);
+    agl_rt_str_release(data.ptr);
+    st
+}
+
+/// `Writer.finish()`: flushes, then finishes the sink: [`OK`], [`ERR`]
+/// (the sink's finish failed), [`KEPT`] or [`TRAP`]. The sink is gone
+/// after, unless the flush failed: then the writer's last owner abandons
+/// it. The writer itself goes with its last owner.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_writer_finish(w: *mut Writer, err: *mut u8, site: i32) -> i32 {
+    let st = agl_rt_writer_flush(w, err, site);
+    if st != OK {
+        return st;
+    }
+    // SAFETY: a live writer, whose sink nothing uses after `finish`.
+    let (snk, finish) = unsafe {
+        let s = (*w).snk;
+        (*w).snk = core::ptr::null_mut();
+        (s, (*w).finish)
+    };
+    if snk.is_null() {
+        return OK;
+    }
+    match finish {
+        Some(f) => {
+            // SAFETY: the box's value follows its count word.
+            let n = f(unsafe { snk.add(8) }, err, site);
+            // The thunk took the value: the box goes without its drop.
+            count::release(snk, None);
+            thunk_code(n, OK)
+        }
+        None => {
+            let st = agl_rt_writer_finish(snk.cast(), err, site);
+            if st == KEPT {
+                // `err` is a copy of the inner writer's kept error, which
+                // it must hold until the caller takes its own owner: the
+                // writer's last owner abandons the inner one.
+                // SAFETY: a live writer.
+                unsafe { (*w).snk = snk };
+            } else {
+                count::release(snk, Some(agl_rt_writer_drop));
+            }
+            st
+        }
+    }
+}
+
+/// `r.copy_to(w)`: reads `r` up to `chunk` bytes at a time, the default
+/// buffer the emitter passes (its `BUFFER`), and writes each chunk to
+/// `w`, a chunk read before `w` is asked (ST-29); no flush (ST-12). At
+/// the end [`OK`] with the bytes copied at `out`; otherwise the reader's
+/// or the writer's code.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_copy_to(
+    r: *mut Reader,
+    w: *mut Writer,
+    chunk: i64,
+    out: *mut i64,
+    err: *mut u8,
+    site: i32,
+) -> i32 {
+    let mut total: i64 = 0;
+    loop {
+        let mut data = empty();
+        match agl_rt_reader_read(r, chunk.max(1), &mut data, err, site) {
+            SOME => {}
+            NONE => {
+                // SAFETY: a slot for the count.
+                unsafe { out.write(total) };
+                return OK;
+            }
+            st => return st,
+        }
+        total = total.saturating_add(data.len);
+        let st = agl_rt_writer_write(w, &data, err, site);
+        agl_rt_str_release(data.ptr);
+        if st != OK {
+            return st;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -671,6 +968,7 @@ mod tests {
             (NONE, SOME, ERR, CONTRACT, NOT_UTF8, TRAP, ENDED, TOO_LONG),
             (0, 1, 2, 3, 4, 5, 6, 7)
         );
+        assert_eq!((OK, KEPT), (0, 8));
         assert_eq!((FILL_NONE, FILL_ERR, FILL_TRAP), (-1, -2, -3));
     }
 
@@ -811,5 +1109,150 @@ mod tests {
         assert_eq!(got.get(..12), Some(&b"012345678901"[..]));
         agl_rt_str_release(out.ptr);
         agl_rt_reader_drop(r.cast());
+    }
+
+    std::thread_local! {
+        /// The lengths a test sink was drained with.
+        static DRAINED: std::cell::RefCell<Vec<i64>> = const { std::cell::RefCell::new(Vec::new()) };
+        /// Retains and drops of a kept error, by the test helpers.
+        static KEPT_OPS: std::cell::Cell<(i64, i64)> = const { std::cell::Cell::new((0, 0)) };
+    }
+
+    extern "C" fn note_drain(_v: *mut u8, data: *const Str, _err: *mut u8, _site: i32) -> i64 {
+        // SAFETY: the writer passes a live `Str`.
+        let n = unsafe { (*data).len };
+        DRAINED.with(|d| d.borrow_mut().push(n));
+        0
+    }
+
+    extern "C" fn refuse_drain(_v: *mut u8, data: *const Str, err: *mut u8, _site: i32) -> i64 {
+        // SAFETY: as `note_drain`; `err` is a slot of 8 bytes here.
+        let n = unsafe { (*data).len };
+        DRAINED.with(|d| d.borrow_mut().push(n));
+        unsafe { err.cast::<i64>().write(77) };
+        -2
+    }
+
+    extern "C" fn no_finish(_v: *mut u8, _err: *mut u8, _site: i32) -> i64 {
+        panic!("a test sink was finished");
+    }
+
+    extern "C" fn refuse_finish(_v: *mut u8, err: *mut u8, _site: i32) -> i64 {
+        // SAFETY: `err` is a slot of 8 bytes here.
+        unsafe { err.cast::<i64>().write(78) };
+        -2
+    }
+
+    /// A package sink's finish that fails gives [`ERR`] with its error,
+    /// and the sink's box goes all the same: the thunk took the value.
+    #[test]
+    fn a_failed_package_finish_gives_err_and_frees_the_sink_box() {
+        let _g = count::serial();
+        let kept = (8, None, None);
+        let b = sink_box();
+        let w = new_writer(b, None, Some((note_drain, refuse_finish)), 8, kept);
+        let live = count::stats()[0];
+        crate::sys::LAST_FREED.store(core::ptr::null_mut(), core::sync::atomic::Ordering::Relaxed);
+        let mut err = [0u8; 8];
+        assert_eq!(agl_rt_writer_finish(w, err.as_mut_ptr(), 0), ERR);
+        assert_eq!(i64::from_ne_bytes(err), 78);
+        let freed = crate::sys::LAST_FREED.load(core::sync::atomic::Ordering::Relaxed);
+        assert_eq!(freed, b);
+        assert_eq!(count::stats()[0], live - 1);
+        count::release(w.cast(), Some(agl_rt_writer_drop));
+    }
+
+    extern "C" fn retain_kept(_p: *mut u8) {
+        KEPT_OPS.with(|k| k.set((k.get().0 + 1, k.get().1)));
+    }
+
+    /// A nested `finish` whose inner flush fails gives the inner writer's
+    /// kept error, still held: the outer writer's last owner drops it.
+    #[test]
+    fn a_nested_finish_keeps_the_inner_error_until_the_writer_goes() {
+        let _g = count::serial();
+        DRAINED.with(|d| d.borrow_mut().clear());
+        KEPT_OPS.with(|k| k.set((0, 0)));
+        let kept = (
+            8,
+            Some(retain_kept as extern "C" fn(*mut u8)),
+            Some(drop_kept as extern "C" fn(*mut u8)),
+        );
+        let inner = new_writer(sink_box(), None, Some((refuse_drain, no_finish)), 4, kept);
+        let outer = agl_rt_writer_writer(inner, 4, kept.0, kept.1, kept.2);
+        count::release(inner.cast(), Some(agl_rt_writer_drop));
+        let mut err = [0u8; 8];
+        assert_eq!(write(outer, 1, &mut err), OK);
+        assert_eq!(agl_rt_writer_finish(outer, err.as_mut_ptr(), 0), KEPT);
+        assert_eq!(i64::from_ne_bytes(err), 77);
+        assert_eq!(KEPT_OPS.with(|k| k.get()), (0, 0));
+        count::release(outer.cast(), Some(agl_rt_writer_drop));
+        assert_eq!(KEPT_OPS.with(|k| k.get()), (0, 1));
+    }
+
+    extern "C" fn drop_kept(_p: *mut u8) {
+        KEPT_OPS.with(|k| k.set((k.get().0, k.get().1 + 1)));
+    }
+
+    fn sink_box() -> *mut u8 {
+        let b = new_obj(16);
+        // SAFETY: a fresh box: its count word, then an unused value.
+        unsafe { b.cast::<i64>().write(1) };
+        b
+    }
+
+    fn write(w: *mut Writer, n: usize, err: &mut [u8; 8]) -> i32 {
+        let s = text(&vec![b'x'; n]);
+        let st = agl_rt_writer_write(w, &s, err.as_mut_ptr(), 0);
+        agl_rt_str_release(s.ptr);
+        st
+    }
+
+    /// ST-3 and ST-30: the buffer drains only when a write would pass it,
+    /// and a write at least its size then drains directly.
+    #[test]
+    fn a_writer_drains_when_a_write_would_pass_its_buffer() {
+        let _g = count::serial();
+        DRAINED.with(|d| d.borrow_mut().clear());
+        let kept = (8, None, None);
+        let w = new_writer(sink_box(), None, Some((note_drain, no_finish)), 8, kept);
+        let mut err = [0u8; 8];
+        for n in [5, 4, 8] {
+            assert_eq!(write(w, n, &mut err), OK);
+        }
+        agl_rt_writer_drop(w.cast());
+        let w = new_writer(sink_box(), None, Some((note_drain, no_finish)), 8, kept);
+        assert_eq!(write(w, 8, &mut err), OK);
+        assert_eq!(agl_rt_writer_flush(w, err.as_mut_ptr(), 0), OK);
+        assert_eq!(agl_rt_writer_flush(w, err.as_mut_ptr(), 0), OK);
+        agl_rt_writer_drop(w.cast());
+        assert_eq!(DRAINED.with(|d| d.borrow().clone()), [5, 4, 8, 8]);
+    }
+
+    /// ST-17: a failed drain breaks a writer over a writer at both
+    /// levels; each keeps an owner of the error, and later members give
+    /// it without draining.
+    #[test]
+    fn a_failed_drain_breaks_both_writers_and_each_keeps_the_error() {
+        let _g = count::serial();
+        DRAINED.with(|d| d.borrow_mut().clear());
+        KEPT_OPS.with(|k| k.set((0, 0)));
+        let kept = (
+            8,
+            Some(retain_kept as extern "C" fn(*mut u8)),
+            Some(drop_kept as extern "C" fn(*mut u8)),
+        );
+        let inner = new_writer(sink_box(), None, Some((refuse_drain, no_finish)), 4, kept);
+        let outer = agl_rt_writer_writer(inner, 4, kept.0, kept.1, kept.2);
+        count::release(inner.cast(), Some(agl_rt_writer_drop));
+        let mut err = [0u8; 8];
+        assert_eq!(write(outer, 9, &mut err), KEPT);
+        assert_eq!(i64::from_ne_bytes(err), 77);
+        assert_eq!(write(outer, 1, &mut err), KEPT);
+        assert_eq!(agl_rt_writer_flush(outer, err.as_mut_ptr(), 0), KEPT);
+        assert_eq!(DRAINED.with(|d| d.borrow().clone()), [9]);
+        assert_eq!(KEPT_OPS.with(|k| k.get()), (1, 0));
+        count::release(outer.cast(), Some(agl_rt_writer_drop));
+        assert_eq!(KEPT_OPS.with(|k| k.get()), (1, 2));
     }
 }

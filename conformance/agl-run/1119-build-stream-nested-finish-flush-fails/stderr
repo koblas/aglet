@@ -1,0 +1,4 @@
+error: Failed("refused 1 after 3")
+  return trace:
+    src/main.agl:25:3   finish
+    src/main.agl:25:13  ?

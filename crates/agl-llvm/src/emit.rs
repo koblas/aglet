@@ -39,7 +39,7 @@ const MAX_DEPTH: usize = 2_000;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 16;
+const SITE_KINDS: usize = 22;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -59,6 +59,12 @@ enum Site {
     ReadAll = 13,
     ReadInto = 14,
     Fill = 15,
+    Write = 16,
+    WriteString = 17,
+    Drain = 18,
+    Flush = 19,
+    Finish = 20,
+    CopyTo = 21,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -410,6 +416,7 @@ impl<'p> Module<'p> {
             ValTy::Receiver(t) => format!("Receiver<{}>", self.show_ty(t)),
             ValTy::Locked(t) => format!("task.Locked<{}>", self.show_ty(t)),
             ValTy::Reader => "stream.Reader".into(),
+            ValTy::Writer => "stream.Writer".into(),
             ValTy::Memory => "stream.Memory".into(),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
@@ -532,6 +539,7 @@ impl<'p> Module<'p> {
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
             | ValTy::Reader
+            | ValTy::Writer
             | ValTy::Memory => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
@@ -776,6 +784,13 @@ declare i32 @agl_rt_reader_peek(ptr, i64, ptr, ptr, i32)
 declare i32 @agl_rt_reader_read_exact(ptr, i64, ptr, ptr, i32)
 declare i32 @agl_rt_reader_read_until(ptr, i64, i64, ptr, ptr, i32)
 declare i32 @agl_rt_reader_read_all(ptr, i64, ptr, ptr, i32)
+declare ptr @agl_rt_writer_package(ptr, ptr, ptr, ptr, i64, i64, ptr, ptr)
+declare ptr @agl_rt_writer_writer(ptr, i64, i64, ptr, ptr)
+declare void @agl_rt_writer_drop(ptr)
+declare i32 @agl_rt_writer_write(ptr, ptr, ptr, i32)
+declare i32 @agl_rt_writer_flush(ptr, ptr, i32)
+declare i32 @agl_rt_writer_finish(ptr, ptr, i32)
+declare i32 @agl_rt_copy_to(ptr, ptr, i64, ptr, ptr, i32)
 declare i64 @agl_rt_select(ptr, i64, i32)
 declare void @agl_rt_end_drop(ptr)
 declare ptr @agl_rt_locked(ptr, i64, ptr)
@@ -4053,6 +4068,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Reader", "read_into" | "fill") | ("Memory", "fill")
         ) {
             Some(self.stream_into(owner, name, args, loc)?)
+        } else if (owner, name) == ("Writer", "drain") {
+            Some(self.writer_drain(args, loc)?)
         } else {
             None
         };
@@ -4561,7 +4578,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 16);
+        assert_eq!(SITE_KINDS, 22);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4578,6 +4595,12 @@ mod tests {
             (Site::ReadAll, 13, "read_all"),
             (Site::ReadInto, 14, "read_into"),
             (Site::Fill, 15, "fill"),
+            (Site::Write, 16, "write"),
+            (Site::WriteString, 17, "write_string"),
+            (Site::Drain, 18, "drain"),
+            (Site::Flush, 19, "flush"),
+            (Site::Finish, 20, "finish"),
+            (Site::CopyTo, 21, "copy_to"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");
