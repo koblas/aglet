@@ -190,6 +190,40 @@ impl Fn<'_, '_> {
         }
     }
 
+    /// The body of a [`Helper::Maker`] of function type `t`, and its
+    /// signature: the stream made over the taken `%a0` as the direct call
+    /// makes it, which takes an owner of its own, then `%a0` released, as
+    /// the thunk owned it (BK-55). The makers cannot trap once checked.
+    pub(super) fn maker_body(
+        &mut self,
+        t: &ValTy,
+        writer: bool,
+        sized: bool,
+        stream: Option<StreamImpl>,
+    ) -> R<String> {
+        let Some((_, src)) = (match t {
+            ValTy::Fn(ps, _) => ps.first(),
+            _ => None,
+        }) else {
+            return no("a stream maker of this type as a value", None);
+        };
+        let sl = self.lty(src)?;
+        let v = V {
+            op: "%a0".into(),
+            ty: src.clone(),
+        };
+        let loc = self.f.loc;
+        let made = match (writer, sized) {
+            (true, _) => self.writer_over(&v, stream, loc)?,
+            (false, true) => self.reader_over("sized", &v, "%a1", stream, loc)?,
+            (false, false) => self.reader_over("over", &v, &BUFFER.to_string(), stream, loc)?,
+        };
+        self.release(&v)?;
+        self.line(&format!("store ptr {}, ptr %r", made.op));
+        let size = if sized { ", i64 %a1" } else { "" };
+        Ok(format!("ptr @h{{k}}(ptr %env, i32 %site, {sl} %a0{size})"))
+    }
+
     /// `Writer.over` of `snk`: a `Writer`, or a package value boxed into
     /// the writer with an owner of its own and its type's drain and finish
     /// thunks. Any other sink is refused, never read as a package (BK-4).

@@ -1,0 +1,57 @@
+module app
+
+import std.stream
+
+// A resource given to a function value's `take` parameter is the callee's
+// to release, through a named function and a lambda, from a place and from a
+// made argument, consumed or ignored; a value never called leaves the
+// resource with the caller (DOC-SPEC 15 `take` row; #758). The leak check
+// sees every reader released.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let named: fn(take stream.Reader<stream.Memory>) -> String = first_line
+  let r = stream.Reader.over(take stream.memory("ab\ncd\n".to_bytes()))
+  io.console.print(named(take r))?
+  io.console.print(named(take stream.Reader.over(take stream.memory("ef\n".to_bytes()))))?
+
+  let ignore: fn(take stream.Reader<stream.Memory>) -> () = fn(take r) {}
+  let kept = stream.Reader.over(take stream.memory("gh\n".to_bytes()))
+  ignore(take kept)
+  ignore(take stream.Reader.over(take stream.memory("ij\n".to_bytes())))
+
+  let read: fn(take stream.Reader<stream.Memory>) -> String = fn(take r) {
+    match r.read_line() {
+      Ok(Some(line)) => line,
+      _ => "none",
+    }
+  }
+  io.console.print(read(take stream.Reader.over(take stream.memory("kl\n".to_bytes()))))?
+
+  // Made, never called: the reader stays the caller's.
+  let unused: fn(take stream.Reader<stream.Memory>) -> () = drop_it
+  keep(unused)
+  let mine = stream.Reader.over(take stream.memory("mn\n".to_bytes()))
+  match mine.read_line()? {
+    Some(line) => io.console.print(line)?,
+    None => io.console.print("none")?,
+  }
+
+  // A `Task` taken through a lambda value.
+  let n = io.group(fn(g) {
+    let t = g.spawn(fn(c) { 1 })
+    let f: fn(take Task<Int>) -> Int = fn(take t) { 2 }
+    return f(take t)
+  })
+  io.console.print(f"{n}")?
+  return Ok(())
+}
+
+fn first_line(r: take stream.Reader<stream.Memory>) -> String {
+  match r.read_line() {
+    Ok(Some(line)) => line,
+    _ => "none",
+  }
+}
+
+fn keep(f: fn(take stream.Reader<stream.Memory>) -> ()) {}
+
+fn drop_it(r: take stream.Reader<stream.Memory>) {}

@@ -2,8 +2,8 @@ module app
 
 import std.stream
 
-// Design 743, decision ST-15: a stream maker used as a function value
-// stays refused by `agl build` (decision BK-4) until #749.
+// Decision ST-15: a stream maker used as a function value makes its reader
+// in both builds (decisions BK-54, BK-55; #758).
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let make: fn(take stream.Memory) -> stream.Reader<stream.Memory> = stream.Reader.over
   let r = make(take stream.memory("ab\n".to_bytes()))

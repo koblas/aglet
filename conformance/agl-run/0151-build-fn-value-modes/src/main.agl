@@ -1,0 +1,53 @@
+module app
+
+import std.stream
+import std.task
+
+// Named functions and lambdas with read, `mut` and `take` parameters, used
+// as values and called through them, print the same in both builds
+// (DOC-SPEC 15 `mut` and `take` rows, CL-10, SL-23; #758).
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  var xs = [1, 2]
+  let named: fn(Int, mut List<Int>, take stream.Memory) -> Int = mix
+  let n = named(10, mut xs, take stream.memory("abc".to_bytes()))
+  io.console.print(f"{n} {xs.len()} {xs.get(0).or(-1)}")?
+
+  let lam: fn(mut List<Int>, Int) -> () = fn(mut ys, k) {
+    ys.push(k)
+  }
+  lam(mut xs, 4)
+  io.console.print(f"{xs.len()}")?
+
+  // A `mut` parameter assigned whole: the caller's old value is released.
+  let reset: fn(mut List<Int>) -> () = fn(mut ys) {
+    ys = [9]
+  }
+  reset(mut xs)
+  io.console.print(f"{xs.len()} {xs.get(0).or(-1)}")?
+  let again = replace
+  again(mut xs)
+  io.console.print(f"{xs.len()} {xs.get(0).or(-1)}")?
+
+  // `Locked.with` still takes a named function and a lambda.
+  let cell = task.locked(io, 1)
+  cell.with(io, bump)?
+  let got = cell.with(io, fn(mut v) {
+    v = v + 10
+    return v
+  })?
+  io.console.print(f"{got}")?
+  return Ok(())
+}
+
+fn mix(a: Int, xs: mut List<Int>, m: take stream.Memory) -> Int {
+  xs.push(a)
+  return a + 1
+}
+
+fn replace(xs: mut List<Int>) {
+  xs = [3, 2, 1]
+}
+
+fn bump(v: mut Int) {
+  v = v + 1
+}

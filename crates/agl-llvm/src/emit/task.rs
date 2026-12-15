@@ -265,7 +265,7 @@ impl Fn<'_, '_> {
         let ValTy::Fn(ps, ret) = &body.ty else {
             return no("`Io.within` of this value", Some(loc));
         };
-        let ([pt], ret) = (ps.as_slice(), (**ret).clone()) else {
+        let ([(_, pt)], ret) = (ps.as_slice(), (**ret).clone()) else {
             return no("`Io.within` of this value", Some(loc));
         };
         let pt = pt.clone();
@@ -522,7 +522,7 @@ impl Fn<'_, '_> {
             return refuse();
         };
         let (e, ret) = ((**e).clone(), (**ret).clone());
-        let [_, p] = ps.as_slice() else {
+        let [_, (_, p)] = ps.as_slice() else {
             return refuse();
         };
         let il = self.lty(&e)?;
