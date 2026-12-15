@@ -1,0 +1,101 @@
+module app
+
+import std.stream
+
+// Design 757: a source failing mid-`copy_to` gives its error and leaves
+// the writer usable; `copy_to` into a broken writer reads one chunk first,
+// which is lost, and from an empty reader gives `Ok(0)` (ST-29). The last
+// error reaches `main`'s `?`.
+pub resource type Tally = { seen: String }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    if data.len() > 4 {
+      return Err(stream.Failed(f"{data.len()} bytes is too many"))
+    }
+    self.seen = f"{self.seen}{data.len()},"
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Err(stream.Failed(f"drains {self.seen}"))
+  }
+}
+
+// Gives "ab" until its `at`th fill, which fails.
+pub resource type Fails = { calls: Int, at: Int }
+
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.calls = self.calls + 1
+    if self.calls == self.at {
+      return Err(stream.Failed(f"fill {self.calls} failed"))
+    }
+    buffer = "ab".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+// Gives "1;", "2;" and "3;", then ends.
+pub resource type Numbered = { calls: Int }
+
+impl stream.Source for Numbered {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.calls == 3 {
+      return Ok(None)
+    }
+    self.calls = self.calls + 1
+    buffer = f"{self.calls};".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+fn count(r: Result<Natural, stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(n) => f"copied {n}",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+fn text(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  // The source fails on its third fill: two chunks are written.
+  let w = stream.Writer.over(take Tally(""))
+  let r = stream.Reader.over(take Fails(calls: 0, at: 3))
+  io.console.print(count(r.copy_to(w)))?
+  io.console.print(f"then {r.read(max: 10)?.is_some()}")?
+  r.close()
+  io.console.print(text(w.finish()))?
+
+  // Break a writer, then copy into it: one chunk is read and lost.
+  let v = stream.Writer.over(take Tally(""))
+  v.write_string("aaa")?
+  v.flush()?
+  v.write_string("bbbbb")?
+  io.console.print(text(v.flush()))?
+  let s = stream.Reader.over(take Numbered(0))
+  io.console.print(count(s.copy_to(v)))?
+  io.console.print(f"left {s.read_all(max: 10)?.len()}")?
+  s.close()
+  let e = stream.Reader.over(take stream.memory("".to_bytes()))
+  io.console.print(count(e.copy_to(v)))?
+  e.close()
+  let z = stream.Reader.over(take stream.memory("z".to_bytes()))
+  let n = z.copy_to(v)?
+  io.console.print(f"not reached {n}")?
+  z.close()
+  v.finish()?
+  return Ok(())
+}

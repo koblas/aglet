@@ -1,0 +1,4 @@
+error: Failed("refused 1 after 2")
+  return trace:
+    src/main.agl:32:3   write_string
+    src/main.agl:32:23  ?

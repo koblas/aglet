@@ -1,0 +1,4 @@
+error: Failed("would not finish after 6 bytes")
+  return trace:
+    src/main.agl:26:3   finish
+    src/main.agl:26:13  ?

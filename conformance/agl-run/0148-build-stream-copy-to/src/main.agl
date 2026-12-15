@@ -1,0 +1,83 @@
+module app
+
+import std.stream
+
+// Design 757: `copy_to` reads its reader to the end and writes each chunk
+// into the writer, without flushing or finishing it, and gives the byte
+// count (ST-12). The sink names its drains in the error `finish` gives.
+pub resource type Tally = { seen: String }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.seen = f"{self.seen}{data.len()},"
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Err(stream.Failed(f"drains {self.seen}"))
+  }
+}
+
+// Gives `left` chunks of 3,000 bytes of `y`.
+pub resource type Chunks = { left: Int }
+
+impl stream.Source for Chunks {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Ok(None)
+    }
+    self.left = self.left - 1
+    var s = ""
+    var i = 0
+    while i < 3000 {
+      s = f"{s}y"
+      i = i + 1
+    }
+    buffer = s.to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+fn text(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  // From a memory reader: nothing drained before `finish`.
+  let w = stream.Writer.over(take Tally(""))
+  let r = stream.Reader.over(take stream.memory("hello, world".to_bytes()))
+  let n = r.copy_to(w)?
+  io.console.print(f"copied {n}")?
+  r.close()
+  w.write_string("!")?
+  io.console.print(text(w.finish()))?
+
+  // From a `sized` reader, two bytes a chunk, into a writer over a writer.
+  let v = stream.Writer.over(take stream.Writer.over(take Tally("")))
+  let s = stream.Reader.sized(take stream.memory("abcde".to_bytes()), buffer: 2)
+  io.console.print(f"copied {s.copy_to(v)?}")?
+  s.close()
+  io.console.print(text(v.finish()))?
+
+  // From a package reader whose chunks pass the writer's buffer.
+  let u = stream.Writer.over(take Tally(""))
+  let p = stream.Reader.over(take Chunks(4))
+  io.console.print(f"copied {p.copy_to(u)?}")?
+  p.close()
+  u.flush()?
+  io.console.print(text(u.finish()))?
+
+  // From an empty reader.
+  let t = stream.Writer.over(take Tally(""))
+  let e = stream.Reader.over(take stream.memory("".to_bytes()))
+  io.console.print(f"copied {e.copy_to(t)?}")?
+  e.close()
+  io.console.print(text(t.finish()))?
+  return Ok(())
+}

@@ -1,0 +1,135 @@
+module app
+
+import std.stream
+
+// Design 757: a writer buffers 8,192 bytes and drains when a write would
+// pass that size; a write at least as large as the buffer, arriving when
+// it would pass, is drained directly (ST-3). The sink names each drain's
+// size in the error its `finish` gives, so both builds print the same.
+pub resource type Tally = { seen: String }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.seen = f"{self.seen}{data.len()},"
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Err(stream.Failed(f"drains {self.seen}"))
+  }
+}
+
+// A package sink holding a boxed writer, which it writes through and
+// finishes.
+pub resource type Relay requires finish = { out: stream.Writer<stream.Boxed>, n: Int }
+
+impl stream.Sink for Relay {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + 1
+    return self.out.write(data)
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return self.out.finish()
+  }
+}
+
+// Refuses a drain of exactly 8,192 bytes.
+pub resource type Picky = { n: Int }
+
+impl stream.Sink for Picky {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    if data.len() == 8192 {
+      return Err(stream.Failed("refused 8192"))
+    }
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+// Generic code over the sink of a writer it borrows.
+fn put<K: stream.Sink>(w: stream.Writer<K>, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return w.write(data)
+}
+
+fn text(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+// `n` bytes of `x`.
+fn xs(n: Int) -> Bytes {
+  var s = ""
+  var i = 0
+  while i < n {
+    s = f"{s}x"
+    i = i + 1
+  }
+  return s.to_bytes()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  // Small writes stay buffered; a write passing the size drains first.
+  let a = stream.Writer.over(take Tally(""))
+  a.write(xs(8000))?
+  a.write(xs(100))?
+  a.write(xs(100))?
+  a.write_string("abc")?
+  io.console.print(text(a.finish()))?
+
+  // An exact-size write into an empty buffer is buffered, not drained.
+  let b = stream.Writer.over(take Tally(""))
+  b.write(xs(8192))?
+  b.write(xs(1))?
+  io.console.print(text(b.finish()))?
+
+  // The same write is buffered, not drained at once: only `flush` gives
+  // the sink its 8,192 bytes, which it refuses (ST-30).
+  let p = stream.Writer.over(take Picky(0))
+  io.console.print(text(p.write(xs(8192))))?
+  io.console.print(text(p.flush()))?
+  io.console.print(text(p.finish()))?
+
+  // A large write after a small one: flush, then drain it directly.
+  let c = stream.Writer.over(take Tally(""))
+  c.write(xs(10))?
+  c.write(xs(9000))?
+  c.write(xs(5))?
+  io.console.print(text(c.finish()))?
+
+  // `flush` drains the buffer; an empty `flush` drains nothing; `drain`
+  // is `write`.
+  let d = stream.Writer.over(take Tally(""))
+  d.write_string("hello")?
+  d.flush()?
+  d.flush()?
+  d.drain(xs(3))?
+  io.console.print(text(d.finish()))?
+
+  // A writer over a writer: the outer drains into the inner's buffer.
+  let e = stream.Writer.over(take stream.Writer.over(take Tally("")))
+  e.write(xs(9000))?
+  e.write_string("tail")?
+  io.console.print(text(e.finish()))?
+
+  // A writer over a package sink that holds a boxed writer.
+  let inner = stream.Writer.over(take Tally("")).boxed()
+  let f = stream.Writer.over(take Relay(out: inner, n: 0))
+  f.write_string("boxed")?
+  f.flush()?
+  f.write(xs(9000))?
+  io.console.print(text(f.finish()))?
+
+  // Generic code over `K: Sink`, with `K` a package sink.
+  let g = stream.Writer.over(take Tally(""))
+  put(g, xs(7))?
+  put(g, xs(9000))?
+  io.console.print(text(g.finish()))?
+  return Ok(())
+}

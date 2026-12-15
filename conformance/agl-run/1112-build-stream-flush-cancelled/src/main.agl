@@ -1,0 +1,26 @@
+module app
+
+import std.stream
+
+// Design 757: a drain that gives `Cancelled` breaks the writer; the first
+// giving of the kept error, through `flush`, starts its return trace at
+// `flush` (ST-17, ST-28).
+
+pub resource type Cancels = { n: Int }
+
+impl stream.Sink for Cancels {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    return Err(Cancelled)
+  }
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Cancels(0))
+  w.write_string("ab")?
+  w.flush()?
+  w.finish()?
+  return Ok(())
+}

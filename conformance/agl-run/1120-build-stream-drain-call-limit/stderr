@@ -1,0 +1,7 @@
+src/main.agl:23:12: trap StackOverflow: more than 5 calls deep
+  src/main.agl:23:12
+  src/main.agl:25:10
+  src/main.agl:25:10
+  src/main.agl:25:10
+  src/main.agl:32:3
+  src/main.agl:28:1

@@ -1,0 +1,36 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 15 Trap row: a package `drain` run by `flush` at the call
+// limit traps StackOverflow at the `flush`, the same under both builds.
+
+pub resource type Tally = { n: Int }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.n = self.n + 1
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+fn down(w: stream.Writer<Tally>, k: Int) -> Result<(), stream.Error | Cancelled> {
+  if k == 0 {
+    return w.flush()
+  }
+  return down(w, k - 1)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Tally(0))
+  w.write_string("x")?
+  io.console.print("before")?
+  down(w, 3 + args.len())?
+  io.console.print("after")?
+  w.finish()?
+  return Ok(())
+}
