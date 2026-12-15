@@ -24,6 +24,7 @@ pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
+pub(crate) use env::is_io_member;
 pub(crate) use env::{
     Env, IfaceMember, ImplEntry, Param, STD_RESOURCES, Sig, TEST, fit, prelude_ctor, result_type,
     trap_fields,

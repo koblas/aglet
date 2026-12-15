@@ -2,8 +2,7 @@ module app
 
 // DOC-SPEC 11's program over two readers in memory: a `select` takes
 // lines from both, carrying on with one when the other closes. The
-// 30-second idle arm never fires. `show` takes `Io`, not `Console`: a
-// `Console` value is not compiled yet (#730).
+// 30-second idle arm never fires.
 import std.stream
 import std.time
 
@@ -19,8 +18,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     var beta_open = true
     while alpha_open || beta_open {
       select {
-        line = alpha.recv(g.io) if alpha_open => { alpha_open = show(g.io, "alpha", line)? },
-        line = beta.recv(g.io) if beta_open => { beta_open = show(g.io, "beta", line)? },
+        line = alpha.recv(g.io) if alpha_open => { alpha_open = show(g.io.console, "alpha", line)? },
+        line = beta.recv(g.io) if beta_open => { beta_open = show(g.io.console, "beta", line)? },
         _ = g.io.clock.after(time.seconds(30)).recv(g.io) => { return g.io.console.print("idle") },
       }?
     }
@@ -28,11 +27,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   })
 }
 
-fn show(io: Io, name: String, item: Option<Result<String, stream.Error>>) -> Result<Bool, Cancelled> {
+fn show(out: Console, name: String, item: Option<Result<String, stream.Error>>) -> Result<Bool, Cancelled> {
   guard let Some(line) = item else { return Ok(false) }
   match line {
-    Ok(text) => io.console.print(f"{name}: {text}")?,
-    Err(e) => io.console.print(f"{name} failed {e}")?,
+    Ok(text) => out.print(f"{name}: {text}")?,
+    Err(e) => out.print(f"{name} failed {e}")?,
   }
   return Ok(true)
 }

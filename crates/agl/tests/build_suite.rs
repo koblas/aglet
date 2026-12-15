@@ -9,7 +9,8 @@
 //! `conformance/agl-run/build-skip` lists, one `name reason` a line, the
 //! cases the build refuses: each must stop with status 2 and `is not
 //! compiled yet`, and one that builds fails the test, so the list cannot go
-//! stale. clang (`$AGL_CLANG`, else `clang`) must be present: without it
+//! stale. A listed case with a `build-stderr` file must print exactly
+//! that; an unlisted case must have none. clang (`$AGL_CLANG`, else `clang`) must be present: without it
 //! the test fails rather than skips (BK-8).
 
 // reason: a test harness; a failed setup step should stop the test.
@@ -262,6 +263,14 @@ fn check(
                 "{name}: listed in build-skip ({why}), but the build gave status {bstatus}:\n{berr}"
             ));
         }
+        // A refusal names types as a program writes them (#730).
+        if let Ok(want) = std::fs::read_to_string(case.join("build-stderr"))
+            && berr != want
+        {
+            failures.push(format!(
+                "{name}: the refusal printed\n{berr}but `build-stderr` holds\n{want}"
+            ));
+        }
         if exe.exists() {
             failures.push(format!(
                 "{name}: the build refused, but wrote {}",
@@ -269,6 +278,11 @@ fn check(
             ));
         }
         return;
+    }
+    if case.join("build-stderr").exists() {
+        failures.push(format!(
+            "{name}: has `build-stderr` but is not listed in build-skip"
+        ));
     }
     let want = |f: &str| std::fs::read_to_string(case.join(f)).unwrap_or_default();
     let got = if bstatus == 0 {

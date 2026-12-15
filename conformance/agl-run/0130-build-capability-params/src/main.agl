@@ -1,0 +1,77 @@
+module app
+
+import std.time
+
+// Capability members passed as parameters (DOC-SPEC 15 Capability row,
+// DOC-SPEC 11's `out: Console`): each is the scope it came from, so a
+// function taking `Console`, `Clock`, `Log` or `Env` builds and does what `agl
+// run` does (#730). A task's members carry its scope: once the group's
+// body returns, the task's `Clock` and `Console` see it cancelled.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  say(io.console, "hello")?
+  io.console.print(said(io.console, "again"))?
+  nap(io.clock, io.console)?
+  note(io.log, "to standard error")
+  all(io.console, io.clock, io.log)?
+  io.console.print(home(io.env))?
+  let keep = io.console
+  keep.print("kept in a local")?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) { late(t.clock, t.console, t.log) })
+    g.io.console.print("body returns")?
+    if args.len() > 100 {
+      let _ = t.join()
+    }
+    return Ok(())
+  })?
+  return Ok(())
+}
+
+fn late(clock: Clock, out: Console, log: Log) -> String {
+  let slept = wait(clock)
+  let r = said(out, "never printed")
+  log.info(f"{slept}, said {r}")
+  return r
+}
+
+fn wait(clock: Clock) -> String {
+  match clock.sleep(time.seconds(5)) {
+    Ok(_) => "slept",
+    Err(_) => "cancelled",
+  }
+}
+
+fn say(out: Console, s: String) -> Result<(), Cancelled> {
+  return out.print(s)
+}
+
+fn said(out: Console, s: String) -> String {
+  match out.print(s) {
+    Ok(_) => "p",
+    Err(_) => "c",
+  }
+}
+
+fn nap(clock: Clock, out: Console) -> Result<(), Cancelled> {
+  let start = clock.now()
+  clock.sleep(time.ms(5))?
+  let waited = clock.now().since(start).to_ms()
+  return out.print(f"slept at least 5 ms: {waited >= 5}")
+}
+
+fn home(env: Env) -> String {
+  match env.get("AGL_RUN_NOT_SET") {
+    Some(_) => "set",
+    None => "unset",
+  }
+}
+
+fn note(log: Log, s: String) {
+  log.warn(s)
+}
+
+fn all(out: Console, clock: Clock, log: Log) -> Result<(), Cancelled> {
+  nap(clock, out)?
+  note(log, "from all")
+  return say(out, "done")
+}
