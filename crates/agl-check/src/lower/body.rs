@@ -2511,7 +2511,36 @@ impl<'c, 'a> Body<'c, 'a> {
                 }
             }
         }
-        Pat::Ctor { name, fields }
+        let ctor = Pat::Ctor { name, fields };
+        // On an error union the pattern matches only the member owning
+        // its variant (design 750): the member is named by type, never by
+        // the variant's name.
+        // A pattern with no fact must not match by name on any member.
+        let Some(facts) = self.facts().filter(|f| f.ctor_pats.contains_key(&p)) else {
+            return Pat::Unsupported {
+                what: "internal error: a constructor pattern the checker did not type".into(),
+                loc: self.loc(p),
+            };
+        };
+        let Some(owner) = facts.ctor_member(p, |t| self.ty(t)) else {
+            return ctor;
+        };
+        match mono::member_key(self.cx, &owner) {
+            Some((ty, targs)) => Pat::Is {
+                ty,
+                targs,
+                pat: Box::new(ctor),
+            },
+            // UN-10 admits only members `member_key` names: unreachable
+            // from source.
+            None => Pat::Unsupported {
+                what: not_built(
+                    "a constructor pattern on a member that is no package type",
+                    "step 5",
+                ),
+                loc: self.loc(p),
+            },
+        }
     }
 }
 

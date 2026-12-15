@@ -1,0 +1,121 @@
+module app
+
+// One constructor arm on a union of 34 members leaves 33 members missing as a whole, more than the message lists: it names the first few and says "or others" (#750).
+type M0 =
+  | A0(x: Int)
+  | B0
+
+type M1 = | A1
+
+type M2 = | A2
+
+type M3 = | A3
+
+type M4 = | A4
+
+type M5 = | A5
+
+type M6 = | A6
+
+type M7 = | A7
+
+type M8 = | A8
+
+type M9 = | A9
+
+type M10 = | A10
+
+type M11 = | A11
+
+type M12 = | A12
+
+type M13 = | A13
+
+type M14 = | A14
+
+type M15 = | A15
+
+type M16 = | A16
+
+type M17 = | A17
+
+type M18 = | A18
+
+type M19 = | A19
+
+type M20 = | A20
+
+type M21 = | A21
+
+type M22 = | A22
+
+type M23 = | A23
+
+type M24 = | A24
+
+type M25 = | A25
+
+type M26 = | A26
+
+type M27 = | A27
+
+type M28 = | A28
+
+type M29 = | A29
+
+type M30 = | A30
+
+type M31 = | A31
+
+type M32 = | A32
+
+type M33 = | A33
+
+fn pick(n: Int)
+  -> Result<
+    Int,
+    M0
+      | M1
+      | M2
+      | M3
+      | M4
+      | M5
+      | M6
+      | M7
+      | M8
+      | M9
+      | M10
+      | M11
+      | M12
+      | M13
+      | M14
+      | M15
+      | M16
+      | M17
+      | M18
+      | M19
+      | M20
+      | M21
+      | M22
+      | M23
+      | M24
+      | M25
+      | M26
+      | M27
+      | M28
+      | M29
+      | M30
+      | M31
+      | M32
+      | M33,
+  >
+{
+  Err(B0)
+}
+
+fn show(n: Int) -> Int {
+  match pick(n) {
+    Ok(_) => 1,
+    Err(A0(x)) => x,
+  }
+}

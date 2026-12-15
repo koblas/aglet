@@ -1,0 +1,28 @@
+module app
+
+// Exhaustive arms over `stream.Error | Mine`: one per `Mine` variant and `e is stream.Error` for the other member (UN-19, #750).
+import std.stream
+
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  if n == 0 {
+    return Err(stream.Failed("theirs"))
+  }
+  return Err(Failed("mine"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 1] {
+    let s = match pick(n) {
+      Ok(_) => "ok",
+      Err(Failed(w)) => f"local {w}",
+      Err(Other) => "other",
+      Err(e is stream.Error) => f"stream {e}",
+    }
+    io.console.print(s)?
+  }
+  return Ok(())
+}

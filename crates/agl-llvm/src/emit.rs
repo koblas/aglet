@@ -3334,26 +3334,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.pat(pat, &pay, &mt, fail)
             }
             Pat::Ctor { name, fields } => {
-                if let ValTy::Union(ms) = ty {
-                    // The one member of the union with this variant.
-                    let mut with = ms.iter().enumerate().filter(|(_, m)| {
-                        match m {
-                        ValTy::Named { ty: d, .. } => self.m.type_info(*d).is_ok_and(|i| {
-                            matches!(&i.shape, Shape::Sum(vs) if vs.iter().any(|v| v.name == *name))
-                        }),
-                        _ => false,
-                    }
-                    });
-                    // The lowered pattern carries the variant's name, not
-                    // its type: a name two members carry is refused
-                    // (`agl-run/0123-build-union-variant-pattern-not-built`).
-                    let (Some((ix, mt)), None) = (with.next(), with.next()) else {
-                        return no(format!("the pattern `{name}`"), None);
-                    };
-                    let mt = mt.clone();
-                    let pay = self.union_member(p, ty, ix, fail)?;
-                    return self.pat(pat, &pay, &mt, fail);
-                }
+                // On a union, lowering wraps the pattern in `Pat::Is`, so
+                // a union here is refused.
                 let ValTy::Named { ty: decl, .. } = ty else {
                     return no(format!("the pattern `{name}`"), None);
                 };

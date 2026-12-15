@@ -1,0 +1,67 @@
+module app
+
+// A constructor pattern on an error union matches one member only, so a `let`, `for` or `while let` taking the union apart can fail, even when the owner has one variant or is a record (#750).
+type Mine =
+  | Failed(why: String)
+  | Other
+
+type Solo =
+  | Only(why: String)
+
+type Oops = { msg: String, code: Int }
+
+fn solo(r: Result<Int, Solo | Mine>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => {
+      let Only(w) = e
+      return w
+    },
+  }
+}
+
+fn record(r: Result<Int, Oops | Mine>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => {
+      let Oops(msg: m, ..) = e
+      return m
+    },
+  }
+}
+
+fn nested(r: Result<Int, Solo | Mine>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => {
+      let (Only(w), _) = (e, 1)
+      return w
+    },
+  }
+}
+
+fn looped(r: Result<Int, Solo | Mine>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => {
+      var s = ""
+      for Only(w) in [e] {
+        s = w
+      }
+      return s
+    },
+  }
+}
+
+fn whiled(r: Result<Int, Solo | Mine>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => {
+      let es = [e]
+      while let Some(Only(w)) = es.first() {
+        return w
+      }
+      return ""
+    },
+  }
+}

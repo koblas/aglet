@@ -1007,7 +1007,8 @@ pub enum Pat {
         pat: Box<Pat>,
     },
     /// A variant, or a record or newtype by its type name. The checker has
-    /// typed the value, so the name decides.
+    /// typed the value, so the name decides within that one type; on an
+    /// error union it is always wrapped in [`Pat::Is`] naming the member.
     Ctor {
         name: String,
         fields: Vec<(FieldKey, Pat)>,

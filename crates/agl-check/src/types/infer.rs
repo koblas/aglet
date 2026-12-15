@@ -987,6 +987,10 @@ pub(crate) struct Facts {
     pub(crate) show_tys: HashMap<u32, Ty>,
     /// Each `is` pattern: the member type it names.
     pub(crate) is_pats: HashMap<u32, Ty>,
+    /// Each constructor pattern that type-checked: the type owning its
+    /// variant, and the type of the value it matches. On an error union
+    /// the pattern matches only the owner's member (design 750).
+    pub(crate) ctor_pats: HashMap<u32, (Ty, Ty)>,
     /// Each local binding's type by binding id, settled, for the compiled
     /// backend's frame types (design 707).
     pub(crate) bindings: HashMap<usize, Ty>,
@@ -1012,6 +1016,15 @@ impl Facts {
     /// `-`), a refinement as its base.
     pub(crate) fn arith_ty(&self, n: u32) -> Option<&Ty> {
         self.arith.get(&n).or_else(|| self.ops.get(&n))
+    }
+
+    /// The member of an error union that constructor pattern `p` matches:
+    /// the type owning its variant, when the value it matches is a union
+    /// (design 750). `None` when that value is no union or `p` recorded no
+    /// fact. `ty` brings a recorded type to the caller's view of it.
+    pub(crate) fn ctor_member(&self, p: u32, ty: impl Fn(&Ty) -> Ty) -> Option<Ty> {
+        let (owner, scrut) = self.ctor_pats.get(&p)?;
+        matches!(ty(scrut), Ty::Union(_)).then(|| ty(owner))
     }
 }
 
@@ -1641,8 +1654,12 @@ impl Walk<'_, '_> {
             SyntaxKind::WhileLetStmt => match kind {
                 SyntaxKind::Block => {
                     if let (Some(p), Some(v)) = (p_pattern, p_kid0) {
-                        let v = if self.loop_pattern(p) { Ty::Unknown } else { v };
+                        let invalid = self.loop_pattern(p);
+                        let v = if invalid { Ty::Unknown } else { v };
                         self.bind_pattern(p, v);
+                        if !invalid {
+                            self.refutable_loop(p);
+                        }
                     }
                     Expect::Discard
                 }
@@ -3642,7 +3659,7 @@ impl Walk<'_, '_> {
         {
             *t = tab.settle(t);
         }
-        for (e, want) in f.causes.values_mut() {
+        for (e, want) in f.causes.values_mut().chain(f.ctor_pats.values_mut()) {
             *e = tab.settle(e);
             *want = tab.settle(want);
         }
@@ -6703,6 +6720,7 @@ impl Walk<'_, '_> {
             unknown(work, &self.ast);
             return;
         }
+        self.facts.ctor_pats.insert(p, (owner, ty));
         let fields: Vec<(String, Ty)> = c
             .fields
             .iter()

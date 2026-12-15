@@ -1,0 +1,21 @@
+module app
+
+// Constructor arms on a union cover only their own member: `Err(Other)` and `Err(e is stream.Error)` are missing, so the match is not exhaustive (UN-20, #750).
+import std.stream
+
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  Err(stream.Failed("theirs"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = match pick(0) {
+    Ok(_) => "ok",
+    Err(Failed(w)) => f"local {w}",
+  }
+  io.console.print(s)?
+  return Ok(())
+}

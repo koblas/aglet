@@ -1,0 +1,57 @@
+[
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "    Err(Other) => todo,\n    Err(_) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "add arms Err(Other) => todo, Err(_) => todo"
+      }
+    ],
+    "message": "match does not cover `Err(Other)` or `Err(e is stream.Error)`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 15
+      }
+    }
+  }
+]

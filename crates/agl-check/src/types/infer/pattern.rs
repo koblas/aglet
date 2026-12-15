@@ -403,6 +403,12 @@ impl Walk<'_, '_> {
                 Some(SyntaxKind::LiteralPat | SyntaxKind::RangePat | SyntaxKind::IsPat) => {
                     return Refut::Yes(q);
                 }
+                // On an error union it matches one member only (design 750).
+                Some(SyntaxKind::CtorPat)
+                    if self.facts.ctor_member(q, |t| self.tab.resolve(t)).is_some() =>
+                {
+                    return Refut::Yes(q);
+                }
                 Some(SyntaxKind::CtorPat) => {
                     let count = self
                         .pattern_ctor(q)
@@ -640,8 +646,8 @@ impl Walk<'_, '_> {
         ]
     }
 
-    /// E0110 when a `while let` pattern is not `Some(p)` with an `p` that
-    /// cannot fail (spec section 7, IMP-22). Returns whether the pattern
+    /// E0110 when a `while let` pattern is not `Some(p)` (spec section 7,
+    /// IMP-22); [`Self::refutable_loop`] checks `p`. Returns whether the pattern
     /// is to be bound against an unknown value: when its head is not
     /// `Some`, matching it against the value would only repeat the mistake
     /// as an E0200.
@@ -664,6 +670,13 @@ impl Walk<'_, '_> {
             );
             return true;
         }
+        false
+    }
+
+    /// E0110 when the pattern inside a `while let`'s `Some(…)` can fail.
+    /// Runs once the pattern is bound: a constructor on an error union
+    /// fails by the type it is bound to (design 750).
+    pub(super) fn refutable_loop(&mut self, pat: u32) {
         if let Some(inner) = self.only_sub(pat)
             && let Refut::Yes(at) = self.refutable(inner)
         {
@@ -676,7 +689,6 @@ impl Walk<'_, '_> {
                 ),
             );
         }
-        false
     }
 
     /// E0111 when the pattern inside a guard's `Some(…)` or `Ok(…)` can fail.

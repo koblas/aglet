@@ -1,0 +1,22 @@
+module app
+
+// With every other member covered, the one missing case is a variant of a member: the fix names it, and is safe since it stands for no whole member (UN-20, #750).
+import std.stream
+
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  Err(stream.Failed("theirs"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = match pick(0) {
+    Ok(_) => "ok",
+    Err(e is stream.Error) => f"stream {e}",
+    Err(Failed(w)) => f"local {w}",
+  }
+  io.console.print(s)?
+  return Ok(())
+}

@@ -1,0 +1,25 @@
+module app
+
+import std.stream
+
+// A constructor pattern on an error union whose variant belongs to no
+// member is match-pattern-mismatch (UN-19, #750).
+type Mine =
+  | Failed(why: String)
+  | Other
+
+type Gone = | Lost
+
+fn pick() -> Result<Int, stream.Error | Mine> {
+  Err(Other)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = match pick() {
+    Ok(_) => "ok",
+    Err(Lost) => "lost",
+    Err(_) => "other",
+  }
+  io.console.print(s)?
+  return Ok(())
+}

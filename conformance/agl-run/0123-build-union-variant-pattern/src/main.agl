@@ -1,0 +1,30 @@
+module app
+
+import std.stream
+
+// A constructor pattern on an error union whose name two members carry,
+// here `stream.Failed` and this module's `Failed`: the unqualified
+// pattern names this module's variant, so it matches only the `Mine`
+// member (UN-19), under `agl run` and `agl build` alike.
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  if n == 0 {
+    return Err(Other)
+  }
+  return Err(Failed(f"mine {n}"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 2] {
+    let s = match pick(n) {
+      Ok(_) => "ok",
+      Err(Failed(w)) => f"local {w}",
+      Err(_) => "other",
+    }
+    io.console.print(s)?
+  }
+  return Ok(())
+}
