@@ -1,0 +1,31 @@
+module app
+
+// A constructor arm on a union after `e is` its own member is unreachable, while the one naming the other member's variant is not (UN-20, #750).
+import std.stream
+
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn name(m: Mine) -> String {
+  match m {
+    Failed(w) => w,
+    Other => "other",
+  }
+}
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  Err(stream.Failed("theirs"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = match pick(0) {
+    Ok(_) => "ok",
+    Err(e is Mine) => name(e),
+    Err(stream.Failed(w)) => f"stream {w}",
+    Err(Failed(w)) => f"local {w}",
+    Err(_) => "other",
+  }
+  io.console.print(s)?
+  return Ok(())
+}

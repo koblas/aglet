@@ -1,0 +1,52 @@
+module app
+
+// A constructor pattern on a union matches only its own member when the union is the scrutinee itself, a tuple column, or an `Option` payload (UN-19, #750).
+import std.stream
+
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  if n == 0 {
+    return Err(stream.Failed("theirs"))
+  }
+  return Err(Failed("mine"))
+}
+
+fn direct(n: Int) -> String {
+  match pick(n) {
+    Ok(_) => "ok",
+    Err(e) => match e {
+      Failed(w) => f"direct local {w}",
+      _ => "direct other",
+    },
+  }
+}
+
+fn tup(n: Int) -> String {
+  match (pick(n), 1) {
+    (Err(Failed(w)), _) => f"tuple local {w}",
+    _ => "tuple other",
+  }
+}
+
+fn opt(n: Int) -> String {
+  let o = match pick(n) {
+    Ok(_) => None,
+    Err(e) => Some(e),
+  }
+  return match o {
+    Some(Failed(w)) => f"opt local {w}",
+    _ => "opt other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 1] {
+    io.console.print(direct(n))?
+    io.console.print(tup(n))?
+    io.console.print(opt(n))?
+  }
+  return Ok(())
+}

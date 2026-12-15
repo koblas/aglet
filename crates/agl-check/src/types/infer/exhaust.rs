@@ -220,7 +220,7 @@ impl Walk<'_, '_> {
                         ex.unknown = true;
                         Pat::Opaque
                     }
-                    t => Pat::Ctor(Key::Member(t), Vec::new()),
+                    t => Pat::Ctor(Key::Member(t), vec![Pat::Wild]),
                 }
             }
             Some(SyntaxKind::CtorPat) => self.ctor_space(p, ex, depth),
@@ -273,7 +273,13 @@ impl Walk<'_, '_> {
                 })
                 .collect(),
         };
-        Pat::Ctor(Key::Variant(def, Rc::from(name)), args)
+        let pat = Pat::Ctor(Key::Variant(def, Rc::from(name)), args);
+        // On an error union the pattern covers only its owner's member,
+        // as lowering matches it (design 750).
+        match self.facts.ctor_member(p, |t| self.tab.resolve(t)) {
+            Some(owner) => Pat::Ctor(Key::Member(owner), vec![pat]),
+            None => pat,
+        }
     }
 
     fn literal_space(&self, p: u32, ex: &mut Ex) -> Pat {
@@ -385,7 +391,7 @@ impl Walk<'_, '_> {
             Ty::Union(ms) => {
                 let cs = ms
                     .iter()
-                    .map(|m| (Key::Member(m.clone()), Vec::new()))
+                    .map(|m| (Key::Member(m.clone()), vec![m.clone()]))
                     .collect();
                 return self.checked(ex, cs, &keys);
             }
@@ -415,7 +421,7 @@ impl Walk<'_, '_> {
                     }
                 }
             }
-            Key::Member(_) if known => Some(vec![(Key::Member(t.clone()), Vec::new())]),
+            Key::Member(_) if known => Some(vec![(Key::Member(t.clone()), vec![t.clone()])]),
             Key::Str(_) => None,
             Key::Member(_) | Key::Int(..) => {
                 ex.unknown = true;
@@ -679,6 +685,22 @@ impl Walk<'_, '_> {
                 for (key, fields) in cs {
                     let arity = fields.len();
                     let sub = specialize(rows, &key, arity);
+                    // A member no constructor pattern splits is missing
+                    // as a whole: `e is T`, not each of its variants.
+                    if matches!(key, Key::Member(_))
+                        && !sub.iter().any(|r| matches!(r.first(), Some(Pat::Ctor(..))))
+                    {
+                        for w in self.witnesses(ex, &default(&sub), trest) {
+                            let mut v = vec![Witness::Ctor(key.clone(), vec![Witness::Wild])];
+                            v.extend(w);
+                            out.push(v);
+                            if out.len() > WITNESSES {
+                                ex.many = true;
+                                return out;
+                            }
+                        }
+                        continue;
+                    }
                     let mut t2 = fields;
                     t2.extend_from_slice(trest);
                     for mut w in self.witnesses(ex, &sub, &t2) {
@@ -899,7 +921,11 @@ impl Walk<'_, '_> {
                 format!("({})", parts.join(", "))
             }
             Key::Bool(b) => b.to_string(),
-            Key::Str(_) | Key::Member(_) | Key::Int(..) => "_".to_string(),
+            Key::Member(_) => match args.as_slice() {
+                [inner @ Witness::Ctor(..)] => sub(inner)?,
+                _ => "_".to_string(),
+            },
+            Key::Str(_) | Key::Int(..) => "_".to_string(),
         };
         Some(out)
     }
@@ -1032,18 +1058,25 @@ impl Walk<'_, '_> {
                 Key::Tuple(_) => format!("({})", list(args)),
                 Key::Bool(b) => b.to_string(),
                 Key::Str(_) => "_".to_string(),
-                Key::Member(t) => format!("e is {}", self.env.show_ty(self.unit, t)),
+                Key::Member(t) => match args.as_slice() {
+                    [inner @ Witness::Ctor(..)] => self.show_witness(inner, depth + 1),
+                    _ => format!("e is {}", self.env.show_ty(self.unit, t)),
+                },
                 Key::Int(a, b) => show_interval(*a, *b),
             },
         }
     }
 }
 
-/// Witness `w` as a pattern, `_` where a pattern cannot spell it.
+/// Witness `w` as a pattern, `_` where a pattern cannot spell it: a
+/// member is spelled only through a variant of it.
 fn lossy(w: &Witness, depth: usize) -> Pat {
     match w {
-        Witness::Ctor(Key::Int(..) | Key::Str(_) | Key::Member(_), _) | Witness::Wild => Pat::Wild,
+        Witness::Ctor(Key::Int(..) | Key::Str(_), _) | Witness::Wild => Pat::Wild,
         _ if depth > 8 => Pat::Wild,
+        Witness::Ctor(Key::Member(_), args) if !matches!(args.as_slice(), [Witness::Ctor(..)]) => {
+            Pat::Wild
+        }
         Witness::Ctor(k, args) => Pat::Ctor(
             k.clone(),
             args.iter().map(|a| lossy(a, depth + 1)).collect(),
@@ -1083,11 +1116,14 @@ fn keys<'a>(heads: &[&'a Pat]) -> Vec<&'a Key> {
         .collect()
 }
 
-/// Whether witness `w` has a union member anywhere.
+/// Whether witness `w` has a union member anywhere that a fix spells
+/// `_`, not through one of its variants.
 fn holds_member(w: &Witness, depth: usize) -> bool {
     match w {
         Witness::Wild => false,
-        Witness::Ctor(Key::Member(_), _) => true,
+        Witness::Ctor(Key::Member(_), args) if !matches!(args.as_slice(), [Witness::Ctor(..)]) => {
+            true
+        }
         Witness::Ctor(_, args) => depth < 8 && args.iter().any(|a| holds_member(a, depth + 1)),
     }
 }

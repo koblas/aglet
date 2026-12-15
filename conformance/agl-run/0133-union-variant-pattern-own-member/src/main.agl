@@ -2,23 +2,22 @@ module app
 
 import std.stream
 
-// A constructor pattern on an error union whose name two members carry,
-// here `stream.Failed` and this module's `Failed`: `agl build` refuses
-// it under BK-4 (the lowered pattern names no member), and `agl run`
-// runs it.
+// An unqualified constructor pattern names this module's variant
+// (DOC-SPEC 3), so on `stream.Error | Mine` it matches only the `Mine`
+// member: a `stream.Failed` value falls through to `_` (UN-19, #750).
 type Mine =
   | Failed(why: String)
   | Other
 
 fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
   if n == 0 {
-    return Err(Other)
+    return Err(stream.Failed("theirs"))
   }
-  return Err(Failed(f"mine {n}"))
+  return Err(Failed("mine"))
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  for n in [0, 2] {
+  for n in [0, 1] {
     let s = match pick(n) {
       Ok(_) => "ok",
       Err(Failed(w)) => f"local {w}",

@@ -1,0 +1,36 @@
+[
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [],
+    "message": "match does not cover `Err(B0)`, `Err(e is M1)`, `Err(e is M10)` or others",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 7,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 117
+      }
+    }
+  }
+]

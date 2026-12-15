@@ -1,0 +1,29 @@
+module app
+
+import std.stream
+
+// A qualified constructor pattern names the imported variant, so on
+// `stream.Error | Mine` it matches only the `stream.Error` member: a
+// `Mine.Failed` value falls through to `_` (UN-19, #750).
+type Mine =
+  | Failed(why: String)
+  | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  if n == 0 {
+    return Err(stream.Failed("theirs"))
+  }
+  return Err(Failed("mine"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 1] {
+    let s = match pick(n) {
+      Ok(_) => "ok",
+      Err(stream.Failed(w)) => f"stream {w}",
+      Err(_) => "other",
+    }
+    io.console.print(s)?
+  }
+  return Ok(())
+}

@@ -1,0 +1,30 @@
+module app
+
+// A generic member: `Full(x)` matches the `Bag<Int>` member by its type and type arguments (DI-1, UN-19, #750).
+
+type Bag<T> =
+  | Full(item: T)
+  | Empty
+
+type Mine =
+  | Full2(item: Int)
+  | Other
+
+fn pick(n: Int) -> Result<Int, Bag<Int> | Mine> {
+  if n == 0 {
+    return Err(Full(3))
+  }
+  return Err(Other)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 1] {
+    let s = match pick(n) {
+      Ok(_) => "ok",
+      Err(Full(x)) => f"full {x}",
+      Err(_) => "other",
+    }
+    io.console.print(s)?
+  }
+  return Ok(())
+}

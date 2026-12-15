@@ -1,0 +1,56 @@
+module app
+
+// A record member and a prelude sum member of an error union: `Trap(kind: k, ..)` matches only a `Trap`, and `Overflow` only a `TrapKind`, never a `Mine` (UN-19, #750).
+type Mine =
+  | Overflowed(by: Int)
+  | Other
+
+fn trapped(n: Int) -> Result<Int, Trap | Mine> {
+  if n == 0 {
+    return Err(Trap(kind: Overflow, message: "big", location: "here", trace: []))
+  }
+  if n == 1 {
+    return Err(Overflowed(3))
+  }
+  return Ok(n)
+}
+
+fn kind(n: Int) -> Result<Int, TrapKind | Mine> {
+  if n == 0 {
+    return Err(Overflow)
+  }
+  if n == 1 {
+    return Err(Other)
+  }
+  if n == 2 {
+    return Err(Todo)
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 1, 2] {
+    let s = match trapped(n) {
+      Ok(v) => f"ok {v}",
+      Err(Trap(kind: Overflow, message: m, ..)) => f"trap overflow {m}",
+      Err(e is Trap) => f"trap {e.message}",
+      Err(Overflowed(by)) => f"mine {by}",
+      Err(Other) => "mine other",
+    }
+    io.console.print(s)?
+  }
+  for n in [0, 1, 2, 3] {
+    let s = match kind(n) {
+      Ok(v) => f"ok {v}",
+      Err(Overflow) => "kind overflow",
+      Err(e is TrapKind) => match e {
+        Todo => "kind todo",
+        _ => "kind other",
+      },
+      Err(Overflowed(_)) => "mine overflowed",
+      Err(Other) => "mine other",
+    }
+    io.console.print(s)?
+  }
+  return Ok(())
+}

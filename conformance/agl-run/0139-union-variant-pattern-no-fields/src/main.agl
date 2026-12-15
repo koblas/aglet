@@ -1,0 +1,25 @@
+module app
+
+// A variant with no fields: `Ended` names this module's variant, so a `stream.Ended` value falls through (UN-19, #750).
+import std.stream
+
+type Mine = | Ended | Other
+
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
+  if n == 0 {
+    return Err(stream.Ended)
+  }
+  return Err(Ended)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [0, 1] {
+    let s = match pick(n) {
+      Ok(_) => "ok",
+      Err(Ended) => "local ended",
+      Err(_) => "other",
+    }
+    io.console.print(s)?
+  }
+  return Ok(())
+}

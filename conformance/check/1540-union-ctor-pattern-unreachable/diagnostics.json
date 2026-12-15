@@ -1,0 +1,42 @@
+[
+  {
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 26
+      }
+    }
+  }
+]
