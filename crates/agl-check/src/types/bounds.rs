@@ -20,21 +20,19 @@ pub(crate) struct Query {
 /// such as `Ordering` get no derived `Show` (decision GN-9).
 const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap"];
 
-/// The prelude sums, which have no `Show` (DOC-SPEC 4: no derived
-/// `Show`).
-const NO_SHOW_PRELUDE: &[&str] = &["Ordering", "TrapKind"];
+/// The prelude types without `Show` whose text is `string.debug`'s:
+/// `f"{xs}"` on one is E0240, fixed with `string.debug` (DOC-SPEC 6). The
+/// collections have no `Show`, and `Option`, `Result` and `Timed` are
+/// sums, which get no derived one (DOC-SPEC 4, decision GN-30).
+const DEBUG_ONLY: &[&str] = &["List", "Map", "Set", "Option", "Result", "Timed"];
 
-/// The prelude collections, which have no `Show`: `f"{xs}"` on one is
-/// E0240, fixed with `string.debug` (DOC-SPEC 6). `Option` and `Result`
-/// are sums, which get no derived `Show` (DOC-SPEC 4), and the same fix.
-pub(crate) const NO_SHOW_CONTAINERS: &[&str] = &["List", "Map", "Set", "Option", "Result"];
-
-/// Whether `t` is a collection, tuple, `Option`, `Result` or `Seq`, whose
-/// text is `string.debug`'s and which can take no `impl Show` of its own.
+/// Whether `t` is a collection, tuple, `Option`, `Result`, `Timed` or
+/// `Seq`, whose text is `string.debug`'s and which can take no
+/// `impl Show` of its own.
 pub(crate) fn debug_only(t: &Ty) -> bool {
     match t {
         Ty::Tuple(_) => true,
-        Ty::Named(Def::Prelude(n), _) => NO_SHOW_CONTAINERS.contains(n) || *n == "Seq",
+        Ty::Named(Def::Prelude(n), _) => DEBUG_ONLY.contains(n) || *n == "Seq",
         _ => false,
     }
 }
@@ -42,8 +40,7 @@ pub(crate) fn debug_only(t: &Ty) -> bool {
 impl<'a> Env<'a> {
     /// Whether `t` implements bound `b`: its interface, with its type
     /// arguments exactly (decision GN-21). `Unknown` when `t` is not
-    /// decided, or not modelled (std and foreign types, prelude
-    /// containers' `Show`).
+    /// decided, or not modelled (std and foreign types).
     pub(crate) fn implements(&self, t: &Ty, b: &Bound) -> Tri {
         self.implements_at(t, b, &mut Query::default())
     }
@@ -452,13 +449,12 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
         Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => None,
         Ty::Named(Def::Prelude(n), _) => match *i {
             "Show" if SHOWN_PRELUDE.contains(n) => yes(true),
-            "Show" if NO_SHOW_PRELUDE.contains(n) => yes(false),
-            // `List`, `Map` and `Set` have no `Show` (DOC-SPEC 6), nor do
-            // the sums `Option` and `Result` (DOC-SPEC 4): their text is
-            // `string.debug`'s. Nor does `Seq`, to which the spec gives no
-            // `Show` (decision SR-14).
-            "Show" if NO_SHOW_CONTAINERS.contains(n) || *n == "Seq" => yes(false),
-            "Show" => Some(Tri::Unknown),
+            // No other prelude type has `Show`: not `List`, `Map` and `Set`
+            // (DOC-SPEC 6), nor the sums `Option`, `Result`, `Timed`,
+            // `Ordering` and `TrapKind` (DOC-SPEC 4: no derived `Show`),
+            // nor `Seq` (decision SR-14), nor the handles `Io`, `Task`,
+            // `Sender` and the rest, to which the spec gives none (GN-30).
+            "Show" => yes(false),
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,
         },

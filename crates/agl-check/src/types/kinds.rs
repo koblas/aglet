@@ -344,18 +344,19 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             continue;
         };
         let show = Bound::bare(Def::Prelude("Show"));
-        let Some(bad) = et
-            .members()
-            .into_iter()
-            .find(|m| env.implements(m, &show) == Tri::No)
-        else {
+        // A member that is or holds a capability or `Task` has its E0440
+        // at the type argument: that is the root cause.
+        let Some(bad) = et.members().into_iter().find(|m| {
+            !super::infer::holds_second_class(m, 0) && env.implements(m, &show) == Tri::No
+        }) else {
             continue;
         };
         let bn = env.show_ty(unit, &bad);
-        // A std type's impls are its listing's: a package cannot add `Show`
-        // to one (E0231), so it wraps it.
-        let fix = if super::bounds::debug_only(&env.root(&bad))
-            || matches!(bad, Ty::Named(Def::Std(..), _))
+        // A prelude or std type's impls are its listing's: a package cannot
+        // add `Show` to one (E0231), so it wraps it.
+        let root = env.root(&bad);
+        let fix = if super::bounds::debug_only(&root)
+            || matches!(root, Ty::Named(Def::Std(..) | Def::Prelude(_), _))
         {
             "wrap it in a `type` of your own that has `impl Show`".to_string()
         } else {

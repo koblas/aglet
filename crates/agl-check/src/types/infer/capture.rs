@@ -35,7 +35,7 @@ pub(crate) fn second_class(t: &Ty) -> bool {
 }
 
 /// Whether `t` is or holds a second-class type anywhere.
-fn holds_second_class(t: &Ty, depth: usize) -> bool {
+pub(crate) fn holds_second_class(t: &Ty, depth: usize) -> bool {
     if depth > MAX_DEPTH {
         return false;
     }
@@ -594,7 +594,7 @@ impl Walk<'_, '_> {
     /// Whether `t` stores a second-class type inside it (`Option<Io>`,
     /// `(Io, Int)`): such a type is written somewhere and reported there.
     /// A bare `Io` is not storage and was never reported.
-    fn stores(&self, t: &Ty) -> bool {
+    pub(super) fn stores(&self, t: &Ty) -> bool {
         let t = self.tab.resolve(t);
         !second_class(&t) && holds_second_class(&t, 0)
     }

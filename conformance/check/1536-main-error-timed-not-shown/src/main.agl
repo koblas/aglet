@@ -1,0 +1,7 @@
+module app
+
+// `Timed` is a sum, with no derived `Show` (DOC-SPEC 4), so it cannot be
+// `main`'s error type (DOC-SPEC 3, decision GN-30).
+pub fn main(io: Io, args: List<String>) -> Result<(), Timed<Int>> {
+  Ok(())
+}

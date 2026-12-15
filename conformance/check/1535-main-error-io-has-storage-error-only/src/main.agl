@@ -1,0 +1,8 @@
+module app
+
+// `Io` as `main`'s error type is stored in a type argument: the
+// capability's storage error is the one root cause, with no `Show` error
+// beside it (#753).
+pub fn main(io: Io, args: List<String>) -> Result<(), Io> {
+  Ok(())
+}

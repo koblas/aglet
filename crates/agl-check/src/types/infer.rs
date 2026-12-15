@@ -28,7 +28,7 @@ use std::rc::Rc;
 mod member;
 pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
-pub(super) use capture::second_class;
+pub(super) use capture::{holds_second_class, second_class};
 mod bound_types;
 pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
@@ -5790,7 +5790,9 @@ impl Walk<'_, '_> {
         self.placeholders.push((e, t.clone()));
         self.dispatch_site(self.ast.span(e), &["Show"], t);
         let t = self.tab.resolve(t);
-        if self.env.lost_param(&t) {
+        // A type that stores a second-class one (`Box<Io>`) has its E0440
+        // where it is written: that is the root cause.
+        if self.env.lost_param(&t) || self.stores(&t) {
             return;
         }
         let show = Bound::bare(Def::Prelude("Show"));

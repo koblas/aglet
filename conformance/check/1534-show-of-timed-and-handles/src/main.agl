@@ -1,0 +1,34 @@
+module app
+
+// `Timed` is a sum, with no derived `Show` (DOC-SPEC 4), and the handles
+// `Io` and `Sender` implement none: a placeholder of one is
+// type-bound-not-satisfied (#753).
+fn timed(r: Timed<String>) -> String { f"{r}" }
+
+fn handle(io: Io) -> String { f"{io}" }
+
+fn sender(s: Sender<Int>) -> String { f"{s}" }
+
+type Box<T> = { v: T }
+
+impl<T: Show> Show for Box<T> {
+  fn show(self) -> String { f"{self.v}" }
+}
+
+// The `impl Show` for `Box` needs `Timed<Int>: Show`, which fails.
+fn boxed(b: Box<Timed<Int>>) -> String { f"{b}" }
+
+// `Box<Io>` stores a capability: its storage error is the one root
+// cause, with no `Show` error at the placeholder.
+fn boxed_io(b: Box<Io>) -> String { f"{b}" }
+
+fn shown<T: Show>(t: T) -> String { f"{t}" }
+
+fn timed_arg(r: Timed<Int>) -> String {
+  shown(r)
+}
+
+// `Timed` has no `show` method, as `Option` has none.
+fn timed_method(r: Timed<Int>) -> String {
+  r.show()
+}

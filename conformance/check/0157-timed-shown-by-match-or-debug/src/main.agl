@@ -1,0 +1,14 @@
+module app
+
+import std.string
+
+// A `Timed` result is shown by matching it, or through `string.debug`
+// (#753).
+fn timed(r: Timed<String>) -> String {
+  match r {
+    Finished(v) => v,
+    TimedOut => "timed out",
+  }
+}
+
+fn debug(r: Timed<Int>) -> String { f"{string.debug(r)}" }
