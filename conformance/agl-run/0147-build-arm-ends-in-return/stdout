@@ -1,0 +1,4 @@
+4 zero many 3
+None Some(8) Err("zero") Ok(5)
+0 2 16
+0 2 0 2 0 2

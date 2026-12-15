@@ -1,0 +1,98 @@
+// #720: a `match` arm or `if` branch that ends in `return` has type
+// `Never`, and `agl build` takes it as the value the others give.
+module app
+
+import std.string
+
+type Tree =
+  | Leaf(n: Int)
+  | Node(l: Tree, r: Tree)
+
+fn sum(t: Tree) -> Int {
+  match t {
+    Leaf(n) => {
+      if n < 0 {
+        return 0
+      }
+      n
+    },
+    Node(l, r) => {
+      let a = sum(l)
+      if a > 100 {
+        return a
+      } else {
+        return a + sum(r)
+      }
+    },
+  }
+}
+
+fn pick(n: Int) -> String {
+  let s = match n {
+    0 => "zero",
+    _ => return f"many {n}",
+  }
+  return s
+}
+
+fn opt(n: Int) -> Option<Int> {
+  let v = if n > 2 { n * 2 } else { return None }
+  return Some(v)
+}
+
+fn res(n: Int) -> Result<Int, String> {
+  match n {
+    0 => Err("zero"),
+    _ => {
+      return Ok(n)
+    },
+  }
+}
+
+fn nested(n: Int) -> Int {
+  match n {
+    0 => 0,
+    _ => {
+      match n % 2 {
+        0 => return n / 2,
+        _ => return 3 * n + 1,
+      }
+    },
+  }
+}
+
+fn next(n: Int) -> Int {
+  match n {
+    0 => 0,
+    _ => {
+      return n + 1
+    },
+  }
+}
+
+fn bare(n: Int) -> Int {
+  match n {
+    0 => 0,
+    _ => return n + 1,
+  }
+}
+
+fn branch(n: Int) -> Int {
+  if n == 0 {
+    0
+  } else {
+    return n + 1
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let t = Node(l: Leaf(1), r: Node(l: Leaf(-5), r: Leaf(3)))
+  io.console.print(f"{sum(t)} {pick(0)} {pick(3)}")?
+  io.console
+    .print(
+      f"{string.debug(opt(1))} {string.debug(opt(4))} {string.debug(res(0))} {string.debug(res(5))}",
+    )?
+  io.console.print(f"{nested(0)} {nested(4)} {nested(5)}")?
+  io.console.print(f"{next(0)} {next(1)} {bare(0)} {bare(1)} {branch(0)} {branch(1)}")?
+  return Ok(())
+}
