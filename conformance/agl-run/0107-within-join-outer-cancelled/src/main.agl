@@ -8,7 +8,8 @@ import std.time
 // 10 ms, agl-run/0091) that joins the task: the outer deadline cancels
 // the inner scope, the join sets the task's flag and keeps waiting
 // (DOC-SPEC 11 Groups rule 3, BK-48), the task logs and returns, and both
-// `within`s give `TimedOut` (IMP-18).
+// `within`s give `TimedOut` (IMP-18). The task sleeps 5 s so that a late
+// deadline on a loaded machine still cancels it mid-sleep (#761).
 //
 // Then a `shielded` join under a `within` whose deadline passes: the
 // shield stops the cancel reaching the join, and the task's group is
@@ -18,8 +19,8 @@ import std.time
 // Expected: log lines "task cancelled", "inner timed out", "shielded 1";
 // stdout "outer timed out", "shielded within timed out". No second
 // "task cancelled".
-fn sleeper(x: Io) -> Int {
-  match x.clock.sleep(time.ms(20)) {
+fn sleeper(x: Io, d: time.Duration) -> Int {
+  match x.clock.sleep(d) {
     Ok(_) => 1,
     Err(_) => {
       x.log.info("task cancelled")
@@ -30,7 +31,7 @@ fn sleeper(x: Io) -> Int {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
-    let t = g.spawn(fn(x) { sleeper(x) })
+    let t = g.spawn(fn(x) { sleeper(x, time.seconds(5)) })
     let outer = g.io
       .within(time.ms(10), fn(o) -> Int {
         match o.within(time.seconds(60), fn(w) { t.join() }) {
@@ -48,7 +49,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let shielded = io.within(time.ms(5), fn(o) -> Int {
     let s = o.shielded(time.seconds(60), fn(sh) -> Int {
       sh.group(fn(g) -> Int {
-        let t = g.spawn(fn(x) { sleeper(x) })
+        let t = g.spawn(fn(x) { sleeper(x, time.ms(20)) })
         let n = match g.io.shielded(time.seconds(60), fn(w) { t.join() }) {
           Finished(n) => n,
           TimedOut => 0,
