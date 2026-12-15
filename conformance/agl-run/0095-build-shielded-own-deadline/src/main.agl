@@ -4,10 +4,11 @@ import std.time
 
 // A shielded deadline is its own (DOC-SPEC 11): the outer `within` passes
 // its 10 ms deadline while the shielded 30 ms sleep runs to the end, and
-// then times out.
+// then times out. The shielded deadline is far past the sleep so that a
+// late timer on a loaded machine cannot reach it (#761).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.within(time.ms(10), fn(inner) {
-    let s = inner.shielded(time.ms(50), fn(sh) { sh.clock.sleep(time.ms(30)).is_ok() })
+    let s = inner.shielded(time.seconds(5), fn(sh) { sh.clock.sleep(time.ms(30)).is_ok() })
     let text = match s {
       Finished(v) => f"shielded finished {v}",
       TimedOut => "shielded timed out",
