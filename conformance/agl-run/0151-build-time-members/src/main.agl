@@ -1,0 +1,98 @@
+module app
+
+import std.string
+import std.time
+
+// DOC-SPEC 13 "Time and JSON": every `std.time` member under `agl build`
+// prints what `agl run` prints. RFC 3339 text both ways follows decision
+// SM-3; the range, `Show` and `string.debug` follow SM-5. A time outside
+// `Int` nanoseconds parses to `None`.
+type Stamp = { at: time.Instant, label: String }
+
+fn text(i: Option<time.Instant>) -> String {
+  match i {
+    Some(x) => return x.to_rfc3339(),
+    None => return "none",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.console.print(f"{time.ns(k + 5)} {time.us(k + 3)} {time.ms(k + 7)} {time.seconds(k + 2)} {time.minutes(k + 3)} {time.hours(k + 1)}")?
+  io.console.print(f"{time.ms(250).times(k + 4)} {time.minutes(k + 1).times(-2)} {time.us(2500).to_ms()} {time.us(-2500).to_ms()}")?
+  io.console.print(f"{time.ms(1500).to_seconds()} {time.ms(k + 1).to_seconds()} {time.ms(-250).to_seconds()} {time.ns(k + 1).to_seconds()}")?
+  io.console.print(f"{time.ns(9223372036854775807 - k).to_seconds()} {time.ns(-9223372036854775807 - k - 1).to_seconds()}")?
+  io.console.print(text(time.parse_rfc3339(f"{2024 + k}-02-29T12:30:45.000000001+00:00")))?
+  io.console.print(text(time.parse_rfc3339(f"{2024 + k}-02-29T12:30:45Z trailing")))?
+  let base = time.parse_rfc3339("2024-02-29T12:30:45.5Z")
+  match base {
+    Some(b) => {
+      let later = b.plus(time.seconds(90 + k))
+      io.console.print(f"{later.to_rfc3339()} {later.minus(time.hours(k + 13)).to_rfc3339()}")?
+      io.console.print(f"{later.since(b)} {b < later} {later.minus(time.seconds(90)) == b}")?
+      io.console.print(string.debug(b))?
+      io.console.print(string.debug(b.plus(time.seconds(k + 1))))?
+      io.console.print(string.debug(b.minus(time.ms(k + 500))))?
+      io.console.print(string.debug(Stamp(at: later, label: "later")))?
+    },
+    None => io.console.print("no base")?,
+  }
+  let good = [
+    "2024-02-29T12:30:45Z",
+    "2024-02-29t12:30:45z",
+    "2024-02-29 12:30:45Z",
+    "2024-03-01T01:00:00+02:00",
+    "2024-02-29T18:30:00-05:30",
+    "1970-01-01T00:00:00.1Z",
+    "1970-01-01T00:00:00.123456789Z",
+    "1969-12-31T23:59:59.5Z",
+    "1900-01-01T00:00:00Z",
+    "2262-04-11T23:47:16Z",
+    "2262-04-11T23:47:16.854775807Z",
+    "2262-04-12T00:47:16+01:00",
+    "1677-09-21T00:12:43.145224192Z",
+  ]
+  for g in good {
+    io.console.print(f"{g} -> {text(time.parse_rfc3339(g))}")?
+  }
+  let bad = [
+    "yesterday",
+    "",
+    "2023-02-29T00:00:00Z",
+    "2024-02-30T00:00:00Z",
+    "2024-13-01T00:00:00Z",
+    "2024-01-01T23:59:60Z",
+    "2024-01-01T24:00:00Z",
+    "2024-01-01T00:00:00.Z",
+    "2024-01-01T00:00:00.1234567890Z",
+    "2024-01-01T00:00:00Z ",
+    "2024-01-01T00:00:00+24:00",
+    "2024-01-01T00:00:00+0200",
+    "2024-01-01T00:00:00",
+    "2024-01-01X00:00:00Z",
+    "1600-01-01T00:00:00Z",
+    "2262-04-11T23:47:17Z",
+    "2262-04-11T23:47:16.854775808Z",
+    "1677-09-21T00:12:43.145224191Z",
+    "2024-01-01T00:00:00+02:60",
+    "2024-01-01T00:00:00+02:0",
+    "2024-01-01T00:00:00Ｚ",
+    "2300-01-01T00:00:00Z",
+  ]
+  for b in bad {
+    io.console.print(f"{b} -> {text(time.parse_rfc3339(b))}")?
+  }
+  io.console.print(string.debug([time.parse_rfc3339("2000-01-01T00:00:00Z"), time.parse_rfc3339("never")]))?
+  let a = time.parse_rfc3339("2024-01-01T00:00:00Z")
+  let z = time.parse_rfc3339("2024-01-01T01:00:00+01:00")
+  io.console.print(f"{a == z}")?
+  match a {
+    Some(i) => {
+      let m: Map<time.Instant, Int> = Map.from([(i, k + 1)])
+      io.console.print(string.debug(m))?
+      io.console.print(string.debug(Set.from([i])))?
+    },
+    None => io.console.print("none")?,
+  }
+  return Ok(())
+}

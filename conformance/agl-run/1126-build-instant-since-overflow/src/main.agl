@@ -1,0 +1,22 @@
+module app
+
+import std.time
+
+// `Instant.since` across more than `Int`'s range of nanoseconds traps
+// `Overflow` naming `Duration`, the result's type (decision SM-5).
+fn gap(a: String; from: String) -> String {
+  match time.parse_rfc3339(a) {
+    Some(x) => match time.parse_rfc3339(from) {
+      Some(y) => return f"{x.since(y)}",
+      None => return "none",
+    },
+    None => return "none",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let late = "2262-04-11T23:47:16Z"
+  io.console.print(gap(late, from: "1970-01-01T00:00:00Z"))?
+  io.console.print(gap(late, from: f"1677-09-21T00:12:4{args.len() + 4}Z"))?
+  return Ok(())
+}
