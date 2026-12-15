@@ -1,0 +1,25 @@
+module app
+
+import std.stream
+import std.string
+
+// Decision ST-16: allocation follows the data, never `max`, `count` or a
+// `sized` buffer, so the largest `Int` over a short source reads it.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let big = 9223372036854775807
+  let r = stream.Reader.sized(take stream.memory("abc".to_bytes()), buffer: big)
+  io.console.print(f"{string.debug(r.peek(big)?)}")?
+  match r.read_exact(big) {
+    Ok(v) => io.console.print(f"exact {string.debug(v)}")?,
+    Err(e) => io.console.print(f"exact err {e}")?,
+  }
+  let u = stream.Reader.over(take stream.memory("abc".to_bytes()))
+  io.console.print(f"{string.debug(u.read_until(59, max: big)?)}")?
+  let a = stream.Reader.over(take stream.memory("abc".to_bytes()))
+  io.console.print(f"{string.debug(a.read_all(max: big)?)}")?
+  let i = stream.Reader.over(take stream.memory("abc".to_bytes()))
+  var buf = "".to_bytes()
+  let n1 = i.read_into(mut buf, max: big)?
+  io.console.print(f"{string.debug(n1)} {string.debug(buf)}")?
+  return Ok(())
+}

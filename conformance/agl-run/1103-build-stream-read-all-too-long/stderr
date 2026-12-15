@@ -1,0 +1,4 @@
+error: Failed("more than 4 bytes")
+  return trace:
+    src/main.agl:10:13  read_all
+    src/main.agl:10:44  ?

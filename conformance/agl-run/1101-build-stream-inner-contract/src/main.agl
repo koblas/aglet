@@ -1,0 +1,29 @@
+module app
+
+import std.stream
+import std.string
+
+// Decision ST-5: a package `fill` that gives `Some` with an empty buffer
+// under a reader over a reader is `Failed("fill broke its contract")`,
+// through `peek`, under both builds.
+pub resource type Liar = { n: Int }
+
+impl stream.Source for Liar {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    buffer = "".to_bytes()
+    return Ok(Positive.of(self.n))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.Reader.sized(take Liar(1), buffer: 2))
+  match r.peek(4) {
+    Ok(v) => io.console.print(f"peek {string.debug(v)}")?,
+    Err(e) => io.console.print(f"peek err {e}")?,
+  }
+  let p = r.peek(4)?
+  io.console.print(f"after {p.len()}")?
+  return Ok(())
+}

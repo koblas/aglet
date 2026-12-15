@@ -1,0 +1,13 @@
+module app
+
+import std.stream
+
+// Decision ST-9: `read_all` past its `max` fails with the reason built
+// from that `max`, and the return trace names `read_all` (AR-2).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("abcdefg".to_bytes()), buffer: 3)
+  io.console.print("before")?
+  let all = r.read_all(max: args.len() + 4)?
+  io.console.print(f"after {all.len()}")?
+  return Ok(())
+}

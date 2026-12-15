@@ -1,0 +1,76 @@
+module app
+
+import std.stream
+import std.string
+
+// Decisions ST-8 (`read_until`), ST-9 (`read_all` is bounded), ST-11
+// (`read_exact` short gives `Ended`, the bytes consumed), and the edges
+// ST-21 (an error mid-`read_until` drops the bytes gathered), ST-22 (a
+// failed `peek` keeps what it topped up), ST-23 (`read_all` past `max`
+// consumes the chunks it read).
+pub resource type Fails = { calls: Int, at: Int }
+
+// Gives "<n>;" on its nth fill, so each fill's bytes differ, until its
+// `at`th fill, which fails.
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.calls = self.calls + 1
+    if self.calls == self.at {
+      return Err(stream.Failed("boom"))
+    }
+    buffer = f"{self.calls};".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+fn show(r: Result<Option<Bytes>, stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(v) => string.debug(v),
+    Err(e) => f"err {e}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let x = stream.Reader.sized(take stream.memory("abcdefg".to_bytes()), buffer: 2)
+  io.console.print(f"{string.debug(x.read_exact(3)?)}")?
+  match x.read_exact(9) {
+    Ok(v) => io.console.print(f"exact {string.debug(v)}")?,
+    Err(stream.Ended) => io.console.print("ended")?,
+    Err(_) => io.console.print("other")?,
+  }
+  io.console.print(f"after {string.debug(x.read(max: 9)?)}")?
+
+  let u = stream.Reader.sized(take stream.memory("a;bcdefg;hi".to_bytes()), buffer: 2)
+  io.console.print(show(u.read_until(59, max: 10)))?
+  io.console.print(show(u.read_until(59, max: 3)))?
+  io.console.print(show(u.read_until(59, max: 10)))?
+  io.console.print(show(u.read_until(59, max: 10)))?
+  io.console.print(show(u.read_until(59, max: 10)))?
+
+  let a = stream.Reader.sized(take stream.memory("abcd".to_bytes()), buffer: 3)
+  io.console.print(f"all {string.debug(a.read_all(max: 4)?)}")?
+  let m = stream.Reader.sized(take stream.memory("abcdefg".to_bytes()), buffer: 3)
+  match m.read_all(max: 4) {
+    Ok(v) => io.console.print(f"all {string.debug(v)}")?,
+    Err(e) => io.console.print(f"all err {e}")?,
+  }
+  io.console.print(f"rest {string.debug(m.read(max: 10)?)}")?
+
+  // ST-21: "1;" is gathered, the 2nd fill fails and "1;" is dropped, so
+  // the next call gives the 3rd fill's "3;" (keeping it would give "1;").
+  let f = stream.Reader.sized(take Fails(calls: 0, at: 2), buffer: 2)
+  io.console.print(show(f.read_until(120, max: 10)))?
+  io.console.print(show(f.read_until(59, max: 10)))?
+
+  // ST-22: "1;" is topped up, the 2nd fill fails and "1;" stays buffered,
+  // so the read gives it (dropping it would give the 3rd fill's "3;").
+  let q = stream.Reader.sized(take Fails(calls: 0, at: 2), buffer: 2)
+  match q.peek(5) {
+    Ok(v) => io.console.print(f"peek {string.debug(v)}")?,
+    Err(e) => io.console.print(f"peek err {e}")?,
+  }
+  io.console.print(f"after {string.debug(q.read(max: 10)?)}")?
+  return Ok(())
+}

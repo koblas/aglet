@@ -1,0 +1,30 @@
+module app
+
+import std.stream
+
+// A package `fill` that fails while `read_exact` tops up: its error passes
+// through the reader to `main`'s `?`, the return trace naming
+// `read_exact`, with the same report and status under both builds.
+pub resource type Fails = { calls: Int, at: Int }
+
+// Gives "a;" until its `at`th fill, which fails.
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.calls = self.calls + 1
+    if self.calls == self.at {
+      return Err(stream.Failed("boom"))
+    }
+    buffer = "a;".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take Fails(calls: 0, at: 2), buffer: 2)
+  io.console.print("before")?
+  let p = r.read_exact(4)?
+  io.console.print(f"after {p.len()}")?
+  return Ok(())
+}

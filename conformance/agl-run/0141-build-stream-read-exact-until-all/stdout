@@ -1,0 +1,15 @@
+bytes.from_hex("616263")
+ended
+after None
+Some(bytes.from_hex("613b"))
+Some(bytes.from_hex("626364"))
+Some(bytes.from_hex("6566673b"))
+Some(bytes.from_hex("6869"))
+None
+all bytes.from_hex("61626364")
+all err Failed("more than 4 bytes")
+rest Some(bytes.from_hex("67"))
+err Failed("boom")
+Some(bytes.from_hex("333b"))
+peek err Failed("boom")
+after Some(bytes.from_hex("313b"))

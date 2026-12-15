@@ -1,0 +1,11 @@
+2
+Some(bytes.from_hex("61")) bytes.from_hex("6263646566")
+Some(bytes.from_hex("61")) Some(bytes.from_hex("6263646566"))
+short bytes.from_hex("6768")
+rest Some(bytes.from_hex("6768"))
+at end 0
+bytes.from_hex("3534333232")
+bytes.from_hex("35343332323232")
+before the end bytes.from_hex("30")
+after Some(bytes.from_hex("30"))
+again Some(bytes.from_hex("30"))

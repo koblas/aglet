@@ -1,0 +1,46 @@
+module app
+
+import std.stream
+import std.string
+
+// Decisions ST-25 (a `read_exact` whose top-up fails keeps the bytes
+// topped up buffered; the next read gives them) and ST-26 (a `read_all`
+// whose refill fails consumes and loses the chunks read so far).
+pub resource type Fails = { calls: Int, at: Int }
+
+// Gives "<n>;" on its nth fill, so each fill's bytes differ, until its
+// `at`th fill, which fails.
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.calls = self.calls + 1
+    if self.calls == self.at {
+      return Err(stream.Failed("boom"))
+    }
+    buffer = f"{self.calls};".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  // ST-25: "1;2;" is topped up and the 3rd fill fails; the next read
+  // gives "1;2;" (dropping it would give the 4th fill's "4;").
+  let x = stream.Reader.sized(take Fails(calls: 0, at: 3), buffer: 2)
+  match x.read_exact(5) {
+    Ok(v) => io.console.print(f"exact {string.debug(v)}")?,
+    Err(e) => io.console.print(f"exact err {e}")?,
+  }
+  io.console.print(f"next {string.debug(x.read(max: 10)?)}")?
+
+  // ST-26: "1;" and "2;" are read and the 3rd fill fails; they are lost,
+  // so the next read gives the 4th fill's "4;" (keeping them would give
+  // "1;" or "1;2;").
+  let a = stream.Reader.sized(take Fails(calls: 0, at: 3), buffer: 2)
+  match a.read_all(max: 50) {
+    Ok(v) => io.console.print(f"all {string.debug(v)}")?,
+    Err(e) => io.console.print(f"all err {e}")?,
+  }
+  io.console.print(f"next {string.debug(a.read(max: 10)?)}")?
+  return Ok(())
+}

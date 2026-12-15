@@ -1,0 +1,62 @@
+module app
+
+import std.stream
+import std.string
+
+// Decisions ST-3 and ST-4: `read_into` and `fill` replace the buffer's
+// contents and give the count; `None` leaves it empty; a `read_into` of at
+// least the buffer size with the buffer empty asks the source for `max`.
+// On an error the buffer is left as it was. `Reader.fill` and `Memory.fill`
+// are called directly.
+pub resource type Asks = { left: Int }
+
+// Prints the `max` it is asked for; fails on its last fill.
+impl stream.Source for Asks {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.left = self.left - 1
+    if self.left == 0 {
+      return Err(stream.Failed("done"))
+    }
+    buffer = f"<{max}>".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("abcde".to_bytes()), buffer: 2)
+  var buf = "old".to_bytes()
+  let n1 = r.read_into(mut buf, max: 1)?
+  io.console.print(f"{string.debug(n1)} {string.debug(buf)}")?
+  let n2 = r.read_into(mut buf, max: 5)?
+  io.console.print(f"{string.debug(n2)} {string.debug(buf)}")?
+  let n3 = r.fill(mut buf, max: 9)?
+  io.console.print(f"{string.debug(n3)} {string.debug(buf)}")?
+  let n4 = r.read_into(mut buf, max: 9)?
+  io.console.print(f"{string.debug(n4)} {string.debug(buf)}")?
+
+  let m = stream.memory("xyz".to_bytes())
+  let n5 = m.fill(mut buf, max: 2)?
+  io.console.print(f"{string.debug(n5)} {string.debug(buf)}")?
+  let n6 = m.fill(mut buf, max: 2)?
+  io.console.print(f"{string.debug(n6)} {string.debug(buf)}")?
+  let n7 = m.fill(mut buf, max: 2)?
+  io.console.print(f"{string.debug(n7)} {string.debug(buf)}")?
+
+  let s = stream.Reader.sized(take Asks(4), buffer: 4)
+  var b = "".to_bytes()
+  let n8 = s.read_into(mut b, max: 6)?
+  io.console.print(f"{string.debug(n8)} {string.debug(b)}")?
+  let n9 = s.read_into(mut b, max: 1)?
+  io.console.print(f"{string.debug(n9)} {string.debug(b)}")?
+  let n10 = s.read_into(mut b, max: 2)?
+  io.console.print(f"{string.debug(n10)} {string.debug(b)}")?
+  let n11 = s.read_into(mut b, max: 9)?
+  io.console.print(f"{string.debug(n11)} {string.debug(b)}")?
+  match s.read_into(mut b, max: 9) {
+    Ok(v) => io.console.print(f"into {string.debug(v)}")?,
+    Err(e) => io.console.print(f"into err {e} {string.debug(b)}")?,
+  }
+  return Ok(())
+}

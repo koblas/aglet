@@ -1,0 +1,60 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13: `boxed()` hides the source type, so a field holds a reader
+// of any kind; generic code over `S: Source` runs with `S = Reader<_>`.
+// Decision BK-51: a boxed reader and a package refill keep one indirect
+// call under `agl build`, which changes no output.
+pub resource type Up = { inner: stream.Reader<stream.Memory>, fills: Int }
+
+impl stream.Source for Up {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.fills = self.fills + 1
+    return self.inner.fill(mut buffer, max: max)
+  }
+}
+
+pub resource type Holder = { r: stream.Reader<stream.Boxed>, name: String }
+
+fn count_lines<S: stream.Source>(source: stream.Reader<S>)
+  -> Result<Int, stream.Error | Cancelled>
+{
+  var n = 0
+  read: while true {
+    match source.read_line()? {
+      Some(_) => {
+        n = n + 1
+      },
+      None => break read,
+    }
+  }
+  return Ok(n)
+}
+
+fn first(h: Holder) -> Result<String, stream.Error | Cancelled> {
+  match h.r.read_line()? {
+    Some(line) => return Ok(f"{h.name}: {line}"),
+    None => return Ok(f"{h.name}: none"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let a = Holder(r: stream.Reader.over(take stream.memory("mem\n".to_bytes())).boxed(), name: "a")
+  let b = Holder(
+    r: stream.Reader
+      .over(take Up(inner: stream.Reader.over(take stream.memory("pkg\n".to_bytes())), fills: 0))
+      .boxed(),
+    name: "b",
+  )
+  io.console.print(first(a)?)?
+  io.console.print(first(b)?)?
+
+  let inner = stream.Reader.sized(take stream.memory("1\n2\n3\n".to_bytes()), buffer: 2)
+  io.console.print(f"{count_lines(stream.Reader.over(take inner))?}")?
+  let boxed = stream.Reader.over(take stream.memory("x\ny\n".to_bytes())).boxed()
+  io.console.print(f"{count_lines(boxed)?}")?
+  return Ok(())
+}

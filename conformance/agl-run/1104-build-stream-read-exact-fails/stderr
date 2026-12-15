@@ -1,0 +1,4 @@
+error: Failed("boom")
+  return trace:
+    src/main.agl:27:11  read_exact
+    src/main.agl:27:26  ?

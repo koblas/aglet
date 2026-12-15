@@ -1,0 +1,4 @@
+error: Failed("fill broke its contract")
+  return trace:
+    src/main.agl:26:11  peek
+    src/main.agl:26:20  ?

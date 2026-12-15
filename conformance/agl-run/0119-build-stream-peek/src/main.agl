@@ -1,0 +1,58 @@
+module app
+
+import std.stream
+import std.string
+
+// DOC-SPEC 13 and decision ST-10: `peek` consumes nothing and tops the
+// buffer up past its size. ST-24: a top-up asks for max(size, count -
+// buffered), and no end is remembered: after `None` the reader asks again.
+// A `Bytes` read before a growing `peek` keeps its bytes.
+pub resource type Echo = { left: Int, ends: Int }
+
+// Writes the last digit of the `max` it is asked for, ends once after
+// `ends` fills, then gives more (`left` fills in all).
+impl stream.Source for Echo {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Ok(None)
+    }
+    self.left = self.left - 1
+    if self.left == self.ends {
+      return Ok(None)
+    }
+    buffer = f"{max % 10}".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.memory("abc".to_bytes()))
+  let b = r.peek(2)?
+  io.console.print(f"{b.len()}")?
+
+  let s = stream.Reader.sized(take stream.memory("abcdefgh".to_bytes()), buffer: 2)
+  let a = s.read(max: 1)?
+  let p = s.peek(5)?
+  io.console.print(f"{string.debug(a)} {string.debug(p)}")?
+  let c = s.read(max: 10)?
+  io.console.print(f"{string.debug(a)} {string.debug(c)}")?
+  let d = s.peek(10)?
+  io.console.print(f"short {string.debug(d)}")?
+  let e = s.read(max: 10)?
+  io.console.print(f"rest {string.debug(e)}")?
+  let f = s.peek(3)?
+  io.console.print(f"at end {f.len()}")?
+
+  let m = stream.Reader.sized(take Echo(left: 20, ends: 11), buffer: 2)
+  io.console.print(f"{string.debug(m.peek(5)?)}")?
+  io.console.print(f"{string.debug(m.read_exact(7)?)}")?
+  let g = m.peek(10)?
+  io.console.print(f"before the end {string.debug(g)}")?
+  let h = m.read(max: 20)?
+  io.console.print(f"after {string.debug(h)}")?
+  let i = m.read(max: 20)?
+  io.console.print(f"again {string.debug(i)}")?
+  return Ok(())
+}
