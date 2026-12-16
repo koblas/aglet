@@ -1,0 +1,104 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// What a peer sees (NS-1, NS-2, NS-4, DOC-SPEC 13): the address in use
+// spelled as written, a host that listens at another port `Refused`, a
+// reader closed (the writer's drain is `Reset`), an unsplit connection
+// dropped and a listener released with a connection queued (the peer reads
+// `Reset`), a chunk read in parts, and a silent peer under a deadline.
+fn how(r: Result<net.Conn, net.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Reset) => "reset",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(why)) => f"failed {why}",
+  }
+}
+
+fn read_how(r: Result<Bytes, stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(b) => {
+      let text = b.to_string().or("?")
+      f"read {text}"
+    },
+    Err(stream.Net(net.Reset)) => "read reset",
+    Err(Cancelled) => "read cancelled",
+    Err(_) => "read other",
+  }
+}
+
+fn write_how(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "wrote",
+    Err(stream.Net(net.Reset)) => "write reset",
+    Err(Cancelled) => "write cancelled",
+    Err(_) => "write other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  match io.net.listen(host: "SVC.test", port: 7000) {
+    Ok(_) => io.console.print("listened twice")?,
+    Err(Cancelled) => return Err(Cancelled),
+    Err(net.Failed(why)) => io.console.print(f"failed {why}")?,
+    Err(_) => io.console.print("other")?,
+  }
+  io.console.print(how(io.net.connect(host: "svc.test", port: 7001)))?
+
+  // A reader closed: the peer's drain and finish are `Reset`.
+  let (cr, cw) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  sr.close()
+  io.console.print(write_how(cw.write_string("lost")))?
+  io.console.print(write_how(cw.finish()))?
+  // A chunk read in parts, then the end.
+  sw.write_string("abcdefgh")?
+  sw.finish()?
+  io.console.print(read_how(cr.read_exact(3)))?
+  io.console.print(read_how(cr.read_exact(3)))?
+  io.console.print(read_how(cr.read_all(max: 100)))?
+  cr.close()
+
+  // An unsplit connection dropped: the peer reads what was sent, then `Reset`.
+  let c = io.net.connect(host: "svc.test", port: 7000)?
+  let (pr, pw) = l.accept()?.split()
+  drop_conn(take c)
+  io.console.print(read_how(pr.read_all(max: 100)))?
+  pr.close()
+  io.console.print(write_how(pw.finish()))?
+
+  // A silent peer under a deadline: the read times out.
+  let (qr, qw) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (ar, aw) = l.accept()?.split()
+  let r = io.within(time.ms(5), fn(tio) { read_how(qr.read_all(max: 10)) })
+  io.console
+    .print(
+      match r {
+        Finished(s) => s,
+        TimedOut => "timed out",
+      },
+    )?
+  io.console.print(f"after timeout {write_how(aw.finish())}")?
+  ar.close()
+  io.console.print(write_how(qw.finish()))?
+  qr.close()
+
+  // A listener released with a connection queued: the client reads `Reset`.
+  let (zr, zw) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  release(take l)
+  io.console.print(read_how(zr.read_all(max: 10)))?
+  zr.close()
+  io.console.print(write_how(zw.finish()))?
+  return Ok(())
+}
+
+fn drop_conn(c: take net.Conn) {}
+
+fn release(l: take net.Listener) {}

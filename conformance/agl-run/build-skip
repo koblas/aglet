@@ -1,6 +1,6 @@
 # Cases `agl build` refuses, one `name reason` a line (design 707, BK-7).
 1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form waits for #736
-1009-net-not-built net: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form waits for #736
+1009-net-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0042-sim-net-loopback)
 1010-proc-not-built proc: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0040-sim-proc-not-found)
 1011-rand-not-built rand: not built under the real `Io` by `agl run` either (AR-6); its simulated form is `run/0029-sim-secure-rand-all`
 1012-stdin-not-built stdin: not built under the real `Io` by `agl run` either (AR-8); a real-`Io` case, its simulated form waits for #736
@@ -14,3 +14,4 @@
 0164-build-json-parse-value-not-built a std function whose direct call is not built, as a value (BK-4, BK-63); its refusal is pinned in `build-stderr`
 0165-build-resource-ctor-value-not-built a constructor value over a resource type, which the checker lets have two owners (#786; BK-30, BK-63); its refusal is pinned in `build-stderr`
 1165-build-task-each-value-not-built a std function as a value whose call records its site as a constant (#788; BK-63); its refusal is pinned in `build-stderr`
+1150-net-listen-real-io-not-built net: not built under the real `Io` by `agl run` either (AR-6); the simulated form builds (run/0042-sim-net-loopback)

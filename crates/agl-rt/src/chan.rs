@@ -59,6 +59,8 @@ pub(crate) enum Wait {
     Send(*mut Chan),
     /// The arms of a `select`, `n` of them.
     Select(*const Arm, usize),
+    /// A listener's backlog or a connection's pipe (`crate::net`, NS-8).
+    Net(crate::sim::net::NetWait, *mut Chan),
 }
 
 /// One live arm of a `select`, as the compiled code lays it out: the end,
@@ -90,7 +92,7 @@ const FIRST_ROOM: usize = 4;
 
 impl Chan {
     /// A record with no ends and no references yet.
-    fn make(id: u64, cap: usize, size: usize, release: Drop) -> *mut Chan {
+    pub(crate) fn make(id: u64, cap: usize, size: usize, release: Drop) -> *mut Chan {
         let c: *mut Chan = count::new_obj(core::mem::size_of::<Chan>()).cast();
         let cap = cap.max(1);
         let room = cap.min(FIRST_ROOM);
@@ -168,7 +170,7 @@ impl Chan {
 
     /// Queues the `size`-byte message at `m`; the channel owns it now.
     /// The caller has checked `len < cap`.
-    fn push(&mut self, m: *const u8) {
+    pub(crate) fn push(&mut self, m: *const u8) {
         if self.len == self.room {
             self.grow();
         }
@@ -178,8 +180,13 @@ impl Chan {
         self.len += 1;
     }
 
+    /// How many messages are queued.
+    pub(crate) fn queued(&self) -> usize {
+        self.len
+    }
+
     /// Moves the oldest message to `out`; false when none is queued.
-    fn pop(&mut self, out: *mut u8) -> bool {
+    pub(crate) fn pop(&mut self, out: *mut u8) -> bool {
         if self.len == 0 {
             return false;
         }
@@ -227,7 +234,7 @@ pub(crate) fn unhold(c: *mut Chan) {
 }
 
 /// A new end of channel `c`, one owner, marked: ends cross tasks.
-fn end(c: *mut Chan, sender: bool) -> *mut End {
+pub(crate) fn end(c: *mut Chan, sender: bool) -> *mut End {
     let e: *mut End = count::new_obj(core::mem::size_of::<End>()).cast();
     hold(c);
     // SAFETY: a fresh block the size of an `End`; `c` is live.
@@ -247,7 +254,7 @@ fn end(c: *mut Chan, sender: bool) -> *mut End {
 }
 
 /// The channel end `e` names.
-fn chan_of(e: *const End) -> *mut Chan {
+pub(crate) fn chan_of(e: *const End) -> *mut Chan {
     // SAFETY: an end lives while a handle names it.
     unsafe { (*e).chan }
 }
@@ -355,6 +362,8 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
                 id(chan_of(arm.end), put);
             }
         }
+        Wait::Net(crate::sim::net::NetWait::Accept, _) => put(b"to accept a connection"),
+        Wait::Net(crate::sim::net::NetWait::Read, _) => put(b"to read from a connection"),
     }
 }
 
@@ -841,6 +850,16 @@ mod tests {
         assert_eq!(
             text(Wait::Select(a.as_ptr(), 2)),
             "to select: receive on channel 2, send on channel 5"
+        );
+        // NS-8: a network wait names what it waits for, not its channel.
+        use crate::sim::net::NetWait;
+        assert_eq!(
+            text(Wait::Net(NetWait::Accept, c)),
+            "to accept a connection"
+        );
+        assert_eq!(
+            text(Wait::Net(NetWait::Read, d)),
+            "to read from a connection"
         );
     }
 }

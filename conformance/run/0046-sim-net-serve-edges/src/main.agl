@@ -1,0 +1,108 @@
+module app
+
+import std.net
+import std.stream
+import std.task
+import std.time
+
+// `net.serve` (DOC-SPEC 9): a handler that traps inside `Locked.with`
+// poisons the cell for the next handler, and the trap is still isolated
+// (NS-5). Cancelled, serve waits for a running handler: its shielded sleep
+// ends, but its `finish` sees the cancel, so its client reads `Reset`; a
+// connection made meanwhile is queued, then reset with the listener (NS-7).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn counted(io: Io, c: take net.Conn, count: task.Locked<Int>) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  let seen = count.with(io, fn(mut n) {
+    if text == "boom" {
+      let big: Int = 9223372036854775807
+      n = n + big
+    }
+    n = n + 1
+    return n
+  })
+  let shown = match seen {
+    Ok(n) => f"{n}",
+    Err(task.Poisoned) => "poisoned",
+    Err(Cancelled) => "cancelled",
+  }
+  let sent = w.write_string(f"count {shown}")
+  let done = w.finish()
+  io.log.info(f"counted {text}: {shown} {sent.is_ok()} {done.is_ok()}")
+}
+
+// Sleeps under a shield, then answers: it runs to its end after a cancel.
+fn stubborn(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  let slept = match io.shielded(time.seconds(1), fn(s) { s.clock.sleep(time.ms(50)) }) {
+    Finished(r) => r.is_ok(),
+    TimedOut => false,
+  }
+  let sent = w.write_string(f"late {text}").is_ok()
+  let done = w.finish().is_ok()
+  io.log.info(f"stubborn {text}: {slept} {sent} {done}")
+}
+
+fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(_) => "other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let count = task.locked(io, 1)
+  let first = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) {
+      let r = net.serve(t, take l, fn(hio, take c) { counted(hio, take c, count) })
+      t.log.info(f"serve {r.is_err()}")
+    })
+    let a = ask(g.io.net, "boom")
+    let b = ask(g.io.net, "ping")
+    server.cancel()
+    return Ok([a, b])
+  })?
+  for s in first {
+    io.console.print(s)?
+  }
+  let l2 = io.net.listen(host: "svc.test", port: 7000)?
+  let second = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) {
+      let r = net.serve(t, take l2, stubborn)
+      t.log.info(f"serve {r.is_err()}")
+    })
+    let client = g.spawn(fn(t) { ask(t.net, "slow") })
+    g.io.clock.sleep(time.ms(10))?
+    server.cancel()
+    let queued = ask(g.io.net, "queued")
+    return Ok([client.join(), queued])
+  })?
+  for s in second {
+    io.console.print(s)?
+  }
+  return Ok(())
+}

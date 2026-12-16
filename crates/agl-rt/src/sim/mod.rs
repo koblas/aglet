@@ -2,3 +2,4 @@
 //! simulated `Io` (DOC-SPEC 11, the simulated row; designs 715, 736).
 
 pub mod fs;
+pub mod net;

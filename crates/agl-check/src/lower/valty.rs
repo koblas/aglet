@@ -68,6 +68,8 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         Ty::Named(Def::Std("stream", "Reader"), _) => ValTy::Reader,
         Ty::Named(Def::Std("stream", "Writer"), _) => ValTy::Writer,
         Ty::Named(Def::Std("stream", "Memory"), _) => ValTy::Memory,
+        Ty::Named(Def::Std("net", "Listener"), _) => ValTy::Listener,
+        Ty::Named(Def::Std("net", "Conn"), _) => ValTy::Conn,
         // `Natural`, `Positive` and `Byte` refine `Int`.
         Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => {
             ValTy::Int(IntTy::Int)
@@ -88,7 +90,10 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 .collect(),
             Box::new(walk(ids, ret, params, depth + 1)),
         ),
-        Ty::Named(Def::Pkg { .. }, _) if ids.env.refinement_base(t).is_some() => {
+        // A package refinement, or `net.Port` (design 736).
+        Ty::Named(Def::Pkg { .. } | Def::Std("net", "Port"), _)
+            if ids.env.refinement_base(t).is_some() =>
+        {
             match ids.env.refinement_base(t) {
                 Some(base) => walk(ids, &base, params, depth + 1),
                 None => other(t),

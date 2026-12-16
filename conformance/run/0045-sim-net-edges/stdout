@@ -1,0 +1,14 @@
+failed address in use: SVC.test:7000
+refused
+wrote
+write reset
+read abc
+read def
+read gh
+read reset
+write reset
+timed out
+after timeout wrote
+write reset
+read reset
+write reset

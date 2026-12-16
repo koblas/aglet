@@ -1,0 +1,8 @@
+failed address in use: svc.test:7000
+0: HELLO
+1: AGAIN
+server read last
+client read 
+svc.test unreachable
+nowhere.test unreachable
+bad host failed not a host name: bad host

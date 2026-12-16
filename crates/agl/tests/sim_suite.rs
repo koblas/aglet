@@ -265,17 +265,24 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
         }
         (Ok(()), false) => {}
     }
+    let stats = out_dir.join(format!("{name}.stats"));
+    let _ = std::fs::remove_file(&stats);
     let mut cmd = Command::new(&exe);
-    // Host variables the simulated environment must hide (0004).
+    // Host variables the simulated environment must hide (0004). The
+    // counters go to a file, never stdout or stderr (BK-20).
     cmd.args(&args)
         .env_clear()
         .env("PATH", "/bin")
         .env("AGL_PROBE", "1")
+        .env("AGL_RT_STATS", &stats)
         .stdin(Stdio::piped());
     let Some(out) = output_within(cmd) else {
         failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
         return failures;
     };
+    if let Some(why) = leak(&out, &stats) {
+        failures.push(format!("{name} (compiled): {why}"));
+    }
     let got = [
         String::from_utf8_lossy(&out.stdout).into_owned(),
         String::from_utf8_lossy(&out.stderr).into_owned(),
@@ -284,6 +291,37 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
     ];
     compare(case, name, "compiled", &got, &mut failures);
     failures
+}
+
+/// What is wrong with the counts of a built program's run, as
+/// `build_suite` checks them (BK-20): a count error (status 3), or, on a
+/// normal exit (0 or 1) or an unwound trap (101), a `live` count other
+/// than zero in `stats`. The runtime's direct exits (out of memory, native
+/// stack, deadlock) write no stats file and are not checked.
+fn leak(ran: &Output, stats: &Path) -> Option<String> {
+    let status = ran.status.code().unwrap_or(-1);
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    if status == 3 || stderr.contains("agl: count error") {
+        return Some("a count reached zero twice (`agl: count error`)".into());
+    }
+    let direct_exit = status == 101
+        && !stats.exists()
+        && (stderr.contains("agl: out of memory")
+            || stderr.contains("agl: stack overflow")
+            || stderr.contains(": deadlock: no task can run\n"));
+    if !matches!(status, 0 | 1 | 101) || direct_exit {
+        return None;
+    }
+    let text = std::fs::read_to_string(stats).unwrap_or_default();
+    let live = text
+        .lines()
+        .find_map(|l| l.strip_prefix("live "))
+        .and_then(|n| n.trim().parse::<i64>().ok());
+    match live {
+        None => Some(format!("no `live` line in {}", stats.display())),
+        Some(0) => None,
+        Some(n) => Some(format!("{n} allocations live at exit, want 0")),
+    }
 }
 
 /// A simulated `main` whose native stack runs out (`on_fault`) still

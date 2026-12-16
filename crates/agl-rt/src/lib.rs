@@ -880,6 +880,40 @@ pub extern "C" fn agl_rt_caught(
     r.load();
 }
 
+/// A `net.serve` handler trapped (DOC-SPEC 9, NS-5; `agl-interp`
+/// `served`): writes the `Log` line `agl run` writes, `trap` as
+/// `<Kind>: <message>` and `at` the trap's location, then drops the
+/// report, as [`agl_rt_caught`] does.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_handler_trapped() {
+    let t = TRAP.load(Ordering::Relaxed);
+    if t.is_null() {
+        sched::run::internal(b"a caught trap with no report");
+    }
+    let head = core::mem::size_of::<TrapData>();
+    // SAFETY: a block `hold_trap` wrote; `buf` holds `n` bytes.
+    unsafe {
+        let d = &*t;
+        let k = t.cast::<u8>().add(head + d.depth * 4);
+        let n = d.kind_len + 2 + d.msg_len;
+        let buf = sys::alloc(n);
+        core::ptr::copy_nonoverlapping(k, buf, d.kind_len);
+        core::ptr::copy_nonoverlapping(b": ".as_ptr(), buf.add(d.kind_len), 2);
+        core::ptr::copy_nonoverlapping(k.add(d.kind_len), buf.add(d.kind_len + 2), d.msg_len);
+        let trap = core::slice::from_raw_parts(buf, n);
+        cap::log_pairs(
+            b"error",
+            b"the handler trapped",
+            &[(b"trap", trap), (b"at", loc(d.site))],
+        );
+        sys::free_raw(buf);
+    }
+    let mut r = Regs::save();
+    r.drop_report();
+    r.load();
+}
+
 /// Appends `b` to the running task's trap report; no memory for it ends
 /// the process with `agl: out of memory`.
 #[cfg(not(test))]
@@ -1111,12 +1145,12 @@ fn loc_index(site: i32) -> Option<usize> {
 
 /// How many kinds of return-trace site an entry tells apart: an entry is
 /// a location index times this, plus the kind's index in [`SITE_LABELS`].
-const SITE_KINDS: i32 = 31;
+const SITE_KINDS: i32 = 34;
 
 /// What a return trace prints after each site's location, by kind: an
 /// `Err(…)`, a `?`, then the runtime operations that start a trace
 /// (AR-2, `agl-interp` `trace::SiteKind`).
-const SITE_LABELS: [&str; 31] = [
+const SITE_LABELS: [&str; 34] = [
     "Err(…)",
     "?",
     "select",
@@ -1148,6 +1182,9 @@ const SITE_LABELS: [&str; 31] = [
     "make_dir",
     "rename",
     "run",
+    "connect",
+    "listen",
+    "accept",
 ];
 
 /// The label of trace entry `e`.
@@ -1364,7 +1401,7 @@ mod tests {
     /// `agl-llvm` `emit.rs` `SITE_KINDS` and `Site` emit these numbers.
     #[test]
     fn site_kinds_and_labels_keep_the_numbers_the_emitter_uses() {
-        assert_eq!(SITE_KINDS, 31);
+        assert_eq!(SITE_KINDS, 34);
         let label = |kind: i32| std::str::from_utf8(site_label(3 * SITE_KINDS + kind)).unwrap();
         let want = [
             (0, "Err(…)"),
@@ -1398,6 +1435,9 @@ mod tests {
             (28, "make_dir"),
             (29, "rename"),
             (30, "run"),
+            (31, "connect"),
+            (32, "listen"),
+            (33, "accept"),
         ];
         for (kind, text) in want {
             assert_eq!(label(kind), text, "kind {kind}");

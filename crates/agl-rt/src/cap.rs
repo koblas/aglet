@@ -281,6 +281,18 @@ impl Line {
     }
 }
 
+/// One `Log` line of `message` at `level` with the field `pairs` in
+/// order, as [`agl_rt_log`] writes it.
+#[cfg(not(test))]
+pub(crate) fn log_pairs(level: &[u8], message: &[u8], pairs: &[(&[u8], &[u8])]) {
+    let mut line = Line {
+        buf: [0; 512],
+        len: 0,
+    };
+    log_line(level, message, pairs.iter().copied(), &mut |b| line.push(b));
+    line.flush();
+}
+
 /// `Log` at `level`: one JSON object a line on standard error (decision
 /// AR-4). `fields`, when not null, is a list of `(String, String)` pairs
 /// `esize` bytes apart. A failed write is dropped, as under `agl run`.

@@ -1,0 +1,14 @@
+module app
+
+import std.net
+
+// A simulated `Net.connect` to a host nothing serves fails with
+// `Unreachable` (DOC-SPEC 13); `?` hands it to `main`, which ends with
+// AR-2's report and exit 1 in both builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  io.console.print("before")?
+  let c = io.net.connect(host: "db.test", port: 5432)?
+  c.reader().close()
+  io.console.print("connected")?
+  return Ok(())
+}

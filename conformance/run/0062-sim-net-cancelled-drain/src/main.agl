@@ -1,0 +1,68 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// A task cancelled while it writes more than a buffer's worth: the drain
+// stops with `Err(Cancelled)`, the writer is abandoned, and the peer reads
+// `Reset` (NS-4, NS-8).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(_) => "connect-err",
+  }
+}
+
+fn pump(t: Io, c: take net.Conn) {
+  let slept = t.clock.sleep(time.ms(100))
+  let (r, w) = c.split()
+  var big = "x"
+  for _ in 0..<15 {
+    big = f"{big}{big}"
+  }
+  let wrote = match w.write_string(big) {
+    Ok(_) => "wrote",
+    Err(Cancelled) => "write cancelled",
+    Err(_) => "write other",
+  }
+  let fin = w.finish().is_ok()
+  let rd = all_of(take r)
+  t.log.info(f"{slept.is_err()} {wrote} {fin} {rd}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let c = io.net.connect(host: "svc.test", port: 7000)?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { pump(t, take c) })
+    g.io.clock.sleep(time.ms(1))?
+    a.cancel()
+    return Ok(())
+  })?
+  let peer = l.accept()?
+  let r = peer.reader()
+  io.console.print(all_of(take r))?
+  return Ok(())
+}

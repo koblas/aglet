@@ -18,6 +18,7 @@ mod fs;
 mod helper;
 mod konst;
 mod list;
+mod net;
 mod proc;
 mod rand;
 mod seq;
@@ -48,7 +49,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 31;
+const SITE_KINDS: usize = 34;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -83,6 +84,9 @@ enum Site {
     MakeDir = 28,
     Rename = 29,
     Run = 30,
+    Connect = 31,
+    Listen = 32,
+    Accept = 33,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -471,6 +475,8 @@ impl<'p> Module<'p> {
             ValTy::Reader => "stream.Reader".into(),
             ValTy::Writer => "stream.Writer".into(),
             ValTy::Memory => "stream.Memory".into(),
+            ValTy::Listener => "net.Listener".into(),
+            ValTy::Conn => "net.Conn".into(),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
             ValTy::Param(_) => "a type parameter".into(),
@@ -600,7 +606,9 @@ impl<'p> Module<'p> {
             | ValTy::Locked(_)
             | ValTy::Reader
             | ValTy::Writer
-            | ValTy::Memory => ("ptr".into(), 8),
+            | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
             ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
@@ -849,6 +857,16 @@ declare i1 @agl_rt_from_hex(ptr, ptr)
 declare void @agl_rt_to_hex(ptr, ptr)
 declare ptr @agl_rt_memory(ptr)
 declare void @agl_rt_memory_drop(ptr)
+declare i32 @agl_rt_net_listen(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_net_connect(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_net_accept(ptr, ptr, ptr, i32)
+declare void @agl_rt_net_split(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr)
+declare ptr @agl_rt_net_reader(ptr, ptr, ptr, i64, i64)
+declare void @agl_rt_net_close(ptr)
+declare void @agl_rt_listener_drop(ptr)
+declare void @agl_rt_conn_drop(ptr)
+declare ptr @agl_rt_serve_spawn(ptr, ptr, ptr, ptr, ptr, i32)
+declare void @agl_rt_handler_trapped()
 declare ptr @agl_rt_reader_memory(ptr, i64)
 declare ptr @agl_rt_reader_package(ptr, ptr, i64)
 declare ptr @agl_rt_reader_needy(ptr, ptr)
@@ -2178,10 +2196,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.line(&format!("{assign}call {call}"));
             return Ok(());
         }
+        // A hold slot is reused for values of other types, so the key
+        // names each place's type: a pad drops what the place holds now.
         let key = places
             .iter()
-            .map(|(p, _)| p.as_str())
-            .chain(counts.iter().map(|c| c.op.as_str()))
+            .map(|(p, t)| format!("{p}:{t:?}"))
+            .chain(counts.iter().map(|c| c.op.clone()))
             .collect::<Vec<_>>()
             .join(",");
         let (pad, new) = match self.pads.get(&key) {
@@ -2764,6 +2784,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 for (pat, body) in arms {
                     let next = self.label("arm");
                     self.pat(pat, &p, &s.ty, &next)?;
+                    // An arm that binds nothing of it releases it as the
+                    // arm starts (NS-9); zeroed, the scope's release at
+                    // the end, or an exit from the arm, finds nothing.
+                    if made && !pat_binds(pat) {
+                        self.release_at(&p, &s.ty)?;
+                        self.zero_at(&p, &s.ty)?;
+                    }
                     if hold {
                         self.scopes.push(Vec::new());
                         self.hold_binds(pat)?;
@@ -4387,6 +4414,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Fs", _) => self.fs_member(name, vals, loc),
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
             ("Proc", _) => self.proc_member(owner, name, vals, loc),
+            ("Net" | "Listener" | "Conn", _) | ("net", "serve") => {
+                self.net_member(owner, name, vals, loc)
+            }
             ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
                 self.chan_member(owner, name, vals, loc, want)
             }
@@ -4758,6 +4788,28 @@ fn describe_stmt(s: &Stmt) -> String {
 /// own what its tail reads, or defer a call, which runs after the tail is
 /// read and may end that scope's values: either way the block yields its
 /// tail owned.
+/// Whether `pat` binds any slot (`Bind` or `Traced`) of the value it
+/// tests: such a binding reads into the value, uncounted.
+fn pat_binds(pat: &Pat) -> bool {
+    let mut work = vec![pat];
+    while let Some(p) = work.pop() {
+        match p {
+            Pat::Bind(_) | Pat::Traced { .. } => return true,
+            Pat::Tuple(ps) => work.extend(ps),
+            Pat::Is { pat, .. } => work.push(pat),
+            Pat::Ctor { fields, .. } => work.extend(fields.iter().map(|(_, f)| f)),
+            Pat::Wild
+            | Pat::Int(_)
+            | Pat::Str(_)
+            | Pat::Bool(_)
+            | Pat::Range { .. }
+            | Pat::Unit
+            | Pat::Unsupported { .. } => {}
+        }
+    }
+    false
+}
+
 pub(super) fn binds(stmts: &[Stmt]) -> bool {
     stmts
         .iter()
@@ -4777,7 +4829,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 31);
+        assert_eq!(SITE_KINDS, 34);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4809,6 +4861,9 @@ mod tests {
             (Site::MakeDir, 28, "make_dir"),
             (Site::Rename, 29, "rename"),
             (Site::Run, 30, "run"),
+            (Site::Connect, 31, "connect"),
+            (Site::Listen, 32, "listen"),
+            (Site::Accept, 33, "accept"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");
@@ -5066,6 +5121,22 @@ mod tests {
         // counts the locals and `main`'s slots too.
         let slots = ir.unwrap().matches("= alloca %str").count();
         assert!(slots <= 12, "{slots} string slots");
+    }
+
+    #[test]
+    fn a_hold_slot_reused_for_another_type_gets_its_own_cleanup_pad() {
+        let (_, ir) = emit(&format!(
+            "fn one(xs: List<Int>) -> Int {{\n  return xs.len()\n}}\n\nfn two(xs: List<String>) -> Int {{\n  return xs.len()\n}}\n\nfn run(n: Int) -> Int {{\n  let a = one([n])\n  let b = two([\"x\"])\n  return a + b\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        let run = ir
+            .split("\n; ")
+            .find(|f| f.lines().next().is_some_and(|l| l.ends_with("run")))
+            .and_then(|f| f.split("\n}\n").next())
+            .expect("`run` is emitted");
+        // Each call unwinds with its made argument held in the same slot:
+        // a `List<Int>`, then a `List<String>`, so two pads.
+        assert_eq!(run.matches("landingpad { ptr, i32 } cleanup").count(), 2);
     }
 
     #[test]

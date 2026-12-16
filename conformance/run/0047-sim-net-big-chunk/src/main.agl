@@ -1,0 +1,44 @@
+module app
+
+import std.net
+import std.stream
+
+// One write of a chunk larger than a reader's buffer: the reader takes it
+// in parts, and every refill, the ones served from the part-read chunk
+// too, is a switch point (NS-8), so with a third task ready the seeded
+// draws in trace.json match in both builds (SIM-1).
+fn send_big(l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let (r, w) = l.accept()?.split()
+  r.close()
+  var big = "x"
+  for _ in 0..<15 {
+    big = f"{big}{big}"
+  }
+  w.write_string(big)?
+  w.finish()?
+  return Ok(())
+}
+
+fn chatter(io: Io) -> Result<(), Cancelled> {
+  for i in 0..<4 {
+    io.console.print(f"chatter {i}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let sender = g.spawn(fn(t) { send_big(take l) })
+    let other = g.spawn(fn(t) { chatter(t) })
+    let (r, w) = g.io.net.connect(host: "svc.test", port: 7000)?.split()
+    w.finish()?
+    let got = r.read_all(max: 40000)?
+    r.close()
+    g.io.console.print(f"read {got.len()}")?
+    sender.join()?
+    other.join()?
+    return Ok(())
+  })?
+  return Ok(())
+}
