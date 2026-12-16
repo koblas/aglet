@@ -1,0 +1,79 @@
+module app
+
+import std.string
+import std.task
+
+// A `match` or `while let` pattern over a place retains what it binds, not
+// the whole value (DOC-SPEC 10 Memory rule 1): with `Some(_)` nothing holds
+// the old value, so assigning the place in the body drops the last
+// `Receiver` there and then, and `send` gives `Err(Closed)` under `agl run`
+// and `agl build` alike. Through a boxed field (BK-12) and an unboxed one.
+// A binding (`Some(h)`) still owns its value, so its `Receiver` lives on.
+type Hold = { rx: Receiver<Int>, next: Option<Hold> }
+
+type Pair = { tx: Sender<Int>, h: Hold }
+
+type Outer = { tx: Sender<Int>, h: Option<Hold> }
+
+fn try_send(io: Io, tx: Sender<Int>, m: Int) -> String {
+  return match tx.send(io, m) {
+    Ok(_) => "ok",
+    Err(e) => string.debug(e),
+  }
+}
+
+fn pair(io: Io) -> Pair {
+  let (tx, rx) = task.channel<Int>(io, capacity: 4)
+  let (_, spare) = task.channel<Int>(io, capacity: 1)
+  return Pair(tx: tx, h: Hold(rx: spare, next: Some(Hold(rx: rx, next: None))))
+}
+
+fn last(h: Hold) -> String {
+  return match h.next {
+    Some(_) => "inner",
+    None => "last",
+  }
+}
+
+fn outer(io: Io) -> Outer {
+  let (tx, rx) = task.channel<Int>(io, capacity: 4)
+  return Outer(tx: tx, h: Some(Hold(rx: rx, next: None)))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var p = pair(io)
+  match p.h.next {
+    Some(_) => {
+      p.h.next = None
+      io.console.print(f"boxed-match {try_send(io, p.tx, args.len())}")?
+    },
+    None => {},
+  }
+  var q = pair(io)
+  while let Some(_) = q.h.next {
+    q.h.next = None
+    io.console.print(f"boxed-while {try_send(io, q.tx, 1)}")?
+  }
+  var o = outer(io)
+  match o.h {
+    Some(_) => {
+      o.h = None
+      io.console.print(f"unboxed-match {try_send(io, o.tx, 1)}")?
+    },
+    None => {},
+  }
+  var u = outer(io)
+  while let Some(_) = u.h {
+    u.h = None
+    io.console.print(f"unboxed-while {try_send(io, u.tx, 1)}")?
+  }
+  var b = pair(io)
+  match b.h.next {
+    Some(h) => {
+      b.h.next = None
+      io.console.print(f"bound {try_send(io, b.tx, 1)} {last(h)}")?
+    },
+    None => {},
+  }
+  return Ok(())
+}

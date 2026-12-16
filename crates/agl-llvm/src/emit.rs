@@ -905,6 +905,7 @@ declare ptr @agl_rt_tree_union(ptr, ptr, ptr)
 declare ptr @agl_rt_tree_filter(ptr, ptr, ptr, i1)
 declare ptr @agl_rt_list_new(i64, i64)
 declare void @agl_rt_list_unique(ptr, i64, ptr)
+declare void @agl_rt_box_unique(ptr, i64, ptr)
 declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
@@ -1403,6 +1404,37 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let Some(scope) = self.scopes.last_mut() {
             scope.push((format!("%s{s}"), t));
         }
+    }
+
+    /// Retains each counted slot `pat` just bound and registers it in the
+    /// innermost scope: the bindings of a pattern over a place the body may
+    /// assign own what they read, so the assignment frees only what no
+    /// binding holds (DOC-SPEC 10 Memory rule 1).
+    fn hold_binds(&mut self, pat: &Pat) -> R<()> {
+        let mut todo = vec![pat];
+        while let Some(p) = todo.pop() {
+            match p {
+                Pat::Bind(s) => {
+                    let t = self.slot_ty(*s);
+                    if self.m.counted(&t) {
+                        let v = self.load(t, &format!("%s{s}"))?;
+                        self.retain(&v)?;
+                        self.own_slot(*s);
+                    }
+                }
+                Pat::Tuple(ps) => todo.extend(ps),
+                Pat::Ctor { fields, .. } => todo.extend(fields.iter().map(|(_, p)| p)),
+                Pat::Is { pat, .. } | Pat::Traced { pat, .. } => todo.push(pat),
+                Pat::Wild
+                | Pat::Int(_)
+                | Pat::Str(_)
+                | Pat::Bool(_)
+                | Pat::Range { .. }
+                | Pat::Unit
+                | Pat::Unsupported { .. } => {}
+            }
+        }
+        Ok(())
     }
 
     /// Registers the owned value at `p` in the innermost scope.
@@ -2640,9 +2672,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let p = self.alloca(&sl);
                 self.line(&format!("store {sl} {}, ptr {p}", s.op));
                 // A scrutinee the `match` made is its own until the end.
-                // Every arm yields its value owned, so the `match` is one
-                // made value whichever arm ran ([`list::reads_place`]).
+                // One read from a place an arm may assign is not: each
+                // arm's bindings are retained for its body instead
+                // ([`Fn::hold_binds`]). Every arm yields its value owned,
+                // so the `match` is one made value whichever arm ran
+                // ([`list::reads_place`]).
                 let made = !list::reads_place(scrutinee);
+                let hold = !made && self.assignable(scrutinee);
                 if made {
                     self.scopes.push(Vec::new());
                     self.own_place(p.clone(), s.ty.clone());
@@ -2652,6 +2688,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 for (pat, body) in arms {
                     let next = self.label("arm");
                     self.pat(pat, &p, &s.ty, &next)?;
+                    if hold {
+                        self.scopes.push(Vec::new());
+                        self.hold_binds(pat)?;
+                    }
                     // Inside an `is` arm over a union local, the local is
                     // the member it matched (how lowering dispatches a
                     // method of an error union).
@@ -2672,6 +2712,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                     let v = v?;
                     if list::reads_place(body) && !matches!(v.ty, ValTy::Never) {
                         self.retain(&v)?;
+                    }
+                    if hold {
+                        self.close_scope()?;
                     }
                     self.join_arm(&mut out, v, &end)?;
                     self.start(&next);
@@ -3100,20 +3143,25 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.line(&format!("store {l} {}, ptr %s{}", v.op, place.root));
                 }
             }
-            // A field of a record in a slot, written in place; a boxed
-            // field is shared and refused (BK-12).
+            // A field of a record in a slot, written in place; each box on
+            // the path is made unique after the new value is made, as that
+            // may read or rewrite the place (BK-12).
             Stmt::Assign(place, e) => {
                 let loc = loc_of(e).unwrap_or(self.f.loc);
-                let (at, t) = self.place_slot(&Arg::Mut(place.clone()), loc)?;
+                let t = self.place_ty(place, loc)?;
                 let v = self.eval(e, Some(&t))?;
                 if !matches!(v.ty, ValTy::Never) {
                     let v = self.own(e, v)?;
                     let v = self.coerce(v, &t, Some(loc))?;
+                    let (at, t, last) = self.assign_slot(place, loc)?;
                     if self.owned.contains(&place.root) {
                         self.release_at(&at, &t)?;
                     }
                     let l = self.lty(&t)?;
                     self.line(&format!("store {l} {}, ptr {at}", v.op));
+                    if let Some(b) = last {
+                        self.mark_into(&b, &at, &t);
+                    }
                 }
             }
             Stmt::ForEach {
@@ -3187,7 +3235,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.start(&end);
                     return Ok(());
                 }
+                // Read from a place the body may assign, the value is not
+                // retained; the bindings that borrow from it are, for the
+                // pass ([`Fn::hold_binds`]).
                 let made = self.made(value, &v);
+                let hold = !made && self.assignable(value);
                 let p = self.spill(&v)?;
                 let some = Pat::Ctor {
                     name: "Some".into(),
@@ -3204,6 +3256,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.start(&inner);
                 if made {
                     self.own_place(p, v.ty.clone());
+                }
+                if hold {
+                    self.hold_binds(pat)?;
                 }
                 self.loops.push(Loop {
                     cont: head.clone(),
@@ -4762,6 +4817,47 @@ mod tests {
         };
         assert_eq!(marks("String", "f\"{n}\""), 1);
         assert_eq!(marks("Int", "n"), 0);
+    }
+
+    #[test]
+    fn an_assignment_into_a_box_marks_counted_storage_when_the_box_is_marked() {
+        let marks = |stmt: &str| {
+            let (_, ir) = emit(&format!(
+                "type A = {{ b: B, s: String }}\n\ntype B = {{ a: Option<A>, v: Int, s: String }}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, v: n, s: \"\"), s: \"\")\n  {stmt}\n  return x.b.v\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        assert_eq!(marks("x.b.s = f\"{n}\""), 1);
+        assert_eq!(marks("x.b.a = None"), 1);
+        assert_eq!(marks("x.b.v = n"), 0);
+        assert_eq!(marks("x.s = f\"{n}\""), 0);
+    }
+
+    #[test]
+    fn a_pattern_over_an_assigned_place_retains_its_bindings_not_the_value() {
+        let retains = |arm: &str| {
+            let (_, ir) = emit(&format!(
+                "type S = {{ items: List<Int>, name: String }}\n\nfn run(n: Int) -> Int {{\n  var s = S(items: [n], name: f\"{{n}}\")\n  {arm}\n  return s.items.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("retain").count()
+        };
+        let none = retains("s.items.push(n)");
+        let wild = retains("match s {\n    S(items: _, name: _) => { s.items.push(n) },\n  }");
+        let bound =
+            retains("match s {\n    S(items: xs, name: _) => { s.items.push(xs.len()) },\n  }");
+        assert_eq!(wild, none);
+        assert!(bound > none, "{bound} retains, {none} without the match");
+        let stays = |head: &str| {
+            let (_, ir) = emit(&format!(
+                "type S = {{ items: List<Int>, name: String }}\n\nfn run(n: Int) -> Int {{\n  let s = S(items: [n], name: f\"{{n}}\")\n  let k = {head}\n  return k + s.items.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("retain").count()
+        };
+        // Over a place nothing assigns, a binding borrows.
+        assert_eq!(
+            stays("match s {\n    S(items: xs, name: _) => n + xs.len(),\n  }"),
+            stays("match s {\n    S(items: _, name: _) => n,\n  }")
+        );
     }
 
     #[test]

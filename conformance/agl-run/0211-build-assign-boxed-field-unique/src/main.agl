@@ -1,0 +1,34 @@
+module app
+
+// A boxed field (BK-12) of a record nothing else holds is written in place
+// under `agl build` (DOC-SPEC 10 Memory rule 3): `build-stats` holds
+// `copies 1`: a thousand assignments through and at boxed fields copy
+// nothing, and a box shared with a copy that is then released is copied
+// once only if the copy is still alive; here it is gone, so the one copy is
+// the write made while `snap` still lived.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, v: Int }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var x = A(b: B(a: None, v: args.len()), w: 0)
+  var i = 0
+  while i < 1000 {
+    x.b.v = x.b.v + i
+    x.b.a = None
+    i = i + 1
+  }
+  let z = args.len()
+  if z == 0 {
+    let snap = x
+    x.b.v = x.b.v + 1
+    io.console.print(f"snap {snap.b.v}")?
+  }
+  if z == 0 {
+    let gone = x
+    io.console.print(f"gone {gone.b.v}")?
+  }
+  x.b.v = x.b.v + 1
+  io.console.print(f"{x.b.v}")?
+  return Ok(())
+}
