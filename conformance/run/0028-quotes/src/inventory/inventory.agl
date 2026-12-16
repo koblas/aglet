@@ -1,0 +1,21 @@
+module quotes.inventory
+
+import std.time
+
+// A fake stock service: it answers after `delay` on the clock.
+pub type Service = { delay: time.Duration, in_stock: Bool }
+
+pub type Stock = { available: Bool }
+
+pub type Error = | Interrupted
+
+impl Show for Error {
+  fn show(self) -> String { "inventory: interrupted" }
+}
+
+pub fn check<S>(io: Io, service: Service, sku: S) -> Result<Stock, Error> {
+  if io.clock.sleep(service.delay).is_err() {
+    return Err(Interrupted)
+  }
+  return Ok(Stock(service.in_stock))
+}

@@ -1,0 +1,5 @@
+in stock: priced 20000 cents, expires at 300000 ms from now (elapsed ms: 300)
+out of stock: out of stock: A-200 (elapsed ms: 600)
+bad sku: unavailable (elapsed ms: 600)
+slow pricing: unavailable (elapsed ms: 1400)
+a quarter off 200 USD: 15000 cents
