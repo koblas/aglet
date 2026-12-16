@@ -1,0 +1,14 @@
+module app
+
+import std.fs
+
+// An `fs.Error` from `Fs.write_bytes` that leaves `main` by `?`: AR-2's report
+// starts its return trace at the `write_bytes` call, in both builds (design 736).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  io.fs.write_string("d/f.txt", content: "x")?
+  io.console.print("before")?
+  io.fs.write_bytes("no/b.bin", Bytes.empty())?
+  io.console.print("after")?
+  return Ok(())
+}

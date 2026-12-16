@@ -8,8 +8,9 @@
 //! `agl_interp::run_main_simulated`); `UPDATE_EXPECT=1` rewrites the four
 //! files from it. The compiled build (`driver::link` with
 //! `Options::simulate`) runs with only `PATH` and `AGL_PROBE` in its
-//! environment, which the simulated `Io` must hide, and standard input
-//! closed, and is compared with the same files; it never writes them.
+//! environment, which the simulated `Io` must hide, and a line waiting on
+//! standard input, which it must never read (SIM-11), and is compared with
+//! the same files; it never writes them.
 //!
 //! `conformance/run/build-skip` lists, one `name reason` a line, the cases
 //! the link refuses: each must be refused with `is not compiled yet`, and
@@ -22,7 +23,7 @@
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -61,17 +62,27 @@ fn accepts(name: &str) -> Option<bool> {
     }
 }
 
+/// What the host offers a compiled program on standard input: the
+/// simulated standard input is empty all the same (SIM-3, SIM-11; 0013).
+const HOST_LINE: &[u8] = b"a line from the host\n";
+
 /// How long a built program may run before it is killed and the case
 /// fails, so a miscompiled loop cannot hang the suite.
 const DEADLINE: Duration = Duration::from_secs(30);
 
 /// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
+/// When `cmd`'s standard input is a pipe, [`HOST_LINE`] is written to it
+/// and the pipe closed.
 fn output_within(mut cmd: Command) -> Option<Output> {
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn");
+    if let Some(mut w) = child.stdin.take() {
+        // The program may end before it is written: a broken pipe is fine.
+        let _ = w.write_all(HOST_LINE);
+    }
     let drain = |r: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut buf = Vec::new();
@@ -260,7 +271,7 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
         .env_clear()
         .env("PATH", "/bin")
         .env("AGL_PROBE", "1")
-        .stdin(Stdio::null());
+        .stdin(Stdio::piped());
     let Some(out) = output_within(cmd) else {
         failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
         return failures;

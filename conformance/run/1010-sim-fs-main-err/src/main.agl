@@ -1,0 +1,12 @@
+module app
+
+import std.fs
+
+// An `fs.Error` that leaves `main` by `?` under the simulated `Io`: AR-2's
+// report, exit 1, in both builds (design 736).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("kept.txt", content: "kept")?
+  io.console.print(io.fs.read_string("kept.txt")?)?
+  io.console.print(io.fs.read_string("lost.txt")?)?
+  return Ok(())
+}

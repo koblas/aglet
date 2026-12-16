@@ -1,0 +1,15 @@
+module app
+
+import std.fs
+
+// An `fs.Error` from `Fs.read_bytes` that leaves `main` by `?`: AR-2's report
+// starts its return trace at the `read_bytes` call, in both builds (design 736).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  io.fs.write_string("d/f.txt", content: "x")?
+  io.console.print("before")?
+  let b = io.fs.read_bytes("gone.bin")?
+  io.console.print(f"{b.len()}")?
+  io.console.print("after")?
+  return Ok(())
+}

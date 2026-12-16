@@ -1,0 +1,17 @@
+module app
+
+import std.fs
+
+// `Fs.create` gives a stream writer that publishes at `finish` (DOC-SPEC 13
+// `std.fs`, decision ST-2): the interpreter runs it under the simulated `Io`;
+// `agl build` refuses it (run/build-skip, #782).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  match io.fs.create("new.txt") {
+    Ok(w) => match w.finish() {
+      Ok(_) => io.console.print("created")?,
+      Err(_) => io.console.print("not finished")?,
+    },
+    Err(_) => io.console.print("not created")?,
+  }
+  return Ok(())
+}

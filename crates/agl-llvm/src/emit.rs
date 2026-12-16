@@ -14,6 +14,7 @@ mod cap;
 mod chan;
 mod closure;
 mod float;
+mod fs;
 mod helper;
 mod konst;
 mod list;
@@ -46,7 +47,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 22;
+const SITE_KINDS: usize = 30;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -72,6 +73,14 @@ enum Site {
     Flush = 19,
     Finish = 20,
     CopyTo = 21,
+    ReadString = 22,
+    ReadBytes = 23,
+    WriteBytes = 24,
+    List = 25,
+    Stat = 26,
+    Remove = 27,
+    MakeDir = 28,
+    Rename = 29,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -786,6 +795,13 @@ declare i64 @agl_rt_elapsed()
 declare i32 @agl_rt_sleep(ptr, i64)
 declare ptr @agl_rt_root()
 declare i1 @agl_rt_io_point(ptr)
+declare i32 @agl_rt_fs_read(ptr, i32, ptr)
+declare i32 @agl_rt_fs_write(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_remove(ptr, ptr)
+declare i32 @agl_rt_fs_make_dir(ptr, ptr)
+declare i32 @agl_rt_fs_rename(ptr, ptr, ptr)
 declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
@@ -804,6 +820,7 @@ declare void @agl_rt_close(ptr)
 declare i32 @agl_rt_send(ptr, ptr, ptr, i32)
 declare i32 @agl_rt_recv(ptr, ptr, ptr, i32)
 declare i1 @agl_rt_from_hex(ptr, ptr)
+declare void @agl_rt_to_hex(ptr, ptr)
 declare ptr @agl_rt_memory(ptr)
 declare void @agl_rt_memory_drop(ptr)
 declare ptr @agl_rt_reader_memory(ptr, i64)
@@ -4228,6 +4245,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.release_at(&p, &ValTy::Str)?;
                 self.io_result(&c)
             }
+            ("Console", "read_line") => {
+                let io = arg(0)?;
+                self.read_line(&io, loc)
+            }
+            ("Fs", _) => self.fs_member(name, vals, loc),
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc),
             ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
                 self.chan_member(owner, name, vals, loc, want)
@@ -4243,7 +4265,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let v = arg(0)?;
                 self.printed(&v)
             }
-            ("String" | "Bytes" | "string", _) | ("bytes", "from_hex") => {
+            ("String" | "Bytes" | "string", _) | ("bytes", "from_hex" | "to_hex") => {
                 self.text_member(owner, name, vals, loc)
             }
             ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),
@@ -4618,7 +4640,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 22);
+        assert_eq!(SITE_KINDS, 30);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4641,6 +4663,14 @@ mod tests {
             (Site::Flush, 19, "flush"),
             (Site::Finish, 20, "finish"),
             (Site::CopyTo, 21, "copy_to"),
+            (Site::ReadString, 22, "read_string"),
+            (Site::ReadBytes, 23, "read_bytes"),
+            (Site::WriteBytes, 24, "write_bytes"),
+            (Site::List, 25, "list"),
+            (Site::Stat, 26, "stat"),
+            (Site::Remove, 27, "remove"),
+            (Site::MakeDir, 28, "make_dir"),
+            (Site::Rename, 29, "rename"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");

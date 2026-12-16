@@ -1,0 +1,4 @@
+error: Denied("../x")
+  return trace:
+    src/main.agl:11:11  stat
+    src/main.agl:11:29  ?

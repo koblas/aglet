@@ -32,6 +32,7 @@ mod float;
 mod list;
 mod rand;
 mod sched;
+mod sim;
 mod stream;
 mod text;
 mod time;
@@ -362,9 +363,23 @@ mod sys {
 #[cfg(not(test))]
 use count::text_buf;
 
-/// The unit tests' allocator: std's, never freed.
+/// The unit tests' allocator: std's, never freed, counting per thread the
+/// blocks made and the blocks still held, so a test can catch a leak or a
+/// double free.
 #[cfg(test)]
 mod sys {
+    use core::cell::Cell;
+
+    std::thread_local! {
+        static MADE: Cell<usize> = const { Cell::new(0) };
+        static LIVE: Cell<isize> = const { Cell::new(0) };
+    }
+
+    /// The blocks this thread has made, and those it still holds.
+    pub(crate) fn counts() -> (usize, isize) {
+        (MADE.with(Cell::get), LIVE.with(Cell::get))
+    }
+
     pub(super) fn alloc(n: usize) -> *mut u8 {
         let Ok(layout) = std::alloc::Layout::from_size_align(n.max(1), 16) else {
             out_of_memory();
@@ -374,6 +389,8 @@ mod sys {
         if p.is_null() {
             out_of_memory();
         }
+        MADE.with(|c| c.set(c.get() + 1));
+        LIVE.with(|c| c.set(c.get() + 1));
         p
     }
 
@@ -388,6 +405,7 @@ mod sys {
     /// Never frees, so the tests do not reuse memory; notes the block.
     pub(super) fn free_raw(p: *mut u8) {
         LAST_FREED.store(p, core::sync::atomic::Ordering::Relaxed);
+        LIVE.with(|c| c.set(c.get() - 1));
     }
 
     pub(super) fn block_size(_: *mut u8) -> usize {
@@ -399,6 +417,7 @@ mod sys {
         if !p.is_null() {
             // SAFETY: `p` holds `old` bytes and `q` at least as many.
             unsafe { core::ptr::copy_nonoverlapping(p, q, old.min(n)) };
+            LIVE.with(|c| c.set(c.get() - 1));
         }
         q
     }
@@ -1092,12 +1111,12 @@ fn loc_index(site: i32) -> Option<usize> {
 
 /// How many kinds of return-trace site an entry tells apart: an entry is
 /// a location index times this, plus the kind's index in [`SITE_LABELS`].
-const SITE_KINDS: i32 = 22;
+const SITE_KINDS: i32 = 30;
 
 /// What a return trace prints after each site's location, by kind: an
 /// `Err(…)`, a `?`, then the runtime operations that start a trace
 /// (AR-2, `agl-interp` `trace::SiteKind`).
-const SITE_LABELS: [&str; 22] = [
+const SITE_LABELS: [&str; 30] = [
     "Err(…)",
     "?",
     "select",
@@ -1120,6 +1139,14 @@ const SITE_LABELS: [&str; 22] = [
     "flush",
     "finish",
     "copy_to",
+    "read_string",
+    "read_bytes",
+    "write_bytes",
+    "list",
+    "stat",
+    "remove",
+    "make_dir",
+    "rename",
 ];
 
 /// The label of trace entry `e`.
@@ -1336,7 +1363,7 @@ mod tests {
     /// `agl-llvm` `emit.rs` `SITE_KINDS` and `Site` emit these numbers.
     #[test]
     fn site_kinds_and_labels_keep_the_numbers_the_emitter_uses() {
-        assert_eq!(SITE_KINDS, 22);
+        assert_eq!(SITE_KINDS, 30);
         let label = |kind: i32| std::str::from_utf8(site_label(3 * SITE_KINDS + kind)).unwrap();
         let want = [
             (0, "Err(…)"),
@@ -1361,6 +1388,14 @@ mod tests {
             (19, "flush"),
             (20, "finish"),
             (21, "copy_to"),
+            (22, "read_string"),
+            (23, "read_bytes"),
+            (24, "write_bytes"),
+            (25, "list"),
+            (26, "stat"),
+            (27, "remove"),
+            (28, "make_dir"),
+            (29, "rename"),
         ];
         for (kind, text) in want {
             assert_eq!(label(kind), text, "kind {kind}");

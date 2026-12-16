@@ -1,0 +1,14 @@
+module app
+
+import std.fs
+
+// An `fs.Error` from `Fs.remove` that leaves `main` by `?`: AR-2's report
+// starts its return trace at the `remove` call, in both builds (design 736).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  io.fs.write_string("d/f.txt", content: "x")?
+  io.console.print("before")?
+  io.fs.remove("d")?
+  io.console.print("after")?
+  return Ok(())
+}

@@ -1,0 +1,15 @@
+module app
+
+import std.fs
+
+// An `fs.Error` from `Fs.stat` that leaves `main` by `?`: AR-2's report
+// starts its return trace at the `stat` call, in both builds (design 736).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  io.fs.write_string("d/f.txt", content: "x")?
+  io.console.print("before")?
+  let e = io.fs.stat("../x")?
+  io.console.print(e.name)?
+  io.console.print("after")?
+  return Ok(())
+}

@@ -2,7 +2,7 @@ module app
 
 // The simulated `Io`'s standard input is empty (DOC-SPEC 11, Simulated
 // row): the first `read_line` under a simulated `main` ends the input.
-// `agl build` does not compile it yet (run/build-skip).
+// Both builds run it (design 736).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   match io.console.read_line()? {
     Some(line) => io.console.print(f"got a line: {line}")?,
