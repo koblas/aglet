@@ -1,0 +1,18 @@
+module app
+
+import std.time
+
+// `io.elapsed()` under the real `Io` counts from the program's start on a
+// clock that never goes back. Wide bounds only: a loaded host can make any
+// step slow (#761), but not ten minutes before the first statement, and a
+// wrong origin (the host's uptime, 1970) would be far past that.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let first = io.elapsed()
+  io.console.print(f"not negative: {first >= time.ms(0)}")?
+  io.console.print(f"starts near zero: {first < time.minutes(10)}")?
+  io.clock.sleep(time.ms(20))?
+  let second = io.elapsed()
+  io.console.print(f"counts the sleep: {second >= time.ms(20)}")?
+  io.console.print(f"never goes back: {second >= first}")?
+  return Ok(())
+}

@@ -114,6 +114,14 @@ impl Fn<'_, '_> {
                 self.line(&format!("{c} = call i1 @agl_rt_io_point(ptr {})", recv.op));
                 self.io_result(&c)
             }
+            ("Io", "elapsed", []) => {
+                let t = self.t();
+                self.line(&format!("{t} = call i64 @agl_rt_elapsed()"));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Duration,
+                })
+            }
             ("Group", "spawn", [body]) => self.spawn(recv, body, loc),
             ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc),
             ("Group", "chunks", [reader, max]) => self.group_reader(recv, reader, Some(max), loc),
