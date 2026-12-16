@@ -85,7 +85,7 @@ key given twice in a manifest or defect list, and the long replies in
 | [`023`](023-go-channels.agl) | Go | [Channels](https://gobyexample.com/channels) | task-group, spawn, join, channel |
 | [`024`](024-go-closing-channels.agl) | Go | [Closing Channels](https://gobyexample.com/closing-channels) | channel, close, while-let, task-group |
 | [`025`](025-go-worker-pools.agl) | Go | [Worker Pools](https://gobyexample.com/worker-pools) | task-each, clock, duration, simulated-time |
-| [`026`](026-go-timeouts.agl) | Go | [Timeouts](https://gobyexample.com/timeouts) | within, timed, duration, cancellation |
+| [`026`](026-go-timeouts.agl) | Go | [Timeouts](https://gobyexample.com/timeouts) | within, timed, duration, cancellation, simulated-time |
 | [`027`](027-go-mutexes.agl) | Go | [Mutexes](https://gobyexample.com/mutexes) | locked, task-group, error-union |
 | [`028`](028-go-sorting-by-functions.agl) | Go | [Sorting by Functions](https://gobyexample.com/sorting-by-functions) | sort-by, lambda |
 | [`029`](029-go-string-functions.agl) | Go | [String Functions](https://gobyexample.com/string-functions) | text-methods, std-text, seq-repeat |

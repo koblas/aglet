@@ -195,6 +195,51 @@ fn sim_suite() {
     );
 }
 
+/// Why [`build_and_run`] gave no output.
+enum Run {
+    /// The link refused the program: the line it gave.
+    Link(String),
+    /// The built program ran past [`DEADLINE`].
+    Timeout,
+}
+
+/// Links `prog` as a simulated build with `seed`, its trace going to
+/// `trace`, and runs it with `args`: only `PATH` and `AGL_PROBE` in its
+/// environment, which the simulated `Io` must hide, and [`HOST_LINE`] on
+/// standard input, which it must never read. The counters go to a file
+/// beside `trace`, never stdout or stderr (BK-20). Gives the output and
+/// what [`leak`] finds wrong with the counts.
+fn build_and_run(
+    prog: &agl_ir::Program,
+    limits: agl_interp::Limits,
+    seed: u64,
+    exe: &Path,
+    trace: &Path,
+    args: &[String],
+) -> Result<(Output, Option<String>), Run> {
+    let _ = std::fs::remove_file(trace);
+    let opts = agl_llvm::Options {
+        simulate: Some(agl_llvm::Simulate {
+            seed,
+            trace: trace.to_string_lossy().into_owned(),
+        }),
+        ..driver::options(limits)
+    };
+    driver::link(prog, exe, opts).map_err(Run::Link)?;
+    let stats = trace.with_extension("stats");
+    let _ = std::fs::remove_file(&stats);
+    let mut cmd = Command::new(exe);
+    cmd.args(args)
+        .env_clear()
+        .env("PATH", "/bin")
+        .env("AGL_PROBE", "1")
+        .env("AGL_RT_STATS", &stats)
+        .stdin(Stdio::piped());
+    let out = output_within(cmd).ok_or(Run::Timeout)?;
+    let leaked = leak(&out, &stats);
+    Ok((out, leaked))
+}
+
 /// Runs `case` in the interpreter (blessing its files with `update`),
 /// then builds and runs it, or checks the link refuses it when
 /// `skipped`; what is wrong.
@@ -238,51 +283,34 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
     }
     let exe = out_dir.join(name);
     let trace = out_dir.join(format!("{name}.trace.json"));
-    let _ = std::fs::remove_file(&trace);
-    let opts = agl_llvm::Options {
-        simulate: Some(agl_llvm::Simulate {
-            seed,
-            trace: trace.to_string_lossy().into_owned(),
-        }),
-        ..driver::options(report.limits)
-    };
-    let linked = driver::link(&prog, &exe, opts);
-    match (linked, skipped) {
-        (Err(line), true) if line.contains("is not compiled yet") => return failures,
-        (Err(line), true) => {
+    let ran = build_and_run(&prog, report.limits, seed, &exe, &trace, &args);
+    let out = match (ran, skipped) {
+        (Err(Run::Link(line)), true) if line.contains("is not compiled yet") => return failures,
+        (Err(Run::Link(line)), true) => {
             failures.push(format!("{name}: in build-skip, but the link says: {line}"));
             return failures;
         }
-        (Ok(()), true) => {
+        (_, true) => {
             failures.push(format!(
                 "{name}: in build-skip, but it builds; take it off the list"
             ));
             return failures;
         }
-        (Err(line), false) => {
+        (Err(Run::Link(line)), false) => {
             failures.push(format!("{name}: the build failed: {line}"));
             return failures;
         }
-        (Ok(()), false) => {}
-    }
-    let stats = out_dir.join(format!("{name}.stats"));
-    let _ = std::fs::remove_file(&stats);
-    let mut cmd = Command::new(&exe);
-    // Host variables the simulated environment must hide (0004). The
-    // counters go to a file, never stdout or stderr (BK-20).
-    cmd.args(&args)
-        .env_clear()
-        .env("PATH", "/bin")
-        .env("AGL_PROBE", "1")
-        .env("AGL_RT_STATS", &stats)
-        .stdin(Stdio::piped());
-    let Some(out) = output_within(cmd) else {
-        failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
-        return failures;
+        (Err(Run::Timeout), false) => {
+            failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
+            return failures;
+        }
+        (Ok((out, leaked)), false) => {
+            if let Some(why) = leaked {
+                failures.push(format!("{name} (compiled): {why}"));
+            }
+            out
+        }
     };
-    if let Some(why) = leak(&out, &stats) {
-        failures.push(format!("{name} (compiled): {why}"));
-    }
     let got = [
         String::from_utf8_lossy(&out.stdout).into_owned(),
         String::from_utf8_lossy(&out.stderr).into_owned(),
@@ -366,4 +394,118 @@ fn a_native_stack_fault_writes_the_trace() {
         written.starts_with("[\n{\"kind\":\"task\",") && written.ends_with("}\n]\n"),
         "{written}"
     );
+}
+
+/// The examples whose expected output needs the simulated `Io` (EX-5),
+/// tagged `simulated-time` in `conformance/examples/manifest.json`: each
+/// file, wrapped as `agl.toml` plus `src/main.agl` (EX-1), runs with seed
+/// 0 in the interpreter and in the compiled build, and both must give the
+/// manifest's `stdout` and `exit`.
+#[test]
+fn simulated_examples() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/examples");
+    let text = std::fs::read_to_string(dir.join("manifest.json")).unwrap();
+    let manifest: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
+    let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_examples");
+    let mut failures = Vec::new();
+    let mut ran = Vec::new();
+    for (name, info) in &manifest {
+        let tagged = info["features"]
+            .as_array()
+            .is_some_and(|f| f.iter().any(|t| t == "simulated-time"));
+        if !tagged {
+            continue;
+        }
+        ran.push(name.as_str());
+        let want_out: String = info["stdout"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| format!("{}\n", l.as_str().unwrap()))
+            .collect();
+        let want_exit = info["exit"].as_i64().unwrap();
+        let source = std::fs::read_to_string(dir.join(format!("{name}.agl"))).unwrap();
+        // The package is named for the file's `module` line, as `src/` asks.
+        let module = source
+            .lines()
+            .find_map(|l| l.strip_prefix("module "))
+            .unwrap_or_else(|| panic!("{name}: no `module` line"))
+            .trim();
+        let pkg = out_dir.join(name);
+        std::fs::create_dir_all(pkg.join("src")).unwrap();
+        std::fs::write(
+            pkg.join("agl.toml"),
+            format!("[package]\nname = \"{module}\"\n"),
+        )
+        .unwrap();
+        std::fs::write(pkg.join("src/main.agl"), source).unwrap();
+        let job = {
+            let (name, pkg) = (name.clone(), pkg.clone());
+            std::thread::Builder::new()
+                .stack_size(agl_interp::STACK_SIZE)
+                .spawn(move || run_example(&name, &pkg, &want_out, want_exit))
+                .unwrap()
+        };
+        failures.extend(
+            job.join()
+                .unwrap_or_else(|_| vec![format!("{name}: panicked")]),
+        );
+    }
+    assert_eq!(
+        ran,
+        ["025-go-worker-pools", "026-go-timeouts"],
+        "the examples tagged simulated-time"
+    );
+    assert!(
+        failures.is_empty(),
+        "{} simulated example failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Runs the example package at `pkg` with seed 0 in both builds; what
+/// differs from `want_out` and `want_exit`.
+fn run_example(name: &str, pkg: &Path, want_out: &str, want_exit: i64) -> Vec<String> {
+    let mut failures = Vec::new();
+    let mut expect = |who: &str, out: &str, exit: i64, err: &str| {
+        if out != want_out || exit != want_exit {
+            failures.push(format!(
+                "{name} ({who}): exit {exit}, want {want_exit}\n--- expected\n{want_out}--- actual\n{out}--- stderr\n{err}"
+            ));
+        }
+    };
+    let (report, prog) = match driver::load(pkg) {
+        Ok(lowered) => lowered,
+        Err(e) => return vec![format!("{name}: does not load: {e:?}")],
+    };
+    let end = agl_interp::run_main_simulated(&prog, &[], report.limits, 0);
+    expect(
+        "interpreter",
+        &end.stdout,
+        i64::from(end.status),
+        &end.stderr,
+    );
+    let (exe, trace) = (pkg.join("prog"), pkg.join("trace.json"));
+    let (out, leaked) = match build_and_run(&prog, report.limits, 0, &exe, &trace, &[]) {
+        Ok(ran) => ran,
+        Err(Run::Link(line)) => {
+            failures.push(format!("{name}: the build failed: {line}"));
+            return failures;
+        }
+        Err(Run::Timeout) => {
+            failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
+            return failures;
+        }
+    };
+    expect(
+        "compiled",
+        &String::from_utf8_lossy(&out.stdout),
+        i64::from(out.status.code().unwrap_or(-1)),
+        &String::from_utf8_lossy(&out.stderr),
+    );
+    if let Some(why) = leaked {
+        failures.push(format!("{name} (compiled): {why}"));
+    }
+    failures
 }
