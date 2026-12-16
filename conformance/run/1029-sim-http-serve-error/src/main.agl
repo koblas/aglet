@@ -1,0 +1,17 @@
+module app
+
+import std.http
+
+// `http.serve` at a host that is not a host name fails with
+// `Connect(Failed)` (NS-1); `?` hands it to `main`, whose report shows the
+// `serve` site.
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  io.console.print("before")?
+  http.serve(io, host: "not a host", port: 80, handler: answer)?
+  io.console.print("after")?
+  return Ok(())
+}
+
+fn answer(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "ok")
+}

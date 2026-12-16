@@ -16,6 +16,7 @@ mod closure;
 mod float;
 mod fs;
 mod helper;
+mod http;
 mod konst;
 mod list;
 mod net;
@@ -49,7 +50,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 34;
+const SITE_KINDS: usize = 37;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -87,6 +88,12 @@ enum Site {
     Connect = 31,
     Listen = 32,
     Accept = 33,
+    /// `http.get`.
+    Get = 34,
+    /// `http.send`, labelled as a channel's [`Site::Send`] is.
+    HttpSend = 35,
+    /// `http.serve`.
+    Serve = 36,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -867,6 +874,16 @@ declare void @agl_rt_listener_drop(ptr)
 declare void @agl_rt_conn_drop(ptr)
 declare ptr @agl_rt_serve_spawn(ptr, ptr, ptr, ptr, ptr, i32)
 declare void @agl_rt_handler_trapped()
+declare i32 @agl_rt_http_listen(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_http_request(ptr, ptr, ptr, ptr, i32)
+declare i1 @agl_rt_http_url_ok(ptr)
+declare i1 @agl_rt_http_headers_ok(ptr, i64)
+declare ptr @agl_rt_http_item_request(ptr)
+declare void @agl_rt_http_reply(ptr, ptr)
+declare void @agl_rt_http_item_drop(ptr)
+declare ptr @agl_rt_box(ptr, i64, ptr)
+declare ptr @agl_rt_box_value(ptr)
+declare void @agl_rt_box_drop(ptr)
 declare ptr @agl_rt_reader_memory(ptr, i64)
 declare ptr @agl_rt_reader_package(ptr, ptr, i64)
 declare ptr @agl_rt_reader_needy(ptr, ptr)
@@ -4414,7 +4431,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Fs", _) => self.fs_member(name, vals, loc),
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
             ("Proc", _) => self.proc_member(owner, name, vals, loc),
-            ("Net" | "Listener" | "Conn", _) | ("net", "serve") => {
+            ("Net" | "Listener" | "Conn" | "http", _) | ("net", "serve") => {
                 self.net_member(owner, name, vals, loc)
             }
             ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
@@ -4829,7 +4846,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 34);
+        assert_eq!(SITE_KINDS, 37);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4864,6 +4881,9 @@ mod tests {
             (Site::Connect, 31, "connect"),
             (Site::Listen, 32, "listen"),
             (Site::Accept, 33, "accept"),
+            (Site::Get, 34, "get"),
+            (Site::HttpSend, 35, "send"),
+            (Site::Serve, 36, "serve"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");

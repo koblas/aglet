@@ -1,0 +1,63 @@
+module app
+
+import std.http
+import std.net
+import std.time
+
+// Headers HTTP/1.1 cannot write (NH-9) and the order of a request's checks
+// (NH-2): a bad URL before a bad header; a request header that is not a
+// token, or a value with CR or LF, is `Protocol` before any lookup; a
+// handler's response with such a header is `Protocol` at the client; a
+// header-free handler response passes as written (NH-6).
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(url)) => f"bad url {url}",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(_)) => "connect",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+fn reply(io: Io, req: http.Request) -> http.Response {
+  if req.url.ends_with("/bad-header") {
+    return http.Response(status: 200, headers: [("bad name", "x")], body: Bytes.empty())
+  }
+  if req.url.ends_with("/bad-value") {
+    return http.Response(status: 200, headers: [("x-a", "one\r\ntwo")], body: Bytes.empty())
+  }
+  return http.Response(status: 204, headers: [], body: req.body)
+}
+
+fn ask(n: Net, url: String, headers: List<(String, String)>) -> String {
+  answer(
+    http.send(n, http.Request(method: http.Put, url: url, headers: headers, body: "b".to_bytes())),
+  )
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: reply) })
+    g.io.clock.sleep(time.ms(1))?
+    let n = g.io.net
+    let seen = [
+      ask(n, "ftp://api.test/", [("bad name", "x")]),
+      ask(n, "http://none.test/", [("", "x")]),
+      ask(n, "http://none.test/", [("x-a", "line\nbreak")]),
+      ask(n, "http://none.test/", [("x-ok", "fine")]),
+      ask(n, "http://api.test/bad-header", []),
+      ask(n, "http://api.test/bad-value", []),
+      ask(n, "http://api.test/ok", [("X-Token_1", "v")]),
+    ]
+    server.cancel()
+    return Ok(seen)
+  })?
+  for s in got {
+    io.console.print(s)?
+  }
+  return Ok(())
+}

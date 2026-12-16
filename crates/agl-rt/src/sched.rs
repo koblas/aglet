@@ -742,7 +742,7 @@ pub(crate) mod run {
                 // NS-8: the backlog has no sender, so only a queued
                 // connection readies an accept.
                 Wait::Net(NetWait::Accept, c) => blocked(scope) || ch(c).queued() > 0,
-                Wait::Net(NetWait::Read, c) => blocked(scope) || ch(c).recv_ready(),
+                Wait::Net(NetWait::Read | NetWait::Http, c) => blocked(scope) || ch(c).recv_ready(),
             }
         }
     }

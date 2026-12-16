@@ -1,0 +1,32 @@
+module app
+
+import std.http
+import std.time
+
+// A handler that waits to accept on a listener of its own that no one
+// dials: the client waits "for an HTTP response", the handler and serve
+// "to accept a connection", and no task can run (NS-8); exit 101 in both
+// builds.
+fn stuck(io: Io, req: http.Request) -> http.Response {
+  match io.net.listen(host: "side.test", port: 9) {
+    Ok(l) => {
+      match l.accept() {
+        Ok(_) => http.text(200, "accepted"),
+        Err(_) => http.text(500, "failed"),
+      }
+    },
+    Err(_) => http.text(500, "no listener"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), http.Error | Cancelled> {
+    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: stuck) })
+    g.io.clock.sleep(time.ms(1))?
+    let resp = http.get(g.io.net, "http://api.test/")?
+    g.io.console.print(f"{resp.status}")?
+    server.cancel()
+    return Ok(())
+  })?
+  return Ok(())
+}

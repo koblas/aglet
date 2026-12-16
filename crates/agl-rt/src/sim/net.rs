@@ -1,7 +1,9 @@
 //! The simulated network of a compiled program (DOC-SPEC 8 "Simulation",
-//! 13 `std.net`; design 736), a port of `agl-interp`'s `natives/net.rs`:
-//! listeners keyed by host and port, loopback connections over in-memory
-//! pipes, and the reader and writer over a connection's two halves.
+//! 13 `std.net`, `std.http`; designs 736, 799), a port of `agl-interp`'s
+//! `natives/net.rs`: listeners keyed by host and port, loopback
+//! connections over in-memory pipes, the reader and writer over a
+//! connection's two halves, and requests to an `http.serve`, each queued
+//! with a one-slot reply channel.
 //!
 //! A pipe is a [`Chan`] of byte chunks (`Str`s) with no bound (NS-3); a
 //! listener's backlog is a channel of `Conn` pointers with no sender. The
@@ -23,6 +25,9 @@ pub(crate) enum NetWait {
     Accept,
     /// A chunk, the end of input or a reset on a connection's pipe.
     Read,
+    /// The reply to a request queued at an `http.serve` (`agl-interp`
+    /// `NetWait::Reply`).
+    Http,
 }
 
 /// A call's outcome, which the emitted member turns into its `Result`.
@@ -32,6 +37,62 @@ pub(crate) const REFUSED: i32 = 2;
 pub(crate) const UNREACHABLE: i32 = 3;
 /// `Failed(reason)`, the reason written to the call's `why`.
 pub(crate) const FAILED: i32 = 4;
+/// A request whose `http.serve` dropped its reply unsent (NS-5, NS-7).
+pub(crate) const RESET: i32 = 5;
+
+/// The host of an `http` or `https` URL as written and its port, the one
+/// written or else 80 for `http` and 443 for `https` (NS-6), or `None`
+/// when the URL is bad (NH-1; `agl-interp` `url_host`, `url_port`):
+/// another scheme, user info, an empty or malformed host, a port that is
+/// not 1 to 5 digits up to 65535, or a space or control character.
+pub(crate) fn url_target(url: &str) -> Option<(&str, u16)> {
+    if url.chars().any(|c| c == ' ' || c.is_control()) {
+        return None;
+    }
+    let (scheme, rest) = url.split_once("://")?;
+    let https = scheme.eq_ignore_ascii_case("https");
+    if !(https || scheme.eq_ignore_ascii_case("http")) {
+        return None;
+    }
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = rest.get(..end)?;
+    if authority.contains('@') {
+        return None;
+    }
+    let split = if authority.starts_with('[') {
+        authority.find(']')? + 1
+    } else {
+        authority.find(':').unwrap_or(authority.len())
+    };
+    let (host, port) = authority.split_at_checked(split)?;
+    if !host_name(host.as_bytes()) {
+        return None;
+    }
+    let port = match port.strip_prefix(':') {
+        None if port.is_empty() => {
+            if https {
+                443
+            } else {
+                80
+            }
+        }
+        Some(p) if (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()) => {
+            p.parse::<u16>().ok()?
+        }
+        _ => return None,
+    };
+    Some((host, port))
+}
+
+/// Whether a header can be written in HTTP/1.1 (NH-9): its name is a
+/// token (RFC 9110, 5.6.2) and its value holds no CR or LF.
+pub(crate) fn header_ok(name: &[u8], value: &[u8]) -> bool {
+    !name.is_empty()
+        && name
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(b))
+        && !value.iter().any(|b| *b == b'\r' || *b == b'\n')
+}
 
 /// A host as NH-1 allows it: ASCII letters, digits, `-` and `.`, or a
 /// bracketed IPv6 literal of hex digits, `:` and `.`.
@@ -66,7 +127,10 @@ fn decimal(n: i64, buf: &mut [u8; 20]) -> &[u8] {
 
 #[cfg(not(test))]
 mod run {
-    use super::{CANCELLED, FAILED, NetWait, OK, REFUSED, UNREACHABLE, decimal, host_name};
+    use super::{
+        CANCELLED, FAILED, NetWait, OK, REFUSED, UNREACHABLE, decimal, header_ok, host_name,
+        url_target,
+    };
     use crate::Str;
     use crate::chan::{self, Chan, End, Wait, agl_rt_end_drop};
     use crate::count::{self, Drop, agl_rt_str_release, text_retain};
@@ -189,8 +253,9 @@ mod run {
         false
     }
 
-    /// Lists a listener at `host`, lower-cased, and `port`.
-    fn add(host: &[u8], port: i64, backlog: *mut Chan) {
+    /// Lists a listener at `host`, lower-cased, and `port`; `http` for an
+    /// `http.serve`'s.
+    fn add(host: &[u8], port: i64, backlog: *mut Chan, http: bool) {
         let copy = sys::alloc(host.len().max(1));
         let e: *mut Entry = sys::alloc(core::mem::size_of::<Entry>()).cast();
         // SAFETY: fresh blocks of `host.len()` bytes and of an `Entry`.
@@ -204,7 +269,7 @@ mod run {
                 len: host.len(),
                 port,
                 backlog,
-                http: false,
+                http,
             });
         }
         LISTENERS.store(e, Ordering::Relaxed);
@@ -245,6 +310,195 @@ mod run {
         // SAFETY: a queued `Conn` pointer.
         let c = unsafe { m.cast::<*mut u8>().read() };
         count::release(c, Some(agl_rt_conn_drop));
+    }
+
+    /// A compiled value moved into a counted object, marked: the value
+    /// follows the header, at [`BOX_HEAD`], and `release` releases what
+    /// it holds when the box goes.
+    #[repr(C)]
+    struct Boxed {
+        count: i64,
+        release: Drop,
+    }
+
+    /// The bytes of a box's header, before its value.
+    const BOX_HEAD: usize = core::mem::size_of::<Boxed>();
+
+    /// The value of box `b`, which the box owns.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_box_value(b: *mut u8) -> *mut u8 {
+        // SAFETY: a live box: its value follows the header.
+        unsafe { b.add(BOX_HEAD) }
+    }
+
+    /// A request queued at an `http.serve` (`agl-interp` `request`): the
+    /// boxed `http.Request` and the sender of its one-slot reply channel,
+    /// whose messages are boxed `http.Response`s. When the item goes with
+    /// its reply unsent, the client reads `Reset` (NS-5, NS-7).
+    #[repr(C)]
+    struct Item {
+        count: i64,
+        req: *mut u8,
+        reply: *mut End,
+    }
+
+    /// Moves the `size`-byte value at `v` into a new box, which takes its
+    /// owner; `release` releases the value. The caller marked the value:
+    /// the box crosses tasks.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_box(v: *const u8, size: i64, release: Drop) -> *mut u8 {
+        let n = usize::try_from(size).unwrap_or(0);
+        let b = marked_obj(BOX_HEAD + n);
+        // SAFETY: a fresh block of a `Boxed` and `n` bytes; `v` holds `n`.
+        unsafe {
+            (*b.cast::<Boxed>()).release = release;
+            core::ptr::copy_nonoverlapping(v, b.add(BOX_HEAD), n);
+        }
+        b
+    }
+
+    /// The last owner of box `b` went: its value is released.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_box_drop(b: *mut u8) {
+        // SAFETY: a box whose last owner went.
+        unsafe {
+            if let Some(r) = (*b.cast::<Boxed>()).release {
+                r(b.add(BOX_HEAD));
+            }
+        }
+    }
+
+    /// The last owner of request item `i` went: its request goes, and so
+    /// does its reply's sender.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_item_drop(i: *mut u8) {
+        let i: *mut Item = i.cast();
+        // SAFETY: an item whose last owner went.
+        unsafe {
+            count::release((*i).req, Some(agl_rt_box_drop));
+            release_end((*i).reply);
+        }
+    }
+
+    /// A backlog's message: a request nobody accepted, whose client then
+    /// reads `Reset` (NS-7).
+    extern "C" fn queued_item_drop(m: *mut u8) {
+        // SAFETY: a queued `Item` pointer.
+        let i = unsafe { m.cast::<*mut u8>().read() };
+        count::release(i, Some(agl_rt_http_item_drop));
+    }
+
+    /// A reply channel's message: a response its client did not wait for.
+    extern "C" fn reply_drop(m: *mut u8) {
+        // SAFETY: a queued box pointer.
+        let b = unsafe { m.cast::<*mut u8>().read() };
+        count::release(b, Some(agl_rt_box_drop));
+    }
+
+    /// The request of item `i`: its value, which the item owns.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_item_request(i: *mut u8) -> *mut u8 {
+        // SAFETY: a live item; its request is a box.
+        agl_rt_box_value(unsafe { (*i.cast::<Item>()).req })
+    }
+
+    /// Queues boxed response `b`, which the reply channel takes, as item
+    /// `i`'s reply (`agl-interp` `served`): not a switch point.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_reply(i: *mut u8, b: *mut u8) {
+        // SAFETY: a live item holds its reply's sender, so the record.
+        unsafe {
+            let c = chan::chan_of((*i.cast::<Item>()).reply);
+            (*c).push((&raw const b).cast());
+        }
+    }
+
+    /// Whether `url` is one `http.send` may send to (NH-1).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_url_ok(url: *const Str) -> bool {
+        core::str::from_utf8(sys::bytes(url))
+            .ok()
+            .and_then(url_target)
+            .is_some()
+    }
+
+    /// Whether every header of `hs`, a `List<(String, String)>` of
+    /// `esize`-byte elements, can be written in HTTP/1.1 (NH-9).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_headers_ok(hs: *mut u8, esize: i64) -> bool {
+        if hs.is_null() {
+            return true;
+        }
+        let esize = usize::try_from(esize).unwrap_or(0);
+        (0..crate::list::len(hs)).all(|i| {
+            let k = crate::list::at(hs, esize, i).cast::<Str>();
+            // SAFETY: a `(String, String)` element holds two `Str`s in a row.
+            let v = unsafe { k.add(1) };
+            header_ok(sys::bytes(k), sys::bytes(v))
+        })
+    }
+
+    /// `http.send` of boxed request `req` to `url`, which the caller has
+    /// checked, through `scope` at `site`, after the call's one switch
+    /// point (`agl-interp` `http_send`, NS-6): the request goes to the
+    /// `http.serve` at the URL's host and port, and the call waits for
+    /// its reply: `CANCELLED` once `scope` is, then `OK` with the boxed
+    /// response at `out`, then `RESET` when the reply went unsent. A raw
+    /// listener there, or something listening at the host on another
+    /// port, is `REFUSED`; else `UNREACHABLE`. The request is taken:
+    /// queued or released.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_request(
+        scope: *mut Scope,
+        url: *const Str,
+        req: *mut u8,
+        out: *mut *mut u8,
+        site: i32,
+    ) -> i32 {
+        let Some((host, port)) = core::str::from_utf8(sys::bytes(url))
+            .ok()
+            .and_then(url_target)
+        else {
+            internal(b"an http request to a URL not checked")
+        };
+        let (host, port) = (host.as_bytes(), i64::from(port));
+        let backlog = match find(host, port) {
+            Some(e) if e.http => e.backlog,
+            found => {
+                count::release(req, Some(agl_rt_box_drop));
+                return if found.is_some() || answers(host) {
+                    REFUSED
+                } else {
+                    UNREACHABLE
+                };
+            }
+        };
+        let c = Chan::make(new_chan_id(), 1, 8, Some(reply_drop));
+        let rx = chan::end(c, false);
+        let i: *mut Item = marked_obj(core::mem::size_of::<Item>()).cast();
+        // SAFETY: a fresh block the size of an `Item`, its count written;
+        // a listed backlog is live.
+        unsafe {
+            (*i).req = req;
+            (*i).reply = chan::end(c, true);
+            (*backlog).push((&raw const i).cast());
+        }
+        let code = loop {
+            // SAFETY: `rx` holds the record.
+            let ch = unsafe { &mut *c };
+            if ch.pop(out.cast()) {
+                break OK;
+            }
+            if ch.no_sender() {
+                break super::RESET;
+            }
+            block(Wait::Net(NetWait::Http, c), scope, site);
+            if blocked(scope) {
+                break CANCELLED;
+            }
+        };
+        release_end(rx);
+        code
     }
 
     /// One direction of a connection: its sending and receiving ends.
@@ -300,9 +554,10 @@ mod run {
     }
 
     /// Closes listener `l` (`agl-interp` `close_listener`): its host and
-    /// port are free, and the connections queued in its backlog are
-    /// dropped, so their peers read `Reset`. `net.serve` closes the
-    /// listener it took; the object goes with its last owner.
+    /// port are free, and the connections or requests queued in its
+    /// backlog are dropped, so their peers read `Reset`. `net.serve` and
+    /// `http.serve` close the listener they serve; the object goes with
+    /// its last owner.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_net_close(l: *mut Listener) {
         // SAFETY: a live listener.
@@ -312,11 +567,8 @@ mod run {
         }
         let c = chan::chan_of(rx);
         remove(c);
-        let mut m: *mut u8 = null_mut();
         // SAFETY: the backlog's record lives while its end does.
-        while unsafe { (*c).pop((&raw mut m).cast()) } {
-            count::release(m, Some(agl_rt_conn_drop));
-        }
+        unsafe { (*c).drop_queued() };
         release_end(rx);
     }
 
@@ -332,6 +584,29 @@ mod run {
         port: i64,
         out: *mut *mut Listener,
         why: *mut Str,
+    ) -> i32 {
+        listen(scope, host, port, (out, why), false)
+    }
+
+    /// `http.serve`'s listener, as [`agl_rt_net_listen`] opens one: its
+    /// backlog queues requests, and a raw `connect` to it is refused.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_http_listen(
+        scope: *mut Scope,
+        host: *const Str,
+        port: i64,
+        out: *mut *mut Listener,
+        why: *mut Str,
+    ) -> i32 {
+        listen(scope, host, port, (out, why), true)
+    }
+
+    fn listen(
+        scope: *mut Scope,
+        host: *const Str,
+        port: i64,
+        (out, why): (*mut *mut Listener, *mut Str),
+        http: bool,
     ) -> i32 {
         if agl_rt_io_point(scope) {
             return CANCELLED;
@@ -349,9 +624,14 @@ mod run {
             );
             return FAILED;
         }
-        let c = Chan::make(new_chan_id(), usize::MAX, 8, Some(queued_conn_drop));
+        let drop: extern "C" fn(*mut u8) = if http {
+            queued_item_drop
+        } else {
+            queued_conn_drop
+        };
+        let c = Chan::make(new_chan_id(), usize::MAX, 8, Some(drop));
         let rx = chan::end(c, false);
-        add(h, port, c);
+        add(h, port, c, http);
         let l: *mut Listener = marked_obj(core::mem::size_of::<Listener>()).cast();
         // SAFETY: a fresh block the size of a `Listener`; `out` is a slot.
         unsafe {
@@ -694,9 +974,76 @@ mod tests {
     #[test]
     fn codes_keep_the_numbers_the_emitter_reads() {
         assert_eq!(
-            (OK, CANCELLED, REFUSED, UNREACHABLE, FAILED),
-            (0, 1, 2, 3, 4)
+            (OK, CANCELLED, REFUSED, UNREACHABLE, FAILED, RESET),
+            (0, 1, 2, 3, 4, 5)
         );
+    }
+
+    #[test]
+    fn good_urls_give_their_host() {
+        let host = |u| url_target(u).map(|(h, _)| h);
+        assert_eq!(host("http://api.test/items?id=3"), Some("api.test"));
+        assert_eq!(host("HTTPS://a.test"), Some("a.test"));
+        assert_eq!(host("http://a.test:0?q=1#f"), Some("a.test"));
+        assert_eq!(host("http://a.test:65535/p"), Some("a.test"));
+        assert_eq!(host("http://[::1]:80/"), Some("[::1]"));
+        assert_eq!(host("http://[::1]"), Some("[::1]"));
+    }
+
+    #[test]
+    fn bad_urls_give_none() {
+        for u in [
+            "ftp://api.test/",
+            "api.test/",
+            "http://",
+            "http:///x",
+            "http://a.test:/",
+            "http://a.test:8x/",
+            "http://a.test:65536/",
+            "http://a.test:123456/",
+            "http://u@a.test/",
+            "http://a_b.test/",
+            "http://a.test/x y",
+            "http://a.test/\n",
+            "http://a.test/\u{85}",
+            "http://[::1/",
+            "http://[]/",
+            "http://[::1]x/",
+            "http://a.test:80:80/",
+            "http://:80/",
+            "http://[g]/",
+            "http://[::1]:x",
+            "http://b\u{fc}cher.test/",
+        ] {
+            assert_eq!(url_target(u), None, "{u}");
+        }
+    }
+
+    #[test]
+    fn ports_default_by_scheme() {
+        let port = |u| url_target(u).map(|(_, p)| p);
+        assert_eq!(port("http://a.test/x"), Some(80));
+        assert_eq!(port("HTTPS://a.test"), Some(443));
+        assert_eq!(port("http://a.test:8080/p:q"), Some(8080));
+        assert_eq!(port("https://[::1]:9/"), Some(9));
+        assert_eq!(port("http://[::1]/"), Some(80));
+        assert_eq!(port("http://a.test:0?q"), Some(0));
+        assert_eq!(port("https://a.test:65535"), Some(65535));
+    }
+
+    #[test]
+    fn headers_are_tokens_without_line_breaks() {
+        assert!(header_ok(b"content-type", b"text/plain; charset=utf-8"));
+        assert!(header_ok(b"x!#$%&'*+-.^_`|~9", b""));
+        for (k, v) in [
+            (&b""[..], &b"v"[..]),
+            (b"a b", b"v"),
+            (b"a:b", b"v"),
+            (b"k", b"a\rb"),
+            (b"k", b"a\nb"),
+        ] {
+            assert!(!header_ok(k, v), "{k:?} {v:?}");
+        }
     }
 
     #[test]

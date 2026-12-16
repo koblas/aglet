@@ -1,0 +1,17 @@
+[
+{"kind":"task","at":0,"ready":[0,1],"ran":0},
+{"kind":"task","at":1000000,"ready":[1,2],"ran":2},
+{"kind":"task","at":1000000,"ready":[1,2],"ran":2},
+{"kind":"task","at":2011000000,"ready":[0,3,4],"ran":3},
+{"kind":"task","at":2011000000,"ready":[0,3,4],"ran":3},
+{"kind":"task","at":2011000000,"ready":[0,3,4],"ran":0},
+{"kind":"task","at":2011000000,"ready":[3,4],"ran":4},
+{"kind":"task","at":2011000000,"ready":[3,4],"ran":3},
+{"kind":"task","at":2011000000,"ready":[3,5],"ran":5},
+{"kind":"task","at":2011000000,"ready":[3,5],"ran":3},
+{"kind":"task","at":2021000000,"ready":[0,3],"ran":3},
+{"kind":"task","at":2061000000,"ready":[3,4],"ran":3},
+{"kind":"task","at":2061000000,"ready":[0,4],"ran":4},
+{"kind":"task","at":2061000000,"ready":[0,6],"ran":0},
+{"kind":"task","at":2062000000,"ready":[6,7],"ran":6}
+]

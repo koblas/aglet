@@ -1,0 +1,13 @@
+module app
+
+import std.http
+
+type Pair = { first: Int, second: Int }
+
+// `http.json` runs in `agl run`; `agl build` refuses it (BK-4) until JSON
+// is compiled.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = http.json(201, Pair(first: 1, second: 2))
+  io.console.print(f"{r.status} {r.body.len()}")?
+  return Ok(())
+}

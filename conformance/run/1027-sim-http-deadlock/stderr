@@ -1,0 +1,4 @@
+src/main.agl:26:16: deadlock: no task can run
+  `main` waits at src/main.agl:26:16 for an HTTP response
+  task 1 (spawned at src/main.agl:24:18) waits at src/main.agl:24:34 to accept a connection
+  task 2 (spawned at src/main.agl:24:34) waits at src/main.agl:13:13 to accept a connection

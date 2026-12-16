@@ -1,0 +1,13 @@
+module app
+
+import std.http
+
+// `http.text` is pure: both builds run it under the real `Io` (NH-5).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = http.text(200, "héllo")
+  io.console.print(f"{r.status} {r.headers.len()} {r.body.len()}")?
+  for (name, value) in r.headers {
+    io.console.print(f"{name}: {value}")?
+  }
+  return Ok(())
+}

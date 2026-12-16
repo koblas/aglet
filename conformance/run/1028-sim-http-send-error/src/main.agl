@@ -1,0 +1,18 @@
+module app
+
+import std.http
+
+// `http.send` with a URL that is not http or https fails with `BadUrl`
+// (NH-1); `?` hands it to `main`, whose report shows the `send` site.
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  io.console.print("before")?
+  let req = http.Request(
+    method: http.Post,
+    url: "ftp://api.test/x",
+    headers: [],
+    body: "hi".to_bytes(),
+  )
+  let resp = http.send(io.net, req)?
+  io.console.print(f"{resp.status}")?
+  return Ok(())
+}

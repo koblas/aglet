@@ -1,0 +1,4 @@
+error: Connect(Failed("not a host name: not a host"))
+  return trace:
+    src/main.agl:10:3   serve
+    src/main.agl:10:64  ?

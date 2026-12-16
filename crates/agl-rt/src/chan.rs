@@ -198,6 +198,18 @@ impl Chan {
         true
     }
 
+    /// Releases every queued message, oldest first; none is left.
+    pub(crate) fn drop_queued(&mut self) {
+        while self.len > 0 {
+            let m = self.at(self.head);
+            self.head = (self.head + 1) % self.room;
+            self.len -= 1;
+            if let Some(r) = self.release {
+                r(m);
+            }
+        }
+    }
+
     /// Whether the operation of `send` (else `recv`) can complete now.
     pub(crate) fn ready(&self, send: bool) -> bool {
         if send {
@@ -223,11 +235,7 @@ pub(crate) fn unhold(c: *mut Chan) {
         if (*c).refs > 0 {
             return;
         }
-        if let Some(r) = (*c).release {
-            for i in 0..(*c).len {
-                r((*c).at((*c).head + i));
-            }
-        }
+        (*c).drop_queued();
         sys::free_raw((*c).buf);
         count::free_obj(c.cast());
     }
@@ -364,6 +372,7 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
         }
         Wait::Net(crate::sim::net::NetWait::Accept, _) => put(b"to accept a connection"),
         Wait::Net(crate::sim::net::NetWait::Read, _) => put(b"to read from a connection"),
+        Wait::Net(crate::sim::net::NetWait::Http, _) => put(b"for an HTTP response"),
     }
 }
 
@@ -688,6 +697,43 @@ mod tests {
         SUMMED.fetch_add(v, core::sync::atomic::Ordering::Relaxed);
     }
 
+    /// The messages [`count_release`] released.
+    static COUNTED: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
+
+    extern "C" fn count_release(_: *mut u8) {
+        COUNTED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[test]
+    fn drop_queued_releases_each_message_of_a_wrapped_ring_once() {
+        let _serial = crate::count::serial();
+        let c = Chan::make(0, 16, 8, Some(count_release));
+        // SAFETY: a fresh record, kept until the `unhold` below.
+        let ch = unsafe { &mut *c };
+        let mut out = 0i64;
+        // A full ring, two taken (released by nobody: popped), two more
+        // queued past the end of the buffer.
+        for m in 0..FIRST_ROOM + 2 {
+            if m == FIRST_ROOM {
+                for _ in 0..2 {
+                    assert!(ch.pop((&raw mut out).cast()));
+                }
+            }
+            let v = i64::try_from(m).unwrap_or(0);
+            ch.push((&raw const v).cast());
+        }
+        assert_eq!(ch.room, FIRST_ROOM, "not grown");
+        assert!(ch.head + ch.len > ch.room, "wrapped");
+        ch.drop_queued();
+        assert_eq!(COUNTED.load(core::sync::atomic::Ordering::Relaxed), 4);
+        assert_eq!(ch.len, 0, "none left");
+        let v = 9i64;
+        ch.push((&raw const v).cast());
+        assert!(ch.pop((&raw mut out).cast()));
+        assert_eq!(out, 9, "the ring still works");
+        unhold(c);
+    }
+
     #[test]
     fn end_counts_follow_the_ends_and_free_the_record_at_the_last() {
         let _serial = crate::count::serial();
@@ -861,5 +907,6 @@ mod tests {
             text(Wait::Net(NetWait::Read, d)),
             "to read from a connection"
         );
+        assert_eq!(text(Wait::Net(NetWait::Http, d)), "for an HTTP response");
     }
 }
