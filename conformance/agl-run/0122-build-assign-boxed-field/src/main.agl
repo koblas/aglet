@@ -1,8 +1,8 @@
 module app
 
-// DOC-SPEC 10 rule 8 and decision BK-30: assigning a field is built, but
-// not a field whose type holds its own record (boxed, BK-12): `agl build`
-// refuses it under BK-4, and `agl run` runs it.
+// Assigning a field whose type holds its own record (boxed, BK-12) under
+// `agl build`: the box is written in place when this owner is its only one
+// (DOC-SPEC 10 Memory rule 3), and the output matches `agl run`.
 type Node = { value: Int, next: Option<Node> }
 
 fn depth(n: Node) -> Int {

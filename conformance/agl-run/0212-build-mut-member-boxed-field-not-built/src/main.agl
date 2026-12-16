@@ -1,0 +1,16 @@
+module app
+
+// A mutating call whose place passes through a boxed field (BK-12) stays
+// refused by `agl build` under BK-4 (#781); `agl run` runs it. Plain
+// assignment through the same field is built.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, items: List<Int> }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var x = A(b: B(a: None, items: []), w: 0)
+  let y = x
+  x.b.items.push(1)
+  io.console.print(f"{x.b.items.len()} {y.b.items.len()}")?
+  return Ok(())
+}

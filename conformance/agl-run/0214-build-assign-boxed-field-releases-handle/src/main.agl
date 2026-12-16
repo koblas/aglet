@@ -1,0 +1,41 @@
+module app
+
+import std.string
+import std.task
+
+// Assigning a boxed field (BK-12) releases the old value at the assignment
+// (DOC-SPEC 10 Memory rule 1): the last `Receiver`, held in the dropped
+// node, is gone before the next statement, so `send` gives `Err(Closed)`.
+// The place may start at a local or at a `mut` parameter.
+type Hold = { rx: Receiver<Int>, next: Option<Hold> }
+
+type Pair = { tx: Sender<Int>, h: Hold }
+
+fn try_send(io: Io, tx: Sender<Int>, m: Int) -> String {
+  return match tx.send(io, m) {
+    Ok(_) => "ok",
+    Err(e) => string.debug(e),
+  }
+}
+
+fn drop_next(h: mut Hold) {
+  h.next = None
+}
+
+fn pair(io: Io) -> Pair {
+  let (tx, rx) = task.channel<Int>(io, capacity: 2)
+  let (_, spare) = task.channel<Int>(io, capacity: 1)
+  return Pair(tx: tx, h: Hold(rx: spare, next: Some(Hold(rx: rx, next: None))))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var p = pair(io)
+  io.console.print(try_send(io, p.tx, args.len()))?
+  p.h.next = None
+  io.console.print(try_send(io, p.tx, 1))?
+  var q = pair(io)
+  io.console.print(try_send(io, q.tx, 1))?
+  drop_next(mut q.h)
+  io.console.print(try_send(io, q.tx, 1))?
+  return Ok(())
+}

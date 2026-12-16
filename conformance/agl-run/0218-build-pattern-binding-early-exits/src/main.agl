@@ -1,0 +1,113 @@
+module app
+
+// The bindings a `match` or `while let` over an assigned place retains
+// (DOC-SPEC 10 Memory rule 1) are released on every way out of the body:
+// its end, `?`, `return`, `break` and `continue`, labelled or not, and
+// under a scrutinee that `?` takes out of the place (`x.next?`). The leak
+// check of `agl build` pins that each is released once.
+type Node = { value: Int, next: Option<Node>, tag: String }
+
+type L = { head: Option<Node>, items: Option<List<String>>, size: Int }
+
+fn oi(o: Option<Int>) -> Int {
+  match o {
+    Some(v) => v,
+    None => -1,
+  }
+}
+
+fn none_of(n: Int) -> Option<Int> {
+  if n > 0 { return Some(n) }
+  return None
+}
+
+fn early(n: Node, k: Int) -> Option<Int> {
+  var x = n
+  match x.next {
+    Some(m) => {
+      x.next = None
+      let z = none_of(k)?
+      return Some(z + m.value)
+    },
+    None => {},
+  }
+  return Some(0)
+}
+
+fn brk(n: Node) -> Int {
+  var x = n
+  var t = 0
+  run: for i in 0..<3 {
+    match x.next {
+      Some(m) => {
+        x.next = None
+        if i == 0 { continue run }
+        t = t + m.value
+        break run
+      },
+      None => {},
+    }
+    t = t + 100
+  }
+  return t
+}
+
+fn wl(n: Node, k: Int) -> Option<Int> {
+  var x = n
+  var t = 0
+  while let Some(m) = x.next {
+    x.next = m.next
+    if m.value == k { break }
+    let z = none_of(m.value - 1)?
+    t = t + z
+  }
+  return Some(t)
+}
+
+fn wl2(n: Node) -> Int {
+  var x = n
+  var t = 0
+  while let Some(m) = x.next {
+    x.next = m.next
+    if m.value == 1 { continue }
+    t = t + m.value
+    if t > 100 { return t }
+  }
+  return t
+}
+
+fn lst(l: L) -> Int {
+  var x = l
+  var t = 0
+  match x.items {
+    Some(a) => {
+      x.items = None
+      t = t + a.len()
+    },
+    None => {},
+  }
+  return t
+}
+
+fn tried(n: Node) -> Option<Int> {
+  var x = n
+  let k = match x.next? {
+    Node(value: v, next: _, tag: t) => {
+      x.next = None
+      v + t.len()
+    },
+  }
+  return Some(k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let c = Node(value: 3 + args.len(), next: None, tag: f"c{args.len()}")
+  let n = Node(value: 1, next: Some(Node(value: 2, next: Some(c), tag: "b")), tag: "a")
+  io.console.print(f"{oi(early(n, 0))} {oi(early(n, 5))}")?
+  io.console.print(f"{brk(n)} {oi(wl(n, 3))} {oi(wl(n, 9))} {wl2(n)}")?
+  let items = [f"q{args.len()}", "r"]
+  let lv = lst(L(head: None, items: Some(items), size: 1))
+  io.console.print(f"{lv}")?
+  io.console.print(f"{oi(tried(n))} {oi(tried(c))}")?
+  return Ok(())
+}
