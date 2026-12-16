@@ -1,0 +1,13 @@
+module app
+
+import std.http
+
+// A request to a host nothing serves fails with `Connect(Unreachable)`
+// (DOC-SPEC 13); `?` hands it to `main`, which ends with AR-2's report and
+// exit 1 in both builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  io.console.print("before")?
+  let resp = http.get(io.net, "http://db.test:5432/health")?
+  io.console.print(f"{resp.status}")?
+  return Ok(())
+}

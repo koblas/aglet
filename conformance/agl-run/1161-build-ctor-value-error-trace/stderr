@@ -1,0 +1,5 @@
+error: boom
+  return trace:
+    src/main.agl:4:11   Err(…)
+    src/main.agl:4:15   ?
+    src/main.agl:11:29  ?

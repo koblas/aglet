@@ -14,9 +14,14 @@ mod cap;
 mod chan;
 mod closure;
 mod float;
+mod fs;
 mod helper;
+mod http;
 mod konst;
 mod list;
+mod net;
+mod proc;
+mod rand;
 mod seq;
 mod stream;
 mod sum;
@@ -45,7 +50,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 22;
+const SITE_KINDS: usize = 37;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -71,6 +76,24 @@ enum Site {
     Flush = 19,
     Finish = 20,
     CopyTo = 21,
+    ReadString = 22,
+    ReadBytes = 23,
+    WriteBytes = 24,
+    List = 25,
+    Stat = 26,
+    Remove = 27,
+    MakeDir = 28,
+    Rename = 29,
+    Run = 30,
+    Connect = 31,
+    Listen = 32,
+    Accept = 33,
+    /// `http.get`.
+    Get = 34,
+    /// `http.send`, labelled as a channel's [`Site::Send`] is.
+    HttpSend = 35,
+    /// `http.serve`.
+    Serve = 36,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -80,13 +103,20 @@ fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
     })
 }
 
-/// `e`, placed at `at` when it names no location of its own.
+/// `e`, placed at `at` when it names no location of its own (or only
+/// [`Loc::DYNAMIC`], which is in no source).
 fn located(e: BuildError, at: Loc) -> BuildError {
     match e {
         BuildError::NotCompiled { what, loc: None } => BuildError::NotCompiled {
             what,
             loc: Some(at),
         },
+        BuildError::NotCompiled { what, loc: Some(l) } if l == Loc::DYNAMIC => {
+            BuildError::NotCompiled {
+                what,
+                loc: Some(at),
+            }
+        }
         e => e,
     }
 }
@@ -276,6 +306,12 @@ struct Module<'p> {
     globals: String,
     /// The spawn sites emitted, each with an entry `@task<k>` ([`task`]).
     spawns: usize,
+    /// Set when [`Module::loc`] was asked for [`Loc::DYNAMIC`]: an
+    /// emitter baked a site constant where only the run-time one is
+    /// right. The std or constructor value's thunk refuses what it set
+    /// while its body was emitted (BK-63); set anywhere else, the module
+    /// is refused, so the sentinel never fails open as site 0.
+    dynamic_baked: bool,
 }
 
 pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
@@ -292,6 +328,9 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
     m.drain()?;
     m.globals = m.release_globals()?;
     m.drain()?;
+    if m.dynamic_baked {
+        return no("a run-time call site outside a function value", None);
+    }
     Ok(m.finish())
 }
 
@@ -329,6 +368,7 @@ impl<'p> Module<'p> {
             printer_queue: Vec::new(),
             globals: String::new(),
             spawns: 0,
+            dynamic_baked: false,
         }
     }
 
@@ -442,6 +482,8 @@ impl<'p> Module<'p> {
             ValTy::Reader => "stream.Reader".into(),
             ValTy::Writer => "stream.Writer".into(),
             ValTy::Memory => "stream.Memory".into(),
+            ValTy::Listener => "net.Listener".into(),
+            ValTy::Conn => "net.Conn".into(),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
             ValTy::Param(_) => "a type parameter".into(),
@@ -484,7 +526,14 @@ impl<'p> Module<'p> {
         text_at(self.bytes(&b))
     }
 
+    /// The location index of `l`, its run-time site. [`Loc::DYNAMIC`] has
+    /// none: it marks [`Module::dynamic_baked`], and [`Fn::site`] gives the
+    /// run-time one instead.
     fn loc(&mut self, l: Loc) -> usize {
+        if l == Loc::DYNAMIC {
+            self.dynamic_baked = true;
+            return 0;
+        }
         let key = (l.file, l.line, l.col);
         if let Some(&i) = self.loc_ix.get(&key) {
             return i;
@@ -564,7 +613,9 @@ impl<'p> Module<'p> {
             | ValTy::Locked(_)
             | ValTy::Reader
             | ValTy::Writer
-            | ValTy::Memory => ("ptr".into(), 8),
+            | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
             ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
@@ -785,6 +836,13 @@ declare i64 @agl_rt_elapsed()
 declare i32 @agl_rt_sleep(ptr, i64)
 declare ptr @agl_rt_root()
 declare i1 @agl_rt_io_point(ptr)
+declare i32 @agl_rt_fs_read(ptr, i32, ptr)
+declare i32 @agl_rt_fs_write(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_remove(ptr, ptr)
+declare i32 @agl_rt_fs_make_dir(ptr, ptr)
+declare i32 @agl_rt_fs_rename(ptr, ptr, ptr)
 declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
@@ -803,10 +861,34 @@ declare void @agl_rt_close(ptr)
 declare i32 @agl_rt_send(ptr, ptr, ptr, i32)
 declare i32 @agl_rt_recv(ptr, ptr, ptr, i32)
 declare i1 @agl_rt_from_hex(ptr, ptr)
+declare void @agl_rt_to_hex(ptr, ptr)
 declare ptr @agl_rt_memory(ptr)
 declare void @agl_rt_memory_drop(ptr)
+declare i32 @agl_rt_net_listen(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_net_connect(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_net_accept(ptr, ptr, ptr, i32)
+declare void @agl_rt_net_split(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr)
+declare ptr @agl_rt_net_reader(ptr, ptr, ptr, i64, i64)
+declare void @agl_rt_net_close(ptr)
+declare void @agl_rt_listener_drop(ptr)
+declare void @agl_rt_conn_drop(ptr)
+declare ptr @agl_rt_serve_spawn(ptr, ptr, ptr, ptr, ptr, i32)
+declare void @agl_rt_handler_trapped()
+declare i32 @agl_rt_http_listen(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_http_request(ptr, ptr, ptr, ptr, i32)
+declare i1 @agl_rt_http_url_ok(ptr)
+declare i1 @agl_rt_http_headers_ok(ptr, i64)
+declare ptr @agl_rt_http_item_request(ptr)
+declare void @agl_rt_http_reply(ptr, ptr)
+declare void @agl_rt_http_item_drop(ptr)
+declare ptr @agl_rt_box(ptr, i64, ptr)
+declare ptr @agl_rt_box_value(ptr)
+declare void @agl_rt_box_drop(ptr)
 declare ptr @agl_rt_reader_memory(ptr, i64)
-declare ptr @agl_rt_reader_package(ptr, ptr, ptr, i64)
+declare ptr @agl_rt_reader_package(ptr, ptr, i64)
+declare ptr @agl_rt_reader_needy(ptr, ptr)
+declare void @agl_rt_reader_supply(ptr, i64, ptr)
+declare void @agl_rt_reader_boxed(ptr, ptr)
 declare void @agl_rt_reader_drop(ptr)
 declare void @agl_rt_reader_close(ptr)
 declare i32 @agl_rt_reader_read(ptr, i64, ptr, ptr, i32)
@@ -887,6 +969,7 @@ declare ptr @agl_rt_tree_union(ptr, ptr, ptr)
 declare ptr @agl_rt_tree_filter(ptr, ptr, ptr, i1)
 declare ptr @agl_rt_list_new(i64, i64)
 declare void @agl_rt_list_unique(ptr, i64, ptr)
+declare void @agl_rt_box_unique(ptr, i64, ptr)
 declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
@@ -1022,6 +1105,9 @@ struct Fn<'m, 'p> {
     /// arguments cannot see: those opened inside the deferring block
     /// before the walk. `break n` and `continue n` count the rest.
     skips: Vec<(usize, usize)>,
+    /// In a std or constructor value's thunk, the `i32` operand of the
+    /// site it was called at, which [`Loc::DYNAMIC`] stands for (BK-63).
+    dynamic: Option<String>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -1088,6 +1174,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             transient: Vec::new(),
             defers: Vec::new(),
             skips: Vec::new(),
+            dynamic: None,
         }
     }
 
@@ -1385,6 +1472,37 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let Some(scope) = self.scopes.last_mut() {
             scope.push((format!("%s{s}"), t));
         }
+    }
+
+    /// Retains each counted slot `pat` just bound and registers it in the
+    /// innermost scope: the bindings of a pattern over a place the body may
+    /// assign own what they read, so the assignment frees only what no
+    /// binding holds (DOC-SPEC 10 Memory rule 1).
+    fn hold_binds(&mut self, pat: &Pat) -> R<()> {
+        let mut todo = vec![pat];
+        while let Some(p) = todo.pop() {
+            match p {
+                Pat::Bind(s) => {
+                    let t = self.slot_ty(*s);
+                    if self.m.counted(&t) {
+                        let v = self.load(t, &format!("%s{s}"))?;
+                        self.retain(&v)?;
+                        self.own_slot(*s);
+                    }
+                }
+                Pat::Tuple(ps) => todo.extend(ps),
+                Pat::Ctor { fields, .. } => todo.extend(fields.iter().map(|(_, p)| p)),
+                Pat::Is { pat, .. } | Pat::Traced { pat, .. } => todo.push(pat),
+                Pat::Wild
+                | Pat::Int(_)
+                | Pat::Str(_)
+                | Pat::Bool(_)
+                | Pat::Range { .. }
+                | Pat::Unit
+                | Pat::Unsupported { .. } => {}
+            }
+        }
+        Ok(())
     }
 
     /// Registers the owned value at `p` in the innermost scope.
@@ -1983,8 +2101,32 @@ impl<'m, 'p> Fn<'m, 'p> {
 
     /// Traps `kind` with `msg` at `loc`.
     fn trap(&mut self, kind: &str, msg: &str, loc: Loc) -> R<()> {
-        let at = self.m.loc(loc);
-        self.trap_at(kind, msg, &at.to_string())
+        let at = self.site(loc);
+        self.trap_at(kind, msg, &at)
+    }
+
+    /// The run-time site of `loc`, an `i32` operand: its location index,
+    /// or for [`Loc::DYNAMIC`] in a thunk the site it was called at.
+    fn site(&mut self, loc: Loc) -> String {
+        match &self.dynamic {
+            Some(s) if loc == Loc::DYNAMIC => s.clone(),
+            _ => self.m.loc(loc).to_string(),
+        }
+    }
+
+    /// The return-trace site of kind `kind` at `loc`, an `i32` operand:
+    /// `site * SITE_KINDS + kind`, as [`Fn::site`] gives the site.
+    fn trace_site(&mut self, loc: Loc, kind: usize) -> String {
+        match self.dynamic.clone() {
+            Some(s) if loc == Loc::DYNAMIC => {
+                let m = self.t();
+                self.line(&format!("{m} = mul i32 {s}, {SITE_KINDS}"));
+                let a = self.t();
+                self.line(&format!("{a} = add i32 {m}, {kind}"));
+                a
+            }
+            _ => (self.m.loc(loc) * SITE_KINDS + kind).to_string(),
+        }
     }
 
     /// As [`Fn::trap`], with the site an `i32` operand.
@@ -2071,10 +2213,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.line(&format!("{assign}call {call}"));
             return Ok(());
         }
+        // A hold slot is reused for values of other types, so the key
+        // names each place's type: a pad drops what the place holds now.
         let key = places
             .iter()
-            .map(|(p, _)| p.as_str())
-            .chain(counts.iter().map(|c| c.op.as_str()))
+            .map(|(p, t)| format!("{p}:{t:?}"))
+            .chain(counts.iter().map(|c| c.op.clone()))
             .collect::<Vec<_>>()
             .join(",");
         let (pad, new) = match self.pads.get(&key) {
@@ -2236,7 +2380,7 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// innermost enclosing one's, else the function's.
     fn expr(&mut self, e: &Expr, want: Option<&ValTy>) -> R<V> {
         let outer = self.at;
-        if let Some(l) = loc_of(e) {
+        if let Some(l) = loc_of(e).filter(|l| *l != Loc::DYNAMIC) {
             self.at = Some(l);
         }
         let site = self.at.unwrap_or(self.f.loc);
@@ -2334,8 +2478,27 @@ impl<'m, 'p> Fn<'m, 'p> {
                 stream,
                 ty,
                 loc,
-                ..
-            } => self.std_func_value(*op, *stream, ty, *loc),
+                ord,
+                codec,
+                overflow,
+            } => {
+                let kind = self.std_value_helper(*op, *ord, *codec, *stream, *overflow, *loc)?;
+                self.value_thunk(kind, ty, *loc)
+            }
+            Expr::CtorFunc {
+                ty,
+                targs,
+                variant,
+                fn_ty,
+                loc,
+            } => {
+                let kind = helper::Helper::CtorValue {
+                    ty: *ty,
+                    targs: *targs,
+                    variant: *variant,
+                };
+                self.value_thunk(kind, fn_ty, *loc)
+            }
             Expr::CallValue { callee, args, loc } => self.call_value(callee, args, *loc),
             Expr::Local(s) => {
                 let t = self.slot_ty(*s);
@@ -2622,9 +2785,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let p = self.alloca(&sl);
                 self.line(&format!("store {sl} {}, ptr {p}", s.op));
                 // A scrutinee the `match` made is its own until the end.
-                // Every arm yields its value owned, so the `match` is one
-                // made value whichever arm ran ([`list::reads_place`]).
+                // One read from a place an arm may assign is not: each
+                // arm's bindings are retained for its body instead
+                // ([`Fn::hold_binds`]). Every arm yields its value owned,
+                // so the `match` is one made value whichever arm ran
+                // ([`list::reads_place`]).
                 let made = !list::reads_place(scrutinee);
+                let hold = !made && self.assignable(scrutinee);
                 if made {
                     self.scopes.push(Vec::new());
                     self.own_place(p.clone(), s.ty.clone());
@@ -2634,6 +2801,17 @@ impl<'m, 'p> Fn<'m, 'p> {
                 for (pat, body) in arms {
                     let next = self.label("arm");
                     self.pat(pat, &p, &s.ty, &next)?;
+                    // An arm that binds nothing of it releases it as the
+                    // arm starts (NS-9); zeroed, the scope's release at
+                    // the end, or an exit from the arm, finds nothing.
+                    if made && !pat_binds(pat) {
+                        self.release_at(&p, &s.ty)?;
+                        self.zero_at(&p, &s.ty)?;
+                    }
+                    if hold {
+                        self.scopes.push(Vec::new());
+                        self.hold_binds(pat)?;
+                    }
                     // Inside an `is` arm over a union local, the local is
                     // the member it matched (how lowering dispatches a
                     // method of an error union).
@@ -2654,6 +2832,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                     let v = v?;
                     if list::reads_place(body) && !matches!(v.ty, ValTy::Never) {
                         self.retain(&v)?;
+                    }
+                    if hold {
+                        self.close_scope()?;
                     }
                     self.join_arm(&mut out, v, &end)?;
                     self.start(&next);
@@ -2773,7 +2954,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     None => self.line(&format!("store %trace zeroinitializer, ptr {tp}")),
                 }
-                let at = self.m.loc(*loc) * SITE_KINDS;
+                let at = self.trace_site(*loc, 0);
                 self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {at})"));
                 self.load(v.ty, &p)
             }
@@ -2785,7 +2966,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             // An internal error lowering placed where it proved nothing
             // arrives stops the program as `agl run` would, status 2.
             Expr::Unsupported { what, loc } if what.starts_with("internal error") => {
-                let at = self.m.loc(*loc);
+                let at = self.site(*loc);
                 let msg = self.m.cstr(what);
                 self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {at})"));
                 self.line("unreachable");
@@ -3082,20 +3263,25 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.line(&format!("store {l} {}, ptr %s{}", v.op, place.root));
                 }
             }
-            // A field of a record in a slot, written in place; a boxed
-            // field is shared and refused (BK-12).
+            // A field of a record in a slot, written in place; each box on
+            // the path is made unique after the new value is made, as that
+            // may read or rewrite the place (BK-12).
             Stmt::Assign(place, e) => {
                 let loc = loc_of(e).unwrap_or(self.f.loc);
-                let (at, t) = self.place_slot(&Arg::Mut(place.clone()), loc)?;
+                let t = self.place_ty(place, loc)?;
                 let v = self.eval(e, Some(&t))?;
                 if !matches!(v.ty, ValTy::Never) {
                     let v = self.own(e, v)?;
                     let v = self.coerce(v, &t, Some(loc))?;
+                    let (at, t, last) = self.assign_slot(place, loc)?;
                     if self.owned.contains(&place.root) {
                         self.release_at(&at, &t)?;
                     }
                     let l = self.lty(&t)?;
                     self.line(&format!("store {l} {}, ptr {at}", v.op));
+                    if let Some(b) = last {
+                        self.mark_into(&b, &at, &t);
+                    }
                 }
             }
             Stmt::ForEach {
@@ -3169,7 +3355,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.start(&end);
                     return Ok(());
                 }
+                // Read from a place the body may assign, the value is not
+                // retained; the bindings that borrow from it are, for the
+                // pass ([`Fn::hold_binds`]).
                 let made = self.made(value, &v);
+                let hold = !made && self.assignable(value);
                 let p = self.spill(&v)?;
                 let some = Pat::Ctor {
                     name: "Some".into(),
@@ -3186,6 +3376,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.start(&inner);
                 if made {
                     self.own_place(p, v.ty.clone());
+                }
+                if hold {
+                    self.hold_binds(pat)?;
                 }
                 self.loops.push(Loop {
                     cont: head.clone(),
@@ -4129,7 +4322,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             (owner, name),
             ("Reader", "read_into" | "fill") | ("Memory", "fill")
         ) {
-            Some(self.stream_into(owner, name, args, loc)?)
+            Some(self.stream_into(owner, name, args, loc, proof.stream)?)
         } else if (owner, name) == ("Writer", "drain") {
             Some(self.writer_drain(args, loc)?)
         } else {
@@ -4159,6 +4352,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ValTy::Str,
                         ValTy::Str,
                     ]))))
+                }
+                // `Proc.run`'s `args:`, which may be written `[]`.
+                _ if (owner, name) == ("Proc", "run") && vals.len() == 2 => {
+                    Some(ValTy::List(Box::new(ValTy::Str)))
                 }
                 _ => None,
             };
@@ -4227,13 +4424,23 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.release_at(&p, &ValTy::Str)?;
                 self.io_result(&c)
             }
-            ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc),
+            ("Console", "read_line") => {
+                let io = arg(0)?;
+                self.read_line(&io, loc)
+            }
+            ("Fs", _) => self.fs_member(name, vals, loc),
+            ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
+            ("Proc", _) => self.proc_member(owner, name, vals, loc),
+            ("Net" | "Listener" | "Conn" | "http", _) | ("net", "serve") => {
+                self.net_member(owner, name, vals, loc)
+            }
             ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
                 self.chan_member(owner, name, vals, loc, want)
             }
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
+            ("Rand" | "Secure", _) => self.rand_member(owner, name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }
@@ -4241,7 +4448,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let v = arg(0)?;
                 self.printed(&v)
             }
-            ("String" | "Bytes" | "string", _) | ("bytes", "from_hex") => {
+            ("String" | "Bytes" | "string", _) | ("bytes", "from_hex" | "to_hex") => {
                 self.text_member(owner, name, vals, loc)
             }
             ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),
@@ -4544,6 +4751,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
         Expr::Call { loc, .. }
         | Expr::Std { loc, .. }
         | Expr::StdFunc { loc, .. }
+        | Expr::CtorFunc { loc, .. }
         | Expr::CallValue { loc, .. }
         | Expr::Cmp { loc, .. }
         | Expr::OrdTest { loc, .. }
@@ -4597,6 +4805,28 @@ fn describe_stmt(s: &Stmt) -> String {
 /// own what its tail reads, or defer a call, which runs after the tail is
 /// read and may end that scope's values: either way the block yields its
 /// tail owned.
+/// Whether `pat` binds any slot (`Bind` or `Traced`) of the value it
+/// tests: such a binding reads into the value, uncounted.
+fn pat_binds(pat: &Pat) -> bool {
+    let mut work = vec![pat];
+    while let Some(p) = work.pop() {
+        match p {
+            Pat::Bind(_) | Pat::Traced { .. } => return true,
+            Pat::Tuple(ps) => work.extend(ps),
+            Pat::Is { pat, .. } => work.push(pat),
+            Pat::Ctor { fields, .. } => work.extend(fields.iter().map(|(_, f)| f)),
+            Pat::Wild
+            | Pat::Int(_)
+            | Pat::Str(_)
+            | Pat::Bool(_)
+            | Pat::Range { .. }
+            | Pat::Unit
+            | Pat::Unsupported { .. } => {}
+        }
+    }
+    false
+}
+
 pub(super) fn binds(stmts: &[Stmt]) -> bool {
     stmts
         .iter()
@@ -4616,7 +4846,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 22);
+        assert_eq!(SITE_KINDS, 37);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4639,6 +4869,21 @@ mod tests {
             (Site::Flush, 19, "flush"),
             (Site::Finish, 20, "finish"),
             (Site::CopyTo, 21, "copy_to"),
+            (Site::ReadString, 22, "read_string"),
+            (Site::ReadBytes, 23, "read_bytes"),
+            (Site::WriteBytes, 24, "write_bytes"),
+            (Site::List, 25, "list"),
+            (Site::Stat, 26, "stat"),
+            (Site::Remove, 27, "remove"),
+            (Site::MakeDir, 28, "make_dir"),
+            (Site::Rename, 29, "rename"),
+            (Site::Run, 30, "run"),
+            (Site::Connect, 31, "connect"),
+            (Site::Listen, 32, "listen"),
+            (Site::Accept, 33, "accept"),
+            (Site::Get, 34, "get"),
+            (Site::HttpSend, 35, "send"),
+            (Site::Serve, 36, "serve"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");
@@ -4730,6 +4975,47 @@ mod tests {
         };
         assert_eq!(marks("String", "f\"{n}\""), 1);
         assert_eq!(marks("Int", "n"), 0);
+    }
+
+    #[test]
+    fn an_assignment_into_a_box_marks_counted_storage_when_the_box_is_marked() {
+        let marks = |stmt: &str| {
+            let (_, ir) = emit(&format!(
+                "type A = {{ b: B, s: String }}\n\ntype B = {{ a: Option<A>, v: Int, s: String }}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, v: n, s: \"\"), s: \"\")\n  {stmt}\n  return x.b.v\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        assert_eq!(marks("x.b.s = f\"{n}\""), 1);
+        assert_eq!(marks("x.b.a = None"), 1);
+        assert_eq!(marks("x.b.v = n"), 0);
+        assert_eq!(marks("x.s = f\"{n}\""), 0);
+    }
+
+    #[test]
+    fn a_pattern_over_an_assigned_place_retains_its_bindings_not_the_value() {
+        let retains = |arm: &str| {
+            let (_, ir) = emit(&format!(
+                "type S = {{ items: List<Int>, name: String }}\n\nfn run(n: Int) -> Int {{\n  var s = S(items: [n], name: f\"{{n}}\")\n  {arm}\n  return s.items.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("retain").count()
+        };
+        let none = retains("s.items.push(n)");
+        let wild = retains("match s {\n    S(items: _, name: _) => { s.items.push(n) },\n  }");
+        let bound =
+            retains("match s {\n    S(items: xs, name: _) => { s.items.push(xs.len()) },\n  }");
+        assert_eq!(wild, none);
+        assert!(bound > none, "{bound} retains, {none} without the match");
+        let stays = |head: &str| {
+            let (_, ir) = emit(&format!(
+                "type S = {{ items: List<Int>, name: String }}\n\nfn run(n: Int) -> Int {{\n  let s = S(items: [n], name: f\"{{n}}\")\n  let k = {head}\n  return k + s.items.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("retain").count()
+        };
+        // Over a place nothing assigns, a binding borrows.
+        assert_eq!(
+            stays("match s {\n    S(items: xs, name: _) => n + xs.len(),\n  }"),
+            stays("match s {\n    S(items: _, name: _) => n,\n  }")
+        );
     }
 
     #[test]
@@ -4855,6 +5141,22 @@ mod tests {
         // counts the locals and `main`'s slots too.
         let slots = ir.unwrap().matches("= alloca %str").count();
         assert!(slots <= 12, "{slots} string slots");
+    }
+
+    #[test]
+    fn a_hold_slot_reused_for_another_type_gets_its_own_cleanup_pad() {
+        let (_, ir) = emit(&format!(
+            "fn one(xs: List<Int>) -> Int {{\n  return xs.len()\n}}\n\nfn two(xs: List<String>) -> Int {{\n  return xs.len()\n}}\n\nfn run(n: Int) -> Int {{\n  let a = one([n])\n  let b = two([\"x\"])\n  return a + b\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        let run = ir
+            .split("\n; ")
+            .find(|f| f.lines().next().is_some_and(|l| l.ends_with("run")))
+            .and_then(|f| f.split("\n}\n").next())
+            .expect("`run` is emitted");
+        // Each call unwinds with its made argument held in the same slot:
+        // a `List<Int>`, then a `List<String>`, so two pads.
+        assert_eq!(run.matches("landingpad { ptr, i32 } cleanup").count(), 2);
     }
 
     #[test]
@@ -5214,5 +5516,146 @@ mod tests {
             "{text}"
         );
         assert!(text.starts_with("agl: src/main.agl:"), "{text}");
+    }
+
+    /// Design 759, DOC-SPEC 13 "Streams": a generic reader member over a
+    /// nested package reader, a generic `copy_to` and the `g.lines` pump
+    /// call the fill thunk directly, and no reader is made with the
+    /// thunk's address; only `boxed()` hands it to the runtime, and the
+    /// `Boxed` instance calls none. The source holds a `String`, so its
+    /// reader is made with a drop helper's address.
+    #[test]
+    fn a_package_reader_calls_its_fill_directly_and_a_boxed_one_through_its_thunk() {
+        let src = r#"import std.stream
+
+pub resource type Src = { n: Int, tag: String }
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.n = self.n + 1
+    if self.n > 2 {
+      return Ok(None)
+    }
+    buffer = f"{self.tag}\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub resource type Snk = { n: Int }
+
+impl stream.Sink for Snk {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+fn count<S: stream.Source>(r: stream.Reader<S>) -> Int {
+  match r.read_line() {
+    Ok(Some(_)) => 1,
+    _ => 0,
+  }
+}
+
+fn copy<S: stream.Source>(r: stream.Reader<S>, w: stream.Writer<Snk>) -> Int {
+  match r.copy_to(w) {
+    Ok(n) => Int(n),
+    Err(_) => 0,
+  }
+}
+
+fn nested(k: Int) -> stream.Reader<stream.Reader<Src>> {
+  stream.Reader.over(take stream.Reader.sized(take Src(n: k, tag: "a"), buffer: 4))
+}
+
+fn run(k: Int) -> Int {
+  let a = count(nested(k))
+  let b = stream.Reader.sized(take Src(n: k, tag: "b"), buffer: 4).boxed()
+  let w = stream.Writer.over(take Snk(0))
+  let c = copy(nested(k), w)
+  return match w.finish() {
+    Ok(()) => a + count(b) + c,
+    Err(_) => 0,
+  }
+}
+
+fn lines(io: Io, k: Int) -> Result<Int, Cancelled> {
+  io.group(fn(g) -> Result<Int, Cancelled> {
+    let inbox = g.lines(take nested(k))
+    var n = 0
+    while let Some(_) = inbox.recv(g.io)? {
+      n = n + 1
+    }
+    return Ok(n)
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{run(args.len())} {lines(io, args.len())?}")?
+  return Ok(())
+}
+"#;
+        let ir = emit(src).1.unwrap();
+        let body = |f: &'_ str| f.split("\n}\n").next().unwrap_or_default().to_string();
+        let instance = |name: &str, boxed: bool| {
+            ir.split("\n; ")
+                .find(|f| {
+                    let head = f.lines().next().unwrap_or_default();
+                    head.starts_with(name) && head.contains("Boxed") == boxed
+                })
+                .map(body)
+                .unwrap_or_else(|| panic!("`{name}` over boxed {boxed} is emitted:\n{ir}"))
+        };
+        let boxed_line = ir
+            .lines()
+            .find(|l| l.contains("call void @agl_rt_reader_boxed("))
+            .unwrap_or_else(|| panic!("a `boxed()` call:\n{ir}"));
+        let thunk = boxed_line
+            .rsplit("ptr ")
+            .next()
+            .and_then(|s| s.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("a thunk argument: {boxed_line}"));
+        let direct = format!("call i64 {thunk}(");
+        let pump = ir
+            .split("define private ")
+            .map(body)
+            .find(|f| {
+                f.contains("(ptr %t, ptr %f, ptr %env, ptr %slot)")
+                    && f.contains("@agl_rt_reader_read_line(")
+            })
+            .unwrap_or_else(|| panic!("the `g.lines` pump:\n{ir}"));
+        for (what, f) in [
+            ("count", instance("app.count<", false)),
+            ("copy", instance("app.copy<", false)),
+            ("pump", pump),
+        ] {
+            assert_eq!(lines_with(&f, &[direct.as_str()]), 1, "{what}:\n{f}");
+        }
+        assert_eq!(
+            lines_with(&instance("app.count<", true), &["call i64 @h"]),
+            0
+        );
+        // The thunk's address goes to `boxed()` only, while a reader is
+        // made with its source's drop helper.
+        let addressed: Vec<&str> = ir
+            .lines()
+            .filter(|l| {
+                l.match_indices(&format!("ptr {thunk}")).any(|(i, m)| {
+                    !l.get(i + m.len()..)
+                        .unwrap_or_default()
+                        .starts_with(|c: char| c.is_ascii_digit())
+                })
+            })
+            .collect();
+        assert_eq!(addressed, [boxed_line], "{ir}");
+        assert!(
+            lines_with(&ir, &["@agl_rt_reader_package(", "ptr @h"]) > 0,
+            "{ir}"
+        );
     }
 }

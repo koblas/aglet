@@ -1,0 +1,16 @@
+module app
+
+import std.string
+import std.time
+
+fn call(f: fn(Int) -> time.Duration, a: Int) -> time.Duration {
+  return f(a)
+}
+
+// A std function that overflows through a value traps at the call's
+// site, as `agl run` reports it (decision BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = call(time.hours, 9223372036854775807 - args.len())
+  io.console.print(string.debug(n))?
+  return Ok(())
+}

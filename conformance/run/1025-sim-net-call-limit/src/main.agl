@@ -1,0 +1,65 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// With `calls = 3`, two tasks hit the call limit while net halves are
+// live: `main` traps `StackOverflow` with the interpreter's report, and
+// the compiled build must unwind and release them without a fault (exit
+// 101 in both builds).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(_) => "connect-err",
+  }
+}
+
+fn acc(t: Io, l: take net.Listener) {
+  match l.accept() {
+    Ok(c) => {
+      t.log.info("accepted")
+      let (r, w) = c.split()
+      let x = all_of(take r)
+      let d = w.finish().is_ok()
+      t.log.info(f"raw {x} {d}")
+    },
+    Err(_) => t.log.info("accept failed"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let out = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) { acc(t, take l) })
+    let a = ask(g.io.net, "x")
+    g.io.clock.sleep(time.ms(5))?
+    server.cancel()
+    return Ok([a])
+  })?
+  for s in out {
+    io.console.print(s)?
+  }
+  return Ok(())
+}

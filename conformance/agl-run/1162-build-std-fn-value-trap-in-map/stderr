@@ -1,0 +1,3 @@
+src/main.agl:9:33: trap Overflow: the result does not fit `Duration`
+  src/main.agl:9:33
+  src/main.agl:6:1

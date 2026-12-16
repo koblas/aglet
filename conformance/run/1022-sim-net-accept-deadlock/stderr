@@ -1,0 +1,2 @@
+src/main.agl:10:11: deadlock: no task can run
+  `main` waits at src/main.agl:10:11 to accept a connection

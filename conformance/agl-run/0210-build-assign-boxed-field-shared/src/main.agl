@@ -1,0 +1,114 @@
+module app
+
+// Assigning through a boxed field (BK-12) under `agl build` keeps value
+// semantics (DOC-SPEC 10, Copies table): a box shared with a copy is copied
+// once, so the copy keeps its old values. The place may start at a local, a
+// `mut` parameter or `self`, or be a copy of a module `let`, may pass through a boxed field (`x.b.v`) or end
+// at one (`n.next`) or pass through two (`x.t.u.k`, each box made unique in
+// turn), and the right-hand side is evaluated before the place is written,
+// even when it reads or rewrites the place. A long chain built by
+// assignment and cut frees cleanly (leak check).
+type Node = { value: Int, next: Option<Node> }
+
+let base: Node = Node(value: 4, next: Some(Node(value: 5, next: None)))
+
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, v: Int }
+
+impl A {
+  fn bump(mut self, by: Int) {
+    self.b.v = self.b.v + by
+  }
+}
+
+type T = { t: U, n: Int }
+
+type U = { u: V, m: Int }
+
+type V = { back: Option<T>, k: Int }
+
+fn depth(n: Node) -> Int {
+  var d = 1
+  var cur = n.next
+  while let Some(m) = cur {
+    d = d + 1
+    cur = m.next
+  }
+  return d
+}
+
+fn keep(n: Node) -> Option<Node> {
+  return Some(n)
+}
+
+fn cut(n: mut Node) {
+  n.next = None
+}
+
+fn set(x: mut A, v: Int) {
+  x.b.v = v
+}
+
+fn reset(x: mut A) -> Int {
+  x.b = B(a: None, v: 99)
+  return 1
+}
+
+fn apply(f: fn(mut A) -> (), x: mut A) {
+  f(mut x)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  var n = Node(value: 1, next: Some(Node(value: 2 + z, next: None)))
+  let m = n
+  n.next = None
+  io.console.print(f"local {n.value} {depth(n)} {m.value} {depth(m)}")?
+  var p = m
+  cut(mut p)
+  io.console.print(f"param {depth(p)} {depth(m)}")?
+  var r = m
+  r.next = keep(r)
+  io.console.print(f"reads {depth(r)} {depth(m)}")?
+  var x = A(b: B(a: None, v: 10 + z), w: 0)
+  let y = x
+  x.b.v = 5
+  io.console.print(f"middle {x.b.v} {y.b.v}")?
+  var x2 = y
+  set(mut x2, 7)
+  x2.bump(1)
+  io.console.print(f"param-self {x2.b.v} {y.b.v} {x.b.v}")?
+  var x3 = x2
+  x3.b.a = Some(y)
+  let x4 = x3
+  x3.b.a = None
+  io.console.print(f"end {x4.b.v} {x3.b.v}")?
+  var x5 = y
+  x5.b.v = reset(mut x5)
+  io.console.print(f"rhs {x5.b.v} {y.b.v}")?
+  var x6 = y
+  apply(fn(mut a: A) -> () { a.b.v = 42 }, mut x6)
+  io.console.print(f"lambda {x6.b.v} {y.b.v}")?
+  var t = T(t: U(u: V(back: None, k: 1 + z), m: 2), n: 3)
+  let keep = t.t
+  t.t.u.k = 5
+  let whole = t
+  t.t.u.k = 6
+  io.console.print(f"nested {t.t.u.k} {keep.u.k} {whole.t.u.k}")?
+  var nb = base
+  nb.next = None
+  io.console.print(f"module {depth(nb)} {depth(base)}")?
+  var chain = Node(value: 0, next: None)
+  var i = 0
+  while i < 100000 {
+    let old = chain
+    chain.next = Some(old)
+    chain.value = i
+    i = i + 1
+  }
+  let before = chain
+  chain.next = None
+  io.console.print(f"chain {depth(chain)} {depth(before)}")?
+  return Ok(())
+}

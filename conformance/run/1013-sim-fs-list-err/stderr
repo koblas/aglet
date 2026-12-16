@@ -1,0 +1,4 @@
+error: Failed("not a directory")
+  return trace:
+    src/main.agl:11:11  list
+    src/main.agl:11:32  ?

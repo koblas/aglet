@@ -1,0 +1,1 @@
+src/main.agl:15:14: not built yet in the bootstrap interpreter: `http.send` under the real `Io` (decision AR-6)

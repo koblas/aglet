@@ -70,8 +70,10 @@ impl Fn<'_, '_> {
     }
 
     /// Whether `body` holds a switch point (TK-3) outside a closure: a
-    /// `Console` call, `checkpoint`, `sleep`, `join`, a group, `send`,
-    /// `recv` or `select`.
+    /// `Console` call, a compiled `Fs` call, `checkpoint`, `sleep`,
+    /// `join`, a group, `send`, `recv`, `select`, `Proc.run`, `listen`,
+    /// `connect`, `accept`, `net.serve` or `http`'s `serve`, `get` and
+    /// `send`.
     pub(super) fn switches(&self, body: &Expr) -> bool {
         let mut todo = vec![body];
         while let Some(e) = todo.pop() {
@@ -80,15 +82,21 @@ impl Fn<'_, '_> {
             }
             if let Expr::Std { op, .. } = e
                 && let Some(r) = self.m.prog.std.get(*op as usize)
-                && matches!(
-                    (r.owner.as_str(), r.name.as_str()),
-                    ("Console", _)
-                        | ("Io", "checkpoint" | "group")
-                        | ("Clock", "sleep")
-                        | ("Task", "join")
-                        | ("Sender", "send")
-                        | ("Receiver", "recv")
-                )
+                && ((r.owner == "Fs" && super::fs::is_member(&r.name))
+                    || matches!(
+                        (r.owner.as_str(), r.name.as_str()),
+                        ("Console", _)
+                            | ("Io", "checkpoint" | "group")
+                            | ("Clock", "sleep")
+                            | ("Task", "join")
+                            | ("Sender", "send")
+                            | ("Receiver", "recv")
+                            | ("Proc", "run")
+                            | ("Net", "listen" | "connect")
+                            | ("Listener", "accept")
+                            | ("net", "serve")
+                            | ("http", "serve" | "get" | "send")
+                    ))
             {
                 return true;
             }
@@ -98,8 +106,16 @@ impl Fn<'_, '_> {
     }
 
     /// `owner.name` of `Io`, `Group` or `Task` on the evaluated arguments
-    /// `vals`, receiver first.
-    pub(super) fn task_member(&mut self, owner: &str, name: &str, vals: &[V], loc: Loc) -> R<V> {
+    /// `vals`, receiver first; `stream` is the innermost package source
+    /// of the reader `g.lines` or `g.chunks` pumps.
+    pub(super) fn task_member(
+        &mut self,
+        owner: &str,
+        name: &str,
+        vals: &[V],
+        loc: Loc,
+        stream: Option<agl_ir::StreamImpl>,
+    ) -> R<V> {
         let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
         let (Some(recv), rest) = (vals.first(), vals.get(1..).unwrap_or_default()) else {
             return refuse();
@@ -122,9 +138,20 @@ impl Fn<'_, '_> {
                     ty: ValTy::Duration,
                 })
             }
+            // The clock `io.clock.now()` reads (`emit/cap.rs`), real or virtual.
+            ("Io", "now", []) => {
+                let t = self.t();
+                self.line(&format!("{t} = call i64 @agl_rt_clock_now()"));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Instant,
+                })
+            }
             ("Group", "spawn", [body]) => self.spawn(recv, body, loc),
-            ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc),
-            ("Group", "chunks", [reader, max]) => self.group_reader(recv, reader, Some(max), loc),
+            ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc, stream),
+            ("Group", "chunks", [reader, max]) => {
+                self.group_reader(recv, reader, Some(max), loc, stream)
+            }
             ("Task", "join", []) => self.join(recv, loc),
             ("Task", "cancel", []) => {
                 self.line(&format!("call void @agl_rt_cancel(ptr {})", recv.op));

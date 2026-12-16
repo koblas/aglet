@@ -142,6 +142,8 @@ fn is_handle(t: &ValTy) -> bool {
             | ValTy::Reader
             | ValTy::Writer
             | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn
     )
 }
 
@@ -224,7 +226,9 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
             | ValTy::Locked(_)
             | ValTy::Reader
             | ValTy::Writer
-            | ValTy::Memory => {}
+            | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn => {}
         }
     }
     false

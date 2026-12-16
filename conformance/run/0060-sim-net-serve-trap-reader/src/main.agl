@@ -1,0 +1,64 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// A `net.serve` handler traps after `Conn.reader` (its write side closed):
+// the trap is caught and logged, the reader released once, and its client
+// reads the end of input (DOC-SPEC 9, NS-4, NS-5).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(_) => "connect-err",
+  }
+}
+
+fn boom(io: Io, c: take net.Conn) {
+  let n: Int = 9223372036854775807
+  io.log.info(f"{n + 1}")
+}
+
+fn boom_reader(io: Io, c: take net.Conn) {
+  let r = c.reader()
+  let n: Int = 9223372036854775807
+  io.log.info(f"{n + 1}")
+  r.close()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let out = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, boom_reader) })
+    let a = ask(g.io.net, "x")
+    let b = ask(g.io.net, "y")
+    g.io.clock.sleep(time.ms(5))?
+    server.cancel()
+    return Ok([a, b])
+  })?
+  for s in out {
+    io.console.print(s)?
+  }
+  return Ok(())
+}

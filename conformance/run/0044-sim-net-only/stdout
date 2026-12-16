@@ -1,0 +1,5 @@
+ok
+unreachable
+denied other.test
+denied svc.test
+listen denied svc.test

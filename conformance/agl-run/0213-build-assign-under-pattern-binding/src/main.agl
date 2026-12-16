@@ -1,0 +1,44 @@
+module app
+
+// A value bound by `match` or `while let` from a place stays alive
+// when the body assigns that place (DOC-SPEC 10 Memory rule 1): `agl build`
+// retains the binding, so cutting a list while walking it matches `agl run`.
+// Through a boxed field (BK-12) and an unboxed one (BK-30) alike.
+type Node = { value: Int, next: Option<Node> }
+
+type L = { head: Option<Node>, size: Int }
+
+fn depth(n: Node) -> Int {
+  match n.next {
+    Some(m) => 1 + depth(m),
+    None => 1,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let c = Node(value: 3 + args.len(), next: None)
+  var n = Node(value: 1, next: Some(Node(value: 2, next: Some(c))))
+  match n.next {
+    Some(m) => {
+      n.next = None
+      io.console.print(f"match {depth(m)} {depth(n)}")?
+    },
+    None => {},
+  }
+  var l = L(head: Some(Node(value: 2, next: Some(c))), size: 2)
+  match l.head {
+    Some(m) => {
+      l.head = None
+      io.console.print(f"unboxed {depth(m)} {m.value}")?
+    },
+    None => {},
+  }
+  var w = Node(value: 0, next: Some(Node(value: 1, next: Some(c))))
+  var seen = 0
+  while let Some(m) = w.next {
+    w.next = m.next
+    seen = seen + m.value
+  }
+  io.console.print(f"while-let {seen} {depth(w)}")?
+  return Ok(())
+}

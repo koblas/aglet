@@ -1,0 +1,103 @@
+module app
+
+import std.http
+import std.net
+import std.time
+
+// Cancellation on the HTTP paths (NH-2, NS-7) and a raw `listen` at a
+// served address (NS-1), in both builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // A deadline that fires while the handler is still working: each wake
+  // of the client checks the cancel before it takes a reply.
+  let race = io.group(fn(g) -> Result<String, Cancelled> {
+    let server = g.spawn(fn(s) { http.serve(s, host: "api.test", port: 80, handler: ten) })
+    g.io.clock.sleep(time.ms(1))?
+    let r = g.io
+      .within(time.ms(10), fn(c) {
+        let a = answer(http.get(c.net, "http://api.test/"))
+        c.log.info(a)
+        return a
+      })
+    g.io.clock.sleep(time.ms(50))?
+    server.cancel()
+    return Ok(timed(r))
+  })?
+  io.console.print(f"race {race}")?
+  // A scope already cancelled: `get` and `serve` give `Cancelled` first.
+  let r = io.within(time.ms(1), fn(c) {
+    let slept = c.clock.sleep(time.ms(5)).is_ok()
+    c.log.info(f"slept {slept}")
+    c.log.info(answer(http.get(c.net, "http://api.test/")))
+    let s = match http.serve(c, host: "api.test", port: 80, handler: ten) {
+      Err(Cancelled) => "cancelled",
+      Err(_) => "other",
+      Ok(()) => "ok",
+    }
+    c.log.info(f"serve {s}")
+    return s
+  })
+  io.console.print(f"cancelled scope {timed(r)}")?
+  // A raw `listen` at an address `http.serve` holds.
+  let clash = io.group(fn(g) -> Result<String, Cancelled> {
+    let server = g.spawn(fn(s) { http.serve(s, host: "web.test", port: 443, handler: ten) })
+    g.io.clock.sleep(time.ms(1))?
+    let r = match g.io.net.listen(host: "WEB.test", port: 443) {
+      Ok(_) => "ok",
+      Err(net.Failed(why)) => why,
+      Err(_) => "other",
+    }
+    server.cancel()
+    return Ok(r)
+  })?
+  io.console.print(f"listen {clash}")?
+  // A handler that does not shield sees the server's cancel; its answer
+  // still reaches the client.
+  let unshielded = io.group(fn(g) -> Result<String, Cancelled> {
+    let server = g.spawn(fn(s) { http.serve(s, host: "api.test", port: 80, handler: slow) })
+    let client = g.spawn(fn(c) {
+      match c.clock.sleep(time.ms(1)) {
+        Ok(()) => answer(http.get(c.net, "http://api.test/")),
+        Err(_) => "cancelled early",
+      }
+    })
+    g.io.clock.sleep(time.ms(10))?
+    server.cancel()
+    return Ok(client.join())
+  })?
+  io.console.print(f"unshielded {unshielded}")?
+  return Ok(())
+}
+
+fn timed(r: Timed<String>) -> String {
+  match r {
+    Finished(a) => f"finished {a}",
+    TimedOut => "timed out",
+  }
+}
+
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {body}"
+    },
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(_)) => "connect",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+}
+
+fn ten(io: Io, req: http.Request) -> http.Response {
+  match io.clock.sleep(time.ms(10)) {
+    Ok(()) => http.text(200, "ten"),
+    Err(_) => http.text(503, "cancelled"),
+  }
+}
+
+fn slow(io: Io, req: http.Request) -> http.Response {
+  match io.clock.sleep(time.seconds(1)) {
+    Ok(()) => http.text(200, "slow"),
+    Err(_) => http.text(503, "cancelled"),
+  }
+}

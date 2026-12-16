@@ -669,6 +669,10 @@ pub(crate) fn check_file(
     w.facts.lambda_tys = (lambdas.into_iter())
         .map(|(n, t)| (n, w.tab.settle(&t)))
         .collect();
+    let values = std::mem::take(&mut w.facts.value_tys);
+    w.facts.value_tys = (values.into_iter())
+        .map(|(n, t)| (n, w.tab.settle(&t)))
+        .collect();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -1006,6 +1010,10 @@ pub(crate) struct Facts {
     /// Each lambda's function type, settled, for the compiled backend
     /// (design 713).
     pub(crate) lambda_tys: HashMap<u32, Ty>,
+    /// The function type of each node naming a std function or a
+    /// constructor with fields, settled, for the compiled backend's value
+    /// form (BK-63).
+    pub(crate) value_tys: HashMap<u32, Ty>,
     /// What `agl query interval` found at [`Env::interval_at`], in its
     /// unit (design 633).
     pub(crate) interval: Option<crate::query::interval::Answer>,
@@ -3845,6 +3853,7 @@ impl Walk<'_, '_> {
             params.iter().map(|p| (Mode::Read, p.ty.clone())).collect(),
             Box::new(owner.clone()),
         );
+        self.facts.value_tys.insert(n, ty.clone());
         if self.is_callee(n) {
             self.lin.ctor_callees.insert(n);
             self.callees.insert(
@@ -4073,7 +4082,9 @@ impl Walk<'_, '_> {
                     {
                         self.std_fact(n, sm.name, &member);
                         self.std_callee(n);
-                        return self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
+                        let t = self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
+                        self.facts.value_tys.insert(n, t.clone());
+                        return t;
                     }
                     if !upper && let Some(t) = self.env.std.constant(sm.name, &member) {
                         self.std_fact(n, sm.name, &member);

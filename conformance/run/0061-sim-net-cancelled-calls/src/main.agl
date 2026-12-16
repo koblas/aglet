@@ -1,0 +1,80 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// In a cancelled task every net call gives `Err(Cancelled)` at its
+// blocking check: `listen`, `connect`, `accept`, a drain and `finish`
+// (NS-8), in both builds.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(_) => "connect-err",
+  }
+}
+
+fn describe(r: Result<net.Conn, net.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "net error",
+  }
+}
+
+fn after_cancel(t: Io, c: take net.Conn, l: net.Listener) {
+  let slept = t.clock.sleep(time.ms(100))
+  let (r, w) = c.split()
+  let wrote = match w.write_string("abc") {
+    Ok(_) => "wrote",
+    Err(Cancelled) => "write cancelled",
+    Err(_) => "write other",
+  }
+  let fin = match w.finish() {
+    Ok(_) => "finished",
+    Err(Cancelled) => "finish cancelled",
+    Err(_) => "finish other",
+  }
+  let rd = all_of(take r)
+  let conn = describe(t.net.connect(host: "svc.test", port: 7000))
+  let acc = describe(l.accept())
+  let lis = match t.net.listen(host: "other.test", port: 1) {
+    Ok(_) => "listen ok",
+    Err(Cancelled) => "listen cancelled",
+    Err(_) => "listen other",
+  }
+  t.log.info(f"{slept.is_err()} {wrote} {fin} {rd} {conn} {acc} {lis}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let c = io.net.connect(host: "svc.test", port: 7000)?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { after_cancel(t, take c, l) })
+    g.io.clock.sleep(time.ms(1))?
+    a.cancel()
+    return Ok(())
+  })?
+  return Ok(())
+}

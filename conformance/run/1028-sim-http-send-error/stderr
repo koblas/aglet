@@ -1,0 +1,4 @@
+error: BadUrl("ftp://api.test/x")
+  return trace:
+    src/main.agl:15:14  send
+    src/main.agl:15:36  ?

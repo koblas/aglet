@@ -1,0 +1,4 @@
+error: Denied("d/inner")
+  return trace:
+    src/main.agl:11:3   rename
+    src/main.agl:11:41  ?

@@ -1,0 +1,42 @@
+module app
+
+import std.time
+
+// `Proc.run` is an I/O point (TK-3): under the seeded scheduler each call
+// is a switch, so the trace's draws match in both builds (SIM-1). The
+// program never names `proc.Error`, and `args` is still used after the
+// calls borrowed it. A task cancelled while asleep gets `Err(Cancelled)`
+// from `Proc.run`, not `NotFound` (DOC-SPEC 13; decision SM-8).
+fn chatter(io: Io, name: String, args: List<String>) -> Result<(), Cancelled> {
+  for i in 0..<2 {
+    let r = io.proc.run(name, args: args, stdin: Bytes.empty())
+    io.console.print(f"{name} {i} {r.is_err()} {args.len()}")?
+  }
+  return Ok(())
+}
+
+fn late(io: Io) -> Result<(), Cancelled> {
+  let slept = io.clock.sleep(time.ms(5000))
+  match io.proc.run("late", args: ["now"], stdin: Bytes.empty()) {
+    Err(Cancelled) => io.log.info(f"cancelled {slept.is_err()}"),
+    Err(_) => io.log.info("ran"),
+    Ok(_) => io.log.info("ok"),
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a", args) })
+    let b = g.spawn(fn(t) { chatter(t, "b", ["x", "y"]) })
+    let sleeper = g.spawn(fn(t) { late(t) })
+    a.join()?
+    b.join()?
+    if args.len() > 100 {
+      sleeper.join()?
+    }
+    return Ok(())
+  })?
+  io.console.print(f"done {args.len()}")?
+  return Ok(())
+}

@@ -59,6 +59,8 @@ pub(crate) enum Wait {
     Send(*mut Chan),
     /// The arms of a `select`, `n` of them.
     Select(*const Arm, usize),
+    /// A listener's backlog or a connection's pipe (`crate::net`, NS-8).
+    Net(crate::sim::net::NetWait, *mut Chan),
 }
 
 /// One live arm of a `select`, as the compiled code lays it out: the end,
@@ -90,7 +92,7 @@ const FIRST_ROOM: usize = 4;
 
 impl Chan {
     /// A record with no ends and no references yet.
-    fn make(id: u64, cap: usize, size: usize, release: Drop) -> *mut Chan {
+    pub(crate) fn make(id: u64, cap: usize, size: usize, release: Drop) -> *mut Chan {
         let c: *mut Chan = count::new_obj(core::mem::size_of::<Chan>()).cast();
         let cap = cap.max(1);
         let room = cap.min(FIRST_ROOM);
@@ -168,7 +170,7 @@ impl Chan {
 
     /// Queues the `size`-byte message at `m`; the channel owns it now.
     /// The caller has checked `len < cap`.
-    fn push(&mut self, m: *const u8) {
+    pub(crate) fn push(&mut self, m: *const u8) {
         if self.len == self.room {
             self.grow();
         }
@@ -178,8 +180,13 @@ impl Chan {
         self.len += 1;
     }
 
+    /// How many messages are queued.
+    pub(crate) fn queued(&self) -> usize {
+        self.len
+    }
+
     /// Moves the oldest message to `out`; false when none is queued.
-    fn pop(&mut self, out: *mut u8) -> bool {
+    pub(crate) fn pop(&mut self, out: *mut u8) -> bool {
         if self.len == 0 {
             return false;
         }
@@ -189,6 +196,18 @@ impl Chan {
         self.head = (self.head + 1) % self.room;
         self.len -= 1;
         true
+    }
+
+    /// Releases every queued message, oldest first; none is left.
+    pub(crate) fn drop_queued(&mut self) {
+        while self.len > 0 {
+            let m = self.at(self.head);
+            self.head = (self.head + 1) % self.room;
+            self.len -= 1;
+            if let Some(r) = self.release {
+                r(m);
+            }
+        }
     }
 
     /// Whether the operation of `send` (else `recv`) can complete now.
@@ -216,18 +235,14 @@ pub(crate) fn unhold(c: *mut Chan) {
         if (*c).refs > 0 {
             return;
         }
-        if let Some(r) = (*c).release {
-            for i in 0..(*c).len {
-                r((*c).at((*c).head + i));
-            }
-        }
+        (*c).drop_queued();
         sys::free_raw((*c).buf);
         count::free_obj(c.cast());
     }
 }
 
 /// A new end of channel `c`, one owner, marked: ends cross tasks.
-fn end(c: *mut Chan, sender: bool) -> *mut End {
+pub(crate) fn end(c: *mut Chan, sender: bool) -> *mut End {
     let e: *mut End = count::new_obj(core::mem::size_of::<End>()).cast();
     hold(c);
     // SAFETY: a fresh block the size of an `End`; `c` is live.
@@ -247,7 +262,7 @@ fn end(c: *mut Chan, sender: bool) -> *mut End {
 }
 
 /// The channel end `e` names.
-fn chan_of(e: *const End) -> *mut Chan {
+pub(crate) fn chan_of(e: *const End) -> *mut Chan {
     // SAFETY: an end lives while a handle names it.
     unsafe { (*e).chan }
 }
@@ -355,6 +370,9 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
                 id(chan_of(arm.end), put);
             }
         }
+        Wait::Net(crate::sim::net::NetWait::Accept, _) => put(b"to accept a connection"),
+        Wait::Net(crate::sim::net::NetWait::Read, _) => put(b"to read from a connection"),
+        Wait::Net(crate::sim::net::NetWait::Http, _) => put(b"for an HTTP response"),
     }
 }
 
@@ -679,6 +697,43 @@ mod tests {
         SUMMED.fetch_add(v, core::sync::atomic::Ordering::Relaxed);
     }
 
+    /// The messages [`count_release`] released.
+    static COUNTED: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
+
+    extern "C" fn count_release(_: *mut u8) {
+        COUNTED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[test]
+    fn drop_queued_releases_each_message_of_a_wrapped_ring_once() {
+        let _serial = crate::count::serial();
+        let c = Chan::make(0, 16, 8, Some(count_release));
+        // SAFETY: a fresh record, kept until the `unhold` below.
+        let ch = unsafe { &mut *c };
+        let mut out = 0i64;
+        // A full ring, two taken (released by nobody: popped), two more
+        // queued past the end of the buffer.
+        for m in 0..FIRST_ROOM + 2 {
+            if m == FIRST_ROOM {
+                for _ in 0..2 {
+                    assert!(ch.pop((&raw mut out).cast()));
+                }
+            }
+            let v = i64::try_from(m).unwrap_or(0);
+            ch.push((&raw const v).cast());
+        }
+        assert_eq!(ch.room, FIRST_ROOM, "not grown");
+        assert!(ch.head + ch.len > ch.room, "wrapped");
+        ch.drop_queued();
+        assert_eq!(COUNTED.load(core::sync::atomic::Ordering::Relaxed), 4);
+        assert_eq!(ch.len, 0, "none left");
+        let v = 9i64;
+        ch.push((&raw const v).cast());
+        assert!(ch.pop((&raw mut out).cast()));
+        assert_eq!(out, 9, "the ring still works");
+        unhold(c);
+    }
+
     #[test]
     fn end_counts_follow_the_ends_and_free_the_record_at_the_last() {
         let _serial = crate::count::serial();
@@ -842,5 +897,16 @@ mod tests {
             text(Wait::Select(a.as_ptr(), 2)),
             "to select: receive on channel 2, send on channel 5"
         );
+        // NS-8: a network wait names what it waits for, not its channel.
+        use crate::sim::net::NetWait;
+        assert_eq!(
+            text(Wait::Net(NetWait::Accept, c)),
+            "to accept a connection"
+        );
+        assert_eq!(
+            text(Wait::Net(NetWait::Read, d)),
+            "to read from a connection"
+        );
+        assert_eq!(text(Wait::Net(NetWait::Http, d)), "for an HTTP response");
     }
 }

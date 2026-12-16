@@ -8,7 +8,7 @@
 
 use super::helper::Helper;
 use super::{Fn, Loop, R, V, no};
-use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Shape, ValTy};
+use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Place, Shape, TypeId, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
@@ -208,6 +208,14 @@ impl Fn<'_, '_> {
         }
     }
 
+    /// Whether `x` reads a place ([`reads_place`]) the function may assign
+    /// or pass `mut`: a pattern's bindings borrow from such a value only
+    /// while they are retained, since the body may replace what the place
+    /// holds. A module constant is never assigned.
+    pub(super) fn assignable(&self, x: &Expr) -> bool {
+        matches!(read_root(x), Some(Expr::Local(s)) if self.mutable.contains(s))
+    }
+
     /// `for pat in items { body }` over a list: the loop owns the list
     /// while it runs as `count` says, and releases it at its end (design
     /// 714).
@@ -250,43 +258,96 @@ impl Fn<'_, '_> {
     /// The address a `mut` receiver or argument names, and its type: the
     /// root's slot, or the field of the record stored there. A field's
     /// list is written through `agl_rt_list_unique` as any other (BK-15).
+    /// A boxed field on the path is refused (BK-12, #781).
     pub(super) fn place_slot(&mut self, a: &Arg, loc: Loc) -> R<(String, ValTy)> {
         let Arg::Mut(p) = a else {
             return no("a `mut` member on a value", Some(loc));
         };
-        let mut at = format!("%s{}", p.root);
-        let mut t = self.slot_ty(p.root);
-        for name in &p.fields {
-            let refuse = || no(format!("writing the field `{name}` in place"), Some(loc));
-            let ValTy::Named { ty: decl, .. } = &t else {
-                return refuse();
-            };
-            let decl = *decl;
-            let Shape::Record(names) = &self.m.type_info(decl)?.shape else {
-                return refuse();
-            };
-            let Some(i) = names.iter().position(|n| n == name) else {
-                return refuse();
-            };
-            let Some(ft) = self.m.fields(&t, None)?.get(i).cloned() else {
-                return refuse();
-            };
-            // A boxed field is shared, never written in place (BK-12).
-            if self.m.boxed(decl, &ft) {
-                return refuse();
-            }
-            let l = self.lty(&t)?;
-            let g = self.t();
-            self.line(&format!(
-                "{g} = getelementptr {l}, ptr {at}, i32 0, i32 {i}"
-            ));
-            (at, t) = (g, ft);
-        }
+        let (at, t, _) = self.walk_place(p, loc, false)?;
         Ok((at, t))
     }
 
+    /// The type of place `p`, emitting nothing.
+    pub(super) fn place_ty(&self, p: &Place, loc: Loc) -> R<ValTy> {
+        let mut t = self.slot_ty(p.root);
+        for name in &p.fields {
+            t = self.place_field(&t, name, loc)?.2;
+        }
+        Ok(t)
+    }
+
+    /// The address assignment `p = …` writes, its type, and the last box
+    /// the path passes through: each boxed field on the path is made
+    /// unique first (`agl_rt_box_unique`), so the write lands where only
+    /// this owner sees it (DOC-SPEC 10 rule 3, Copies table).
+    pub(super) fn assign_slot(
+        &mut self,
+        p: &Place,
+        loc: Loc,
+    ) -> R<(String, ValTy, Option<String>)> {
+        self.walk_place(p, loc, true)
+    }
+
+    /// Walks place `p` to its address; `boxes` makes each boxed field on
+    /// the way unique, else one is refused.
+    fn walk_place(
+        &mut self,
+        p: &Place,
+        loc: Loc,
+        boxes: bool,
+    ) -> R<(String, ValTy, Option<String>)> {
+        let mut at = format!("%s{}", p.root);
+        let mut t = self.slot_ty(p.root);
+        let mut last = None;
+        for name in &p.fields {
+            let (i, decl, ft) = self.place_field(&t, name, loc)?;
+            let l = self.lty(&t)?;
+            let mut g = self.t();
+            self.line(&format!(
+                "{g} = getelementptr {l}, ptr {at}, i32 0, i32 {i}"
+            ));
+            if self.m.boxed(decl, &ft) {
+                if !boxes {
+                    return no(format!("writing the field `{name}` in place"), Some(loc));
+                }
+                let size = self.m.layout(&ft, 0)?.1;
+                let r = self.retain_fn(&ft);
+                self.line(&format!(
+                    "call void @agl_rt_box_unique(ptr {g}, i64 {size}, ptr {r})"
+                ));
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {g}"));
+                g = self.t();
+                self.line(&format!("{g} = getelementptr i8, ptr {b}, i64 8"));
+                last = Some(b);
+            }
+            (at, t) = (g, ft);
+        }
+        Ok((at, t, last))
+    }
+
+    /// Field `name` of the record type `t`: its index, the record's
+    /// declaration and the field's type.
+    fn place_field(&self, t: &ValTy, name: &str, loc: Loc) -> R<(usize, TypeId, ValTy)> {
+        let refuse = || no(format!("writing the field `{name}` in place"), Some(loc));
+        let ValTy::Named { ty: decl, .. } = t else {
+            return refuse();
+        };
+        let decl = *decl;
+        let Shape::Record(names) = &self.m.type_info(decl)?.shape else {
+            return refuse();
+        };
+        let Some(i) = names.iter().position(|n| n == name) else {
+            return refuse();
+        };
+        let Some(ft) = self.m.fields(t, None)?.get(i).cloned() else {
+            return refuse();
+        };
+        Ok((i, decl, ft))
+    }
+
     /// `Option` of the element at `i` when `ok`, the element retained.
-    fn opt_elem(&mut self, l: &str, e: &ValTy, ok: &str, i: &str) -> R<V> {
+    pub(super) fn opt_elem(&mut self, l: &str, e: &ValTy, ok: &str, i: &str) -> R<V> {
         let el = self.lty(e)?;
         let slot = self.alloca(&el);
         let (yes, join) = (self.label("has"), self.label("hasend"));
@@ -312,7 +373,7 @@ impl Fn<'_, '_> {
 
     /// `n` elements of `src` from `from` copied to `dst` at `to`, each
     /// retained.
-    fn copy_elems(
+    pub(super) fn copy_elems(
         &mut self,
         src: &str,
         from: &str,
@@ -1116,19 +1177,24 @@ pub(super) enum Traversal {
 /// `match` retains such an arm itself, so it always yields a made value;
 /// a field of a made record is retained as the record goes.
 pub(super) fn reads_place(e: &Expr) -> bool {
-    let mut todo = vec![e];
-    while let Some(e) = todo.pop() {
+    read_root(e).is_some()
+}
+
+/// The place `e` reads, as [`reads_place`] walks it: the `Local` or
+/// `Const` it starts at, if any.
+fn read_root(e: &Expr) -> Option<&Expr> {
+    let mut e = e;
+    loop {
         match e {
-            Expr::Local(_) | Expr::Const(_) => return true,
+            Expr::Local(_) | Expr::Const(_) => return Some(e),
             Expr::Block {
                 stmts,
                 tail: Some(t),
-            } if !super::binds(stmts) => todo.push(t),
+            } if !super::binds(stmts) => e = t,
             Expr::Try { value, .. }
             | Expr::Widen { value, .. }
-            | Expr::Field { base: value, .. } => todo.push(value),
-            _ => {}
+            | Expr::Field { base: value, .. } => e = value,
+            _ => return None,
         }
     }
-    false
 }

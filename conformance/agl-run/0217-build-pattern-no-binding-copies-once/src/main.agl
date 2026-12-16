@@ -1,0 +1,21 @@
+module app
+
+// A `match` over a place that binds nothing retains nothing (DOC-SPEC 10,
+// Copies table): the list the arm pushes onto stays unique, so 20000
+// pushes copy it no time at all, not once per pass (`build-stats`).
+type S = { items: List<Int>, name: String }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s = S(items: [], name: f"x{args.len()}")
+  var i = 0
+  while i < 20000 {
+    match s {
+      S(items: _, name: _) => {
+        s.items.push(i)
+      },
+    }
+    i = i + 1
+  }
+  io.console.print(f"{s.items.len()} {s.name}")?
+  return Ok(())
+}

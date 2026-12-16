@@ -2,9 +2,12 @@
 //! (DOC-SPEC 13, "Streams"; designs 743, 749), each a call into `agl-rt`'s `stream.rs`. A
 //! `Reader` and a `Memory` are pointers to counted runtime objects; the
 //! buffer and line logic is the runtime's. A package source is boxed into
-//! the reader with its type's fill thunk, a helper that calls the
-//! package `fill` and catches a trap in it (design 712). A member's `Err`
-//! starts its return trace at the call (AR-2).
+//! a stepped reader: a member over it runs in a driver loop that calls
+//! the fill thunk of the reader's innermost source directly whenever the
+//! runtime gives `NEED` (design 759). The thunk calls the package `fill`
+//! and catches a trap in it (design 712); `boxed()` hands it to the
+//! runtime instead, the one indirect call DOC-SPEC 13 allows. A member's
+//! `Err` starts its return trace at the call (AR-2).
 
 use super::helper::Helper;
 use super::{Fn, R, Site, V, no};
@@ -22,6 +25,23 @@ const TOO_LONG: i32 = 7;
 /// A writer member's `Ok`, and its kept error copied out (design 757).
 const OK: i32 = 0;
 const KEPT: i32 = 8;
+/// A stepped package reader needs its `fill` called (design 759).
+const NEED: i32 = 16;
+
+/// The stop for a [`NEED`] that reaches a call with no driver.
+const UNDRIVEN: &str = "internal error: a stream read needs a fill no code calls";
+
+/// The step driver of a reader call: the reader, and the `fill` of its
+/// innermost package source, which the driver calls directly.
+type Drive<'a> = Option<(&'a str, FuncId)>;
+
+/// The `fill` of a package source, if `stream` is one.
+fn source_fill(stream: Option<StreamImpl>) -> Option<FuncId> {
+    match stream {
+        Some(StreamImpl::Source { fill }) => Some(fill),
+        _ => None,
+    }
+}
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
@@ -58,7 +78,7 @@ const FILL_TRAP: i64 = -3;
 
 /// The buffer a reader or writer has unless `sized` says (ST-3), and the
 /// most `copy_to` reads at a time, passed to `agl_rt_copy_to`.
-const BUFFER: i64 = 8192;
+pub(super) const BUFFER: i64 = 8192;
 
 /// The environment of a reading task: count, drop function, `taken`, the
 /// reader and the `Sender` (the captures [`Helper::TakenEnvDrop`] sees),
@@ -73,9 +93,10 @@ const ENV_MAX: usize = 5;
 const ENV_SITE: usize = 6;
 
 impl Fn<'_, '_> {
-    /// `owner.name` of `stream`, `Reader` or `Memory` on the evaluated
-    /// arguments `vals`; `source` is the package source a maker is made
-    /// over. Writers (#757) and other members are refused.
+    /// `owner.name` of `stream`, `Reader`, `Memory` or `Writer` on the
+    /// evaluated arguments `vals`; `source` is the package source a maker
+    /// is made over, or for a reader member the reader's innermost one,
+    /// whose `fill` the member's driver calls. Other members are refused.
     pub(super) fn stream_member(
         &mut self,
         owner: &str,
@@ -84,6 +105,13 @@ impl Fn<'_, '_> {
         loc: Loc,
         source: Option<StreamImpl>,
     ) -> R<V> {
+        let fill = source_fill(source);
+        let drive = match vals.first() {
+            Some(r) if owner == "Reader" && r.ty == ValTy::Reader => {
+                fill.map(|f| (r.op.as_str(), f))
+            }
+            _ => None,
+        };
         match (owner, name, vals) {
             ("stream", "memory", [data]) if data.ty == ValTy::Bytes => {
                 let p = self.spill(data)?;
@@ -109,6 +137,7 @@ impl Fn<'_, '_> {
                     Short::Never,
                     Site::Read,
                     loc,
+                    drive,
                 )
             }
             ("Reader", "read_line", [r]) if r.ty == ValTy::Reader => {
@@ -119,15 +148,17 @@ impl Fn<'_, '_> {
                     Short::Never,
                     Site::ReadLine,
                     loc,
+                    drive,
                 )
             }
             ("Reader", "peek", [r, count]) if r.ty == ValTy::Reader => {
                 let call = format!("@agl_rt_reader_peek(ptr {}, i64 {}", r.op, count.op);
-                self.reader_read(&call, Got::Bytes, Short::Never, Site::Peek, loc)
+                self.reader_read(&call, Got::Bytes, Short::Never, Site::Peek, loc, drive)
             }
             ("Reader", "read_exact", [r, count]) if r.ty == ValTy::Reader => {
                 let call = format!("@agl_rt_reader_read_exact(ptr {}, i64 {}", r.op, count.op);
-                self.reader_read(&call, Got::Bytes, Short::Ended, Site::ReadExact, loc)
+                let short = Short::Ended;
+                self.reader_read(&call, Got::Bytes, short, Site::ReadExact, loc, drive)
             }
             ("Reader", "read_until", [r, d, max]) if r.ty == ValTy::Reader => {
                 let ValTy::Int(it) = d.ty else {
@@ -139,15 +170,24 @@ impl Fn<'_, '_> {
                     r.op, max.op
                 );
                 let got = Got::Maybe(ValTy::Bytes);
-                self.reader_read(&call, got, Short::Never, Site::ReadUntil, loc)
+                self.reader_read(&call, got, Short::Never, Site::ReadUntil, loc, drive)
             }
             ("Reader", "read_all", [r, max]) if r.ty == ValTy::Reader => {
                 let call = format!("@agl_rt_reader_read_all(ptr {}, i64 {}", r.op, max.op);
-                self.reader_read(&call, Got::Bytes, Short::Past(max), Site::ReadAll, loc)
+                let short = Short::Past(max);
+                self.reader_read(&call, Got::Bytes, short, Site::ReadAll, loc, drive)
             }
-            // A boxed reader is the reader: every package fill is already
-            // an indirect call (BK-49, BK-51). The result is one more owner.
+            // A boxed reader is the reader, its innermost package source
+            // given its fill thunk to call from now on: the one indirect
+            // call per refill (BK-51). The result is one more owner.
             ("Reader", "boxed", [r]) if r.ty == ValTy::Reader => {
+                if let Some(fill) = fill {
+                    let thunk = self.fill_thunk(fill)?;
+                    self.line(&format!(
+                        "call void @agl_rt_reader_boxed(ptr {}, ptr {thunk})",
+                        r.op
+                    ));
+                }
                 self.retain(r)?;
                 Ok(r.clone())
             }
@@ -158,7 +198,7 @@ impl Fn<'_, '_> {
             ("Reader", "copy_to", [r, w]) if r.ty == ValTy::Reader && w.ty == ValTy::Writer => {
                 // Read a default buffer at a time (`agl-rt` `agl_rt_copy_to`).
                 let call = format!("@agl_rt_copy_to(ptr {}, ptr {}, i64 {BUFFER}", r.op, w.op);
-                self.writer_call(&call, true, Site::CopyTo, loc)
+                self.writer_call(&call, true, Site::CopyTo, loc, drive)
             }
             ("Writer", "over", [snk]) => self.writer_over(snk, source, loc),
             ("Writer", "write" | "write_string", [w, data])
@@ -170,15 +210,15 @@ impl Fn<'_, '_> {
                 };
                 let p = self.spill(data)?;
                 let call = format!("@agl_rt_writer_write(ptr {}, ptr {p}", w.op);
-                self.writer_call(&call, false, site, loc)
+                self.writer_call(&call, false, site, loc, None)
             }
             ("Writer", "flush", [w]) if w.ty == ValTy::Writer => {
                 let call = format!("@agl_rt_writer_flush(ptr {}", w.op);
-                self.writer_call(&call, false, Site::Flush, loc)
+                self.writer_call(&call, false, Site::Flush, loc, None)
             }
             ("Writer", "finish", [w]) if w.ty == ValTy::Writer => {
                 let call = format!("@agl_rt_writer_finish(ptr {}", w.op);
-                self.writer_call(&call, false, Site::Finish, loc)
+                self.writer_call(&call, false, Site::Finish, loc, None)
             }
             // As `Reader.boxed`: every package drain is already an
             // indirect call (BK-51, BK-52).
@@ -285,8 +325,16 @@ impl Fn<'_, '_> {
     /// or with `count` (`copy_to`) `Result<Natural, …>`, the count read
     /// from an `out` slot passed before `err`. A kept error (`KEPT`) is a
     /// copy this result takes an owner of; a trap in a package `fill`,
-    /// `drain` or `finish` is raised again here. Not a switch point.
-    fn writer_call(&mut self, call: &str, count: bool, site: Site, loc: Loc) -> R<V> {
+    /// `drain` or `finish` is raised again here. `copy_to`'s reads run
+    /// under `drive`. Not a switch point.
+    fn writer_call(
+        &mut self,
+        call: &str,
+        count: bool,
+        site: Site,
+        loc: Loc,
+        drive: Drive<'_>,
+    ) -> R<V> {
         let err = self.stream_error_ty(loc)?;
         let el = self.lty(&err)?;
         let out = if count {
@@ -300,10 +348,11 @@ impl Fn<'_, '_> {
             .as_ref()
             .map(|o| format!("ptr {o}, "))
             .unwrap_or_default();
-        let st = self.t();
-        self.line(&format!(
-            "{st} = call i32 {call}, {outarg}ptr {errp}, i32 {at})"
-        ));
+        let full = format!("call i32 {call}, {outarg}ptr {errp}, i32 {at})");
+        // `copy_to` reads: a `NEED` no driver took stops the program; a
+        // driven call loops until its code is not `NEED`.
+        let undriven = (count && drive.is_none()).then(|| self.label("undriven"));
+        let st = self.driven(&full, drive, &errp, &at.to_string())?;
         let trapped = self.t();
         self.line(&format!("{trapped} = icmp eq i32 {st}, {TRAP}"));
         let (bad, fine) = (self.label("sinktrap"), self.label("wrote"));
@@ -327,17 +376,24 @@ impl Fn<'_, '_> {
             codes.push(CONTRACT);
         }
         let labels: Vec<String> = codes.iter().map(|_| self.label("writecase")).collect();
-        let cases: Vec<String> = codes
+        let mut cases: Vec<String> = codes
             .iter()
             .zip(&labels)
             .skip(1)
             .map(|(c, l)| format!("i32 {c}, label %{l}"))
             .collect();
+        if let Some(u) = &undriven {
+            cases.push(format!("i32 {NEED}, label %{u}"));
+        }
         let first = labels.first().cloned().unwrap_or_default();
         self.line(&format!(
             "switch i32 {st}, label %{first} [ {} ]",
             cases.join(" ")
         ));
+        if let Some(u) = &undriven {
+            self.start(u);
+            self.undriven(&at.to_string());
+        }
         let trace = at * super::SITE_KINDS + site as usize;
         for (code, l) in codes.iter().zip(&labels) {
             self.start(l);
@@ -399,11 +455,11 @@ impl Fn<'_, '_> {
                     src.op
                 ));
             }
-            (ValTy::Named { .. }, Some(StreamImpl::Source { fill })) => {
-                let thunk = self.m.helper(Helper::Fill(fill), &src.ty);
+            // Stepped: each member's driver calls the `fill` (design 759).
+            (ValTy::Named { .. }, Some(StreamImpl::Source { .. })) => {
                 let (b, drop) = self.box_value(src)?;
                 self.line(&format!(
-                    "{r} = call ptr @agl_rt_reader_package(ptr {b}, ptr {drop}, ptr {thunk}, i64 {size})"
+                    "{r} = call ptr @agl_rt_reader_package(ptr {b}, ptr {drop}, i64 {size})"
                 ));
             }
             (t, _) => {
@@ -417,8 +473,76 @@ impl Fn<'_, '_> {
         })
     }
 
+    /// The fill thunk of the package source type whose `fill` is `fill`,
+    /// keyed by that function's receiver type: one thunk per type.
+    fn fill_thunk(&mut self, fill: FuncId) -> R<String> {
+        let callee = self.m.func(fill)?;
+        let Some(t) = callee
+            .types
+            .as_ref()
+            .and_then(|ts| ts.slots.first().cloned())
+        else {
+            return no(
+                format!("`{}`, which lowering does not type", callee.name),
+                None,
+            );
+        };
+        Ok(self.m.helper(Helper::Fill(fill), &t))
+    }
+
+    /// Emits `call` (an `i32` runtime call) and gives its code. Under
+    /// `drive`, reader `r` and its innermost source's `fill`, the call
+    /// is a step loop: on [`NEED`] the stepped reader's value and `max`
+    /// are asked for, the fill thunk is called directly with the call's
+    /// `err` slot `errp` and location `site`, its result is supplied, and
+    /// the call is made again (design 759).
+    fn driven(&mut self, call: &str, drive: Drive<'_>, errp: &str, site: &str) -> R<String> {
+        let Some((r, fill)) = drive else {
+            let st = self.t();
+            self.line(&format!("{st} = {call}"));
+            return Ok(st);
+        };
+        let thunk = self.fill_thunk(fill)?;
+        let (maxp, buf) = (self.alloca("i64"), self.alloca("%str"));
+        let (again, need, go) = (
+            self.label("step"),
+            self.label("need"),
+            self.label("stepped"),
+        );
+        self.br(&again);
+        self.start(&again);
+        let st = self.t();
+        self.line(&format!("{st} = {call}"));
+        let asks = self.t();
+        self.line(&format!("{asks} = icmp eq i32 {st}, {NEED}"));
+        self.line(&format!("br i1 {asks}, label %{need}, label %{go}"));
+        self.start(&need);
+        let (v, max, n) = (self.t(), self.t(), self.t());
+        self.line(&format!(
+            "{v} = call ptr @agl_rt_reader_needy(ptr {r}, ptr {maxp})"
+        ));
+        self.line(&format!("{max} = load i64, ptr {maxp}"));
+        self.line(&format!(
+            "{n} = call i64 {thunk}(ptr {v}, ptr {buf}, i64 {max}, ptr {errp}, i32 {site})"
+        ));
+        self.line(&format!(
+            "call void @agl_rt_reader_supply(ptr {r}, i64 {n}, ptr {buf})"
+        ));
+        self.br(&again);
+        self.start(&go);
+        Ok(st)
+    }
+
+    /// A [`NEED`] that reached a call with no driver at location index
+    /// `site`: an internal error, never read as a result.
+    fn undriven(&mut self, site: &str) {
+        let msg = self.m.cstr(UNDRIVEN);
+        self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {site})"));
+        self.line("unreachable");
+    }
+
     /// `stream.Error | Cancelled`, in the checker's order.
-    fn stream_error_ty(&self, loc: Loc) -> R<ValTy> {
+    pub(super) fn stream_error_ty(&self, loc: Loc) -> R<ValTy> {
         let Some(e) = self.m.prog.std_type("stream.Error") else {
             return no("`stream.Error`", Some(loc));
         };
@@ -442,7 +566,13 @@ impl Fn<'_, '_> {
 
     /// `stream.<variant>(fields)`, which it takes, as `stream.Error |
     /// Cancelled`.
-    fn stream_err(&mut self, variant: &str, fields: &[V], err: &ValTy, loc: Loc) -> R<V> {
+    pub(super) fn stream_err(
+        &mut self,
+        variant: &str,
+        fields: &[V],
+        err: &ValTy,
+        loc: Loc,
+    ) -> R<V> {
         let Some(e) = self.m.prog.std_type("stream.Error") else {
             return no("`stream.Error`", Some(loc));
         };
@@ -464,8 +594,16 @@ impl Fn<'_, '_> {
     /// `Reader.read_into`, `Reader.fill` or `Memory.fill` (`owner.name`)
     /// on `args`: receiver, `mut` buffer, `max:`. A read whose bytes
     /// replace the buffer's, which `None` empties and an `Err` leaves as
-    /// it was (ST-4); gives the count.
-    pub(super) fn stream_into(&mut self, owner: &str, name: &str, args: &[Arg], loc: Loc) -> R<V> {
+    /// it was (ST-4); gives the count. A reader's read runs under the
+    /// driver of `stream`, its innermost package source, if any.
+    pub(super) fn stream_into(
+        &mut self,
+        owner: &str,
+        name: &str,
+        args: &[Arg],
+        loc: Loc,
+        stream: Option<StreamImpl>,
+    ) -> R<V> {
         let refuse = || no(format!("`{owner}.{name}` with these arguments"), Some(loc));
         let [recv, buf @ Arg::Mut(p), Arg::Value(max)] = args else {
             return refuse();
@@ -508,7 +646,11 @@ impl Fn<'_, '_> {
         let owned = self.owned.contains(&p.root);
         let call = format!("@{func}(ptr {}, i64 {}", r.op, m.op);
         let got = Got::Into { slot: &slot, owned };
-        let v = self.reader_read(&call, got, Short::Never, site, loc);
+        let drive = match r.ty {
+            ValTy::Reader => source_fill(stream).map(|f| (r.op.as_str(), f)),
+            _ => None,
+        };
+        let v = self.reader_read(&call, got, Short::Never, site, loc, drive);
         let live = v.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
         self.unhold(held, live)?;
         v
@@ -554,7 +696,7 @@ impl Fn<'_, '_> {
         }
         let p = self.spill(&d)?;
         let call = format!("@agl_rt_writer_write(ptr {}, ptr {p}", w.op);
-        let v = self.writer_call(&call, false, Site::Drain, loc);
+        let v = self.writer_call(&call, false, Site::Drain, loc, None);
         let live = v.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
         self.unhold(dheld, live)?;
         self.unhold(held, live)?;
@@ -565,6 +707,7 @@ impl Fn<'_, '_> {
     /// `err` and the site), giving `Result<ok, stream.Error | Cancelled>`
     /// where `got` says what `ok` is and `short` what codes past
     /// `NOT_UTF8` mean; a trap in a package `fill` is raised again here.
+    /// The call runs under `drive`, if any.
     fn reader_read(
         &mut self,
         call: &str,
@@ -572,16 +715,17 @@ impl Fn<'_, '_> {
         short: Short<'_>,
         site: Site,
         loc: Loc,
+        drive: Drive<'_>,
     ) -> R<V> {
         let err = self.stream_error_ty(loc)?;
         let el = self.lty(&err)?;
         let out = self.alloca("%str");
         let errp = self.alloca(&el);
         let at = self.m.loc(loc);
-        let st = self.t();
-        self.line(&format!(
-            "{st} = call i32 {call}, ptr {out}, ptr {errp}, i32 {at})"
-        ));
+        let full = format!("call i32 {call}, ptr {out}, ptr {errp}, i32 {at})");
+        // A driven call loops until its code is not `NEED`.
+        let undriven = drive.is_none().then(|| self.label("undriven"));
+        let st = self.driven(&full, drive, &errp, &at.to_string())?;
         let trapped = self.t();
         self.line(&format!("{trapped} = icmp eq i32 {st}, {TRAP}"));
         let (bad, fine) = (self.label("filltrap"), self.label("read"));
@@ -625,17 +769,24 @@ impl Fn<'_, '_> {
             Short::Past(_) => codes.push(TOO_LONG),
         }
         let labels: Vec<String> = codes.iter().map(|_| self.label("readcase")).collect();
-        let cases: Vec<String> = codes
+        let mut cases: Vec<String> = codes
             .iter()
             .zip(&labels)
             .skip(1)
             .map(|(c, l)| format!("i32 {c}, label %{l}"))
             .collect();
+        if let Some(u) = &undriven {
+            cases.push(format!("i32 {NEED}, label %{u}"));
+        }
         let first = labels.first().cloned().unwrap_or_default();
         self.line(&format!(
             "switch i32 {st}, label %{first} [ {} ]",
             cases.join(" ")
         ));
+        if let Some(u) = &undriven {
+            self.start(u);
+            self.undriven(&at.to_string());
+        }
         let trace = at * super::SITE_KINDS + site as usize;
         for (code, l) in codes.iter().zip(&labels) {
             self.start(l);
@@ -708,8 +859,17 @@ impl Fn<'_, '_> {
     /// spawned at `loc` (not a switch point, TK-3); gives the `Receiver`.
     /// The task's environment holds an owner of the reader and the
     /// `Sender`, both taken by the task; when no task can start (TK-13)
-    /// the reader is closed here and the trap goes on.
-    pub(super) fn group_reader(&mut self, g: &V, reader: &V, max: Option<&V>, loc: Loc) -> R<V> {
+    /// the reader is closed here and the trap goes on. The task calls
+    /// the `fill` of `stream`, the reader's innermost package source, if
+    /// any, directly.
+    pub(super) fn group_reader(
+        &mut self,
+        g: &V,
+        reader: &V,
+        max: Option<&V>,
+        loc: Loc,
+        stream: Option<StreamImpl>,
+    ) -> R<V> {
         let chunks = max.is_some();
         if reader.ty != ValTy::Reader {
             let name = if chunks { "chunks" } else { "lines" };
@@ -754,7 +914,9 @@ impl Fn<'_, '_> {
         // The opener's owner and the task's, as a spawned closure's: the
         // spawn crosses the environment with all it reaches (GT-8).
         self.inc(&env);
-        let entry = self.m.helper(Helper::Pump(chunks), &msg);
+        let entry = self
+            .m
+            .helper(Helper::Pump(chunks, source_fill(stream)), &msg);
         let t = self.t();
         self.line(&format!(
             "{t} = call ptr @agl_rt_spawn(ptr {}, ptr {entry}, ptr null, ptr {env}, i64 0, ptr null, i32 {at})",
@@ -811,8 +973,9 @@ impl Fn<'_, '_> {
     /// `Cancelled` or `Closed` (the item lost). On stopping, and on a trap
     /// in a package `fill`, it closes the reader and the channel. Its one
     /// frame is the call's; a read's fill thunk opens that frame itself,
-    /// so it is closed around each read.
-    pub(super) fn pump_body(&mut self, msg: &ValTy, chunks: bool) -> R<()> {
+    /// so it is closed around each read. With `fill`, each read runs
+    /// under the driver that calls it directly.
+    pub(super) fn pump_body(&mut self, msg: &ValTy, chunks: bool, fill: Option<FuncId>) -> R<()> {
         let ValTy::Named { args, .. } = msg else {
             return no("a reading task of this message type", None);
         };
@@ -863,10 +1026,8 @@ impl Fn<'_, '_> {
         } else {
             format!("@agl_rt_reader_read_line(ptr {r}")
         };
-        let st = self.t();
-        self.line(&format!(
-            "{st} = call i32 {call}, ptr {out}, ptr {errp}, i32 {site})"
-        ));
+        let full = format!("call i32 {call}, ptr {out}, ptr {errp}, i32 {site})");
+        let st = self.driven(&full, fill.map(|f| (r.as_str(), f)), &errp, &site)?;
         // The frame popped just before: never past the call limit.
         self.line(&format!("call i1 @agl_rt_push(i32 {site})"));
         let labels = [
@@ -877,11 +1038,14 @@ impl Fn<'_, '_> {
             self.label("pumptrap"),
             self.label("pumpstop"),
             self.label("pumpfailed"),
+            self.label("undriven"),
         ];
-        let [some, error, contract, utf8, trap, stop, failed] = labels;
+        let [some, error, contract, utf8, trap, stop, failed, undriven] = labels;
         self.line(&format!(
-            "switch i32 {st}, label %{stop} [ i32 {SOME}, label %{some} i32 {ERR}, label %{error} i32 {CONTRACT}, label %{contract} i32 {NOT_UTF8}, label %{utf8} i32 {TRAP}, label %{trap} ]"
+            "switch i32 {st}, label %{stop} [ i32 {SOME}, label %{some} i32 {ERR}, label %{error} i32 {CONTRACT}, label %{contract} i32 {NOT_UTF8}, label %{utf8} i32 {TRAP}, label %{trap} i32 {NEED}, label %{undriven} ]"
         ));
+        self.start(&undriven);
+        self.undriven(&site);
         let loc = self.f.loc;
         self.start(&some);
         let v = self.load(payload, &out)?;
@@ -1173,6 +1337,6 @@ mod tests {
             (0, 1, 2, 3, 4, 5, 6, 7)
         );
         assert_eq!((FILL_NONE, FILL_ERR, FILL_TRAP), (-1, -2, -3));
-        assert_eq!((OK, KEPT), (0, 8));
+        assert_eq!((OK, KEPT, NEED), (0, 8, 16));
     }
 }

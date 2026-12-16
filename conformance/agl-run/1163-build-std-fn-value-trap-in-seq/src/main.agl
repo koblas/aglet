@@ -1,0 +1,11 @@
+module app
+
+import std.string
+import std.time
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for d in [1, 9223372036854775807].seq().map(time.hours) {
+    io.console.print(string.debug(d))?
+  }
+  return Ok(())
+}

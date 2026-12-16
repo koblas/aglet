@@ -1,0 +1,18 @@
+module app
+
+import std.net
+import std.stream
+
+// A read whose writer is alive and silent: the deadlock report says the
+// task waits "to read from a connection" (NS-8), exit 101 in both builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  let got = cr.read_all(max: 10)?
+  io.console.print(f"{got.len()}")?
+  sr.close()
+  sw.finish()?
+  cw.finish()?
+  return Ok(())
+}

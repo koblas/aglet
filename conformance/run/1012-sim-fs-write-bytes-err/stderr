@@ -1,0 +1,4 @@
+error: NotFound("no/b.bin")
+  return trace:
+    src/main.agl:11:3   write_bytes
+    src/main.agl:11:47  ?

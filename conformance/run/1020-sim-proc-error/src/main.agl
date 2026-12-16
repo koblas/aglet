@@ -1,0 +1,12 @@
+module app
+
+import std.proc
+
+// A simulated `Proc.run` fails with `NotFound`; `?` hands it to `main`,
+// which ends with AR-2's report and exit 1 in both builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  io.console.print("before")?
+  let out = io.proc.run("make", args: ["all"], stdin: Bytes.empty())?
+  io.console.print(f"status {out.status}")?
+  return Ok(())
+}

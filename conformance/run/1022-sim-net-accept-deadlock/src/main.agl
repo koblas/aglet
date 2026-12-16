@@ -1,0 +1,13 @@
+module app
+
+import std.net
+
+// `accept` with no client and no other task: the deadlock report says the
+// task waits "to accept a connection" (NS-8), exit 101 in both builds.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "a.test", port: 1)?
+  io.console.print("listening")?
+  let c = l.accept()?
+  c.reader().close()
+  return Ok(())
+}

@@ -1,0 +1,5 @@
+{"level":"error","message":"the handler trapped","trap":"Overflow: the result does not fit `Int`","at":"src/main.agl:29:11"}
+{"level":"info","message":"counted ping: poisoned true true"}
+{"level":"info","message":"serve true"}
+{"level":"info","message":"stubborn slow: true true false"}
+{"level":"info","message":"serve true"}

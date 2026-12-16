@@ -1,0 +1,92 @@
+module quotes
+
+import std.time
+import quotes.inventory
+import quotes.pricing
+
+// The brief's worked example (quotes.agl) is a module fragment. Money, Sku,
+// Deps and main are this case's own (SIM-8); inventory and pricing are fakes
+// that sleep on the simulated clock.
+
+pub type Money = { cents: Int }
+
+impl Money {
+  fn usd(dollars: Int) -> Money {
+    Money(dollars * 100)
+  }
+
+  fn percent(self, pct: Int) -> Money {
+    Money(self.cents * pct / 100)
+  }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    self.cents.cmp(other.cents)
+  }
+}
+
+impl Show for Money {
+  fn show(self) -> String { f"{self.cents} cents" }
+}
+
+pub type Sku = { code: String }
+
+pub type BadSku = | BadSku
+
+impl Sku {
+  fn parse(text: String) -> Result<Sku, BadSku> {
+    if text.starts_with("A-") {
+      return Ok(Sku(text))
+    }
+    return Err(BadSku)
+  }
+}
+
+pub type Deps = { inventory: inventory.Service, pricing: pricing.Service<Money> }
+
+fn deps(; stock_delay: Int, in_stock: Bool, pricing_delay: Int) -> Deps {
+  Deps(
+    inventory: inventory.Service(delay: time.ms(stock_delay), in_stock: in_stock),
+    pricing: pricing.Service(delay: time.ms(pricing_delay), price: Money.usd(200)),
+  )
+}
+
+fn describe(io: Io, outcome: Quote) -> String {
+  match outcome {
+    Priced(
+      total,
+      expires,
+    ) => f"priced {total}, expires at {expires.since(io.now()).to_ms()} ms from now",
+    OutOfStock(sku) => f"out of stock: {sku.code}",
+    Unavailable => "unavailable",
+  }
+}
+
+fn show(io: Io, deps: Deps, sku: String; label: String)
+  -> Result<(), inventory.Error | pricing.Error | Cancelled>
+{
+  let outcome = quote(io, deps, sku)?
+  io.console.print(f"{label}: {describe(io, outcome)} (elapsed ms: {io.elapsed().to_ms()})")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), inventory.Error | pricing.Error | Cancelled> {
+  let fast = deps(stock_delay: 100, in_stock: true, pricing_delay: 300)
+  show(io, fast, "A-100", label: "in stock")?
+  show(
+    io,
+    deps(stock_delay: 100, in_stock: false, pricing_delay: 300),
+    "A-200",
+    label: "out of stock",
+  )?
+  show(io, fast, "B-1", label: "bad sku")?
+  show(
+    io,
+    deps(stock_delay: 100, in_stock: true, pricing_delay: 2000),
+    "A-100",
+    label: "slow pricing",
+  )?
+  io.console.print(f"a quarter off 200 USD: {discounted(Money.usd(200), 25)}")?
+  return Ok(())
+}

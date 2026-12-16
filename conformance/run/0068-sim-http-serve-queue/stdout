@@ -1,0 +1,7 @@
+200 slow http://api.test/1
+200 slow http://api.test/2
+200 slow http://api.test/3
+reset
+nested 201 inner
+closure 200 cap:3
+after unreachable

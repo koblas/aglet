@@ -46,6 +46,8 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         // A capability member is the scope it came from, as `io.console`
         // is: BK-31's `Io` token, its members told apart by name (#730).
         Ty::Named(Def::Prelude(n), _) if crate::types::is_io_member(n) => ValTy::Io,
+        // A `rand.Secure` is the `Rand` it was built from (design 736).
+        Ty::Named(Def::Std("rand", "Secure"), _) => ValTy::Io,
         Ty::Named(Def::Prelude("Group"), _) => ValTy::Group,
         Ty::Named(
             d @ (Def::Prelude("Task" | "Sender" | "Receiver") | Def::Std("task", "Locked")),
@@ -66,6 +68,8 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         Ty::Named(Def::Std("stream", "Reader"), _) => ValTy::Reader,
         Ty::Named(Def::Std("stream", "Writer"), _) => ValTy::Writer,
         Ty::Named(Def::Std("stream", "Memory"), _) => ValTy::Memory,
+        Ty::Named(Def::Std("net", "Listener"), _) => ValTy::Listener,
+        Ty::Named(Def::Std("net", "Conn"), _) => ValTy::Conn,
         // `Natural`, `Positive` and `Byte` refine `Int`.
         Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => {
             ValTy::Int(IntTy::Int)
@@ -86,7 +90,11 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 .collect(),
             Box::new(walk(ids, ret, params, depth + 1)),
         ),
-        Ty::Named(Def::Pkg { .. }, _) if ids.env.refinement_base(t).is_some() => {
+        // A package refinement, `net.Port` (design 736) or `http.Status`
+        // (design 799).
+        Ty::Named(Def::Pkg { .. } | Def::Std("net", "Port") | Def::Std("http", "Status"), _)
+            if ids.env.refinement_base(t).is_some() =>
+        {
             match ids.env.refinement_base(t) {
                 Some(base) => walk(ids, &base, params, depth + 1),
                 None => other(t),

@@ -251,6 +251,16 @@ pub struct Loc {
     pub col: u32,
 }
 
+impl Loc {
+    /// No place in the source: the site of the call through a std or
+    /// constructor value, known only when it runs (BK-63).
+    pub const DYNAMIC: Loc = Loc {
+        file: u32::MAX,
+        line: 0,
+        col: 0,
+    };
+}
+
 /// A nominal type: a record, a newtype or a sum.
 #[derive(Clone, Debug)]
 pub struct TypeInfo {
@@ -387,6 +397,10 @@ pub enum ValTy {
     Writer,
     /// `stream.Memory`, the source over bytes already held.
     Memory,
+    /// `net.Listener`, a simulated listener (design 736).
+    Listener,
+    /// `net.Conn`, a loopback connection not yet split.
+    Conn,
     /// The `n`th type parameter of the declaration a
     /// [`TypeInfo::field_tys`] entry belongs to.
     Param(u32),
@@ -665,6 +679,11 @@ pub enum Expr {
         ty: TypeId,
         targs: TypeArgs,
         variant: Option<u32>,
+        /// The value's own function type; [`ValTy::Other`] for one the
+        /// compiled backend does not build.
+        fn_ty: ValTy,
+        /// Where the constructor is named.
+        loc: Loc,
     },
     /// A std function used as a value; `op` indexes [`Program::std`].
     StdFunc {

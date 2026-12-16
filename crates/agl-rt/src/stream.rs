@@ -5,8 +5,10 @@
 //!
 //! A `Memory` and a `Reader` are counted objects; the emitted code holds
 //! a pointer to one. A reader owns its source: a `Memory`, another
-//! reader, or a box `{ count, value }` of a package type whose `fill` the
-//! reader calls through an emitted thunk (BK-49). Its buffer is a counted
+//! reader, or a box `{ count, value }` of a package type. Such a reader
+//! is stepped: it gives [`NEED`] and the emitted code calls the type's
+//! `fill` directly, until `boxed()` gives it a thunk to call (design
+//! 759). Its buffer is a counted
 //! text buffer, never written once made, so a drop releases only counted
 //! storage and is a crossing walk's walker too (`count::cross`).
 //!
@@ -33,10 +35,15 @@ pub(crate) const ENDED: i32 = 6;
 /// `Failed("more than <max> bytes")`: a `read_all` past its `max` (ST-9);
 /// the emitter writes the reason from the `max` it passed.
 pub(crate) const TOO_LONG: i32 = 7;
+/// A stepped package reader in the chain needs its `fill` called: the
+/// emitted driver calls it directly, supplies the result and calls the
+/// member again, which goes on where it stopped (design 759). Outside
+/// every code a member, `copy_to` or a writer gives otherwise.
+pub(crate) const NEED: i32 = 16;
 
 /// What a fill thunk returns besides a buffer length.
-const FILL_NONE: i64 = -1;
-const FILL_ERR: i64 = -2;
+pub(crate) const FILL_NONE: i64 = -1;
+pub(crate) const FILL_ERR: i64 = -2;
 /// A trap is pending; any code below it is one too.
 const FILL_TRAP: i64 = -3;
 
@@ -65,10 +72,47 @@ pub struct Reader {
     /// The source object, null once closed.
     src: *mut u8,
     src_drop: Drop,
-    /// `None` for a `Memory` or a reader.
+    kind: Kind,
+    /// A package source's fill thunk once `boxed()` set it; until then
+    /// the package reader is stepped.
     fill: Option<Fill>,
-    /// Whether the source is another reader, read with its `read`.
-    nested: bool,
+    /// The `max` a stepped reader's [`NEED`] asked for.
+    want: i64,
+    /// A stepped reader's fill result, supplied by the emitted driver:
+    /// the thunk's return and, when it is not negative, its buffer.
+    supplied: Option<(i64, Str)>,
+    /// The progress a member kept when it returned [`NEED`], taken back
+    /// when it is called again. One member runs on a reader at a time.
+    saved: Option<Saved>,
+}
+
+/// What a reader's source is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Memory,
+    /// Another reader, read with its `read`.
+    Nested,
+    /// A box `{ count, value }` of a package source type.
+    Package,
+}
+
+/// A member's local progress over refills: which member kept it, the
+/// bytes it gathered and, for `copy_to`, the bytes it copied.
+struct Saved {
+    member: Member,
+    acc: Gathered,
+    total: i64,
+}
+
+/// The member that kept a [`Saved`]. `peek` and `read_exact` share
+/// [`Member::TopUp`]: what `top_up` gathers is the same for both.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Member {
+    Line,
+    TopUp,
+    Until,
+    All,
+    Copy,
 }
 
 fn empty() -> Str {
@@ -160,13 +204,7 @@ fn memory_take(m: *mut Memory, max: i64, out: *mut Str) -> bool {
     true
 }
 
-fn new_reader(
-    src: *mut u8,
-    src_drop: Drop,
-    fill: Option<Fill>,
-    nested: bool,
-    size: i64,
-) -> *mut Reader {
+fn new_reader(src: *mut u8, src_drop: Drop, kind: Kind, size: i64) -> *mut Reader {
     let r: *mut Reader = new_obj(core::mem::size_of::<Reader>()).cast();
     // SAFETY: a fresh block the size of a `Reader`.
     unsafe {
@@ -177,8 +215,11 @@ fn new_reader(
             size: size.max(1),
             src,
             src_drop,
-            fill,
-            nested,
+            kind,
+            fill: None,
+            want: 0,
+            supplied: None,
+            saved: None,
         });
     }
     r
@@ -189,7 +230,7 @@ fn new_reader(
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_reader_memory(m: *mut Memory, size: i64) -> *mut Reader {
     count::retain(m.cast());
-    new_reader(m.cast(), Some(agl_rt_memory_drop), None, false, size)
+    new_reader(m.cast(), Some(agl_rt_memory_drop), Kind::Memory, size)
 }
 
 /// `Reader.over` or `Reader.sized` of reader `inner`, of which the reader
@@ -198,7 +239,7 @@ pub extern "C" fn agl_rt_reader_memory(m: *mut Memory, size: i64) -> *mut Reader
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_reader_reader(inner: *mut Reader, size: i64) -> *mut Reader {
     count::retain(inner.cast());
-    new_reader(inner.cast(), Some(agl_rt_reader_drop), None, true, size)
+    new_reader(inner.cast(), Some(agl_rt_reader_drop), Kind::Nested, size)
 }
 
 /// `Memory.fill(mut buffer, max:)`: up to `max` of `m`'s bytes into
@@ -216,15 +257,99 @@ pub extern "C" fn agl_rt_memory_fill(
 
 /// `Reader.over` or `Reader.sized` of a package source: `b` is a box
 /// `{ count, value }` the reader takes, `drop` releases what the value
-/// holds (its abandon), `fill` the thunk of its type's `fill`.
+/// holds (its abandon). The reader is stepped: the emitted code calls
+/// its type's `fill` when a member gives [`NEED`] (design 759).
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_reader_package(
-    b: *mut u8,
-    drop: Drop,
-    fill: Fill,
-    size: i64,
-) -> *mut Reader {
-    new_reader(b, drop, Some(fill), false, size)
+pub extern "C" fn agl_rt_reader_package(b: *mut u8, drop: Drop, size: i64) -> *mut Reader {
+    new_reader(b, drop, Kind::Package, size)
+}
+
+/// The reader at the end of `r`'s chain of nested readers.
+fn innermost(mut r: *mut Reader) -> *mut Reader {
+    // SAFETY: a live reader, whose open nested source is a live reader.
+    unsafe {
+        while (*r).kind == Kind::Nested && !(*r).src.is_null() {
+            r = (*r).src.cast();
+        }
+    }
+    r
+}
+
+/// After a member of `r` gave [`NEED`]: the value in the box of the
+/// stepped package reader in `r`'s chain that asked, with the `max` it
+/// wants at `max`, for the emitted code to call its `fill` with. Null
+/// when no reader in the chain is a package one, which a [`NEED`] rules
+/// out.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_reader_needy(r: *mut Reader, max: *mut i64) -> *mut u8 {
+    let s = innermost(r);
+    // SAFETY: a live reader and a slot for the count; the box's value
+    // follows its count word.
+    unsafe {
+        if (*s).kind != Kind::Package || (*s).src.is_null() {
+            return core::ptr::null_mut();
+        }
+        max.write((*s).want);
+        (*s).src.add(8)
+    }
+}
+
+/// Hands the stepped reader in `r`'s chain the result of the `fill` the
+/// emitted code called for its [`NEED`]: `n` as a fill thunk returns
+/// it, and the buffer at `out` when `n` is not negative. Its next refill
+/// takes it as if its thunk had just returned it.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_reader_supply(r: *mut Reader, n: i64, out: *const Str) {
+    let s = innermost(r);
+    // SAFETY: a live reader; the thunk wrote a buffer at `out` when it
+    // gave a length.
+    unsafe {
+        let buf = if n >= 0 { out.read() } else { empty() };
+        if let Some((_, old)) = (*s).supplied.replace((n, buf)) {
+            agl_rt_str_release(old.ptr);
+        }
+        (*s).want = 0;
+    }
+}
+
+/// `Reader.boxed`: the package reader at the end of `r`'s chain calls
+/// its `fill` through thunk `fill` from now on, the one indirect call per
+/// refill DOC-SPEC 13 allows `boxed()`. A chain over memory is unchanged.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_reader_boxed(r: *mut Reader, fill: Fill) {
+    let s = innermost(r);
+    // SAFETY: a live reader.
+    unsafe {
+        if (*s).kind == Kind::Package {
+            (*s).fill = Some(fill);
+        }
+    }
+}
+
+/// Keeps `member`'s `acc` and `total` on `r` for its next call, and
+/// gives [`NEED`].
+fn save(r: *mut Reader, member: Member, acc: Gathered, total: i64) -> i32 {
+    // SAFETY: a live reader, whose kept progress the member's `resume`
+    // took on entry.
+    unsafe { (*r).saved = Some(Saved { member, acc, total }) };
+    NEED
+}
+
+/// The progress `member` kept on `r` when it gave [`NEED`], if any.
+///
+/// The emitted driver calls the member again right after it supplies
+/// the fill, with no switch point between the [`NEED`] and the call, and
+/// no std source is stepped: so what is kept is the calling member's.
+/// Progress another member kept is released, not resumed, should that
+/// premise ever break.
+fn resume(r: *mut Reader, member: Member) -> Option<Saved> {
+    // SAFETY: a live reader.
+    let s = unsafe { (*r).saved.take() }?;
+    if s.member == member {
+        return Some(s);
+    }
+    agl_rt_str_release(s.acc.p);
+    None
 }
 
 /// The last owner of reader `r` went: its source is abandoned and its
@@ -236,6 +361,12 @@ pub extern "C" fn agl_rt_reader_drop(r: *mut u8) {
     unsafe {
         count::release((*r).src, (*r).src_drop);
         agl_rt_str_release((*r).buf.ptr);
+        if let Some((_, b)) = (*r).supplied.take() {
+            agl_rt_str_release(b.ptr);
+        }
+        if let Some(s) = (*r).saved.take() {
+            agl_rt_str_release(s.acc.p);
+        }
     }
 }
 
@@ -259,22 +390,38 @@ pub extern "C" fn agl_rt_reader_close(r: *mut Reader) {
 /// `max` bytes (ST-5); an inner reader's codes pass through unchanged.
 fn src_fill(r: *mut Reader, max: i64, out: *mut Str, err: *mut u8, site: i32) -> i32 {
     // SAFETY: a live reader.
-    let (src, fill, nested) = unsafe { ((*r).src, (*r).fill, (*r).nested) };
+    let (src, fill, kind) = unsafe { ((*r).src, (*r).fill, (*r).kind) };
     if src.is_null() {
         return NONE;
     }
-    if nested {
-        return agl_rt_reader_read(src.cast(), max, out, err, site);
-    }
-    let Some(fill) = fill else {
-        return if memory_take(src.cast(), max, out) {
-            SOME
-        } else {
-            NONE
-        };
+    let n = match (kind, fill) {
+        (Kind::Nested, _) => return agl_rt_reader_read(src.cast(), max, out, err, site),
+        (Kind::Memory, _) => {
+            return if memory_take(src.cast(), max, out) {
+                SOME
+            } else {
+                NONE
+            };
+        }
+        // SAFETY: the box's value follows its count word.
+        (Kind::Package, Some(fill)) => fill(unsafe { src.add(8) }, out, max, err, site),
+        // A stepped reader: the result the driver supplied, else ask.
+        // SAFETY: a live reader and a slot for a `Str`.
+        (Kind::Package, None) => match unsafe { (*r).supplied.take() } {
+            Some((n, buf)) => {
+                if n >= 0 {
+                    // SAFETY: a slot for a `Str`.
+                    unsafe { out.write(buf) };
+                }
+                n
+            }
+            None => {
+                // SAFETY: a live reader.
+                unsafe { (*r).want = max };
+                return NEED;
+            }
+        },
     };
-    // SAFETY: the box's value follows its count word.
-    let n = fill(unsafe { src.add(8) }, out, max, err, site);
     if n == FILL_NONE {
         return NONE;
     }
@@ -382,6 +529,8 @@ impl Gathered {
             return;
         }
         let need = self.len.saturating_add(b.len());
+        #[cfg(test)]
+        tests::note_copied(b.len() + if need > self.cap { self.len } else { 0 });
         if need > self.cap {
             let cap = need.max(self.cap.saturating_mul(2)).max(64);
             let p = text_buf(cap);
@@ -410,11 +559,12 @@ pub extern "C" fn agl_rt_reader_read_line(
     err: *mut u8,
     site: i32,
 ) -> i32 {
-    let mut acc = Gathered::new();
+    let mut acc = resume(r, Member::Line).map_or_else(Gathered::new, |s| s.acc);
     let line = loop {
         match refill(r, err, site) {
             SOME => {}
             NONE if acc.len > 0 => break acc.done(),
+            NEED => return save(r, Member::Line, acc, 0),
             st => {
                 agl_rt_str_release(acc.p);
                 return st;
@@ -468,11 +618,21 @@ fn top_up(r: *mut Reader, want: i64, err: *mut u8, site: i32) -> i32 {
     }
     // SAFETY: a live reader.
     let size = unsafe { (*r).size };
-    let mut acc = Gathered::new();
-    acc.push(buffered(r));
+    // Resumed, the unread bytes are in `acc` already.
+    let mut acc = resume(r, Member::TopUp).map_or_else(
+        || {
+            let mut a = Gathered::new();
+            a.push(buffered(r));
+            a
+        },
+        |s| s.acc,
+    );
     let st = loop {
         let mut got = empty();
         let st = src_fill(r, size.max(want - acc.len as i64), &mut got, err, site);
+        if st == NEED {
+            return save(r, Member::TopUp, acc, 0);
+        }
         if st != SOME {
             break st;
         }
@@ -574,11 +734,12 @@ pub extern "C" fn agl_rt_reader_read_until(
 ) -> i32 {
     let d = u8::try_from(delimiter).ok();
     let max = usize::try_from(max).unwrap_or(0);
-    let mut acc = Gathered::new();
+    let mut acc = resume(r, Member::Until).map_or_else(Gathered::new, |s| s.acc);
     loop {
         match refill(r, err, site) {
             SOME => {}
             NONE if acc.len > 0 => break,
+            NEED => return save(r, Member::Until, acc, 0),
             st => {
                 agl_rt_str_release(acc.p);
                 return st;
@@ -621,12 +782,13 @@ pub extern "C" fn agl_rt_reader_read_all(
     let max = usize::try_from(max).unwrap_or(0);
     // SAFETY: a live reader.
     let size = unsafe { (*r).size };
-    let mut acc = Gathered::new();
+    let mut acc = resume(r, Member::All).map_or_else(Gathered::new, |s| s.acc);
     loop {
         let mut got = empty();
         match agl_rt_reader_read(r, size, &mut got, err, site) {
             SOME => {}
             NONE => break,
+            NEED => return save(r, Member::All, acc, 0),
             st => {
                 agl_rt_str_release(acc.p);
                 return st;
@@ -909,7 +1071,7 @@ pub extern "C" fn agl_rt_copy_to(
     err: *mut u8,
     site: i32,
 ) -> i32 {
-    let mut total: i64 = 0;
+    let mut total: i64 = resume(r, Member::Copy).map_or(0, |s| s.total);
     loop {
         let mut data = empty();
         match agl_rt_reader_read(r, chunk.max(1), &mut data, err, site) {
@@ -919,6 +1081,7 @@ pub extern "C" fn agl_rt_copy_to(
                 unsafe { out.write(total) };
                 return OK;
             }
+            NEED => return save(r, Member::Copy, Gathered::new(), total),
             st => return st,
         }
         total = total.saturating_add(data.len);
@@ -968,7 +1131,7 @@ mod tests {
             (NONE, SOME, ERR, CONTRACT, NOT_UTF8, TRAP, ENDED, TOO_LONG),
             (0, 1, 2, 3, 4, 5, 6, 7)
         );
-        assert_eq!((OK, KEPT), (0, 8));
+        assert_eq!((OK, KEPT, NEED), (0, 8, 16));
         assert_eq!((FILL_NONE, FILL_ERR, FILL_TRAP), (-1, -2, -3));
     }
 
@@ -1067,48 +1230,282 @@ mod tests {
         agl_rt_reader_drop(r.cast());
     }
 
-    #[test]
-    fn a_top_up_over_one_byte_fills_is_linear_and_in_order() {
-        /// A package `fill` giving one digit a call, the next of a counter
-        /// kept in the box's value.
-        extern "C" fn digit(
-            v: *mut u8,
-            out: *mut Str,
-            _max: i64,
-            _err: *mut u8,
-            _site: i32,
-        ) -> i64 {
-            // SAFETY: the box's value is the counter; `out` is a slot.
-            unsafe {
-                let n = v.cast::<i64>().read();
-                v.cast::<i64>().write(n + 1);
-                out.write(text(&[b'0' + (n % 10) as u8]));
-            }
-            1
-        }
+    std::thread_local! {
+        /// The bytes [`Gathered::push`] copied: appended, and moved when
+        /// its buffer grew.
+        static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    pub(super) fn note_copied(n: usize) {
+        COPIED.with(|c| c.set(c.get() + n));
+    }
+
+    /// A box `{ count, value }` whose value is a counter at 0.
+    fn counter_box() -> *mut u8 {
         let b = new_obj(16);
         // SAFETY: a fresh box: its count word, then the counter.
         unsafe {
             b.cast::<i64>().write(1);
             b.add(8).cast::<i64>().write(0);
         }
-        let r = agl_rt_reader_package(b, None, digit, 1);
-        let mut err = [0u8; 64];
+        b
+    }
+
+    /// Calls `call` until it gives no [`NEED`], each time calling `fill`
+    /// for the stepped reader in `r`'s chain and supplying its result, as
+    /// the emitted driver does (design 759). With no `fill`, a [`NEED`]
+    /// fails the test.
+    fn drive(r: *mut Reader, fill: Option<Fill>, e: *mut u8, mut call: impl FnMut() -> i32) -> i32 {
+        loop {
+            let st = call();
+            if st != NEED {
+                return st;
+            }
+            let fill = fill.expect("a boxed reader never asks");
+            let mut max = 0;
+            let v = agl_rt_reader_needy(r, &mut max);
+            assert!(!v.is_null());
+            let mut buf = empty();
+            let k = fill(v, &mut buf, max, e, 0);
+            agl_rt_reader_supply(r, k, &buf);
+        }
+    }
+
+    /// A package `fill` giving one digit a call, the next of a counter
+    /// kept in the box's value.
+    extern "C" fn digit(v: *mut u8, out: *mut Str, _max: i64, _err: *mut u8, _site: i32) -> i64 {
+        // SAFETY: the box's value is the counter; `out` is a slot.
+        unsafe {
+            let n = v.cast::<i64>().read();
+            v.cast::<i64>().write(n + 1);
+            out.write(text(&[b'0' + (n % 10) as u8]));
+        }
+        1
+    }
+
+    /// A million one-byte fills topped up into one buffer copy each byte
+    /// a bounded number of times, the reader boxed or stepped: a stepped
+    /// `top_up` keeps what it gathered across its [`NEED`]s rather than
+    /// copying it again on each call.
+    #[test]
+    fn a_top_up_over_one_byte_fills_is_linear_and_in_order() {
+        let _g = count::serial();
+        let n: i64 = 1_000_000;
+        for boxed in [true, false] {
+            let live = count::stats()[0];
+            let r = agl_rt_reader_package(counter_box(), None, 1);
+            if boxed {
+                agl_rt_reader_boxed(r, digit);
+            }
+            let mut err = [0u8; 64];
+            let e = err.as_mut_ptr();
+            let mut out = empty();
+            COPIED.with(|c| c.set(0));
+            let fill = (!boxed).then_some(digit as Fill);
+            let st = drive(r, fill, e, || {
+                agl_rt_reader_read_exact(r, n, &mut out, e, 0)
+            });
+            assert_eq!(st, SOME, "boxed {boxed}");
+            // Appending is `n`; regrowing by doubling moves under `n` more.
+            let copied = COPIED.with(std::cell::Cell::get);
+            assert!(copied < 3 * n as usize, "boxed {boxed}: {copied} copied");
+            let got = view(&out);
+            assert_eq!(got.len(), n as usize);
+            assert_eq!(got.get(..12), Some(&b"012345678901"[..]));
+            agl_rt_str_release(out.ptr);
+            count::release(r.cast(), Some(agl_rt_reader_drop));
+            assert_eq!(count::stats()[0], live, "boxed {boxed}");
+        }
+    }
+
+    /// A stepped reader dropped with a member's progress and a supplied
+    /// fill waiting on it releases both, and a second `supply` releases
+    /// the first: nothing is left live.
+    #[test]
+    fn a_stepped_reader_dropped_mid_member_leaves_nothing_live() {
+        let _g = count::serial();
+        let live = count::stats()[0];
+        let r = agl_rt_reader_package(counter_box(), None, 4);
+        let mut err = [0u8; 8];
+        let e = err.as_mut_ptr();
         let mut out = empty();
-        // Copying every byte buffered so far on each fill took seconds
-        // here; gathering them once takes milliseconds.
-        let n = 1_000_000;
-        let start = std::time::Instant::now();
-        assert_eq!(
-            agl_rt_reader_read_exact(r, n, &mut out, err.as_mut_ptr(), 0),
-            SOME
-        );
-        assert!(start.elapsed() < std::time::Duration::from_secs(2));
-        let got = view(&out);
-        assert_eq!(got.len(), n as usize);
-        assert_eq!(got.get(..12), Some(&b"012345678901"[..]));
+        assert_eq!(agl_rt_reader_read_line(r, &mut out, e, 0), NEED);
+        agl_rt_reader_supply(r, 2, &text(b"ab"));
+        // The line has `ab` gathered when it asks again.
+        assert_eq!(agl_rt_reader_read_line(r, &mut out, e, 0), NEED);
+        agl_rt_reader_supply(r, 1, &text(b"c"));
+        agl_rt_reader_supply(r, 1, &text(b"d"));
+        count::release(r.cast(), Some(agl_rt_reader_drop));
+        assert_eq!(count::stats()[0], live);
+    }
+
+    /// Progress one member kept is released, not resumed, by another.
+    #[test]
+    fn a_member_does_not_resume_another_members_progress() {
+        let _g = count::serial();
+        let live = count::stats()[0];
+        let r = agl_rt_reader_package(counter_box(), None, 4);
+        let mut err = [0u8; 8];
+        let e = err.as_mut_ptr();
+        let mut out = empty();
+        assert_eq!(agl_rt_reader_read_line(r, &mut out, e, 0), NEED);
+        agl_rt_reader_supply(r, 2, &text(b"ab"));
+        assert_eq!(agl_rt_reader_read_line(r, &mut out, e, 0), NEED);
+        agl_rt_reader_supply(r, 3, &text(b"cd;"));
+        let semi = i64::from(b';');
+        assert_eq!(agl_rt_reader_read_until(r, semi, 20, &mut out, e, 0), SOME);
+        assert_eq!(view(&out), b"cd;");
         agl_rt_str_release(out.ptr);
+        count::release(r.cast(), Some(agl_rt_reader_drop));
+        assert_eq!(count::stats()[0], live);
+    }
+
+    /// `needy` finds no stepped reader in a chain over memory, nor in a
+    /// package reader once closed, and leaves `max` alone.
+    #[test]
+    fn needy_is_null_with_no_open_package_reader() {
+        let _g = count::serial();
+        let live = count::stats()[0];
+        let d = text(b"x");
+        let m = agl_rt_memory(&d);
+        agl_rt_str_release(d.ptr);
+        let over_memory = agl_rt_reader_memory(m, 4);
+        count::release(m.cast(), Some(agl_rt_memory_drop));
+        let closed = agl_rt_reader_package(counter_box(), None, 4);
+        agl_rt_reader_close(closed);
+        for r in [over_memory, closed] {
+            let mut max = 7;
+            assert!(agl_rt_reader_needy(r, &mut max).is_null());
+            assert_eq!(max, 7);
+            count::release(r.cast(), Some(agl_rt_reader_drop));
+        }
+        assert_eq!(count::stats()[0], live);
+    }
+
+    /// One call of [`scripted`]: its bytes, at most `max` of them, or
+    /// `None` for an error.
+    const SCRIPT: [Option<&[u8]>; 11] = [
+        Some(b"one\ntw"),
+        Some(b"o\nabcdefgh"),
+        Some(b"ij;kl"),
+        Some(b"mn"),
+        None,
+        Some(b"pq\nrs"),
+        Some(b"tuv"),
+        None,
+        Some(b"wxyz"),
+        Some(b""),
+        Some(b"end\n"),
+    ];
+
+    std::thread_local! {
+        /// Each `max` [`scripted`] was called with.
+        static MAXES: std::cell::RefCell<Vec<i64>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// A package `fill` following [`SCRIPT`] by the call count in the
+    /// box's value; past it, the end. An empty step breaks the contract.
+    extern "C" fn scripted(v: *mut u8, out: *mut Str, max: i64, err: *mut u8, _site: i32) -> i64 {
+        MAXES.with(|m| m.borrow_mut().push(max));
+        // SAFETY: the box's value is the counter; `out` is a slot and
+        // `err` one of 8 bytes here.
+        unsafe {
+            let n = v.cast::<i64>().read();
+            v.cast::<i64>().write(n + 1);
+            match SCRIPT.get(n as usize) {
+                None => FILL_NONE,
+                Some(None) => {
+                    err.cast::<i64>().write(99);
+                    FILL_ERR
+                }
+                Some(Some(b)) => {
+                    let b = b.get(..(max as usize).min(b.len())).unwrap_or_default();
+                    out.write(text(b));
+                    b.len() as i64
+                }
+            }
+        }
+    }
+
+    /// Every refilling member in turn over a reader over a package
+    /// source of [`scripted`], nested in a second reader when `nested`:
+    /// each member's code and bytes, and the `max` of every fill. Stepped
+    /// unless `boxed`, a Rust driver standing for the emitted one.
+    fn script_run(boxed: bool, nested: bool) -> (Vec<(i32, Vec<u8>)>, Vec<i64>) {
+        MAXES.with(|m| m.borrow_mut().clear());
+        let b = new_obj(16);
+        // SAFETY: a fresh box: its count word, then the counter.
+        unsafe {
+            b.cast::<i64>().write(1);
+            b.add(8).cast::<i64>().write(0);
+        }
+        let inner = agl_rt_reader_package(b, None, 3);
+        let r = if nested {
+            let r = agl_rt_reader_reader(inner, 4);
+            agl_rt_reader_drop(inner.cast());
+            r
+        } else {
+            inner
+        };
+        if boxed {
+            agl_rt_reader_boxed(r, scripted);
+        }
+        let w = new_writer(
+            sink_box(),
+            None,
+            Some((note_drain, no_finish)),
+            2,
+            (8, None, None),
+        );
+        let mut err = [0u8; 8];
+        let e = err.as_mut_ptr();
+        let mut got = Vec::new();
+        for step in 0..12 {
+            let mut out = empty();
+            let mut n: i64 = 0;
+            let call = || match step {
+                0 | 1 | 6 | 11 => agl_rt_reader_read_line(r, &mut out, e, 0),
+                2 => agl_rt_reader_peek(r, 4, &mut out, e, 0),
+                3 => agl_rt_reader_read_exact(r, 5, &mut out, e, 0),
+                4 => agl_rt_reader_read_until(r, i64::from(b';'), 20, &mut out, e, 0),
+                5 => agl_rt_reader_read(r, 2, &mut out, e, 0),
+                7 => agl_rt_copy_to(r, w, 3, &mut n, e, 0),
+                8 => agl_rt_reader_read(r, 9, &mut out, e, 0),
+                9 => agl_rt_reader_read_all(r, 100, &mut out, e, 0),
+                _ => agl_rt_reader_peek(r, 2, &mut out, e, 0),
+            };
+            let st = drive(r, (!boxed).then_some(scripted as Fill), e, call);
+            let bytes = match (st, step) {
+                (OK, 7) => n.to_string().into_bytes(),
+                (SOME, _) => view(&out).to_vec(),
+                _ => Vec::new(),
+            };
+            got.push((st, bytes));
+        }
         agl_rt_reader_drop(r.cast());
+        agl_rt_writer_drop(w.cast());
+        (got, MAXES.with(|m| m.borrow().clone()))
+    }
+
+    /// Design 759: a stepped reader, its `fill` called by a driver, gives
+    /// every member the same bytes and codes, and asks for the same `max`
+    /// each time, as the same reader calling its thunk; an error mid-line
+    /// and a broken contract included.
+    #[test]
+    fn a_stepped_reader_reads_as_a_boxed_one() {
+        let _g = count::serial();
+        for nested in [false, true] {
+            let boxed = script_run(true, nested);
+            let stepped = script_run(false, nested);
+            assert_eq!(stepped, boxed, "nested {nested}");
+            let codes: Vec<i32> = boxed.0.iter().map(|(c, _)| *c).collect();
+            assert!(codes.contains(&ERR), "{codes:?}");
+            assert!(codes.contains(&CONTRACT), "{codes:?}");
+            // A fill drops what passes its `max`: 3 for the inner buffer,
+            // 4 when the outer one reads past it.
+            let first: &[u8] = if nested { b"one" } else { b"oneo" };
+            assert_eq!(boxed.0.first().map(|(_, b)| b.as_slice()), Some(first));
+        }
     }
 
     std::thread_local! {

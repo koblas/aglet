@@ -1,0 +1,6 @@
+{"level":"info","message":"Get http://api.test:8080/items?id=3 0 0"}
+{"level":"info","message":"Post http://api.test:8080/items 1 8"}
+{"level":"info","message":"Head http://API.test:8080/h 0 0"}
+{"level":"info","message":"Get http://api.test:8080/boom 0 0"}
+{"level":"error","message":"the handler trapped","trap":"Overflow: the result does not fit `Int`","at":"src/main.agl:18:30"}
+{"level":"info","message":"Get http://api.test:8080/after 0 0"}
