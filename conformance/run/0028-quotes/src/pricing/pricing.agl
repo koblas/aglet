@@ -1,0 +1,19 @@
+module quotes.pricing
+
+import std.time
+
+// A fake price service: it answers `price` after `delay` on the clock.
+pub type Service<M> = { delay: time.Duration, price: M }
+
+pub type Error = | Interrupted
+
+impl Show for Error {
+  fn show(self) -> String { "pricing: interrupted" }
+}
+
+pub fn lookup<S, M>(io: Io, service: Service<M>, sku: S) -> Result<M, Error> {
+  if io.clock.sleep(service.delay).is_err() {
+    return Err(Interrupted)
+  }
+  return Ok(service.price)
+}
