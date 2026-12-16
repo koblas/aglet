@@ -1,0 +1,15 @@
+module app
+
+// A `break` in a deferred call's argument names a loop around the `defer`,
+// not around the exit that runs it (ST-14, design 763): here there is none,
+// though the `return` that runs the call is inside a `for`.
+
+fn pass(n: Int) -> Int { n }
+
+fn f(xs: List<Int>) -> Int {
+  defer pass(if xs.len() > 1 { break } else { 1 })
+  for x in xs {
+    return x
+  }
+  return 0
+}

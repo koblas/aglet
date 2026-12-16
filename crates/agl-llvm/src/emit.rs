@@ -37,6 +37,12 @@ type R<T> = Result<T, BuildError>;
 /// How deep a type is laid out or an expression emitted before refusing.
 const MAX_DEPTH: usize = 2_000;
 
+/// How many walks of deferred calls may run one inside another, each
+/// started by a deferred call that leaves (design 763, BK-57). Each such
+/// call copies the walk of the blocks outside it, so code doubles per
+/// level; past this the build refuses (BK-4).
+const MAX_DEFER_NESTING: usize = 8;
+
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
 const SITE_KINDS: usize = 22;
@@ -935,8 +941,9 @@ struct Loop {
     /// The list a `for` holds while it runs, released by an exit that
     /// leaves the loop past its end (design 714).
     count: Option<V>,
-    /// How many blocks were open outside the body: `break` and `continue`
-    /// emit the calls deferred by those past it.
+    /// How many blocks of [`Fn::defers`], as it stood when the loop
+    /// opened, were open outside the body: `break` and `continue` emit
+    /// the calls deferred by those past it.
     defers: usize,
 }
 
@@ -1004,13 +1011,16 @@ struct Fn<'m, 'p> {
     /// Places only emitted code owns while it runs, released by a trap
     /// unwinding from inside it ([`Fn::guarded`]).
     transient: Vec<(String, ValTy)>,
-    /// The calls each open block deferred, outermost block first, each
-    /// block's in the order written: every normal exit emits those it
-    /// leaves inline, innermost first, newest first (design 712).
-    defers: Vec<Vec<Expr>>,
-    /// While deferred calls are emitted, how many loops were open: a
-    /// deferred call may not leave its block but by a failing `?`.
-    in_defer: Option<usize>,
+    /// Each open block, outermost first: how many loops were open when it
+    /// opened, and the calls it deferred in the order written. Every
+    /// normal exit emits those it leaves inline, innermost first, newest
+    /// first (design 712); while block `j`'s calls are emitted this is cut
+    /// to blocks `0..j` (design 763).
+    defers: Vec<(usize, Vec<Expr>)>,
+    /// While deferred calls are emitted, the ranges of `loops` their
+    /// arguments cannot see: those opened inside the deferring block
+    /// before the walk. `break n` and `continue n` count the rest.
+    skips: Vec<(usize, usize)>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -1076,7 +1086,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             eh: false,
             transient: Vec::new(),
             defers: Vec::new(),
-            in_defer: None,
+            skips: Vec::new(),
         }
     }
 
@@ -1458,42 +1468,58 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// newest first, each evaluated here (RS-17). `v`, the exit's owned
     /// value, is held meanwhile, so a deferred `?` that fails, which leaves
     /// as any `?` does and skips the calls not yet run, releases it.
+    ///
+    /// While block `j`'s calls are emitted, `defers` is cut to blocks
+    /// `0..j` and the loops opened inside block `j` are skipped, so a call
+    /// that leaves (ST-14) runs only the calls of the blocks outside `j`,
+    /// and counts its `break n` from the `defer` (design 763).
     fn deferred_with(&mut self, v: &V, from: usize) -> R<()> {
-        let calls: Vec<Expr> = self
+        let none = self
             .defers
             .get(from..)
             .unwrap_or_default()
             .iter()
-            .rev()
-            .flat_map(|b| b.iter().rev())
-            .cloned()
-            .collect();
-        if calls.is_empty() || matches!(v.ty, ValTy::Never) {
+            .all(|(_, b)| b.is_empty());
+        if none || matches!(v.ty, ValTy::Never) {
             return Ok(());
         }
+        if self.skips.len() >= MAX_DEFER_NESTING {
+            // Placed at the innermost expression with a location: the
+            // exit inside the deferred call that leaves.
+            return no("deferred calls that leave, nested this deep", None);
+        }
         let held = self.hold(v)?;
-        let outer = self.in_defer;
         let open = self.loops.len();
-        self.in_defer = Some(outer.map_or(open, |n| n.min(open)));
-        let mut r = Ok(true);
-        for c in &calls {
-            r = self.expr(c, None).and_then(|d| {
-                if matches!(d.ty, ValTy::Never) {
-                    // The calls after one that never returns are unreachable.
-                    return Ok(false);
-                }
-                if !list::reads_place(c) {
-                    self.release(&d)?;
-                }
-                Ok(true)
-            });
-            if !matches!(r, Ok(true)) {
+        for j in (from..self.defers.len()).rev() {
+            let cut = self.defers.split_off(j);
+            let Some((base, calls)) = cut.first() else {
+                continue;
+            };
+            self.skips.push((*base, open));
+            let r = self.deferred_calls(calls);
+            self.skips.pop();
+            self.defers.truncate(j);
+            self.defers.extend(cut);
+            if !r? {
+                // The calls after one that never returns are unreachable.
                 break;
             }
         }
-        self.in_defer = outer;
-        r?;
         self.unhold(held, false)
+    }
+
+    /// Emits `calls`, newest first; false once one never returns.
+    fn deferred_calls(&mut self, calls: &[Expr]) -> R<bool> {
+        for c in calls.iter().rev() {
+            let d = self.expr(c, None)?;
+            if matches!(d.ty, ValTy::Never) {
+                return Ok(false);
+            }
+            if !list::reads_place(c) {
+                self.release(&d)?;
+            }
+        }
+        Ok(true)
     }
 
     /// Stores the zero value of `t` at `p`.
@@ -2641,7 +2667,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Block { stmts, tail } => {
                 self.scopes.push(Vec::new());
-                self.defers.push(Vec::new());
+                self.defers.push((self.loops.len(), Vec::new()));
                 for s in stmts {
                     self.stmt(s)?;
                 }
@@ -2675,9 +2701,6 @@ impl<'m, 'p> Fn<'m, 'p> {
                 Ok(v)
             }
             Expr::Return(v) => {
-                if self.in_defer.is_some() {
-                    return no("a deferred call that leaves its block", None);
-                }
                 let r = self.ret.clone();
                 let v = match v {
                     Some(x) => {
@@ -2693,15 +2716,17 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Break(n) | Expr::Continue(n) => {
                 let brk = matches!(e, Expr::Break(_));
-                let ix = self.loops.len().checked_sub(1 + *n as usize);
+                // Inside a deferred call, `n` counts the loops around the
+                // `defer`, not those the exit being run opened (design 763).
+                let ix = (0..self.loops.len())
+                    .rev()
+                    .filter(|i| !self.skips.iter().any(|(a, b)| (*a..*b).contains(i)))
+                    .nth(*n as usize);
                 let Some(l) = ix.and_then(|i| self.loops.get(i)) else {
                     return no("a `break` outside a loop", Some(self.f.loc));
                 };
                 let target = if brk { l.end.clone() } else { l.cont.clone() };
                 let (depth, blocks) = (l.depth, l.defers);
-                if self.in_defer.zip(ix).is_some_and(|(open, i)| i < open) {
-                    return no("a deferred call that leaves its block", None);
-                }
                 self.deferred_with(&V::unit(), blocks)?;
                 // Leaves the body's scopes and every inner loop, whose
                 // lists it releases (design 714).
@@ -3283,7 +3308,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             } => self.guard(pat, value, els)?,
             Stmt::Defer(call) => match self.defers.last_mut() {
                 // Emitted at each normal exit of its block ([`Fn::deferred_with`]).
-                Some(block) => block.push(call.clone()),
+                Some((_, block)) => block.push(call.clone()),
                 None => return no(describe_stmt(s), Some(self.f.loc)),
             },
             other => return no(describe_stmt(other), Some(self.f.loc)),
@@ -5157,5 +5182,36 @@ mod tests {
             "f",
         );
         assert_eq!(div_guards(&f), (0, 1), "{f}");
+    }
+
+    /// `run` with `levels` blocks nested, each deferring a call that
+    /// returns, and a `return` in the innermost one.
+    fn nested_leaving_defers(levels: usize) -> (Program, R<String>) {
+        let mut body = String::new();
+        for i in 1..=levels {
+            body.push_str(&format!(
+                "if n > 0 {{\ndefer pass(if n > {i} {{ return {i} }} else {{ 0 }})\n"
+            ));
+        }
+        body.push_str("return 99\n");
+        body.push_str(&"}\n".repeat(levels));
+        emit(&format!(
+            "fn pass(n: Int) -> Int {{ n }}\n\nfn run(n: Int) -> Int {{\n{body}return 0\n}}\n\n{MAIN}"
+        ))
+    }
+
+    /// Code doubles per level of leaving defers (design 763), so the build
+    /// emits eight and refuses nine (BK-4, BK-57).
+    #[test]
+    fn leaving_defers_nested_past_eight_are_refused() {
+        let (_, ir) = nested_leaving_defers(MAX_DEFER_NESTING);
+        assert!(ir.is_ok(), "{:?}", ir.err());
+        let (prog, ir) = nested_leaving_defers(MAX_DEFER_NESTING + 1);
+        let text = ir.unwrap_err().text(&prog);
+        assert!(
+            text.contains("deferred calls that leave, nested this deep"),
+            "{text}"
+        );
+        assert!(text.starts_with("agl: src/main.agl:"), "{text}");
     }
 }

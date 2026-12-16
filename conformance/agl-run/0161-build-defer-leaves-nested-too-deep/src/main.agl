@@ -1,0 +1,45 @@
+module app
+
+// Deferred calls that leave, nested nine blocks deep: each leaving call
+// copies the walk of the blocks outside it, so code doubles per level.
+// `agl build` refuses past eight (BK-4, BK-57, design 763); `agl run`
+// runs it.
+
+fn pass(n: Int) -> Int { n }
+
+fn deep(k: Int) -> Int {
+  if k > 0 {
+    defer pass(if k > 1 { return 1 } else { 0 })
+    if k > 0 {
+      defer pass(if k > 2 { return 2 } else { 0 })
+      if k > 0 {
+        defer pass(if k > 3 { return 3 } else { 0 })
+        if k > 0 {
+          defer pass(if k > 4 { return 4 } else { 0 })
+          if k > 0 {
+            defer pass(if k > 5 { return 5 } else { 0 })
+            if k > 0 {
+              defer pass(if k > 6 { return 6 } else { 0 })
+              if k > 0 {
+                defer pass(if k > 7 { return 7 } else { 0 })
+                if k > 0 {
+                  defer pass(if k > 8 { return 8 } else { 0 })
+                  if k > 0 {
+                    defer pass(if k > 9 { return 9 } else { 0 })
+                    return 99
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{deep(args.len() + 5)}")?
+  return Ok(())
+}

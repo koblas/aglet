@@ -78,7 +78,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | `Group.lines` and `Group.chunks`, and a resource passed across tasks |
 | `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc`, `Rand`, `Console.read_line`, `http.serve` and `Secure`, which `agl run` does not build yet either |
-| `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | A deferred call that leaves its block, as with a `return` inside an argument |
+| `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | |
 | Generic functions and types, one copy per set of type arguments | |
 | `List`, `Map`, `Set` and `Seq`, with their members; closures and function values | `--release` |
 | `requires` and `ensures`, `?` and the return trace | |
@@ -93,25 +93,22 @@ A refused program stops the build with one line naming what does not compile:
 ```rust title="AGL"
 module app
 
-fn pass(n: Int) -> Int { n }
-
-fn first(io: Io) -> Result<Int, Cancelled> {
-  defer pass(if true { return Ok(1) } else { 2 })
-  return Ok(0)
+fn count(r: Rand) -> Int {
+  return r.bytes(6).len()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  io.console.print(f"{first(io)?}")?
+  io.console.print(f"{count(io.rand)}")?
   return Ok(())
 }
 ```
 
 <!-- agl: exit 2 -->
 ```text title="agl build"
-agl: src/main.agl:6:9: a deferred call that leaves its block is not compiled yet
+agl: src/main.agl:4:10: `Rand.bytes` is not compiled yet
 ```
 
-`agl run` runs such a program in the interpreter.
+`agl run` refuses this one too: `Rand` is not built under the real `Io` yet.
 
 ## Arguments and flags
 

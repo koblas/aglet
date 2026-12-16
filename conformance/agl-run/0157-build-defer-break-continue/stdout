@@ -1,0 +1,35 @@
+break: last a0
+break: first a0
+break: last bc0
+break: function done
+break: 2
+continue: inner last a0
+continue: inner first a0
+continue: body a0
+continue: inner last bc0
+continue: body bc0
+continue: inner last d0
+continue: inner first d0
+continue: body d0
+continue: body x
+continue: 3
+lexical: cell p0
+lexical: cell stop
+lexical: cell r0
+lexical: row of 1 first
+lexical: 102
+labelled: outer body of 2
+labelled: outer body of 1
+labelled: 102
+continue_started: body 0
+continue_started: body 1
+continue_started: 1
+whiles: body 1
+whiles: body 3
+whiles: 4
+ranges: body 0
+ranges: body 2
+ranges: 4
+inside: argument block done
+inside: function done
+inside: 3
