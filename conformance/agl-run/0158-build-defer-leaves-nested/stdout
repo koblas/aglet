@@ -1,0 +1,42 @@
+inner last 0
+inner first 0
+outer last 0
+outer first 0
+body 0
+inner last a0
+outer last a0
+outer first a0
+inner leaves a0
+inner last abc0
+outer last abc0
+outer leaves abc0
+argument_block: inner last 1
+argument_block: argument 1
+argument_block: function 1
+argument_block: end 1
+argument_block: inner last 2
+argument_block: argument 2
+argument_block: function 2
+argument_block: left 2
+break_then_return: body 0
+break_then_return: body 1
+break_then_return: body 2
+break_then_return: function done
+break_then_return: left 2
+break_then_return: body 0
+break_then_return: body 1
+break_then_return: body 2
+break_then_return: function done
+break_then_return: left 2
+block_tail: function 0
+block_tail: tail 0
+block_tail: function 1
+block_tail: left 1
+return_then_break: inner 0
+return_then_break: inner a0
+return_then_break: function done
+returned a0
+return_then_break: inner 0
+return_then_break: inner ab0
+return_then_break: function done
+after loop 0

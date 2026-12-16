@@ -1,0 +1,37 @@
+module app
+
+// A trap inside the argument of a deferred call that could leave is a
+// failure exit: no further deferred call runs, and the cleanup releases
+// what is live, the returned string and both loops' lists included
+// (DOC-SPEC 10 "Defer", design 712 "Pads", design 763).
+
+fn pass(n: Int) -> Int { n }
+
+fn bump(a: Int) -> Int {
+  a + 9223372036854775807
+}
+
+fn say(io: Io, line: String) -> Result<(), Cancelled> {
+  io.console.print(line)?
+  return Ok(())
+}
+
+fn staged(io: Io, rows: List<List<String>>, k: Int) -> Result<String, Cancelled> {
+  defer say(io, "function done")?
+  for row in rows {
+    defer say(io, "row first")?
+    defer pass(if row.len() > 5 { return Ok("left") } else { bump(k) })
+    for cell in row {
+      defer say(io, f"cell {cell}")?
+      return Ok(f"returned {cell}")
+    }
+  }
+  return Ok("none")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let r = staged(io, [[f"a{k}", "b"]], k + 1)?
+  io.console.print(r)?
+  return Ok(())
+}

@@ -1,8 +1,8 @@
 module app
 
 // ST-14: a deferred call that leaves (here through `return` in an
-// argument) ends its own block's deferred calls. `agl build` refuses it
-// (BK-4); it stays on build-skip.
+// argument) ends its own block's deferred calls; the function block's
+// still run. `agl build` compiles it (design 763).
 
 fn pass(n: Int) -> Int { n }
 

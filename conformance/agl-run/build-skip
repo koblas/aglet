@@ -7,7 +7,7 @@
 1013-http-serve-not-built http: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form waits for #736
 1014-secure-rand-not-built secure rand: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form waits for #736
 1015-foreign-not-built foreign code (#435)
-0043-build-defer-call-leaves a deferred call that leaves its block (design 712)
 0122-build-assign-boxed-field-not-built assigning a boxed field, shared and never written in place (BK-12, BK-30)
 1099-build-rand-param-not-built rand: not built under the real `Io` by `agl run` either (AR-6); refused at the member call, not the `Rand` parameter, pinned in `build-stderr` (BK-50)
 0155-build-std-fn-value-not-built a std function other than a stream maker as a value (BK-4, BK-55); its refusal is pinned in `build-stderr`
+0161-build-defer-leaves-nested-too-deep deferred calls that leave, nested past eight blocks (BK-57, design 763)

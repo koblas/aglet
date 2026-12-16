@@ -1,0 +1,168 @@
+module app
+
+// ST-14: a deferred `break` or `continue` ends its own block's deferred
+// calls and replaces the block's flow; the blocks outside, out to the loop
+// body, run theirs. `break n` and `continue n` in the argument count the
+// loops around the `defer`, not around the exit that runs it (design 763).
+
+fn pass(n: Int) -> Int { n }
+
+fn say(io: Io, line: String) -> Result<(), Cancelled> {
+  io.console.print(line)?
+  return Ok(())
+}
+
+fn note(io: Io, line: String) -> Int {
+  match io.console.print(line) {
+    Ok(()) => 1,
+    Err(_) => 0,
+  }
+}
+
+// A deferred `break` ends the loop: the body's earlier calls do not run.
+fn deferred_break(io: Io, names: List<String>) -> Result<Int, Cancelled> {
+  defer say(io, "break: function done")?
+  var seen = 0
+  for name in names {
+    defer say(io, f"break: first {name}")?
+    defer pass(if name.len() > 2 { break } else { 1 })
+    defer say(io, f"break: last {name}")?
+    seen = seen + 1
+  }
+  return Ok(seen)
+}
+
+// A deferred `continue` in an inner block: the loop body's calls still run.
+fn deferred_continue(io: Io, names: List<String>) -> Result<Int, Cancelled> {
+  var seen = 0
+  for name in names {
+    defer say(io, f"continue: body {name}")?
+    if name.len() > 1 {
+      defer say(io, f"continue: inner first {name}")?
+      defer pass(if name.len() > 2 { continue } else { 1 })
+      defer say(io, f"continue: inner last {name}")?
+    }
+    seen = seen + 1
+  }
+  return Ok(seen)
+}
+
+// The walk starts at `break rows` inside the inner loop; the row body's
+// deferred `continue` names `rows`, the loop around its `defer`, and
+// replaces the `break`. The inner loop's list is released.
+fn lexical(io: Io, rows: List<List<String>>) -> Result<Int, Cancelled> {
+  var n = 0
+  rows: for row in rows {
+    defer say(io, f"lexical: row of {row.len()} first")?
+    defer pass(if row.len() > 1 { continue } else { 1 })
+    for cell in row {
+      defer say(io, f"lexical: cell {cell}")?
+      if cell == "stop" {
+        break rows
+      }
+      n = n + 1
+    }
+    n = n + 100
+  }
+  return Ok(n)
+}
+
+// `break mid` from a third loop starts the walk; `mid`'s body defers a
+// `continue outer`, which counts past the loop the walk started in: it
+// skips `n + 100`, where a `continue mid` would not.
+fn labelled(io: Io, rows: List<List<String>>) -> Result<Int, Cancelled> {
+  var n = 0
+  outer: for row in rows {
+    defer say(io, f"labelled: outer body of {row.len()}")?
+    mid: for cell in row {
+      defer pass(if cell.len() > 1 { continue outer } else { 1 })
+      for c in [cell] {
+        if c.len() > 1 {
+          break mid
+        }
+      }
+      n = n + 1
+    }
+    n = n + 100
+  }
+  return Ok(n)
+}
+
+// A body `continue` starts the walk; the body's deferred `break` replaces it.
+fn continue_started(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  var n = 0
+  for x in xs {
+    defer say(io, f"continue_started: body {x}")?
+    defer pass(if x > 1 { break } else { 1 })
+    if x > 0 {
+      continue
+    }
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+// The same over `while` and a range `for`, which keep their own loop records.
+fn whiles(io: Io, limit: Int) -> Result<Int, Cancelled> {
+  var i = 0
+  while i < limit {
+    i = i + 1
+    defer say(io, f"whiles: body {i}")?
+    defer pass(if i == 2 { continue } else if i == 4 { break } else { 1 })
+  }
+  return Ok(i)
+}
+
+fn ranges(io: Io, limit: Int) -> Result<Int, Cancelled> {
+  var seen = 0
+  for i in 0..<limit {
+    defer say(io, f"ranges: body {i}")?
+    defer pass(if i == 1 { continue } else if i == 3 { break } else { 1 })
+    seen = seen + 1
+  }
+  return Ok(seen)
+}
+
+// A `break` aimed at a loop inside the argument is ordinary, and a block
+// inside the argument runs its own deferred calls.
+fn inside(io: Io, names: List<String>) -> Result<Int, Cancelled> {
+  defer say(io, "inside: function done")?
+  defer pass(
+    if names.len() > 0 {
+      defer note(io, "inside: argument block done")
+      var k = 0
+      for name in names {
+        if name.len() > 2 {
+          break
+        }
+        k = k + 1
+      }
+      k
+    } else {
+      0
+    },
+  )
+  return Ok(names.len())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let names = [f"a{k}", f"bc{k}", f"d{k}"]
+  let b = deferred_break(io, names)?
+  io.console.print(f"break: {b}")?
+  let c = deferred_continue(io, [f"a{k}", f"bc{k}", f"d{k}", "x"])?
+  io.console.print(f"continue: {c}")?
+  let l = lexical(io, [[f"p{k}", "stop", "q"], [f"r{k}"]])?
+  io.console.print(f"lexical: {l}")?
+  let lb = labelled(io, [["a", f"b{k}"], ["c"]])?
+  io.console.print(f"labelled: {lb}")?
+  let cs = continue_started(io, [k, k + 1, k + 2, k + 3])?
+  io.console.print(f"continue_started: {cs}")?
+  let w = whiles(io, k + 6)?
+  io.console.print(f"whiles: {w}")?
+  let rg = ranges(io, k + 6)?
+  io.console.print(f"ranges: {rg}")?
+  let i = inside(io, names)?
+  io.console.print(f"inside: {i}")?
+  return Ok(())
+}

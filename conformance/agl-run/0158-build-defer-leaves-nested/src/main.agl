@@ -1,0 +1,130 @@
+module app
+
+// ST-14: a deferred call that leaves while another exit runs the deferred
+// calls replaces that exit, and the value it was carrying is released.
+// A leaving call in an outer block may leave again from inside that walk
+// (design 763).
+
+fn pass(n: Int) -> Int { n }
+
+fn say(io: Io, line: String) -> Result<(), Cancelled> {
+  io.console.print(line)?
+  return Ok(())
+}
+
+// The body's `return` carries a string; the inner block's call leaves
+// with another, and for a long name the function block's call leaves
+// again from inside that walk.
+fn nested(io: Io, name: String) -> Result<String, Cancelled> {
+  defer say(io, f"outer first {name}")?
+  defer pass(if name.len() > 3 { return Ok(f"outer leaves {name}") } else { 1 })
+  defer say(io, f"outer last {name}")?
+  if name.len() > 0 {
+    defer say(io, f"inner first {name}")?
+    defer pass(if name.len() > 1 { return Ok(f"inner leaves {name}") } else { 1 })
+    defer say(io, f"inner last {name}")?
+    return Ok(f"body {name}")
+  }
+  return Ok("end")
+}
+
+fn note(io: Io, line: String) -> Int {
+  match io.console.print(line) {
+    Ok(()) => 1,
+    Err(_) => 0,
+  }
+}
+
+// A block inside the argument has its own deferred call and then leaves:
+// that call runs first, then the function block's.
+fn argument_block(io: Io, k: Int) -> Result<String, Cancelled> {
+  defer say(io, f"argument_block: function {k}")?
+  if k > 0 {
+    defer pass(
+      if k > 0 {
+        defer note(io, f"argument_block: argument {k}")
+        if k > 1 {
+          return Ok(f"argument_block: left {k}")
+        }
+        2
+      } else {
+        0
+      },
+    )
+    defer say(io, f"argument_block: inner last {k}")?
+  }
+  return Ok(f"argument_block: end {k}")
+}
+
+// A deferred `return` replaces a `break` or a `continue`: the nested walk
+// runs the function block's calls, outside the loop, and releases the list.
+fn break_then_return(io: Io, xs: List<Int>; brk: Bool) -> Result<String, Cancelled> {
+  defer say(io, "break_then_return: function done")?
+  for x in xs {
+    defer pass(if x > 1 { return Ok(f"break_then_return: left {x}") } else { 1 })
+    defer say(io, f"break_then_return: body {x}")?
+    if x > 1 {
+      if brk {
+        break
+      }
+      continue
+    }
+  }
+  return Ok("break_then_return: end")
+}
+
+// A deferred `return` replaces a block's end: the block's tail, a string,
+// is released.
+fn block_tail(io: Io, k: Int) -> Result<String, Cancelled> {
+  defer say(io, f"block_tail: function {k}")?
+  let t = if k >= 0 {
+    defer pass(if k > 0 { return Ok(f"block_tail: left {k}") } else { 1 })
+    f"block_tail: tail {k}"
+  } else {
+    "block_tail: negative"
+  }
+  return Ok(t)
+}
+
+// A deferred `break` while a `return` runs the calls: the loop ends, the
+// returned string is released, and the function goes on.
+fn return_then_break(io: Io, names: List<String>) -> Result<String, Cancelled> {
+  defer say(io, "return_then_break: function done")?
+  var last = "none"
+  for name in names {
+    defer pass(if name.len() > 2 { break } else { 1 })
+    if name.len() > 0 {
+      defer say(io, f"return_then_break: inner {name}")?
+      if name.len() > 1 {
+        return Ok(f"returned {name}")
+      }
+    }
+    last = name
+  }
+  return Ok(f"after loop {last}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  for name in [f"{k}", f"a{k}", f"abc{k}"] {
+    let r = nested(io, name)?
+    io.console.print(r)?
+  }
+  for j in [k + 1, k + 2] {
+    let r = argument_block(io, j)?
+    io.console.print(r)?
+  }
+  for brk in [true, false] {
+    let r = break_then_return(io, [k, k + 1, k + 2], brk: brk)?
+    io.console.print(r)?
+  }
+  for j in [k, k + 1] {
+    let r = block_tail(io, j)?
+    io.console.print(r)?
+  }
+  let a = return_then_break(io, [f"{k}", f"a{k}"])?
+  io.console.print(a)?
+  let b = return_then_break(io, [f"{k}", f"ab{k}"])?
+  io.console.print(b)?
+  return Ok(())
+}

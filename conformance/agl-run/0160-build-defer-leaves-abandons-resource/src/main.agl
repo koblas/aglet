@@ -1,0 +1,33 @@
+module app
+
+// ST-14: a deferred call that leaves replaces the exit that ran it, so the
+// value that exit carried is never given away. A resource inside it is
+// abandoned, as on any exit that drops it (design 712 "Resources", design
+// 763). The checker accepts this today, though `Sink` requires `finish`:
+// #771.
+resource type Sink requires finish = { name: String, lines: List<String> }
+
+impl Sink {
+  fn finish(take self) -> Int {
+    self.lines.len()
+  }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn make(name: String; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { 1 })
+  let s = Sink(name: name, lines: [f"{name} line"])
+  return Some(s)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  for leave in [false, true] {
+    match make(f"s{k}", leave: leave) {
+      Some(s) => io.console.print(f"finished {s.finish()}")?,
+      None => io.console.print("none")?,
+    }
+  }
+  return Ok(())
+}

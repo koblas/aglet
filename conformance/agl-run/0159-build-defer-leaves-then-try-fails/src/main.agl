@@ -1,0 +1,46 @@
+module app
+
+// ST-14 with a failing deferred `?`: the inner block's call leaves with a
+// string, then the function block's `?` fails. The failure is the result,
+// the string is released, and the calls before the `?` do not run
+// (DOC-SPEC 10 "Defer", design 763).
+type Problem =
+  | Refused(what: String)
+
+fn pass(n: Int) -> Int { n }
+
+fn say(io: Io, line: String) -> Result<(), Problem> {
+  match io.console.print(line) {
+    Ok(()) => Ok(()),
+    Err(_) => Err(Refused("console")),
+  }
+}
+
+fn check(name: String) -> Result<(), Problem> {
+  if name.len() > 2 {
+    return Err(Refused(name))
+  }
+  return Ok(())
+}
+
+fn run(io: Io, name: String) -> Result<String, Problem> {
+  defer say(io, f"function first {name}")?
+  defer check(name)?
+  if name.len() > 0 {
+    defer say(io, f"inner first {name}")?
+    defer pass(if name.len() > 1 { return Ok(f"inner leaves {name}") } else { 1 })
+    defer say(io, f"inner last {name}")?
+  }
+  return Ok(f"end {name}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  for name in [f"{k}", f"a{k}", f"ab{k}"] {
+    match run(io, name) {
+      Ok(r) => io.console.print(f"ok: {r}")?,
+      Err(Refused(what)) => io.console.print(f"refused {what}")?,
+    }
+  }
+  return Ok(())
+}
