@@ -122,6 +122,15 @@ impl Fn<'_, '_> {
                     ty: ValTy::Duration,
                 })
             }
+            // The clock `io.clock.now()` reads (`emit/cap.rs`), real or virtual.
+            ("Io", "now", []) => {
+                let t = self.t();
+                self.line(&format!("{t} = call i64 @agl_rt_clock_now()"));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Instant,
+                })
+            }
             ("Group", "spawn", [body]) => self.spawn(recv, body, loc),
             ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc),
             ("Group", "chunks", [reader, max]) => self.group_reader(recv, reader, Some(max), loc),

@@ -1,0 +1,18 @@
+module app
+
+import std.time
+
+// `io.now()` reads the same clock as `io.clock.now()`. Wide bounds only: a
+// loaded host can make any step slow (#761), but not by ten minutes, and a
+// since-start clock (the one `io.elapsed()` reads) would be far past that.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let before = io.clock.now()
+  let first = io.now()
+  io.console.print(f"not before the clock: {first.since(before) >= time.ms(0)}")?
+  io.console.print(f"same clock: {first.since(before) < time.minutes(10)}")?
+  io.clock.sleep(time.ms(20))?
+  let second = io.now()
+  io.console.print(f"counts the sleep: {second.since(first) >= time.ms(20)}")?
+  io.console.print(f"agrees after: {io.clock.now().since(second) >= time.ms(0)}")?
+  return Ok(())
+}
