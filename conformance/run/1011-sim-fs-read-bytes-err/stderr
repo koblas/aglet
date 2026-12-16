@@ -1,0 +1,4 @@
+error: NotFound("gone.bin")
+  return trace:
+    src/main.agl:11:11  read_bytes
+    src/main.agl:11:39  ?

@@ -1,0 +1,73 @@
+module app
+
+import std.bytes
+import std.fs
+
+// Each `fs.Error` variant the simulated file system gives (DOC-SPEC 13
+// `std.fs`), in both builds (design 736), with the path as the caller wrote
+// it or the failure's reason.
+fn report<T>(io: Io, what: String, r: Result<T, fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  let got = match r {
+    Ok(_) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(fs.NotFound(p)) => f"NotFound({p})",
+    Err(fs.Denied(p)) => f"Denied({p})",
+    Err(fs.Exists(p)) => f"Exists({p})",
+    Err(fs.Failed(why)) => f"Failed({why})",
+  }
+  io.console.print(f"{what}: {got}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  report(io, "setup dir", io.fs.make_dir("d"))?
+  report(io, "setup file", io.fs.write_string("d/f.txt", content: "x"))?
+  report(io, "setup bytes", io.fs.write_bytes("bad.txt", bytes.from_hex("ff").or(Bytes.empty())))?
+
+  report(io, "read missing", io.fs.read_string("./nope.txt"))?
+  report(io, "read bytes missing", io.fs.read_bytes("no/where"))?
+  report(io, "write under missing dir", io.fs.write_string("no/f.txt", content: "x"))?
+  report(io, "write under a file", io.fs.write_string("d/f.txt/g", content: "x"))?
+  report(io, "list missing", io.fs.list("gone"))?
+  report(io, "stat missing", io.fs.stat("gone"))?
+  report(io, "remove missing", io.fs.remove("gone"))?
+  report(io, "make_dir no parent", io.fs.make_dir("a/b"))?
+  report(io, "rename missing", io.fs.rename(from: "gone", to: "x"))?
+  report(io, "rename to missing dir", io.fs.rename(from: "d/f.txt", to: "no/f.txt"))?
+
+  report(io, "read above root", io.fs.read_string("../etc/passwd"))?
+  report(io, "write above root", io.fs.write_string("d/../../x", content: "x"))?
+  report(io, "remove root", io.fs.remove("/"))?
+  report(io, "rename root", io.fs.rename(from: ".", to: "x"))?
+  report(io, "rename into itself", io.fs.rename(from: "d", to: "d/inner"))?
+  report(io, "rename from above root", io.fs.rename(from: "../x", to: "../y"))?
+  report(io, "rename onto root", io.fs.rename(from: "bad.txt", to: "/"))?
+  report(io, "read bytes above root", io.fs.read_bytes("../x"))?
+  report(io, "write bytes above root", io.fs.write_bytes("../x", Bytes.empty()))?
+  report(io, "list above root", io.fs.list("../x"))?
+  report(io, "stat above root", io.fs.stat("../x"))?
+  report(io, "make_dir above root", io.fs.make_dir("../x"))?
+  report(io, "remove above root", io.fs.remove("../x"))?
+
+  report(io, "rename to above root", io.fs.rename(from: "bad.txt", to: "../y"))?
+  report(io, "remove a dir/..", io.fs.remove("d/.."))?
+  report(io, "make_dir twice", io.fs.make_dir("d"))?
+  report(io, "make_dir of the root", io.fs.make_dir("/"))?
+  report(io, "make_dir over a file", io.fs.make_dir("d/f.txt"))?
+  report(io, "rename onto a dir", io.fs.rename(from: "bad.txt", to: "d"))?
+  report(io, "setup dir e", io.fs.make_dir("e"))?
+  report(io, "rename a dir onto a file", io.fs.rename(from: "e", to: "d/f.txt"))?
+
+  report(io, "read a dir", io.fs.read_string("d"))?
+  report(io, "read bytes of a dir", io.fs.read_bytes("d"))?
+  report(io, "list a file", io.fs.list("d/f.txt"))?
+  report(io, "remove non-empty dir", io.fs.remove("d"))?
+  report(io, "read non-UTF-8", io.fs.read_string("bad.txt"))?
+  report(io, "write over a dir", io.fs.write_string("d", content: "x"))?
+  report(io, "write over root", io.fs.write_bytes("", Bytes.empty()))?
+  report(io, "write over a dir/..", io.fs.write_string("d/..", content: "x"))?
+  report(io, "write bytes under missing dir", io.fs.write_bytes("no/b.bin", Bytes.empty()))?
+
+  report(io, "still there", io.fs.read_string("d/f.txt"))?
+  return Ok(())
+}

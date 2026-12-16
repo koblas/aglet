@@ -148,6 +148,9 @@ impl Fn<'_, '_> {
             ("Bytes", "zeroed", ..) => {
                 self.text_call("agl_rt_bytes_zeroed", &format!("i64 {a}"), ValTy::Bytes)
             }
+            ("bytes", "to_hex", ..) => {
+                self.text_call("agl_rt_to_hex", &format!("ptr {a}"), ValTy::Str)
+            }
             ("bytes", "from_hex", ..) => {
                 let out = self.alloca("%str");
                 let ok = self.t();
