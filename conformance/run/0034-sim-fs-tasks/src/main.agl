@@ -1,0 +1,27 @@
+module app
+
+import std.fs
+
+// Every `Fs` operation is a switch point (DOC-SPEC 11, Simulated row), in
+// both builds (design 736): two seeded tasks write and read their own files,
+// and the trace lists the scheduler's draws between them.
+fn work(io: Io, name: String) -> Result<String, fs.Error | Cancelled> {
+  for i in 0..<3 {
+    io.fs.write_string(f"{name}.txt", content: f"{name} {i}")?
+  }
+  return io.fs.read_string(f"{name}.txt")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  let (a, b) = io.group(fn(g) -> Result<(String, String), fs.Error | Cancelled> {
+    let a = g.spawn(fn(t) { work(t, "a") })
+    let b = g.spawn(fn(t) { work(t, "b") })
+    return Ok((a.join()?, b.join()?))
+  })?
+  io.console.print(a)?
+  io.console.print(b)?
+  for e in io.fs.list("")? {
+    io.console.print(e.name)?
+  }
+  return Ok(())
+}

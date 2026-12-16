@@ -2,8 +2,7 @@ module app
 
 import std.fs
 
-// The simulated `Io`'s file system is in memory: the interpreter runs it,
-// `agl build` does not compile `Fs` yet (run/build-skip).
+// The simulated `Io`'s file system is in memory, in both builds (design 736).
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   io.fs.write_string("data.txt", content: "hello")?
   io.console.print(io.fs.read_string("data.txt")?)?

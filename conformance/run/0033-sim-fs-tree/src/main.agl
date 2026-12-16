@@ -1,0 +1,64 @@
+module app
+
+import std.bytes
+import std.fs
+import std.time
+
+// The simulated file system's tree (DOC-SPEC 13 `std.fs`), in both builds
+// (design 736): directories, `list` in name order with each entry's fields,
+// `stat`, `rename` of a file and of a directory with its contents, `remove`,
+// and bytes that round-trip. `modified` is the virtual clock.
+fn show(e: fs.Entry) -> String {
+  let kind = if e.is_dir { "dir" } else { "file" }
+  return f"{e.name} {kind} {e.size} {e.modified.to_rfc3339()}"
+}
+
+fn print_list(io: Io, path: String) -> Result<(), fs.Error | Cancelled> {
+  io.console.print(f"list {path}:")?
+  for e in io.fs.list(path)? {
+    io.console.print(f"  {show(e)}")?
+  }
+  return Ok(())
+}
+
+// `Fs` as a value (DOC-SPEC 13 `copy_file(files: Fs; …)`).
+fn save(files: Fs, path: String; text: String) -> Result<(), fs.Error | Cancelled> {
+  files.write_string(path, content: text)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.clock.sleep(time.seconds(1))?
+  let root = io.fs.stat("")?
+  io.console.print(f"root {show(root)}")?
+  io.fs.make_dir("docs")?
+  io.clock.sleep(time.seconds(2))?
+  io.fs.write_string("docs/b.txt", content: "bee")?
+  io.fs.write_string("docs/a.txt", content: "a")?
+  io.fs.make_dir("docs/sub")?
+  io.fs.write_string("docs/sub/deep.txt", content: "deep")?
+  save(io.fs, "docs-1.txt", text: "sibling")?
+  print_list(io, "")?
+  print_list(io, "docs")?
+  io.console.print(show(io.fs.stat("./docs/../docs/b.txt")?))?
+
+  io.fs.rename(from: "docs/a.txt", to: "docs/c.txt")?
+  io.fs.rename(from: "docs/sub", to: "moved")?
+  io.fs.write_string("docs/b.txt", content: "replaced")?
+  io.fs.write_string("old.txt", content: "old")?
+  io.fs.write_string("new.txt", content: "new")?
+  io.fs.rename(from: "new.txt", to: "old.txt")?
+  let old = io.fs.read_string("old.txt")?
+  io.console.print(f"renamed over a file: {old}")?
+  print_list(io, "docs")?
+  print_list(io, "moved")?
+  io.console.print(io.fs.read_string("moved/deep.txt")?)?
+  io.console.print(io.fs.read_string("docs/b.txt")?)?
+
+  io.fs.remove("moved/deep.txt")?
+  io.fs.remove("moved")?
+  io.fs.write_bytes("raw.bin", bytes.from_hex("00ff10").or(Bytes.empty()))?
+  let raw = io.fs.read_bytes("raw.bin")?
+  io.console.print(f"{raw.len()} bytes: {bytes.to_hex(raw)}")?
+  print_list(io, "/")?
+  return Ok(())
+}

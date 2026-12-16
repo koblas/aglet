@@ -311,6 +311,30 @@ fn from_hex_into(s: &[u8], out: &mut [u8]) -> bool {
     true
 }
 
+/// The lower-case hex text of `b` into `out`, which holds `2 * b.len()`
+/// (`agl-interp`'s `to_hex`).
+fn to_hex_into(b: &[u8], out: &mut [u8]) {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    for (x, o) in b.iter().zip(out.chunks_mut(2)) {
+        if let [hi, lo] = o {
+            *hi = DIGITS.get(usize::from(x >> 4)).copied().unwrap_or(b'0');
+            *lo = DIGITS.get(usize::from(x & 15)).copied().unwrap_or(b'0');
+        }
+    }
+}
+
+/// `bytes.to_hex(b)`: a new string to `out`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_to_hex(out: *mut Str, b: *const Str) {
+    let b = bytes(b);
+    let n = b.len().saturating_mul(2);
+    let p = text_buf(n);
+    // SAFETY: `p` holds `n` bytes.
+    to_hex_into(b, unsafe { core::slice::from_raw_parts_mut(p, n) });
+    put_str(out, p, n);
+}
+
 /// `bytes.from_hex(s)`: true with the bytes in `out`; false with `out`
 /// empty.
 #[cfg(not(test))]
@@ -401,5 +425,8 @@ mod tests {
         assert_eq!(out, [0xff, 0x0a, 0x6f]);
         assert!(!from_hex_into(b"abc", &mut out));
         assert!(!from_hex_into(b"0g", &mut out));
+        let mut hex = [0u8; 6];
+        to_hex_into(&[0x00, 0xff, 0x1a], &mut hex);
+        assert_eq!(&hex, b"00ff1a");
     }
 }

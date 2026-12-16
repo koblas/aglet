@@ -1,0 +1,12 @@
+module app
+
+import std.bytes
+
+// `bytes.to_hex` (DOC-SPEC 13 `std.bytes`) under the real `Io`, in both
+// builds: lower-case pairs, and the empty string for empty bytes.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let data = bytes.from_hex("00ff10Ab").or(Bytes.empty())
+  io.console.print(f"[{bytes.to_hex(data)}]")?
+  io.console.print(f"[{bytes.to_hex(Bytes.empty())}]")?
+  return Ok(())
+}

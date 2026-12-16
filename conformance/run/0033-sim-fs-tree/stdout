@@ -1,0 +1,23 @@
+root  dir 0 2000-01-01T00:00:00Z
+list :
+  docs dir 0 2000-01-01T00:00:01Z
+  docs-1.txt file 7 2000-01-01T00:00:03Z
+list docs:
+  a.txt file 1 2000-01-01T00:00:03Z
+  b.txt file 3 2000-01-01T00:00:03Z
+  sub dir 0 2000-01-01T00:00:03Z
+b.txt file 3 2000-01-01T00:00:03Z
+renamed over a file: new
+list docs:
+  b.txt file 8 2000-01-01T00:00:03Z
+  c.txt file 1 2000-01-01T00:00:03Z
+list moved:
+  deep.txt file 4 2000-01-01T00:00:03Z
+deep
+replaced
+3 bytes: 00ff10
+list /:
+  docs dir 0 2000-01-01T00:00:01Z
+  docs-1.txt file 7 2000-01-01T00:00:03Z
+  old.txt file 3 2000-01-01T00:00:03Z
+  raw.bin file 3 2000-01-01T00:00:03Z

@@ -1,0 +1,67 @@
+module app
+
+import std.fs
+import std.time
+
+// An `Fs` operation is a switch point: in a cancelled scope it gives
+// `Err(Cancelled)` before it looks at the file system (DOC-SPEC 11), so a
+// missing file there is `Cancelled`, not `NotFound`, and a write does not
+// happen. In both builds (design 736). A cancelled scope cannot print, so it
+// logs.
+fn note<T>(io: Io, what: String, r: Result<T, fs.Error | Cancelled>) {
+  match r {
+    Err(Cancelled) => io.log.info(f"{what}: cancelled"),
+    Err(_) => io.log.info(f"{what}: fs error"),
+    Ok(_) => io.log.info(f"{what}: ok"),
+  }
+}
+
+fn save(files: Fs, path: String) -> Result<(), fs.Error | Cancelled> {
+  files.write_string(path, content: "x")
+}
+
+fn attempt(io: Io) -> Result<(), fs.Error | Cancelled> {
+  let slept = io.clock.sleep(time.ms(50))
+  if slept.is_err() {
+    io.log.info("deadline passed")
+  }
+  match io.fs.read_string("missing.txt") {
+    Err(Cancelled) => io.log.info("read: cancelled"),
+    Err(_) => io.log.info("read: fs error"),
+    Ok(_) => io.log.info("read: ok"),
+  }
+  match io.fs.write_string("late.txt", content: "late") {
+    Err(Cancelled) => io.log.info("write: cancelled"),
+    Err(_) => io.log.info("write: fs error"),
+    Ok(_) => io.log.info("write: ok"),
+  }
+  note(io, "read_bytes", io.fs.read_bytes("missing.txt"))
+  note(io, "write_bytes", io.fs.write_bytes("b.bin", Bytes.empty()))
+  note(io, "list", io.fs.list(""))
+  note(io, "stat", io.fs.stat(""))
+  note(io, "remove", io.fs.remove("kept.txt"))
+  note(io, "make_dir", io.fs.make_dir("dir"))
+  note(io, "rename", io.fs.rename(from: "kept.txt", to: "moved.txt"))
+  note(io, "save through an Fs value", save(io.fs, "saved.txt"))
+  match io.console.read_line() {
+    Err(Cancelled) => io.log.info("read_line: cancelled"),
+    Ok(_) => io.log.info("read_line: ok"),
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("kept.txt", content: "kept")?
+  match io.within(time.ms(10), fn(inner) { attempt(inner) }) {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  match io.fs.read_string("late.txt") {
+    Ok(_) => io.console.print("late.txt was written")?,
+    Err(_) => io.console.print("late.txt was not written")?,
+  }
+  for e in io.fs.list("")? {
+    io.console.print(e.name)?
+  }
+  return Ok(())
+}

@@ -1,0 +1,15 @@
+module app
+
+import std.fs
+
+// `Fs.open` gives a stream reader over a file (DOC-SPEC 13 `std.fs`): the
+// interpreter runs it under the simulated `Io`; `agl build` refuses it
+// (run/build-skip, #782).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("a.txt", content: "one\ntwo\n")?
+  match io.fs.open("a.txt") {
+    Ok(_) => io.console.print("opened")?,
+    Err(_) => io.console.print("not opened")?,
+  }
+  return Ok(())
+}

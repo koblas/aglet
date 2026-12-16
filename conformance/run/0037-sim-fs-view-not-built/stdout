@@ -1,0 +1,3 @@
+inside
+read-only: Denied(in.txt)
+above the view: Denied(../escape.txt)

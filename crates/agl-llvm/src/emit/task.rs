@@ -70,8 +70,8 @@ impl Fn<'_, '_> {
     }
 
     /// Whether `body` holds a switch point (TK-3) outside a closure: a
-    /// `Console` call, `checkpoint`, `sleep`, `join`, a group, `send`,
-    /// `recv` or `select`.
+    /// `Console` call, a compiled `Fs` call, `checkpoint`, `sleep`,
+    /// `join`, a group, `send`, `recv` or `select`.
     pub(super) fn switches(&self, body: &Expr) -> bool {
         let mut todo = vec![body];
         while let Some(e) = todo.pop() {
@@ -80,15 +80,16 @@ impl Fn<'_, '_> {
             }
             if let Expr::Std { op, .. } = e
                 && let Some(r) = self.m.prog.std.get(*op as usize)
-                && matches!(
-                    (r.owner.as_str(), r.name.as_str()),
-                    ("Console", _)
-                        | ("Io", "checkpoint" | "group")
-                        | ("Clock", "sleep")
-                        | ("Task", "join")
-                        | ("Sender", "send")
-                        | ("Receiver", "recv")
-                )
+                && ((r.owner == "Fs" && super::fs::is_member(&r.name))
+                    || matches!(
+                        (r.owner.as_str(), r.name.as_str()),
+                        ("Console", _)
+                            | ("Io", "checkpoint" | "group")
+                            | ("Clock", "sleep")
+                            | ("Task", "join")
+                            | ("Sender", "send")
+                            | ("Receiver", "recv")
+                    ))
             {
                 return true;
             }

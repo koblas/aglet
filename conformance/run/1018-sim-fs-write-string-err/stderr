@@ -1,0 +1,4 @@
+error: Failed("is a directory")
+  return trace:
+    src/main.agl:11:3   write_string
+    src/main.agl:11:40  ?
