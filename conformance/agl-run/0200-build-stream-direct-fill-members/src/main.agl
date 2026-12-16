@@ -1,0 +1,129 @@
+module app
+
+import std.stream
+import std.string
+
+// DOC-SPEC 13 Streams: stream code is compiled for each source with no
+// indirect call, and `boxed()` hides the source behind one indirect call
+// per refill. Decision BK-59: under `agl build` every refilling member of a
+// reader whose innermost source is a package type calls its `fill`
+// directly, through a nested reader and in generic code; a boxed reader
+// keeps the thunk. Each fill writes the `max` it was asked for, so the
+// sequence of requests is compared with `agl run` too.
+
+pub resource type Script = { at: Int }
+
+impl stream.Source for Script {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.at = self.at + 1
+    if self.at > 12 {
+      return Ok(None)
+    }
+    let text = f"{self.at}m{max};\n"
+    if text.len() <= max {
+      buffer = text.to_bytes()
+    } else {
+      buffer = "x".to_bytes()
+    }
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub resource type Tally = { seen: String }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.seen = f"{self.seen}{data.len()},"
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    Err(stream.Failed(f"drains {self.seen}"))
+  }
+}
+
+fn members<S: stream.Source>(r: stream.Reader<S>) -> Result<String, stream.Error | Cancelled> {
+  var out = f"line {string.debug(r.read_line()?)}"
+  out = f"{out}\npeek {string.debug(r.peek(4)?)}"
+  out = f"{out}\nexact {string.debug(r.read_exact(5)?)}"
+  out = f"{out}\nuntil {string.debug(r.read_until(59, max: 20)?)}"
+  out = f"{out}\nread {string.debug(r.read(max: 2)?)}"
+  var buf = "".to_bytes()
+  let n = r.read_into(mut buf, max: 3)?
+  out = f"{out}\ninto {string.debug(n)} {string.debug(buf)}"
+  return Ok(out)
+}
+
+fn count_lines<S: stream.Source>(r: stream.Reader<S>) -> Result<Int, stream.Error | Cancelled> {
+  var n = 0
+  read: for {
+    match r.read_line()? {
+      Some(_) => {
+        n = n + 1
+      },
+      None => break read,
+    }
+  }
+  return Ok(n)
+}
+
+fn copy<S: stream.Source>(r: stream.Reader<S>, w: stream.Writer<Tally>)
+  -> Result<Natural, stream.Error | Cancelled>
+{
+  r.copy_to(w)
+}
+
+fn finished(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Failed(s)) => s,
+    Err(_) => "other",
+  }
+}
+
+fn nested(at: Int; size: Positive) -> stream.Reader<stream.Reader<Script>> {
+  stream.Reader.over(take stream.Reader.sized(take Script(at), buffer: size))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = nested(0, size: 7)
+  io.console.print(members(r)?)?
+  var buf = "".to_bytes()
+  let n = r.fill(mut buf, max: 6)?
+  io.console.print(f"fill {string.debug(n)} {string.debug(buf)}")?
+  io.console.print(f"rest {string.debug(r.read_all(max: 200)?)}")?
+
+  io.console.print(members(stream.Reader.sized(take Script(0), buffer: 6))?)?
+
+  let half = nested(0, size: 9)
+  io.console.print(f"peek {string.debug(half.peek(2)?)}")?
+  let boxed = half.boxed()
+  io.console.print(f"boxed lines {count_lines(boxed)?}")?
+
+  let w = stream.Writer.over(take Tally(""))
+  io.console.print(f"copied {copy(nested(6, size: 8), w)?}")?
+  io.console.print(finished(w.finish()))?
+
+  let seen = io.group(fn(g) -> Result<String, Cancelled> {
+    let inbox = g.lines(take nested(9, size: 7))
+    var seen = ""
+    while let Some(item) = inbox.recv(g.io)? {
+      let text = match item {
+        Ok(x) => x,
+        Err(e) => f"error {e}",
+      }
+      seen = f"{seen}[{text}]"
+    }
+    let chunks = g.chunks(take nested(8, size: 7), max: 3)
+    while let Some(item) = chunks.recv(g.io)? {
+      let n = item.map(fn(b) { Int(b.len()) })
+        .or(-1)
+      seen = f"{seen} {n}"
+    }
+    return Ok(seen)
+  })?
+  io.console.print(f"pumped {seen}")?
+  return Ok(())
+}

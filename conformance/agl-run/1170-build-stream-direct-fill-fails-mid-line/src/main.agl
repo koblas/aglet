@@ -1,0 +1,43 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 Streams; decisions ST-20 and BK-59: a package `fill` that
+// fails mid-line, under a nested reader in generic code, fails the
+// `read_line` with its own error and drops the bytes gathered so far,
+// whether the fill is called directly or through a boxed reader's thunk.
+
+pub resource type Half = { n: Int }
+
+impl stream.Source for Half {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.n = self.n + 1
+    if self.n == 3 {
+      return Err(stream.Failed("mid line"))
+    }
+    buffer = "ab".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+fn first_line<S: stream.Source>(r: stream.Reader<S>) -> Result<String, stream.Error | Cancelled> {
+  match r.read_line()? {
+    Some(line) => return Ok(line),
+    None => return Ok("none"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let b = stream.Reader.over(take stream.Reader.sized(take Half(0), buffer: 2)).boxed()
+  match first_line(b) {
+    Ok(line) => io.console.print(f"boxed {line}")?,
+    Err(e) => io.console.print(f"boxed {e}")?,
+  }
+  let r = stream.Reader.over(take stream.Reader.sized(take Half(0), buffer: 2))
+  io.console.print("before")?
+  let line = first_line(r)?
+  io.console.print(f"after {line}")?
+  return Ok(())
+}

@@ -1,0 +1,19 @@
+line Some("1m8192;")
+peek bytes.from_hex("326d3831")
+exact bytes.from_hex("326d383139")
+until Some(bytes.from_hex("323b"))
+read Some(bytes.from_hex("0a"))
+into Some(3) bytes.from_hex("336d38")
+fill Some(5) bytes.from_hex("3139323b0a")
+rest bytes.from_hex("346d383139323b0a356d383139323b0a366d383139323b0a376d383139323b0a386d383139323b0a396d383139323b0a31306d383139323b0a31316d383139323b0a31326d383139323b0a")
+line Some("1m6;")
+peek bytes.from_hex("326d363b")
+exact bytes.from_hex("326d363b0a")
+until Some(bytes.from_hex("336d363b"))
+read Some(bytes.from_hex("0a"))
+into Some(3) bytes.from_hex("346d36")
+peek bytes.from_hex("316d")
+boxed lines 12
+copied 51
+drains 51,
+pumped [10m8192;][11m8192;][12m8192;] 3 3 2 3 3 3 3 3 3 3 3 3

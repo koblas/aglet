@@ -807,7 +807,10 @@ declare i1 @agl_rt_from_hex(ptr, ptr)
 declare ptr @agl_rt_memory(ptr)
 declare void @agl_rt_memory_drop(ptr)
 declare ptr @agl_rt_reader_memory(ptr, i64)
-declare ptr @agl_rt_reader_package(ptr, ptr, ptr, i64)
+declare ptr @agl_rt_reader_package(ptr, ptr, i64)
+declare ptr @agl_rt_reader_needy(ptr, ptr)
+declare void @agl_rt_reader_supply(ptr, i64, ptr)
+declare void @agl_rt_reader_boxed(ptr, ptr)
 declare void @agl_rt_reader_drop(ptr)
 declare void @agl_rt_reader_close(ptr)
 declare i32 @agl_rt_reader_read(ptr, i64, ptr, ptr, i32)
@@ -4130,7 +4133,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             (owner, name),
             ("Reader", "read_into" | "fill") | ("Memory", "fill")
         ) {
-            Some(self.stream_into(owner, name, args, loc)?)
+            Some(self.stream_into(owner, name, args, loc, proof.stream)?)
         } else if (owner, name) == ("Writer", "drain") {
             Some(self.writer_drain(args, loc)?)
         } else {
@@ -4228,7 +4231,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.release_at(&p, &ValTy::Str)?;
                 self.io_result(&c)
             }
-            ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc),
+            ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
             ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
                 self.chan_member(owner, name, vals, loc, want)
             }
@@ -5216,5 +5219,146 @@ mod tests {
             "{text}"
         );
         assert!(text.starts_with("agl: src/main.agl:"), "{text}");
+    }
+
+    /// Design 759, DOC-SPEC 13 "Streams": a generic reader member over a
+    /// nested package reader, a generic `copy_to` and the `g.lines` pump
+    /// call the fill thunk directly, and no reader is made with the
+    /// thunk's address; only `boxed()` hands it to the runtime, and the
+    /// `Boxed` instance calls none. The source holds a `String`, so its
+    /// reader is made with a drop helper's address.
+    #[test]
+    fn a_package_reader_calls_its_fill_directly_and_a_boxed_one_through_its_thunk() {
+        let src = r#"import std.stream
+
+pub resource type Src = { n: Int, tag: String }
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.n = self.n + 1
+    if self.n > 2 {
+      return Ok(None)
+    }
+    buffer = f"{self.tag}\n".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+pub resource type Snk = { n: Int }
+
+impl stream.Sink for Snk {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    return Ok(())
+  }
+}
+
+fn count<S: stream.Source>(r: stream.Reader<S>) -> Int {
+  match r.read_line() {
+    Ok(Some(_)) => 1,
+    _ => 0,
+  }
+}
+
+fn copy<S: stream.Source>(r: stream.Reader<S>, w: stream.Writer<Snk>) -> Int {
+  match r.copy_to(w) {
+    Ok(n) => Int(n),
+    Err(_) => 0,
+  }
+}
+
+fn nested(k: Int) -> stream.Reader<stream.Reader<Src>> {
+  stream.Reader.over(take stream.Reader.sized(take Src(n: k, tag: "a"), buffer: 4))
+}
+
+fn run(k: Int) -> Int {
+  let a = count(nested(k))
+  let b = stream.Reader.sized(take Src(n: k, tag: "b"), buffer: 4).boxed()
+  let w = stream.Writer.over(take Snk(0))
+  let c = copy(nested(k), w)
+  return match w.finish() {
+    Ok(()) => a + count(b) + c,
+    Err(_) => 0,
+  }
+}
+
+fn lines(io: Io, k: Int) -> Result<Int, Cancelled> {
+  io.group(fn(g) -> Result<Int, Cancelled> {
+    let inbox = g.lines(take nested(k))
+    var n = 0
+    while let Some(_) = inbox.recv(g.io)? {
+      n = n + 1
+    }
+    return Ok(n)
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{run(args.len())} {lines(io, args.len())?}")?
+  return Ok(())
+}
+"#;
+        let ir = emit(src).1.unwrap();
+        let body = |f: &'_ str| f.split("\n}\n").next().unwrap_or_default().to_string();
+        let instance = |name: &str, boxed: bool| {
+            ir.split("\n; ")
+                .find(|f| {
+                    let head = f.lines().next().unwrap_or_default();
+                    head.starts_with(name) && head.contains("Boxed") == boxed
+                })
+                .map(body)
+                .unwrap_or_else(|| panic!("`{name}` over boxed {boxed} is emitted:\n{ir}"))
+        };
+        let boxed_line = ir
+            .lines()
+            .find(|l| l.contains("call void @agl_rt_reader_boxed("))
+            .unwrap_or_else(|| panic!("a `boxed()` call:\n{ir}"));
+        let thunk = boxed_line
+            .rsplit("ptr ")
+            .next()
+            .and_then(|s| s.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("a thunk argument: {boxed_line}"));
+        let direct = format!("call i64 {thunk}(");
+        let pump = ir
+            .split("define private ")
+            .map(body)
+            .find(|f| {
+                f.contains("(ptr %t, ptr %f, ptr %env, ptr %slot)")
+                    && f.contains("@agl_rt_reader_read_line(")
+            })
+            .unwrap_or_else(|| panic!("the `g.lines` pump:\n{ir}"));
+        for (what, f) in [
+            ("count", instance("app.count<", false)),
+            ("copy", instance("app.copy<", false)),
+            ("pump", pump),
+        ] {
+            assert_eq!(lines_with(&f, &[direct.as_str()]), 1, "{what}:\n{f}");
+        }
+        assert_eq!(
+            lines_with(&instance("app.count<", true), &["call i64 @h"]),
+            0
+        );
+        // The thunk's address goes to `boxed()` only, while a reader is
+        // made with its source's drop helper.
+        let addressed: Vec<&str> = ir
+            .lines()
+            .filter(|l| {
+                l.match_indices(&format!("ptr {thunk}")).any(|(i, m)| {
+                    !l.get(i + m.len()..)
+                        .unwrap_or_default()
+                        .starts_with(|c: char| c.is_ascii_digit())
+                })
+            })
+            .collect();
+        assert_eq!(addressed, [boxed_line], "{ir}");
+        assert!(
+            lines_with(&ir, &["@agl_rt_reader_package(", "ptr @h"]) > 0,
+            "{ir}"
+        );
     }
 }
