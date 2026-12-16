@@ -77,30 +77,30 @@ BK-24 already rules it (no heap limit under `agl build`; a failed allocation pri
 
 - G1: where the compiled `Rand` stream lives — its own runtime generator seeded from the case seed,
   apart from the scheduler's, one stream shared by every task (amends SIM-7, mirrors SD-2). Decision
-  row, pinned by `run/0028-sim-rand-tasks`.
+  row, pinned by `run/0030-sim-rand-tasks`.
 - G2: `rand.Secure` lowers as the `Io` token (BK-50's representation), parameters included.
-  Decision row, pinned by `run/0028-sim-rand-tasks`.
+  Decision row, pinned by `run/0030-sim-rand-tasks`.
 - The real-`Io` refusal is BK-4 with AR-6, and heap limits are BK-24: no new rows.
 
 ## Conformance plan
 
 - `run/0014-sim-rand-seeded` leaves `run/build-skip` (accepting).
-- `run/0027-sim-secure-rand-all` (accepting): seed 7; `Rand.bytes`, every compiled `Secure` method,
+- `run/0029-sim-secure-rand-all` (accepting): seed 7; `Rand.bytes`, every compiled `Secure` method,
   a full-span `int`, `bytes(0)`, pick and shuffle of an empty list; output pins the sequence.
-- `run/1006-sim-rand-int-contract` (rejecting): `int(low: <drawn 0..9>, high: 6)` in a loop traps
+- `run/1007-sim-rand-int-contract` (rejecting): `int(low: <drawn 0..9>, high: 6)` in a loop traps
   `Contract` at the same draw in both builds, 101.
-- `run/0028-sim-rand-tasks` (accepting): seed 11, two tasks and `main` draw through a
+- `run/0030-sim-rand-tasks` (accepting): seed 11, two tasks and `main` draw through a
   `rand.Secure` parameter; the trace is not empty, so a `Rand` drawn from the scheduler's stream
   would change both the numbers and the trace.
-- `run/0029-sim-secure-rand-edges` (accepting): seed 0, so the first full-span-plus-one `int` draws
+- `run/0031-sim-secure-rand-edges` (accepting): seed 0, so the first full-span-plus-one `int` draws
   again; `token` tails and alphabet; `pick`/`shuffle` over `List<Int>`, nested lists, records, one
   element, 50 shuffles in a loop; a `rand.Secure` returned from a function.
 - `agl-run/1011`, `1014`, `1099` stay in `agl-run/build-skip` (rejecting under the real `Io`);
   `1014` gains a `build-stderr` pinning the refusal at `` `Secure.from` ``.
-- `agl-run/0163-build-seeded-not-built` (rejecting, in `build-skip`): `rand.Seeded` stays refused,
+- `agl-run/0166-build-seeded-not-built` (rejecting, in `build-skip`): `rand.Seeded` stays refused,
   `build-stderr` pins `` `Seeded.from` ``.
 
 ## Review
 - spec-reviewer (design, uncommitted note): fix-then-ship — 2 MAJOR (tasks case, `Secure` parameter lowering) and 3 MINOR fixed in the note and cases
-- spec-reviewer (review, 5c4e8fa6): fix-then-ship — 2 MAJOR (redraw branch unpinned: ported unit test + `run/0029`; decision rows SIM-11, SIM-12 added), 3 MINOR fixed (`run/0029` pins `Secure` result, token tails, counted elements)
+- spec-reviewer (review, 5c4e8fa6): fix-then-ship — 2 MAJOR (redraw branch unpinned: ported unit test + `run/0031`; decision rows SIM-11, SIM-12 added), 3 MINOR fixed (`run/0031` pins `Secure` result, token tails, counted elements)
 - rust-reviewer (review, 5c4e8fa6): ship — 3 MINOR fixed in the fix pass (length tests widened, `rand` route and doc dropped, counted-element case)

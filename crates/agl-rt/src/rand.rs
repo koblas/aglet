@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(g.next(), 0x6E78_9E6A_A1B9_65F4);
     }
 
-    /// The draws of `run/0027-sim-secure-rand-all`, seed 7, as `agl run`
+    /// The draws of `run/0029-sim-secure-rand-all`, seed 7, as `agl run`
     /// printed them.
     #[test]
     fn draws_match_the_interpreter() {
