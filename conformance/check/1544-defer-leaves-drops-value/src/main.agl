@@ -1,0 +1,119 @@
+module app
+
+// A deferred call that leaves replaces the exit that ran it (ST-14), so the
+// value that exit carried is dropped. A `requires` resource in it is not
+// finished on that path (decision RS-26).
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+// The issue's shape: `return Some(s)` is replaced by the deferred `return`.
+fn make(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { 1 })
+  let s = Sink("s")
+  return Some(s)
+}
+
+// A deferred `break` in a `for` body replaces `return Ok(Some(w))`.
+fn in_loop(xs: List<Int>) -> Result<Option<Sink>, String> {
+  for x in xs {
+    defer pass(if x > 1 { break } else { x })
+    let w = Sink("w")
+    return Ok(Some(w))
+  }
+  return Ok(None)
+}
+
+// The same with `w` declared outside the loop: `w` stays given away after
+// it, and its later use is the same root cause, not a second report.
+fn outside(xs: List<Int>) -> Result<Option<Sink>, String> {
+  let w = Sink("w")
+  for x in xs {
+    defer pass(if x > 1 { break } else { x })
+    return Ok(Some(w))
+  }
+  let n = w.finish()
+  return Err(f"{n}")
+}
+
+// A deferred `continue` replacing `return Some(w)` with `w` declared outside
+// the loop: the next pass gives `w` away again, which is the one report
+// (decision RS-26).
+fn continued(xs: List<Int>) -> Result<Option<Sink>, String> {
+  let w = Sink("w")
+  for x in xs {
+    defer pass(if x > 1 { continue } else { x })
+    return Ok(Some(w))
+  }
+  let n = w.finish()
+  return Err(f"{n}")
+}
+
+// A deferred `continue` replaces the `return`.
+fn skipped(xs: List<Int>) -> Option<Sink> {
+  for x in xs {
+    defer pass(if x > 1 { continue } else { x })
+    return Some(Sink("c"))
+  }
+  return None
+}
+
+// No binding: the resource is made in the returned value.
+fn inline(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { 1 })
+  return Some(Sink("i"))
+}
+
+// A branch block's tail value is replaced too.
+fn tail(n: Int; leave: Bool) -> Option<Sink> {
+  let v = if n > 0 {
+    defer pass(if leave { return None } else { n })
+    let s = Sink("t")
+    Some(s)
+  } else {
+    None
+  }
+  return v
+}
+
+// The inner deferred `return` leaves both deferred calls, so it replaces the
+// outer `return Some(s)` too.
+fn nested(n: Int; c: Bool, d: Bool) -> Option<Sink> {
+  let s = Sink("s")
+  defer pass(
+    if d {
+      defer pass(if c { return None } else { 1 })
+      2
+    } else {
+      3
+    },
+  )
+  return Some(s)
+}
+
+// A labelled `break` from an inner loop's deferred call.
+fn labelled(xs: List<Int>) -> Option<Sink> {
+  outer: for x in xs {
+    for y in xs {
+      defer pass(if y > x { break outer } else { y })
+      return Some(Sink("l"))
+    }
+  }
+  return None
+}
+
+// `s` is finished before the exit: its use in `Some(s)` is E0501 alone,
+// and the dropped value holds nothing still owned.
+fn twice(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  let s = Sink("s")
+  let k = s.finish()
+  if k > n {
+    return None
+  }
+  return Some(s)
+}

@@ -1,0 +1,170 @@
+module app
+
+// What a replaced exit's value carries is read from its syntax (decision
+// RS-26): a resource itself, a tuple element, and the value branches of a
+// `match` and an `if` all carry it.
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+// The resource itself is the value.
+fn bare(n: Int; leave: Bool) -> Sink {
+  defer pass(if leave { return Sink("b") } else { 1 })
+  let s = Sink("s")
+  return s
+}
+
+// A tuple element carries it.
+fn paired(n: Int; leave: Bool) -> (Int, Sink) {
+  defer pass(if leave { return (0, Sink("q")) } else { n })
+  let s = Sink("s")
+  return (n, s)
+}
+
+// A `match` arm's value carries it.
+fn matched(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  let s = Sink("s")
+  return match n {
+    0 => None,
+    _ => Some(s),
+  }
+}
+
+// An `if` branch's value carries it.
+fn chosen(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  return if n > 0 { Some(Sink("c")) } else { None }
+}
+
+// A binding made inside the value carries it.
+fn blocky(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  return if n > 0 {
+    let s = Sink("s")
+    Some(s)
+  } else {
+    None
+  }
+}
+
+// So does a `match` arm's binding.
+fn arms(o: take Option<Sink>, n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  return match o {
+    Some(s) => Some(s),
+    None => None,
+  }
+}
+
+fn mk() -> Sink {
+  Sink("m")
+}
+
+fn mkr() -> Result<Sink, String> {
+  Ok(Sink("r"))
+}
+
+fn wrap(s: take Sink) -> Option<Sink> {
+  Some(s)
+}
+
+// A call whose value must be finished carries it.
+fn made(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  return Some(mk())
+}
+
+// So does a `?` whose value must be finished.
+fn tried(n: Int; leave: Bool) -> Result<Sink, String> {
+  defer pass(if leave { return Err("e") } else { n })
+  return Ok(mkr()?)
+}
+
+// `w` given into the call is carried in its value: its later use is the
+// same root cause, not a second report.
+fn wrapped(xs: List<Int>) -> Result<Option<Sink>, String> {
+  let w = Sink("w")
+  for x in xs {
+    defer pass(if x > 1 { break } else { x })
+    return Ok(wrap(take w))
+  }
+  let n = w.finish()
+  return Err(f"{n}")
+}
+
+// A binding that holds the resource carries it.
+fn bound(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  let s = Sink("s")
+  let r = Some(s)
+  return r
+}
+
+// The `Err` side carries it too.
+fn failed(n: Int; leave: Bool) -> Result<Int, Sink> {
+  defer pass(if leave { return Ok(0) } else { n })
+  let s = Sink("s")
+  return Err(s)
+}
+
+// Parentheses do not: the report is on the value inside them. `agl fmt`
+// drops them, so this file is not in canonical form.
+fn parens(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { n })
+  let s = Sink("s")
+  return ((Some(s)))
+}
+
+// A resource field given away with `take self` carries it.
+resource type Box requires close = { inner: Sink }
+
+impl Box {
+  fn close(take self; leave: Bool) -> Sink {
+    defer pass(if leave { return Sink("y") } else { 1 })
+    return self.inner
+  }
+}
+
+fn done(o: take Option<Sink>) -> Int {
+  match o {
+    Some(s) => s.finish(),
+    None => 0,
+  }
+}
+
+// The outer deferred call runs at both exits, so the branch block inside it
+// is walked twice: its dropped tail value has one report.
+fn deep(n: Int; c: Bool, d: Bool) -> Int {
+  defer pass(
+    done(
+      take if d {
+        defer pass(if c { return 0 } else { 1 })
+        Some(Sink("z"))
+      } else {
+        None
+      },
+    ),
+  )
+  if n > 0 {
+    return 1
+  }
+  return 2
+}
+
+// The loop body is walked twice, the first time silently: the dropped value
+// has one report.
+fn walked(xs: List<Int>) -> Option<Sink> {
+  for x in xs {
+    if x == 0 {
+      continue
+    }
+    defer pass(if x > 1 { break } else { x })
+    return Some(Sink("x"))
+  }
+  return None
+}

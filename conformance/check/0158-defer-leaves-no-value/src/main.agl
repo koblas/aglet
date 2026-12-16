@@ -1,0 +1,131 @@
+module app
+
+import std.time
+
+// A deferred call that leaves replaces the exit that ran it (ST-14). When
+// that exit's value holds no resource, nothing is dropped (decision RS-26).
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn check(n: Int) -> Result<Int, String> {
+  if n > 1 {
+    return Err("big")
+  }
+  return Ok(n)
+}
+
+// The replaced `return None` carries no resource, though the type could.
+fn none(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { 1 })
+  return None
+}
+
+// The replaced exit carries an `Int`.
+fn count(n: Int; leave: Bool) -> Int {
+  defer pass(if leave { return 0 } else { 1 })
+  let s = Sink("s")
+  return s.finish()
+}
+
+// A deferred `?` that fails is a failure exit, not a leaving one: the
+// runtime abandons the resource (rule 5).
+fn failing(n: Int) -> Result<Option<Sink>, String> {
+  defer check(n)?
+  let s = Sink("f")
+  return Ok(Some(s))
+}
+
+// A deferred `break` replaces a `return` of a finished count.
+fn in_loop(xs: List<Int>) -> Int {
+  for x in xs {
+    defer pass(if x > 1 { break } else { x })
+    let w = Sink("w")
+    return w.finish()
+  }
+  return 0
+}
+
+// A `break` inside a loop that is inside the deferred argument does not
+// leave the deferred call.
+fn inner_loop(xs: List<Int>) -> Option<Sink> {
+  defer pass(
+    if xs.len() > 0 {
+      for x in xs {
+        if x > 1 {
+          break
+        }
+      }
+      1
+    } else {
+      0
+    },
+  )
+  return Some(Sink("n"))
+}
+
+// A trap in the deferred call is a failure exit (rule 5).
+fn trapped(n: Int; c: Bool) -> Option<Sink> {
+  defer pass(if c { todo() } else { 1 })
+  return Some(Sink("t"))
+}
+
+// The resource is finished inside the replaced value.
+fn finished_inline(n: Int; leave: Bool) -> Option<Int> {
+  defer pass(if leave { return None } else { n })
+  return Some(Sink("x").finish())
+}
+
+// A tuple whose type could hold a resource, holding none.
+fn pair(n: Int; leave: Bool) -> (Int, Option<Sink>) {
+  defer pass(if leave { return (0, None) } else { n })
+  let s = Sink("p")
+  return (s.finish(), None)
+}
+
+// The `Err` side, holding a finished count.
+fn failed(n: Int; leave: Bool) -> Result<Int, Int> {
+  defer pass(if leave { return Ok(0) } else { n })
+  let s = Sink("e")
+  return Err(s.finish())
+}
+
+fn apply(f: fn(Int) -> Int, x: Int) -> Int {
+  f(x)
+}
+
+// A `return` inside a function literal in the deferred argument leaves the
+// literal, not the deferred call.
+fn literal(n: Int) -> Option<Sink> {
+  defer pass(
+    apply(
+      fn(x: Int) -> Int {
+        if x > 0 {
+          return 1
+        }
+        return x
+      },
+      n,
+    ),
+  )
+  return Some(Sink("l"))
+}
+
+// So does one inside a scoped literal.
+fn shield(io: Io) -> Option<Sink> {
+  defer io.shielded(time.seconds(1), fn(i) {
+    let k = 1
+    return k
+  })
+  return Some(Sink("s"))
+}
+
+// `assert false` in the deferred call is a failure exit (rule 5).
+fn asserted(n: Int) -> Option<Sink> {
+  defer pass(if n > 1 { assert false, "never" } else { n })
+  return Some(Sink("a"))
+}

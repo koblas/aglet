@@ -59,6 +59,9 @@ pub(super) struct Facts {
     temps: HashMap<u32, Ty>,
     /// Those already reported, or under an E0330 value.
     temp_seen: HashSet<u32>,
+    /// Exit values already reported E0500 for being dropped by a leaving
+    /// deferred call (decision RS-26).
+    carried_seen: HashSet<u32>,
     /// Spans of the owned bindings that must be finished.
     owned: HashSet<Span>,
     /// The type of each name and field expression (for E0503).
@@ -254,6 +257,16 @@ struct Scope {
     defers: Vec<u32>,
 }
 
+/// The value an exit carries out while its deferred calls run, when it
+/// holds a resource that must be finished.
+#[derive(Clone)]
+struct Carried {
+    /// The value node.
+    node: u32,
+    /// The groups of the live slots given away into it.
+    groups: Vec<usize>,
+}
+
 /// A loop being walked: the scope depth of its body and the paths that
 /// leave it.
 struct Loop {
@@ -293,6 +306,11 @@ struct Flow<'r, 'e, 'a> {
     /// runs none of their calls again. A use of a given-away binding while
     /// one runs is reported as the deferred call's.
     exiting: Vec<(usize, usize)>,
+    /// The values of the exits whose deferred calls are running: each is
+    /// the index into `exiting` of those calls, and what the value carries.
+    /// A call there that is left replaces the exit, so its value is dropped
+    /// (decisions ST-14, RS-26).
+    carrying: Vec<(usize, Option<Carried>)>,
     /// The surrounding bindings this scoped literal's walk owns.
     captured: HashSet<usize>,
     /// In the silent walk that finds what a scoped literal takes: every
@@ -393,6 +411,7 @@ impl<'r, 'e, 'a> Flow<'r, 'e, 'a> {
             split: HashSet::new(),
             scopes: Vec::new(),
             exiting: Vec::new(),
+            carrying: Vec::new(),
             captured: HashSet::new(),
             report: moved.is_none(),
             moved,
@@ -1432,6 +1451,184 @@ impl Flow<'_, '_, '_> {
         }
     }
 
+    /// [`Self::run_defers`] for an exit whose value `carried` is, from
+    /// [`Self::carries`].
+    fn run_defers_carrying(&mut self, st: &mut State, from: usize, carried: Option<Carried>) {
+        self.carrying.push((self.exiting.len(), carried));
+        self.run_defers(st, from);
+        self.carrying.pop();
+    }
+
+    /// What exit value `v` carries out, decided from its syntax after it is
+    /// walked (decision RS-26): the slots that must be finished that it
+    /// names, through tuples, `Some`, `Ok`, `Err` and the value branches of
+    /// an `if`, `match` or block, and any call or `?` there whose value
+    /// must be finished. `before` is the state and slot count before the
+    /// walk: a slot counts when it was live then or was made by the walk
+    /// (a `let` in a branch block, an arm's binding), and its binding has
+    /// no report. `None` when it carries neither.
+    fn carries(&self, v: u32, before: &(State, usize)) -> Option<Carried> {
+        let ast = self.w.ast;
+        let (st, made) = before;
+        let held = st.as_ref()?;
+        // The value itself, for the report's span and type.
+        let mut v = v;
+        while matches!(
+            ast.kind(v),
+            Some(SyntaxKind::ParenExpr | SyntaxKind::ExprStmt)
+        ) {
+            v = ast.nodes(v).next()?;
+        }
+        let mut groups: Vec<usize> = Vec::new();
+        let mut found = false;
+        let mut work = vec![v];
+        while let Some(e) = work.pop() {
+            let Some(kind) = ast.kind(e) else { continue };
+            // A value with E0330 has that report.
+            if self.w.lin.unused_values.contains(&ast.span(e)) {
+                continue;
+            }
+            let kids = || {
+                ast.nodes(e)
+                    .filter(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type))
+            };
+            match kind {
+                SyntaxKind::ParenExpr | SyntaxKind::TupleExpr | SyntaxKind::ExprStmt => {
+                    work.extend(kids());
+                }
+                SyntaxKind::NameExpr | SyntaxKind::FieldExpr if let Some(ids) = self.place(e) => {
+                    for i in ids {
+                        let Some(o) = self.slots.get(i) else { continue };
+                        if (i >= *made || held.get(i).is_some_and(|s| s.live))
+                            && o.must
+                            && !o.quiet
+                            && !self.reported.contains(&o.group)
+                            && !self.w.lin.capture_errs.contains(&o.key)
+                        {
+                            found = true;
+                            if !groups.contains(&o.group) {
+                                groups.push(o.group);
+                            }
+                        }
+                    }
+                }
+                SyntaxKind::CallExpr if self.wraps(e) => {
+                    let args = ast.node_of(e, SyntaxKind::ArgList);
+                    for a in args.into_iter().flat_map(|l| ast.nodes(l)) {
+                        work.extend(
+                            ast.nodes(a)
+                                .find(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type)),
+                        );
+                    }
+                }
+                SyntaxKind::IfExpr => work.extend(kids().skip(1)),
+                SyntaxKind::MatchExpr => {
+                    for arm in kids().filter(|&a| ast.kind(a) == Some(SyntaxKind::MatchArm)) {
+                        work.extend(ast.nodes(arm).nth(1));
+                    }
+                }
+                // No case pins this yet: a resource moved in a `select` arm
+                // is (falsely) rejected before the exit is reached.
+                SyntaxKind::SelectExpr => {
+                    for arm in kids().filter(|&a| {
+                        matches!(
+                            ast.kind(a),
+                            Some(SyntaxKind::SelectArm | SyntaxKind::SelectElse)
+                        )
+                    }) {
+                        work.extend(crate::syntax::arm_parts(&ast, arm).body);
+                    }
+                }
+                SyntaxKind::Block => work.extend(ast.nodes(e).last()),
+                SyntaxKind::CallExpr if self.w.lin.temps.contains_key(&e) => {
+                    found = true;
+                    // The places given into it are carried in its value:
+                    // their groups have this report.
+                    let args = ast.node_of(e, SyntaxKind::ArgList);
+                    for a in args.into_iter().flat_map(|l| ast.nodes(l)) {
+                        if self.gives(a, e) {
+                            work.extend(
+                                ast.nodes(a)
+                                    .find(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type)),
+                            );
+                        }
+                    }
+                    let recv = ast
+                        .nodes(e)
+                        .next()
+                        .filter(|&c| ast.kind(c) == Some(SyntaxKind::FieldExpr))
+                        .and_then(|c| ast.nodes(c).next());
+                    work.extend(recv.filter(|r| self.w.take_receivers.contains(r)));
+                }
+                SyntaxKind::TryExpr if self.w.lin.temps.contains_key(&e) => {
+                    found = true;
+                    work.extend(kids());
+                }
+                _ => {}
+            }
+        }
+        found.then_some(Carried { node: v, groups })
+    }
+
+    /// Whether a scope from depth `from` on has deferred calls.
+    fn has_defers(&self, from: usize) -> bool {
+        self.scopes
+            .get(from..)
+            .is_some_and(|s| s.iter().any(|s| !s.defers.is_empty()))
+    }
+
+    /// Whether `call` is a `Some`, `Ok` or `Err` variant, whose value holds
+    /// its argument.
+    fn wraps(&self, call: u32) -> bool {
+        let ast = self.w.ast;
+        ast.nodes(call)
+            .next()
+            .filter(|&c| ast.kind(c) == Some(SyntaxKind::NameExpr))
+            .and_then(|c| ast.tokens(c).next())
+            .is_some_and(|t| matches!(ast.text(t), "Some" | "Ok" | "Err"))
+    }
+
+    /// E0500 for each value an exit carries whose deferred call a
+    /// `return`, `break` or `continue` at `at` leaves: the calls running
+    /// for scopes `depth..` (decision RS-26). That exit is replaced, so
+    /// its value is dropped. The slots given away into it stay given away;
+    /// a later use of one is the same root cause.
+    fn replaced(&mut self, depth: usize, at: Span, st: &State) {
+        if !self.report || self.exiting.is_empty() || st.is_none() {
+            return;
+        }
+        let dropped: Vec<Carried> = (self.carrying.iter())
+            .filter(|(n, _)| self.exiting.get(*n).is_some_and(|&(k, _)| k >= depth))
+            .filter_map(|(_, c)| c.clone())
+            .collect();
+        for c in dropped {
+            self.reported.extend(c.groups.iter().copied());
+            if !self.w.lin.carried_seen.insert(c.node) {
+                continue;
+            }
+            let t = self.w.resolved_ty_of(c.node);
+            let (tn, what) = match &t {
+                Some(t @ (Ty::Named(Def::Prelude("Option" | "Result"), _) | Ty::Tuple(_))) => {
+                    (format!("`{}`", self.w.name_of(t)), "holds a value that ")
+                }
+                Some(t) => (format!("`{}`", self.w.name_of(t)), ""),
+                None => ("value".to_string(), "holds a value that "),
+            };
+            let mut d = Diagnostic::error(
+                "resource-value-not-finished",
+                self.w.ast.span(c.node),
+                format!(
+                    "this {tn} {what}must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call"
+                ),
+            );
+            d.related.push(Related {
+                span: at,
+                message: "this leaves the deferred call, so the value is dropped".to_string(),
+            });
+            self.w.out.push(d);
+        }
+    }
+
     /// Slots `ids` (one binding's, or one field's) are used at node `at_node`
     /// as `how`. A use of a given-away binding is E0501 once per binding.
     fn touch(&mut self, ids: &[usize], how: Use, at_node: u32, st: &mut State) {
@@ -1736,13 +1933,21 @@ impl Flow<'_, '_, '_> {
         self.scopes.push(Scope::default());
         let kids: Vec<u32> = ast.nodes(b).collect();
         let last = kids.last().copied();
+        let mut carried = None;
         for k in kids {
             let how = if Some(k) == last { tail } else { Use::Read };
-            self.stmt(k, st, how);
+            // Only a deferred call that runs can drop the tail's value.
+            if how == Use::Read || !self.has_defers(self.scopes.len() - 1) {
+                self.stmt(k, st, how);
+            } else {
+                let before = (st.clone(), self.slots.len());
+                self.stmt(k, st, how);
+                carried = self.carries(k, &before);
+            }
         }
         let span = ast.span(b);
         let depth = self.scopes.len() - 1;
-        self.run_defers(st, depth);
+        self.run_defers_carrying(st, depth, carried);
         self.leave(st, depth, close_brace(span));
         self.scopes.pop();
     }
@@ -2282,10 +2487,15 @@ impl Flow<'_, '_, '_> {
             SyntaxKind::SelectExpr => self.branch_select(e, st, how),
             SyntaxKind::Block => self.block(e, st, how),
             SyntaxKind::ReturnStmt => {
+                let mut carried = None;
                 if let Some(v) = ast.nodes(e).next() {
+                    // Only a deferred call that runs can drop the value.
+                    let before = self.has_defers(0).then(|| (st.clone(), self.slots.len()));
                     self.expr(v, st, Use::Move);
+                    carried = before.and_then(|b| self.carries(v, &b));
                 }
-                self.run_defers(st, 0);
+                self.replaced(0, span, st);
+                self.run_defers_carrying(st, 0, carried);
                 self.leave(st, 0, span);
                 *st = None;
             }
@@ -2301,6 +2511,7 @@ impl Flow<'_, '_, '_> {
                     return;
                 };
                 let depth = self.loops.get(at).map_or(0, |l| l.depth);
+                self.replaced(depth, span, st);
                 self.run_defers(st, depth);
                 self.leave(st, depth, span);
                 if let Some(l) = self.loops.get_mut(at) {
@@ -2441,4 +2652,41 @@ fn given_place(ast: Ast<'_>, v: u32) -> Option<u32> {
         Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
     )
     .then_some(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{PackageSource, check_package};
+
+    /// The codes `src` reports, in order.
+    fn codes(src: &str) -> Vec<&'static str> {
+        let report = check_package(PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
+        });
+        report
+            .files
+            .iter()
+            .flat_map(|f| &f.diagnostics)
+            .map(|d| d.code)
+            .collect()
+    }
+
+    /// A body tail with E0330 is not an exit's value: a leaving deferred
+    /// call drops nothing it carries (decision RS-26). Not a conformance
+    /// case: the safe fix `return it` makes it one, so the E0500 it then
+    /// gets is new.
+    #[test]
+    fn unused_tail_is_not_carried() {
+        let src = "module app\n\n\
+            resource type Sink requires finish = { name: String }\n\n\
+            impl Sink {\n  fn finish(take self) -> Int { 1 }\n}\n\n\
+            fn pass(n: Int) -> Int { n }\n\n\
+            fn tailed(n: Int; leave: Bool) -> Option<Sink> {\n  \
+            defer pass(if leave { return None } else { n })\n  \
+            Some(Sink(\"t\"))\n}\n";
+        let got = codes(src);
+        assert!(got.contains(&"call-return-missing"), "{got:?}");
+        assert!(!got.contains(&"resource-value-not-finished"), "{got:?}");
+    }
 }
