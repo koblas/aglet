@@ -3,8 +3,9 @@
 //! Bootstrap state: `lex`, `parse`, `check`, `fix`, `fmt`, `explain`, `api`,
 //! `test` (the core language, design 028) and `run` (design 586) work, and
 //! `guide` prints the language reference.
-//! `check` on a package (a directory with `agl.toml`) also runs the names
-//! checks; on anything else it runs the lexer, the parser and formatting.
+//! `check` runs the full package check: on a package (a directory with
+//! `agl.toml`), on the package a file belongs to, or on a file alone as a
+//! package of one module (design 800).
 //! Every other spec command is present and reports that it is not built yet,
 //! with exit status 2.
 
@@ -370,6 +371,22 @@ fn files_named(root: &Path, file: &str) -> Vec<PathBuf> {
     files_where(root, &|name| name == file)
 }
 
+/// What `agl check` checks for a path with no `agl.toml` of its own
+/// (design 800): the files of one package, each with its package-relative
+/// path, or one file alone.
+enum CheckUnit {
+    Package {
+        root: PathBuf,
+        files: Vec<(PathBuf, String)>,
+    },
+    Lone(PathBuf),
+}
+
+/// `agl check [path]` (DOC-SPEC 14). A directory with `agl.toml` is checked
+/// as a package. Any other path's `.agl` files are grouped by the package
+/// that reads them, each package checked once (CKF-1, CKF-3); every other
+/// file is checked alone (CKF-2, CKF-5). Units print in the order their
+/// first file was found.
 fn check(root: &Path, json: bool) -> u8 {
     let manifest = root.join("agl.toml");
     if root.is_dir() && manifest.is_file() {
@@ -380,31 +397,212 @@ fn check(root: &Path, json: bool) -> u8 {
         errln!("agl: no .agl files under {}", root.display());
         return USAGE;
     }
-    let mut status = OK;
+    let mut units: Vec<CheckUnit> = Vec::new();
     for path in files {
-        let (file, load_error) = match read_source(&path) {
-            Ok(r) => r,
-            Err(s) => {
-                status = status.max(s);
-                continue;
+        let Some((pkg, rel)) = driver::enclosing_package(&path) else {
+            units.push(CheckUnit::Lone(path));
+            continue;
+        };
+        let group = units.iter_mut().find_map(|u| match u {
+            CheckUnit::Package { root, files } if *root == pkg => Some(files),
+            _ => None,
+        });
+        match group {
+            Some(files) => files.push((path, rel)),
+            None => units.push(CheckUnit::Package {
+                root: pkg,
+                files: vec![(path, rel)],
+            }),
+        }
+    }
+    let under = root.is_dir().then(|| driver::absolute(root));
+    let mut status = OK;
+    for unit in units {
+        let s = match unit {
+            CheckUnit::Lone(path) => check_lone(&path, json),
+            CheckUnit::Package { root: pkg, files } => {
+                let whole = under.as_ref().is_some_and(|d| pkg.starts_with(d));
+                check_in_package(&pkg, &files, whole, json)
             }
         };
-        let diags = match load_error {
-            Some(d) => vec![d],
-            None => match fmt::check_file(file.text()) {
-                Ok(d) => d,
-                Err(m) => {
-                    status = status.max(internal(&path, &m));
-                    continue;
-                }
-            },
-        };
-        if !diags.is_empty() {
-            status = status.max(REPORTED);
-        }
-        print_diags(&file, &diags, json, false);
+        status = status.max(s);
     }
     status
+}
+
+/// `agl check` on files of the package at absolute `root`, each reached by
+/// the path paired with its package-relative one (CKF-1). The package is
+/// checked once with its dependencies. With `whole`, every file's
+/// diagnostics print (CKF-3); otherwise only the named files' do, and one
+/// stderr line counts the rest. Each prints under the path it was reached
+/// by, the package root as reached joined to its own path (CKF-4). The status is the whole package's.
+/// A named file the package did not read is checked alone after it.
+fn check_in_package(root: &Path, files: &[(PathBuf, String)], whole: bool, json: bool) -> u8 {
+    let shown = files
+        .first()
+        .and_then(|(reached, rel)| reached_root(reached, rel))
+        .unwrap_or_else(|| root.to_path_buf());
+    let src = match read_package(&shown, &shown.join("agl.toml")) {
+        Ok(src) => src,
+        Err(status) => return status,
+    };
+    let report = match check_with_dependencies(&shown, src) {
+        Ok(report) => report,
+        Err(status) => return status,
+    };
+    // A named file is the package's when the package read it: the report
+    // holds its package-relative path and that path is the same file. One
+    // reached through a symlinked directory, which the package does not
+    // follow, or through `..` after a symlink, is checked alone (CKF-2).
+    let (members, strays): (Vec<_>, Vec<_>) = files.iter().partition(|(reached, rel)| {
+        report.files.iter().any(|r| r.file.name() == rel) && same_file(reached, &shown.join(rel))
+    });
+    let mut status = OK;
+    let mut hidden = 0;
+    for r in &report.files {
+        if r.diagnostics.is_empty() {
+            continue;
+        }
+        status = REPORTED;
+        let reached = if whole {
+            Some(shown.join(r.file.name()))
+        } else {
+            members
+                .iter()
+                .find(|(_, rel)| r.file.name() == rel)
+                .map(|(reached, _)| reached.clone())
+        };
+        match reached {
+            Some(reached) => {
+                let file = SourceFile::new(reached.display().to_string(), r.file.text());
+                print_diags(&file, &r.diagnostics, json, false);
+            }
+            None => hidden += r.diagnostics.len(),
+        }
+    }
+    for m in &report.internal {
+        errln!("agl: internal formatter error: {m}");
+        status = USAGE;
+    }
+    if hidden > 0 {
+        let noun = if hidden == 1 {
+            "diagnostic"
+        } else {
+            "diagnostics"
+        };
+        let at = shown.display().to_string();
+        let at = if at.contains(char::is_whitespace) {
+            format!("{at:?}")
+        } else {
+            at
+        };
+        errln!("agl: {at}: {hidden} {noun} in other files; agl check {at} lists them");
+    }
+    for (path, _) in strays {
+        status = status.max(check_lone(path, json));
+    }
+    status
+}
+
+/// Whether `a` and `b` name the same existing file, symlinks resolved.
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// The package root as the user reached it: `reached`, a file whose
+/// package-relative path is `rel`, without `rel`'s components; `.` when
+/// nothing is left. `None` when `reached` does not end with `rel`.
+fn reached_root(reached: &Path, rel: &str) -> Option<PathBuf> {
+    if !reached.ends_with(rel) {
+        return None;
+    }
+    let up = rel.split('/').count();
+    let root = reached.ancestors().nth(up)?;
+    Some(if root.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        root.to_path_buf()
+    })
+}
+
+/// `agl check` on a file in no package (CKF-2): checked as a package of
+/// one module, named and placed by its `module` line, against std. The
+/// synthetic manifest's diagnostics move to the module line's first
+/// segment. A file whose `module` line cannot be read gets the syntax and
+/// layout check alone.
+fn check_lone(path: &Path, json: bool) -> u8 {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            errln!("agl: {}: {e}", path.display());
+            return USAGE;
+        }
+    };
+    let (file, load_error) = load_source(&path.display().to_string(), bytes);
+    if let Some(d) = load_error {
+        print_diags(&file, &[d], json, false);
+        return REPORTED;
+    }
+    let parsed = parse_file(file.text());
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let placed = driver::module_line(&parsed, file.text())
+        .and_then(|(segments, at)| Some((driver::lone_place(&segments, &name)?, at)));
+    let Some(((package, rel), at)) = placed else {
+        return check_syntax(path, &file, json);
+    };
+    let manifest =
+        format!("[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2027\"\n");
+    let src = agl_check::PackageSource {
+        manifest: manifest.into_bytes(),
+        files: vec![(rel.clone(), file.text().as_bytes().to_vec())],
+    };
+    // The synthetic manifest names no dependencies, so no path is read
+    // relative to the root.
+    let mut report = match check_with_dependencies(Path::new("."), src) {
+        Ok(report) => report,
+        Err(status) => return status,
+    };
+    let mut moved = Vec::new();
+    for r in report.files.iter_mut().filter(|r| r.file.name() != rel) {
+        moved.extend(r.diagnostics.drain(..).map(|d| Diagnostic {
+            code: d.code,
+            severity: d.severity,
+            message: d.message,
+            span: at,
+            related: Vec::new(),
+            fixes: Vec::new(),
+            interval: None,
+        }));
+    }
+    // The report holds a `FileReport` for every file it was given.
+    let Some(r) = report.files.iter_mut().find(|r| r.file.name() == rel) else {
+        errln!(
+            "agl: {}: internal error: the check has no report for this file",
+            path.display()
+        );
+        return USAGE;
+    };
+    r.diagnostics.append(&mut moved);
+    diag::sort(&mut r.diagnostics);
+    r.file = SourceFile::new(path.display().to_string(), r.file.text());
+    print_report(&report, json)
+}
+
+/// The syntax and layout check of one file, for a file `agl check` cannot
+/// place in a package: its lexer, parser and formatting diagnostics.
+fn check_syntax(path: &Path, file: &SourceFile, json: bool) -> u8 {
+    let diags = match fmt::check_file(file.text()) {
+        Ok(d) => d,
+        Err(m) => return internal(path, &m),
+    };
+    print_diags(file, &diags, json, false);
+    if diags.is_empty() { OK } else { REPORTED }
 }
 
 /// `agl check` on a package: `agl.toml` and every `.agl` file under `src/`
@@ -1155,6 +1353,22 @@ mod tests {
     use super::*;
     use agl_syntax::Span;
     use agl_syntax::diag::{Applicability, Edit, Fix};
+
+    #[test]
+    fn the_reached_root_drops_the_package_relative_path() {
+        assert_eq!(
+            reached_root(Path::new("w/pkg/src/b/b.agl"), "src/b/b.agl"),
+            Some(PathBuf::from("w/pkg"))
+        );
+        assert_eq!(
+            reached_root(Path::new("src/main.agl"), "src/main.agl"),
+            Some(PathBuf::from("."))
+        );
+        assert_eq!(
+            reached_root(Path::new("pkg/src/x/../main.agl"), "src/main.agl"),
+            None
+        );
+    }
 
     fn fix(a: Applicability, at: u32, replace: &str) -> Fix {
         Fix {

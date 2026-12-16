@@ -5,6 +5,7 @@
 //! (design 707). Nothing here prints; each failure is returned as the
 //! text `agl` would print.
 
+use agl_syntax::{Child, Parsed, Punct, Span, SyntaxKind, TokenKind};
 use std::path::{Path, PathBuf};
 
 /// Why [`load`] gave no program.
@@ -142,7 +143,7 @@ pub fn files_where(root: &Path, keep: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
             let name = e.file_name();
             let name = name.to_string_lossy();
             if kind.is_dir() {
-                if !name.starts_with('.') && name != "target" {
+                if !skipped_dir(&name) {
                     walk(&e.path(), keep, out);
                 }
             } else if keep(&name) {
@@ -171,6 +172,109 @@ pub fn relative(root: &Path, path: &Path) -> Option<String> {
     )
 }
 
+/// The package `file` is a source file of (design 800, CKF-1): the nearest
+/// ancestor of `file`, made absolute against the current directory, that
+/// holds `agl.toml`, and the file's path relative to it. `None` when no
+/// ancestor holds one, or when the nearest one never reads the file
+/// (CKF-5): it is not `src/**/*.agl` or `spec/**/*.agl`, or it lies under a
+/// directory [`files_where`] skips.
+pub fn enclosing_package(file: &Path) -> Option<(PathBuf, String)> {
+    let abs = absolute(file);
+    let root = abs
+        .ancestors()
+        .skip(1)
+        .find(|d| d.join("agl.toml").is_file())?;
+    let rel = relative(root, &abs)?;
+    package_reads(&rel).then(|| (root.to_path_buf(), rel))
+}
+
+/// Whether a package reads its file at package-relative `rel`: a source
+/// path none of whose directories [`files_where`] skips.
+fn package_reads(rel: &str) -> bool {
+    let mut dirs: Vec<&str> = rel.split('/').collect();
+    dirs.pop();
+    agl_check::is_source_path(rel) && !dirs.into_iter().any(skipped_dir)
+}
+
+/// Whether [`files_where`] skips the directory called `name`: a hidden one
+/// or `target`.
+pub fn skipped_dir(name: &str) -> bool {
+    name.starts_with('.') || name == "target"
+}
+
+/// `path` made absolute against the current directory, with `.` and `..`
+/// resolved by its text, not through the file system.
+pub fn absolute(path: &Path) -> PathBuf {
+    let abs = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut out = PathBuf::new();
+    for c in abs.components() {
+        match c {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// The segments of the `module` line of `parsed`, a whole-file parse of
+/// `text`, and the span of the first segment. `None` when the file has no
+/// such line or a syntax error comes before its end (CKF-2).
+pub fn module_line(parsed: &Parsed, text: &str) -> Option<(Vec<String>, Span)> {
+    let tree = &parsed.tree;
+    let node_of = |n: u32, kind: SyntaxKind| {
+        tree.children_past_lead(n).iter().find_map(|c| match c {
+            Child::Node(m) if tree.kind(*m) == Some(kind) => Some(*m),
+            _ => None,
+        })
+    };
+    let decl = node_of(tree.root()?, SyntaxKind::ModuleDecl)?;
+    let path = node_of(decl, SyntaxKind::ModPath)?;
+    let end = tree.node(path)?.span.end;
+    if parsed.diagnostics.iter().any(|d| d.span.start < end) {
+        return None;
+    }
+    let mut segments = Vec::new();
+    let mut first = None;
+    for c in tree.children(path) {
+        let Child::Token(t) = c else { return None };
+        let tok = parsed.tokens.get(*t as usize)?;
+        match tok.kind {
+            TokenKind::Lower | TokenKind::Upper => {
+                segments.push(text.get(tok.span.range())?.to_string());
+                first.get_or_insert(tok.span);
+            }
+            TokenKind::Punct(Punct::Dot)
+            | TokenKind::Newline
+            | TokenKind::Comment
+            | TokenKind::DocComment => {}
+            _ => return None,
+        }
+    }
+    Some((segments, first?))
+}
+
+/// Where a file named `name`, checked alone, goes in its package of one
+/// module (CKF-2): the package name and the file's package-relative path.
+/// `module a` puts it at `src/<name>` of package `a`, `module a.b.c` at
+/// `src/b/c/<name>`, and `module a.spec.x` at `spec/x/<name>`, so the
+/// `module` line always matches. `None` when `segments` is empty.
+pub fn lone_place(segments: &[String], name: &str) -> Option<(String, String)> {
+    let (package, rest) = segments.split_first()?;
+    let (top, dirs) = match rest.split_first() {
+        Some((spec, dirs)) if spec == "spec" => ("spec", dirs),
+        _ => ("src", rest),
+    };
+    let rel = std::iter::once(top)
+        .chain(dirs.iter().map(String::as_str))
+        .chain(std::iter::once(name))
+        .collect::<Vec<_>>()
+        .join("/");
+    Some((package.clone(), rel))
+}
+
 /// The backend options for a program checked under `limits`: its `calls`
 /// limit and stack (BK-6, BK-11), a real `Io` build.
 pub fn options(limits: agl_interp::Limits) -> agl_llvm::Options {
@@ -191,4 +295,79 @@ pub fn link(prog: &agl_ir::Program, out: &Path, opts: agl_llvm::Options) -> Resu
     }
     let ll = agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))?;
     crate::build::link(&ll, out).map_err(|why| format!("agl: internal error: {why}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(text: &str) -> Option<(Vec<String>, std::ops::Range<usize>)> {
+        module_line(&agl_syntax::parse_file(text), text).map(|(s, sp)| (s, sp.range()))
+    }
+
+    fn place(module: &str, name: &str) -> Option<(String, String)> {
+        let segments: Vec<String> = module.split('.').map(str::to_string).collect();
+        lone_place(&segments, name)
+    }
+
+    #[test]
+    fn the_module_line_gives_its_segments_and_first_segment() {
+        let want = vec!["app".to_string(), "a".to_string(), "b".to_string()];
+        assert_eq!(
+            line("module app.a.b\n\nfn f() -> Int { 1 }\n"),
+            Some((want, 7..10))
+        );
+        let after = "module app\n\nfn f(a: Int) -> Int {\n  a +\n";
+        assert_eq!(line(after).map(|l| l.0), Some(vec!["app".to_string()]));
+    }
+
+    #[test]
+    fn no_module_line_or_an_error_before_its_end_reads_none() {
+        assert_eq!(line("fn f() -> Int { 1 }\n"), None);
+        assert_eq!(line(""), None);
+        assert_eq!(line("module\n"), None);
+        assert_eq!(line("@ module app\n"), None);
+    }
+
+    #[test]
+    fn a_lone_file_goes_where_its_module_line_says() {
+        let p = |pkg: &str, rel: &str| Some((pkg.to_string(), rel.to_string()));
+        assert_eq!(place("app", "m.agl"), p("app", "src/m.agl"));
+        assert_eq!(place("app.b.c", "x.agl"), p("app", "src/b/c/x.agl"));
+        assert_eq!(place("app.spec", "t.spec.agl"), p("app", "spec/t.spec.agl"));
+        assert_eq!(
+            place("app.spec.x", "t.spec.agl"),
+            p("app", "spec/x/t.spec.agl")
+        );
+        assert_eq!(lone_place(&[], "m.agl"), None);
+    }
+
+    #[test]
+    fn a_package_reads_only_source_files_outside_skipped_directories() {
+        assert!(package_reads("src/main.agl"));
+        assert!(package_reads("spec/a/t.spec.agl"));
+        assert!(!package_reads("examples/e.agl"));
+        assert!(!package_reads("src/notes.txt"));
+        assert!(!package_reads("src/.hidden/a.agl"));
+        assert!(!package_reads("src/target/a.agl"));
+    }
+
+    #[test]
+    fn the_nearest_package_holds_a_file_it_reads() {
+        let d = std::env::temp_dir().join(format!("agl-enclosing-{}", std::process::id()));
+        let inner = d.join("lib");
+        std::fs::create_dir_all(inner.join("src")).unwrap();
+        std::fs::create_dir_all(d.join("src")).unwrap();
+        std::fs::write(d.join("agl.toml"), "").unwrap();
+        std::fs::write(inner.join("agl.toml"), "").unwrap();
+        let got = enclosing_package(&d.join("src").join("..").join("src").join("main.agl"));
+        assert_eq!(got, Some((absolute(&d), "src/main.agl".to_string())));
+        let got = enclosing_package(&inner.join("src").join("a.agl"));
+        assert_eq!(got, Some((absolute(&inner), "src/a.agl".to_string())));
+        assert_eq!(
+            enclosing_package(&inner.join("examples").join("e.agl")),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

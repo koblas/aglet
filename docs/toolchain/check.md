@@ -2,9 +2,9 @@
 
 `agl check` parses and checks AGL source and prints every diagnostic it finds,
 one per root cause. On a package, a directory with an `agl.toml`, it checks
-names, imports, types, flow, contracts, layout and the manifest. On a single
-file, or a directory with no `agl.toml`, it runs the lexer, the parser and the
-layout check only. It writes nothing: [`agl fix`](fix.md) and
+names, imports, types, flow, contracts, layout and the manifest. A single
+file gets the same checks: as part of its package, or as a package of its own
+when it is in none. It writes nothing: [`agl fix`](fix.md) and
 [`agl fmt`](fmt.md) change files.
 
 ## Synopsis
@@ -60,19 +60,49 @@ With line 3 and the blank line after it removed, the package is clean.
 
 ## A single file
 
-Given a file, `agl check` runs the lexer, the parser and the layout check on
-that file alone. It does not resolve names or types, so it accepts the file
-that the package check above rejects:
+Given a source file of a package, `agl check` checks the whole package and
+prints the diagnostics of that file only:
 
 <!-- agl: restore unused -->
-<!-- agl: exit 0 -->
+<!-- agl: exit 1 -->
 ```text title="agl check src/main.agl"
+src/main.agl:3:1-3:18: error[import-name-unused] `import std.string` is never used
+  fix (safe): remove the import
+    3:1-5:1 -> ""
+  docs: agl explain import-name-unused
 ```
 
-A directory with no `agl.toml` is checked the same way, file by file, for
-every `.agl` file under it. Hidden directories and `target` are skipped. A
-clean single-file check says that the file parses, not that the program is
-correct: the package check is the one to run before `agl test`.
+The other files' diagnostics are not printed, but they still fail the check:
+a syntax error in another file stops names and types for the whole package,
+so this file's own errors may not have been found. One line on standard error
+counts them, and the exit status is 1.
+
+A file in no package, or one its package does not read (outside `src/` and
+`spec/`, or under a hidden or `target` directory), is checked as a package of
+one module against the standard library. Its `module` line
+names that package:
+
+<!-- agl: new -->
+```rust title="prices.agl"
+module app
+
+pub fn total(prices: List<Int>) -> Int {
+  let count: Int = "three"
+  return prices.len() + count
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl check prices.agl"
+prices.agl:4:20-4:27: error[type-value-mismatch] expected `Int`, found `String`
+  docs: agl explain type-value-mismatch
+```
+
+A directory with no `agl.toml` is checked file by file in the same way, for
+every `.agl` file under it; each package found under it is checked once, and
+in full when the whole package is under the directory. Hidden directories and
+`target` are skipped. A file whose `module` line cannot be read gets the
+lexer, the parser and the layout check only.
 
 ## Order of checks
 
@@ -107,7 +137,7 @@ no other diagnostic, under the [limits](index.md#limits) of the interpreter.
 
 | Argument or flag | Does |
 | --- | --- |
-| `PATH` | What to check. Default `.`. A directory that holds an `agl.toml` is checked as a package. A file, or any other directory, gets the lexer, parser and layout checks for each `.agl` file |
+| `PATH` | What to check. Default `.`. A directory that holds an `agl.toml` is checked as a package. A file, or any other directory, checks each `.agl` file with its package, or as a package of one module when it has none |
 | `--json` | Prints each diagnostic as one JSON object per line: [JSON output](json.md#diagnostic) |
 
 `agl check` has no flag that silences a diagnostic or lowers its severity.
