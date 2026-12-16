@@ -1,0 +1,342 @@
+[
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Option<Sink>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 36,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Result<Option<Sink>, String>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Result<Option<Sink>, String>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`w` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here, on an earlier pass of the loop",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Option<Sink>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 59
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 59
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Option<Sink>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 36,
+            "line": 67
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 67
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Option<Sink>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 38,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Option<Sink>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 36,
+            "line": 89
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 89
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Option<Sink>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 40,
+            "line": 102
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 102
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`s` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`s` is given away here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 114
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 118
+      }
+    }
+  }
+]
