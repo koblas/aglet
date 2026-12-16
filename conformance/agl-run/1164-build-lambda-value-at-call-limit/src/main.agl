@@ -1,0 +1,10 @@
+module app
+
+// At `calls = 1`, a lambda of a type with no `take` parameter called
+// through a value still counts a frame and traps: only a std or
+// constructor value counts none (decisions BK-54, BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let g: fn(Int, Int) -> Int = fn(a, b) { a + b }
+  io.console.print(f"{g(4, 6 + args.len())}")?
+  return Ok(())
+}

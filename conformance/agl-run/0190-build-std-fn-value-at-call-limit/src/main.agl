@@ -1,0 +1,14 @@
+module app
+
+import std.string
+import std.time
+
+// At `calls = 1`, a std function and a constructor called through a
+// value count no frame, whatever the function type, as in `agl run`
+// (decisions BK-54, BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let g: fn(Int) -> time.Duration = time.hours
+  let s: fn(Int) -> Option<Int> = Some
+  io.console.print(f"{string.debug(g(4 + args.len()))} {string.debug(s(1))}")?
+  return Ok(())
+}

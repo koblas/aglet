@@ -1,0 +1,17 @@
+module app
+
+import std.task
+import std.time
+
+fn twice(e: fn(Io, List<Int>, fn(Io, Int) -> time.Duration, Positive) -> List<time.Duration>, io: Io) -> List<time.Duration> {
+  e(io, [1, 9223372036854775807], fn(c, x) { time.hours(x) }, 2)
+}
+
+// `agl run` builds `task.each` as a value; `agl build` refuses it at the
+// value, since its call records its site as a constant (decision BK-63;
+// #788).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = twice(task.each, io)
+  io.console.print(f"{out.len()}")?
+  return Ok(())
+}

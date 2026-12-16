@@ -1,0 +1,13 @@
+module app
+
+fn parse(e: fn(String) -> Result<Int, String>, s: String) -> Result<Int, String> {
+  let v = e(s)?
+  return Ok(v)
+}
+
+// `Err` called through a value starts its return trace at the call's
+// site, as in `agl run` (decision BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), String> {
+  let _ = parse(Err, "boom")?
+  return Ok(())
+}

@@ -59,8 +59,9 @@ pub(super) enum Helper {
     Finish(agl_ir::FuncId),
     /// `i32 (ptr task, ptr func, ptr env, ptr slot)`: the entry of the
     /// task `g.chunks` (true) or `g.lines` (false) starts, the type its
-    /// messages ([`Fn::pump_body`]).
-    Pump(bool),
+    /// messages, calling the `fill` of the reader's innermost package
+    /// source, if any, directly ([`Fn::pump_body`]).
+    Pump(bool, Option<agl_ir::FuncId>),
     /// `ptr (ptr env, i32 site, take src[, i64 size])`, the type its
     /// function type: std maker `Reader.over`, `Reader.sized` (`sized`)
     /// or `Writer.over` (`writer`) as a value, over package stream
@@ -69,6 +70,22 @@ pub(super) enum Helper {
         writer: bool,
         sized: bool,
         stream: Option<agl_ir::StreamImpl>,
+    },
+    /// `ret (ptr env, i32 site, params…)`, the type its function type:
+    /// std member `op` as a value, its direct call over the parameters
+    /// ([`Fn::value_body`]; BK-63).
+    StdValue {
+        op: u32,
+        ord: Option<OrdBy>,
+        codec: Option<agl_ir::CodecId>,
+        stream: Option<agl_ir::StreamImpl>,
+        overflow: agl_ir::Overflow,
+    },
+    /// As [`Helper::StdValue`], for a constructor with one field.
+    CtorValue {
+        ty: agl_ir::TypeId,
+        targs: agl_ir::TypeArgs,
+        variant: Option<u32>,
     },
 }
 
@@ -782,6 +799,7 @@ impl Fn<'_, '_> {
         let f = m.func(main.func)?;
         let mut me = Fn::blank(m, main.func, f, Vec::new(), ValTy::Unit);
         let maker_sig;
+        let value_rl;
         let (sig, slot, ret) = match kind {
             Helper::Retain if direct(&t) => {
                 me.retain_at("%p", &t)?;
@@ -888,8 +906,8 @@ impl Fn<'_, '_> {
                     String::new(),
                 )
             }
-            Helper::Pump(chunks) => {
-                me.pump_body(&t, chunks)?;
+            Helper::Pump(chunks, fill) => {
+                me.pump_body(&t, chunks, fill)?;
                 (
                     "i32 @h{k}(ptr %t, ptr %f, ptr %env, ptr %slot)",
                     Some("i32"),
@@ -903,6 +921,12 @@ impl Fn<'_, '_> {
             } => {
                 maker_sig = me.maker_body(&t, writer, sized, stream)?;
                 (maker_sig.as_str(), Some("ptr"), String::new())
+            }
+            Helper::StdValue { .. } | Helper::CtorValue { .. } => {
+                let (sig, rl) = me.value_body(&t, kind)?;
+                maker_sig = sig;
+                value_rl = rl;
+                (maker_sig.as_str(), Some(value_rl.as_str()), String::new())
             }
         };
         let mut out = String::new();

@@ -1,0 +1,4 @@
+error: Failed("directory not empty")
+  return trace:
+    src/main.agl:11:3   remove
+    src/main.agl:11:20  ?

@@ -1,0 +1,13 @@
+module app
+
+import std.json
+import std.string
+
+// `agl run` builds a std function value; one whose direct call `agl
+// build` refuses is refused as a value too, at the value, with the direct
+// call's reason (decisions BK-4, BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let p: fn(String) -> Result<json.Value, json.Error> = json.parse
+  io.console.print(string.debug(p("[1]")))?
+  return Ok(())
+}

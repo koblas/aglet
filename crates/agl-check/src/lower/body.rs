@@ -1118,7 +1118,13 @@ impl<'c, 'a> Body<'c, 'a> {
                         variant,
                         args: Vec::new(),
                     },
-                    1 => Expr::CtorFunc { ty, targs, variant },
+                    1 => Expr::CtorFunc {
+                        ty,
+                        targs,
+                        variant,
+                        fn_ty: self.value_fn_ty(n, "a constructor"),
+                        loc: self.loc(n),
+                    },
                     // The checker rejects one with two or more fields
                     // (E0199), so this is never reached.
                     _ => self.unsupported(
@@ -1275,6 +1281,8 @@ impl<'c, 'a> Body<'c, 'a> {
                 ty,
                 targs: 0,
                 variant,
+                fn_ty: self.value_fn_ty(n, &format!("`{module}.{name}`")),
+                loc: self.loc(n),
             },
         }
     }
@@ -1606,15 +1614,41 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// The function type the type pass gave node `n`, a std function or a
+    /// constructor used as a value, in this instance (BK-63).
+    /// [`ir::ValTy::Other`] naming `what` when it has none or holds an
+    /// `Unknown`, and naming the resource when a parameter may hold one,
+    /// which the checker lets have two owners (#786). A function-typed
+    /// parameter holds none: its environment is counted (BK-15).
+    fn value_fn_ty(&self, n: u32, what: &str) -> ir::ValTy {
+        let other = || ir::ValTy::Other(format!("{what} as a value"));
+        let Some(t) = self.facts().and_then(|f| f.value_tys.get(&n)) else {
+            return other();
+        };
+        let t = self.ty(t);
+        let Ty::Fn(ps, _) = &t else {
+            return other();
+        };
+        if crate::types::has_unknown(&t, 0) {
+            return other();
+        }
+        if ps.iter().any(|(_, p)| self.cx.env.may_hold_resource(p)) {
+            return ir::ValTy::Other(format!(
+                "{what} as a value over a parameter that may hold a resource"
+            ));
+        }
+        valty::val_ty(self.cx.ids, self.cx.env, &t, &[])
+    }
+
     /// The function type of std member `owner.name` used as a value at
     /// node `callee`: a stream maker's, from its source or sink type
-    /// argument (ST-15); any other member's is [`ir::ValTy::Other`], which
-    /// the compiled backend refuses (BK-4).
+    /// argument (ST-15); any other member's the type pass's
+    /// ([`Self::value_fn_ty`]).
     fn std_value_ty(&self, callee: u32, owner: &str, name: &str) -> ir::ValTy {
         let param = match (owner, name) {
             ("Reader", "over" | "sized") => "S",
             ("Writer", "over") => "K",
-            _ => return ir::ValTy::Other(format!("`{owner}.{name}` as a value")),
+            _ => return self.value_fn_ty(callee, &format!("`{owner}.{name}`")),
         };
         let t = self
             .facts()
@@ -1638,18 +1672,28 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The package stream that `Reader.over`, `Reader.sized` or
     /// `Writer.over` at callee `callee` is made over: the impl's `fill`,
-    /// or `drain` and `finish`, for its type argument (design 044).
-    /// `Ok(None)` for a std source or sink, which the native knows by
-    /// its value, and for every other member.
+    /// or `drain` and `finish`, for its type argument (design 044). For a
+    /// `Reader` member that can refill, and `Group.lines` or
+    /// `Group.chunks` of a reader, the `fill` of the reader's innermost
+    /// source, `Reader<Reader<…<S>>>` unwrapped to `S`, which the
+    /// compiled code calls directly (design 759). `Ok(None)` for a std
+    /// source or sink (`Boxed` included), which the native knows by its
+    /// value, and for every other member.
     fn std_stream(
         &self,
         callee: u32,
         owner: &str,
         name: &str,
     ) -> Result<Option<ir::StreamImpl>, String> {
-        let (param, iface) = match (owner, name) {
-            ("Reader", "over" | "sized") => ("S", "Source"),
-            ("Writer", "over") => ("K", "Sink"),
+        let (param, iface, inner) = match (owner, name) {
+            ("Reader", "over" | "sized") => ("S", "Source", false),
+            ("Writer", "over") => ("K", "Sink", false),
+            (
+                "Reader",
+                "read" | "read_line" | "peek" | "read_exact" | "read_until" | "read_all"
+                | "read_into" | "fill" | "copy_to" | "boxed",
+            )
+            | ("Group", "lines" | "chunks") => ("S", "Source", true),
             _ => return Ok(None),
         };
         let t = self
@@ -1657,11 +1701,19 @@ impl<'c, 'a> Body<'c, 'a> {
             .and_then(|f| f.targs.get(&callee))
             .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
             .map(|(_, t)| self.ty(t));
-        let Some(t) = t else {
+        let Some(mut t) = t else {
             return Err(format!(
                 "internal error: no type for the stream of `{name}`"
             ));
         };
+        while inner && let Ty::Named(Def::Std("stream", "Reader"), args) = &t {
+            let Some(s) = args.first() else {
+                return Err(format!(
+                    "internal error: a reader with no source type at `{name}`"
+                ));
+            };
+            t = s.clone();
+        }
         if matches!(t, Ty::Named(Def::Std(..), _)) {
             return Ok(None);
         }

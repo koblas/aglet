@@ -1,0 +1,18 @@
+time.hours(1) time.minutes(4)
+time.hours(2)
+time.minutes(2)
+time.seconds(2)
+Some(3) Ok("w") Err(4) Sq(5)
+[Some(1), Some(2)]
+[Sq(7), Sq(8)]
+[W(1)]
+Full(9)
+Some("x")
+["Some(1)"]
+["Some(\"a\")"]
+42
+["Sq(1)", "Dot"]
+[Some(Sq(1))]
+Some(Err(Late("z")))
+More(Done)
+1

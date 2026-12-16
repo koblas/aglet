@@ -1,0 +1,48 @@
+module app
+
+// A `match` or `while let` binding read from a place stays a live owner of
+// its value after the body assigns that place (DOC-SPEC 10 Memory rule 1):
+// `agl build` retains the binding, so copying the binding after the
+// assignment (`let k = m`) touches live nodes, not freed ones. Through a
+// boxed field (BK-12) and an unboxed one (BK-30) alike.
+type Node = { value: Int, next: Option<Node> }
+
+type L = { head: Option<Node>, size: Int }
+
+fn depth(n: Node) -> Int {
+  match n.next {
+    Some(m) => 1 + depth(m),
+    None => 1,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var n = Node(value: 1, next: Some(Node(value: 2, next: Some(Node(value: 3, next: None)))))
+  match n.next {
+    Some(m) => {
+      n.next = None
+      let k = m
+      io.console.print(f"match {depth(k)} {depth(n)}")?
+    },
+    None => {},
+  }
+  var l = L(head: Some(Node(value: 2, next: Some(Node(value: 3, next: None)))), size: 2)
+  match l.head {
+    Some(m) => {
+      l.head = None
+      let k = m
+      io.console.print(f"unboxed {depth(k)} {k.value}")?
+    },
+    None => {},
+  }
+  var w = Node(value: 0, next: Some(Node(value: 1, next: Some(Node(value: 3, next: None)))))
+  var seen = 0
+  while let Some(m) = w.next {
+    w.next = None
+    let k = m
+    seen = seen + k.value
+    w.next = k.next
+  }
+  io.console.print(f"while-let {seen} {depth(w)}")?
+  return Ok(())
+}

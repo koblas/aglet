@@ -1,0 +1,17 @@
+module app
+
+import std.fs
+
+// `Fs.read_only` on the whole file system (DOC-SPEC 8 "Narrowing"): the
+// interpreter runs it under the simulated `Io`; `agl build` refuses it
+// (run/build-skip, #782).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("a.txt", content: "a")?
+  let ro = io.fs.read_only()
+  io.console.print(ro.read_string("a.txt")?)?
+  match ro.remove("a.txt") {
+    Err(fs.Denied(p)) => io.console.print(f"Denied({p})")?,
+    _ => io.console.print("unexpected")?,
+  }
+  return Ok(())
+}

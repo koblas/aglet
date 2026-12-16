@@ -2159,6 +2159,60 @@ impl<'a> Env<'a> {
         self.holds_once(t, Leaf::Resource)
     }
 
+    /// Whether a value of `t`, a type of checked code, may be or hold a
+    /// resource or a task. Unlike [`Self::holds_resource`] it walks what
+    /// that leaves `Unknown`: in checked code a type not declared
+    /// `resource` holds one only through what it carries (E0422, decision
+    /// MC-11), so a sum is walked through its variants' payloads and a
+    /// union through its members, and a function type holds none at any
+    /// depth (DOC-SPEC 10, rule 7). A type parameter, an unsolved type,
+    /// or a walk past [`MAX_DEPTH`] may.
+    pub(crate) fn may_hold_resource(&self, t: &Ty) -> bool {
+        self.may_hold(t, &mut Vec::new(), 0)
+    }
+
+    fn may_hold(&self, t: &Ty, path: &mut Vec<Ty>, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return true;
+        }
+        let any =
+            |ts: &[Ty], path: &mut Vec<Ty>| ts.iter().any(|x| self.may_hold(x, path, depth + 1));
+        match t {
+            Ty::Prim(_) | Ty::Unit | Ty::Never | Ty::Fn(..) => false,
+            Ty::Param(_) | Ty::Unknown | Ty::Var(_) => true,
+            Ty::Tuple(ts) | Ty::Union(ts) => any(ts, path),
+            Ty::Named(Def::Prelude("Task"), _) => true,
+            Ty::Named(Def::Prelude(_), args) => any(args, path),
+            Ty::Named(Def::Std(m, n), args) => STD_RESOURCES.contains(&(m, n)) || any(args, path),
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+                    return true;
+                };
+                let Some(ast) = self.ast(it.unit) else {
+                    return true;
+                };
+                if ast.has_keyword(it.node, Keyword::Resource) || it.kind == ItemKind::ForeignType {
+                    return true;
+                }
+                // A recursive type adds nothing on its own path.
+                if path.contains(t) {
+                    return false;
+                }
+                path.push(t.clone());
+                let out = if let Some(base) = self.refinement_base(t) {
+                    self.may_hold(&base, path, depth + 1)
+                } else if let Some(fs) = self.fields(t) {
+                    let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
+                    any(&tys, path)
+                } else {
+                    self.payloads(t).is_some_and(|tys| any(&tys, path))
+                };
+                path.pop();
+                out
+            }
+        }
+    }
+
     /// Whether `t` is a foreign type of the package (a `foreign resource
     /// type`): its own methods finish it.
     pub(crate) fn foreign(&self, t: &Ty) -> bool {

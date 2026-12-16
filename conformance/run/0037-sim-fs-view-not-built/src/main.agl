@@ -1,0 +1,22 @@
+module app
+
+import std.fs
+
+// `Fs.dir` and `Fs.read_only` narrow the file system (DOC-SPEC 8
+// "Narrowing"). The interpreter runs them under the simulated `Io`;
+// `agl build` refuses them (run/build-skip, design 736).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("box")?
+  let boxed = io.fs.dir("box")
+  boxed.write_string("in.txt", content: "inside")?
+  io.console.print(io.fs.read_string("box/in.txt")?)?
+  match boxed.read_only().write_string("in.txt", content: "no") {
+    Err(fs.Denied(p)) => io.console.print(f"read-only: Denied({p})")?,
+    _ => io.console.print("read-only: unexpected")?,
+  }
+  match boxed.read_string("../escape.txt") {
+    Err(fs.Denied(p)) => io.console.print(f"above the view: Denied({p})")?,
+    _ => io.console.print("above the view: unexpected")?,
+  }
+  return Ok(())
+}

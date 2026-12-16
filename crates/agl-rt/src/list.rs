@@ -106,6 +106,36 @@ pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Ret
     }
 }
 
+/// Makes the box in `slot` (`{ i64 count, payload }`, a boxed field,
+/// BK-12) one this owner may write: a shared box is copied once, its
+/// `size` payload bytes retained by `retain`, and the copy stored in
+/// `slot`. With one owner it is written in place (rule 3).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_box_unique(slot: *mut *mut u8, size: i64, retain: Retain) {
+    // SAFETY: `slot` is the owner's live slot.
+    let b = unsafe { *slot };
+    if count::owners(b) > 1 {
+        let size = size.max(0) as usize;
+        let out = count::new_obj(size + 8);
+        // SAFETY: both boxes hold a count word then `size` payload bytes.
+        unsafe {
+            out.cast::<i64>().write(1);
+            core::ptr::copy_nonoverlapping(b.add(8), out.add(8), size);
+        }
+        // A marked box may sit in marked storage (a box on the path
+        // before it), which must reach only marked storage (GT-7).
+        count::carry(b, out);
+        if let Some(r) = retain {
+            // SAFETY: as above.
+            r(unsafe { out.add(8) });
+        }
+        // SAFETY: as above.
+        unsafe { *slot = out };
+        count::copied();
+        count::release_shared(b);
+    }
+}
+
 /// Makes the list in `slot` unique with room for `n` more elements,
 /// doubling its capacity when it grows. A shared buffer is copied once,
 /// straight to the grown capacity.
@@ -303,6 +333,81 @@ mod tests {
         let grown = slot;
         agl_rt_list_reserve(&mut slot, 8, 1, None);
         assert_eq!(slot, grown);
+    }
+
+    extern "C" fn bump(p: *mut u8) {
+        // SAFETY: the payload is an `i64`.
+        unsafe { *p.cast::<i64>() += 100 };
+    }
+
+    #[test]
+    fn a_shared_box_is_copied_once_and_a_unique_one_kept() {
+        let _g = crate::count::serial();
+        let b = count::new_obj(16);
+        // SAFETY: `b` holds a count word and an `i64` payload.
+        unsafe {
+            b.cast::<i64>().write(2);
+            b.add(8).cast::<i64>().write(7);
+        }
+        let mut slot = b;
+        agl_rt_box_unique(&mut slot, 8, Some(bump));
+        assert_ne!(slot, b);
+        assert_eq!(count::owners(slot), 1);
+        // SAFETY: both boxes are live.
+        assert_eq!(
+            unsafe { (*slot.add(8).cast::<i64>(), *b.add(8).cast::<i64>()) },
+            (107, 7)
+        );
+        // The copy replaced this owner's reference to the original.
+        assert_eq!(count::owners(b), 1);
+        let copy = slot;
+        agl_rt_box_unique(&mut slot, 8, Some(bump));
+        assert_eq!(slot, copy, "one owner: written in place");
+        assert!(!count::marked(copy));
+        count::free_obj(b);
+        count::free_obj(copy);
+    }
+
+    #[test]
+    fn a_static_box_is_copied_and_left_as_it_was() {
+        let _g = crate::count::serial();
+        let b = count::new_obj(16);
+        // SAFETY: `b` holds a count word and an `i64` payload.
+        unsafe {
+            b.cast::<i64>().write(count::STATIC);
+            b.add(8).cast::<i64>().write(7);
+        }
+        let mut slot = b;
+        agl_rt_box_unique(&mut slot, 8, Some(bump));
+        assert_ne!(slot, b, "a static box is never written in place");
+        assert_eq!(count::owners(slot), 1);
+        assert!(!count::marked(slot));
+        // SAFETY: both boxes are live; the static one keeps its count.
+        assert_eq!(
+            unsafe { (*slot.add(8).cast::<i64>(), *b.add(8).cast::<i64>()) },
+            (107, 7)
+        );
+        assert_eq!(unsafe { *b.cast::<i64>() }, count::STATIC);
+        count::free_obj(b);
+        count::free_obj(slot);
+    }
+
+    #[test]
+    fn a_copy_of_a_marked_box_is_marked() {
+        let _g = crate::count::serial();
+        let b = count::new_obj(16);
+        // SAFETY: `b` holds a count word and an `i64` payload.
+        unsafe {
+            b.cast::<i64>().write(2 | count::SHARED);
+            b.add(8).cast::<i64>().write(7);
+        }
+        let mut slot = b;
+        agl_rt_box_unique(&mut slot, 8, None);
+        assert_ne!(slot, b);
+        assert!(count::marked(slot));
+        assert_eq!((count::owners(slot), count::owners(b)), (1, 1));
+        count::free_obj(b);
+        count::free_obj(slot);
     }
 
     #[test]
