@@ -99,8 +99,16 @@ impl Fn<'_, '_> {
     }
 
     /// `owner.name` of `Io`, `Group` or `Task` on the evaluated arguments
-    /// `vals`, receiver first.
-    pub(super) fn task_member(&mut self, owner: &str, name: &str, vals: &[V], loc: Loc) -> R<V> {
+    /// `vals`, receiver first; `stream` is the innermost package source
+    /// of the reader `g.lines` or `g.chunks` pumps.
+    pub(super) fn task_member(
+        &mut self,
+        owner: &str,
+        name: &str,
+        vals: &[V],
+        loc: Loc,
+        stream: Option<agl_ir::StreamImpl>,
+    ) -> R<V> {
         let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
         let (Some(recv), rest) = (vals.first(), vals.get(1..).unwrap_or_default()) else {
             return refuse();
@@ -133,8 +141,10 @@ impl Fn<'_, '_> {
                 })
             }
             ("Group", "spawn", [body]) => self.spawn(recv, body, loc),
-            ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc),
-            ("Group", "chunks", [reader, max]) => self.group_reader(recv, reader, Some(max), loc),
+            ("Group", "lines", [reader]) => self.group_reader(recv, reader, None, loc, stream),
+            ("Group", "chunks", [reader, max]) => {
+                self.group_reader(recv, reader, Some(max), loc, stream)
+            }
             ("Task", "join", []) => self.join(recv, loc),
             ("Task", "cancel", []) => {
                 self.line(&format!("call void @agl_rt_cancel(ptr {})", recv.op));

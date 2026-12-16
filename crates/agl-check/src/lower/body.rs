@@ -1638,18 +1638,28 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The package stream that `Reader.over`, `Reader.sized` or
     /// `Writer.over` at callee `callee` is made over: the impl's `fill`,
-    /// or `drain` and `finish`, for its type argument (design 044).
-    /// `Ok(None)` for a std source or sink, which the native knows by
-    /// its value, and for every other member.
+    /// or `drain` and `finish`, for its type argument (design 044). For a
+    /// `Reader` member that can refill, and `Group.lines` or
+    /// `Group.chunks` of a reader, the `fill` of the reader's innermost
+    /// source, `Reader<Reader<…<S>>>` unwrapped to `S`, which the
+    /// compiled code calls directly (design 759). `Ok(None)` for a std
+    /// source or sink (`Boxed` included), which the native knows by its
+    /// value, and for every other member.
     fn std_stream(
         &self,
         callee: u32,
         owner: &str,
         name: &str,
     ) -> Result<Option<ir::StreamImpl>, String> {
-        let (param, iface) = match (owner, name) {
-            ("Reader", "over" | "sized") => ("S", "Source"),
-            ("Writer", "over") => ("K", "Sink"),
+        let (param, iface, inner) = match (owner, name) {
+            ("Reader", "over" | "sized") => ("S", "Source", false),
+            ("Writer", "over") => ("K", "Sink", false),
+            (
+                "Reader",
+                "read" | "read_line" | "peek" | "read_exact" | "read_until" | "read_all"
+                | "read_into" | "fill" | "copy_to" | "boxed",
+            )
+            | ("Group", "lines" | "chunks") => ("S", "Source", true),
             _ => return Ok(None),
         };
         let t = self
@@ -1657,11 +1667,19 @@ impl<'c, 'a> Body<'c, 'a> {
             .and_then(|f| f.targs.get(&callee))
             .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
             .map(|(_, t)| self.ty(t));
-        let Some(t) = t else {
+        let Some(mut t) = t else {
             return Err(format!(
                 "internal error: no type for the stream of `{name}`"
             ));
         };
+        while inner && let Ty::Named(Def::Std("stream", "Reader"), args) = &t {
+            let Some(s) = args.first() else {
+                return Err(format!(
+                    "internal error: a reader with no source type at `{name}`"
+                ));
+            };
+            t = s.clone();
+        }
         if matches!(t, Ty::Named(Def::Std(..), _)) {
             return Ok(None);
         }

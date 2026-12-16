@@ -59,8 +59,9 @@ pub(super) enum Helper {
     Finish(agl_ir::FuncId),
     /// `i32 (ptr task, ptr func, ptr env, ptr slot)`: the entry of the
     /// task `g.chunks` (true) or `g.lines` (false) starts, the type its
-    /// messages ([`Fn::pump_body`]).
-    Pump(bool),
+    /// messages, calling the `fill` of the reader's innermost package
+    /// source, if any, directly ([`Fn::pump_body`]).
+    Pump(bool, Option<agl_ir::FuncId>),
     /// `ptr (ptr env, i32 site, take src[, i64 size])`, the type its
     /// function type: std maker `Reader.over`, `Reader.sized` (`sized`)
     /// or `Writer.over` (`writer`) as a value, over package stream
@@ -888,8 +889,8 @@ impl Fn<'_, '_> {
                     String::new(),
                 )
             }
-            Helper::Pump(chunks) => {
-                me.pump_body(&t, chunks)?;
+            Helper::Pump(chunks, fill) => {
+                me.pump_body(&t, chunks, fill)?;
                 (
                     "i32 @h{k}(ptr %t, ptr %f, ptr %env, ptr %slot)",
                     Some("i32"),
