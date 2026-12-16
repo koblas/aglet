@@ -1,0 +1,54 @@
+// The brief's worked example (DOC-BRIEF, `module quotes`), changed only where
+// this checker needs it (SIM-10): `inventory` and `pricing` are modules of this
+// package, `OutOfStock(sku)` takes its one field positionally, and the `group`
+// closure writes its result type (#785).
+
+module quotes
+
+import std.time
+import quotes.inventory
+import quotes.pricing
+
+// Money, Sku and Deps are defined elsewhere in this module.
+
+pub type Percent = Int in 0..=100
+
+pub type Quote =
+  | Priced(total: Money, expires: time.Instant)
+  | OutOfStock(sku: Sku)
+  | Unavailable
+
+// Pure: no capability parameter. The contract runs as a property test.
+pub fn discounted(price: Money, pct: Percent) -> Money
+  ensures result <= price
+{
+  price.percent(100 - pct)
+}
+
+// Takes io: may block, can be cancelled, and is bounded by io's deadline.
+pub fn quote(io: Io, deps: Deps, sku_text: String)
+  -> Result<Quote, inventory.Error | pricing.Error>
+{
+  let sku = match Sku.parse(sku_text) {
+    Ok(parsed) => parsed,
+    Err(_) => return Ok(Unavailable),
+  }
+
+  let both = io.within(time.ms(800), fn(bounded) {
+    bounded.group(fn(g) -> Result<(inventory.Stock, Money), inventory.Error | pricing.Error> {
+      let stock = g.spawn(fn(t) { inventory.check(t, deps.inventory, sku) })
+      let price = g.spawn(fn(t) { pricing.lookup(t, deps.pricing, sku) })
+      return Ok((stock.join()?, price.join()?))
+    })
+  })
+
+  return match both {
+    TimedOut => Ok(Unavailable),
+    Finished(Err(e)) => Err(e),
+    Finished(Ok((stock, price))) => if stock.available {
+      Ok(Priced(total: price, expires: io.now().plus(time.minutes(5))))
+    } else {
+      Ok(OutOfStock(sku))
+    },
+  }
+}

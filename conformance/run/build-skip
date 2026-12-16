@@ -3,3 +3,4 @@
 0014-sim-rand-seeded rand: the backend does not compile `Rand` yet (#736)
 1004-sim-fs-not-built fs: the backend does not compile `Fs` yet (#736)
 1005-sim-foreign-not-built foreign code (#435)
+0027-quotes now: the backend does not compile `Io.now` yet (#776)
