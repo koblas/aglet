@@ -45,6 +45,10 @@ pub(crate) const EPOCH: i64 = 946_684_800 * NS_PER_SEC;
 /// and the scheduler jumps it to the earliest wake (DOC-SPEC 11).
 static NOW: AtomicI64 = AtomicI64::new(EPOCH);
 
+/// The monotonic time at the process entry, in nanoseconds: where
+/// `Io.elapsed` counts from under the real `Io` (decision BK-58).
+static START: AtomicI64 = AtomicI64::new(0);
+
 /// Clock `clock` in nanoseconds, saturating.
 fn read(clock: i32) -> i64 {
     let mut t = Timespec::default();
@@ -57,10 +61,22 @@ fn read(clock: i32) -> i64 {
 /// does when the run starts.
 pub(crate) fn start_clock() {
     let wall = read(CLOCK_REALTIME);
-    ORIGIN.store(
-        wall.saturating_sub(read(CLOCK_MONOTONIC)),
-        Ordering::Relaxed,
-    );
+    let mono = read(CLOCK_MONOTONIC);
+    START.store(mono, Ordering::Relaxed);
+    ORIGIN.store(wall.saturating_sub(mono), Ordering::Relaxed);
+}
+
+/// `Io.elapsed`: nanoseconds since the program started, as `agl run`
+/// counts them (decision BK-58). The real `Io` counts on the monotonic
+/// clock from the process entry, so it never goes back; the simulated one
+/// from the virtual clock's start.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_elapsed() -> i64 {
+    if crate::simulated() {
+        return NOW.load(Ordering::Relaxed).saturating_sub(EPOCH);
+    }
+    read(CLOCK_MONOTONIC).saturating_sub(START.load(Ordering::Relaxed))
 }
 
 /// `Clock.now`: nanoseconds since 1970, never going back.

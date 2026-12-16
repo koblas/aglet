@@ -1,0 +1,12 @@
+module app
+
+import std.time
+
+// `io.elapsed()` under the simulated `Io` counts from the virtual clock's
+// start, so it reads exactly what the program slept.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"at start: {io.elapsed().to_ms()} ms")?
+  io.clock.sleep(time.ms(20))?
+  io.console.print(f"after a sleep: {io.elapsed().to_ms()} ms")?
+  return Ok(())
+}
