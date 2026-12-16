@@ -1,0 +1,20 @@
+module app
+
+import std.proc
+
+// The simulated `Proc` runs only a program `testing.program` scripted, and
+// `testing` is test-only, so under a seeded `main` every program is not
+// found (DOC-SPEC 13; decision SIM-6). Both builds print the same lines.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  match io.proc.run("ls", args: ["-l"], stdin: Bytes.empty()) {
+    Ok(out) => io.console.print(f"status {out.status}")?,
+    Err(proc.NotFound(name)) => io.console.print(f"not found: {name}")?,
+    Err(proc.Denied(name)) => io.console.print(f"denied: {name}")?,
+    Err(proc.Failed(why)) => io.console.print(f"failed: {why}")?,
+    Err(Cancelled) => return Err(Cancelled),
+  }
+  let again = io.proc.run("git", args: [], stdin: "input".to_bytes())
+  io.console.print(f"{again.is_err()}")?
+  return Ok(())
+}
