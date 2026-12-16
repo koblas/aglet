@@ -1369,3 +1369,418 @@ fn build_writes_the_executable_where_o_says() {
     let ran = Command::new(&exe).output().expect("run the build");
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "built\n");
 }
+
+fn stdout(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+/// #800's example: a type error in a file checked alone.
+const LONE_TYPE_ERROR: &str = "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let x: Int = \"s\"\n  return Ok(())\n}\n";
+const LONE_CLEAN: &str = "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let x: Int = 1\n  io.log.info(f\"{x}\")\n  return Ok(())\n}\n";
+
+/// A file checked alone is checked as a one-module package: the type error
+/// #800 found is reported, with the same lines package mode prints but for
+/// the path (design 800, CKF-2, CKF-4).
+#[test]
+fn check_types_a_lone_file() {
+    let d = dir("lone_type_error");
+    std::fs::write(d.join("m.agl"), LONE_TYPE_ERROR).unwrap();
+    let o = agl_in(&["check", "m.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let lone = stdout(&o);
+    assert!(
+        lone.contains("m.agl:4:16-4:19: error[type-value-mismatch]"),
+        "{lone}"
+    );
+
+    let p = package("lone_type_error_pkg", &[("src/main.agl", LONE_TYPE_ERROR)]);
+    let o = agl_in(&["check"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    assert_eq!(lone, stdout(&o).replace("src/main.agl", "m.agl"));
+
+    let o = agl_in(&["--json", "check", "m.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let json = stdout(&o);
+    assert!(
+        json.contains("\"code\":\"type-value-mismatch\"") && json.contains("\"file\":\"m.agl\""),
+        "{json}"
+    );
+}
+
+#[test]
+fn check_passes_a_clean_lone_file() {
+    let d = dir("lone_clean");
+    std::fs::write(d.join("m.agl"), LONE_CLEAN).unwrap();
+    let o = agl_in(&["check", "m.agl"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(o.stdout.is_empty() && o.stderr.is_empty(), "{o:?}");
+}
+
+/// #800's second example: a refinement the checker cannot prove.
+#[test]
+fn check_proves_refinements_in_a_lone_file() {
+    let d = dir("lone_refinement");
+    std::fs::write(
+        d.join("m.agl"),
+        "module app\n\nimport std.http\n\npub fn page() -> http.Response {\n  http.text(700, \"x\")\n}\n",
+    )
+    .unwrap();
+    let o = agl_in(&["check", "m.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("m.agl:6:13-6:16: error[contract-refinement-not-proved]"),
+        "{out}"
+    );
+}
+
+/// A lone file's `module` line places it, so it never mismatches its path.
+#[test]
+fn check_lone_file_in_a_nested_module() {
+    let d = dir("lone_nested");
+    std::fs::write(
+        d.join("x.agl"),
+        "module app.a.b\n\npub fn one() -> Int { 1 }\n",
+    )
+    .unwrap();
+    let o = agl_in(&["check", "x.agl"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+
+    std::fs::write(
+        d.join("t.spec.agl"),
+        "module app.spec\n\nfn test_one(t: Test) {\n  t.equal(1, want: 1)\n}\n",
+    )
+    .unwrap();
+    let o = agl_in(&["check", "t.spec.agl"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+}
+
+/// A lone file whose module line names a reserved package: the synthetic
+/// manifest's diagnostic moves to the module line, so nothing is silenced
+/// (CKF-2).
+#[test]
+fn check_lone_file_named_std() {
+    let d = dir("lone_std");
+    std::fs::write(
+        d.join("x.agl"),
+        "module std\n\npub fn f() -> Int {\n  let x: Int = \"s\"\n  x\n}\n",
+    )
+    .unwrap();
+    let o = agl_in(&["check", "x.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("x.agl:1:8-1:11: error[package-manifest-invalid]"),
+        "{out}"
+    );
+}
+
+/// A directory holding a whole package prints that package's whole report,
+/// its manifest included (CKF-3).
+#[test]
+fn check_a_directory_holding_a_package() {
+    let d = dir("holding_package");
+    let app = d.join("app");
+    std::fs::create_dir_all(app.join("src")).unwrap();
+    std::fs::write(app.join("agl.toml"), "[package]\nname = \"std\"\n").unwrap();
+    std::fs::write(app.join("src").join("main.agl"), LONE_CLEAN).unwrap();
+    let o = agl_in(&["check", "."], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("app/agl.toml:2:8-2:13: error[package-manifest-invalid]"),
+        "{out}"
+    );
+}
+
+/// A `.agl` file in a package but outside `src/` and `spec/` is not one of
+/// its source files: it is checked alone (CKF-5).
+#[test]
+fn check_a_non_source_file_in_a_package() {
+    let p = package(
+        "in_package_non_source",
+        &[
+            ("src/main.agl", LONE_CLEAN),
+            ("examples/e.agl", LONE_TYPE_ERROR),
+        ],
+    );
+    let o = agl_in(&["check", "examples/e.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("examples/e.agl:4:16-4:19: error[type-value-mismatch]"),
+        "{out}"
+    );
+}
+
+/// A package whose `src/main.agl` calls a sibling module whose signature
+/// gives the wrong type, and whose sibling has a diagnostic of its own.
+const SIBLING_MAIN: &str = "module app\n\nimport app.b\n\npub fn f() -> Int {\n  b.two()\n}\n";
+const SIBLING_BAD: &str =
+    "module app.b\n\npub fn two() -> String {\n  let y = 1\n  return \"2\"\n}\n";
+const SIBLING_GOOD: &str = "module app.b\n\npub fn two() -> Int { 2 }\n";
+const SIBLING_UNUSED: &str = "module app.b\n\npub fn two() -> Int {\n  let y = 1\n  return 2\n}\n";
+
+/// A file inside a package: the package is checked, only that file's
+/// diagnostics print, including one a sibling's signature causes (CKF-1).
+#[test]
+fn check_a_file_in_a_package_shows_only_that_file() {
+    let p = package(
+        "in_package_mismatch",
+        &[("src/main.agl", SIBLING_MAIN), ("src/b/b.agl", SIBLING_BAD)],
+    );
+    let o = agl_in(&["check", "src/main.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("src/main.agl:6:3-6:10: error[type-value-mismatch]"),
+        "{out}"
+    );
+    assert!(!out.contains("b.agl"), "{out}");
+    assert!(stderr(&o).contains("1 diagnostic in other files"), "{o:?}");
+}
+
+#[test]
+fn check_a_clean_file_in_a_package() {
+    let p = package(
+        "in_package_clean",
+        &[
+            ("src/main.agl", SIBLING_MAIN),
+            ("src/b/b.agl", SIBLING_GOOD),
+        ],
+    );
+    let o = agl_in(&["check", "src/main.agl"], &p);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(o.stdout.is_empty() && o.stderr.is_empty(), "{o:?}");
+}
+
+/// A sibling's diagnostic is hidden but still fails the check: the file's
+/// own check may have been cut short by it (CKF-1).
+#[test]
+fn check_a_clean_file_with_a_broken_sibling() {
+    let p = package(
+        "in_package_broken_sibling",
+        &[
+            ("src/main.agl", SIBLING_MAIN),
+            ("src/b/b.agl", SIBLING_UNUSED),
+        ],
+    );
+    let o = agl_in(&["check", "src/main.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+    assert!(stderr(&o).contains("1 diagnostic in other files"), "{o:?}");
+
+    let o = agl_in(&["--json", "check", "src/main.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+    assert!(stderr(&o).contains("1 diagnostic in other files"), "{o:?}");
+}
+
+/// The named file's type error is never computed: a sibling's syntax error
+/// stops the package before types. The check still fails (CKF-1).
+#[test]
+fn check_a_file_whose_error_a_sibling_hides() {
+    let p = package(
+        "in_package_hidden_error",
+        &[
+            ("src/main.agl", LONE_TYPE_ERROR),
+            (
+                "src/b/b.agl",
+                "module app.b\n\npub fn two() -> Int {\n  2 +\n",
+            ),
+        ],
+    );
+    let o = agl_in(&["check", "src/main.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+    assert!(stderr(&o).contains("in other files"), "{o:?}");
+}
+
+/// A directory with no `agl.toml`: each file is checked alone (CKF-3).
+#[test]
+fn check_a_directory_of_lone_files() {
+    let d = dir("lone_directory");
+    std::fs::write(d.join("bad.agl"), LONE_TYPE_ERROR).unwrap();
+    std::fs::write(d.join("good.agl"), LONE_CLEAN).unwrap();
+    let o = agl_in(&["check", "."], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("bad.agl:4:16-4:19: error[type-value-mismatch]"),
+        "{out}"
+    );
+    assert!(!out.contains("good.agl"), "{out}");
+}
+
+/// A directory inside a package: only its files print (CKF-1, CKF-3).
+#[test]
+fn check_a_directory_inside_a_package() {
+    let p = package(
+        "in_package_directory",
+        &[("src/main.agl", SIBLING_MAIN), ("src/b/b.agl", SIBLING_BAD)],
+    );
+    let o = agl_in(&["check", "src/b"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("src/b/b.agl:4:7-4:8: error[name-binding-unused]"),
+        "{out}"
+    );
+    assert!(!out.contains("main.agl"), "{out}");
+}
+
+/// A syntax error, or no `module` line, prints what the per-file check
+/// printed before design 800 (CKF-2).
+#[test]
+fn check_lone_file_syntax_unchanged() {
+    let d = dir("lone_syntax");
+    std::fs::write(d.join("broken.agl"), BROKEN).unwrap();
+    let o = agl_in(&["check", "broken.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.starts_with("broken.agl:3:21-3:22: error[syntax-delimiter-not-closed]"),
+        "{out}"
+    );
+    assert_eq!(out.matches("error[").count(), 1, "{out}");
+
+    std::fs::write(d.join("nomod.agl"), "fn f() -> Int { 1 }\n").unwrap();
+    let o = agl_in(&["check", "nomod.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(out.contains("error[syntax-module-line-missing]"), "{out}");
+    assert_eq!(out.matches("error[").count(), 1, "{out}");
+
+    std::fs::write(
+        d.join("bytes.agl"),
+        b"module app\n\nfn f() -> Int { 1 }\n\xff\n",
+    )
+    .unwrap();
+    let o = agl_in(&["check", "bytes.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.starts_with("bytes.agl:4:1-4:2: error[lex-encoding-invalid]"),
+        "{out}"
+    );
+    assert_eq!(out.matches("error[").count(), 1, "{out}");
+
+    std::fs::write(d.join("upper.agl"), "module App\n\nfn f() -> Int { 1 }\n").unwrap();
+    let o = agl_in(&["check", "upper.agl"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(out.starts_with("upper.agl:1:8-"), "{out}");
+    assert_eq!(out.matches("error[").count(), 1, "{out}");
+}
+
+/// A directory inside a package that names files of two modules: each
+/// diagnostic prints once, and nothing is left to count (CKF-1, CKF-3).
+#[test]
+fn check_a_package_source_directory_prints_each_diagnostic_once() {
+    let p = package(
+        "source_directory_once",
+        &[("src/main.agl", SIBLING_MAIN), ("src/b/b.agl", SIBLING_BAD)],
+    );
+    let o = agl_in(&["check", "src"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    let main = out
+        .lines()
+        .filter(|l| l.starts_with("src/main.agl:"))
+        .count();
+    let b = out
+        .lines()
+        .filter(|l| l.starts_with("src/b/b.agl:"))
+        .count();
+    assert_eq!((main, b), (1, 1), "{out}");
+    assert_eq!(stderr(&o), "", "{o:?}");
+}
+
+/// A directory holding two packages and a lone file: each package is
+/// checked once and the lone file alone, every diagnostic printed once
+/// (CKF-1, CKF-2, CKF-3).
+#[test]
+fn check_a_directory_of_packages_and_a_lone_file() {
+    let d = dir("packages_and_lone");
+    let unused = "module app\n\nfn f() -> Int {\n  let x = 1\n  return 0\n}\n";
+    for name in ["a", "b"] {
+        std::fs::create_dir_all(d.join(name).join("src")).unwrap();
+        std::fs::write(d.join(name).join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+        std::fs::write(d.join(name).join("src").join("main.agl"), unused).unwrap();
+    }
+    // An unused binding and a type error.
+    std::fs::write(d.join("c.agl"), LONE_TYPE_ERROR).unwrap();
+    let o = agl_in(&["check", "."], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    let count = |file: &str| {
+        out.lines()
+            .filter(|l| l.starts_with(&format!("./{file}:")))
+            .count()
+    };
+    assert_eq!(
+        (
+            count("a/src/main.agl"),
+            count("b/src/main.agl"),
+            count("c.agl")
+        ),
+        (1, 1, 2),
+        "{out}"
+    );
+}
+
+/// A file reached through a symlinked directory in `src/` is not one the
+/// package reads, so it is checked alone; so is one reached through `..`
+/// after a symlink (CKF-2, CKF-5).
+#[cfg(unix)]
+#[test]
+fn check_a_file_through_a_symlinked_directory_alone() {
+    let p = package(
+        "symlinked_directory",
+        &[
+            ("src/main.agl", "module app\n\npub fn g() -> Int { 1 }\n"),
+            ("elsewhere/b.agl", "module app\n\nfn f( -> Int {\n"),
+            ("main.agl", LONE_TYPE_ERROR),
+        ],
+    );
+    std::os::unix::fs::symlink("../elsewhere", p.join("src").join("link")).unwrap();
+    let o = agl_in(&["check", "src/link/b.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(out.starts_with("src/link/b.agl:3:"), "{out}");
+    assert!(out.contains("error[syntax-"), "{out}");
+
+    let o = agl_in(&["check", "src/link/../main.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("src/link/../main.agl:4:16-4:19: error[type-value-mismatch]"),
+        "{out}"
+    );
+}
+
+/// A file under a hidden directory in `src/` is not one the package reads,
+/// so it is checked alone (CKF-5).
+#[test]
+fn check_a_file_under_a_hidden_directory_alone() {
+    let p = package(
+        "hidden_directory",
+        &[
+            ("src/main.agl", "module app\n\npub fn g() -> Int { 1 }\n"),
+            ("src/.hid/h.agl", LONE_TYPE_ERROR),
+        ],
+    );
+    let o = agl_in(&["check", "src/.hid/h.agl"], &p);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = stdout(&o);
+    assert!(
+        out.contains("src/.hid/h.agl:4:16-4:19: error[type-value-mismatch]"),
+        "{out}"
+    );
+}

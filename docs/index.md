@@ -206,7 +206,7 @@ quiet for 200 ms, stopping
 
 | Command | Does | In aglet |
 | --- | --- | --- |
-| [`agl check`](toolchain/check.md) | Parses and checks; one diagnostic per root cause | Built. A package gets names, types, flow, refinements and layout; a single file gets the lexer, parser and layout checks |
+| [`agl check`](toolchain/check.md) | Parses and checks; one diagnostic per root cause | Built: names, types, flow, refinements and layout, for a package or a single file |
 | [`agl explain <name>`](toolchain/explain.md) | Prints the rule, an example and the fix for a diagnostic | Built |
 | [`agl lex <file>`](toolchain/lex-parse.md) | Prints the token stream (a bootstrap aid) | Built |
 | [`agl fmt`](toolchain/fmt.md) | Rewrites the layout into canonical form; the rewrites that change what code says (`while true`, a lone `return`) are `agl fix`'s | Built |
