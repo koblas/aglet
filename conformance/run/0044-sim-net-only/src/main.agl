@@ -1,0 +1,39 @@
+module app
+
+import std.net
+
+// `Net.only` narrows the network to some hosts (DOC-SPEC 8 "Narrowing"):
+// a host outside the list is `Denied` before any lookup, a nested `only`
+// intersects, and names compare without case. `agl build` does not
+// compile `Net.only` yet (run/build-skip).
+fn how(r: Result<net.Conn, net.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Reset) => "reset",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(why)) => f"failed {why}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let narrow = io.net.only(hosts: ["API.test", "svc.test"])
+  io.console.print(how(narrow.connect(host: "svc.test", port: 7000)))?
+  io.console.print(how(narrow.connect(host: "api.test", port: 80)))?
+  io.console.print(how(narrow.connect(host: "other.test", port: 80)))?
+  io.console.print(how(narrow.only(hosts: ["api.test"]).connect(host: "svc.test", port: 7000)))?
+  match narrow.only(hosts: ["api.test"]).listen(host: "svc.test", port: 7001) {
+    Ok(_) => io.console.print("listened")?,
+    Err(Cancelled) => return Err(Cancelled),
+    Err(net.Denied(h)) => io.console.print(f"listen denied {h}")?,
+    Err(_) => io.console.print("other")?,
+  }
+  release(take l)
+  return Ok(())
+}
+
+// Ends the listener's life here.
+fn release(l: take net.Listener) {}

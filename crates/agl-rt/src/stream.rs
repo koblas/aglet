@@ -42,8 +42,8 @@ pub(crate) const TOO_LONG: i32 = 7;
 pub(crate) const NEED: i32 = 16;
 
 /// What a fill thunk returns besides a buffer length.
-const FILL_NONE: i64 = -1;
-const FILL_ERR: i64 = -2;
+pub(crate) const FILL_NONE: i64 = -1;
+pub(crate) const FILL_ERR: i64 = -2;
 /// A trap is pending; any code below it is one too.
 const FILL_TRAP: i64 = -3;
 

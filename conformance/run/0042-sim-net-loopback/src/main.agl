@@ -1,0 +1,86 @@
+module app
+
+import std.net
+import std.stream
+
+// A seeded `main` opens its own listener and connects to it over the
+// simulated network's in-memory pipes (DOC-SPEC 8, 13; NS-3, NS-4). A
+// raw accept in a task of its own, both halves of each connection, and
+// the errors `Net` gives a host no listener serves. `Net.only` is
+// run/0044's.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// How `connect` ended; a connection made is dropped, which releases it
+// (RS-11).
+fn how(r: Result<net.Conn, net.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Reset) => "reset",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(why)) => f"failed {why}",
+  }
+}
+
+// The listener is released when this function returns (RS-11).
+fn serve_two(io: Io, l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  for i in 0..<2 {
+    let c = l.accept()?
+    let (r, w) = c.split()
+    let text = all_of(take r)
+    w.write_string(f"{i}: {text.upper()}")?
+    w.finish()?
+  }
+  let last = l.accept()?
+  let r = last.reader()
+  io.console.print(f"server read {all_of(take r)}")?
+  return Ok(())
+}
+
+fn ask(n: Net, text: String) -> Result<String, stream.Error | net.Error | Cancelled> {
+  let c = n.connect(host: "Svc.Test", port: 7000)?
+  let (r, w) = c.split()
+  w.write_string(text)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+fn dial(n: Net, host: String, port: net.Port) -> String {
+  f"{host} {how(n.connect(host: host, port: port))}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  match io.net.listen(host: "svc.test", port: 7000) {
+    Ok(_) => io.console.print("listened twice")?,
+    Err(Cancelled) => return Err(Cancelled),
+    Err(net.Failed(why)) => io.console.print(f"failed {why}")?,
+    Err(_) => io.console.print("other")?,
+  }
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { serve_two(t, take l) })
+    g.io.console.print(ask(g.io.net, "hello")?)?
+    g.io.console.print(ask(g.io.net, "again")?)?
+    let c = g.io.net.connect(host: "svc.test", port: 7000)?
+    let (r, w) = c.split()
+    w.write_string("last")?
+    w.finish()?
+    g.io.console.print(f"client read {all_of(take r)}")?
+    server.join()?
+    return Ok(())
+  })?
+  io.console.print(dial(io.net, "svc.test", 7000))?
+  io.console.print(dial(io.net, "nowhere.test", 1))?
+  io.console.print(dial(io.net, "bad host", 1))?
+  return Ok(())
+}

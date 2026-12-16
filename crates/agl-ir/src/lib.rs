@@ -397,6 +397,10 @@ pub enum ValTy {
     Writer,
     /// `stream.Memory`, the source over bytes already held.
     Memory,
+    /// `net.Listener`, a simulated listener (design 736).
+    Listener,
+    /// `net.Conn`, a loopback connection not yet split.
+    Conn,
     /// The `n`th type parameter of the declaration a
     /// [`TypeInfo::field_tys`] entry belongs to.
     Param(u32),

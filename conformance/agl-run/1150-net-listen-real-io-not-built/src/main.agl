@@ -1,0 +1,15 @@
+module app
+
+import std.net
+
+// `Net.listen` under the real `Io`: not built by `agl run` (AR-6), and
+// refused by `agl build` before anything is written (BK-4).
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  io.console.print("before")?
+  let l = io.net.listen(host: "localhost", port: 8080)?
+  release(take l)
+  io.console.print("after")?
+  return Ok(())
+}
+
+fn release(l: take net.Listener) {}

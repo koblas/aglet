@@ -1,0 +1,7 @@
+{"level":"info","message":"accepted"}
+{"level":"info","message":"raw cancelled false"}
+src/main.agl:29:9: trap StackOverflow: more than 3 calls deep
+  src/main.agl:29:9
+  src/main.agl:56:13
+  src/main.agl:54:13
+  src/main.agl:52:1

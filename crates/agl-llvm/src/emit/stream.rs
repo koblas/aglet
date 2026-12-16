@@ -78,7 +78,7 @@ const FILL_TRAP: i64 = -3;
 
 /// The buffer a reader or writer has unless `sized` says (ST-3), and the
 /// most `copy_to` reads at a time, passed to `agl_rt_copy_to`.
-const BUFFER: i64 = 8192;
+pub(super) const BUFFER: i64 = 8192;
 
 /// The environment of a reading task: count, drop function, `taken`, the
 /// reader and the `Sender` (the captures [`Helper::TakenEnvDrop`] sees),
@@ -542,7 +542,7 @@ impl Fn<'_, '_> {
     }
 
     /// `stream.Error | Cancelled`, in the checker's order.
-    fn stream_error_ty(&self, loc: Loc) -> R<ValTy> {
+    pub(super) fn stream_error_ty(&self, loc: Loc) -> R<ValTy> {
         let Some(e) = self.m.prog.std_type("stream.Error") else {
             return no("`stream.Error`", Some(loc));
         };
@@ -566,7 +566,13 @@ impl Fn<'_, '_> {
 
     /// `stream.<variant>(fields)`, which it takes, as `stream.Error |
     /// Cancelled`.
-    fn stream_err(&mut self, variant: &str, fields: &[V], err: &ValTy, loc: Loc) -> R<V> {
+    pub(super) fn stream_err(
+        &mut self,
+        variant: &str,
+        fields: &[V],
+        err: &ValTy,
+        loc: Loc,
+    ) -> R<V> {
         let Some(e) = self.m.prog.std_type("stream.Error") else {
             return no("`stream.Error`", Some(loc));
         };

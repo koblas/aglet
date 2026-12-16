@@ -1,0 +1,35 @@
+module app
+
+import std.net
+import std.stream
+
+// A `match` arm that binds nothing of an owned scrutinee releases it as
+// the arm starts (NS-9): the accepted `Conn` is dropped, so its peer reads
+// `Reset` inside the arm, in both builds (NS-4).
+fn read_how(r: Result<Bytes, stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(b) => {
+      let text = b.to_string().or("?")
+      f"read {text}"
+    },
+    Err(stream.Net(net.Reset)) => "read reset",
+    Err(Cancelled) => "read cancelled",
+    Err(_) => "read other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  match l.accept() {
+    Ok(_) => io.console.print(read_how(cr.read_all(max: 10)))?,
+    Err(_) => io.console.print("no")?,
+  }
+  io.console.print(read_how(cr.read_all(max: 10)))?
+  cr.close()
+  match cw.finish() {
+    Ok(()) => io.console.print("fin ok")?,
+    Err(_) => io.console.print("fin err")?,
+  }
+  return Ok(())
+}

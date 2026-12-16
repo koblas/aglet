@@ -1,0 +1,47 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// A task traps while it holds the writer its peer is reading from: its
+// frames unwind first (the writer is abandoned), then its group is
+// cancelled, and the peer woken by both sees `Cancelled`, not `Reset`
+// (NS-10). The trap ends `main` with exit 101 in both builds.
+fn read_and_log(io: Io, l: take net.Listener) {
+  match l.accept() {
+    Ok(c) => {
+      let r = c.reader()
+      match r.read_all(max: 100) {
+        Ok(_) => io.log.info("read"),
+        Err(Cancelled) => io.log.info("read cancelled"),
+        Err(stream.Net(net.Reset)) => io.log.info("read reset"),
+        Err(_) => io.log.info("read failed"),
+      }
+      r.close()
+    },
+    Err(_) => io.log.info("accept failed"),
+  }
+}
+
+fn connect_and_trap(io: Io) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let (r, w) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  r.close()
+  io.clock.sleep(time.ms(5))?
+  let n: Int = 9223372036854775807
+  io.log.info(f"{n + 1}")
+  w.finish()?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let reader = g.spawn(fn(t) { read_and_log(t, take l) })
+    let trapper = g.spawn(fn(t) { connect_and_trap(t) })
+    reader.join()
+    return trapper.join()
+  })?
+  io.console.print("not reached")?
+  return Ok(())
+}

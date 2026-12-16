@@ -291,6 +291,7 @@ pub(crate) mod run {
     use super::{Next, SplitMix64, Tasks};
     use crate::chan::{self, Chan, Wait};
     use crate::count::Drop;
+    use crate::sim::net::NetWait;
     use crate::sys::{alloc, die, err};
     use crate::{Regs, agl_stack_bytes, arch, cap, free, realloc, stack_size, trap_with};
     use core::ptr::null_mut;
@@ -738,6 +739,10 @@ pub(crate) mod run {
                 Wait::Select(a, n) => chan::arms(a, n)
                     .iter()
                     .any(|arm| chan::arm_ready(arm, |s| blocked(s.cast()))),
+                // NS-8: the backlog has no sender, so only a queued
+                // connection readies an accept.
+                Wait::Net(NetWait::Accept, c) => blocked(scope) || ch(c).queued() > 0,
+                Wait::Net(NetWait::Read, c) => blocked(scope) || ch(c).recv_ready(),
             }
         }
     }
@@ -1147,6 +1152,27 @@ pub(crate) mod run {
         t
     }
 
+    /// `net.serve`'s task for one connection (design 736): as
+    /// [`agl_rt_spawn`] of a `()` body, its slot holding `conn`, which the
+    /// entry reads and hands to the handler. Null as `agl_rt_spawn` gives
+    /// it; `conn` is then still the caller's.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_serve_spawn(
+        g: *mut Group,
+        entry: Entry,
+        func: *mut u8,
+        env: *mut u8,
+        conn: *mut u8,
+        site: i32,
+    ) -> *mut Task {
+        let t = agl_rt_spawn(g, entry, func, env, 8, None, site);
+        if !t.is_null() {
+            // SAFETY: a fresh record with an 8-byte slot.
+            unsafe { (*t).slot.cast::<*mut u8>().write(conn) };
+        }
+        t
+    }
+
     /// A ready task in `g` running `entry(task, func, env, slot)` with a
     /// `size`-byte slot, `drop` releasing a value left in it; null, with
     /// the `OutOfMemory` report at `site` written, when it cannot start.
@@ -1375,12 +1401,7 @@ pub(crate) mod run {
                 // It waits in the scope it runs in, whose deadline the
                 // clock may stop at and whose cancellation it forwards
                 // (BK-48): a `within` literal may capture the task.
-                let s = if (*me).runs_in.is_null() {
-                    &raw mut (*me).scope
-                } else {
-                    (*me).runs_in
-                };
-                pause(State::Join(t), s);
+                pause(State::Join(t), running_scope());
             }
             let code = match (*t).outcome {
                 Outcome::Value => {
@@ -1408,6 +1429,20 @@ pub(crate) mod run {
             free((*t).slot);
             free(t.cast());
             code
+        }
+    }
+
+    /// The scope the running task runs in (TK-3, BK-48): its innermost
+    /// `group`, `within`, `shielded` or `isolate` body's, else its own.
+    pub(crate) fn running_scope() -> *mut Scope {
+        let me = world().running;
+        // SAFETY: the running task's record.
+        unsafe {
+            if (*me).runs_in.is_null() {
+                &raw mut (*me).scope
+            } else {
+                (*me).runs_in
+            }
         }
     }
 

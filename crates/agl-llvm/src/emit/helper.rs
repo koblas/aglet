@@ -122,7 +122,9 @@ impl Module<'_> {
                 | ValTy::Locked(_)
                 | ValTy::Reader
                 | ValTy::Writer
-                | ValTy::Memory => {
+                | ValTy::Memory
+                | ValTy::Listener
+                | ValTy::Conn => {
                     return true;
                 }
                 ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
@@ -172,7 +174,9 @@ impl Fn<'_, '_> {
             | ValTy::Locked(_)
             | ValTy::Reader
             | ValTy::Writer
-            | ValTy::Memory => {
+            | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn => {
                 let p = v.op.clone();
                 self.inc(&p);
             }
@@ -225,7 +229,9 @@ impl Fn<'_, '_> {
             | ValTy::Locked(_)
             | ValTy::Reader
             | ValTy::Writer
-            | ValTy::Memory => {
+            | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 self.inc(&b);
@@ -296,7 +302,9 @@ impl Fn<'_, '_> {
             | ValTy::Locked(_)
             | ValTy::Reader
             | ValTy::Writer
-            | ValTy::Memory => {
+            | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 let d = match t {
@@ -304,6 +312,8 @@ impl Fn<'_, '_> {
                     ValTy::Reader => "@agl_rt_reader_drop",
                     ValTy::Writer => "@agl_rt_writer_drop",
                     ValTy::Memory => "@agl_rt_memory_drop",
+                    ValTy::Listener => "@agl_rt_listener_drop",
+                    ValTy::Conn => "@agl_rt_conn_drop",
                     _ => "@agl_rt_end_drop",
                 };
                 self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
@@ -446,6 +456,8 @@ fn direct(t: &ValTy) -> bool {
             | ValTy::Reader
             | ValTy::Writer
             | ValTy::Memory
+            | ValTy::Listener
+            | ValTy::Conn
     )
 }
 
