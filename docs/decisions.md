@@ -1633,3 +1633,10 @@ Spike choices for the compiled backend, from the second G2 spike. No conformance
 | ID | Question | Choice | Pinned by |
 | --- | --- | --- | --- |
 | SIM-10 | Applies SIM-8: what the quotes run case holds around the brief's `module quotes` | The package is `quotes`; `src/quotes.agl` is the brief's text and `src/main.agl` holds our `Money`, `Sku`, `Deps` and `main`. `inventory` and `pricing` are modules `quotes.inventory` and `quotes.pricing`, not dependencies, and their functions are generic over the sku and price types, because a module that names `Sku` or `Money` would import the root and close a cycle. Three edits to the brief's text: the two imports, `OutOfStock(sku)` (a one-field constructor is positional, DOC-SPEC 3), and a written result type on the `group` closure (#785). Both builds run it with seed 0 | `run/0028-quotes` |
+
+## Random numbers under the simulated `Io` in `agl build` (#736 part 2, design 736-build-sim-rand)
+
+| ID | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| SIM-11 | Amends SIM-7: where the compiled simulated world's `Rand` draws from | Its own SplitMix64 in `agl-rt`, seeded with the case's seed, apart from the scheduler's stream (SD-2, as `agl run`'s world); one stream for the whole world, shared by every task; draws are not traced (SIM-1) and are not switch points. `Rand` and `rand.Secure` compile only for a simulated `main`; under the real `Io` every member is still refused at the call (BK-4 with AR-6). `rand.Seeded` stays refused (#783) | `run/0030-sim-rand-tasks`, `run/0029-sim-secure-rand-all`, `run/0031-sim-secure-rand-edges`, `agl-run/1014-secure-rand-not-built` (`build-stderr`), `agl-run/0166-build-seeded-not-built` |
+| SIM-12 | How `agl build` represents a `rand.Secure` | As the `Rand` it was built from: BK-50's `Io` token, for a parameter, local or result alike; `Secure.from(r)` is `r`. Heap limits on its buffers are BK-24's | `run/0030-sim-rand-tasks` (parameter), `run/0031-sim-secure-rand-edges` (result) |

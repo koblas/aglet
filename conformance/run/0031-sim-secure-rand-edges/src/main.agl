@@ -1,0 +1,44 @@
+module app
+
+import std.rand
+import std.string
+
+type Box = { name: String, items: List<Int> }
+
+// Seed 0's first output lies above the last whole span of `low = -1`,
+// `high = Int.max`, so the first `int` draws again (decisions SM-4, RN-10).
+// Then: `token` tails of one, two and no leftover bytes and a long one with
+// `-` and `_` (RN-7), `pick` and `shuffle` over counted elements (RN-4), and
+// a `rand.Secure` returned from a function.
+fn secure(io: Io) -> rand.Secure {
+  rand.Secure.from(io.rand)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = secure(io)
+  io.console.print(f"{r.int(low: -1, high: 9223372036854775807)}")?
+  io.console.print(r.token(bytes: 7))?
+  io.console.print(r.token(bytes: 8))?
+  io.console.print(r.token(bytes: 9))?
+  io.console.print(r.token(bytes: 96))?
+  io.console.print(r.hex(bytes: 17))?
+  let nums = [1, 2, 3, 4, 5, 6]
+  io.console.print(string.debug(r.shuffle(nums)))?
+  io.console.print(string.debug(nums))?
+  io.console.print(string.debug(r.pick(nums)))?
+  let nested = [[1], [], [2, 3], [4, 5, 6]]
+  io.console.print(string.debug(r.shuffle(nested)))?
+  io.console.print(string.debug(r.pick(nested)))?
+  let boxes = [Box(name: "a", items: [1]), Box(name: "b", items: [2, 3]), Box(name: "c", items: [])]
+  io.console.print(string.debug(r.shuffle(boxes)))?
+  io.console.print(string.debug(r.pick(boxes)))?
+  io.console.print(string.debug(r.shuffle([7])))?
+  io.console.print(string.debug(r.pick([7])))?
+  var last = nested
+  for _ in 0..<50 {
+    last = r.shuffle(last)
+  }
+  io.console.print(string.debug(last))?
+  io.console.print(string.debug(nested))?
+  return Ok(())
+}
