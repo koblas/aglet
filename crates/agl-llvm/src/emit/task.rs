@@ -71,7 +71,7 @@ impl Fn<'_, '_> {
 
     /// Whether `body` holds a switch point (TK-3) outside a closure: a
     /// `Console` call, `checkpoint`, `sleep`, `join`, a group, `send`,
-    /// `recv` or `select`.
+    /// `recv`, `select` or `Proc.run`.
     pub(super) fn switches(&self, body: &Expr) -> bool {
         let mut todo = vec![body];
         while let Some(e) = todo.pop() {
@@ -88,6 +88,7 @@ impl Fn<'_, '_> {
                         | ("Task", "join")
                         | ("Sender", "send")
                         | ("Receiver", "recv")
+                        | ("Proc", "run")
                 )
             {
                 return true;

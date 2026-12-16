@@ -17,6 +17,7 @@ mod float;
 mod helper;
 mod konst;
 mod list;
+mod proc;
 mod seq;
 mod stream;
 mod sum;
@@ -45,7 +46,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 22;
+const SITE_KINDS: usize = 23;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -71,6 +72,7 @@ enum Site {
     Flush = 19,
     Finish = 20,
     CopyTo = 21,
+    Run = 22,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -4160,6 +4162,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ValTy::Str,
                     ]))))
                 }
+                // `Proc.run`'s `args:`, which may be written `[]`.
+                _ if (owner, name) == ("Proc", "run") && vals.len() == 2 => {
+                    Some(ValTy::List(Box::new(ValTy::Str)))
+                }
                 _ => None,
             };
             let v = self.expr(x, w.as_ref())?;
@@ -4228,6 +4234,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.io_result(&c)
             }
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc),
+            ("Proc", _) => self.proc_member(owner, name, vals, loc),
             ("task" | "Sender" | "Receiver" | "Locked", _) | ("Clock", "after") => {
                 self.chan_member(owner, name, vals, loc, want)
             }
@@ -4616,7 +4623,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 22);
+        assert_eq!(SITE_KINDS, 23);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4639,6 +4646,7 @@ mod tests {
             (Site::Flush, 19, "flush"),
             (Site::Finish, 20, "finish"),
             (Site::CopyTo, 21, "copy_to"),
+            (Site::Run, 22, "run"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");
