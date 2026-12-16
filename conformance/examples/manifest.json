@@ -478,7 +478,8 @@
       "within",
       "timed",
       "duration",
-      "cancellation"
+      "cancellation",
+      "simulated-time"
     ],
     "exit": 0,
     "stdout": [
