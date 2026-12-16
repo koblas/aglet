@@ -1,0 +1,11 @@
+module app
+
+import std.string
+import std.time
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let h: fn(Int) -> time.Duration = time.hours
+  io.console.print(string.debug(h(2)))?
+  io.console.print(string.debug([1, 9223372036854775807].map(time.hours)))?
+  return Ok(())
+}

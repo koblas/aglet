@@ -90,13 +90,20 @@ fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
     })
 }
 
-/// `e`, placed at `at` when it names no location of its own.
+/// `e`, placed at `at` when it names no location of its own (or only
+/// [`Loc::DYNAMIC`], which is in no source).
 fn located(e: BuildError, at: Loc) -> BuildError {
     match e {
         BuildError::NotCompiled { what, loc: None } => BuildError::NotCompiled {
             what,
             loc: Some(at),
         },
+        BuildError::NotCompiled { what, loc: Some(l) } if l == Loc::DYNAMIC => {
+            BuildError::NotCompiled {
+                what,
+                loc: Some(at),
+            }
+        }
         e => e,
     }
 }
@@ -286,6 +293,12 @@ struct Module<'p> {
     globals: String,
     /// The spawn sites emitted, each with an entry `@task<k>` ([`task`]).
     spawns: usize,
+    /// Set when [`Module::loc`] was asked for [`Loc::DYNAMIC`]: an
+    /// emitter baked a site constant where only the run-time one is
+    /// right. The std or constructor value's thunk refuses what it set
+    /// while its body was emitted (BK-63); set anywhere else, the module
+    /// is refused, so the sentinel never fails open as site 0.
+    dynamic_baked: bool,
 }
 
 pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
@@ -302,6 +315,9 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
     m.drain()?;
     m.globals = m.release_globals()?;
     m.drain()?;
+    if m.dynamic_baked {
+        return no("a run-time call site outside a function value", None);
+    }
     Ok(m.finish())
 }
 
@@ -339,6 +355,7 @@ impl<'p> Module<'p> {
             printer_queue: Vec::new(),
             globals: String::new(),
             spawns: 0,
+            dynamic_baked: false,
         }
     }
 
@@ -494,7 +511,14 @@ impl<'p> Module<'p> {
         text_at(self.bytes(&b))
     }
 
+    /// The location index of `l`, its run-time site. [`Loc::DYNAMIC`] has
+    /// none: it marks [`Module::dynamic_baked`], and [`Fn::site`] gives the
+    /// run-time one instead.
     fn loc(&mut self, l: Loc) -> usize {
+        if l == Loc::DYNAMIC {
+            self.dynamic_baked = true;
+            return 0;
+        }
         let key = (l.file, l.line, l.col);
         if let Some(&i) = self.loc_ix.get(&key) {
             return i;
@@ -1044,6 +1068,9 @@ struct Fn<'m, 'p> {
     /// arguments cannot see: those opened inside the deferring block
     /// before the walk. `break n` and `continue n` count the rest.
     skips: Vec<(usize, usize)>,
+    /// In a std or constructor value's thunk, the `i32` operand of the
+    /// site it was called at, which [`Loc::DYNAMIC`] stands for (BK-63).
+    dynamic: Option<String>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -1110,6 +1137,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             transient: Vec::new(),
             defers: Vec::new(),
             skips: Vec::new(),
+            dynamic: None,
         }
     }
 
@@ -2036,8 +2064,32 @@ impl<'m, 'p> Fn<'m, 'p> {
 
     /// Traps `kind` with `msg` at `loc`.
     fn trap(&mut self, kind: &str, msg: &str, loc: Loc) -> R<()> {
-        let at = self.m.loc(loc);
-        self.trap_at(kind, msg, &at.to_string())
+        let at = self.site(loc);
+        self.trap_at(kind, msg, &at)
+    }
+
+    /// The run-time site of `loc`, an `i32` operand: its location index,
+    /// or for [`Loc::DYNAMIC`] in a thunk the site it was called at.
+    fn site(&mut self, loc: Loc) -> String {
+        match &self.dynamic {
+            Some(s) if loc == Loc::DYNAMIC => s.clone(),
+            _ => self.m.loc(loc).to_string(),
+        }
+    }
+
+    /// The return-trace site of kind `kind` at `loc`, an `i32` operand:
+    /// `site * SITE_KINDS + kind`, as [`Fn::site`] gives the site.
+    fn trace_site(&mut self, loc: Loc, kind: usize) -> String {
+        match self.dynamic.clone() {
+            Some(s) if loc == Loc::DYNAMIC => {
+                let m = self.t();
+                self.line(&format!("{m} = mul i32 {s}, {SITE_KINDS}"));
+                let a = self.t();
+                self.line(&format!("{a} = add i32 {m}, {kind}"));
+                a
+            }
+            _ => (self.m.loc(loc) * SITE_KINDS + kind).to_string(),
+        }
     }
 
     /// As [`Fn::trap`], with the site an `i32` operand.
@@ -2289,7 +2341,7 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// innermost enclosing one's, else the function's.
     fn expr(&mut self, e: &Expr, want: Option<&ValTy>) -> R<V> {
         let outer = self.at;
-        if let Some(l) = loc_of(e) {
+        if let Some(l) = loc_of(e).filter(|l| *l != Loc::DYNAMIC) {
             self.at = Some(l);
         }
         let site = self.at.unwrap_or(self.f.loc);
@@ -2387,8 +2439,27 @@ impl<'m, 'p> Fn<'m, 'p> {
                 stream,
                 ty,
                 loc,
-                ..
-            } => self.std_func_value(*op, *stream, ty, *loc),
+                ord,
+                codec,
+                overflow,
+            } => {
+                let kind = self.std_value_helper(*op, *ord, *codec, *stream, *overflow, *loc)?;
+                self.value_thunk(kind, ty, *loc)
+            }
+            Expr::CtorFunc {
+                ty,
+                targs,
+                variant,
+                fn_ty,
+                loc,
+            } => {
+                let kind = helper::Helper::CtorValue {
+                    ty: *ty,
+                    targs: *targs,
+                    variant: *variant,
+                };
+                self.value_thunk(kind, fn_ty, *loc)
+            }
             Expr::CallValue { callee, args, loc } => self.call_value(callee, args, *loc),
             Expr::Local(s) => {
                 let t = self.slot_ty(*s);
@@ -2837,7 +2908,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     None => self.line(&format!("store %trace zeroinitializer, ptr {tp}")),
                 }
-                let at = self.m.loc(*loc) * SITE_KINDS;
+                let at = self.trace_site(*loc, 0);
                 self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {at})"));
                 self.load(v.ty, &p)
             }
@@ -2849,7 +2920,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             // An internal error lowering placed where it proved nothing
             // arrives stops the program as `agl run` would, status 2.
             Expr::Unsupported { what, loc } if what.starts_with("internal error") => {
-                let at = self.m.loc(*loc);
+                let at = self.site(*loc);
                 let msg = self.m.cstr(what);
                 self.line(&format!("call void @agl_rt_stop(ptr {msg}, i32 {at})"));
                 self.line("unreachable");
@@ -4626,6 +4697,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
         Expr::Call { loc, .. }
         | Expr::Std { loc, .. }
         | Expr::StdFunc { loc, .. }
+        | Expr::CtorFunc { loc, .. }
         | Expr::CallValue { loc, .. }
         | Expr::Cmp { loc, .. }
         | Expr::OrdTest { loc, .. }

@@ -1,0 +1,71 @@
+module app
+
+import std.string
+import std.time
+
+type Shape =
+  | Sq(side: Int)
+  | Dot
+
+type Slot<T> =
+  | Full(item: T)
+  | Empty
+
+type W = { n: Int }
+
+type Oops = { n: Int }
+
+type Late = { s: String }
+
+type Wrap =
+  | More(w: Wrap)
+  | Done
+
+fn apply<T, U>(f: fn(T) -> U, x: T) -> U {
+  return f(x)
+}
+
+fn wrap<T: Data>(x: T) -> List<String> {
+  let s: fn(T) -> Option<T> = Some
+  return [s(x)].map(string.debug)
+}
+
+// Std functions and one-field constructors used as values build, and
+// match `agl run` (decision BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let g: fn(Int) -> time.Duration = time.hours
+  let l: fn(Int) -> time.Duration = time.minutes
+  io.console.print(f"{string.debug(g(1 + args.len()))} {string.debug(l(4))}")?
+  let fs: List<fn(Int) -> time.Duration> = [g, l, time.seconds]
+  for f in fs {
+    io.console.print(string.debug(f(2)))?
+  }
+  let s: fn(Int) -> Option<Int> = Some
+  let o: fn(String) -> Result<String, Int> = Ok
+  let e: fn(Int) -> Result<String, Int> = Err
+  let b: fn(Int) -> Shape = Sq
+  let w = "w"
+  io.console.print(f"{string.debug(s(3))} {string.debug(o(w))} {string.debug(e(4))} {string.debug(b(5))}")?
+  io.console.print(string.debug([1, 2].map(Some)))?
+  io.console.print(string.debug([7, 8].map(Sq)))?
+  io.console.print(string.debug([1].map(W)))?
+  let full: fn(Int) -> Slot<Int> = Full
+  io.console.print(string.debug(full(9)))?
+  io.console.print(string.debug(apply(Some, "x")))?
+  io.console.print(string.debug(wrap(1)))?
+  io.console.print(string.debug(wrap("a")))?
+  let d: fn(Int) -> String = string.debug
+  io.console.print(d(42))?
+  io.console.print(string.debug([Sq(1), Dot].map(string.debug)))?
+  io.console.print(string.debug([Sq(1)].map(Some)))?
+  let u: fn(Result<Int, Oops | Late>) -> Option<Result<Int, Oops | Late>> = Some
+  io.console.print(string.debug(u(Err(Late("z")))))?
+  let m: fn(Wrap) -> Wrap = More
+  io.console.print(string.debug(m(Done)))?
+  let lf: fn(List<fn() -> Int>) -> Option<List<fn() -> Int>> = Some
+  match lf([fn() -> Int { return 3 }]) {
+    Some(xs) => io.console.print(string.debug(xs.len()))?,
+    None => {},
+  }
+  return Ok(())
+}

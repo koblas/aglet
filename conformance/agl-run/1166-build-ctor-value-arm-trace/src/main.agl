@@ -1,0 +1,20 @@
+module app
+
+fn first() -> Result<Int, String> {
+  return Err("inner")
+}
+
+fn rewrap(wrap: fn(String) -> Result<Int, String>) -> Result<Int, String> {
+  return match first() {
+    Ok(n) => Ok(n),
+    Err(e) => wrap(e),
+  }
+}
+
+// `Err` called through a value inside a matched `Err` arm starts a new
+// return trace at the call's site and does not continue the arm's
+// (decision BK-63; #778).
+pub fn main(io: Io, args: List<String>) -> Result<(), String> {
+  let _ = rewrap(Err)?
+  return Ok(())
+}

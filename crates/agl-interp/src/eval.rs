@@ -1357,7 +1357,9 @@ impl<'p> Interp<'p> {
                 r
             }
             Expr::Func(f) => Ok(Value::Func(Callable::Named(*f))),
-            Expr::CtorFunc { ty, targs, variant } => Ok(Value::Func(Callable::Ctor {
+            Expr::CtorFunc {
+                ty, targs, variant, ..
+            } => Ok(Value::Func(Callable::Ctor {
                 ty: *ty,
                 targs: *targs,
                 variant: *variant,
