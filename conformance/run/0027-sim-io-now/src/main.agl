@@ -1,0 +1,14 @@
+module app
+
+import std.time
+
+// `io.now()` under the simulated `Io` reads the virtual clock, the one
+// `io.clock.now()` reads, so it moves by exactly what the program slept.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  io.console.print(f"at start: {io.now().since(start).to_ms()} ms")?
+  io.clock.sleep(time.ms(20))?
+  io.console.print(f"after a sleep: {io.now().since(start).to_ms()} ms")?
+  io.console.print(f"same as clock: {io.now().since(io.clock.now()).to_ms()} ms")?
+  return Ok(())
+}
