@@ -286,7 +286,7 @@ impl Fn<'_, '_> {
     }
 
     /// `Option` of the element at `i` when `ok`, the element retained.
-    fn opt_elem(&mut self, l: &str, e: &ValTy, ok: &str, i: &str) -> R<V> {
+    pub(super) fn opt_elem(&mut self, l: &str, e: &ValTy, ok: &str, i: &str) -> R<V> {
         let el = self.lty(e)?;
         let slot = self.alloca(&el);
         let (yes, join) = (self.label("has"), self.label("hasend"));
@@ -312,7 +312,7 @@ impl Fn<'_, '_> {
 
     /// `n` elements of `src` from `from` copied to `dst` at `to`, each
     /// retained.
-    fn copy_elems(
+    pub(super) fn copy_elems(
         &mut self,
         src: &str,
         from: &str,

@@ -1,0 +1,30 @@
+module app
+
+import std.rand
+
+// Tasks share the simulated world's one `Rand` stream, which is not the
+// scheduler's (SD-2): the trace's draws and the numbers each task prints
+// match in both builds. `roll` takes a `rand.Secure` parameter.
+fn roll(s: rand.Secure) -> Int {
+  s.int(low: 1, high: 100)
+}
+
+fn chatter(io: Io, name: String) -> Result<(), Cancelled> {
+  let s = rand.Secure.from(io.rand)
+  for i in 0..<3 {
+    io.console.print(f"{name} {i} {roll(s)}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    a.join()?
+    b.join()?
+    return Ok(())
+  })?
+  io.console.print(f"main {roll(rand.Secure.from(io.rand))}")?
+  return Ok(())
+}

@@ -18,6 +18,7 @@ mod helper;
 mod konst;
 mod list;
 mod proc;
+mod rand;
 mod seq;
 mod stream;
 mod sum;
@@ -4241,6 +4242,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
+            ("Rand" | "Secure", _) => self.rand_member(owner, name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }

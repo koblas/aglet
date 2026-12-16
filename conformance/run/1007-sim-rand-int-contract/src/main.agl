@@ -1,0 +1,15 @@
+module app
+
+import std.rand
+
+// `int` with `low > high` breaks its `requires`, which the checker cannot
+// rule out for a drawn `low`, and traps `Contract` (decision SM-15) in
+// both builds at the same draw.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = rand.Secure.from(io.rand)
+  for i in 0..<20 {
+    let low = r.int(low: 0, high: 9)
+    io.console.print(f"{i} {r.int(low: low, high: 6)}")?
+  }
+  return Ok(())
+}
