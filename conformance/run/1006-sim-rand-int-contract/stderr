@@ -1,0 +1,3 @@
+src/main.agl:12:29: trap Contract: `low <= high` is false; low = 9, high = 6
+  src/main.agl:12:29
+  src/main.agl:8:1

@@ -1,0 +1,15 @@
+bytes.from_hex("d70d3259e4")
+0
+7392729709960833538
+0.5829302930280781
+false
+bytes.from_hex("11aabecb86beda3ff6d0c2")
+bytes.from_hex("")
+febe02
+YWdQmXrAXg
+69537988-76a2-4369-abfa-b5059be7821a
+None
+Some("a")
+["b", "c", "d", "e", "a"]
+[]
+28

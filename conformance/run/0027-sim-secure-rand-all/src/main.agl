@@ -1,0 +1,29 @@
+module app
+
+import std.rand
+import std.string
+
+// Every compiled member of the simulated `Rand` and `rand.Secure` draws
+// from the case seed's stream (SD-2) in source order, so both builds print
+// the same values (design 736-build-sim-rand).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let raw = io.rand.bytes(5)
+  io.console.print(string.debug(raw))?
+  let r = rand.Secure.from(io.rand)
+  io.console.print(f"{r.int(low: -3, high: 3)}")?
+  io.console.print(f"{r.int(low: -9223372036854775807 - 1, high: 9223372036854775807)}")?
+  io.console.print(f"{r.float()}")?
+  io.console.print(f"{r.bool()}")?
+  io.console.print(string.debug(r.bytes(11)))?
+  io.console.print(string.debug(r.bytes(0)))?
+  io.console.print(r.hex(bytes: 3))?
+  io.console.print(r.token(bytes: 7))?
+  io.console.print(r.uuid())?
+  let none: List<String> = []
+  io.console.print(string.debug(r.pick(none)))?
+  io.console.print(string.debug(r.pick(["a", "b", "c", "d"])))?
+  io.console.print(string.debug(r.shuffle(["a", "b", "c", "d", "e"])))?
+  io.console.print(string.debug(r.shuffle(none)))?
+  io.console.print(f"{r.int(low: 1, high: 100)}")?
+  return Ok(())
+}

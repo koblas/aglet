@@ -30,6 +30,7 @@ mod chan;
 mod count;
 mod float;
 mod list;
+mod rand;
 mod sched;
 mod stream;
 mod text;

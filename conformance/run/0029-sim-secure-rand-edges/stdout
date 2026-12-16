@@ -1,0 +1,17 @@
+7960286522194355699
+T0UJgBhdxA
+7IFMcqi4i_g
+m3SoUWqJORvq
+4TJFH76agiw8qxbJOhOExcOKyUGQeOU-prCMNoxIuPMJPbE83ex-ZfbeWwXgJtPCe9u74D-gIYYvqTqYVXUfjhlNzAAWD061q4Adl5c_u4RVElJ1XIIpfYZ_fysQF8_D
+644f9183a0e96634ac85445a2b8d1ad8d7
+[3, 2, 5, 1, 6, 4]
+[1, 2, 3, 4, 5, 6]
+Some(3)
+[[2, 3], [4, 5, 6], [], [1]]
+Some([4, 5, 6])
+[Box(name: "b", items: [2, 3]), Box(name: "a", items: [1]), Box(name: "c", items: [])]
+Some(Box(name: "a", items: [1]))
+[7]
+Some(7)
+[[4, 5, 6], [2, 3], [1], []]
+[[1], [], [2, 3], [4, 5, 6]]
