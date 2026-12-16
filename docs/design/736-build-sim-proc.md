@@ -40,19 +40,19 @@ wording for `Proc.run`.
 - None open: SM-8 (an unscripted program is `Err(NotFound)`) with SIM-6 (`testing` is
   test-only) settles it. A BK row records the compiled form (I/O point, then `NotFound`, real
   `Io` refused at emit time) and amends SIM-5's "waits for #736" for `Proc`; its pins are the
-  four cases below. The agl-run build-skip reason for 1010 changes to point at run/0027.
+  four cases below. The agl-run build-skip reason for 1010 changes to point at run/0040.
 
 ## Conformance plan
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `run/0027-sim-proc-not-found` | accepts: matches `NotFound`, prints, `is_err` | NotFound in both builds |
-| `run/1006-sim-proc-error` | rejects: `?` hands `NotFound("make")` to `main`, exit 1 with return trace | error value and trace match |
-| `run/0028-seeded-proc-tasks` | accepts: three tasks, `Proc.run` as switch point (trace draws), no `import std.proc`, `args` reused after the call, a cancelled task gets `Err(Cancelled)` | SIM-1, TK-3, borrow |
+| `run/0040-sim-proc-not-found` | accepts: matches `NotFound`, prints, `is_err` | NotFound in both builds |
+| `run/1020-sim-proc-error` | rejects: `?` hands `NotFound("make")` to `main`, exit 1 with return trace | error value and trace match |
+| `run/0041-seeded-proc-tasks` | accepts: three tasks, `Proc.run` as switch point (trace draws), no `import std.proc`, `args` reused after the call, a cancelled task gets `Err(Cancelled)` | SIM-1, TK-3, borrow |
 | `agl-run/1010-proc-not-built` | rejects: real `Io` still refused by `agl build`; gets a `build-stderr` pinning the refusal line | AR-6, BK-4 |
 
 ## Seen, not filed
 
 ## Review
-- spec-reviewer (design, 45213e7c): fix-then-ship — 3 MAJOR (case coverage) fixed in 45213e7c (run/0028, 1010 build-stderr)
-- spec-reviewer (review, 346f7952): fix-then-ship — 1 MAJOR (decision row) fixed as BK-59; 1 MINOR (stale note) fixed
+- spec-reviewer (design, 45213e7c): fix-then-ship — 3 MAJOR (case coverage) fixed in 45213e7c (run/0041, 1010 build-stderr)
+- spec-reviewer (review, 346f7952): fix-then-ship — 1 MAJOR (decision row) fixed as BK-67; 1 MINOR (stale note) fixed
 - rust-reviewer (review, 346f7952): ship — 3 MINOR: stale note fixed; cancelled-path trace site unobservable, no case; hint helper when a third arm comes
