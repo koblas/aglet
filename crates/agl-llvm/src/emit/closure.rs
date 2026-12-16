@@ -6,18 +6,18 @@
 //! move in, its call moves them into its frame and sets `taken`, and the
 //! environment abandons them only if that call never happened (design
 //! 729). A named function used as a value is a thunk `@k<id>` with a null `env`
-//! that passes `site` on to a contract. A std stream maker used as a value
-//! (BK-55) is a thunk `@h<k>` over the direct call, its `env` the static
-//! sentinel [`STD_ENV`] that every count operation skips. The caller of a
+//! that passes `site` on to a contract. A std function or a constructor
+//! used as a value (BK-55, BK-63) is a thunk `@h<k>` over the direct call,
+//! its `env` the static sentinel [`STD_ENV`] that every count operation
+//! skips; its sites are the `site` it is called at. The caller of a
 //! function value pushes its site on the shadow stack, as `agl-interp`'s
-//! `call_value` opens a frame for a closure or a named function; when the
-//! value's type has a `take` parameter (the only type a maker can have) it
+//! `call_value` opens a frame for a closure or a named function, and
 //! skips the push if `env` is [`STD_ENV`], as `agl run` counts no frame
-//! for a std value (BK-54).
+//! for a std or constructor value (BK-54).
 
 use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
-use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Mode, Pat, Program, StreamImpl, ValTy};
+use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Mode, Pat, Program, ValTy};
 use std::fmt::Write as _;
 
 /// The LLVM type of every function value.
@@ -396,36 +396,144 @@ impl Fn<'_, '_> {
         Ok(self.fn_value(&format!("@k{id}"), "null", ty))
     }
 
-    /// Std member `op` as a value of type `ty`: a stream maker is the
-    /// thunk of its direct call over `stream`, its environment
-    /// [`STD_ENV`] (BK-55); any other member is refused (BK-4).
-    pub(super) fn std_func_value(
-        &mut self,
+    /// The helper of std member `op` used as a value at `loc`: a stream
+    /// maker's [`Helper::Maker`] (BK-55), any other member's
+    /// [`Helper::StdValue`], the thunk of its direct call (BK-63).
+    pub(super) fn std_value_helper(
+        &self,
         op: u32,
-        stream: Option<StreamImpl>,
-        ty: &ValTy,
+        ord: Option<agl_ir::OrdBy>,
+        codec: Option<agl_ir::CodecId>,
+        stream: Option<agl_ir::StreamImpl>,
+        overflow: agl_ir::Overflow,
         loc: Loc,
-    ) -> R<V> {
-        let refuse = || no("a function used as a value", Some(loc));
+    ) -> R<Helper> {
         let Some(r) = self.m.prog.std.get(op as usize) else {
-            return refuse();
+            return no("a std member that does not exist", Some(loc));
         };
-        let (writer, sized) = match (r.owner.as_str(), r.name.as_str()) {
-            ("Reader", "over") => (false, false),
-            ("Reader", "sized") => (false, true),
-            ("Writer", "over") => (true, false),
-            _ => return refuse(),
-        };
-        if !matches!(ty, ValTy::Fn(..)) {
-            return refuse();
-        }
-        let kind = Helper::Maker {
+        let maker = |writer, sized| Helper::Maker {
             writer,
             sized,
             stream,
         };
+        Ok(match (r.owner.as_str(), r.name.as_str()) {
+            ("Reader", "over") => maker(false, false),
+            ("Reader", "sized") => maker(false, true),
+            ("Writer", "over") => maker(true, false),
+            _ => Helper::StdValue {
+                op,
+                ord,
+                codec,
+                stream,
+                overflow,
+            },
+        })
+    }
+
+    /// A std member or constructor used as a value: helper `kind` (a
+    /// [`Helper::StdValue`], [`Helper::Maker`] or [`Helper::CtorValue`])
+    /// as a value of type `ty`, its environment [`STD_ENV`] (BK-55,
+    /// BK-63). A type lowering did not give is refused at `loc`, with the
+    /// reason lowering gave when it gave one (BK-4).
+    pub(super) fn value_thunk(&mut self, kind: Helper, ty: &ValTy, loc: Loc) -> R<V> {
+        match ty {
+            ValTy::Fn(..) => {}
+            ValTy::Other(why) => return no(why.clone(), Some(loc)),
+            _ => return no("a function used as a value", Some(loc)),
+        }
         let h = self.m.helper(kind, ty);
         Ok(self.fn_value(&h, STD_ENV, ty.clone()))
+    }
+
+    /// The body of a [`Helper::StdValue`] or [`Helper::CtorValue`] of
+    /// function type `t`, its signature and result type: a frame of one
+    /// slot per parameter, each the caller's (read, never released here),
+    /// and the direct call or construction over them, its sites the one
+    /// the thunk was called at (`%site`). `Err` starts a new return trace
+    /// there, as `agl run` does for a call through the value (BK-63). A
+    /// member whose emission bakes its site into another function is
+    /// refused (#788).
+    pub(super) fn value_body(&mut self, t: &ValTy, kind: Helper) -> R<(String, String)> {
+        let what = match kind {
+            Helper::StdValue { op, .. } => match self.m.prog.std.get(op as usize) {
+                Some(r) => format!("`{}.{}` as a value", r.owner, r.name),
+                None => return no("a std member that does not exist", None),
+            },
+            _ => "a constructor as a value".to_string(),
+        };
+        let ValTy::Fn(ps, ret) = t else {
+            return no(what, None);
+        };
+        // A member with a `mut` or `take` parameter (as `net.serve`) is
+        // refused here, as is one that never returns.
+        if ps.iter().any(|(m, _)| *m != Mode::Read) || **ret == ValTy::Never {
+            return no(what, None);
+        }
+        let ret = (**ret).clone();
+        let rl = self.lty(&ret)?;
+        self.slots = ps.iter().map(|(_, p)| p.clone()).collect();
+        self.dynamic = Some("%site".into());
+        self.at = self.m.site;
+        let mut params = Vec::new();
+        let mut args = Vec::new();
+        for (i, (_, p)) in ps.iter().enumerate() {
+            let l = self.lty(p)?;
+            let _ = writeln!(self.allocas, "  %s{i} = alloca {l}");
+            self.line(&format!("store {l} %a{i}, ptr %s{i}"));
+            params.push(format!(", {l} %a{i}"));
+            let Ok(s) = u32::try_from(i) else {
+                return no(what, None);
+            };
+            args.push(Expr::Local(s));
+        }
+        let e = match kind {
+            Helper::StdValue {
+                op,
+                ord,
+                codec,
+                stream,
+                overflow,
+            } => Expr::Std {
+                op,
+                args: args.into_iter().map(Arg::Value).collect(),
+                loc: Loc::DYNAMIC,
+                ord,
+                codec,
+                stream,
+                overflow,
+                count: None,
+            },
+            Helper::CtorValue { ty, targs, variant } => {
+                let made = Expr::Construct {
+                    ty,
+                    targs,
+                    variant,
+                    args,
+                };
+                // `Result`'s `Err`, as lowering's `err_at` tests it.
+                if ty == self.m.prog.prelude.result && variant == Some(1) {
+                    Expr::ErrAt {
+                        value: Box::new(made),
+                        from: None,
+                        loc: Loc::DYNAMIC,
+                    }
+                } else {
+                    made
+                }
+            }
+            _ => return no(what, None),
+        };
+        let outer = std::mem::take(&mut self.m.dynamic_baked);
+        let v = self.expr(&e, Some(&ret))?;
+        if std::mem::replace(&mut self.m.dynamic_baked, outer) {
+            return no(what, None);
+        }
+        if !matches!(v.ty, ValTy::Never) {
+            let v = self.coerce(v, &ret, None)?;
+            self.line(&format!("store {rl} {}, ptr %r", v.op));
+        }
+        let sig = format!("{rl} @h{{k}}(ptr %env, i32 %site{})", params.concat());
+        Ok((sig, rl))
     }
 
     pub(super) fn fn_value(&mut self, f: &str, env: &str, ty: ValTy) -> V {
@@ -494,7 +602,7 @@ impl Fn<'_, '_> {
             .filter(|(_, release)| !release)
             .filter_map(|(h, _)| h.as_ref().map(|(p, _, _)| p.clone()))
             .collect();
-        let at = self.m.loc(loc).to_string();
+        let at = self.site(loc);
         let r = self.apply_given(&f, &vals, &given, &at, Some(loc))?;
         let live = !matches!(r.ty, ValTy::Never);
         for (h, release) in held.into_iter().rev() {
@@ -506,8 +614,8 @@ impl Fn<'_, '_> {
     /// Function value `f` called with `args`, its site `loc` pushed on the
     /// shadow stack for the call.
     pub(super) fn apply(&mut self, f: &V, args: &[V], loc: Loc) -> R<V> {
-        let at = self.m.loc(loc);
-        self.apply_at(f, args, &at.to_string(), Some(loc))
+        let at = self.site(loc);
+        self.apply_at(f, args, &at, Some(loc))
     }
 
     /// As [`Fn::apply`], with the site an `i32` operand: a `Seq` thunk
@@ -521,7 +629,7 @@ impl Fn<'_, '_> {
     /// `given` holds the `take` arguments, the callee's once it is called:
     /// a trap in it does not release them here. A std function value
     /// (its environment [`STD_ENV`]) pushes no frame, as `agl run` counts
-    /// none for it (BK-54); only a type with a `take` parameter can be one.
+    /// none for it (BK-54, BK-63).
     fn apply_given(
         &mut self,
         f: &V,
@@ -552,33 +660,22 @@ impl Fn<'_, '_> {
             *first = format!("ptr {env}");
         }
         let rl = self.lty(&ret)?;
-        let std = if ps.iter().any(|(m, _)| *m == Mode::Take) {
-            let s = self.t();
-            self.line(&format!("{s} = icmp eq ptr {env}, {STD_ENV}"));
-            let (skip, push) = (self.label("stdcall"), self.label("framecall"));
-            self.line(&format!("br i1 {s}, label %{skip}, label %{push}"));
-            self.start(&push);
-            self.push(at)?;
-            self.br(&skip);
-            self.start(&skip);
-            Some(s)
-        } else {
-            self.push(at)?;
-            None
-        };
+        let s = self.t();
+        self.line(&format!("{s} = icmp eq ptr {env}, {STD_ENV}"));
+        let (skip, push) = (self.label("stdcall"), self.label("framecall"));
+        self.line(&format!("br i1 {s}, label %{skip}, label %{push}"));
+        self.start(&push);
+        self.push(at)?;
+        self.br(&skip);
+        self.start(&skip);
         let r = self.t();
         self.call_eh(Some(&r), &format!("{rl} {fp}({})", ops.join(", ")), given)?;
-        match std {
-            Some(s) => {
-                let (pop, popped) = (self.label("pop"), self.label("popped"));
-                self.line(&format!("br i1 {s}, label %{popped}, label %{pop}"));
-                self.start(&pop);
-                self.line("call void @agl_rt_pop()");
-                self.br(&popped);
-                self.start(&popped);
-            }
-            None => self.line("call void @agl_rt_pop()"),
-        }
+        let (pop, popped) = (self.label("pop"), self.label("popped"));
+        self.line(&format!("br i1 {s}, label %{popped}, label %{pop}"));
+        self.start(&pop);
+        self.line("call void @agl_rt_pop()");
+        self.br(&popped);
+        self.start(&popped);
         if ret == ValTy::Never {
             self.line("unreachable");
             self.dead();

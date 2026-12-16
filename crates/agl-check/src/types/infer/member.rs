@@ -2507,6 +2507,7 @@ impl Walk<'_, '_> {
         if sig.receiver.is_none() {
             self.std_fact(n, owner.name(), member);
             let t = self.sig_value(n, format!("{tn}.{member}"), &sig, None);
+            self.facts.value_tys.insert(n, t.clone());
             self.static_site(n, &sig, None);
             return t;
         }

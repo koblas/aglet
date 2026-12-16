@@ -1,0 +1,4 @@
+error: inner
+  return trace:
+    src/main.agl:10:15  Err(…)
+    src/main.agl:18:22  ?

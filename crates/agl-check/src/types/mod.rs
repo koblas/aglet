@@ -36,7 +36,7 @@ pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf, std_may_overflow};
 pub(crate) use kinds::main_entry;
 pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Bound, Def, Mode, ParamId, Ty, plain, subst};
-pub(crate) use ty::{MAX_DEPTH, Prim, Tri};
+pub(crate) use ty::{MAX_DEPTH, Prim, Tri, has_unknown};
 
 /// Whether `iface` is one the compiler implements, never an `impl`:
 /// `Data` or `Json` (DOC-SPEC 4, Generics).
