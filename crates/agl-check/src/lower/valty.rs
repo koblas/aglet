@@ -90,8 +90,9 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
                 .collect(),
             Box::new(walk(ids, ret, params, depth + 1)),
         ),
-        // A package refinement, or `net.Port` (design 736).
-        Ty::Named(Def::Pkg { .. } | Def::Std("net", "Port"), _)
+        // A package refinement, `net.Port` (design 736) or `http.Status`
+        // (design 799).
+        Ty::Named(Def::Pkg { .. } | Def::Std("net", "Port") | Def::Std("http", "Status"), _)
             if ids.env.refinement_base(t).is_some() =>
         {
             match ids.env.refinement_base(t) {

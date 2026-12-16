@@ -1,0 +1,9 @@
+timed out
+200 done true
+reset
+failed address in use: API.test:80
+failed not a host name: not a host
+failed address in use: web.test:443
+refused
+200 served https://web.test/secure
+refused

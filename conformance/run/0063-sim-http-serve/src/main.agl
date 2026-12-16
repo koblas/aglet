@@ -1,0 +1,83 @@
+module app
+
+import std.http
+import std.net
+import std.string
+import std.time
+
+// A seeded `main` serves HTTP and calls itself (DOC-SPEC 8, 13): the
+// request reaches the handler as sent (NH-6), `Head` drops the body, a
+// trap in a handler fails that request with `Connect(Reset)` and is
+// logged (NS-5), and the failures with no server: `BadUrl`,
+// `Connect(Refused)` at a raw listener or another port,
+// `Connect(Unreachable)`. `Denied` needs `Net.only` (#791).
+fn show(io: Io, req: http.Request) -> http.Response {
+  io.log.info(f"{string.debug(req.method)} {req.url} {req.headers.len()} {req.body.len()}")
+  if req.url.ends_with("/boom") {
+    let n: Int = 9223372036854775807
+    return http.text(200, f"{n + 1}")
+  }
+  if req.method == http.Post {
+    return http.Response(status: 201, headers: [("x-echo", "yes")], body: req.body)
+  }
+  return http.text(200, f"saw {req.url}")
+}
+
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(url)) => f"bad url {url}",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(why))) => f"failed {why}",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// Ends the raw listener's life here.
+fn release(l: take net.Listener) {}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let raw = io.net.listen(host: "raw.test", port: 80)?
+  let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 8080, handler: show) })
+    g.io.clock.sleep(time.ms(1))?
+    let n = g.io.net
+    let post = http.Request(
+      method: http.Post,
+      url: "http://api.test:8080/items",
+      headers: [("content-type", "text/plain")],
+      body: "new item".to_bytes(),
+    )
+    let head = http.Request(
+      method: http.Head,
+      url: "http://API.test:8080/h",
+      headers: [],
+      body: Bytes.empty(),
+    )
+    let seen = [
+      answer(http.get(n, "http://api.test:8080/items?id=3")),
+      answer(http.send(n, post)),
+      answer(http.send(n, head)),
+      answer(http.get(n, "http://api.test:8080/boom")),
+      answer(http.get(n, "http://api.test/other-port")),
+      answer(http.get(n, "http://raw.test/")),
+      answer(http.get(n, "http://none.test/")),
+      answer(http.get(n, "not a url")),
+      answer(http.get(n, "http://api.test:8080/after")),
+    ]
+    server.cancel()
+    return Ok(seen)
+  })?
+  release(take raw)
+  for s in got {
+    io.console.print(s)?
+  }
+  return Ok(())
+}

@@ -4,6 +4,7 @@
 //! that returns a code this module turns into the `Result`, and
 //! `net.serve`, emitted inline as `agl run` runs it. Under the real `Io`
 //! each is refused at build time (BK-4), and `Net.only` always (#791).
+//! `std.http` is in `http.rs`; its `serve` shares the loop here.
 
 use super::closure::FN_LTY;
 use super::stream::BUFFER;
@@ -13,16 +14,20 @@ use std::fmt::Write as _;
 
 /// `agl-rt` `net.rs`'s codes.
 const OK: i32 = 0;
-const CANCELLED: i32 = 1;
-const REFUSED: i32 = 2;
-const UNREACHABLE: i32 = 3;
-const FAILED: i32 = 4;
+pub(super) const CANCELLED: i32 = 1;
+pub(super) const REFUSED: i32 = 2;
+pub(super) const UNREACHABLE: i32 = 3;
+pub(super) const FAILED: i32 = 4;
+pub(super) const RESET: i32 = 5;
 
 impl Fn<'_, '_> {
     /// `owner.name` of `Net`, `Listener`, `Conn` or `net.serve` on the
     /// evaluated arguments `vals`, receiver first. Arguments are only
     /// read: a `take` one is emptied, and its owner releases it.
     pub(super) fn net_member(&mut self, owner: &str, name: &str, vals: &[V], loc: Loc) -> R<V> {
+        if owner == "http" {
+            return self.http_member(name, vals, loc);
+        }
         if (owner, name) == ("Net", "only") {
             return no("`Net.only`", Some(loc));
         }
@@ -47,7 +52,13 @@ impl Fn<'_, '_> {
                     ty: ValTy::Reader,
                 })
             }
-            ("net", "serve", [io, l, handler]) => self.serve(io, l, handler, loc),
+            ("net", "serve", [io, l, handler]) => {
+                self.serve_loop(io, l, handler, false, loc)?;
+                let (res, err, cancelled) = self.net_result(ValTy::Unit, loc)?;
+                let cv = self.build(&cancelled, Some(0), &[])?;
+                let e = self.coerce(cv, &err, Some(loc))?;
+                self.build(&res, Some(1), &[e])
+            }
             _ => no(format!("`{owner}.{name}`"), Some(loc)),
         }
     }
@@ -77,7 +88,7 @@ impl Fn<'_, '_> {
     }
 
     /// `net.<variant>(fields)`, which it takes.
-    fn net_err(&mut self, variant: &str, fields: &[V], loc: Loc) -> R<V> {
+    pub(super) fn net_err(&mut self, variant: &str, fields: &[V], loc: Loc) -> R<V> {
         let Some(e) = self.m.prog.std_type("net.Error") else {
             return no("`net.Error`", Some(loc));
         };
@@ -245,21 +256,23 @@ impl Fn<'_, '_> {
         Ok(V { op: b, ty })
     }
 
-    /// `net.serve(io, listener, handler)` at `loc` (DOC-SPEC 9, 13; NS-5,
-    /// NS-7; `agl-interp` `serve`): a group in `io`'s scope; a loop of
-    /// `accept` through `io`, each connection a task of the group whose
-    /// entry `@served<k>` calls `handler` with the task's `Io` and the
-    /// connection behind an isolation boundary. Cancelled, it ends the
-    /// group, waiting for the handlers, closes the listener, and returns
-    /// `Err(Cancelled)`, which starts no return trace: it never reaches
-    /// `main` (NS-7).
-    fn serve(&mut self, io: &V, l: &V, handler: &V, loc: Loc) -> R<V> {
+    /// The loop of `net.serve(io, listener, handler)`, or of `http.serve`
+    /// (`http`) once its listener is open, at `loc` (DOC-SPEC 9, 13;
+    /// NS-5, NS-7; `agl-interp` `serve`): a group in `io`'s scope; a loop
+    /// of `accept` through `io`, each connection or request a task of the
+    /// group whose entry `@served<k>` calls `handler` with the task's `Io`
+    /// and the connection (the request) behind an isolation boundary.
+    /// Cancelled, it ends the group, waiting for the handlers, and closes
+    /// the listener; the caller makes `Err(Cancelled)`, which starts no
+    /// return trace: it never reaches `main` (NS-7).
+    pub(super) fn serve_loop(&mut self, io: &V, l: &V, handler: &V, http: bool, loc: Loc) -> R<()> {
+        let what = if http { "`http.serve`" } else { "`net.serve`" };
         let ValTy::Fn(ps, ret) = &handler.ty else {
-            return no("`net.serve` of this handler", Some(loc));
+            return no(format!("{what} of this handler"), Some(loc));
         };
-        if ps.len() != 2 {
-            return no("`net.serve` of this handler", Some(loc));
-        }
+        let [_, (mode, item_ty)] = ps.as_slice() else {
+            return no(format!("{what} of this handler"), Some(loc));
+        };
         let rl = self.lty(ret)?;
         let at = self.m.loc(loc);
         let k = self.m.spawns;
@@ -268,10 +281,45 @@ impl Fn<'_, '_> {
         // it unwound released what they held, the connection included
         // once the handler took it; the task then ends with `()`, so the
         // group goes on, its end never raising. A fresh task's depth is
-        // 0, so the entry's push is within the call limit.
+        // 0, so the entry's push is within the call limit. An http
+        // handler reads the request its item owns; its response, marked,
+        // is boxed and queued as the item's reply. The item goes as the
+        // task ends: with its reply unsent after a trap, the client reads
+        // `Reset` (NS-5).
+        let item_drop = if http {
+            "@agl_rt_http_item_drop"
+        } else {
+            "@agl_rt_conn_drop"
+        };
+        let (load_arg, arg, done, unsent) = if http {
+            if *mode == agl_ir::Mode::Take {
+                return no(format!("{what} of this handler"), Some(loc));
+            }
+            let il = self.lty(item_ty)?;
+            let rel = self.release_fn(ret);
+            let (_, size) = self.m.layout(ret, 0)?;
+            let gone = format!("  call void @agl_rt_release(ptr %c, ptr {item_drop})\n");
+            (
+                format!(
+                    "  %rp = call ptr @agl_rt_http_item_request(ptr %c)\n  %rq = load {il}, ptr %rp\n"
+                ),
+                format!("{il} %rq"),
+                format!(
+                    "  %vs = alloca {rl}\n  store {rl} %v, ptr %vs\n  call void @agl_rt_mark_into(ptr %vs, ptr {rel})\n  %b = call ptr @agl_rt_box(ptr %vs, i64 {size}, ptr {rel})\n  call void @agl_rt_http_reply(ptr %c, ptr %b)\n{gone}"
+                ),
+                gone,
+            )
+        } else {
+            (
+                String::new(),
+                String::from("ptr %c"),
+                String::new(),
+                String::new(),
+            )
+        };
         let _ = write!(
             self.m.out,
-            "define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %c = load ptr, ptr %slot\n  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, ptr %c) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
+            "define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %c = load ptr, ptr %slot\n{load_arg}  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {arg}) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n{done}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n{unsent}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
         );
         let g = self.t();
         self.line(&format!(
@@ -316,7 +364,7 @@ impl Fn<'_, '_> {
         // waited for, then the trap goes on.
         self.start(&nospawn);
         self.line(&format!(
-            "call void @agl_rt_release(ptr {c}, ptr @agl_rt_conn_drop)"
+            "call void @agl_rt_release(ptr {c}, ptr {item_drop})"
         ));
         self.release(handler)?;
         self.line(&format!("call i1 @agl_rt_group_end(ptr {g}, i32 1)"));
@@ -326,10 +374,7 @@ impl Fn<'_, '_> {
         // The listener stayed open while the handlers ended, so a
         // connection queued meanwhile is reset with the backlog (NS-7).
         self.line(&format!("call void @agl_rt_net_close(ptr {})", l.op));
-        let (res, err, cancelled) = self.net_result(ValTy::Unit, loc)?;
-        let cv = self.build(&cancelled, Some(0), &[])?;
-        let e = self.coerce(cv, &err, Some(loc))?;
-        self.build(&res, Some(1), &[e])
+        Ok(())
     }
 }
 
@@ -341,8 +386,8 @@ mod tests {
     #[test]
     fn codes_keep_the_numbers_the_runtime_returns() {
         assert_eq!(
-            (OK, CANCELLED, REFUSED, UNREACHABLE, FAILED),
-            (0, 1, 2, 3, 4)
+            (OK, CANCELLED, REFUSED, UNREACHABLE, FAILED, RESET),
+            (0, 1, 2, 3, 4, 5)
         );
     }
 }
