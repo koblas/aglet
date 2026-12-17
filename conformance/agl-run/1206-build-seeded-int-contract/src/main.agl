@@ -1,0 +1,17 @@
+module app
+
+import std.rand
+
+// `Seeded.int` with `low > high` breaks its `requires` and traps
+// `Contract` with the same report in both builds (SM-15, design 783).
+// The bounds come from the arguments, so the checker cannot rule it out.
+fn draw(g: mut rand.Seeded, low: Int; high: Int) -> Int {
+  g.int(low: low, high: high)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var g = rand.Seeded.from(3)
+  io.console.print(f"{draw(mut g, 1, high: 6)}")?
+  io.console.print(f"{draw(mut g, args.len() + 6, high: 1)}")?
+  return Ok(())
+}

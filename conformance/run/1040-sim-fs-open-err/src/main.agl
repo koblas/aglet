@@ -1,0 +1,12 @@
+module app
+
+import std.fs
+import std.stream
+
+// An `fs.Error` from `Fs.open` that leaves `main` by `?`: AR-2's report,
+// exit 1, its trace starting at `open`, in both builds (design 782).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = io.fs.open("missing.txt")?
+  r.close()
+  return Ok(())
+}

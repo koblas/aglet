@@ -6044,6 +6044,16 @@ impl Walk<'_, '_> {
             return inner;
         }
         let r = self.tab.resolve(&r);
+        // A closure whose result a generic call leaves with an open error
+        // set (`io.group(fn(g) { … })`) widens it by every site, as an
+        // inferred one does (IMP-11, #785): the first `?` must not pin it.
+        if kind == "Result"
+            && self.open_error_set(&r)
+            && let Some((_, FnCx::Closure { sites, .. })) = self.fns.last_mut()
+        {
+            sites.push((span, t.clone()));
+            return inner;
+        }
         let rk = match self.tab.shallow(&r) {
             Ty::Named(Def::Prelude("Option"), _) => "Option",
             Ty::Named(Def::Prelude("Result"), _) => "Result",
@@ -6087,18 +6097,7 @@ impl Walk<'_, '_> {
         }
         if let (Some(e), Ty::Named(_, ra)) = (err, self.tab.shallow(&r)) {
             let fe = ra.get(1).cloned().unwrap_or(Ty::Unknown);
-            let missing = self.missing_members(&e, &fe);
-            if !missing.is_empty() {
-                let fen = self.name_of(&fe);
-                self.error(
-                    "call-propagate-error-mismatch",
-                    span,
-                    format!(
-                        "`?` can return {}, which this function's error set `{fen}` does not include",
-                        super::ty::join_names(&missing)
-                    ),
-                );
-            }
+            self.propagated_error_fits(span, &e, &fe);
         }
         inner
     }
@@ -6160,6 +6159,7 @@ impl Walk<'_, '_> {
             return None;
         }
         if !inferred {
+            self.settle_open_error_set(&result, &sites);
             return None;
         }
         let opt = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Named(Def::Prelude("Option"), _));
@@ -6210,6 +6210,60 @@ impl Walk<'_, '_> {
                 self.closure_not_either(first_span, &r);
                 None
             }
+        }
+    }
+
+    /// Whether `r` is a `Result` whose error set is still an open variable.
+    fn open_error_set(&self, r: &Ty) -> bool {
+        match self.tab.shallow(r) {
+            Ty::Named(Def::Prelude("Result"), a) => a
+                .get(1)
+                .is_some_and(|e| matches!(self.tab.shallow(e), Ty::Var(_))),
+            _ => false,
+        }
+    }
+
+    /// Settles the error set of a closure with an expected `Result`
+    /// whose `?` sites `try_type` deferred: still open, it becomes the
+    /// union of their errors; decided meanwhile (a `return Err(…)`, an
+    /// argument after the closure), each site is checked against it.
+    fn settle_open_error_set(&mut self, result: &Ty, sites: &[(Span, Ty)]) {
+        let r = self.tab.resolve(result);
+        let Ty::Named(Def::Prelude("Result"), a) = self.tab.shallow(&r) else {
+            return;
+        };
+        let set = self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown));
+        let errs: Vec<(Span, Ty)> = sites
+            .iter()
+            .filter_map(|(s, t)| match self.tab.walk(t) {
+                Ty::Named(_, a) => Some((*s, a.get(1).cloned().unwrap_or(Ty::Unknown))),
+                _ => None,
+            })
+            .collect();
+        if let Ty::Var(v) = self.tab.shallow(&set) {
+            let union = Ty::union(errs.iter().map(|(_, e)| self.tab.resolve(e)).collect());
+            self.tab.bind(v, union);
+            return;
+        }
+        for (span, e) in errs {
+            self.propagated_error_fits(span, &e, &set);
+        }
+    }
+
+    /// Reports the members of a `?` site's error `e` that the error set
+    /// `set` does not include.
+    fn propagated_error_fits(&mut self, span: Span, e: &Ty, set: &Ty) {
+        let missing = self.missing_members(e, set);
+        if !missing.is_empty() {
+            let fen = self.name_of(set);
+            self.error(
+                "call-propagate-error-mismatch",
+                span,
+                format!(
+                    "`?` can return {}, which this function's error set `{fen}` does not include",
+                    super::ty::join_names(&missing)
+                ),
+            );
         }
     }
 

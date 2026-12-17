@@ -148,13 +148,31 @@ impl Fn<'_, '_> {
     /// `content-type` header and `body`'s bytes. `Status` is a refinement
     /// the checker proved.
     fn http_text(&mut self, status: &V, body: &V, loc: Loc) -> R<V> {
+        // A view of the same buffer, one more owner of it.
+        self.retain(body)?;
+        self.http_response(status, b"text/plain; charset=utf-8", body, loc)
+    }
+
+    /// `http.json(status, value)` (JS-11, NH-5): a `Response` of `status`,
+    /// its content type JSON, its body `json.encode(value)`'s bytes.
+    pub(super) fn http_json(
+        &mut self,
+        status: &V,
+        value: &V,
+        codec: Option<agl_ir::CodecId>,
+        loc: Loc,
+    ) -> R<V> {
+        let text = self.json_encode(value, codec, loc)?;
+        self.http_response(status, b"application/json", &text, loc)
+    }
+
+    /// A `Response` of `status`, one `content-type` header of `kind`, and
+    /// `body`, whose owner it takes.
+    fn http_response(&mut self, status: &V, kind: &[u8], body: &V, loc: Loc) -> R<V> {
         let resp = self.http_ty("Response", loc)?;
         let pair = ValTy::Tuple(vec![ValTy::Str, ValTy::Str]);
         let pl = self.lty(&pair)?;
-        let (k, v) = (
-            self.lit(b"content-type"),
-            self.lit(b"text/plain; charset=utf-8"),
-        );
+        let (k, v) = (self.lit(b"content-type"), self.lit(kind));
         let (a, b) = (self.t(), self.t());
         self.line(&format!("{a} = insertvalue {pl} undef, %str {}, 0", k.op));
         self.line(&format!("{b} = insertvalue {pl} {a}, %str {}, 1", v.op));
@@ -173,8 +191,6 @@ impl Fn<'_, '_> {
             op: l,
             ty: ValTy::List(Box::new(pair)),
         };
-        // A view of the same buffer, one more owner of it.
-        self.retain(body)?;
         let bytes = V {
             op: body.op.clone(),
             ty: ValTy::Bytes,
@@ -252,6 +268,23 @@ impl Fn<'_, '_> {
         ));
         self.line(&format!("br i1 {ok}, label %{go}, label %{bad_hdr}"));
         self.start(&go);
+        // NH-2's narrowing step (NH-4): a host a narrowed `Net` may not
+        // reach is `Connect(Denied(host))`, the host as the URL writes it.
+        let sl = self.lty(&ValTy::Str)?;
+        let host = self.alloca(&sl);
+        let (denied, allowed) = (self.label("httpdenied"), self.label("httpallowed"));
+        let ok = self.t();
+        self.line(&format!(
+            "{ok} = call i1 @agl_rt_http_allows(ptr {}, ptr {up}, ptr {host})",
+            net.op
+        ));
+        self.line(&format!("br i1 {ok}, label %{allowed}, label %{denied}"));
+        self.start(&denied);
+        let h = self.load(ValTy::Str, &host)?;
+        let cause = self.net_err("Denied", &[h], loc)?;
+        let e = self.http_err("Connect", &[cause], loc)?;
+        self.http_fail(&out, e, loc)?;
+        self.start(&allowed);
         let m = self.field_of(req, 0, &method, rq)?;
         let ml = self.lty(&method)?;
         let tag = self.t();

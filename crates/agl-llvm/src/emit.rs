@@ -17,6 +17,7 @@ mod float;
 mod fs;
 mod helper;
 mod http;
+mod json;
 mod konst;
 mod list;
 mod net;
@@ -50,7 +51,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 37;
+const SITE_KINDS: usize = 41;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -94,6 +95,14 @@ enum Site {
     HttpSend = 35,
     /// `http.serve`.
     Serve = 36,
+    /// `Fs.open`.
+    Open = 37,
+    /// `Fs.create`.
+    Create = 38,
+    /// `json.decode`.
+    Decode = 39,
+    /// `json.parse`.
+    Parse = 40,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -130,6 +139,8 @@ struct Proof<'e> {
     count: Option<&'e Known>,
     /// The package source a `Reader.over` or `Reader.sized` is made over.
     stream: Option<agl_ir::StreamImpl>,
+    /// The codec of a JSON member's type argument.
+    codec: Option<agl_ir::CodecId>,
 }
 
 /// An emitted value: an LLVM operand and its type.
@@ -486,6 +497,7 @@ impl<'p> Module<'p> {
             ValTy::Conn => "net.Conn".into(),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
+            ValTy::Seeded => "rand.Seeded".into(),
             ValTy::Param(_) => "a type parameter".into(),
             ValTy::Other(s) => s.clone(),
         }
@@ -618,7 +630,7 @@ impl<'p> Module<'p> {
             | ValTy::Conn => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
-            ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
+            ValTy::Instant | ValTy::Duration | ValTy::Seeded => ("i64".into(), 8),
             ValTy::Float(f) => (float::flty(*f).into(), 8),
             ValTy::Fn(..) | ValTy::Seq(_) => (closure::FN_LTY.into(), 16),
             ValTy::Str | ValTy::Bytes => ("%str".into(), 24),
@@ -836,13 +848,17 @@ declare i64 @agl_rt_elapsed()
 declare i32 @agl_rt_sleep(ptr, i64)
 declare ptr @agl_rt_root()
 declare i1 @agl_rt_io_point(ptr)
-declare i32 @agl_rt_fs_read(ptr, i32, ptr)
-declare i32 @agl_rt_fs_write(ptr, ptr, ptr)
-declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr)
-declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr)
-declare i32 @agl_rt_fs_remove(ptr, ptr)
-declare i32 @agl_rt_fs_make_dir(ptr, ptr)
-declare i32 @agl_rt_fs_rename(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_read(ptr, ptr, i32, ptr)
+declare i32 @agl_rt_fs_write(ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_remove(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_make_dir(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_rename(ptr, ptr, ptr, ptr)
+declare ptr @agl_rt_fs_dir(ptr, ptr)
+declare ptr @agl_rt_fs_read_only(ptr)
+declare i32 @agl_rt_fs_open(ptr, ptr, ptr, i64, i64, ptr, ptr)
+declare i32 @agl_rt_fs_create(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr, ptr)
 declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
@@ -866,6 +882,7 @@ declare ptr @agl_rt_memory(ptr)
 declare void @agl_rt_memory_drop(ptr)
 declare i32 @agl_rt_net_listen(ptr, ptr, i64, ptr, ptr)
 declare i32 @agl_rt_net_connect(ptr, ptr, i64, ptr, ptr)
+declare ptr @agl_rt_net_only(ptr, ptr, i64)
 declare i32 @agl_rt_net_accept(ptr, ptr, ptr, i32)
 declare void @agl_rt_net_split(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr)
 declare ptr @agl_rt_net_reader(ptr, ptr, ptr, i64, i64)
@@ -878,6 +895,7 @@ declare i32 @agl_rt_http_listen(ptr, ptr, i64, ptr, ptr)
 declare i32 @agl_rt_http_request(ptr, ptr, ptr, ptr, i32)
 declare i1 @agl_rt_http_url_ok(ptr)
 declare i1 @agl_rt_http_headers_ok(ptr, i64)
+declare i1 @agl_rt_http_allows(ptr, ptr, ptr)
 declare ptr @agl_rt_http_item_request(ptr)
 declare void @agl_rt_http_reply(ptr, ptr)
 declare void @agl_rt_http_item_drop(ptr)
@@ -923,7 +941,48 @@ declare void @agl_rt_concat(ptr, ptr, ptr)
 declare void @agl_rt_show_int(ptr, i64, i32)
 declare void @agl_rt_show_duration(ptr, i64, i32)
 declare void @agl_rt_to_rfc3339(ptr, i64)
+declare ptr @agl_rt_jw_new()
+declare void @agl_rt_jw_raw(ptr, ptr, i64)
+declare void @agl_rt_jw_text(ptr, ptr, i64)
+declare void @agl_rt_jw_push(ptr, ptr, ptr)
+declare void @agl_rt_jw_bool(ptr, i1)
+declare void @agl_rt_jw_int(ptr, i64, i32)
+declare void @agl_rt_jw_float(ptr, double, i32)
+declare void @agl_rt_jw_str(ptr, ptr)
+declare void @agl_rt_jw_bytes(ptr, ptr)
+declare void @agl_rt_jw_instant(ptr, i64)
+declare void @agl_rt_jw_list(ptr, ptr, i64, ptr)
+declare void @agl_rt_jw_tree(ptr, ptr, ptr, ptr, i64, i32)
+declare void @agl_rt_jw_run(ptr, ptr)
+declare ptr @agl_rt_je_new()
+declare void @agl_rt_je_free(ptr)
+declare void @agl_rt_je_finish(ptr, ptr, ptr)
+declare void @agl_rt_je_msg(ptr, ptr, i64)
+declare void @agl_rt_je_missing(ptr, ptr, i64)
+declare void @agl_rt_je_index(ptr, i64)
+declare void @agl_rt_je_name(ptr, ptr, i64)
+declare void @agl_rt_je_member(ptr, ptr, i64, i64)
+declare void @agl_rt_je_unknown_tag(ptr, ptr, i64)
+declare ptr @agl_rt_jd_read(ptr, ptr)
+declare void @agl_rt_jd_free(ptr)
+declare i64 @agl_rt_jd_root(ptr)
+declare i32 @agl_rt_jd_kind(ptr, i64)
+declare i64 @agl_rt_jd_item(ptr, i64, i64)
+declare i64 @agl_rt_jd_key(ptr, i64, i64)
+declare i64 @agl_rt_jd_val(ptr, i64, i64)
+declare i64 @agl_rt_jd_member(ptr, i64, ptr, i64)
+declare i1 @agl_rt_jd_str_is(ptr, i64, ptr, i64)
+declare i64 @agl_rt_jd_expect(ptr, i64, ptr, i32, i64)
+declare i64 @agl_rt_jd_tag(ptr, i64, ptr)
+declare i32 @agl_rt_jd_bool(ptr, i64, ptr)
+declare i1 @agl_rt_jd_int(ptr, i64, ptr, i64, i64, i32, ptr, i64, ptr)
+declare i1 @agl_rt_jd_float(ptr, i64, ptr, i32, ptr)
+declare i1 @agl_rt_jd_text(ptr, i64, ptr, i32, ptr)
+declare i1 @agl_rt_jd_instant(ptr, i64, ptr, ptr)
+declare i1 @agl_rt_jd_refine_int(ptr, i64, i32, i64, i64, ptr, i64)
+declare i64 @agl_rt_jd_tree(ptr, ptr, ptr)
 declare void @agl_rt_debug_instant(ptr, i64)
+declare void @agl_rt_debug_seeded(ptr, i64)
 declare i1 @agl_rt_parse_rfc3339(ptr, ptr)
 declare void @agl_rt_quote(ptr, ptr)
 declare void @agl_rt_cap(ptr, ptr)
@@ -1108,6 +1167,10 @@ struct Fn<'m, 'p> {
     /// In a std or constructor value's thunk, the `i32` operand of the
     /// site it was called at, which [`Loc::DYNAMIC`] stands for (BK-63).
     dynamic: Option<String>,
+    /// Each `mut` parameter's value on entry, by slot, for the report of
+    /// a false `ensures` (BK-88): the place holding a copy, and whether
+    /// it holds the value's report text instead, owned by the frame.
+    entry: HashMap<u32, (String, bool)>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -1174,6 +1237,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             transient: Vec::new(),
             defers: Vec::new(),
             skips: Vec::new(),
+            entry: HashMap::new(),
             dynamic: None,
         }
     }
@@ -1319,9 +1383,6 @@ impl<'m, 'p> Fn<'m, 'p> {
         }
         let f = self.f;
         if let Some(c) = &f.contract {
-            if !c.olds.is_empty() {
-                return no("`old(…)` in an `ensures` clause", Some(self.f.loc));
-            }
             for (i, clause) in c.requires.iter().enumerate() {
                 // `%proved` has a bit for each of the first 64 clauses,
                 // set when the caller proved it; any later one is
@@ -1341,6 +1402,22 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.clause(clause, None, "%site")?;
                 self.br(&done);
                 self.start(&done);
+            }
+            if !c.ensures.is_empty() {
+                self.snapshot_mut_params()?;
+            }
+            for (s, e) in &c.olds {
+                // Each `old(e)` on entry, after `requires` holds.
+                let want = self.slot_ty(*s);
+                let want = (!matches!(want, ValTy::Other(_))).then_some(want);
+                let v = self.eval(e, want.as_ref())?;
+                let v = self.own(e, v)?;
+                if let Some(slot @ ValTy::Other(_)) = self.slots.get_mut(*s as usize) {
+                    *slot = v.ty.clone();
+                }
+                let l = self.lty(&v.ty)?;
+                self.line(&format!("store {l} {}, ptr %s{s}", v.op));
+                self.own_slot(*s);
             }
         }
         let ret = self.ret.clone();
@@ -1380,8 +1457,37 @@ impl<'m, 'p> Fn<'m, 'p> {
         ))
     }
 
+    /// Keeps each `mut` parameter's value on entry for an `ensures`
+    /// report, which shows the value the caller passed (BK-88): a copy
+    /// of a value that holds no count, else its report text, as `agl
+    /// run` keeps it, so the body's changes neither reach it nor copy a
+    /// shared list.
+    fn snapshot_mut_params(&mut self) -> R<()> {
+        let f = self.f;
+        for p in &f.params {
+            if p.mode != agl_ir::Mode::Mut {
+                continue;
+            }
+            let t = self.slot_ty(p.slot);
+            let v = self.load_slot(p.slot, &t)?;
+            if self.m.counted(&t) {
+                let text = self.render(&v)?;
+                let at = self.spill(&text)?;
+                if let Some(frame) = self.scopes.first_mut() {
+                    frame.push((at.clone(), ValTy::Str));
+                }
+                self.entry.insert(p.slot, (at, true));
+            } else {
+                let at = self.spill(&v)?;
+                self.entry.insert(p.slot, (at, false));
+            }
+        }
+        Ok(())
+    }
+
     /// Checks `clause`; false traps `Contract` at the call site, its
     /// report naming each parameter's value (and the result, `result`).
+    /// An `ensures` report shows a `mut` parameter's value on entry.
     fn clause(&mut self, clause: &agl_ir::Clause, result: Option<&V>, site: &str) -> R<()> {
         let c = self.eval(&clause.cond, Some(&ValTy::Bool))?;
         let (bad, ok) = (self.label("bad"), self.label("ok"));
@@ -1393,21 +1499,33 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         let mut msg = self.lit(format!("`{}` is false; ", clause.text).as_bytes());
         let mut first = true;
-        let mut parts: Vec<(String, V)> = Vec::new();
+        // Each part's value, or its report text when `true`.
+        let mut parts: Vec<(String, V, bool)> = Vec::new();
         for (name, slot) in &contract.params {
             let t = self.slot_ty(*slot);
-            let v = self.load_slot(*slot, &t)?;
-            parts.push((name.clone(), v));
+            let entry = result.and(self.entry.get(slot).cloned());
+            let part = match entry {
+                Some((at, true)) => (self.load(ValTy::Str, &at)?, true),
+                Some((at, false)) => (self.load(t, &at)?, false),
+                None => (self.load_slot(*slot, &t)?, false),
+            };
+            parts.push((name.clone(), part.0, part.1));
         }
         if let Some(r) = result {
-            parts.push(("result".into(), r.clone()));
+            parts.push(("result".into(), r.clone(), false));
         }
-        for (name, v) in parts {
+        for (name, v, text) in parts {
             let sep = if first { "" } else { ", " };
             first = false;
             let label = self.lit(format!("{sep}{name} = ").as_bytes());
             msg = self.concat(&msg, &label)?;
-            let shown = self.render(&v)?;
+            let shown = if text {
+                // `concat` takes it; the frame still owns the kept text.
+                self.retain(&v)?;
+                v
+            } else {
+                self.render(&v)?
+            };
             msg = self.concat(&msg, &shown)?;
         }
         let kind = self.m.cstr("Contract");
@@ -1781,13 +1899,19 @@ impl<'m, 'p> Fn<'m, 'p> {
                 // Any other sum whose variants carry nothing shows its
                 // variant's name, as its `string.debug` text does.
                 let info = self.m.type_info(*ty)?;
+                let std = self.m.prog.std_types.iter().any(|(_, id)| id == ty);
                 let Shape::Sum(vs) = &info.shape else {
+                    // A std record (`json.Error`) shows as its
+                    // `string.debug` text too (SM-6).
+                    if std && matches!(info.shape, Shape::Record(_)) {
+                        return self.render(v);
+                    }
                     return no(format!("`Show` of `{}`", info.name), loc);
                 };
                 if vs.iter().any(|v| !v.fields.is_empty()) {
                     // A std error type shows as its `string.debug` text,
                     // cut as `agl run` cuts it (decision SM-6).
-                    if self.m.prog.std_types.iter().any(|(_, id)| id == ty) {
+                    if std {
                         return self.render(v);
                     }
                     return no(format!("`Show` of `{}`", info.name), loc);
@@ -1985,6 +2109,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             ValTy::Instant => {
                 let a = format!("i64 {}", v.op);
                 self.text_call("agl_rt_debug_instant", &a, ValTy::Str)
+            }
+            ValTy::Seeded => {
+                let a = format!("i64 {}", v.op);
+                self.text_call("agl_rt_debug_seeded", &a, ValTy::Str)
             }
             other => no(
                 format!("a contract report showing `{}`", self.m.show_ty(other)),
@@ -2332,6 +2460,18 @@ impl<'m, 'p> Fn<'m, 'p> {
                 return self.widen_union(v, want, &map);
             }
         }
+        let result = self.m.prog.prelude.result;
+        if let (ValTy::Named { ty: a, args: from }, ValTy::Named { ty: b, args: to }) =
+            (&v.ty, want)
+            && (*a, *b) == (result, result)
+            && from.first() == to.first()
+            && let (Some(fe), Some(te)) = (from.get(1), to.get(1))
+            && !self.m.boxed(result, fe)
+            && !self.m.boxed(result, te)
+        {
+            let te = te.clone();
+            return self.widen_result(v, want, &te, loc);
+        }
         no(
             format!(
                 "a value of type `{}` where `{}` is expected",
@@ -2340,6 +2480,45 @@ impl<'m, 'p> Fn<'m, 'p> {
             ),
             loc,
         )
+    }
+
+    /// `Result` `v` as `want`, the same `Result` but for an error type
+    /// `err` that `v`'s error coerces to: a move, its return trace kept
+    /// and no site pushed.
+    fn widen_result(&mut self, v: V, want: &ValTy, err: &ValTy, loc: Option<Loc>) -> R<V> {
+        let (fl, wl) = (self.lty(&v.ty)?, self.lty(want)?);
+        let src = self.spill(&v)?;
+        let dst = self.alloca(&wl);
+        let tag = self.tag(&v)?;
+        let isok = self.t();
+        self.line(&format!("{isok} = icmp eq i32 {tag}, 0"));
+        let (ok, bad, end) = (self.label("wok"), self.label("werr"), self.label("wend"));
+        self.line(&format!("br i1 {isok}, label %{ok}, label %{bad}"));
+        self.start(&ok);
+        let okv = match self.m.fields(&v.ty, Some(0))?.first() {
+            Some(ValTy::Unit) | None => V::unit(),
+            Some(_) => self.payload(&v, 0)?,
+        };
+        let r = self.build(want, Some(0), &[okv])?;
+        self.line(&format!("store {wl} {}, ptr {dst}", r.op));
+        self.br(&end);
+        self.start(&bad);
+        let e = self.payload(&v, 1)?;
+        let e = self.coerce(e, err, loc)?;
+        let r = self.build(want, Some(1), &[e])?;
+        self.line(&format!("store {wl} {}, ptr {dst}", r.op));
+        self.br(&end);
+        self.start(&end);
+        let (from, to, tr) = (self.t(), self.t(), self.t());
+        self.line(&format!(
+            "{from} = getelementptr {fl}, ptr {src}, i32 0, i32 2"
+        ));
+        self.line(&format!("{tr} = load %trace, ptr {from}"));
+        self.line(&format!(
+            "{to} = getelementptr {wl}, ptr {dst}, i32 0, i32 2"
+        ));
+        self.line(&format!("store %trace {tr}, ptr {to}"));
+        self.load(want.clone(), &dst)
     }
 
     /// Union `v` as the wider union `want`: member `i` of `v` is member
@@ -2559,12 +2738,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 overflow,
                 count,
                 stream,
-                ..
+                codec,
             } => {
                 let proof = Proof {
                     overflow: *overflow,
                     count: count.as_deref(),
                     stream: *stream,
+                    codec: *codec,
                 };
                 self.std(*op, args, *loc, *ord, want, proof)
             }
@@ -3053,34 +3233,13 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// such as a resource's field its finishing method finishes: read in
     /// place, then zeroed, so the root's release abandons only the rest.
     fn move_field(&mut self, p: &agl_ir::Place) -> R<V> {
-        let mut t = self.slot_ty(p.root);
-        let mut at = format!("%s{}", p.root);
-        for name in &p.fields {
-            let what = || format!("a move out of the field `{name}`");
-            let ValTy::Named { ty, .. } = &t else {
-                return no(what(), None);
-            };
-            let ty = *ty;
-            let Shape::Record(names) = &self.m.type_info(ty)?.shape else {
-                return no(what(), None);
-            };
-            let Some(i) = names.iter().position(|n| n == name) else {
-                return no(what(), None);
-            };
-            let fs = self.m.fields(&t, None)?;
-            let Some(ft) = fs.get(i).cloned() else {
-                return no(what(), None);
-            };
-            if self.m.boxed(ty, &ft) {
-                return no(what(), None);
-            }
-            let l = self.lty(&t)?;
-            let q = self.t();
-            self.line(&format!(
-                "{q} = getelementptr {l}, ptr {at}, i32 0, i32 {i}"
-            ));
-            (at, t) = (q, ft);
+        let path = self.place_path(p, None)?;
+        if path.boxed() {
+            return no("a move out of a boxed field", None);
         }
+        // With no box on the path the walk is the field addresses alone.
+        let (at, _) = self.place_at(&path);
+        let t = path.ty;
         let v = self.load(t.clone(), &at)?;
         if self.owned.contains(&p.root) {
             self.zero_at(&at, &t)?;
@@ -3276,20 +3435,19 @@ impl<'m, 'p> Fn<'m, 'p> {
             // may read or rewrite the place (BK-12).
             Stmt::Assign(place, e) => {
                 let loc = loc_of(e).unwrap_or(self.f.loc);
-                let t = self.place_ty(place, loc)?;
+                let path = self.place_path(place, Some(loc))?;
+                let t = path.ty.clone();
                 let v = self.eval(e, Some(&t))?;
                 if !matches!(v.ty, ValTy::Never) {
                     let v = self.own(e, v)?;
                     let v = self.coerce(v, &t, Some(loc))?;
-                    let (at, t, last) = self.assign_slot(place, loc)?;
+                    let (at, last) = self.place_at(&path);
                     if self.owned.contains(&place.root) {
                         self.release_at(&at, &t)?;
                     }
                     let l = self.lty(&t)?;
                     self.line(&format!("store {l} {}, ptr {at}", v.op));
-                    if let Some(b) = last {
-                        self.mark_into(&b, &at, &t);
-                    }
+                    self.mark_place(last.as_deref(), &at, &t);
                 }
             }
             Stmt::ForEach {
@@ -3790,10 +3948,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 args: Vec::new(),
             }
         } else {
-            return no(
-                format!("a `{}` whose type arguments are not known here", info.name),
-                None,
-            );
+            return self.construct_inferred(ty, variant.map(|v| v as usize), args);
         };
         let v = variant.map(|v| v as usize);
         let fs = self.m.fields(&t, v)?;
@@ -3815,6 +3970,64 @@ impl<'m, 'p> Fn<'m, 'p> {
         r
     }
 
+    /// Generic `ty` constructed where neither lowering nor the position
+    /// gives its type arguments, `Some(x)` in a tuple: the arguments are
+    /// evaluated in order and each type parameter is read off the value
+    /// of a field declared as it. Refused when one stays unknown, as
+    /// `Err(e) == r` leaves `Ok`'s. Only the prelude's generic sums
+    /// (`Option`, `Result`, `Timed`) arrive here: lowering gives a package
+    /// type's arguments whenever they are concrete, no std type with a
+    /// body is generic, and each field of theirs is a bare parameter.
+    fn construct_inferred(&mut self, ty: TypeId, v: Option<usize>, args: &[Expr]) -> R<V> {
+        let info = self.m.type_info(ty)?;
+        let name = info.name.clone();
+        let count = info
+            .field_tys
+            .iter()
+            .flatten()
+            .filter_map(|t| match t {
+                ValTy::Param(k) => Some(*k as usize + 1),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let fts = info
+            .field_tys
+            .get(v.unwrap_or(0))
+            .cloned()
+            .unwrap_or_default();
+        let mut found: Vec<Option<ValTy>> = vec![None; count];
+        // Each field is an owning position, held until the value is built.
+        let mut vals = Vec::new();
+        let mut held = Vec::new();
+        for (a, ft) in args.iter().zip(&fts) {
+            let want = (!has_param(ft)).then_some(ft);
+            let x = self.eval(a, want)?;
+            if matches!(x.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
+                return Ok(V::never());
+            }
+            if let ValTy::Param(k) = ft
+                && let Some(s) = found.get_mut(*k as usize)
+            {
+                *s = Some(x.ty.clone());
+            }
+            let x = self.own(a, x)?;
+            held.push(self.hold(&x)?);
+            vals.push(x);
+        }
+        let Some(targs) = found.into_iter().collect::<Option<Vec<_>>>() else {
+            return no(
+                format!("a `{name}` whose type arguments are not known here"),
+                None,
+            );
+        };
+        let t = ValTy::Named { ty, args: targs };
+        let r = self.build(&t, v, &vals);
+        self.unhold_all(held, false)?;
+        r
+    }
+
     fn call(&mut self, func: FuncId, args: &[Arg], loc: Loc, proved: &[bool]) -> R<V> {
         let callee = self.m.func(func)?;
         let Some(types) = &callee.types else {
@@ -3827,10 +4040,13 @@ impl<'m, 'p> Fn<'m, 'p> {
         // Owned arguments held until the call: a `take` one goes to the
         // callee, a read one is released after it (design 714).
         let mut held = Vec::new();
+        // A `mut` argument's place is walked once every value argument is
+        // made (BK-77); its operand is filled in then.
+        let mut places = Vec::new();
         for (a, p) in args.iter().zip(&callee.params) {
             let Arg::Value(x) = a else {
-                let (s, _) = self.place_slot(a, loc)?;
-                ops.push(format!("ptr {s}"));
+                places.push((ops.len(), self.mut_path(a, loc)?));
+                ops.push(String::new());
                 continue;
             };
             let pt = types
@@ -3860,6 +4076,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             let l = self.lty(&pt)?;
             ops.push(format!("{l} {}", v.op));
         }
+        let written = self.walk_places(places, &mut ops, |op, at| *op = format!("ptr {at}"));
         let at = self.m.loc(loc);
         if callee.contract.is_some() {
             let mut mask = 0u64;
@@ -3883,6 +4100,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         let call = format!("{rl} @f{func}({})", ops.join(", "));
         self.call_eh(Some(&r), &call, &given)?;
         self.line("call void @agl_rt_pop()");
+        self.mark_places(&written, types.ret != ValTy::Never);
         for (h, release) in held.into_iter().rev() {
             self.unhold(h, release && types.ret != ValTy::Never)?;
         }
@@ -4333,6 +4551,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             Some(self.stream_into(owner, name, args, loc, proof.stream)?)
         } else if (owner, name) == ("Writer", "drain") {
             Some(self.writer_drain(args, loc)?)
+        } else if owner == "Seeded" && matches!(args.first(), Some(Arg::Mut(_))) {
+            Some(self.seeded_member(name, args, loc)?)
         } else {
             None
         };
@@ -4364,6 +4584,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 // `Proc.run`'s `args:`, which may be written `[]`.
                 _ if (owner, name) == ("Proc", "run") && vals.len() == 2 => {
                     Some(ValTy::List(Box::new(ValTy::Str)))
+                }
+                // The value `json.encode` and `http.json` write, as `None`.
+                _ if (owner, name, vals.len()) == ("json", "encode", 0)
+                    || (owner, name, vals.len()) == ("http", "json", 1) =>
+                {
+                    proof.codec.and_then(|c| self.m.codec_ty(c))
                 }
                 _ => None,
             };
@@ -4439,6 +4665,11 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Fs", _) => self.fs_member(name, vals, loc),
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
             ("Proc", _) => self.proc_member(owner, name, vals, loc),
+            ("json", _) => self.json_member(name, vals, proof.codec, loc),
+            ("http", "json") => match vals {
+                [status, v] => self.http_json(status, v, proof.codec, loc),
+                _ => no("`http.json` with these arguments", Some(loc)),
+            },
             ("Net" | "Listener" | "Conn" | "http", _) | ("net", "serve") => {
                 self.net_member(owner, name, vals, loc)
             }
@@ -4448,7 +4679,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
-            ("Rand" | "Secure", _) => self.rand_member(owner, name, vals, loc),
+            ("Rand" | "Secure" | "Seeded", _) => self.rand_member(owner, name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }
@@ -4832,7 +5063,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 37);
+        assert_eq!(SITE_KINDS, 41);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4870,6 +5101,10 @@ mod tests {
             (Site::Get, 34, "get"),
             (Site::HttpSend, 35, "send"),
             (Site::Serve, 36, "serve"),
+            (Site::Open, 37, "open"),
+            (Site::Create, 38, "create"),
+            (Site::Decode, 39, "decode"),
+            (Site::Parse, 40, "parse"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");
@@ -4975,6 +5210,65 @@ mod tests {
         assert_eq!(marks("x.b.a = None"), 1);
         assert_eq!(marks("x.b.v = n"), 0);
         assert_eq!(marks("x.s = f\"{n}\""), 0);
+    }
+
+    #[test]
+    fn a_mutating_call_through_a_box_marks_the_place_after_the_write() {
+        // `Int` elements and a callee writing a root mark nothing
+        // themselves: each count is the place's own mark.
+        const MARK: &str = "call void @agl_rt_mark_into(";
+        // The count of marks, and whether `write` (the member's runtime
+        // call or the callee's) comes after the last box is made unique
+        // and before the mark.
+        let marks = |stmt: &str, write: &str| {
+            let import = if stmt.contains("stream.") {
+                "import std.stream\n\n"
+            } else {
+                ""
+            };
+            let (_, ir) = emit(&format!(
+                "{import}type A = {{ b: B, items: List<Int> }}\n\ntype B = {{ a: Option<A>, items: List<Int>, m: Map<Int, Int>, buf: Bytes }}\n\nfn add(l: mut List<Int>, n: Int) {{\n  l.push(n)\n}}\n\nfn run(n: Int) -> Int {{\n  let e: Map<Int, Int> = Map.from([])\n  var x = A(b: B(a: None, items: [], m: e, buf: Bytes.empty()), items: [])\n  {stmt}\n  return x.b.items.len() + x.items.len()\n}}\n\n{MAIN}"
+            ));
+            let ir = ir.unwrap();
+            let tail = ir
+                .rfind("@agl_rt_box_unique(")
+                .and_then(|b| ir.get(b..))
+                .unwrap_or("");
+            let ordered = tail
+                .find(write)
+                .zip(tail.find(MARK))
+                .is_some_and(|(w, m)| w < m);
+            (ir.matches(MARK).count(), ordered)
+        };
+        let list = "@agl_rt_list_";
+        assert_eq!(marks("x.b.items.push(n)", list), (1, true));
+        assert_eq!(marks("add(mut x.b.items, n)", " @f"), (1, true));
+        assert_eq!(
+            marks("x.b.m.insert(n, n)", "@agl_rt_tree_insert("),
+            (1, true)
+        );
+        assert_eq!(
+            marks("let _ = x.b.m.remove(n)", "@agl_rt_tree_remove("),
+            (1, true)
+        );
+        // A function value's call: the write is the indirect call, whose
+        // callee is taken out of the value first.
+        assert_eq!(
+            marks(
+                "let f = fn(mut l: List<Int>, k: Int) -> () { l.push(k) }\n  f(mut x.b.items, n)",
+                "= extractvalue"
+            ),
+            (1, true)
+        );
+        assert_eq!(
+            marks(
+                "let src = stream.memory(\"ab\".to_bytes())\n  match src.fill(mut x.b.buf, max: 1) {\n    Ok(_) => {},\n    Err(_) => {},\n  }",
+                "@agl_rt_memory_fill("
+            ),
+            (1, true)
+        );
+        assert_eq!(marks("x.items.push(n)", list).0, 0);
+        assert_eq!(marks("add(mut x.items, n)", " @f").0, 0);
     }
 
     #[test]

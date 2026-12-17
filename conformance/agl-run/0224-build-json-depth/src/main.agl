@@ -1,0 +1,55 @@
+module app
+
+import std.json
+import std.string
+
+// JS-9: `json.encode` writes any depth without the native stack, and
+// `json.decode` reads nesting up to 1,000 levels (BK-71).
+pub type Chain =
+  | End
+  | Link(next: Chain)
+
+fn arrays(depth: Int) -> String {
+  var open = ""
+  var close = ""
+  for _ in 0..<depth {
+    open = f"{open}["
+    close = f"{close}]"
+  }
+  return f"{open}{close}"
+}
+
+fn depth_of(c: Chain) -> Int {
+  var n = 0
+  var cur = c
+  for {
+    match cur {
+      End => return n,
+      Link(next) => {
+        n = n + 1
+        cur = next
+      },
+    }
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var chain = End
+  for _ in 0..<200000 {
+    chain = Link(chain)
+  }
+  let text = json.encode(chain)
+  io.console.print(f"chain text: {text.len()}")?
+  io.console.print(f"chain head: {text.slice(from: 0, to: 40)}")?
+  let back = json.decode<Chain>(
+    "{\"tag\":\"Link\",\"next\":{\"tag\":\"Link\",\"next\":{\"tag\":\"End\"}}}",
+  )
+  io.console.print(f"small chain: {string.debug(back.map(depth_of))}")?
+  let ok = json.decode<json.Value>(arrays(1000))
+  io.console.print(f"1000 levels: {ok.is_ok()}")?
+  let past = json.decode<json.Value>(arrays(1001))
+  io.console.print(f"1001 levels: {string.debug(past)}")?
+  let list = json.decode<List<List<List<Int>>>>("[[[1]],[[2],[3]]]")
+  io.console.print(f"lists: {string.debug(list)}")?
+  return Ok(())
+}

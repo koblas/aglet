@@ -1,0 +1,4 @@
+error: Denied("in.txt")
+  return trace:
+    src/main.agl:13:3   remove
+    src/main.agl:13:37  ?

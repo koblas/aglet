@@ -1,0 +1,8 @@
+refinement: Ok("abc")
+refined key map: Ok(Map.from([("ab", 1)]))
+code long: [] "abcd" is not a Code
+code empty: [] "" is not a Code
+ratio high: [] 1.5 is not a Ratio
+ratio nan: [] math.nan is not a Ratio
+refined key: [/abcd] "abcd" is not a Code
+object key: [/abcd] "abcd" is not a Code

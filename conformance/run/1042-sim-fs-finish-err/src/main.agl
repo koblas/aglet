@@ -1,0 +1,15 @@
+module app
+
+import std.fs
+import std.stream
+
+// A file writer's `finish` error, `stream.File(cause)`, leaving `main` by
+// `?`: AR-2's report, exit 1, its trace starting at `finish`, in both builds
+// (design 782, ST-13).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = io.fs.create("x")?
+  w.write_string("data")?
+  io.fs.make_dir("x")?
+  w.finish()?
+  return Ok(())
+}

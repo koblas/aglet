@@ -1,20 +1,28 @@
 # Cases `agl build` refuses, one `name reason` a line (design 707, BK-7).
-1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form waits for #736
+1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form builds (run/0032-sim-fs-round-trip)
 1009-net-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0042-sim-net-loopback)
 1010-proc-not-built proc: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0040-sim-proc-not-found)
 1011-rand-not-built rand: not built under the real `Io` by `agl run` either (AR-6); its simulated form is `run/0029-sim-secure-rand-all`
-1012-stdin-not-built stdin: not built under the real `Io` by `agl run` either (AR-8); a real-`Io` case, its simulated form waits for #736
+1012-stdin-not-built stdin: not built under the real `Io` by `agl run` either (AR-8); a real-`Io` case, its simulated form builds (run/0013-sim-console-read-line)
 1013-http-serve-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
 1014-secure-rand-not-built secure rand: not built under the real `Io` by `agl run` either (AR-6); refused at `Secure.from`, pinned in `build-stderr`; its simulated form is `run/0014-sim-rand-seeded`
 1015-foreign-not-built foreign code (#435)
 1099-build-rand-param-not-built rand: not built under the real `Io` by `agl run` either (AR-6); refused at the member call, not the `Rand` parameter, pinned in `build-stderr` (BK-50)
 0161-build-defer-leaves-nested-too-deep deferred calls that leave, nested past eight blocks (BK-57, design 763)
-0166-build-seeded-not-built rand.Seeded: not compiled yet (#783); refused at `Seeded.from`, pinned in `build-stderr` (BK-4)
-0212-build-mut-member-boxed-field-not-built a mutating call through a boxed field (BK-12, BK-30), #781; its refusal is pinned in `build-stderr`
-0164-build-json-parse-value-not-built a std function whose direct call is not built, as a value (BK-4, BK-63); its refusal is pinned in `build-stderr`
 0165-build-resource-ctor-value-not-built a constructor value over a resource type, which the checker lets have two owners (#786; BK-30, BK-63); its refusal is pinned in `build-stderr`
 1165-build-task-each-value-not-built a std function as a value whose call records its site as a constant (#788; BK-63); its refusal is pinned in `build-stderr`
 1150-net-listen-real-io-not-built net: not built under the real `Io` by `agl run` either (AR-6); the simulated form builds (run/0042-sim-net-loopback)
 1151-http-get-real-io-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
 1152-http-send-real-io-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
-0181-build-http-json-not-built http.json: the backend does not compile JSON yet
+1205-build-seeded-entropy-real-io-not-built rand: `Seeded.from_entropy` reads `Rand`, not built under the real `Io` by `agl run` either (AR-6); its simulated form is `run/0075-sim-seeded-all`; refused at the member, pinned in `build-stderr`
+0237-build-ctor-type-args-unknown-not-built a `Result` constructor whose type arguments neither its payload nor lowering gives (BK-4, design 783); its refusal is pinned in `build-stderr`
+0239-build-ctor-diverging-payload-not-built an `==` whose constructor operand has a payload that leaves, so no value (BK-4, design 783); its refusal is pinned in `build-stderr`
+1210-build-fs-view-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.dir`, pinned in `build-stderr`; its simulated form is `run/0037-sim-fs-view-not-built`
+1211-build-fs-read-only-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.read_only`, pinned in `build-stderr`; its simulated form is `run/0038-sim-fs-read-only-not-built`
+1212-build-fs-open-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.open`, pinned in `build-stderr`; its simulated form is `run/0080-sim-fs-stream-files`
+1213-build-fs-create-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.create`, pinned in `build-stderr`; its simulated form is `run/0080-sim-fs-stream-files`
+1215-net-only-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0044-sim-net-only)
+0228-build-json-decode-len-refine-not-built json.decode over a refinement whose check the backend does not build (BK-72); its refusal is pinned in `build-stderr`
+0229-build-json-decode-value-not-built json.decode over a refinement whose check the backend does not build, as a std function value (BK-63, BK-72); its refusal is pinned in `build-stderr`
+0225-build-json-newtype package newtypes: the backend does not compile a package newtype yet (#810)
+0226-build-json-refined-text json.decode over a length or Float refinement, whose check the backend does not build (BK-72, #814)

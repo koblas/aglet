@@ -1,0 +1,20 @@
+encode: 7
+encode string: "n"
+encode over option: 3
+encode over none: null
+encode option of maybe: [null,[null],[1]]
+set by cmp: [3,2,1]
+map by cmp: [[2,"b"],[1,"a"]]
+ord key map: [[1,1]]
+decode: Ok(Id(7))
+decode over option: Ok(Maybe(Some(3)))
+decode over null: Ok(Maybe(None))
+decode some none: Ok(Some(Maybe(None)))
+decode some some: Ok(Some(Maybe(Some(1))))
+decode in list: Ok([Maybe(None), Maybe(Some(2))])
+set by cmp: Ok(Set.from([Rank(3), Rank(2), Rank(1)]))
+rank map: Ok(Map.from([(Rank(3), 3), (Rank(1), 1)]))
+set duplicate: Err(Error(message: "duplicate item", path: "/2"))
+wrong kind: [] expected a number, found a string
+loose duplicate: [/b] duplicate key
+loose set duplicate: [/2] duplicate item

@@ -1,0 +1,13 @@
+module app
+
+import std.rand
+
+// `Seeded.from_entropy` reads the `Rand` capability, which neither build
+// runs under the real `Io` (AR-6): `agl run` stops with its report, and
+// `agl build` refuses at the member, pinned in `build-stderr` (BK-4).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  var g = rand.Seeded.from_entropy(io.rand)
+  io.console.print(f"{g.int(low: 1, high: 6)}")?
+  return Ok(())
+}

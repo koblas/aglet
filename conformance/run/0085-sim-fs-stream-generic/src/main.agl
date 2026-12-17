@@ -1,0 +1,107 @@
+module app
+
+import std.fs
+import std.stream
+
+// File streams are ordinary streams (DOC-SPEC 13 "Streams", DOC-SPEC 10),
+// in both builds (design 782): generic code over `Source`, `boxed`,
+// `copy_to`, stacking with `Reader.over` and `Writer.over`, and a user
+// resource holding a file writer. An abandoned writer, on a `?` exit or
+// inside an abandoned resource, publishes nothing (ST-1).
+fn count_lines<S: stream.Source>(r: stream.Reader<S>) -> Result<Int, stream.Error | Cancelled> {
+  var n = 0
+  while let Some(_) = r.read_line()? {
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+resource type Upload requires finish = { out: stream.Writer<fs.File>, name: String }
+
+impl Upload {
+  fn start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {
+    let out = files.create(name)?
+    return Ok(Upload(out: out, name: name))
+  }
+
+  fn send(self, text: String) -> Result<(), stream.Error | Cancelled> {
+    self.out.write_string(text)
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    self.out.finish()
+  }
+}
+
+fn upload_then_fail(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let u = Upload.start(files, "failed.txt")?
+  u.send("data")?
+  let _ = files.read_string("missing")?
+  return u.finish()
+}
+
+fn save_then_fail(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("half.txt")?
+  w.write_string("half")?
+  let _ = files.read_string("missing")?
+  return w.finish()
+}
+
+fn show(io: Io, what: String, r: Result<String, fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(s) => io.console.print(f"{what}: {s}")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.write_string("in.txt", content: "a\nb\nc\n")?
+  let r = io.fs.open("in.txt")?
+  let n = count_lines(r)?
+  r.close()
+  io.console.print(f"lines: {n}")?
+
+  let br = io.fs.open("in.txt")?.boxed()
+  let first = br.read_line()?
+  let shown = first.or("none")
+  io.console.print(f"boxed reader: {shown}")?
+  br.close()
+
+  let bw = io.fs.create("boxed.txt")?.boxed()
+  bw.write_string("boxed")?
+  bw.finish()?
+  show(io, "boxed writer", io.fs.read_string("boxed.txt"))?
+
+  let src = io.fs.open("in.txt")?
+  let dst = io.fs.create("copy.txt")?
+  let copied = src.copy_to(dst)?
+  src.close()
+  show(io, "before finish", io.fs.read_string("copy.txt"))?
+  dst.finish()?
+  io.console.print(f"copied: {copied}")?
+  show(io, "copy", io.fs.read_string("copy.txt"))?
+
+  let outer = stream.Reader.over(take io.fs.open("in.txt")?)
+  let all = outer.read_all(max: 64)?
+  io.console.print(f"stacked reader: {all.len()}")?
+  outer.close()
+  let wo = stream.Writer.over(take io.fs.create("stacked.txt")?)
+  wo.write_string("q")?
+  wo.drain("r".to_bytes())?
+  wo.finish()?
+  show(io, "stacked writer", io.fs.read_string("stacked.txt"))?
+
+  let u = Upload.start(io.fs.dir(""), "up.txt")?
+  u.send("data")?
+  u.send("more")?
+  u.finish()?
+  show(io, "upload", io.fs.read_string("up.txt"))?
+  let failed = upload_then_fail(io.fs).is_ok()
+  io.console.print(f"abandoned upload ok: {failed}")?
+  show(io, "abandoned upload", io.fs.read_string("failed.txt"))?
+  let half = save_then_fail(io.fs).is_ok()
+  io.console.print(f"abandoned on ? ok: {half}")?
+  show(io, "abandoned on ?", io.fs.read_string("half.txt"))?
+  return Ok(())
+}

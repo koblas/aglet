@@ -1,0 +1,80 @@
+module app
+
+import std.bytes
+import std.rand
+import std.string
+
+// `rand.Seeded` is plain data and needs no `Io`, so it compiles under the
+// real `Io` too (design 783, BK-79): passed to and returned from
+// functions, held in a tuple, an option, a `Map` value and a
+// sum-type payload, drawn from in a loop, and every draw made.
+type Slot =
+  | Empty
+  | Held(gen: rand.Seeded)
+
+fn next_state(g: rand.Seeded) -> rand.Seeded {
+  var h = g
+  let _ = h.int(low: 0, high: 9)
+  return h
+}
+
+// A draw whose argument leaves the function: nothing is drawn.
+fn bounded(g: mut rand.Seeded, n: Int) -> Int {
+  let x = g.int(
+    low: 1,
+    high: match n {
+      0 => return -1,
+      _ => return n,
+    },
+  )
+  return x
+}
+
+fn total(g: mut rand.Seeded, n: Int) -> Int {
+  var sum = 0
+  for _ in 0..<n {
+    sum = sum + g.int(low: 1, high: 6)
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = rand.Seeded.from(2027)
+  let moved = next_state(start)
+  var a = start
+  let _ = a.int(low: 0, high: 9)
+  io.console.print(f"{a == moved} {start == moved}")?
+  var g = moved
+  let sum = total(mut g, 50)
+  io.console.print(f"{sum} {string.debug(g)}")?
+  let pair = (g, Some(start))
+  io.console.print(string.debug(pair))?
+  var none: Option<rand.Seeded> = None
+  io.console.print(f"{none == Some(start)} {string.debug(none)}")?
+  let m = Map.from([("a", start), ("b", g)])
+  let same = Map.from([("a", start), ("b", g)])
+  io.console.print(f"{m == same} {string.debug(m)}")?
+  let held = Held(start)
+  io.console
+    .print(f"{held == Held(moved)} {held == Held(rand.Seeded.from(2027))} {string.debug(held)}")?
+  // Every other draw, on a `List<String>` so elements are retained.
+  var d = rand.Seeded.from(7)
+  let five = d.bytes(5)
+  let empty_bytes = d.bytes(0)
+  io.console.print(f"{bytes.to_hex(five)} {empty_bytes.len()}")?
+  let names = ["ann", "bob", "cy", "dee"]
+  let picked = d.pick(names)
+  let shuffled = d.shuffle(names)
+  io.console.print(f"{string.debug(picked)} {string.debug(shuffled)} {string.debug(names)}")?
+  let none_names: List<String> = []
+  let nothing = d.pick(none_names)
+  let still = d.shuffle(none_names)
+  io.console.print(f"{string.debug(nothing)} {string.debug(still)}")?
+  var child = d.split()
+  let from_child = child.int(low: 1, high: 100)
+  let from_parent = d.int(low: 1, high: 100)
+  io.console.print(f"{from_child} {from_parent} {child == d}")?
+  let b = bounded(mut d, 3)
+  io.console.print(f"{b} {string.debug(d)}")?
+  return Ok(())
+}

@@ -107,31 +107,60 @@ impl Drop for Path {
     }
 }
 
-/// The canonical form of `path` under the root (`world::resolve`), with
-/// `.` and empty segments dropped and `..` resolved: `None` when it climbs
-/// above the root. It is never longer than `path`.
-fn resolve(path: &[u8]) -> Option<Path> {
-    let ptr = if path.is_empty() {
-        null_mut()
-    } else {
-        alloc(path.len())
+/// What an `Fs` capability sees (`agl-interp` `Cap`, DOC-SPEC 8
+/// "Narrowing"): the canonical root of its view, `None` for a view above
+/// the world's root, which sees nothing, and whether it may write.
+#[derive(Clone, Copy)]
+struct Lens<'v> {
+    root: Option<&'v [u8]>,
+    read_only: bool,
+}
+
+impl Lens<'_> {
+    /// The whole file system, writable.
+    const WORLD: Lens<'static> = Lens {
+        root: Some(b""),
+        read_only: false,
     };
+
+    /// The canonical path `p` names in the view: `Denied` above its root
+    /// (`natives/fs.rs` `path`).
+    fn path<'a>(self, p: &'a [u8]) -> Done<'a, Path> {
+        self.root
+            .and_then(|r| resolve(r, p))
+            .ok_or_else(|| denied(p))
+    }
+
+    /// As [`Lens::path`], `Denied` first in a read-only view.
+    fn writable<'a>(self, p: &'a [u8]) -> Done<'a, Path> {
+        if self.read_only {
+            return Err(denied(p));
+        }
+        self.path(p)
+    }
+}
+
+/// The canonical form of `path` under view root `root`, itself canonical
+/// (`world::resolve`): `.` and empty segments dropped and `..` resolved
+/// against `path`'s own segments, `None` when one climbs above `root`.
+fn resolve(root: &[u8], path: &[u8]) -> Option<Path> {
+    let cap = root.len() + 1 + path.len();
+    let ptr = alloc(cap);
     let mut at = Path(Buf { ptr, len: 0 });
-    let buf: &mut [u8] = if ptr.is_null() {
-        &mut []
-    } else {
-        // SAFETY: a fresh block of `path.len()` bytes, `at`'s alone.
-        unsafe { core::slice::from_raw_parts_mut(ptr, path.len()) }
-    };
-    let mut n = 0;
+    // SAFETY: a fresh block of `cap` bytes, `at`'s alone.
+    let buf: &mut [u8] = unsafe { core::slice::from_raw_parts_mut(ptr, cap) };
+    buf.get_mut(..root.len())?.copy_from_slice(root);
+    let base = root.len();
+    let mut n = base;
     for seg in path.split(|&b| b == b'/') {
         match seg {
             b"" | b"." => {}
             b".." => {
-                if n == 0 {
+                if n == base {
                     return None;
                 }
-                n = buf.get(..n)?.iter().rposition(|&b| b == b'/').unwrap_or(0);
+                let cut = buf.get(..n)?.iter().rposition(|&b| b == b'/');
+                n = cut.unwrap_or(0).max(base);
             }
             s => {
                 if n > 0 {
@@ -328,8 +357,8 @@ impl Table {
     }
 
     /// The bytes of the file at `p`, which must be UTF-8 when `text`.
-    fn read<'a>(&self, p: &'a [u8], text: bool) -> Done<'a, Buf> {
-        let at = resolve(p).ok_or_else(|| denied(p))?;
+    fn read<'a>(&self, v: Lens<'_>, p: &'a [u8], text: bool) -> Done<'a, Buf> {
+        let at = v.path(p)?;
         let data = match self.get(at.get()) {
             Some(n) if n.dir => return Err(failed(b"is a directory")),
             Some(n) => n.data,
@@ -341,28 +370,49 @@ impl Table {
         Ok(data)
     }
 
-    /// Writes `data` to the file at `p`: not over a directory, the root
-    /// included, and under one.
-    fn write<'a>(&mut self, p: &'a [u8], data: &[u8], now: i64) -> Done<'a, ()> {
-        let at = resolve(p).ok_or_else(|| denied(p))?;
-        if self.is_dir(at.get()) {
-            return Err(failed(b"is a directory"));
-        }
-        if !self.is_dir(parent(at.get())) {
-            return Err(not_found(p));
-        }
-        self.put(Node {
-            key: Buf::of(&[at.get()]),
-            data: Buf::of(&[data]),
-            dir: false,
-            modified: now,
-        });
+    /// Writes `data` to the file at `p`.
+    fn write<'a>(&mut self, v: Lens<'_>, p: &'a [u8], data: &[u8], now: i64) -> Done<'a, ()> {
+        let at = v.writable(p)?;
+        self.writable_file(at.get(), p)?;
+        self.publish(at.get(), Buf::of(&[data]), now);
         Ok(())
     }
 
+    /// Whether a file may be written at canonical path `at`, written as
+    /// `shown`: not over a directory (a view's root, the world's
+    /// included, is one), and under one (`writable_file`).
+    fn writable_file<'a>(&self, at: &[u8], shown: &'a [u8]) -> Done<'a, ()> {
+        if self.is_dir(at) {
+            return Err(failed(b"is a directory"));
+        }
+        if !self.is_dir(parent(at)) {
+            return Err(not_found(shown));
+        }
+        Ok(())
+    }
+
+    /// Puts a file holding `data`, which it takes, at canonical path
+    /// `at`, which [`Table::writable_file`] allowed (`publish`).
+    fn publish(&mut self, at: &[u8], data: Buf, now: i64) {
+        self.put(Node {
+            key: Buf::of(&[at]),
+            data,
+            dir: false,
+            modified: now,
+        });
+    }
+
+    /// The canonical path a writer for `p` would publish to, checked at
+    /// `create` as a write is (decision ST-2; `creatable`).
+    fn creatable<'a>(&self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, Path> {
+        let at = v.writable(p)?;
+        self.writable_file(at.get(), p)?;
+        Ok(at)
+    }
+
     /// The canonical path of directory `p`, for its children.
-    fn list<'a>(&self, p: &'a [u8]) -> Done<'a, Path> {
-        let at = resolve(p).ok_or_else(|| denied(p))?;
+    fn list<'a>(&self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, Path> {
+        let at = v.path(p)?;
         match self.get(at.get()) {
             Some(n) if n.dir => Ok(at),
             Some(_) => Err(failed(b"not a directory")),
@@ -370,19 +420,19 @@ impl Table {
         }
     }
 
-    fn stat<'a>(&self, p: &'a [u8]) -> Done<'a, (Path, Node)> {
-        let at = resolve(p).ok_or_else(|| denied(p))?;
+    fn stat<'a>(&self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, (Path, Node)> {
+        let at = v.path(p)?;
         match self.get(at.get()) {
             Some(n) => Ok((at, n)),
             None => Err(not_found(p)),
         }
     }
 
-    /// Removes the file or empty directory at `p`; the root is not the
-    /// view's to remove.
-    fn remove<'a>(&mut self, p: &'a [u8]) -> Done<'a, ()> {
-        let at = resolve(p).ok_or_else(|| denied(p))?;
-        if at.get().is_empty() {
+    /// Removes the file or empty directory at `p`; the view's root, the
+    /// world's included, is not the view's to remove.
+    fn remove<'a>(&mut self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, ()> {
+        let at = v.writable(p)?;
+        if v.root == Some(at.get()) {
             return Err(denied(p));
         }
         let Ok(i) = self.find(at.get()) else {
@@ -397,8 +447,8 @@ impl Table {
         Ok(())
     }
 
-    fn make_dir<'a>(&mut self, p: &'a [u8], now: i64) -> Done<'a, ()> {
-        let at = resolve(p).ok_or_else(|| denied(p))?;
+    fn make_dir<'a>(&mut self, v: Lens<'_>, p: &'a [u8], now: i64) -> Done<'a, ()> {
+        let at = v.writable(p)?;
         if self.get(at.get()).is_some() {
             return Err(exists(p));
         }
@@ -415,10 +465,11 @@ impl Table {
     }
 
     /// Moves `from`, and what is under it, to `to`, over a file there:
-    /// not the root, nor onto it or into its own subtree.
-    fn rename<'a>(&mut self, from: &'a [u8], to: &'a [u8]) -> Done<'a, ()> {
-        let src = resolve(from).ok_or_else(|| denied(from))?;
-        let dst = resolve(to).ok_or_else(|| denied(to))?;
+    /// not the world's root, nor onto it or into its own subtree. A
+    /// view's own root is not refused here, as in `agl run`.
+    fn rename<'a>(&mut self, v: Lens<'_>, from: &'a [u8], to: &'a [u8]) -> Done<'a, ()> {
+        let src = v.writable(from)?;
+        let dst = v.writable(to)?;
         let (s, d) = (src.get(), dst.get());
         if s.is_empty() || d.is_empty() || rest(d, s).is_some() {
             return Err(denied(to));
@@ -484,18 +535,250 @@ pub struct Shape {
     modified: i64,
 }
 
+/// FNV-1a over the parts, one after another.
+fn fnv(parts: &[&[u8]]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325_u64;
+    for &b in parts.iter().flat_map(|p| p.iter()) {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// A slot of an [`Index`]: a block and the hash it was added under; a
+/// null block is a free slot.
+#[derive(Clone, Copy)]
+struct Slot {
+    hash: u64,
+    ptr: *mut u8,
+}
+
+/// Blocks found by hash: open addressing over `cap` slots, a power of two
+/// or none, at most half of them used. Nothing is removed.
+struct Index {
+    ptr: *mut Slot,
+    len: usize,
+    cap: usize,
+}
+
+impl Index {
+    const EMPTY: Index = Index {
+        ptr: null_mut(),
+        len: 0,
+        cap: 0,
+    };
+
+    fn slots(&self) -> &[Slot] {
+        if self.ptr.is_null() {
+            return &[];
+        }
+        // SAFETY: all `cap` slots of the block are written.
+        unsafe { core::slice::from_raw_parts(self.ptr, self.cap) }
+    }
+
+    /// The block added under `hash` that `is` accepts.
+    fn get(&self, hash: u64, is: impl Fn(*mut u8) -> bool) -> Option<*mut u8> {
+        let slots = self.slots();
+        let mask = slots.len().wrapping_sub(1);
+        let mut i = hash as usize & mask;
+        // Some slot is free, so the probe ends.
+        loop {
+            let s = slots.get(i)?;
+            if s.ptr.is_null() {
+                return None;
+            }
+            if s.hash == hash && is(s.ptr) {
+                return Some(s.ptr);
+            }
+            i = (i + 1) & mask;
+        }
+    }
+
+    /// Adds block `ptr` under `hash`.
+    fn add(&mut self, hash: u64, ptr: *mut u8) {
+        if (self.len + 1).saturating_mul(2) > self.cap {
+            self.grow();
+        }
+        Self::place(self.ptr, self.cap, Slot { hash, ptr });
+        self.len += 1;
+    }
+
+    /// Writes `s` to the first free slot from its hash in the `cap` slots
+    /// at `slots`, of which one is free.
+    fn place(slots: *mut Slot, cap: usize, s: Slot) {
+        let mask = cap.wrapping_sub(1);
+        let mut i = s.hash as usize & mask;
+        // SAFETY: `i <= mask < cap`, and every slot is written.
+        unsafe {
+            while !(*slots.add(i)).ptr.is_null() {
+                i = (i + 1) & mask;
+            }
+            slots.add(i).write(s);
+        }
+    }
+
+    fn grow(&mut self) {
+        let cap = self.cap.saturating_mul(2).max(16);
+        let slots: *mut Slot = alloc(cap.saturating_mul(core::mem::size_of::<Slot>())).cast();
+        for i in 0..cap {
+            // SAFETY: a fresh block of `cap` slots.
+            unsafe {
+                slots.add(i).write(Slot {
+                    hash: 0,
+                    ptr: null_mut(),
+                })
+            };
+        }
+        for &s in self.slots() {
+            if !s.ptr.is_null() {
+                Self::place(slots, cap, s);
+            }
+        }
+        if !self.ptr.is_null() {
+            free_raw(self.ptr.cast());
+        }
+        self.ptr = slots;
+        self.cap = cap;
+    }
+}
+
+/// Blocks made once per key and never freed, found by address or by key
+/// in constant time either way: `Fs.dir` in a loop of distinct paths
+/// makes a view each time.
+struct Interned {
+    by_addr: Index,
+    by_key: Index,
+}
+
+impl Interned {
+    const EMPTY: Interned = Interned {
+        by_addr: Index::EMPTY,
+        by_key: Index::EMPTY,
+    };
+
+    /// `p` if it was made here.
+    fn find(&self, p: *mut u8) -> Option<*mut u8> {
+        let a = (p as usize).to_le_bytes();
+        self.by_addr.get(fnv(&[&a]), |q| q == p)
+    }
+
+    /// The block added under key hash `hash` that `same` accepts.
+    fn get(&self, hash: u64, same: impl Fn(*mut u8) -> bool) -> Option<*mut u8> {
+        self.by_key.get(hash, same)
+    }
+
+    /// Adds block `p` under key hash `hash`; `get` finds no equal one.
+    fn add(&mut self, hash: u64, p: *mut u8) {
+        let a = (p as usize).to_le_bytes();
+        self.by_addr.add(fnv(&[&a]), p);
+        self.by_key.add(hash, p);
+    }
+}
+
 #[cfg(not(test))]
 mod entry {
-    use super::{Done, Fault, Node, Path, Shape, Table, base_name};
+    use super::{
+        Buf, Done, Fault, Interned, Lens, NOT_FOUND, Node, Path, Shape, Table, base_name, fnv,
+        resolve,
+    };
     use crate::Str;
     use crate::cap::EPOCH;
-    use crate::count::text_buf;
+    use crate::count::{self, Drop, text_buf};
     use crate::list;
-    use crate::sys::{alloc, bytes, put_str};
+    use crate::sched::run::{Scope, agl_rt_io_point, running_scope};
+    use crate::stream::{
+        FILL_ERR, FILL_NONE, Reader, Writer, agl_rt_reader_boxed, agl_rt_reader_package,
+        agl_rt_writer_package,
+    };
+    use crate::sys::{alloc, bytes, grow_raw, put_str};
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, Ordering};
 
     static FILES: AtomicPtr<Table> = AtomicPtr::new(null_mut());
+    static VIEWS: AtomicPtr<Interned> = AtomicPtr::new(null_mut());
+
+    /// A view made by `Fs.dir` or `Fs.read_only` (design 782): its own
+    /// scope token, a plain child of the receiver's with no deadline, so
+    /// cancellation walks through it to the receiver and never writes
+    /// into it. The token points at `scope`. Never freed.
+    #[repr(C)]
+    struct View {
+        scope: Scope,
+        /// The receiver's token: with `root` and `read_only`, its key.
+        from: *mut Scope,
+        root: Option<Path>,
+        read_only: bool,
+    }
+
+    /// The hash of a view's key: `from`, `read_only`, and whether it has
+    /// a root, then the root's bytes, so no root and the empty one differ.
+    fn view_hash(from: *mut Scope, root: Option<&[u8]>, read_only: bool) -> u64 {
+        let f = (from as usize).to_le_bytes();
+        let tags = [u8::from(read_only), u8::from(root.is_some())];
+        fnv(&[&f, &tags, root.unwrap_or_default()])
+    }
+
+    /// The view whose token is exactly `tok`, never an ancestor's.
+    fn find<'a>(tok: *mut Scope) -> Option<&'a View> {
+        let v = views().find(tok.cast())?;
+        // SAFETY: views live as long as the program.
+        Some(unsafe { &*v.cast::<View>() })
+    }
+
+    /// The view of `from` with `root` and `read_only`, made once.
+    fn intern(from: *mut Scope, root: Option<Path>, read_only: bool) -> *mut Scope {
+        let key = root.as_ref().map(Path::get);
+        let hash = view_hash(from, key, read_only);
+        let same = |v: *mut u8| {
+            // SAFETY: views live as long as the program.
+            let w = unsafe { &*v.cast::<View>() };
+            w.from == from && w.read_only == read_only && w.root.as_ref().map(Path::get) == key
+        };
+        if let Some(v) = views().get(hash, same) {
+            return v.cast();
+        }
+        let v: *mut View = alloc(core::mem::size_of::<View>()).cast();
+        // SAFETY: a fresh block the size of a `View`.
+        unsafe {
+            v.write(View {
+                scope: Scope::child(from),
+                from,
+                root,
+                read_only,
+            });
+        }
+        views().add(hash, v.cast());
+        v.cast()
+    }
+
+    fn views<'a>() -> &'a mut Interned {
+        let mut t = VIEWS.load(Ordering::Relaxed);
+        if t.is_null() {
+            t = alloc(core::mem::size_of::<Interned>()).cast();
+            // SAFETY: a fresh block the size of an `Interned`.
+            unsafe { t.write(Interned::EMPTY) };
+            VIEWS.store(t, Ordering::Relaxed);
+        }
+        // SAFETY: made above or before, and never freed.
+        unsafe { &mut *t }
+    }
+
+    /// What token `tok` sees: its view's, or the whole file system.
+    ///
+    /// A token that is no view is taken for an `Io`'s, which sees the
+    /// whole writable world. That is sound because only `Io` tokens and
+    /// views reach an `Fs` operation, and lookup is by exact pointer,
+    /// never through ancestors: a group's or a task's `Io` made inside a
+    /// view's scope gets no view, as `agl run`'s `Cap::of_in` gives it
+    /// none.
+    fn lens<'a>(tok: *mut Scope) -> Lens<'a> {
+        match find(tok) {
+            Some(v) => Lens {
+                root: v.root.as_ref().map(Path::get),
+                read_only: v.read_only,
+            },
+            None => Lens::WORLD,
+        }
+    }
 
     /// The world's file system, made on first use.
     fn files<'a>() -> &'a mut Table {
@@ -561,28 +844,39 @@ mod entry {
 
     /// `Fs.read_string` (`text` set) or `Fs.read_bytes`: the bytes to `out`.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_read(path: *const Str, text: i32, out: *mut Str) -> i32 {
-        let r = files().read(bytes(path), text != 0);
+    pub extern "C" fn agl_rt_fs_read(
+        tok: *mut Scope,
+        path: *const Str,
+        text: i32,
+        out: *mut Str,
+    ) -> i32 {
+        let r = files().read(lens(tok), bytes(path), text != 0);
         outcome(r, out, |data| give(out, data.get()))
     }
 
     /// `Fs.write_string` or `Fs.write_bytes` of `data`.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_write(path: *const Str, data: *const Str, out: *mut Str) -> i32 {
-        let r = files().write(bytes(path), bytes(data), now());
+    pub extern "C" fn agl_rt_fs_write(
+        tok: *mut Scope,
+        path: *const Str,
+        data: *const Str,
+        out: *mut Str,
+    ) -> i32 {
+        let r = files().write(lens(tok), bytes(path), bytes(data), now());
         outcome(r, out, |()| {})
     }
 
     /// `Fs.list`: a new list of the entries, laid out as `shape`, to `list`.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_fs_list(
+        tok: *mut Scope,
         path: *const Str,
         list: *mut *mut u8,
         shape: *const Shape,
         out: *mut Str,
     ) -> i32 {
         let t = files();
-        let r = t.list(bytes(path));
+        let r = t.list(lens(tok), bytes(path));
         outcome(r, out, |at: Path| {
             // SAFETY: the emitted code passes its shape.
             let shape = unsafe { &*shape };
@@ -601,12 +895,13 @@ mod entry {
     /// `Fs.stat`: the entry, laid out as `shape`, to `rec`.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_fs_stat(
+        tok: *mut Scope,
         path: *const Str,
         rec: *mut u8,
         shape: *const Shape,
         out: *mut Str,
     ) -> i32 {
-        let r = files().stat(bytes(path));
+        let r = files().stat(lens(tok), bytes(path));
         outcome(r, out, |(at, n): (Path, Node)| {
             // SAFETY: the emitted code passes its shape.
             put_entry(rec, unsafe { &*shape }, at.get(), n);
@@ -614,18 +909,307 @@ mod entry {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_remove(path: *const Str, out: *mut Str) -> i32 {
-        outcome(files().remove(bytes(path)), out, |()| {})
+    pub extern "C" fn agl_rt_fs_remove(tok: *mut Scope, path: *const Str, out: *mut Str) -> i32 {
+        outcome(files().remove(lens(tok), bytes(path)), out, |()| {})
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_make_dir(path: *const Str, out: *mut Str) -> i32 {
-        outcome(files().make_dir(bytes(path), now()), out, |()| {})
+    pub extern "C" fn agl_rt_fs_make_dir(tok: *mut Scope, path: *const Str, out: *mut Str) -> i32 {
+        let r = files().make_dir(lens(tok), bytes(path), now());
+        outcome(r, out, |()| {})
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_rename(from: *const Str, to: *const Str, out: *mut Str) -> i32 {
-        outcome(files().rename(bytes(from), bytes(to)), out, |()| {})
+    pub extern "C" fn agl_rt_fs_rename(
+        tok: *mut Scope,
+        from: *const Str,
+        to: *const Str,
+        out: *mut Str,
+    ) -> i32 {
+        let r = files().rename(lens(tok), bytes(from), bytes(to));
+        outcome(r, out, |()| {})
+    }
+
+    /// `Fs.dir(path)`: the view of `path` under `tok`'s root, `None` when
+    /// above it, keeping `tok`'s read-only flag. Never an error.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_fs_dir(tok: *mut Scope, path: *const Str) -> *mut Scope {
+        let v = lens(tok);
+        let root = v.root.and_then(|r| resolve(r, bytes(path)));
+        intern(tok, root, v.read_only)
+    }
+
+    /// `Fs.read_only()`: `tok`'s view, read-only.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_fs_read_only(tok: *mut Scope) -> *mut Scope {
+        let root = lens(tok).root.map(|r| Path(Buf::of(&[r])));
+        intern(tok, root, true)
+    }
+
+    // ---- file streams (design 782, decision ST-2) ----
+
+    /// A new counted object of `n` bytes, one owner, marked as the net
+    /// pipes' boxes are.
+    fn marked_obj(n: usize) -> *mut u8 {
+        let p = count::new_obj(n);
+        // SAFETY: a fresh block of at least 8 bytes.
+        unsafe { p.cast::<i64>().write(1 | count::SHARED) };
+        p
+    }
+
+    /// The box `{ count, head }` of a file source or sink, followed by
+    /// the `eb`-byte errors at `errs`, which it takes.
+    fn boxed<T>(head: T, errs: *const u8, n: usize, eb: i64) -> *mut u8 {
+        let eb = usize::try_from(eb).unwrap_or(0);
+        let size = core::mem::size_of::<T>();
+        let b = marked_obj(8 + size + n * eb);
+        // SAFETY: a fresh block of the count, `head` and the errors.
+        unsafe {
+            b.add(8).cast::<T>().write(head);
+            core::ptr::copy_nonoverlapping(errs, b.add(8 + size), n * eb);
+        }
+        b
+    }
+
+    /// Where error `which` of the source or sink `head` at `v` is.
+    fn err_at<T>(v: *mut T, eb: i64, which: usize) -> *mut u8 {
+        let eb = usize::try_from(eb).unwrap_or(0);
+        // SAFETY: the errors follow `head` in its box.
+        unsafe { v.cast::<u8>().add(core::mem::size_of::<T>() + which * eb) }
+    }
+
+    /// A reader's source: a copy of the file as it was at `open`.
+    #[repr(C)]
+    struct FileIn {
+        data: Buf,
+        at: usize,
+        eb: i64,
+    }
+
+    /// A writer's sink: what it was given so far, published at `finish`
+    /// to canonical path `at`, written `shown`. Its errors are, in order,
+    /// `Cancelled`, `stream.File(fs.NotFound(shown))` and
+    /// `stream.File(fs.Failed("is a directory"))`; `er` and `ed` retain
+    /// and release one.
+    #[repr(C)]
+    struct FileOut {
+        staged: Buf,
+        cap: usize,
+        at: Buf,
+        shown: Buf,
+        eb: i64,
+        er: Drop,
+        ed: Drop,
+    }
+
+    const STOPPED: usize = 0;
+    const GONE: usize = 1;
+    const IS_DIR: usize = 2;
+
+    /// A reader's box went: its copy of the file goes.
+    extern "C" fn file_in_drop(b: *mut u8) {
+        // SAFETY: the box `agl_rt_fs_open` made.
+        unsafe { (*b.add(8).cast::<FileIn>()).data.free() };
+    }
+
+    /// `Src::File`'s fill: an io point in the running task's scope every
+    /// time, the end included (ST-6), then up to `max` bytes.
+    extern "C" fn file_fill(v: *mut u8, out: *mut Str, max: i64, err: *mut u8, _site: i32) -> i64 {
+        let f: *mut FileIn = v.cast();
+        // SAFETY: the reader's live source.
+        let (data, at, eb) = unsafe { ((*f).data, (*f).at, (*f).eb) };
+        if agl_rt_io_point(running_scope()) {
+            let n = usize::try_from(eb).unwrap_or(0);
+            // SAFETY: `err` holds one error; `Cancelled` holds no count.
+            unsafe { core::ptr::copy_nonoverlapping(err_at(f, eb, STOPPED), err, n) };
+            return FILL_ERR;
+        }
+        let rest = data.get().get(at..).unwrap_or_default();
+        if rest.is_empty() {
+            return FILL_NONE;
+        }
+        let n = rest.len().min(usize::try_from(max).unwrap_or(0));
+        give(out, rest.get(..n).unwrap_or_default());
+        // SAFETY: as above.
+        unsafe { (*f).at = at + n };
+        n as i64
+    }
+
+    /// Copies error `which` of sink `o` to `err`, which takes an owner.
+    fn give_err(o: *mut FileOut, which: usize, err: *mut u8) -> i64 {
+        // SAFETY: the writer's live sink; `err` holds one error.
+        unsafe {
+            let eb = (*o).eb;
+            let n = usize::try_from(eb).unwrap_or(0);
+            core::ptr::copy_nonoverlapping(err_at(o, eb, which), err, n);
+            if let Some(r) = (*o).er {
+                r(err);
+            }
+        }
+        FILL_ERR
+    }
+
+    /// Frees what sink `o` holds: its bytes, paths and errors.
+    fn free_out(o: *mut FileOut) {
+        // SAFETY: the writer's sink, which nothing uses after this.
+        unsafe {
+            (*o).staged.free();
+            (*o).at.free();
+            (*o).shown.free();
+            if let Some(d) = (*o).ed {
+                for k in [STOPPED, GONE, IS_DIR] {
+                    d(err_at(o, (*o).eb, k));
+                }
+            }
+        }
+    }
+
+    /// A writer's box went unfinished: nothing is published (ST-1).
+    extern "C" fn file_out_drop(b: *mut u8) {
+        free_out(b.wrapping_add(8).cast());
+    }
+
+    /// `Snk::File`'s drain: an io point, then the bytes staged; the file
+    /// system is untouched until `finish` (ST-2).
+    extern "C" fn file_drain(v: *mut u8, data: *const Str, err: *mut u8, _site: i32) -> i64 {
+        let o: *mut FileOut = v.cast();
+        if agl_rt_io_point(running_scope()) {
+            return give_err(o, STOPPED, err);
+        }
+        let d = bytes(data);
+        if d.is_empty() {
+            return 0;
+        }
+        // SAFETY: the writer's live sink.
+        unsafe {
+            let (len, cap) = ((*o).staged.len, (*o).cap);
+            let want = len.saturating_add(d.len());
+            if want > cap {
+                let cap2 = want.max(cap.saturating_mul(2));
+                (*o).staged.ptr = grow_raw((*o).staged.ptr, cap, cap2);
+                (*o).cap = cap2;
+            }
+            let p = (*o).staged.ptr.add(len);
+            core::ptr::copy_nonoverlapping(d.as_ptr(), p, d.len());
+            (*o).staged.len = want;
+        }
+        0
+    }
+
+    /// `Snk::File`'s finish, which takes the sink: an io point, then the
+    /// staged bytes published, stamped with the virtual clock; a fault is
+    /// `stream.File(cause)`.
+    extern "C" fn file_finish(v: *mut u8, err: *mut u8, _site: i32) -> i64 {
+        let o: *mut FileOut = v.cast();
+        let code = if agl_rt_io_point(running_scope()) {
+            give_err(o, STOPPED, err)
+        } else {
+            // SAFETY: the writer's live sink.
+            let (at, shown, data) = unsafe { ((*o).at, (*o).shown, (*o).staged) };
+            match files().writable_file(at.get(), shown.get()) {
+                Ok(()) => {
+                    // The staged block moves into the file, slack and all:
+                    // the sink no longer holds it.
+                    files().publish(at.get(), data, now());
+                    // SAFETY: the writer's live sink.
+                    unsafe {
+                        (*o).staged = Buf::EMPTY;
+                        (*o).cap = 0;
+                    }
+                    0
+                }
+                Err(Fault(NOT_FOUND, _)) => give_err(o, GONE, err),
+                // `writable_file` gives `NotFound` or `Failed("is a
+                // directory")`, nothing else.
+                Err(_) => give_err(o, IS_DIR, err),
+            }
+        };
+        free_out(o);
+        code
+    }
+
+    /// `Fs.open(path)` after its io point: a reader of `size` bytes over
+    /// the file as it is now, to `rd`. `stopped` is `Cancelled` as
+    /// `stream.Error | Cancelled`, `eb` bytes holding no count.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_fs_open(
+        tok: *mut Scope,
+        path: *const Str,
+        stopped: *const u8,
+        eb: i64,
+        size: i64,
+        rd: *mut *mut Reader,
+        out: *mut Str,
+    ) -> i32 {
+        let r = files().read(lens(tok), bytes(path), false);
+        outcome(r, out, |data| {
+            let head = FileIn {
+                data: Buf::of(&[data.get()]),
+                at: 0,
+                eb,
+            };
+            let b = boxed(head, stopped, 1, eb);
+            // The runtime's own source: its reader calls `file_fill`.
+            let r = agl_rt_reader_package(b, Some(file_in_drop), size);
+            agl_rt_reader_boxed(r, file_fill);
+            // SAFETY: the emitted code passes a slot for the reader.
+            unsafe { rd.write(r) };
+        })
+    }
+
+    /// `Fs.create(path)` after its io point: once `path` may be written,
+    /// a writer of `size` bytes staging until `finish`, to `wr`. `errs`
+    /// holds the sink's three errors, `eb` bytes each, as `stream.Error
+    /// | Cancelled`, which `er` and `ed` retain and release; the call
+    /// takes them, releasing them when it fails.
+    // reason: an entry the emitted code calls with each operand a value.
+    #[allow(clippy::too_many_arguments)]
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_fs_create(
+        tok: *mut Scope,
+        path: *const Str,
+        errs: *mut u8,
+        eb: i64,
+        er: Drop,
+        ed: Drop,
+        size: i64,
+        wr: *mut *mut Writer,
+        out: *mut Str,
+    ) -> i32 {
+        let shown = bytes(path);
+        let r = files().creatable(lens(tok), shown);
+        let failed = r.is_err();
+        let code = outcome(r, out, |at: Path| {
+            let head = FileOut {
+                staged: Buf::EMPTY,
+                cap: 0,
+                at: Buf::of(&[at.get()]),
+                shown: Buf::of(&[shown]),
+                eb,
+                er,
+                ed,
+            };
+            let b = boxed(head, errs, 3, eb);
+            let w = agl_rt_writer_package(
+                b,
+                Some(file_out_drop),
+                file_drain,
+                file_finish,
+                size,
+                eb,
+                er,
+                ed,
+            );
+            // SAFETY: the emitted code passes a slot for the writer.
+            unsafe { wr.write(w) };
+        });
+        if failed && let Some(d) = ed {
+            let n = usize::try_from(eb).unwrap_or(0);
+            for k in 0..3 {
+                d(errs.wrapping_add(k * n));
+            }
+        }
+        code
     }
 }
 
@@ -633,8 +1217,67 @@ mod entry {
 mod tests {
     use super::*;
 
+    const W: Lens<'static> = Lens::WORLD;
+
     fn canon(p: &str) -> Option<String> {
-        resolve(p.as_bytes()).map(|a| String::from_utf8(a.get().to_vec()).unwrap())
+        canon_in("", p)
+    }
+
+    fn canon_in(root: &str, p: &str) -> Option<String> {
+        resolve(root.as_bytes(), p.as_bytes()).map(|a| String::from_utf8(a.get().to_vec()).unwrap())
+    }
+
+    fn view(root: Option<&'static str>, read_only: bool) -> Lens<'static> {
+        Lens {
+            root: root.map(str::as_bytes),
+            read_only,
+        }
+    }
+
+    #[test]
+    fn a_view_resolves_against_its_root_popping_only_its_own_segments() {
+        assert_eq!(canon_in("a/b", "c/../d").as_deref(), Some("a/b/d"));
+        assert_eq!(canon_in("a/b", ".").as_deref(), Some("a/b"));
+        assert_eq!(canon_in("a/b", "c/..").as_deref(), Some("a/b"));
+        assert_eq!(canon_in("a/b", "../b/c"), None);
+        assert_eq!(canon_in("a", "x/../.."), None);
+    }
+
+    /// The view-root asymmetries `agl run` has (design 782): `remove`
+    /// refuses the view's root, `rename` only the world's.
+    #[test]
+    fn views_check_as_agl_run_does() {
+        let mut t = Table::new(0);
+        t.make_dir(W, b"a", 1).unwrap();
+        t.write(W, b"f", b"x", 1).unwrap();
+        let a = view(Some("a"), false);
+        t.write(a, b"g", b"deep", 2).unwrap();
+        assert_eq!(t.read(W, b"a/g", true).unwrap().get(), b"deep");
+        assert_eq!(fault(t.remove(a, b".")), (DENIED, ".".into()));
+        assert_eq!(fault(t.rename(a, b".", b".")), (EXISTS, ".".into()));
+        assert_eq!(fault(t.rename(W, b".", b".")), (DENIED, ".".into()));
+        assert_eq!(fault(t.write(a, b"../f", b"y", 2)), (DENIED, "../f".into()));
+        assert_eq!(
+            fault(t.write(a, b".", b"y", 2)),
+            (FAILED, "is a directory".into())
+        );
+        // A view of a missing directory makes it; one of a file writes it.
+        t.make_dir(view(Some("missing"), false), b".", 3).unwrap();
+        t.write(view(Some("f"), false), b".", b"new", 3).unwrap();
+        assert_eq!(t.read(W, b"f", true).unwrap().get(), b"new");
+        let above = view(None, false);
+        assert_eq!(fault(t.write(above, b"x", b"y", 2)), (DENIED, "x".into()));
+        let ro = view(Some("a"), true);
+        assert_eq!(t.read(ro, b"g", true).unwrap().get(), b"deep");
+        assert_eq!(fault(t.remove(ro, b"g")), (DENIED, "g".into()));
+        assert_eq!(fault(t.rename(ro, b"g", b"h")), (DENIED, "g".into()));
+        assert!(matches!(t.creatable(ro, b"c"), Err(Fault(DENIED, b"c"))));
+        assert!(matches!(
+            t.creatable(a, b"no/c"),
+            Err(Fault(NOT_FOUND, b"no/c"))
+        ));
+        assert!(matches!(t.creatable(W, b"a"), Err(Fault(FAILED, _))));
+        assert_eq!(t.creatable(a, b"c").ok().unwrap().get(), b"a/c");
     }
 
     fn names(t: &Table, at: &str) -> Vec<String> {
@@ -666,12 +1309,12 @@ mod tests {
     #[test]
     fn children_skip_descendants_but_not_siblings_that_sort_between() {
         let mut t = Table::new(0);
-        t.make_dir(b"docs", 1).unwrap();
-        t.make_dir(b"docs/sub", 1).unwrap();
-        t.write(b"docs/sub/deep.txt", b"deep", 1).unwrap();
-        t.write(b"docs/b.txt", b"bee", 1).unwrap();
-        t.write(b"docs-1.txt", b"x", 1).unwrap();
-        t.write(b"docs.txt", b"x", 1).unwrap();
+        t.make_dir(W, b"docs", 1).unwrap();
+        t.make_dir(W, b"docs/sub", 1).unwrap();
+        t.write(W, b"docs/sub/deep.txt", b"deep", 1).unwrap();
+        t.write(W, b"docs/b.txt", b"bee", 1).unwrap();
+        t.write(W, b"docs-1.txt", b"x", 1).unwrap();
+        t.write(W, b"docs.txt", b"x", 1).unwrap();
         assert_eq!(names(&t, ""), ["docs", "docs-1.txt", "docs.txt"]);
         assert_eq!(names(&t, "docs"), ["docs/b.txt", "docs/sub"]);
     }
@@ -679,18 +1322,18 @@ mod tests {
     #[test]
     fn rename_moves_a_subtree_and_refuses_the_root_and_itself() {
         let mut t = Table::new(0);
-        t.make_dir(b"a", 1).unwrap();
-        t.make_dir(b"a/b", 1).unwrap();
-        t.write(b"a/b/f", b"f", 1).unwrap();
-        t.write(b"a-1", b"g", 1).unwrap();
-        assert_eq!(fault(t.rename(b"a", b"a/b/c")), (DENIED, "a/b/c".into()));
-        assert_eq!(fault(t.rename(b"", b"x")), (DENIED, "x".into()));
-        assert_eq!(fault(t.rename(b"..", b"x")), (DENIED, "..".into()));
-        assert_eq!(fault(t.rename(b"a", b"a-1")), (EXISTS, "a-1".into()));
-        t.rename(b"a", b"z").unwrap();
+        t.make_dir(W, b"a", 1).unwrap();
+        t.make_dir(W, b"a/b", 1).unwrap();
+        t.write(W, b"a/b/f", b"f", 1).unwrap();
+        t.write(W, b"a-1", b"g", 1).unwrap();
+        assert_eq!(fault(t.rename(W, b"a", b"a/b/c")), (DENIED, "a/b/c".into()));
+        assert_eq!(fault(t.rename(W, b"", b"x")), (DENIED, "x".into()));
+        assert_eq!(fault(t.rename(W, b"..", b"x")), (DENIED, "..".into()));
+        assert_eq!(fault(t.rename(W, b"a", b"a-1")), (EXISTS, "a-1".into()));
+        t.rename(W, b"a", b"z").unwrap();
         assert_eq!(names(&t, ""), ["a-1", "z"]);
         assert_eq!(names(&t, "z/b"), ["z/b/f"]);
-        assert_eq!(t.read(b"z/b/f", true).unwrap().get(), b"f");
+        assert_eq!(t.read(W, b"z/b/f", true).unwrap().get(), b"f");
         assert!(t.get(b"a/b").is_none());
     }
 
@@ -708,26 +1351,26 @@ mod tests {
     #[test]
     fn rename_moves_the_run_under_a_directory_either_way_in_one_piece() {
         let mut t = Table::new(0);
-        t.make_dir(b"m", 5).unwrap();
-        t.make_dir(b"m/x", 6).unwrap();
-        t.write(b"m/x/f", b"f", 7).unwrap();
-        t.write(b"m/y", b"y", 8).unwrap();
+        t.make_dir(W, b"m", 5).unwrap();
+        t.make_dir(W, b"m/x", 6).unwrap();
+        t.write(W, b"m/x/f", b"f", 7).unwrap();
+        t.write(W, b"m/y", b"y", 8).unwrap();
         for k in ["c", "m-1", "z"] {
-            t.write(k.as_bytes(), b"s", 1).unwrap();
+            t.write(W, k.as_bytes(), b"s", 1).unwrap();
         }
         // Two resolved paths and the four new keys: no block for the move.
         let made = crate::sys::counts().0;
-        t.rename(b"m", b"b").unwrap();
+        t.rename(W, b"m", b"b").unwrap();
         assert_eq!(crate::sys::counts().0 - made, 6);
         assert_eq!(keys(&t), ["", "b", "b/x", "b/x/f", "b/y", "c", "m-1", "z"]);
-        t.rename(b"b", b"n").unwrap();
+        t.rename(W, b"b", b"n").unwrap();
         assert_eq!(keys(&t), ["", "c", "m-1", "n", "n/x", "n/x/f", "n/y", "z"]);
         let times: Vec<i64> = ["n", "n/x", "n/x/f", "n/y"]
             .iter()
             .map(|k| modified(&t, k))
             .collect();
         assert_eq!(times, [5, 6, 7, 8]);
-        assert_eq!(t.read(b"n/y", true).unwrap().get(), b"y");
+        assert_eq!(t.read(W, b"n/y", true).unwrap().get(), b"y");
     }
 
     #[test]
@@ -735,18 +1378,18 @@ mod tests {
         let live = || crate::sys::counts().1;
         let before = live();
         let mut t = Table::new(0);
-        t.make_dir(b"a", 1).unwrap();
-        t.make_dir(b"a/b", 1).unwrap();
-        t.write(b"a/b/f", b"x", 1).unwrap();
-        t.write(b"a/b/f", b"yy", 2).unwrap();
-        t.write(b"h", b"z", 2).unwrap();
-        t.rename(b"h", b"a/b/f").unwrap();
-        t.write(b"g", b"1", 3).unwrap();
-        t.write(b"e", b"", 3).unwrap();
-        t.remove(b"e").unwrap();
-        t.rename(b"a", b"c").unwrap();
-        assert_eq!(fault(t.rename(b"c", b"g")), (EXISTS, "g".into()));
-        t.remove(b"c/b/f").unwrap();
+        t.make_dir(W, b"a", 1).unwrap();
+        t.make_dir(W, b"a/b", 1).unwrap();
+        t.write(W, b"a/b/f", b"x", 1).unwrap();
+        t.write(W, b"a/b/f", b"yy", 2).unwrap();
+        t.write(W, b"h", b"z", 2).unwrap();
+        t.rename(W, b"h", b"a/b/f").unwrap();
+        t.write(W, b"g", b"1", 3).unwrap();
+        t.write(W, b"e", b"", 3).unwrap();
+        t.remove(W, b"e").unwrap();
+        t.rename(W, b"a", b"c").unwrap();
+        assert_eq!(fault(t.rename(W, b"c", b"g")), (EXISTS, "g".into()));
+        t.remove(W, b"c/b/f").unwrap();
         assert_eq!(keys(&t), ["", "c", "c/b", "g"]);
         // The table's block, the keys `c`, `c/b` and `g`, and `g`'s data.
         assert_eq!(live() - before, 5);
@@ -755,34 +1398,111 @@ mod tests {
     #[test]
     fn each_operation_fails_as_agl_run_does() {
         let mut t = Table::new(0);
-        t.make_dir(b"d", 1).unwrap();
-        t.write(b"d/f", b"x", 1).unwrap();
-        t.write(b"bad", &[0xff], 1).unwrap();
+        t.make_dir(W, b"d", 1).unwrap();
+        t.write(W, b"d/f", b"x", 1).unwrap();
+        t.write(W, b"bad", &[0xff], 1).unwrap();
         assert_eq!(
-            fault(t.write(b"d/f/g", b"x", 1)),
+            fault(t.write(W, b"d/f/g", b"x", 1)),
             (NOT_FOUND, "d/f/g".into())
         );
         assert_eq!(
-            fault(t.write(b"d", b"x", 1)),
+            fault(t.write(W, b"d", b"x", 1)),
             (FAILED, "is a directory".into())
         );
         assert_eq!(
-            fault(t.write(b"", b"x", 1)),
+            fault(t.write(W, b"", b"x", 1)),
             (FAILED, "is a directory".into())
         );
-        assert_eq!(fault(t.make_dir(b"./d", 1)), (EXISTS, "./d".into()));
+        assert_eq!(fault(t.make_dir(W, b"./d", 1)), (EXISTS, "./d".into()));
         assert_eq!(
-            fault(t.remove(b"d")),
+            fault(t.remove(W, b"d")),
             (FAILED, "directory not empty".into())
         );
-        assert_eq!(fault(t.remove(b"/")), (DENIED, "/".into()));
-        assert_eq!(fault(t.remove(b"gone")), (NOT_FOUND, "gone".into()));
-        let Fault(k, why) = t.read(b"bad", true).err().unwrap();
+        assert_eq!(fault(t.remove(W, b"/")), (DENIED, "/".into()));
+        assert_eq!(fault(t.remove(W, b"gone")), (NOT_FOUND, "gone".into()));
+        let Fault(k, why) = t.read(W, b"bad", true).err().unwrap();
         assert_eq!((k, why), (FAILED, &b"not UTF-8 text"[..]));
-        let Fault(k, why) = t.list(b"d/f").err().unwrap();
+        let Fault(k, why) = t.list(W, b"d/f").err().unwrap();
         assert_eq!((k, why), (FAILED, &b"not a directory"[..]));
-        t.remove(b"d/f").unwrap();
-        t.remove(b"d").unwrap();
+        t.remove(W, b"d/f").unwrap();
+        t.remove(W, b"d").unwrap();
         assert_eq!(names(&t, ""), ["bad"]);
+    }
+
+    /// A finished writer's staged block becomes the file: no copy.
+    #[test]
+    fn publish_takes_the_block_it_is_given() {
+        let mut t = Table::new(0);
+        let data = Buf::of(&[b"staged"]);
+        t.publish(b"f", data, 1);
+        assert_eq!(t.get(b"f").unwrap().data.ptr, data.ptr);
+        assert_eq!(t.read(W, b"f", true).unwrap().get(), b"staged");
+    }
+
+    /// Block `i` of a test: never read, only compared.
+    fn block(i: usize) -> *mut u8 {
+        null_mut::<u8>().wrapping_add(16 * (i + 1))
+    }
+
+    /// Interns keys `u0` to `u{n - 1}`, then each again, as `Fs.dir` in
+    /// a loop does; gives what each made.
+    fn intern_all(n: usize) -> (Interned, Vec<*mut u8>) {
+        let mut v = Interned::EMPTY;
+        let mut made = Vec::with_capacity(n);
+        for round in 0..2 {
+            for i in 0..n {
+                let key = format!("u{i}");
+                let hash = fnv(&[key.as_bytes()]);
+                let p = match v.get(hash, |q| q == block(i)) {
+                    Some(p) => p,
+                    None => {
+                        v.add(hash, block(i));
+                        block(i)
+                    }
+                };
+                if round == 0 {
+                    made.push(p);
+                } else {
+                    assert_eq!(made.get(i), Some(&p));
+                }
+            }
+        }
+        (v, made)
+    }
+
+    #[test]
+    fn interned_blocks_are_found_by_address_and_by_key_once_each() {
+        let (v, made) = intern_all(1_000);
+        assert!(made.iter().enumerate().all(|(i, &p)| p == block(i)));
+        assert_eq!(v.by_key.len, 1_000);
+        assert!((0..1_000).all(|i| v.find(block(i)) == Some(block(i))));
+        assert_eq!(v.find(block(1_000)), None);
+        assert_eq!(Interned::EMPTY.find(block(0)), None);
+    }
+
+    /// The fastest of five internings of `n` distinct keys.
+    fn fastest(n: usize) -> std::time::Duration {
+        (0..5)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let _ = intern_all(n);
+                start.elapsed()
+            })
+            .min()
+            .unwrap_or_default()
+    }
+
+    /// `Fs.dir` over distinct paths in a loop is linear, not a scan of
+    /// every view made so far.
+    #[test]
+    fn interning_distinct_views_takes_linear_time() {
+        let small = fastest(5_000);
+        let large = fastest(40_000);
+        // Linear is a ratio near 8, quadratic near 64.
+        let ratio = large.as_secs_f64() / small.as_secs_f64().max(1e-6);
+        assert!(
+            ratio < 24.0,
+            "8x the views took {ratio:.1}x as long ({small:?} -> {large:?})"
+        );
     }
 }

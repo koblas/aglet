@@ -562,12 +562,14 @@ impl Fn<'_, '_> {
             held.push((self.hold(&f)?, true));
         }
         let mut vals = Vec::new();
+        // A `mut` argument is the caller's place itself, written in place
+        // (CL-10), walked once every value argument is made (BK-77).
+        let mut places = Vec::new();
         for (a, (mode, p)) in args.iter().zip(&ps) {
             if *mode == Mode::Mut {
-                // The caller's place itself, written in place (CL-10).
-                let (s, _) = self.place_slot(a, loc)?;
+                places.push((vals.len(), self.mut_path(a, loc)?));
                 vals.push(V {
-                    op: s,
+                    op: String::new(),
                     ty: p.clone(),
                 });
                 continue;
@@ -597,6 +599,7 @@ impl Fn<'_, '_> {
             }
             vals.push(v);
         }
+        let written = self.walk_places(places, &mut vals, |v, at| at.clone_into(&mut v.op));
         let given: Vec<String> = held
             .iter()
             .filter(|(_, release)| !release)
@@ -605,6 +608,7 @@ impl Fn<'_, '_> {
         let at = self.site(loc);
         let r = self.apply_given(&f, &vals, &given, &at, Some(loc))?;
         let live = !matches!(r.ty, ValTy::Never);
+        self.mark_places(&written, live);
         for (h, release) in held.into_iter().rev() {
             self.unhold(h, release && live)?;
         }

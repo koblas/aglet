@@ -1,0 +1,59 @@
+[
+  {
+    "code": "call-propagate-error-mismatch",
+    "docs": "agl explain call-propagate-error-mismatch",
+    "fixes": [],
+    "message": "`?` can return `B`, which this function's error set `A` does not include",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "call-propagate-error-mismatch",
+    "docs": "agl explain call-propagate-error-mismatch",
+    "fixes": [],
+    "message": "`?` can return `B`, which this function's error set `A` does not include",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "call-propagate-error-mismatch",
+    "docs": "agl explain call-propagate-error-mismatch",
+    "fixes": [],
+    "message": "`?` can return `B`, which this function's error set `A` does not include",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 44
+      }
+    }
+  }
+]

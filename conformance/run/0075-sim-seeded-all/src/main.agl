@@ -1,0 +1,84 @@
+module app
+
+import std.bytes
+import std.rand
+import std.string
+
+// Every `rand.Seeded` member under the simulated `Io`, in both builds
+// (design 783, decisions BK-79, SIM-30): draws write the new state back
+// into the receiver wherever it lives, `==` compares states, and the
+// debug text is the seed that rebuilds the stream (RN-8).
+type Game = { dice: rand.Seeded, turns: Int }
+
+fn roll(g: mut rand.Seeded) -> Int {
+  g.int(low: 1, high: 6)
+}
+
+fn turn(game: mut Game) -> Int {
+  game.turns = game.turns + 1
+  return game.dice.int(low: 1, high: 6)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var g = rand.Seeded.from(-1)
+  io.console.print(string.debug(g))?
+  io.console.print(f"{g.bool()}")?
+  io.console.print(string.debug(g))?
+  io.console.print(f"{g == rand.Seeded.from(-7046029254386353132)}")?
+  let die = g.int(low: 1, high: 6)
+  let wide = g.int(low: -9223372036854775808, high: 9223372036854775807)
+  io.console.print(f"{die} {wide}")?
+  io.console.print(f"{g.float()}")?
+  let five = g.bytes(5)
+  let none = g.bytes(0)
+  io.console.print(f"{bytes.to_hex(five)} {none.len()}")?
+  let letters = ["a", "b", "c"]
+  let picked = g.pick(letters)
+  let shuffled = g.shuffle([1, 2, 3, 4, 5])
+  io.console.print(f"{string.debug(picked)} {string.debug(shuffled)}")?
+  let empty: List<Int> = []
+  let before = g
+  let nothing = g.pick(empty)
+  let still = g.shuffle(empty)
+  io.console.print(f"{string.debug(nothing)} {string.debug(still)} {g == before}")?
+
+  // Copying copies the stream; a draw on one leaves the other.
+  var copy = g
+  let x = g.int(low: 1, high: 100)
+  let y = copy.int(low: 1, high: 100)
+  io.console.print(f"{x} {y} {g == copy}")?
+  let _ = copy.bool()
+  io.console.print(f"{g == copy}")?
+
+  // `split` seeds the child with the parent's next output (RN-5).
+  var child = g.split()
+  let c = child.int(low: 1, high: 6)
+  let d = g.int(low: 1, high: 6)
+  io.console.print(f"{c} {d}")?
+
+  // Write-back through a `mut` parameter, a record field and
+  // a field of a `mut` parameter.
+  var p = rand.Seeded.from(42)
+  let r1 = roll(mut p)
+  let r2 = roll(mut p)
+  io.console.print(f"{r1} {r2} {string.debug(p)}")?
+  var game = Game(dice: rand.Seeded.from(42), turns: 0)
+  let d1 = game.dice.int(low: 1, high: 6)
+  let d2 = game.dice.int(low: 1, high: 6)
+  io.console.print(f"{d1} {d2} {game.dice == p} {string.debug(game)}")?
+  let t1 = turn(mut game)
+  let t2 = game.dice.int(low: 1, high: 6)
+  io.console.print(f"{t1} {t2} {game.turns}")?
+  let gens = [rand.Seeded.from(1), rand.Seeded.from(2)]
+  io.console.print(string.debug(gens))?
+  io.console.print(string.debug((Some(g), [child])))?
+
+  // `from_entropy` takes one output of the world's `Rand` (RN-2, SIM-30),
+  // so the `Secure` draw after it sees the stream moved.
+  var e = rand.Seeded.from_entropy(io.rand)
+  io.console.print(string.debug(e))?
+  let e1 = e.int(low: 1, high: 6)
+  let s1 = rand.Secure.from(io.rand).int(low: 1, high: 6)
+  io.console.print(f"{e1} {s1}")?
+  return Ok(())
+}

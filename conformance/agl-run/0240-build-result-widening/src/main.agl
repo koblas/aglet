@@ -1,0 +1,165 @@
+module app
+
+// A `Result` whose error union widens into a wider one keeps its value
+// (design 782): `Ok` payloads that are strings, lists and `()`, a union
+// reordered into a wider one, a generic wrapper, widening in `if` and
+// `match` arms, and a source used again after it widened, in a loop. Both
+// builds print the same, and `agl build` frees each value once.
+pub type A =
+  | A(s: String)
+
+pub type B = | B
+
+pub type C =
+  | C(n: Int)
+
+impl Show for A {
+  fn show(self) -> String {
+    match self {
+      A(s) => f"A {s}",
+    }
+  }
+}
+
+impl Show for B {
+  fn show(self) -> String { "B" }
+}
+
+impl Show for C {
+  fn show(self) -> String {
+    match self {
+      C(n) => f"C {n}",
+    }
+  }
+}
+
+fn text(n: Int) -> Result<String, A> {
+  if n == 0 {
+    return Err(A(f"n{n}"))
+  }
+  return Ok(f"ok{n}")
+}
+
+fn words(n: Int) -> Result<List<String>, A> {
+  if n == 3 {
+    return Err(A(f"x{n}"))
+  }
+  return Ok(["p", f"q{n}"])
+}
+
+fn unit(n: Int) -> Result<(), A> {
+  if n == 0 {
+    return Err(A("unit"))
+  }
+  return Ok(())
+}
+
+fn either(n: Int) -> Result<Int, B | A> {
+  if n == 0 {
+    return Err(B)
+  }
+  if n == 1 {
+    return Err(A("one"))
+  }
+  return Ok(n)
+}
+
+fn lift<T>(r: Result<T, A>) -> Result<T, A | B> {
+  return r
+}
+
+fn wide(r: Result<Int, B | A>) -> Result<Int, A | C | B> {
+  return r
+}
+
+fn choose(n: Int) -> Result<String, A | B> {
+  if n > 0 {
+    return text(n)
+  } else {
+    return Err(B)
+  }
+}
+
+fn said(r: Result<String, A | B | C>) -> String {
+  match r {
+    Ok(s) => s,
+    Err(e) => match e {
+      A(s) => f"A {s}",
+      B => "B",
+      C(n) => f"C {n}",
+    },
+  }
+}
+
+fn listed(r: Result<List<String>, A | B>) -> String {
+  match r {
+    Ok(xs) => {
+      var out = ""
+      for x in xs {
+        out = f"{out}{x};"
+      }
+      out
+    },
+    Err(e) => match e {
+      A(s) => f"A {s}",
+      B => "B",
+    },
+  }
+}
+
+fn done(r: Result<(), A | B>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => match e {
+      A(s) => f"A {s}",
+      B => "B",
+    },
+  }
+}
+
+fn counted(r: Result<Int, A | C | B>) -> String {
+  match r {
+    Ok(v) => f"{v}",
+    Err(e) => match e {
+      A(s) => f"A {s}",
+      B => "B",
+      C(n) => f"C {n}",
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), A | B | C | Cancelled> {
+  let n = args.len()
+  let r = text(n)
+  var i = 0
+  while i < 3 {
+    let w: Result<String, A | B | C> = r
+    io.console.print(f"again {said(w)}")?
+    io.console.print(f"fresh {said(text(i))}")?
+    i = i + 1
+  }
+  io.console.print(f"source {said(r)}")?
+  i = 0
+  while i < 4 {
+    io.console.print(f"words {listed(lift(words(i + n)))}")?
+    i = i + 1
+  }
+  let u: Result<(), A | B> = unit(n + 1)
+  io.console.print(f"unit {done(u)}")?
+  io.console.print(f"lifted unit {done(lift(unit(n)))}")?
+  for k in [0, 1, 2] {
+    io.console.print(f"wide {counted(wide(either(k + n)))}")?
+  }
+  let picked: Result<String, A | B | C> = if n == 0 { text(1) } else { Err(C(n)) }
+  io.console.print(f"if {said(picked)}")?
+  let chosen: Result<Int, A | C | B> = match n {
+    0 => either(5),
+    _ => Err(C(n)),
+  }
+  io.console.print(f"match {counted(chosen)}")?
+  io.console.print(f"choose {said(choose(n + 2))} {said(choose(n))}")?
+  let xs = lift(words(n + 1))?
+  io.console.print(f"tried {xs.len()}")?
+  lift(unit(n + 1))?
+  return Ok(())
+}

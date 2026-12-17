@@ -1,0 +1,45 @@
+// A closure whose result a generic call leaves open takes the union of
+// its `?` sites' errors as its error set (IMP-11, #785), with a block body
+// that uses `return` and with an expression body.
+module app
+
+type A = | A1
+
+type B = | B1
+
+fn a() -> Result<Int, A> {
+  Ok(1)
+}
+
+fn b() -> Result<Int, B> {
+  Ok(2)
+}
+
+fn run<T, E>(f: fn() -> Result<T, E>) -> Result<T, E> {
+  f()
+}
+
+fn group_return(io: Io) -> Result<Int, A | B> {
+  let r = io.group(fn(g) {
+    let x = g.spawn(fn(t) { a() })
+    let y = g.spawn(fn(t) { b() })
+    return Ok((x.join()?, y.join()?))
+  })
+  return match r {
+    Ok((x, y)) => Ok(x + y),
+    Err(e) => Err(e),
+  }
+}
+
+fn generic_return() -> Result<Int, A | B> {
+  let r = run(fn() {
+    let x = a()?
+    return Ok(x + b()?)
+  })
+  return r
+}
+
+fn generic_expression() -> Result<Int, A | B> {
+  let r = run(fn() { Ok(a()? + b()?) })
+  return r
+}

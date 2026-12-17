@@ -1,7 +1,2 @@
 # Cases `agl build` refuses, one `name reason` a line (design 715, as agl-run/build-skip).
 1005-sim-foreign-not-built foreign code (#435)
-0037-sim-fs-view-not-built fs: the backend does not compile `Fs.dir` and `Fs.read_only` yet (#782)
-0038-sim-fs-read-only-not-built fs: the backend does not compile `Fs.read_only` yet (#782)
-0039-sim-fs-open-not-built fs: the backend does not compile `Fs.open` yet (#782)
-0050-sim-fs-create-not-built fs: the backend does not compile `Fs.create` yet (#782)
-0044-sim-net-only net: the backend does not compile `Net.only` yet (#791)

@@ -29,6 +29,8 @@ mod cap;
 mod chan;
 mod count;
 mod float;
+mod grow;
+mod json;
 mod list;
 mod rand;
 mod sched;
@@ -424,6 +426,29 @@ mod sys {
 
     pub(super) fn count_error() -> ! {
         panic!("agl: count error")
+    }
+
+    /// The bytes of `s`.
+    pub(super) fn bytes<'a>(s: *const super::Str) -> &'a [u8] {
+        // SAFETY: the tests pass a live `Str`.
+        unsafe {
+            let s = &*s;
+            if s.ptr.is_null() || s.len <= 0 {
+                return &[];
+            }
+            core::slice::from_raw_parts(s.ptr.offset(s.off as isize), s.len as usize)
+        }
+    }
+
+    pub(super) fn put_str(out: *mut super::Str, ptr: *const u8, len: usize) {
+        // SAFETY: the tests pass a slot sized for a `Str`.
+        unsafe {
+            out.write(super::Str {
+                ptr,
+                off: 0,
+                len: len as i64,
+            });
+        }
     }
 }
 
@@ -1145,12 +1170,12 @@ fn loc_index(site: i32) -> Option<usize> {
 
 /// How many kinds of return-trace site an entry tells apart: an entry is
 /// a location index times this, plus the kind's index in [`SITE_LABELS`].
-const SITE_KINDS: i32 = 37;
+const SITE_KINDS: i32 = 41;
 
 /// What a return trace prints after each site's location, by kind: an
 /// `Err(…)`, a `?`, then the runtime operations that start a trace
 /// (AR-2, `agl-interp` `trace::SiteKind`).
-const SITE_LABELS: [&str; 37] = [
+const SITE_LABELS: [&str; 41] = [
     "Err(…)",
     "?",
     "select",
@@ -1188,6 +1213,10 @@ const SITE_LABELS: [&str; 37] = [
     "get",
     "send",
     "serve",
+    "open",
+    "create",
+    "decode",
+    "parse",
 ];
 
 /// The label of trace entry `e`.
@@ -1404,7 +1433,7 @@ mod tests {
     /// `agl-llvm` `emit.rs` `SITE_KINDS` and `Site` emit these numbers.
     #[test]
     fn site_kinds_and_labels_keep_the_numbers_the_emitter_uses() {
-        assert_eq!(SITE_KINDS, 37);
+        assert_eq!(SITE_KINDS, 41);
         let label = |kind: i32| std::str::from_utf8(site_label(3 * SITE_KINDS + kind)).unwrap();
         let want = [
             (0, "Err(…)"),
@@ -1444,6 +1473,10 @@ mod tests {
             (34, "get"),
             (35, "send"),
             (36, "serve"),
+            (37, "open"),
+            (38, "create"),
+            (39, "decode"),
+            (40, "parse"),
         ];
         for (kind, text) in want {
             assert_eq!(label(kind), text, "kind {kind}");

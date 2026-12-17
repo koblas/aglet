@@ -1,0 +1,20 @@
+again A n0
+fresh A n0
+again A n0
+fresh ok1
+again A n0
+fresh ok2
+source A n0
+words p;q0;
+words p;q1;
+words p;q2;
+words A x3
+unit ok
+lifted unit A unit
+wide B
+wide A one
+wide 2
+if ok1
+match 5
+choose ok2 B
+tried 2

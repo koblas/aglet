@@ -1,0 +1,4 @@
+error: Denied("out.txt")
+  return trace:
+    src/main.agl:10:11  create
+    src/main.agl:10:46  ?

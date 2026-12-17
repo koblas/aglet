@@ -1,0 +1,85 @@
+module app
+
+import std.string
+
+// A `mut` receiver or argument whose place passes through a boxed field
+// (BK-12) is built (BK-77): each shared box on the path is copied once, so
+// a copy taken before keeps its old values, for every form that writes
+// through a place: list and tree members, a `mut self` method, a function's
+// and a lambda's `mut` argument, and a place through two boxes. An argument
+// may read the place it writes.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, items: List<Int>, m: Map<String, Int>, s: Set<Int> }
+
+impl B {
+  fn grow(mut self, n: Int) {
+    self.items.push(n)
+  }
+}
+
+type T = { t: U, n: Int }
+
+type U = { u: V, m: Int }
+
+type V = { back: Option<T>, items: List<Int> }
+
+fn add(l: mut List<Int>, n: Int) {
+  l.push(n)
+}
+
+fn renew(b: mut B) {
+  b = B(a: None, items: [70], m: b.m, s: b.s)
+}
+
+fn apply(f: fn(mut List<Int>) -> (), l: mut List<Int>) {
+  f(mut l)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let e: Map<String, Int> = Map.from([])
+  let s: Set<Int> = Set.from([])
+  var x = A(b: B(a: None, items: [z], m: e, s: s), w: 0)
+  let y = x
+  x.b.items.push(1)
+  io.console.print(f"push {string.debug(x.b.items)} {string.debug(y.b.items)}")?
+  let p1 = x
+  let got = x.b.items.pop()
+  io.console.print(f"pop {string.debug(got)} {string.debug(x.b.items)} {string.debug(p1.b.items)}")?
+  let p2 = x
+  x.b.items.push(x.b.items.len() + x.w)
+  io.console.print(f"reads {string.debug(x.b.items)} {string.debug(p2.b.items)}")?
+  let p3 = x
+  x.b.m.insert("k", 3)
+  x.b.s.insert(4)
+  io.console.print(f"tree {x.b.m.len()} {x.b.s.len()} {p3.b.m.len()} {p3.b.s.len()}")?
+  let p4 = x
+  x.b.grow(5)
+  io.console.print(f"self {string.debug(x.b.items)} {string.debug(p4.b.items)}")?
+  let p5 = x
+  add(mut x.b.items, 6)
+  io.console.print(f"fn {string.debug(x.b.items)} {string.debug(p5.b.items)}")?
+  let p6 = x
+  renew(mut x.b)
+  io.console.print(f"whole {string.debug(x.b.items)} {string.debug(p6.b.items)} {x.b.m.len()}")?
+  let p7 = x
+  apply(fn(mut l: List<Int>) -> () { l.push(8) }, mut x.b.items)
+  let f = fn(mut l: List<Int>) -> () { l.push(9) }
+  f(mut x.b.items)
+  io.console.print(f"lambda {string.debug(x.b.items)} {string.debug(p7.b.items)}")?
+  let p8 = x
+  let old = x.b.items.replace(0, 71)
+  let gone = x.b.items.remove(1)
+  x.b.items.append([10, 11])
+  let _ = x.b.m.remove("k")
+  x.b.s.remove(4)
+  io.console.print(f"more {string.debug(old)} {string.debug(gone)} {string.debug(x.b.items)} {string.debug(p8.b.items)} {x.b.m.len()} {p8.b.m.len()} {x.b.s.len()} {p8.b.s.len()}")?
+  var t = T(t: U(u: V(back: None, items: [z]), m: 2), n: 3)
+  let keep = t.t
+  t.t.u.items.push(1)
+  let whole = t
+  t.t.u.items.push(2)
+  io.console.print(f"nested {string.debug(t.t.u.items)} {string.debug(keep.u.items)} {string.debug(whole.t.u.items)}")?
+  return Ok(())
+}

@@ -1,0 +1,12 @@
+module app
+
+// `Err("x")` compared with a `Result` gets its `Ok` type from the other
+// operand, which lowering does not pass on; its payload names only the
+// error type, so `agl build` refuses it under BK-4 (design 783). `agl run`
+// runs it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r: Result<Int, String> = Ok(1)
+  let e1 = Err("x") == r
+  io.console.print(f"{e1}")?
+  return Ok(())
+}

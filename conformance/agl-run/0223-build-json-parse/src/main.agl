@@ -1,0 +1,58 @@
+module app
+
+import std.json
+import std.string
+
+// `json.parse` reads any JSON text into a `json.Value` (JS-1, JS-6, JS-7),
+// and `parse`, `encode` and `decode` are std function values (BK-63): the
+// compiled build prints what `agl run` prints.
+pub type Pair = { first: Int, second: String }
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+fn parses(io: Io, parse: fn(String) -> Result<json.Value, json.Error>) -> Result<(), Cancelled> {
+  line(io, "null", text: string.debug(parse("null")))?
+  line(io, "bool", text: string.debug(parse(" true ")))?
+  line(io, "number", text: string.debug(parse("-12.5e1")))?
+  line(io, "int number", text: string.debug(parse("9007199254740993")))?
+  line(io, "string", text: string.debug(parse("\"a\\u00e9\\ud83d\\ude00\"")))?
+  line(io, "array", text: string.debug(parse("[1, 2.5, \"s\", true, null]")))?
+  line(io, "object", text: string.debug(parse(" {\"b\": {}, \"a\": [[]]} ")))?
+  line(io, "unknown shapes", text: string.debug(parse("{\"tag\":\"Null\"}")))?
+  line(io, "empty key", text: string.debug(parse("{\"\":0}")))?
+  line(io, "deep", text: string.debug(parse("[[[[[]]]]]")))?
+  line(io, "unsorted keys", text: string.debug(parse("{\"z\":1,\"y\":2,\"x\":3}")))?
+  return Ok(())
+}
+
+fn failures(io: Io, parse: fn(String) -> Result<json.Value, json.Error>) -> Result<(), Cancelled> {
+  line(io, "empty", text: string.debug(parse("")))?
+  line(io, "trailing", text: string.debug(parse("[1] x")))?
+  line(io, "past float", text: string.debug(parse("1e400")))?
+  line(io, "past float negative", text: string.debug(parse("[-1e400]")))?
+  line(io, "duplicate", text: string.debug(parse("{\"a\":1,\"a\":2}")))?
+  line(io, "bad", text: string.debug(parse("{\"a\":\n }")))?
+  line(io, "surrogate", text: string.debug(parse("\"\\ud800\"")))?
+  line(io, "bom", text: string.debug(parse("\u{FEFF}1")))?
+  line(io, "nan", text: string.debug(parse("NaN")))?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  parses(io, json.parse)?
+  failures(io, json.parse)?
+  let enc: fn(Pair) -> String = json.encode
+  line(io, "encode value", text: enc(Pair(first: 1, second: "x")))?
+  let dec: fn(String) -> Result<Pair, json.Error> = json.decode
+  line(io, "decode value", text: string.debug(dec("{\"first\":2,\"second\":\"y\"}")))?
+  line(io, "decode value fails", text: string.debug(dec("{\"first\":2}")))?
+  let encs: fn(List<Int>) -> String = json.encode
+  let texts = [[1], [2, 3]].map(encs)
+  line(io, "encode in map", text: string.debug(texts))?
+  let parsed = ["1", "[", "{}"].map(json.parse)
+  line(io, "parse in map", text: string.debug(parsed))?
+  return Ok(())
+}

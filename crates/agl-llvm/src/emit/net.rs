@@ -3,7 +3,8 @@
 //! `Conn.split` and `Conn.reader`, each a call into `agl-rt`'s `net`
 //! that returns a code this module turns into the `Result`, and
 //! `net.serve`, emitted inline as `agl run` runs it. Under the real `Io`
-//! each is refused at build time (BK-4), and `Net.only` always (#791).
+//! each is refused at build time (BK-4). `Net.only` makes a view of the
+//! capability's scope that the runtime checks hosts against (design 791).
 //! `std.http` is in `http.rs`; its `serve` shares the loop here.
 
 use super::closure::FN_LTY;
@@ -19,6 +20,7 @@ pub(super) const REFUSED: i32 = 2;
 pub(super) const UNREACHABLE: i32 = 3;
 pub(super) const FAILED: i32 = 4;
 pub(super) const RESET: i32 = 5;
+pub(super) const DENIED: i32 = 6;
 
 impl Fn<'_, '_> {
     /// `owner.name` of `Net`, `Listener`, `Conn` or `net.serve` on the
@@ -28,13 +30,22 @@ impl Fn<'_, '_> {
         if owner == "http" {
             return self.http_member(name, vals, loc);
         }
-        if (owner, name) == ("Net", "only") {
-            return no("`Net.only`", Some(loc));
-        }
         if self.m.opts.simulate.is_none() {
             return no(format!("`{owner}.{name}` under the real `Io`"), Some(loc));
         }
         match (owner, name, vals) {
+            ("Net", "only", [io, hosts]) => {
+                let es = self.esize(&ValTy::Str)?;
+                let v = self.t();
+                self.line(&format!(
+                    "{v} = call ptr @agl_rt_net_only(ptr {}, ptr {}, i64 {es})",
+                    io.op, hosts.op
+                ));
+                Ok(V {
+                    op: v,
+                    ty: io.ty.clone(),
+                })
+            }
             ("Net", "listen" | "connect", [io, host, port]) => {
                 self.net_open(name, io, host, port, loc)
             }
@@ -143,6 +154,13 @@ impl Fn<'_, '_> {
                 CANCELLED => Some(self.build(&cancelled, Some(0), &[])?),
                 REFUSED => Some(self.net_err("Refused", &[], loc)?),
                 UNREACHABLE => Some(self.net_err("Unreachable", &[], loc)?),
+                DENIED => {
+                    let Some(why) = why else {
+                        return no("a net call's host", Some(loc));
+                    };
+                    let h = self.load(ValTy::Str, why)?;
+                    Some(self.net_err("Denied", &[h], loc)?)
+                }
                 _ => {
                     let Some(why) = why else {
                         return no("a net call's reason", Some(loc));
@@ -179,12 +197,16 @@ impl Fn<'_, '_> {
     /// the capability's scope.
     fn net_open(&mut self, name: &str, io: &V, host: &V, port: &V, loc: Loc) -> R<V> {
         let (ok, site, codes): (_, _, &[i32]) = if name == "listen" {
-            (ValTy::Listener, Site::Listen, &[OK, CANCELLED, FAILED])
+            (
+                ValTy::Listener,
+                Site::Listen,
+                &[OK, CANCELLED, FAILED, DENIED],
+            )
         } else {
             (
                 ValTy::Conn,
                 Site::Connect,
-                &[OK, CANCELLED, REFUSED, UNREACHABLE, FAILED],
+                &[OK, CANCELLED, REFUSED, UNREACHABLE, FAILED, DENIED],
             )
         };
         let hp = self.spill(host)?;

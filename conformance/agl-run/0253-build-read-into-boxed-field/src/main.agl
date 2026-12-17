@@ -1,0 +1,26 @@
+module app
+
+import std.stream
+import std.string
+
+// `read_into` and `fill` with a `mut` buffer whose place passes through a
+// boxed field (BK-12, BK-77): a shared box is copied, so `y` keeps its old
+// bytes; an unshared one is written in place.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, buf: Bytes }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("abcdef".to_bytes()), buffer: 2)
+  var x = A(b: B(a: None, buf: f"old{args.len()}".to_bytes()), w: 0)
+  let y = x
+  let n1 = r.read_into(mut x.b.buf, max: 2)?
+  io.console.print(f"{string.debug(n1)} {string.debug(x.b.buf)} {string.debug(y.b.buf)}")?
+  let n2 = r.fill(mut x.b.buf, max: 3)?
+  io.console.print(f"{string.debug(n2)} {string.debug(x.b.buf)} {string.debug(y.b.buf)}")?
+  let m = stream.memory("xyz".to_bytes())
+  let z = x
+  let n3 = m.fill(mut x.b.buf, max: 2)?
+  io.console.print(f"{string.debug(n3)} {string.debug(x.b.buf)} {string.debug(z.b.buf)}")?
+  return Ok(())
+}

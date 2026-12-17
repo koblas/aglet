@@ -1,0 +1,18 @@
+module app
+
+// The clause reads `old(x)`, the entry value, and `x`, the value on
+// return; the report still shows `x` as it was on entry (BK-88).
+fn twice(x: mut Int) -> Int
+  ensures x == old(x) + 2
+{
+  x = x + 1
+  return x
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  var x = 1
+  let n = twice(mut x)
+  io.console.print(f"{n}")?
+  return Ok(())
+}

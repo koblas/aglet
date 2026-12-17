@@ -1,0 +1,4 @@
+error: Denied("Svc.Test")
+  return trace:
+    src/main.agl:11:11  connect
+    src/main.agl:11:50  ?

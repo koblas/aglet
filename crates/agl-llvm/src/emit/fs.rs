@@ -3,10 +3,14 @@
 //! 736). Each member is a switch point first, as `agl run`'s natives are:
 //! a cancelled scope gives `Err(Cancelled)` before the file system is
 //! touched. An `Fs` member is then one call into `agl-rt` `sim/fs.rs`, the
-//! world's in-memory file system; the simulated standard input is empty.
-//! A member's `Err` starts its return trace at the call (AR-2). A build
-//! under the real `Io` refuses them all (BK-4).
+//! world's in-memory file system, through the capability's token: `dir`
+//! and `read_only` make a view's token, without an io point (DOC-SPEC 8
+//! "Narrowing"; design 782), and `open` and `create` give runtime file
+//! streams. The simulated standard input is empty. A member's `Err`
+//! starts its return trace at the call (AR-2). A build under the real
+//! `Io` refuses them all (BK-4).
 
+use super::stream::BUFFER;
 use super::{Fn, R, SITE_KINDS, Site, V, no};
 use agl_ir::{IntTy, Loc, Shape, ValTy};
 
@@ -14,9 +18,10 @@ use agl_ir::{IntTy, Loc, Shape, ValTy};
 /// outcome `1 + k` is variant `k`, and `0` is `Ok`.
 const VARIANTS: [&str; 4] = ["NotFound", "Denied", "Exists", "Failed"];
 
-/// The compiled `Fs` members: name, arguments after the receiver, what it
-/// calls and its return-trace site. Each is a switch point (TK-3).
-const MEMBERS: [(&str, usize, Op, Site); 9] = [
+/// The compiled `Fs` members but the views: name, arguments after the
+/// receiver, what it calls and its return-trace site. Each is a switch
+/// point (TK-3).
+const MEMBERS: [(&str, usize, Op, Site); 11] = [
     ("read_string", 1, Op::Read { text: true }, Site::ReadString),
     ("read_bytes", 1, Op::Read { text: false }, Site::ReadBytes),
     ("write_string", 2, Op::Write, Site::WriteString),
@@ -26,9 +31,12 @@ const MEMBERS: [(&str, usize, Op, Site); 9] = [
     ("remove", 1, Op::Remove, Site::Remove),
     ("make_dir", 1, Op::MakeDir, Site::MakeDir),
     ("rename", 2, Op::Rename, Site::Rename),
+    ("open", 1, Op::Open, Site::Open),
+    ("create", 1, Op::Create, Site::Create),
 ];
 
-/// Whether `Fs.name` is a compiled member, and so a switch point.
+/// Whether `Fs.name` is a compiled member that is a switch point: not
+/// `dir` nor `read_only`, which only make a view.
 pub(super) fn is_member(name: &str) -> bool {
     MEMBERS.iter().any(|m| m.0 == name)
 }
@@ -46,6 +54,10 @@ enum Op {
     Remove,
     MakeDir,
     Rename,
+    /// A reader over the file as it is now.
+    Open,
+    /// A writer publishing the file at `finish`.
+    Create,
 }
 
 impl Fn<'_, '_> {
@@ -58,6 +70,24 @@ impl Fn<'_, '_> {
         let (Some(io), args) = (vals.first(), vals.get(1..).unwrap_or_default()) else {
             return refuse();
         };
+        // A view is a token of its own, made without an io point
+        // (`agl-rt` `sim/fs.rs` `View`).
+        let view = match (name, args) {
+            ("dir", [p]) => {
+                let pp = self.spill(p)?;
+                Some(format!("agl_rt_fs_dir(ptr {}, ptr {pp})", io.op))
+            }
+            ("read_only", []) => Some(format!("agl_rt_fs_read_only(ptr {})", io.op)),
+            _ => None,
+        };
+        if let Some(call) = view {
+            let t = self.t();
+            self.line(&format!("{t} = call ptr @{call}"));
+            return Ok(V {
+                op: t,
+                ty: ValTy::Io,
+            });
+        }
         let Some(&(_, _, op, site)) = MEMBERS.iter().find(|m| m.0 == name && m.1 == args.len())
         else {
             return refuse();
@@ -71,6 +101,8 @@ impl Fn<'_, '_> {
             (Op::Read { text: false }, _) => ValTy::Bytes,
             (Op::List, Some(e)) => ValTy::List(Box::new(e.clone())),
             (Op::Stat, Some(e)) => e.clone(),
+            (Op::Open, _) => ValTy::Reader,
+            (Op::Create, _) => ValTy::Writer,
             _ => ValTy::Unit,
         };
         let err = self.fs_error_ty(loc)?;
@@ -85,7 +117,8 @@ impl Fn<'_, '_> {
         let go = self.cancelled_or_go(io, &res, (&slot, &done), trace, loc)?;
         self.start(&go);
 
-        let mut ptrs = Vec::with_capacity(args.len());
+        // The token first: a view's, or the whole file system's.
+        let mut ptrs = vec![format!("ptr {}", io.op)];
         for a in args {
             ptrs.push(format!("ptr {}", self.spill(a)?));
         }
@@ -97,9 +130,29 @@ impl Fn<'_, '_> {
                 (Some(self.alloca(&el)), Some(self.entry_shape(e, loc)?))
             }
             (Op::List, Some(e)) => (Some(self.alloca("ptr")), Some(self.entry_shape(e, loc)?)),
+            (Op::Open | Op::Create, _) => (Some(self.alloca("ptr")), None),
             _ => (None, None),
         };
         let call = match op {
+            Op::Open => {
+                let (stopped, eb) = self.stream_stopped(loc)?;
+                format!(
+                    "agl_rt_fs_open({}, ptr {stopped}, i64 {eb}, i64 {BUFFER}, ptr {}",
+                    ptrs.join(", "),
+                    value.clone().unwrap_or_default()
+                )
+            }
+            Op::Create => {
+                let Some(shown) = args.first() else {
+                    return refuse();
+                };
+                let (errs, eb, er, ed) = self.file_errors(shown, loc)?;
+                format!(
+                    "agl_rt_fs_create({}, ptr {errs}, i64 {eb}, ptr {er}, ptr {ed}, i64 {BUFFER}, ptr {}",
+                    ptrs.join(", "),
+                    value.clone().unwrap_or_default()
+                )
+            }
             Op::Read { text } => format!(
                 "agl_rt_fs_read({}, i32 {}",
                 ptrs.join(", "),
@@ -227,6 +280,55 @@ impl Fn<'_, '_> {
         ));
         self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {trace})"));
         Ok(())
+    }
+
+    /// `Cancelled` as `stream.Error | Cancelled` in a slot, which holds no
+    /// count, and that type's size in bytes: what a file reader's fill
+    /// gives when its scope stops.
+    fn stream_stopped(&mut self, loc: Loc) -> R<(String, u64)> {
+        let err = self.stream_error_ty(loc)?;
+        let c = self.build(&self.cancelled_ty(), Some(0), &[])?;
+        let c = self.coerce(c, &err, Some(loc))?;
+        let cp = self.spill(&c)?;
+        let (_, eb) = self.m.layout(&err, 0)?;
+        Ok((cp, eb))
+    }
+
+    /// The errors a file writer's sink gives, built here so the runtime
+    /// builds no sum (`agl-rt` `sim/fs.rs` `FileOut`): `Cancelled`,
+    /// `stream.File(fs.NotFound(shown))` and `stream.File(fs.Failed("is a
+    /// directory"))` as `stream.Error | Cancelled`, `eb` bytes apart in
+    /// one slot, which the runtime takes; `eb`, and that type's retain
+    /// and release.
+    fn file_errors(&mut self, shown: &V, loc: Loc) -> R<(String, u64, String, String)> {
+        let err = self.stream_error_ty(loc)?;
+        let Some(e) = self.m.prog.std_type("fs.Error") else {
+            return no("`fs.Error`", Some(loc));
+        };
+        let fe = ValTy::Named {
+            ty: e,
+            args: Vec::new(),
+        };
+        let c = self.build(&self.cancelled_ty(), Some(0), &[])?;
+        let stopped = self.coerce(c, &err, Some(loc))?;
+        // The sink holds its own owner of the path.
+        self.retain(shown)?;
+        let nf = self.fs_err("NotFound", shown.clone(), &fe, loc)?;
+        let gone = self.stream_err("File", &[nf], &err, loc)?;
+        let why = self.lit(b"is a directory");
+        let fd = self.fs_err("Failed", why, &fe, loc)?;
+        let is_dir = self.stream_err("File", &[fd], &err, loc)?;
+        let (_, eb) = self.m.layout(&err, 0)?;
+        let el = self.lty(&err)?;
+        let slot = self.alloca(&format!("[3 x {el}]"));
+        for (k, v) in [stopped, gone, is_dir].iter().enumerate() {
+            let p = self.t();
+            let at = k as u64 * eb;
+            self.line(&format!("{p} = getelementptr i8, ptr {slot}, i64 {at}"));
+            self.line(&format!("store {el} {}, ptr {p}", v.op));
+        }
+        let (er, ed) = (self.retain_fn(&err), self.release_fn(&err));
+        Ok((slot, eb, er, ed))
     }
 
     fn cancelled_ty(&self) -> ValTy {
