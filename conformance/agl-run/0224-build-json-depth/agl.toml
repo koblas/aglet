@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# Encoding writes a 200,000-deep chain in an 8 MiB stack (JS-9, BK-71).
+[bootstrap.limits]
+stack_mib = 8

@@ -19,7 +19,7 @@ use std::fmt::Write as _;
 
 /// The fields of a value, each a pointer and its type, per variant; and
 /// where the tag is, for a sum or union.
-type Parts = (Option<String>, Vec<Vec<(String, ValTy)>>);
+pub(super) type Parts = (Option<String>, Vec<Vec<(String, ValTy)>>);
 
 /// What a helper computes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +87,15 @@ pub(super) enum Helper {
         targs: agl_ir::TypeArgs,
         variant: Option<u32>,
     },
+    /// `void (ptr w, ptr value)`: writes the value to `agl-rt`'s JSON
+    /// writer by the codec ([`Fn::json_enc_body`]; design 803).
+    JsonEnc(agl_ir::CodecId),
+    /// `i1 (ptr doc, i64 node, ptr err, ptr out, i32 site)`: decodes a
+    /// node of `agl-rt`'s JSON document into `out` by the codec, or fills
+    /// `err` and gives false ([`Fn::json_dec_body`]; design 803).
+    JsonDec(agl_ir::CodecId),
+    /// As [`Helper::JsonDec`], for `json.Value` with no codec (`parse`).
+    JsonValue,
 }
 
 impl Module<'_> {
@@ -466,7 +475,7 @@ impl Fn<'_, '_> {
     /// with its type, for each variant (one for a record or tuple), after
     /// following a box when `follow` (else a boxed field's pointer is to
     /// the box pointer); and where the variant's tag is, for a sum.
-    fn parts(&mut self, p: &str, t: &ValTy, follow: bool) -> R<Parts> {
+    pub(super) fn parts(&mut self, p: &str, t: &ValTy, follow: bool) -> R<Parts> {
         let l = self.lty(t)?;
         match t {
             ValTy::Tuple(ts) => {
@@ -933,6 +942,22 @@ impl Fn<'_, '_> {
             } => {
                 maker_sig = me.maker_body(&t, writer, sized, stream)?;
                 (maker_sig.as_str(), Some("ptr"), String::new())
+            }
+            Helper::JsonEnc(c) => {
+                me.json_enc_body(&t, c)?;
+                ("void @h{k}(ptr %w, ptr %p)", None, "ret void".to_string())
+            }
+            Helper::JsonDec(_) | Helper::JsonValue => {
+                let c = match kind {
+                    Helper::JsonDec(c) => Some(c),
+                    _ => None,
+                };
+                me.json_dec_body(&t, c)?;
+                (
+                    "i1 @h{k}(ptr %doc, i64 %n, ptr %err, ptr %out, i32 %site)",
+                    Some("i1"),
+                    String::new(),
+                )
             }
             Helper::StdValue { .. } | Helper::CtorValue { .. } => {
                 let (sig, rl) = me.value_body(&t, kind)?;

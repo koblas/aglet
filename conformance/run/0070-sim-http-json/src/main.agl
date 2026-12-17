@@ -1,0 +1,86 @@
+module app
+
+import std.http
+import std.json
+import std.string
+import std.time
+
+// A seeded `main` serves a handler that answers with `http.json` and a
+// client that reads the body back with `json.decode` (DOC-SPEC 13, JS-11,
+// NH-5): the content type, the encoded body, a body the client cannot
+// decode, and an `Err` from the handler's own `decode` of the request.
+pub type Pct = Int in 0..=100
+
+pub type Reading = { sensor: String, level: Pct, samples: List<Int>, note: Option<String> }
+
+fn serve_reading(io: Io, req: http.Request) -> http.Response {
+  if req.url.ends_with("/bad") {
+    return http.json(200, [1, 2])
+  }
+  if req.method == http.Post {
+    let text = req.body.to_string().or("")
+    match json.decode<Reading>(text) {
+      Ok(r) => return http.json(201, r),
+      Err(e) => return http.json(400, e.message),
+    }
+  }
+  return http.json(200, Reading(sensor: "s-1", level: 40, samples: [3, 1, 2], note: None))
+}
+
+fn header(resp: http.Response, name: String) -> String {
+  for (k, v) in resp.headers {
+    if k == name {
+      return v
+    }
+  }
+  return "(none)"
+}
+
+fn show(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let kind = header(resp, "content-type")
+      let text = resp.body.to_string().or("?")
+      let decoded = json.decode<Reading>(text)
+      f"{resp.status} {kind} {text} -> {string.debug(decoded)}"
+    },
+    Err(http.BadUrl(url)) => f"bad url {url}",
+    Err(http.Connect(_)) => "connect failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) {
+      http.serve(t, host: "api.test", port: 8080, handler: serve_reading)
+    })
+    g.io.clock.sleep(time.ms(1))?
+    let n = g.io.net
+    let post = http.Request(
+      method: http.Post,
+      url: "http://api.test:8080/readings",
+      headers: [("content-type", "application/json")],
+      body: "{\"sensor\":\"s-2\",\"level\":7,\"samples\":[],\"note\":\"x\"}".to_bytes(),
+    )
+    let wrong = http.Request(
+      method: http.Post,
+      url: "http://api.test:8080/readings",
+      headers: [],
+      body: "{\"sensor\":\"s-3\",\"level\":700,\"samples\":[]}".to_bytes(),
+    )
+    let seen = [
+      show(http.get(n, "http://api.test:8080/readings")),
+      show(http.send(n, post)),
+      show(http.send(n, wrong)),
+      show(http.get(n, "http://api.test:8080/bad")),
+    ]
+    server.cancel()
+    return Ok(seen)
+  })?
+  for s in got {
+    io.console.print(s)?
+  }
+  return Ok(())
+}

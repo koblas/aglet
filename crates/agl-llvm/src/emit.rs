@@ -17,6 +17,7 @@ mod float;
 mod fs;
 mod helper;
 mod http;
+mod json;
 mod konst;
 mod list;
 mod net;
@@ -50,7 +51,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 39;
+const SITE_KINDS: usize = 41;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -98,6 +99,10 @@ enum Site {
     Open = 37,
     /// `Fs.create`.
     Create = 38,
+    /// `json.decode`.
+    Decode = 39,
+    /// `json.parse`.
+    Parse = 40,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -134,6 +139,8 @@ struct Proof<'e> {
     count: Option<&'e Known>,
     /// The package source a `Reader.over` or `Reader.sized` is made over.
     stream: Option<agl_ir::StreamImpl>,
+    /// The codec of a JSON member's type argument.
+    codec: Option<agl_ir::CodecId>,
 }
 
 /// An emitted value: an LLVM operand and its type.
@@ -934,6 +941,46 @@ declare void @agl_rt_concat(ptr, ptr, ptr)
 declare void @agl_rt_show_int(ptr, i64, i32)
 declare void @agl_rt_show_duration(ptr, i64, i32)
 declare void @agl_rt_to_rfc3339(ptr, i64)
+declare ptr @agl_rt_jw_new()
+declare void @agl_rt_jw_raw(ptr, ptr, i64)
+declare void @agl_rt_jw_text(ptr, ptr, i64)
+declare void @agl_rt_jw_push(ptr, ptr, ptr)
+declare void @agl_rt_jw_bool(ptr, i1)
+declare void @agl_rt_jw_int(ptr, i64, i32)
+declare void @agl_rt_jw_float(ptr, double, i32)
+declare void @agl_rt_jw_str(ptr, ptr)
+declare void @agl_rt_jw_bytes(ptr, ptr)
+declare void @agl_rt_jw_instant(ptr, i64)
+declare void @agl_rt_jw_list(ptr, ptr, i64, ptr)
+declare void @agl_rt_jw_tree(ptr, ptr, ptr, ptr, i64, i32)
+declare void @agl_rt_jw_run(ptr, ptr)
+declare ptr @agl_rt_je_new()
+declare void @agl_rt_je_free(ptr)
+declare void @agl_rt_je_finish(ptr, ptr, ptr)
+declare void @agl_rt_je_msg(ptr, ptr, i64)
+declare void @agl_rt_je_missing(ptr, ptr, i64)
+declare void @agl_rt_je_index(ptr, i64)
+declare void @agl_rt_je_name(ptr, ptr, i64)
+declare void @agl_rt_je_member(ptr, ptr, i64, i64)
+declare void @agl_rt_je_unknown_tag(ptr, ptr, i64)
+declare ptr @agl_rt_jd_read(ptr, ptr)
+declare void @agl_rt_jd_free(ptr)
+declare i64 @agl_rt_jd_root(ptr)
+declare i32 @agl_rt_jd_kind(ptr, i64)
+declare i64 @agl_rt_jd_item(ptr, i64, i64)
+declare i64 @agl_rt_jd_key(ptr, i64, i64)
+declare i64 @agl_rt_jd_val(ptr, i64, i64)
+declare i64 @agl_rt_jd_member(ptr, i64, ptr, i64)
+declare i1 @agl_rt_jd_str_is(ptr, i64, ptr, i64)
+declare i64 @agl_rt_jd_expect(ptr, i64, ptr, i32, i64)
+declare i64 @agl_rt_jd_tag(ptr, i64, ptr)
+declare i32 @agl_rt_jd_bool(ptr, i64, ptr)
+declare i1 @agl_rt_jd_int(ptr, i64, ptr, i64, i64, i32, ptr, i64, ptr)
+declare i1 @agl_rt_jd_float(ptr, i64, ptr, i32, ptr)
+declare i1 @agl_rt_jd_text(ptr, i64, ptr, i32, ptr)
+declare i1 @agl_rt_jd_instant(ptr, i64, ptr, ptr)
+declare i1 @agl_rt_jd_refine_int(ptr, i64, i32, i64, i64, ptr, i64)
+declare i64 @agl_rt_jd_tree(ptr, ptr, ptr)
 declare void @agl_rt_debug_instant(ptr, i64)
 declare void @agl_rt_debug_seeded(ptr, i64)
 declare i1 @agl_rt_parse_rfc3339(ptr, ptr)
@@ -1792,13 +1839,19 @@ impl<'m, 'p> Fn<'m, 'p> {
                 // Any other sum whose variants carry nothing shows its
                 // variant's name, as its `string.debug` text does.
                 let info = self.m.type_info(*ty)?;
+                let std = self.m.prog.std_types.iter().any(|(_, id)| id == ty);
                 let Shape::Sum(vs) = &info.shape else {
+                    // A std record (`json.Error`) shows as its
+                    // `string.debug` text too (SM-6).
+                    if std && matches!(info.shape, Shape::Record(_)) {
+                        return self.render(v);
+                    }
                     return no(format!("`Show` of `{}`", info.name), loc);
                 };
                 if vs.iter().any(|v| !v.fields.is_empty()) {
                     // A std error type shows as its `string.debug` text,
                     // cut as `agl run` cuts it (decision SM-6).
-                    if self.m.prog.std_types.iter().any(|(_, id)| id == ty) {
+                    if std {
                         return self.render(v);
                     }
                     return no(format!("`Show` of `{}`", info.name), loc);
@@ -2625,12 +2678,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 overflow,
                 count,
                 stream,
-                ..
+                codec,
             } => {
                 let proof = Proof {
                     overflow: *overflow,
                     count: count.as_deref(),
                     stream: *stream,
+                    codec: *codec,
                 };
                 self.std(*op, args, *loc, *ord, want, proof)
             }
@@ -4464,6 +4518,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 _ if (owner, name) == ("Proc", "run") && vals.len() == 2 => {
                     Some(ValTy::List(Box::new(ValTy::Str)))
                 }
+                // The value `json.encode` and `http.json` write, as `None`.
+                _ if (owner, name, vals.len()) == ("json", "encode", 0)
+                    || (owner, name, vals.len()) == ("http", "json", 1) =>
+                {
+                    proof.codec.and_then(|c| self.m.codec_ty(c))
+                }
                 _ => None,
             };
             let v = self.expr(x, w.as_ref())?;
@@ -4538,6 +4598,11 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Fs", _) => self.fs_member(name, vals, loc),
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
             ("Proc", _) => self.proc_member(owner, name, vals, loc),
+            ("json", _) => self.json_member(name, vals, proof.codec, loc),
+            ("http", "json") => match vals {
+                [status, v] => self.http_json(status, v, proof.codec, loc),
+                _ => no("`http.json` with these arguments", Some(loc)),
+            },
             ("Net" | "Listener" | "Conn" | "http", _) | ("net", "serve") => {
                 self.net_member(owner, name, vals, loc)
             }
@@ -4953,7 +5018,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 39);
+        assert_eq!(SITE_KINDS, 41);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4993,6 +5058,8 @@ mod tests {
             (Site::Serve, 36, "serve"),
             (Site::Open, 37, "open"),
             (Site::Create, 38, "create"),
+            (Site::Decode, 39, "decode"),
+            (Site::Parse, 40, "parse"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");

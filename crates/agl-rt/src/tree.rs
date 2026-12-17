@@ -13,6 +13,7 @@
 //! Only this file knows the tree's shape.
 
 use crate::count;
+use crate::grow::Grow;
 use crate::list;
 use crate::list::{Cmp, Retain};
 
@@ -137,6 +138,12 @@ impl Iterator for Walk {
         self.down(node(at).right);
         Some(entry(at))
     }
+}
+
+/// The entries of tree `h`, in key order.
+pub(crate) fn entries(h: *mut u8) -> impl Iterator<Item = *mut u8> {
+    let n = head(h).len.max(0) as usize;
+    Walk::new(head(h).root).take(n)
 }
 
 /// Node `n` as one this owner may write: itself when it has one owner,
@@ -431,6 +438,94 @@ pub extern "C" fn agl_rt_tree_from(l: *mut u8, d: *const Desc) -> *mut u8 {
     h
 }
 
+/// A balanced subtree of entries `es`, already in key order, each copied
+/// into a fresh node; no comparisons. Recursion is as deep as the tree.
+fn from_sorted(d: &Desc, es: &[*mut u8]) -> *mut u8 {
+    let Some((left, rest)) = es.split_at_checked(es.len() / 2) else {
+        return core::ptr::null_mut();
+    };
+    let Some((&mid, right)) = rest.split_first() else {
+        return core::ptr::null_mut();
+    };
+    let n = fresh(d, mid, false);
+    let l = from_sorted(d, left);
+    let r = from_sorted(d, right);
+    let nn = node(n);
+    nn.left = l;
+    nn.right = r;
+    fix(n);
+    n
+}
+
+/// `json.decode`'s `Set` or `Map` of the entries of list `l`, in text
+/// order (DOC-SPEC 13; design 803): sorted by the bottom-up merge
+/// `agl_rt_list_sort` runs, then each adjacent pair compared, as
+/// `agl-interp`'s `sorted` does. Gives -1 with the tree in `out`, each
+/// entry retained; the text index of the later of two equal keys (JS-5);
+/// or -2 when a package `cmp` trapped (design 712).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_jd_tree(l: *mut u8, d: *const Desc, out: *mut *mut u8) -> i64 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let es = esize(d);
+    let n = list::len(l);
+    let at = |i: usize| list::at(l, es, i);
+    let mut src: Grow<usize> = Grow::new();
+    let mut dst: Grow<usize> = Grow::new();
+    for i in 0..n {
+        src.push(i);
+        dst.push(i);
+    }
+    let mut width = 1usize;
+    while width < n {
+        let (s, t) = (src.as_slice(), dst.as_mut_slice());
+        let get = |k: usize| s.get(k).copied().unwrap_or(0);
+        let mut out_at = 0;
+        list::merge_pass(
+            n,
+            width,
+            |b, a| order(d, at(get(b)), at(get(a))) < 0,
+            |k| {
+                if let Some(slot) = t.get_mut(out_at) {
+                    *slot = get(k);
+                }
+                out_at += 1;
+            },
+        );
+        core::mem::swap(&mut src, &mut dst);
+        width = width.saturating_mul(2);
+    }
+    let mut status = -1;
+    for w in src.as_slice().windows(2) {
+        if let [a, b] = *w
+            && order(d, at(a), at(b)) == 0
+        {
+            status = a.max(b) as i64;
+            break;
+        }
+    }
+    if crate::unwind::pending() {
+        status = -2;
+    }
+    if status == -1 {
+        let mut ps: Grow<*mut u8> = Grow::new();
+        for &i in src.as_slice() {
+            let e = at(i);
+            if let Some(r) = d.retain {
+                r(e);
+            }
+            ps.push(e);
+        }
+        let root = from_sorted(d, ps.as_slice());
+        ps.free();
+        // SAFETY: the emitted code passes a slot for the tree.
+        unsafe { out.write(new_tree(root, n as i64)) };
+    }
+    src.free();
+    dst.free();
+    status
+}
+
 /// A new `List` of `size` bytes at `off` of each entry of tree `h`, in
 /// key order, each retained by `retain`.
 #[unsafe(no_mangle)]
@@ -596,6 +691,115 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A list of `[i64; 2]` entries.
+    fn entries_list(es: &[(i64, i64)]) -> *mut u8 {
+        let l = list::new(es.len(), 16);
+        for (i, &(k, v)) in es.iter().enumerate() {
+            // SAFETY: the list holds `es.len()` entries of 16 bytes.
+            unsafe { list::at(l, 16, i).cast::<[i64; 2]>().write([k, v]) };
+        }
+        list::set_len(l, es.len());
+        l
+    }
+
+    #[test]
+    fn decoded_trees_are_sorted_balanced_and_name_the_later_duplicate() {
+        let d = int_map();
+        let keys: Vec<(i64, i64)> = (0..100).map(|i| ((i * 37) % 100, i)).collect();
+        let l = entries_list(&keys);
+        let mut h = core::ptr::null_mut();
+        assert_eq!(agl_rt_jd_tree(l, &d, &mut h), -1);
+        let mut out = Vec::new();
+        check_node(head(h).root, None, None, &mut out);
+        assert_eq!(head(h).len, 100);
+        assert_eq!(
+            out.iter().map(|e| e.0).collect::<Vec<_>>(),
+            (0..100).collect::<Vec<_>>()
+        );
+        // Keys 5, 1, 5, 5: the first tie in sorted order is text 0 and 2.
+        let l = entries_list(&[(5, 0), (1, 1), (5, 2), (5, 3)]);
+        assert_eq!(agl_rt_jd_tree(l, &d, &mut h), 2);
+    }
+
+    std::thread_local! {
+        static CALLS: std::cell::RefCell<Vec<(i64, i64)>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// [`by_key`], noting each pair of keys it is asked about.
+    extern "C" fn by_key_logged(ctx: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        // SAFETY: the entries are `[i64; 2]`, the key first.
+        let pair = unsafe { (*a.cast::<i64>(), *b.cast::<i64>()) };
+        CALLS.with(|c| c.borrow_mut().push(pair));
+        by_key(ctx, a, b)
+    }
+
+    #[test]
+    fn decoded_trees_ask_cmp_what_list_sort_asks() {
+        // The sort frees its scratch list into the quarantine.
+        let _g = crate::count::serial();
+        let keys: Vec<(i64, i64)> = (0..37).map(|i| ((i * 17) % 37, i)).collect();
+        let l = entries_list(&keys);
+        list::agl_rt_list_sort(l, 16, by_key_logged, core::ptr::null_mut(), None);
+        let sorting = CALLS.take();
+        let mut d = int_map();
+        d.cmp = by_key_logged;
+        let mut h = core::ptr::null_mut();
+        assert_eq!(agl_rt_jd_tree(l, &d, &mut h), -1);
+        let decoding = CALLS.take();
+        // The same merge, then each adjacent pair once for a duplicate.
+        assert_eq!(decoding.get(..sorting.len()), Some(&sorting[..]));
+        assert_eq!(decoding.len(), sorting.len() + keys.len() - 1);
+    }
+
+    #[test]
+    fn trees_encode_in_key_order_in_each_form() {
+        use crate::json::agl_rt_jw_tree;
+        use crate::json::tests::{encoded, int_of};
+        let d = int_map();
+        let mut h = core::ptr::null_mut();
+        assert_eq!(
+            agl_rt_jd_tree(entries_list(&[(3, 30), (1, 10), (2, 20)]), &d, &mut h),
+            -1
+        );
+        let empty = agl_rt_tree_new();
+        for (t, mode, want) in [
+            (h, 0, "[1,2,3]"),
+            (h, 2, "[[1,10],[2,20],[3,30]]"),
+            (empty, 0, "[]"),
+            (empty, 1, "{}"),
+            (empty, 2, "[]"),
+            (core::ptr::null_mut(), 0, "[]"),
+            (core::ptr::null_mut(), 1, "{}"),
+        ] {
+            let got = encoded(|w| agl_rt_jw_tree(w, t, Some(int_of), int_of, 8, mode));
+            assert_eq!(got, want, "mode {mode}");
+        }
+        // A `Map<String, Int>`: the key a `Str` at the entry's start.
+        extern "C" fn by_text(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
+            let (a, b) = (crate::sys::bytes(a.cast()), crate::sys::bytes(b.cast()));
+            a.cmp(b) as i32
+        }
+        // An entry: a `Str`'s pointer, offset and length, then the value.
+        let s = |t: &'static str, v: i64| [t.as_ptr() as i64, 0, t.len() as i64, v];
+        let es = [s("b\"", 2), s("a", 1), s("", 0)];
+        let sd = Desc {
+            esize: size_of::<[i64; 4]>() as i64,
+            voff: size_of::<crate::Str>() as i64,
+            cmp: by_text,
+            ..int_map()
+        };
+        let mut sh = core::ptr::null_mut();
+        assert_eq!(
+            agl_rt_jd_tree(crate::json::tests::list_of(&es), &sd, &mut sh),
+            -1
+        );
+        let voff = size_of::<crate::Str>() as i64;
+        assert_eq!(
+            encoded(|w| agl_rt_jw_tree(w, sh, None, int_of, voff, 1)),
+            "{\"\":0,\"a\":1,\"b\\\"\":2}"
+        );
     }
 
     #[test]

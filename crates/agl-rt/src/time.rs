@@ -12,13 +12,13 @@ const NS_PER_SEC: i128 = 1_000_000_000;
 const CAP: usize = 64;
 
 /// Text built in place; bytes past the end are dropped.
-struct Buf {
+pub(crate) struct Buf {
     b: [u8; CAP],
     n: usize,
 }
 
 impl Buf {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Buf { b: [0; CAP], n: 0 }
     }
 
@@ -57,7 +57,7 @@ impl Buf {
         self.push(digits.get(at..).unwrap_or_default());
     }
 
-    fn as_bytes(&self) -> &[u8] {
+    pub(crate) fn as_bytes(&self) -> &[u8] {
         self.b.get(..self.n).unwrap_or_default()
     }
 }
@@ -100,7 +100,7 @@ fn days_in_month(y: i128, m: i128) -> i128 {
 
 /// The instant `ns` (nanoseconds since 1970) as RFC 3339 text in UTC: a
 /// zero fraction is dropped, any other is written with nine digits.
-fn write_rfc3339(ns: i64, out: &mut Buf) {
+pub(crate) fn write_rfc3339(ns: i64, out: &mut Buf) {
     let ns = i128::from(ns);
     let secs = ns.div_euclid(NS_PER_SEC);
     let frac = ns.rem_euclid(NS_PER_SEC);
@@ -130,7 +130,7 @@ fn write_rfc3339(ns: i64, out: &mut Buf) {
 /// Reads `YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM)`; `T` may be `t` or a
 /// space, `Z` may be `z`. `None` for other text and for a time outside
 /// `i64` nanoseconds (decision SM-5).
-fn parse_rfc3339(b: &[u8]) -> Option<i64> {
+pub(crate) fn parse_rfc3339(b: &[u8]) -> Option<i64> {
     let num = |from: usize, len: usize| -> Option<i128> {
         let s = b.get(from..from + len)?;
         let mut n: i128 = 0;

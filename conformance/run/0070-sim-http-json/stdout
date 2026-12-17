@@ -1,0 +1,4 @@
+200 application/json {"sensor":"s-1","level":40,"samples":[3,1,2],"note":null} -> Ok(Reading(sensor: "s-1", level: 40, samples: [3, 1, 2], note: None))
+201 application/json {"sensor":"s-2","level":7,"samples":[],"note":"x"} -> Ok(Reading(sensor: "s-2", level: 7, samples: [], note: Some("x")))
+400 application/json "700 is not a Pct" -> Err(Error(message: "expected an object, found a string", path: ""))
+200 application/json [1,2] -> Err(Error(message: "expected an object, found an array of 2 items", path: ""))

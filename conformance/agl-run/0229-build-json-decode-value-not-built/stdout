@@ -1,0 +1,2 @@
+Ok("ada")
+Err(Error(message: "\"\" is not a Name", path: ""))
