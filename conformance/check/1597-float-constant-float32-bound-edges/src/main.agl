@@ -1,0 +1,61 @@
+module app
+
+// Edges of a `Float32` bound that reads a `Float` constant (BK-91).
+let third: Float = 0.3
+
+let m: Float = 1.0
+
+// Past `Float`'s range on its own, as a `Float`; read as a `Float32`
+// bound, its value rounds to infinity.
+let big: Float = 1.0e308 * 10.0
+
+type Lim = { a: Int }
+
+impl Lim {
+  let third: Float = 0.3
+}
+
+// `third * 3.0` rounds once to `0.89999998`, the `Float32` value of `0.9`.
+type Empty = Float32 in 0.9..<third * 3.0
+
+type UpToNine = Float32 in 0.0..=third * 3.0
+
+// A level whose bound lies past its base's once-rounded bound.
+type Over = UpToNine in 0.0..=0.90000004
+
+type BelowNine = Float32 in 0.0..<Lim.third * 3.0
+
+fn below_nine() -> BelowNine { 0.9 }
+
+// A literal past `Float`'s range is the root cause, at the literal.
+type PastFloat = Float32 in 0.0..=m * 1.0e999
+
+// A constant whose value is infinite: at the bound.
+type ByBig = Float32 in 0.0..=big
+
+// A bound that does not fold is typed as a `Float`: a `Float32` constant
+// in it is a mismatch, at the constant.
+let k: Float32 = 2.0
+
+type KOverM = Float32 in 0.0..=k / m
+
+type MOverK = Float32 in 0.0..=m / k
+
+// A `Float` step that gives NaN.
+let big2: Float = 1.0e308
+
+type NotANumber = Float32 in 0.0..=big2 * 10.0 - big2 * 10.0
+
+// A `Float` constant whose initializer reads a `Float32` constant: one
+// diagnostic, in the initializer; none at the bound.
+let q: Float = k * 2.0
+
+type ByQ = Float32 in 0.0..=m * q
+
+// A `Float` constant whose own literal is past `Float`'s range: one
+// diagnostic, at that literal; none at the bounds that read it.
+let huge: Float = 1.0e999
+
+type ByHuge = Float32 in 0.0..=huge
+
+type ByHugeTwice = Float32 in 0.0..=huge * 2.0

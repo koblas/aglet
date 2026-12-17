@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "this bound reads a `Float` constant, so it is a `Float`, and `k` is a `Float32`; nothing converts it implicitly",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 14
+      }
+    }
+  }
+]

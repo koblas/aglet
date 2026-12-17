@@ -1,0 +1,15 @@
+module app
+
+// A `Float` constant read as `Type.name` folds like one read by name: the
+// bound is a `Float` expression, rounded once to `Float32` (BK-91).
+type Lim = { a: Int }
+
+impl Lim {
+  let third: Float = 0.3
+}
+
+// `Lim.third * 3.0` rounds once to `0.89999998`, the `Float32` value of
+// `0.9`, so `0.9` lies in range.
+type FromNine = Float32 in Lim.third * 3.0..
+
+fn from_nine() -> FromNine { 0.9 }

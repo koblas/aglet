@@ -1,0 +1,39 @@
+module app
+
+// A `Float32` bound that reads a `Float` constant is a `Float` expression,
+// rounded once to `Float32` (BK-91, ruling #825).
+let m: Float = 1.0
+
+let third: Float = 0.3
+
+let k: Float32 = 2.0
+
+let i: Int = 1
+
+// Its value rounds to infinity: the bound is the root cause, since
+// `4.0e38` is a legal `Float` literal.
+type Past = Float32 in 0.0..=m * 4.0e38
+
+// A `Float` step that overflows is past `Float32`'s range too.
+type Huge = Float32 in 0.0..=m * 1.0e308 * 10.0
+
+// A `Float32` constant in a `Float` expression: no implicit widening.
+type Mixed = Float32 in 0.0..<k * m
+
+// A constant of a non-float root.
+type ByInt = Float32 in 0.0..=i
+
+// `third * 3.0` rounds once to `0.89999998`, the `Float32` value of
+// `0.9`: `0.9` is not below it.
+type BelowNine = Float32 in 0.0..<third * 3.0
+
+fn below_nine() -> BelowNine { 0.9 }
+
+// No diagnostic on uses of a bad bound.
+fn past() -> Past { 1.0 }
+
+fn huge() -> Huge { 1.0 }
+
+fn mixed() -> Mixed { 1.0 }
+
+fn by_int() -> ByInt { 1.0 }

@@ -1,0 +1,49 @@
+module app
+
+// A `Float` constant, or a `+ - *` fold over `Float` constants and
+// literals, bounds a `Float32` range: the bound is a `Float` expression,
+// and its `Float` value is rounded once to `Float32` (BK-91, ruling #825).
+let m: Float = 1.0
+
+let third: Float = 0.3
+
+type Plain = Float32 in 0.0..=m
+
+type Twice = Float32 in 0.0..=m * 2.0
+
+type Before = Float32 in 0.0..=2.0 * m
+
+type Around = Float32 in -m..=m + 0.5
+
+// `4.0e38` is a `Float` literal here; the bound is `2.0e38`, which fits.
+type Wide = Float32 in 0.0..=m * 4.0e38 * 0.5
+
+// `third * 3.0` is `0.9000000000000001` as a `Float`, which rounds once to
+// `0.89999998`, the `Float32` value of `0.9`; rounded at each step it
+// would be `0.90000004`, and `0.9` would lie below it.
+type FromNine = Float32 in third * 3.0..
+
+// A `Float` constant folded from another, and a level over such a type.
+let doubled: Float = m * 2.0
+
+type ByDoubled = Float32 in 0.0..=doubled
+
+type Inner = Twice in 0.5..=m + 0.5
+
+fn plain() -> Plain { 1.0 }
+
+fn twice() -> Twice { 2.0 }
+
+fn before() -> Before { 2.0 }
+
+fn around() -> Around {
+  -1.0
+}
+
+fn wide() -> Wide { 2.0e38 }
+
+fn from_nine() -> FromNine { 0.9 }
+
+fn by_doubled() -> ByDoubled { 2.0 }
+
+fn inner() -> Inner { 1.5 }

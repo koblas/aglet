@@ -1124,6 +1124,32 @@ fn bound_path<'a>(
     }
 }
 
+/// The type of the std constant expression `n` of `unit` names in a
+/// bound, through a qualifier that imports a std module (`math.pi`).
+pub(crate) fn bound_std_constant<'a>(
+    env: &'a Env<'_>,
+    ast: &crate::syntax::Ast<'_>,
+    unit: usize,
+    n: u32,
+) -> Option<&'a Ty> {
+    if ast.kind(n)? != SyntaxKind::FieldExpr {
+        return None;
+    }
+    let q = ast
+        .nodes(n)
+        .next()
+        .filter(|&q| ast.kind(q) == Some(SyntaxKind::NameExpr))?;
+    let qual = ast.text(ast.lower(q)?);
+    let module = env.module_of(unit)?;
+    if env.table(module)?.lower.contains_key(qual) {
+        return None;
+    }
+    match env.import(unit, qual)? {
+        crate::imports::Target::Std(sm) => env.std.constant(sm.name, ast.text(ast.lower(n)?)),
+        _ => None,
+    }
+}
+
 /// The node of unit `u` whose declaration holds `span`. `nodes` is in
 /// unit and source order, and declarations do not nest.
 fn holder(nodes: &[Node], u: usize, span: Span) -> Option<usize> {

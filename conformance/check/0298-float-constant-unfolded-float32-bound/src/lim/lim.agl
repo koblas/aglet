@@ -1,0 +1,3 @@
+module app.lim
+
+pub let third: Float = 0.3

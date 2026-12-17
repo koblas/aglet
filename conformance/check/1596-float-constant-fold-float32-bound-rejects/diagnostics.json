@@ -1,0 +1,118 @@
+[
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`m * 4.0e38` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`m * 1.0e308 * 10.0` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "this bound reads a `Float` constant, so it is a `Float`, and `k` is a `Float32`; nothing converts it implicitly",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "a bound of a refinement of `Float32` is a `Float`, and `i` is an `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "BelowNine.of(0.9)",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "check it with `BelowNine.of`, which returns an `Option<BelowNine>`"
+      }
+    ],
+    "message": "this literal does not fit `BelowNine`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 30
+      }
+    }
+  }
+]
