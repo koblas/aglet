@@ -1,0 +1,78 @@
+module app
+
+// A `Float32` range bound that is no finite `Float32` value is an error
+// (BK-90, amending BK-89): one diagnostic per bound, none on uses.
+type Big = Float32 in 0.0..=3.5e38
+
+fn half() -> Big { 0.5 }
+
+type Low = Float32 in -3.5e38..
+
+type Open = Float32 in 0.0..<3.5e38
+
+// Past the halfway point to the next power of two: rounds to infinity.
+type Halfway = Float32 in 0.0..=3.4028236e38
+
+// A level over a rejected type, with its own bound past the range.
+type Lower = Low in -3.6e38..
+
+// A step that leaves `Float32`'s range.
+type Step = Float32 in 0.0..=2.0e38 * 2.0
+
+// A `Float32` constant whose value is infinite, on a `Float32` range and,
+// at the constant's own root, on a `Float` range.
+let k: Float32 = 2.0e38 * 2.0
+
+type ByK = Float32 in 0.0..=k
+
+type Wide = Float in 0.0..=k
+
+// `k - k` is NaN.
+type NotANumber = Float32 in 0.0..=k - k
+
+// A constant whose own literal is out of range: that literal is the one
+// diagnostic, the bound gets none.
+let j: Float32 = 3.5e38
+
+type ByJ = Float32 in 0.0..=j
+
+// A `Float` bound past `Float`'s range.
+type Huge = Float in 0.0..=1.0e999
+
+// A plain literal past the halfway point is out of range, as before.
+let past: Float32 = 3.4028236e38
+
+// A literal past the range inside a larger bound is the root cause, at the
+// literal, however it is combined, negated or parenthesised.
+type A = Float32 in 0.0..=3.5e38 * 0.5
+
+// `agl fmt` keeps these parentheses (it drops them from `-(3.5e38)`).
+type F = Float32 in -(-3.5e38)..
+
+// A `Float` constant past binary32's range, read as a `Float32` bound, is
+// rounded to an infinity (ruling pending, #825).
+let f2: Float = 3.4028236e38
+
+type X2 = Float32 in 0.0..=f2
+
+// `Float`'s own range, low end.
+type G = Float in -1.0e999..
+
+// `j` is a `Float32` with an error of its own: no diagnostic here.
+type JW = Float in 0.0..=j
+
+fn n() -> NotANumber { 0.5 }
+
+// A level over a type with a NaN bound: no diagnostic on it or its uses.
+type OverNaN = NotANumber in 0.0..=1.0
+
+fn over_nan() -> OverNaN { 0.5 }
+
+fn s() -> Step { 0.5 }
+
+fn uses(x: Float32) -> Bool {
+  let _ = half()
+  let _ = n()
+  let _ = s()
+  return Big.of(x).is_some() && Step.of(x).is_some() && NotANumber.of(x).is_some()
+}

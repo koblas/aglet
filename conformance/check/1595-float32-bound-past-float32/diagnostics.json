@@ -1,0 +1,306 @@
+[
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`3.5e38` lies outside `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`-3.5e38` lies outside `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`3.5e38` lies outside `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`3.4028236e38` lies outside `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`-3.6e38` lies outside `Float32`, the root of `Low`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`2.0e38 * 2.0` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`k` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`k` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`k - k` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "this literal is out of range for `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`1.0e999` lies outside `Float`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "this literal is out of range for `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`3.5e38` lies outside `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`-3.5e38` lies outside `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`f2` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`-1.0e999` lies outside `Float`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 59
+      }
+    }
+  }
+]

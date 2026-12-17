@@ -388,7 +388,8 @@ impl Origin {
 pub(crate) enum LitValue {
     /// An integer's magnitude, `None` above u64.
     Int(Option<u64>),
-    Float(f64),
+    /// A float's value, and its text read once as a `Float32` (SR-20).
+    Float(f64, f32),
 }
 
 /// One number literal governed by a literal variable.
@@ -445,7 +446,7 @@ impl Table {
     pub(crate) fn literal(&mut self, lit: Lit) -> u32 {
         let origin = match lit.value {
             LitValue::Int(_) => Origin::IntLit,
-            LitValue::Float(_) => Origin::FloatLit,
+            LitValue::Float(..) => Origin::FloatLit,
         };
         let v = u32::try_from(self.vars.len()).unwrap_or(u32::MAX);
         self.vars.push((None, origin));

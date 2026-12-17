@@ -1,0 +1,56 @@
+module app
+
+// A `Float32` bound that rounds to `Float32`'s largest finite value, or
+// less, is a bound (BK-90): only one past it is an error.
+type Top = Float32 in 0.0..=3.4028235e38
+
+fn top() -> Top { 3.4028235e38 }
+
+// The same text is a `Float32` literal: it is `Float32`'s largest value,
+// as `string.debug` prints it.
+let largest: Float32 = 3.4028235e38
+
+let near_largest: Float32 = 3.40282356e38
+
+let separated: Float32 = 3.402_823_5e38
+
+// Below the halfway point to the next power of two: rounds down to the
+// largest finite value.
+type Near = Float32 in 0.0..=3.40282356e38
+
+fn near() -> Near { 1.0 }
+
+type Bottom = Float32 in -3.4028235e38..
+
+fn bottom() -> Bottom {
+  -1.0
+}
+
+// A `Float` range is not `Float32`'s: `3.5e38` is a `Float`.
+type Wide = Float in 0.0..=3.5e38
+
+fn wide() -> Wide { 3.4e38 }
+
+// `Float`'s largest finite value, at either end, is a `Float` bound.
+type FMax = Float in 0.0..=1.7976931348623157e308
+
+type FMin = Float in -1.7976931348623157e308..
+
+fn fmax() -> FMax { 1.0 }
+
+fn fmin() -> FMin {
+  -1.0
+}
+
+// A fold that stays within `Float32`'s range.
+type Folded = Float32 in 0.0..=1.0e38 * 3.0
+
+fn folded() -> Folded { 2.0e38 }
+
+// A `Float32` constant bounds a `Float` range by its `Float32` value:
+// `0.1 * 0.1` is `0.0100000007`.
+let c: Float32 = 0.1 * 0.1
+
+type T = Float in 0.0..=c
+
+fn under_c() -> T { 0.0100000005 }

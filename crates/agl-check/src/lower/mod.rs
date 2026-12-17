@@ -872,6 +872,10 @@ pub(crate) enum Fault {
     /// A value past the `i128` the bound is computed in (E0201), at the
     /// whole bound: it lies past every integer type.
     Overflow(Span),
+    /// A float literal, as written, that rounds to an infinity at root
+    /// `Prim` (E0201, BK-90): the literal is the root cause, wherever in
+    /// the bound it stands.
+    Outside(Span, String, Prim),
 }
 
 /// Where an expression is folded: its unit, the root type its value has,
@@ -1054,8 +1058,8 @@ fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
 
 /// Bound `n`, worth `v` as a `Float`, as a `Float32` bound: a literal's
 /// text rounded once to binary32 (BK-89), any other bound `v` rounded.
-/// One past binary32's range rounds to an infinity: a `Float32` range
-/// means its rounded ends (#818).
+/// One past binary32's range rounds to an infinity, which the bound check
+/// rejects (BK-90).
 pub(crate) fn float32_bound(ast: &Ast<'_>, n: u32, v: f64) -> f64 {
     float32_literal(ast, n).unwrap_or_else(|| to_float32(v))
 }
@@ -1193,7 +1197,10 @@ fn apply(env: &Env<'_>, op: Punct, l: Fold, r: Fold, rhs: u32, at: FoldAt, top: 
                 Punct::Star => a * b,
                 _ => return Fold::Unknown,
             });
-            if v.is_finite() {
+            // A `Float32` step keeps an infinity or NaN, as `agl run`
+            // computes it, for the bound check to reject (BK-90); a
+            // `Float` one is not folded (TL-11f).
+            if v.is_finite() || at.want == Prim::Float32 {
                 Fold::Value(Num::Float(v))
             } else {
                 Fold::Unknown
@@ -1425,9 +1432,16 @@ fn literal(ast: &Ast<'_>, n: u32, at: FoldAt, bad: impl Fn(Fault) -> Option<Next
         }
         // A `Float32` bound is the literal's text rounded once to
         // binary32, as `agl run` reads it (BK-89); one past binary32's
-        // range is an infinity, which a step on it does not fold.
+        // range is an infinity: the literal is the bound's fault, reported
+        // at the literal however it is negated, parenthesised or combined
+        // (BK-90). Inside a constant's initializer the constant's own
+        // literal check reports it instead (`bad` gives a misfit).
         (BoundLit::Float(v), true) if at.want == Prim::Float32 => {
-            Fold::Value(Num::Float(float32_bound(ast, n, v)))
+            let v = float32_bound(ast, n, v);
+            if !v.is_finite() {
+                return bad(Fault::Outside(span, ast.one_line(span), at.want));
+            }
+            Fold::Value(Num::Float(v))
         }
         (BoundLit::Float(v), true) => {
             if v.is_finite() {

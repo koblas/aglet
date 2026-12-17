@@ -899,7 +899,12 @@ fn bounds(
                 }
             },
         };
-        match judge(kind, &lit, shown, exclusive_high, below.as_ref(), base_name) {
+        let fault = match kind {
+            Kind::Float => non_finite(ast, n, &lit, want, base_name),
+            Kind::Int(_) | Kind::Len => None,
+        };
+        match fault.or_else(|| judge(kind, &lit, shown, exclusive_high, below.as_ref(), base_name))
+        {
             Some((code, message)) => out.push(Diagnostic::error(code, ast.span(n), message)),
             None => {
                 if let Some(slot) = ends.get_mut(i) {
@@ -1029,6 +1034,11 @@ fn fault_diagnostic(
             span,
             "this bound lies past every integer type".to_string(),
         ),
+        Fault::Outside(span, text, want) => Diagnostic::error(
+            "type-literal-unrepresentable",
+            span,
+            outside(&text, want, base),
+        ),
     }
 }
 
@@ -1125,6 +1135,46 @@ fn judge(
         (Kind::Float, BoundLit::Int(v)) => wrong("Int", "a `Float`", format!(": write `{v}.0`")),
         (Kind::Float, BoundLit::Other(t)) => wrong(t, "a `Float`", String::new()),
     }
+}
+
+/// E0201 for float bound `n`, worth `lit`, when it is no finite value
+/// (BK-90). A bound that is a literal lies outside root `want`
+/// ([`outside`]); a literal inside a larger bound is reported at itself by
+/// the fold ([`Fault::Outside`]). Any other bound has no finite value of
+/// its own: a `Float32` step whose result is an infinity or NaN, a
+/// `Float32` constant whose value is one, or a `Float` constant past
+/// binary32's range read at `Float32` (#825). The bound is quoted as
+/// written, never by value.
+fn non_finite(
+    ast: &crate::syntax::Ast<'_>,
+    n: u32,
+    lit: &BoundLit,
+    want: Prim,
+    base: &str,
+) -> Option<(&'static str, String)> {
+    match *lit {
+        BoundLit::Float(v) if !v.is_finite() => {}
+        _ => return None,
+    }
+    let text = ast.one_line(ast.span(n));
+    let message = if bound_literal(ast, n).is_some() {
+        outside(&text, want, base)
+    } else {
+        format!("`{}` has no finite `Float32` value", quoted(&text))
+    };
+    Some(("type-literal-unrepresentable", message))
+}
+
+/// The message for float literal `text`, rounding to an infinity at root
+/// `want`, in a bound of a refinement of `base`: the root is named as
+/// `base`'s when that is a level.
+fn outside(text: &str, want: Prim, base: &str) -> String {
+    let root = if base == want.name() {
+        String::new()
+    } else {
+        format!(", the root of `{base}`")
+    };
+    format!("`{}` lies outside `{}`{root}", quoted(text), want.name())
 }
 
 /// Bound `v` as written: `..<v` for an exclusive high bound.

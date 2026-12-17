@@ -22,10 +22,11 @@ let sq: Float32 = 0.1 * 0.1
 
 pub type Square = Float32 in 0.0..=sq
 
-// A bound past `Float32`'s range rounds to an infinity.
-pub type Big = Float32 in 0.0..=3.5e38
+// A bound at `Float32`'s largest finite value holds it, not infinity
+// (a bound past it is an error, BK-90).
+pub type Big = Float32 in 0.0..=3.4028235e38
 
-pub type Low = Float32 in -3.5e38..
+pub type Low = Float32 in -3.4028235e38..
 
 fn show<T>(r: Result<T, json.Error>) -> String {
   match r {
@@ -61,6 +62,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let inf = one / z
   line(io, "big of inf", text: string.debug(Big.of(inf)))?
   line(io, "low of -inf", text: string.debug(Low.of(-inf)))?
+  let top: Float32 = 3.4028235e38
+  line(io, "big of top", text: string.debug(Big.of(top)))?
+  line(io, "low of -top", text: string.debug(Low.of(-top)))?
   line(io, "decode 0.1", text: string.debug(json.decode<Tenth>("0.1")))?
   line(io, "decode 0.100000005", text: string.debug(json.decode<Tenth>("0.100000005")))?
   line(io, "decode 0.100000009", text: show(json.decode<Tenth>("0.100000009")))?

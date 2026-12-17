@@ -3040,13 +3040,11 @@ impl Walk<'_, '_> {
                 Ty::Var(v)
             }
             TokenKind::Float => {
-                let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
-                let value = text
-                    .replace('_', "")
-                    .parse::<f64>()
-                    .unwrap_or(f64::INFINITY);
+                let text = crate::lower::literal_text(&self.ast, tok).unwrap_or_default();
+                let value = text.parse::<f64>().unwrap_or(f64::INFINITY);
+                let narrow = text.parse::<f32>().unwrap_or(f32::INFINITY);
                 let v = self.tab.literal(Lit {
-                    value: LitValue::Float(value),
+                    value: LitValue::Float(value, narrow),
                     negative,
                     span: self.ast.span(n),
                 });
@@ -7139,11 +7137,16 @@ impl Walk<'_, '_> {
         let mut out = Vec::new();
         if p.is_float() {
             for l in lits {
-                let LitValue::Float(value) = l.value else {
+                let LitValue::Float(value, narrow) = l.value else {
                     continue;
                 };
-                let over = value.is_infinite()
-                    || (p == Prim::Float32 && value.abs() > f64::from(f32::MAX));
+                // A `Float32` literal is out of range when its text rounds
+                // to an infinity as a `Float32`, as a bound's does (BK-90).
+                let over = if p == Prim::Float32 {
+                    narrow.is_infinite()
+                } else {
+                    value.is_infinite()
+                };
                 if over {
                     out.push(Diagnostic::error(
                         "type-literal-unrepresentable",
