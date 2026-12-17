@@ -1,0 +1,6 @@
+{"level":"info","message":"deadline passed"}
+{"level":"info","message":"flush failed"}
+error: cancelled
+  return trace:
+    src/main.agl:30:3   finish
+    src/main.agl:30:13  ?

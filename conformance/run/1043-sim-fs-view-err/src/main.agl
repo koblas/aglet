@@ -1,0 +1,15 @@
+module app
+
+import std.fs
+
+// A `Denied` through a narrowed `Fs` leaving `main` by `?`: AR-2's report,
+// exit 1, its trace starting at the member, in both builds (design 782,
+// SM-9).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("box")?
+  let boxed = io.fs.dir("box")
+  boxed.write_string("in.txt", content: "in")?
+  io.console.print(boxed.read_string("in.txt")?)?
+  boxed.read_only().remove("in.txt")?
+  return Ok(())
+}

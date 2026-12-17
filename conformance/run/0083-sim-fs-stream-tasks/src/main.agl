@@ -1,0 +1,45 @@
+module app
+
+import std.fs
+import std.stream
+
+// File streams in seeded tasks (DOC-SPEC 11, Simulated row), in both builds
+// (design 782): `open` and `create` are switch points, and so is each fill,
+// drain and `finish` of a file stream; the trace lists the draws. The files
+// are larger than a stream's 8192-byte buffer, so the number of fills and
+// drains shows in the trace.
+fn big(tag: String, lines: Int) -> String {
+  var s = ""
+  for i in 0..<lines {
+    s = f"{s}{tag}{i} ................................................................\n"
+  }
+  return s
+}
+
+fn copy(io: Io, from: String; to: String) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let view = io.fs.dir("work")
+  let r = view.open(from)?
+  let w = view.create(to)?
+  while let Some(line) = r.read_line()? {
+    w.write_string(f"{line}!\n")?
+    w.flush()?
+  }
+  r.close()
+  w.finish()?
+  let back = view.read_only().read_string(to)?
+  return Ok(back.len())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("work")?
+  io.fs.write_string("work/a.txt", content: big("a", 300))?
+  io.fs.write_string("work/b.txt", content: big("b", 200))?
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), fs.Error | stream.Error | Cancelled> {
+    let a = g.spawn(fn(t) { copy(t, "a.txt", to: "a.out") })
+    let b = g.spawn(fn(t) { copy(t, "b.txt", to: "b.out") })
+    return Ok((a.join()?, b.join()?))
+  })?
+  io.console.print(f"a.out: {a} bytes")?
+  io.console.print(f"b.out: {b} bytes")?
+  return Ok(())
+}

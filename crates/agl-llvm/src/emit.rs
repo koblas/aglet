@@ -50,7 +50,7 @@ const MAX_DEFER_NESTING: usize = 8;
 
 /// A return-trace entry is a location index times this plus its [`Site`]
 /// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 37;
+const SITE_KINDS: usize = 39;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -94,6 +94,10 @@ enum Site {
     HttpSend = 35,
     /// `http.serve`.
     Serve = 36,
+    /// `Fs.open`.
+    Open = 37,
+    /// `Fs.create`.
+    Create = 38,
 }
 
 fn no<T>(what: impl Into<String>, loc: Option<Loc>) -> R<T> {
@@ -836,13 +840,17 @@ declare i64 @agl_rt_elapsed()
 declare i32 @agl_rt_sleep(ptr, i64)
 declare ptr @agl_rt_root()
 declare i1 @agl_rt_io_point(ptr)
-declare i32 @agl_rt_fs_read(ptr, i32, ptr)
-declare i32 @agl_rt_fs_write(ptr, ptr, ptr)
-declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr)
-declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr)
-declare i32 @agl_rt_fs_remove(ptr, ptr)
-declare i32 @agl_rt_fs_make_dir(ptr, ptr)
-declare i32 @agl_rt_fs_rename(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_read(ptr, ptr, i32, ptr)
+declare i32 @agl_rt_fs_write(ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr, ptr)
+declare i32 @agl_rt_fs_remove(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_make_dir(ptr, ptr, ptr)
+declare i32 @agl_rt_fs_rename(ptr, ptr, ptr, ptr)
+declare ptr @agl_rt_fs_dir(ptr, ptr)
+declare ptr @agl_rt_fs_read_only(ptr)
+declare i32 @agl_rt_fs_open(ptr, ptr, ptr, i64, i64, ptr, ptr)
+declare i32 @agl_rt_fs_create(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr, ptr)
 declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
@@ -2333,6 +2341,18 @@ impl<'m, 'p> Fn<'m, 'p> {
                 return self.widen_union(v, want, &map);
             }
         }
+        let result = self.m.prog.prelude.result;
+        if let (ValTy::Named { ty: a, args: from }, ValTy::Named { ty: b, args: to }) =
+            (&v.ty, want)
+            && (*a, *b) == (result, result)
+            && from.first() == to.first()
+            && let (Some(fe), Some(te)) = (from.get(1), to.get(1))
+            && !self.m.boxed(result, fe)
+            && !self.m.boxed(result, te)
+        {
+            let te = te.clone();
+            return self.widen_result(v, want, &te, loc);
+        }
         no(
             format!(
                 "a value of type `{}` where `{}` is expected",
@@ -2341,6 +2361,45 @@ impl<'m, 'p> Fn<'m, 'p> {
             ),
             loc,
         )
+    }
+
+    /// `Result` `v` as `want`, the same `Result` but for an error type
+    /// `err` that `v`'s error coerces to: a move, its return trace kept
+    /// and no site pushed.
+    fn widen_result(&mut self, v: V, want: &ValTy, err: &ValTy, loc: Option<Loc>) -> R<V> {
+        let (fl, wl) = (self.lty(&v.ty)?, self.lty(want)?);
+        let src = self.spill(&v)?;
+        let dst = self.alloca(&wl);
+        let tag = self.tag(&v)?;
+        let isok = self.t();
+        self.line(&format!("{isok} = icmp eq i32 {tag}, 0"));
+        let (ok, bad, end) = (self.label("wok"), self.label("werr"), self.label("wend"));
+        self.line(&format!("br i1 {isok}, label %{ok}, label %{bad}"));
+        self.start(&ok);
+        let okv = match self.m.fields(&v.ty, Some(0))?.first() {
+            Some(ValTy::Unit) | None => V::unit(),
+            Some(_) => self.payload(&v, 0)?,
+        };
+        let r = self.build(want, Some(0), &[okv])?;
+        self.line(&format!("store {wl} {}, ptr {dst}", r.op));
+        self.br(&end);
+        self.start(&bad);
+        let e = self.payload(&v, 1)?;
+        let e = self.coerce(e, err, loc)?;
+        let r = self.build(want, Some(1), &[e])?;
+        self.line(&format!("store {wl} {}, ptr {dst}", r.op));
+        self.br(&end);
+        self.start(&end);
+        let (from, to, tr) = (self.t(), self.t(), self.t());
+        self.line(&format!(
+            "{from} = getelementptr {fl}, ptr {src}, i32 0, i32 2"
+        ));
+        self.line(&format!("{tr} = load %trace, ptr {from}"));
+        self.line(&format!(
+            "{to} = getelementptr {wl}, ptr {dst}, i32 0, i32 2"
+        ));
+        self.line(&format!("store %trace {tr}, ptr {to}"));
+        self.load(want.clone(), &dst)
     }
 
     /// Union `v` as the wider union `want`: member `i` of `v` is member
@@ -4831,7 +4890,7 @@ mod tests {
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]
     fn site_kinds_keep_the_numbers_the_runtime_reads() {
-        assert_eq!(SITE_KINDS, 37);
+        assert_eq!(SITE_KINDS, 39);
         let kinds = [
             (Site::Try, 1, "?"),
             (Site::Select, 2, "select"),
@@ -4869,6 +4928,8 @@ mod tests {
             (Site::Get, 34, "get"),
             (Site::HttpSend, 35, "send"),
             (Site::Serve, 36, "serve"),
+            (Site::Open, 37, "open"),
+            (Site::Create, 38, "create"),
         ];
         for (site, n, label) in kinds {
             assert_eq!(site as i32, n, "{label}");

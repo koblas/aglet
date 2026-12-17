@@ -1,0 +1,14 @@
+module app
+
+import std.fs
+
+// `Fs.read_only` under the real `Io` is not built (AR-6, INV-11): `agl run`
+// stops at the first file operation, and `agl build` refuses
+// `Fs.read_only` itself, which compiles only under the simulated `Io`
+// (design 782).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.console.print("narrowing")?
+  let ro = io.fs.read_only()
+  io.console.print(ro.read_string("a.txt")?)?
+  return Ok(())
+}

@@ -1,0 +1,44 @@
+module app
+
+// An `Err` that leaves `main` after a `return` widened its `Result` into a
+// wider error union (design 782): the return trace holds the `Err` and the
+// `?`, and no site for the widening `return`, in both builds.
+pub type A =
+  | A(s: String)
+
+pub type B = | B
+
+impl Show for A {
+  fn show(self) -> String {
+    match self {
+      A(s) => f"A {s}",
+    }
+  }
+}
+
+impl Show for B {
+  fn show(self) -> String { "B" }
+}
+
+fn lift<T>(r: Result<T, A>) -> Result<T, A | B> {
+  return r
+}
+
+fn words(n: Int) -> Result<List<String>, A> {
+  if n == 3 {
+    return Err(A(f"x{n}"))
+  }
+  return Ok(["p", f"q{n}"])
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), A | B | Cancelled> {
+  var i = 0
+  while i < 3 {
+    let xs = lift(words(i + args.len()))?
+    io.console.print(f"{xs.len()}")?
+    i = i + 1
+  }
+  let _ = lift(words(3))?
+  io.console.print("unreachable")?
+  return Ok(())
+}

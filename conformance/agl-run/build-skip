@@ -1,9 +1,9 @@
 # Cases `agl build` refuses, one `name reason` a line (design 707, BK-7).
-1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form waits for #736
+1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form builds (run/0032-sim-fs-round-trip)
 1009-net-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0042-sim-net-loopback)
 1010-proc-not-built proc: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0040-sim-proc-not-found)
 1011-rand-not-built rand: not built under the real `Io` by `agl run` either (AR-6); its simulated form is `run/0029-sim-secure-rand-all`
-1012-stdin-not-built stdin: not built under the real `Io` by `agl run` either (AR-8); a real-`Io` case, its simulated form waits for #736
+1012-stdin-not-built stdin: not built under the real `Io` by `agl run` either (AR-8); a real-`Io` case, its simulated form builds (run/0013-sim-console-read-line)
 1013-http-serve-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
 1014-secure-rand-not-built secure rand: not built under the real `Io` by `agl run` either (AR-6); refused at `Secure.from`, pinned in `build-stderr`; its simulated form is `run/0014-sim-rand-seeded`
 1015-foreign-not-built foreign code (#435)
@@ -17,4 +17,8 @@
 1151-http-get-real-io-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
 1152-http-send-real-io-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
 0181-build-http-json-not-built http.json: the backend does not compile JSON yet
+1210-build-fs-view-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.dir`, pinned in `build-stderr`; its simulated form is `run/0037-sim-fs-view-not-built`
+1211-build-fs-read-only-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.read_only`, pinned in `build-stderr`; its simulated form is `run/0038-sim-fs-read-only-not-built`
+1212-build-fs-open-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.open`, pinned in `build-stderr`; its simulated form is `run/0080-sim-fs-stream-files`
+1213-build-fs-create-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.create`, pinned in `build-stderr`; its simulated form is `run/0080-sim-fs-stream-files`
 1215-net-only-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0044-sim-net-only)

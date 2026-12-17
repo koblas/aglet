@@ -1145,12 +1145,12 @@ fn loc_index(site: i32) -> Option<usize> {
 
 /// How many kinds of return-trace site an entry tells apart: an entry is
 /// a location index times this, plus the kind's index in [`SITE_LABELS`].
-const SITE_KINDS: i32 = 37;
+const SITE_KINDS: i32 = 39;
 
 /// What a return trace prints after each site's location, by kind: an
 /// `Err(…)`, a `?`, then the runtime operations that start a trace
 /// (AR-2, `agl-interp` `trace::SiteKind`).
-const SITE_LABELS: [&str; 37] = [
+const SITE_LABELS: [&str; 39] = [
     "Err(…)",
     "?",
     "select",
@@ -1188,6 +1188,8 @@ const SITE_LABELS: [&str; 37] = [
     "get",
     "send",
     "serve",
+    "open",
+    "create",
 ];
 
 /// The label of trace entry `e`.
@@ -1404,7 +1406,7 @@ mod tests {
     /// `agl-llvm` `emit.rs` `SITE_KINDS` and `Site` emit these numbers.
     #[test]
     fn site_kinds_and_labels_keep_the_numbers_the_emitter_uses() {
-        assert_eq!(SITE_KINDS, 37);
+        assert_eq!(SITE_KINDS, 39);
         let label = |kind: i32| std::str::from_utf8(site_label(3 * SITE_KINDS + kind)).unwrap();
         let want = [
             (0, "Err(…)"),
@@ -1444,6 +1446,8 @@ mod tests {
             (34, "get"),
             (35, "send"),
             (36, "serve"),
+            (37, "open"),
+            (38, "create"),
         ];
         for (kind, text) in want {
             assert_eq!(label(kind), text, "kind {kind}");

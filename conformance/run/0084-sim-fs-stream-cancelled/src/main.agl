@@ -1,0 +1,101 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// In a cancelled scope (DOC-SPEC 11) `open`, `create` and each read, write
+// and `finish` of a file stream give `Err(Cancelled)` before the file system
+// is touched, in both builds (design 782). A cancelled scope cannot print, so
+// it logs.
+fn note<T>(io: Io, what: String, r: Result<T, stream.Error | Cancelled>) {
+  match r {
+    Err(Cancelled) => io.log.info(f"{what}: cancelled"),
+    Err(_) => io.log.info(f"{what}: error"),
+    Ok(_) => io.log.info(f"{what}: ok"),
+  }
+}
+
+fn opened(io: Io, what: String, r: take Result<stream.Reader<fs.File>, fs.Error | Cancelled>) {
+  match r {
+    Err(Cancelled) => io.log.info(f"{what}: cancelled"),
+    Err(_) => io.log.info(f"{what}: error"),
+    Ok(rd) => {
+      rd.close()
+      io.log.info(f"{what}: ok")
+    },
+  }
+}
+
+fn created(io: Io, what: String, r: take Result<stream.Writer<fs.File>, fs.Error | Cancelled>) {
+  match r {
+    Err(Cancelled) => io.log.info(f"{what}: cancelled"),
+    Err(_) => io.log.info(f"{what}: error"),
+    Ok(w) => note(io, f"{what}: ok, then finish", w.finish()),
+  }
+}
+
+fn attempt(io: Io, r: take stream.Reader<fs.File>, w: take stream.Writer<fs.File>) {
+  let slept = io.clock.sleep(time.ms(50))
+  if slept.is_err() {
+    io.log.info("deadline passed")
+  }
+  opened(io, "open missing", take io.fs.open("missing.txt"))
+  opened(io, "open through a view", take io.fs.dir("d").open("in.txt"))
+  created(io, "create", take io.fs.create("late.txt"))
+  note(io, "read", r.read_line())
+  note(io, "write", w.write_string("late"))
+  note(io, "flush", w.flush())
+  note(io, "finish", w.finish())
+  r.close()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  io.fs.write_string("d/in.txt", content: "in\n")?
+  match io.within(time.ms(10), fn(inner) -> Result<(), fs.Error | Cancelled> {
+    let r = inner.fs.open("d/in.txt")?
+    let w = inner.fs.create("d/out.txt")?
+    attempt(inner, take r, take w)
+    return Ok(())
+  }) {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  // A reader made outside the `within` and read inside it after the
+  // deadline: the running scope's check (ST-6). Buffered bytes are served.
+  io.fs.write_string("lines.txt", content: "l1\nl2\n")?
+  let outer = io.fs.open("lines.txt")?
+  let first = outer.read_line()?
+  let f1 = first.or("none")
+  io.console.print(f"outside: {f1}")?
+  let w = io.fs.create("d/flushed.txt")?
+  match io.within(time.ms(10), fn(inner) -> Result<(), Cancelled> {
+    if inner.clock.sleep(time.ms(50)).is_err() {
+      inner.log.info("second: deadline passed")
+    }
+    note(inner, "buffered line inside", outer.read_line())
+    note(inner, "end inside", outer.read_line())
+    note(inner, "buffered write inside", w.write_string("x"))
+    note(inner, "flush inside", w.flush())
+    return Ok(())
+  }) {
+    Finished(_) => io.console.print("second: finished")?,
+    TimedOut => io.console.print("second: timed out")?,
+  }
+  let last = outer.read_line()?
+  let l1 = last.or("none")
+  io.console.print(f"outside again: {l1}")?
+  outer.close()
+  match w.finish() {
+    Ok(_) => io.console.print("finish outside: ok")?,
+    Err(e) => io.console.print(f"finish outside: {e}")?,
+  }
+  for e in io.fs.list("")? {
+    io.console.print(e.name)?
+  }
+  for e in io.fs.list("d")? {
+    io.console.print(f"d/{e.name}")?
+  }
+  return Ok(())
+}

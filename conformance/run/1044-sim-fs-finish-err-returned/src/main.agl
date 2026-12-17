@@ -1,0 +1,22 @@
+module app
+
+import std.fs
+import std.stream
+
+// A `Result` returned as it is into a wider error union keeps its value
+// and its return trace, adding no site (design 782): a file writer's
+// `finish` error, `stream.File(fs.NotFound(p))` once its directory went,
+// leaves `save` by `return` and `main` by `?`.
+fn save(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  files.make_dir("d")?
+  let w = files.create("d/x.txt")?
+  w.write_string("kept")?
+  files.remove("d")?
+  return w.finish()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  save(io.fs)?
+  io.console.print("unreachable")?
+  return Ok(())
+}
