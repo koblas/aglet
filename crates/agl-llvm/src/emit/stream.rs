@@ -639,10 +639,11 @@ impl Fn<'_, '_> {
             ("Memory", ValTy::Memory) => ("agl_rt_memory_fill", Site::Fill),
             _ => return refuse(),
         };
-        let (slot, t) = self.place_slot(buf, loc)?;
-        if t != ValTy::Bytes {
+        let path = self.mut_path(buf, loc)?;
+        if path.ty != ValTy::Bytes {
             return refuse();
         }
+        let (slot, last) = self.place_at(&path);
         let owned = self.owned.contains(&p.root);
         let call = format!("@{func}(ptr {}, i64 {}", r.op, m.op);
         let got = Got::Into { slot: &slot, owned };
@@ -652,6 +653,10 @@ impl Fn<'_, '_> {
         };
         let v = self.reader_read(&call, got, Short::Never, site, loc, drive);
         let live = v.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
+        // A fresh buffer is unmarked: marked when its last box is (GT-7).
+        if live {
+            self.mark_place(last.as_deref(), &slot, &ValTy::Bytes);
+        }
         self.unhold(held, live)?;
         v
     }

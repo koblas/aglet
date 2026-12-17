@@ -1,0 +1,3 @@
+Some(2) bytes.from_hex("6162") bytes.from_hex("6f6c6430")
+Some(3) bytes.from_hex("636465") bytes.from_hex("6f6c6430")
+Some(2) bytes.from_hex("7879") bytes.from_hex("636465")

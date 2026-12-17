@@ -1,0 +1,50 @@
+module app
+
+import std.task
+
+// A box that crossed tasks (GT-7) is written through by a member, a `mut`
+// argument and a whole-record `mut` argument from several tasks
+// (BK-77): what each write stores is marked, so its count is atomic, and
+// a copy taken before keeps its old values. Leak-checked.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, items: List<Int> }
+
+fn add(l: mut List<Int>, n: Int) {
+  l.push(n)
+}
+
+fn renew(b: mut B) {
+  b = B(a: None, items: b.items)
+}
+
+fn work(io: Io, cell: task.Locked<A>, n: Int) -> Result<Int, task.Poisoned | Cancelled> {
+  var size = 0
+  for i in 0..<n {
+    size = cell.with(io, fn(mut s) {
+      s.b.items.push(i)
+      add(mut s.b.items, i)
+      renew(mut s.b)
+      return s.b.items.len()
+    })?
+    io.checkpoint()?
+  }
+  return Ok(size)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+  var x = A(b: B(a: None, items: [args.len()]), w: 0)
+  let cell = task.locked(io, x)
+  let before = cell.read(io)?
+  io.group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+    let a = g.spawn(fn(t) { work(t, cell, 50) })
+    let b = g.spawn(fn(t) { work(t, cell, 50) })
+    let total = a.join()? + b.join()?
+    g.io.console.print(f"saw {total > 0}")?
+    return Ok(())
+  })?
+  let after = cell.read(io)?
+  x.b.items.push(7)
+  io.console.print(f"before {before.b.items.len()} after {after.b.items.len()} x {x.b.items.len()}")?
+  return Ok(())
+}

@@ -1,0 +1,31 @@
+module app
+
+import std.stream
+
+// A `mut` receiver or argument through a boxed field of a record nothing
+// else holds writes in place (DOC-SPEC 10 Memory rule 3, BK-77):
+// `build-stats` holds `copies 0` after a thousand pushes, map inserts,
+// `mut` calls and `fill`s.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, items: List<Int>, m: Map<Int, Int>, buf: Bytes }
+
+fn add(l: mut List<Int>, n: Int) {
+  l.push(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let e: Map<Int, Int> = Map.from([])
+  var x = A(b: B(a: None, items: [], m: e, buf: "".to_bytes()), w: args.len())
+  let src = stream.memory("abc".to_bytes())
+  var i = 0
+  while i < 1000 {
+    x.b.items.push(i)
+    add(mut x.b.items, i)
+    x.b.m.insert(i, i)
+    let _ = src.fill(mut x.b.buf, max: 2)?
+    i = i + 1
+  }
+  io.console.print(f"{x.b.items.len()} {x.b.m.len()} {x.b.buf.len()}")?
+  return Ok(())
+}

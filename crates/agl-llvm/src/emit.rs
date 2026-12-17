@@ -3047,34 +3047,13 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// such as a resource's field its finishing method finishes: read in
     /// place, then zeroed, so the root's release abandons only the rest.
     fn move_field(&mut self, p: &agl_ir::Place) -> R<V> {
-        let mut t = self.slot_ty(p.root);
-        let mut at = format!("%s{}", p.root);
-        for name in &p.fields {
-            let what = || format!("a move out of the field `{name}`");
-            let ValTy::Named { ty, .. } = &t else {
-                return no(what(), None);
-            };
-            let ty = *ty;
-            let Shape::Record(names) = &self.m.type_info(ty)?.shape else {
-                return no(what(), None);
-            };
-            let Some(i) = names.iter().position(|n| n == name) else {
-                return no(what(), None);
-            };
-            let fs = self.m.fields(&t, None)?;
-            let Some(ft) = fs.get(i).cloned() else {
-                return no(what(), None);
-            };
-            if self.m.boxed(ty, &ft) {
-                return no(what(), None);
-            }
-            let l = self.lty(&t)?;
-            let q = self.t();
-            self.line(&format!(
-                "{q} = getelementptr {l}, ptr {at}, i32 0, i32 {i}"
-            ));
-            (at, t) = (q, ft);
+        let path = self.place_path(p, None)?;
+        if path.boxed() {
+            return no("a move out of a boxed field", None);
         }
+        // With no box on the path the walk is the field addresses alone.
+        let (at, _) = self.place_at(&path);
+        let t = path.ty;
         let v = self.load(t.clone(), &at)?;
         if self.owned.contains(&p.root) {
             self.zero_at(&at, &t)?;
@@ -3270,20 +3249,19 @@ impl<'m, 'p> Fn<'m, 'p> {
             // may read or rewrite the place (BK-12).
             Stmt::Assign(place, e) => {
                 let loc = loc_of(e).unwrap_or(self.f.loc);
-                let t = self.place_ty(place, loc)?;
+                let path = self.place_path(place, Some(loc))?;
+                let t = path.ty.clone();
                 let v = self.eval(e, Some(&t))?;
                 if !matches!(v.ty, ValTy::Never) {
                     let v = self.own(e, v)?;
                     let v = self.coerce(v, &t, Some(loc))?;
-                    let (at, t, last) = self.assign_slot(place, loc)?;
+                    let (at, last) = self.place_at(&path);
                     if self.owned.contains(&place.root) {
                         self.release_at(&at, &t)?;
                     }
                     let l = self.lty(&t)?;
                     self.line(&format!("store {l} {}, ptr {at}", v.op));
-                    if let Some(b) = last {
-                        self.mark_into(&b, &at, &t);
-                    }
+                    self.mark_place(last.as_deref(), &at, &t);
                 }
             }
             Stmt::ForEach {
@@ -3821,10 +3799,13 @@ impl<'m, 'p> Fn<'m, 'p> {
         // Owned arguments held until the call: a `take` one goes to the
         // callee, a read one is released after it (design 714).
         let mut held = Vec::new();
+        // A `mut` argument's place is walked once every value argument is
+        // made (BK-77); its operand is filled in then.
+        let mut places = Vec::new();
         for (a, p) in args.iter().zip(&callee.params) {
             let Arg::Value(x) = a else {
-                let (s, _) = self.place_slot(a, loc)?;
-                ops.push(format!("ptr {s}"));
+                places.push((ops.len(), self.mut_path(a, loc)?));
+                ops.push(String::new());
                 continue;
             };
             let pt = types
@@ -3854,6 +3835,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             let l = self.lty(&pt)?;
             ops.push(format!("{l} {}", v.op));
         }
+        let written = self.walk_places(places, &mut ops, |op, at| *op = format!("ptr {at}"));
         let at = self.m.loc(loc);
         if callee.contract.is_some() {
             let mut mask = 0u64;
@@ -3877,6 +3859,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         let call = format!("{rl} @f{func}({})", ops.join(", "));
         self.call_eh(Some(&r), &call, &given)?;
         self.line("call void @agl_rt_pop()");
+        self.mark_places(&written, types.ret != ValTy::Never);
         for (h, release) in held.into_iter().rev() {
             self.unhold(h, release && types.ret != ValTy::Never)?;
         }
@@ -4991,6 +4974,65 @@ mod tests {
         assert_eq!(marks("x.b.a = None"), 1);
         assert_eq!(marks("x.b.v = n"), 0);
         assert_eq!(marks("x.s = f\"{n}\""), 0);
+    }
+
+    #[test]
+    fn a_mutating_call_through_a_box_marks_the_place_after_the_write() {
+        // `Int` elements and a callee writing a root mark nothing
+        // themselves: each count is the place's own mark.
+        const MARK: &str = "call void @agl_rt_mark_into(";
+        // The count of marks, and whether `write` (the member's runtime
+        // call or the callee's) comes after the last box is made unique
+        // and before the mark.
+        let marks = |stmt: &str, write: &str| {
+            let import = if stmt.contains("stream.") {
+                "import std.stream\n\n"
+            } else {
+                ""
+            };
+            let (_, ir) = emit(&format!(
+                "{import}type A = {{ b: B, items: List<Int> }}\n\ntype B = {{ a: Option<A>, items: List<Int>, m: Map<Int, Int>, buf: Bytes }}\n\nfn add(l: mut List<Int>, n: Int) {{\n  l.push(n)\n}}\n\nfn run(n: Int) -> Int {{\n  let e: Map<Int, Int> = Map.from([])\n  var x = A(b: B(a: None, items: [], m: e, buf: Bytes.empty()), items: [])\n  {stmt}\n  return x.b.items.len() + x.items.len()\n}}\n\n{MAIN}"
+            ));
+            let ir = ir.unwrap();
+            let tail = ir
+                .rfind("@agl_rt_box_unique(")
+                .and_then(|b| ir.get(b..))
+                .unwrap_or("");
+            let ordered = tail
+                .find(write)
+                .zip(tail.find(MARK))
+                .is_some_and(|(w, m)| w < m);
+            (ir.matches(MARK).count(), ordered)
+        };
+        let list = "@agl_rt_list_";
+        assert_eq!(marks("x.b.items.push(n)", list), (1, true));
+        assert_eq!(marks("add(mut x.b.items, n)", " @f"), (1, true));
+        assert_eq!(
+            marks("x.b.m.insert(n, n)", "@agl_rt_tree_insert("),
+            (1, true)
+        );
+        assert_eq!(
+            marks("let _ = x.b.m.remove(n)", "@agl_rt_tree_remove("),
+            (1, true)
+        );
+        // A function value's call: the write is the indirect call, whose
+        // callee is taken out of the value first.
+        assert_eq!(
+            marks(
+                "let f = fn(mut l: List<Int>, k: Int) -> () { l.push(k) }\n  f(mut x.b.items, n)",
+                "= extractvalue"
+            ),
+            (1, true)
+        );
+        assert_eq!(
+            marks(
+                "let src = stream.memory(\"ab\".to_bytes())\n  match src.fill(mut x.b.buf, max: 1) {\n    Ok(_) => {},\n    Err(_) => {},\n  }",
+                "@agl_rt_memory_fill("
+            ),
+            (1, true)
+        );
+        assert_eq!(marks("x.items.push(n)", list).0, 0);
+        assert_eq!(marks("add(mut x.items, n)", " @f").0, 0);
     }
 
     #[test]

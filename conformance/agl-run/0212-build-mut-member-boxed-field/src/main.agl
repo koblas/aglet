@@ -1,8 +1,7 @@
 module app
 
-// A mutating call whose place passes through a boxed field (BK-12) stays
-// refused by `agl build` under BK-4 (#781); `agl run` runs it. Plain
-// assignment through the same field is built.
+// A mutating call whose place passes through a boxed field (BK-12) is
+// built (BK-77): the shared box is copied once, so `y` keeps its list.
 type A = { b: B, w: Int }
 
 type B = { a: Option<A>, items: List<Int> }
