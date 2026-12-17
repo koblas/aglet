@@ -1,0 +1,268 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take S) -> Option<S>`, not `fn(S) -> Option<S>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Wrap` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Wrap`, not `fn(stream.Reader<stream.Memory>) -> Wrap`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 53,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 97,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 93,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(_) -> Option<_>`, found `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(_) -> Option<_>`, found `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(_) -> Option<_>`, found `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take S) -> Option<S>`, not `fn(S) -> Option<S>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Some` stores its argument, so as a value it takes it: it is `fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`, not `fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>`; write the parameter's type with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 89,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 85,
+        "line": 100
+      }
+    }
+  }
+]

@@ -1,0 +1,15 @@
+module app
+
+import std.net
+
+// A std function as a value over a parameter that may hold a resource is
+// not built: only a constructor value's `take` slot is (decisions BK-63,
+// BK-92). `agl run` runs it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let serve = net.serve
+  io.console.print("built")?
+  if args.len() > 5 {
+    let _ = serve
+  }
+  return Ok(())
+}

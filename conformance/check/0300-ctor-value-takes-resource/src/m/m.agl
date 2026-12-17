@@ -1,0 +1,7 @@
+module app.m
+
+import std.stream
+
+// A constructor of another module, named through the module as a value
+// (decision RS-27).
+pub resource type Box = { r: stream.Reader<stream.Memory> }

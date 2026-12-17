@@ -1,0 +1,28 @@
+module app
+
+// A constructor value adopts only a `take` its expected type gives, and
+// `take` on a plain parameter is then the one report; it never adopts `mut`,
+// as a named function does not (decision RS-27, #786).
+fn taken() -> Option<Int> {
+  let s: fn(take Int) -> Option<Int> = Some
+  return s(take 1)
+}
+
+fn changed() -> Option<Int> {
+  var n = 1
+  let s: fn(mut Int) -> Option<Int> = Some
+  return s(mut n)
+}
+
+// A function's own type parameter is never a resource (decision MC-14), so
+// `take` of it is not adopted: the value lends and does not fit.
+fn generic<T>(x: T) -> Option<T> {
+  let s: fn(take T) -> Option<T> = Some
+  return s(take x)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = taken()
+  let _ = changed()
+  return Ok(())
+}
