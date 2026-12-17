@@ -13,8 +13,10 @@ below seven: None
 square of sq: Some(0.010000001)
 pos of nan: Some(math.nan)
 tenth of nan: None
-big of inf: Some(math.inf)
-low of -inf: Some(-math.inf)
+big of inf: None
+low of -inf: None
+big of top: Some(3.4028235e38)
+low of -top: Some(-3.4028235e38)
 decode 0.1: Ok(0.1)
 decode 0.100000005: Ok(0.1)
 decode 0.100000009: [] 0.10000001 is not a Tenth
