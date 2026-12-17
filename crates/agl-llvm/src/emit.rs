@@ -490,6 +490,7 @@ impl<'p> Module<'p> {
             ValTy::Conn => "net.Conn".into(),
             ValTy::Instant => "Instant".into(),
             ValTy::Duration => "Duration".into(),
+            ValTy::Seeded => "rand.Seeded".into(),
             ValTy::Param(_) => "a type parameter".into(),
             ValTy::Other(s) => s.clone(),
         }
@@ -622,7 +623,7 @@ impl<'p> Module<'p> {
             | ValTy::Conn => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
-            ValTy::Instant | ValTy::Duration => ("i64".into(), 8),
+            ValTy::Instant | ValTy::Duration | ValTy::Seeded => ("i64".into(), 8),
             ValTy::Float(f) => (float::flty(*f).into(), 8),
             ValTy::Fn(..) | ValTy::Seq(_) => (closure::FN_LTY.into(), 16),
             ValTy::Str | ValTy::Bytes => ("%str".into(), 24),
@@ -934,6 +935,7 @@ declare void @agl_rt_show_int(ptr, i64, i32)
 declare void @agl_rt_show_duration(ptr, i64, i32)
 declare void @agl_rt_to_rfc3339(ptr, i64)
 declare void @agl_rt_debug_instant(ptr, i64)
+declare void @agl_rt_debug_seeded(ptr, i64)
 declare i1 @agl_rt_parse_rfc3339(ptr, ptr)
 declare void @agl_rt_quote(ptr, ptr)
 declare void @agl_rt_cap(ptr, ptr)
@@ -1994,6 +1996,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             ValTy::Instant => {
                 let a = format!("i64 {}", v.op);
                 self.text_call("agl_rt_debug_instant", &a, ValTy::Str)
+            }
+            ValTy::Seeded => {
+                let a = format!("i64 {}", v.op);
+                self.text_call("agl_rt_debug_seeded", &a, ValTy::Str)
             }
             other => no(
                 format!("a contract report showing `{}`", self.m.show_ty(other)),
@@ -3821,10 +3827,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 args: Vec::new(),
             }
         } else {
-            return no(
-                format!("a `{}` whose type arguments are not known here", info.name),
-                None,
-            );
+            return self.construct_inferred(ty, variant.map(|v| v as usize), args);
         };
         let v = variant.map(|v| v as usize);
         let fs = self.m.fields(&t, v)?;
@@ -3841,6 +3844,64 @@ impl<'m, 'p> Fn<'m, 'p> {
             held.push(self.hold(&x)?);
             vals.push(x);
         }
+        let r = self.build(&t, v, &vals);
+        self.unhold_all(held, false)?;
+        r
+    }
+
+    /// Generic `ty` constructed where neither lowering nor the position
+    /// gives its type arguments, `Some(x)` in a tuple: the arguments are
+    /// evaluated in order and each type parameter is read off the value
+    /// of a field declared as it. Refused when one stays unknown, as
+    /// `Err(e) == r` leaves `Ok`'s. Only the prelude's generic sums
+    /// (`Option`, `Result`, `Timed`) arrive here: lowering gives a package
+    /// type's arguments whenever they are concrete, no std type with a
+    /// body is generic, and each field of theirs is a bare parameter.
+    fn construct_inferred(&mut self, ty: TypeId, v: Option<usize>, args: &[Expr]) -> R<V> {
+        let info = self.m.type_info(ty)?;
+        let name = info.name.clone();
+        let count = info
+            .field_tys
+            .iter()
+            .flatten()
+            .filter_map(|t| match t {
+                ValTy::Param(k) => Some(*k as usize + 1),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let fts = info
+            .field_tys
+            .get(v.unwrap_or(0))
+            .cloned()
+            .unwrap_or_default();
+        let mut found: Vec<Option<ValTy>> = vec![None; count];
+        // Each field is an owning position, held until the value is built.
+        let mut vals = Vec::new();
+        let mut held = Vec::new();
+        for (a, ft) in args.iter().zip(&fts) {
+            let want = (!has_param(ft)).then_some(ft);
+            let x = self.eval(a, want)?;
+            if matches!(x.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
+                return Ok(V::never());
+            }
+            if let ValTy::Param(k) = ft
+                && let Some(s) = found.get_mut(*k as usize)
+            {
+                *s = Some(x.ty.clone());
+            }
+            let x = self.own(a, x)?;
+            held.push(self.hold(&x)?);
+            vals.push(x);
+        }
+        let Some(targs) = found.into_iter().collect::<Option<Vec<_>>>() else {
+            return no(
+                format!("a `{name}` whose type arguments are not known here"),
+                None,
+            );
+        };
+        let t = ValTy::Named { ty, args: targs };
         let r = self.build(&t, v, &vals);
         self.unhold_all(held, false)?;
         r
@@ -4369,6 +4430,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             Some(self.stream_into(owner, name, args, loc, proof.stream)?)
         } else if (owner, name) == ("Writer", "drain") {
             Some(self.writer_drain(args, loc)?)
+        } else if owner == "Seeded" && matches!(args.first(), Some(Arg::Mut(_))) {
+            Some(self.seeded_member(name, args, loc)?)
         } else {
             None
         };
@@ -4484,7 +4547,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Env" | "Clock" | "Log" | "time" | "Instant" | "Duration", _) => {
                 self.cap_member(owner, name, vals, loc)
             }
-            ("Rand" | "Secure", _) => self.rand_member(owner, name, vals, loc),
+            ("Rand" | "Secure" | "Seeded", _) => self.rand_member(owner, name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }

@@ -2,9 +2,8 @@ module app
 
 import std.rand
 
-// `rand.Seeded` needs no `Io` and runs under `agl run`; `agl build` does
-// not compile it yet (#783) and refuses at the first member, pinned in
-// `build-stderr`.
+// `rand.Seeded` needs no `Io`, so it runs under the real `Io` in both
+// builds (#783, design 783, BK-79).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var g = rand.Seeded.from(1)
   io.console.print(f"{g.int(low: 1, high: 6)}")?

@@ -1,0 +1,19 @@
+rand.Seeded.from(-1)
+false
+rand.Seeded.from(-7046029254386353132)
+true
+4 -5174644438530358807
+0.4262344494451664
+ae6980572e 0
+Some("b") [2, 3, 4, 5, 1]
+None [] true
+90 90 true
+false
+2 2
+2 2 rand.Seeded.from(4354685564936845396)
+2 2 true Game(dice: rand.Seeded.from(4354685564936845396), turns: 0)
+1 1 1
+[rand.Seeded.from(1), rand.Seeded.from(2)]
+(Some(rand.Seeded.from(635340061525167376)), [rand.Seeded.from(7830865901964286396)])
+rand.Seeded.from(7134611160154358618)
+4 5

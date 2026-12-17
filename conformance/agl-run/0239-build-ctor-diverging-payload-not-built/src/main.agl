@@ -1,0 +1,22 @@
+module app
+
+// An `Ok` whose payload leaves the function, compared with a `Result`:
+// the constructor has no value (design 783), and `agl build` refuses the
+// comparison of a value that does not arrive under BK-4. `agl run` runs it.
+fn early(n: Int, r: Result<Int, String>) -> Bool {
+  let e = Ok(
+      match n {
+        0 => return true,
+        _ => return false,
+      },
+    ) ==
+    r
+  return e
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r: Result<Int, String> = Ok(1)
+  let a = early(0, r)
+  io.console.print(f"{a}")?
+  return Ok(())
+}
