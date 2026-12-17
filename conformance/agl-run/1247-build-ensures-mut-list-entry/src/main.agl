@@ -1,0 +1,17 @@
+module app
+
+// A `mut` list the body grows is reported as it was on entry (BK-88).
+fn grow(xs: mut List<Int>) -> Int
+  ensures result > 10
+{
+  xs.push(4)
+  return xs.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  var xs = [1, 2, 3]
+  let n = grow(mut xs)
+  io.console.print(f"{n}")?
+  return Ok(())
+}

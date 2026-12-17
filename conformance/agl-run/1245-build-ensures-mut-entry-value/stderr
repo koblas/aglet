@@ -1,0 +1,4 @@
+src/main.agl:6:3: trap Contract: `ensures result > 100` is false; x = 1, result = 2
+  src/main.agl:6:3
+  src/main.agl:15:11
+  src/main.agl:12:1

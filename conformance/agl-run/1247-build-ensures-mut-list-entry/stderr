@@ -1,0 +1,4 @@
+src/main.agl:5:3: trap Contract: `ensures result > 10` is false; xs = [1, 2, 3], result = 4
+  src/main.agl:5:3
+  src/main.agl:14:11
+  src/main.agl:11:1
