@@ -19,7 +19,7 @@ ratio32 ok: Ok(0.5)
 ratio32 top: [] 1.0 is not a Ratio32
 ratio32 small: [] -0.1 is not a Ratio32
 ratio32 nan: [] math.nan is not a Ratio32
-tenth rounded up: [] 0.1 is not a Tenth
+tenth rounded up: ok
 tenth below: Ok(0.09)
 mid edges: Ok([-1.5, 2.5])
 mid out: [/1] 2.5000001 is not a Mid

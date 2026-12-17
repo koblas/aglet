@@ -1042,7 +1042,65 @@ fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
             }
         }
     }
-    vals.pop().unwrap_or(Fold::Unknown)
+    match vals.pop() {
+        // A `Float` constant read as a `Float32` bound is rounded once.
+        Some(Fold::Value(Num::Float(v))) if want == Prim::Float32 => match env.ast(unit) {
+            Some(ast) => Fold::Value(Num::Float(float32_bound(&ast, n, v))),
+            None => Fold::Unknown,
+        },
+        v => v.unwrap_or(Fold::Unknown),
+    }
+}
+
+/// Bound `n`, worth `v` as a `Float`, as a `Float32` bound: a literal's
+/// text rounded once to binary32 (BK-89), any other bound `v` rounded.
+/// One past binary32's range rounds to an infinity: a `Float32` range
+/// means its rounded ends (#818).
+pub(crate) fn float32_bound(ast: &Ast<'_>, n: u32, v: f64) -> f64 {
+    float32_literal(ast, n).unwrap_or_else(|| to_float32(v))
+}
+
+/// The text of number literal token `t`, `_` separators dropped.
+pub(crate) fn literal_text(ast: &Ast<'_>, t: u32) -> Option<String> {
+    let tok = ast.token(t)?;
+    let text = tok.value.as_deref().unwrap_or_else(|| ast.text(t));
+    Some(text.replace('_', ""))
+}
+
+/// `v` rounded to the nearest binary32, widened back (exactly).
+fn to_float32(v: f64) -> f64 {
+    // reason: rounding to binary32 is the point; a value past its range
+    // becomes an infinity, which callers handle.
+    #[allow(clippy::cast_possible_truncation)]
+    let r = v as f32;
+    f64::from(r)
+}
+
+/// Literal `n`, possibly negated or parenthesised, read as a `Float32`:
+/// its text rounded once to binary32 (never twice through binary64),
+/// widened. `None` for any other expression.
+pub(crate) fn float32_literal(ast: &Ast<'_>, n: u32) -> Option<f64> {
+    match ast.kind(n)? {
+        SyntaxKind::ParenExpr => float32_literal(ast, ast.nodes(n).next()?),
+        SyntaxKind::PrefixExpr => {
+            let minus = ast
+                .tokens(n)
+                .any(|t| ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Minus)));
+            if !minus {
+                return None;
+            }
+            Some(-float32_literal(ast, ast.nodes(n).next()?)?)
+        }
+        SyntaxKind::Literal => {
+            let t = ast.tokens(n).next()?;
+            let tok = ast.token(t)?;
+            if !matches!(tok.kind, TokenKind::Float | TokenKind::Int) {
+                return None;
+            }
+            literal_text(ast, t)?.parse::<f32>().ok().map(f64::from)
+        }
+        _ => None,
+    }
 }
 
 /// Method `m` on folded `operands`, the receiver first. A failing operand
@@ -1117,13 +1175,24 @@ fn apply(env: &Env<'_>, op: Punct, l: Fold, r: Fold, rhs: u32, at: FoldAt, top: 
             int_result(v, at, top)
         }
         (Num::Float(a), Num::Float(b)) => {
+            // At `Float32` each operand and each step is rounded to
+            // binary32, as `agl run` evaluates it (BK-89); one rounding of
+            // the exact binary64 result is the binary32 result.
+            let round = |v: f64| {
+                if at.want == Prim::Float32 {
+                    to_float32(v)
+                } else {
+                    v
+                }
+            };
+            let (a, b) = (round(a), round(b));
             // `Float` `/` is not folded (IV-9).
-            let v = match op {
+            let v = round(match op {
                 Punct::Plus => a + b,
                 Punct::Minus => a - b,
                 Punct::Star => a * b,
                 _ => return Fold::Unknown,
-            };
+            });
             if v.is_finite() {
                 Fold::Value(Num::Float(v))
             } else {
@@ -1354,8 +1423,19 @@ fn literal(ast: &Ast<'_>, n: u32, at: FoldAt, bad: impl Fn(Fault) -> Option<Next
                 Fold::Value(Num::Int(v))
             }
         }
-        (BoundLit::Float(v), true) if v.is_finite() => Fold::Value(Num::Float(v)),
-        (BoundLit::Float(_), true) => Fold::Unknown,
+        // A `Float32` bound is the literal's text rounded once to
+        // binary32, as `agl run` reads it (BK-89); one past binary32's
+        // range is an infinity, which a step on it does not fold.
+        (BoundLit::Float(v), true) if at.want == Prim::Float32 => {
+            Fold::Value(Num::Float(float32_bound(ast, n, v)))
+        }
+        (BoundLit::Float(v), true) => {
+            if v.is_finite() {
+                Fold::Value(Num::Float(v))
+            } else {
+                Fold::Unknown
+            }
+        }
         (BoundLit::Huge(_), false) => return bad(Fault::Huge(span)),
         // An integer literal is never read as a `Float`, however large.
         (BoundLit::Huge(_), true) => return bad(Fault::Mismatch(span, "Int", String::new())),
@@ -1668,11 +1748,7 @@ fn number(ast: &Ast<'_>, n: u32, float: bool) -> Option<Num> {
         SyntaxKind::Literal => {
             let t = ast.tokens(n).next()?;
             let tok = ast.token(t)?;
-            let text = tok
-                .value
-                .clone()
-                .unwrap_or_else(|| ast.text(t).to_string())
-                .replace('_', "");
+            let text = literal_text(ast, t)?;
             match tok.kind {
                 TokenKind::Int if float => Some(Num::Float(text.parse().ok()?)),
                 TokenKind::Int => Some(Num::Int(body::parse_int(&text)?)),

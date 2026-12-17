@@ -1,0 +1,70 @@
+module app
+
+import std.json
+import std.string
+
+// A `Float32` range means its bounds rounded to `Float32` (BK-89, #818):
+// a value is in range when its `Float32` value lies within the rounded
+// bounds. `.of` and `json.decode` agree with the checker, in `agl run` and
+// `agl build`. A `Float` range compares the value as it is.
+
+pub type Tenth = Float32 in 0.0..=0.1
+
+pub type BelowTenth = Float32 in 0.0..<0.1
+
+pub type Tenth64 = Float in 0.0..=0.1
+
+pub type Pos32 = Float32 in 0.0..
+
+pub type FromSeven = Float32 in 0.7..
+
+let sq: Float32 = 0.1 * 0.1
+
+pub type Square = Float32 in 0.0..=sq
+
+// A bound past `Float32`'s range rounds to an infinity.
+pub type Big = Float32 in 0.0..=3.5e38
+
+pub type Low = Float32 in -3.5e38..
+
+fn show<T>(r: Result<T, json.Error>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"[{e.path}] {e.message}",
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let t: Tenth = 0.1
+  line(io, "literal", text: string.debug(t))?
+  line(io, "of 0.1", text: string.debug(Tenth.of(0.1)))?
+  line(io, "of 0.100000005", text: string.debug(Tenth.of(0.100000005)))?
+  line(io, "of 0.100000009", text: string.debug(Tenth.of(0.100000009)))?
+  line(io, "of -0.0", text: string.debug(Tenth.of(-0.0)))?
+  line(io, "below of 0.1", text: string.debug(BelowTenth.of(0.1)))?
+  line(io, "below of 0.09", text: string.debug(BelowTenth.of(0.09)))?
+  line(io, "f64 of 0.1", text: string.debug(Tenth64.of(0.1)))?
+  line(io, "f64 of 0.100000005", text: string.debug(Tenth64.of(0.100000005)))?
+  line(io, "seven literal", text: string.debug(FromSeven.of(0.7)))?
+  line(io, "seven decode", text: string.debug(json.decode<FromSeven>("0.7")))?
+  line(io, "below seven", text: string.debug(FromSeven.of(0.69999993)))?
+  line(io, "square of sq", text: string.debug(Square.of(sq)))?
+  let z: Float32 = 0.0
+  line(io, "pos of nan", text: string.debug(Pos32.of(z / z)))?
+  line(io, "tenth of nan", text: string.debug(Tenth.of(z / z)))?
+  let one: Float32 = 1.0
+  let inf = one / z
+  line(io, "big of inf", text: string.debug(Big.of(inf)))?
+  line(io, "low of -inf", text: string.debug(Low.of(-inf)))?
+  line(io, "decode 0.1", text: string.debug(json.decode<Tenth>("0.1")))?
+  line(io, "decode 0.100000005", text: string.debug(json.decode<Tenth>("0.100000005")))?
+  line(io, "decode 0.100000009", text: show(json.decode<Tenth>("0.100000009")))?
+  line(io, "below decode 0.1", text: show(json.decode<BelowTenth>("0.1")))?
+  line(io, "f64 decode 0.100000005", text: show(json.decode<Tenth64>("0.100000005")))?
+  return Ok(())
+}

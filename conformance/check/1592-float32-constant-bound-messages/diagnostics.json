@@ -1,0 +1,61 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "T.of(0.0100000008)",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "check it with `T.of`, which returns an `Option<T>`"
+      }
+    ],
+    "message": "this literal does not fit `T`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`0.10000001` lies outside `Tenth`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 17
+      }
+    }
+  }
+]

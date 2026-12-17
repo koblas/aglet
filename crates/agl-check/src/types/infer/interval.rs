@@ -1807,7 +1807,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     low,
                     high,
                     high_inclusive,
-                } => match self.float_literal(leaf) {
+                } => match self.float_literal(leaf, level) {
                     Some(v) => {
                         let fits = !v.is_nan()
                             && low.is_none_or(|l| v >= l)
@@ -1903,13 +1903,24 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         None
     }
 
-    /// A float literal, possibly negated and parenthesised.
-    fn float_literal(&self, n: u32) -> Option<f64> {
+    /// A float literal, possibly negated and parenthesised, as a value of
+    /// `level`'s root: a `Float32` reads its text rounded once to binary32
+    /// (BK-89), as lowering rounds the level's bounds.
+    fn float_literal(&self, n: u32, level: &Ty) -> Option<f64> {
+        if matches!(self.w.env.root(level), Ty::Prim(Prim::Float32)) {
+            return crate::lower::float32_literal(&self.w.ast, n);
+        }
+        self.float64_literal(n)
+    }
+
+    /// A float literal, possibly negated and parenthesised, read as a
+    /// `Float`.
+    fn float64_literal(&self, n: u32) -> Option<f64> {
         let w = self.w;
         match self.kind(n)? {
-            SyntaxKind::ParenExpr => self.float_literal(w.ast.nodes(n).next()?),
+            SyntaxKind::ParenExpr => self.float64_literal(w.ast.nodes(n).next()?),
             SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Minus) => {
-                Some(-self.float_literal(w.ast.nodes(n).next()?)?)
+                Some(-self.float64_literal(w.ast.nodes(n).next()?)?)
             }
             SyntaxKind::Literal => {
                 let t = w.ast.tokens(n).next()?;
@@ -1917,11 +1928,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 if !matches!(tok.kind, TokenKind::Float | TokenKind::Int) {
                     return None;
                 }
-                let text = tok
-                    .value
-                    .clone()
-                    .unwrap_or_else(|| w.ast.text(t).to_string());
-                text.replace('_', "").parse().ok()
+                crate::lower::literal_text(&w.ast, t)?.parse().ok()
             }
             _ => None,
         }

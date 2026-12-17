@@ -1,0 +1,261 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Tenth.of(0.100000009)",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "check it with `Tenth.of`, which returns an `Option<Tenth>`"
+      }
+    ],
+    "message": "this literal does not fit `Tenth`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "BelowTenth.of(0.1)",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "check it with `BelowTenth.of`, which returns an `Option<BelowTenth>`"
+      }
+    ],
+    "message": "this literal does not fit `BelowTenth`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Tenth64.of(0.100000005)",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "check it with `Tenth64.of`, which returns an `Option<Tenth64>`"
+      }
+    ],
+    "message": "this literal does not fit `Tenth64`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`0.100000009` lies outside `Tenth`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "FromSeven.of(0.69999993)",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "check it with `FromSeven.of`, which returns an `Option<FromSeven>`"
+      }
+    ],
+    "message": "this literal does not fit `FromSeven`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Square.of(0.0100000015)",
+            "span": {
+              "end": {
+                "col": 42,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 30,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "check it with `Square.of`, which returns an `Option<Square>`"
+      }
+    ],
+    "message": "this literal does not fit `Square`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "One.of(1.0000000596046447753906250001)",
+            "span": {
+              "end": {
+                "col": 53,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "check it with `One.of`, which returns an `Option<One>`"
+      }
+    ],
+    "message": "this literal does not fit `One`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 53,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 39
+      }
+    }
+  }
+]

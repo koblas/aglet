@@ -1,0 +1,17 @@
+module app
+
+// A `Float32` constant bounds a `Float` range by its `Float32` value,
+// `0.0100000007`: `0.0100000008` lies above it.
+let c: Float32 = 0.1 * 0.1
+
+type T = Float in 0.0..=c
+
+fn over_c() -> T { 0.0100000008 }
+
+// A folded `Float32` bound is named by its shortest `Float32` text: `c2`
+// is `0.10000001`, above `Tenth`'s `0.1`. One diagnostic, at the bound.
+type Tenth = Float32 in 0.0..=0.1
+
+let c2: Float32 = 0.100000009
+
+type W = Tenth in 0.0..=c2

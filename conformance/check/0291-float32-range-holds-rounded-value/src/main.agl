@@ -1,0 +1,7 @@
+module app
+
+// A `Float32` range is judged by its rounded ends (BK-89, #818): both
+// ends round to `0.1`, which the range holds.
+type Point = Float32 in 0.100000001..=0.1
+
+fn point() -> Point { 0.1 }

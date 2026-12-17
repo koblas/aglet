@@ -1,0 +1,45 @@
+module app
+
+// A `Float32` range means its bounds rounded to `Float32` (BK-89, #818),
+// and a literal is proved by its `Float32` value: `0.1` and
+// `0.100000005` both round to the bound `0.1` rounds to.
+
+type Tenth = Float32 in 0.0..=0.1
+
+fn tenth() -> Tenth { 0.1 }
+
+fn rounds_onto() -> Tenth { 0.100000005 }
+
+fn low_edge() -> Tenth {
+  -0.0
+}
+
+// A bound folded from a constant is rounded like the constant.
+let hi: Float32 = 0.05 + 0.05
+
+type Folded = Float32 in 0.0..=hi
+
+fn folded() -> Folded { 0.1 }
+
+// A level over `Tenth` with the same bound, as written, lies within it.
+type Narrow = Tenth in 0.0..=0.1
+
+fn narrow() -> Narrow { 0.100000005 }
+
+// A `Float` range is unchanged.
+type Tenth64 = Float in 0.0..=0.1
+
+fn tenth64() -> Tenth64 { 0.1 }
+
+// A low bound that rounds down: `0.7` is `0.69999999` as a `Float32`.
+type FromSeven = Float32 in 0.7..
+
+fn seven() -> FromSeven { 0.7 }
+
+// A bound folded at `Float32` rounds each step, as `agl run` does, so it
+// equals the constant's value: `0.1 * 0.1` is `0.0100000007`.
+let sq: Float32 = 0.1 * 0.1
+
+type Square = Float32 in 0.0..=sq
+
+fn square() -> Square { 0.0100000005 }

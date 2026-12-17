@@ -1,0 +1,7 @@
+module app
+
+// Both ends round to `0.1` and the high end is excluded: the range holds
+// no `Float32` (BK-89, #818). One diagnostic, at the declaration.
+type Empty = Float32 in 0.1..<0.100000001
+
+fn empty() -> Empty { 0.1 }

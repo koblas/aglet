@@ -1,0 +1,18 @@
+module app
+
+// Parentheses change nothing: `(0.1)` is `0.1`, rounded to `Float32` as a
+// bound and as a value (#818). `0.100000005` rounds onto the bound and
+// fits; `0.100000009` does not. `agl fmt` drops the parentheses.
+type ParenTenth = Float32 in 0.0..=(0.1)
+
+fn paren() -> ParenTenth { (0.1) }
+
+fn paren_rounds() -> ParenTenth { (0.100000005) }
+
+fn paren_over() -> ParenTenth { (0.100000009) }
+
+// The text in parentheses is rounded once, straight to `Float32`: just
+// above the midpoint between `1.0` and `1.0000001`, it rounds up to
+// `1.0000001` (through `Float` it would tie down to `1.0`), so the range
+// holds nothing.
+type Empty = Float32 in (1.00000005960464477539062500001)..<1.0000001
