@@ -193,6 +193,7 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
             | ValTy::Int(_)
             | ValTy::Instant
             | ValTy::Duration
+            | ValTy::Seeded
             | ValTy::Float(_)
             | ValTy::Str
             | ValTy::Bytes

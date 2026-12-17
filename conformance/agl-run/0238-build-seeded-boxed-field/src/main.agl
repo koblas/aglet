@@ -1,0 +1,22 @@
+module app
+
+import std.rand
+
+// A `Seeded` draw updates the state in the receiver's place (BK-79); a
+// place through a boxed field (BK-12) is written as a mutating call's is
+// (BK-77, BK-79): the box is made unique first, so `y`, which shared it
+// with `x`, keeps the state from before the draw, and `z`, a copy of `y`,
+// draws what `x` drew.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, g: rand.Seeded }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var x = A(b: B(a: None, g: rand.Seeded.from(5)), w: 0)
+  let y = x
+  let n = x.b.g.int(low: 1, high: 6)
+  var z = y
+  let m = z.b.g.int(low: 1, high: 6)
+  io.console.print(f"{n} {m} {x.b.g == y.b.g} {x.b.g == z.b.g}")?
+  return Ok(())
+}

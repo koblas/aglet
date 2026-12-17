@@ -1,0 +1,1 @@
+src/main.agl:10:11: not built yet in the bootstrap interpreter: `Seeded.from_entropy` under the real `Io` (decision AR-6)

@@ -390,6 +390,8 @@ pub enum ValTy {
     Instant,
     /// `std.time`'s `Duration`: nanoseconds, in `Int`'s range.
     Duration,
+    /// `std.rand`'s `Seeded`: its SplitMix64 state, as an `i64`.
+    Seeded,
     /// `stream.Reader<S>` for any `S`: every member works the same
     /// whatever the source (design 743).
     Reader,

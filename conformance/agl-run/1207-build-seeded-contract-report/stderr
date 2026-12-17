@@ -1,0 +1,4 @@
+src/main.agl:14:11: trap Contract: `requires n > 0` is false; g = rand.Seeded.from(-5), n = -1
+  src/main.agl:14:11
+  src/main.agl:14:11
+  src/main.agl:12:1

@@ -569,7 +569,7 @@ impl Fn<'_, '_> {
         };
         Ok(match &t {
             ValTy::Unit | ValTy::Never => "true".into(),
-            ValTy::Int(_) | ValTy::Bool | ValTy::Instant | ValTy::Duration => {
+            ValTy::Int(_) | ValTy::Bool | ValTy::Instant | ValTy::Duration | ValTy::Seeded => {
                 let (x, y) = load2(self);
                 let r = self.t();
                 self.line(&format!("{r} = icmp eq {l} {x}, {y}"));

@@ -1,0 +1,1 @@
+agl: src/main.agl:7:11: a value of type `Result<Int, String>` where `Never` is expected is not compiled yet

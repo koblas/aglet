@@ -236,17 +236,154 @@ fn text(out: *mut Str, len: Option<usize>, fill: impl FnOnce(&mut dyn FnMut(u8))
     put_str(out, p, n);
 }
 
-/// `Secure.int(low, high)`: false, with no draw, when `low > high`, for
-/// the emitted code to trap `Contract` (decision SM-15).
+/// Runs `draw` on the `rand.Seeded` whose state is `state`, and keeps its
+/// new state there (decision BK-79).
+fn seeded<T>(state: &mut i64, draw: impl FnOnce(&mut Gen) -> T) -> T {
+    let mut g = Gen::new(state.cast_unsigned());
+    let out = draw(&mut g);
+    *state = g.0.cast_signed();
+    out
+}
+
+/// The `Seeded` state the emitted code passes the address of.
 #[cfg(not(test))]
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_rand_int(low: i64, high: i64, out: *mut i64) -> bool {
-    let Some(n) = draw(|g| g.int(low, high)) else {
+fn state<'a>(p: *mut i64) -> &'a mut i64 {
+    // SAFETY: the emitted code passes the receiver's live `i64` slot,
+    // which nothing else reads or writes during the draw.
+    unsafe { &mut *p }
+}
+
+/// An `int` draw's result written to `out`: false, with nothing written,
+/// for `None` (`low > high`).
+#[cfg(not(test))]
+fn put_int(n: Option<i64>, out: *mut i64) -> bool {
+    let Some(n) = n else {
         return false;
     };
     // SAFETY: the emitted code passes a slot for an `i64`.
     unsafe { out.write(n) };
     true
+}
+
+/// A drawn index as the emitted code reads it: -1 for none.
+#[cfg(not(test))]
+fn index_of(i: Option<usize>) -> i64 {
+    i.and_then(|i| i64::try_from(i).ok()).unwrap_or(-1)
+}
+
+/// Shuffles list `l`, a fresh copy with one owner, of elements `esize`
+/// bytes apart, in place, drawing from `g`.
+#[cfg(not(test))]
+fn shuffle_list(g: &mut Gen, l: *mut u8, esize: i64) {
+    let es = count(esize);
+    let len = list::len(l);
+    g.shuffle(len, |i, j| {
+        if i != j {
+            // SAFETY: `i` and `j` are distinct elements below `len`.
+            unsafe {
+                core::ptr::swap_nonoverlapping(list::at(l, es, i), list::at(l, es, j), es);
+            }
+        }
+    });
+}
+
+/// `Secure.int(low, high)`: false, with no draw, when `low > high`, for
+/// the emitted code to trap `Contract` (decision SM-15).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_rand_int(low: i64, high: i64, out: *mut i64) -> bool {
+    put_int(draw(|g| g.int(low, high)), out)
+}
+
+/// One output of the world's stream: `Seeded.from_entropy`'s state
+/// (decisions RN-2, SIM-30).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_rand_next() -> i64 {
+    draw(Gen::next).cast_signed()
+}
+
+/// `Seeded.int(low, high)` on the state at `s`: false, with the state
+/// left, when `low > high` (decision SM-15).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_int(s: *mut i64, low: i64, high: i64, out: *mut i64) -> bool {
+    put_int(seeded(state(s), |g| g.int(low, high)), out)
+}
+
+/// `Seeded.float()` on the state at `s`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_float(s: *mut i64) -> f64 {
+    seeded(state(s), Gen::float)
+}
+
+/// `Seeded.bool()` on the state at `s`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_bool(s: *mut i64) -> bool {
+    seeded(state(s), Gen::bool)
+}
+
+/// `Seeded.split()` on the state at `s`: the child's state, the next
+/// output (decision RN-5).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_next(s: *mut i64) -> i64 {
+    seeded(state(s), Gen::next).cast_signed()
+}
+
+/// `Seeded.bytes(count)` on the state at `s`, written to `out`.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_bytes(out: *mut Str, s: *mut i64, n: i64) {
+    let n = count(n);
+    text(out, Some(n), |put| seeded(state(s), |g| g.bytes(n, put)));
+}
+
+/// The index `Seeded.pick` takes from a list of `len` items, on the
+/// state at `s`; -1, with no draw, for an empty list (decision RN-4).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_index(s: *mut i64, len: i64) -> i64 {
+    index_of(seeded(state(s), |g| g.index(count(len))))
+}
+
+/// `Seeded.shuffle` on the state at `s`: as [`agl_rt_rand_shuffle`].
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_seeded_shuffle(s: *mut i64, l: *mut u8, esize: i64) {
+    seeded(state(s), |g| shuffle_list(g, l, esize));
+}
+
+/// `string.debug` of a `Seeded` of state `s`: the call that rebuilds it,
+/// `rand.Seeded.from(<s>)` (decision RN-8).
+fn debug_text(s: i64, buf: &mut [u8; 48]) -> usize {
+    const OPEN: &[u8] = b"rand.Seeded.from(";
+    let mut digits = [0u8; 24];
+    let at = crate::decimal(s.unsigned_abs(), s < 0, &mut digits);
+    let mut n = 0;
+    for b in OPEN
+        .iter()
+        .chain(digits.get(at..).unwrap_or_default())
+        .chain(b")")
+    {
+        if let Some(slot) = buf.get_mut(n) {
+            *slot = *b;
+            n += 1;
+        }
+    }
+    n
+}
+
+/// `string.debug` of a `Seeded` of state `s`, written to `out` as a new
+/// string.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_debug_seeded(out: *mut Str, s: i64) {
+    let mut buf = [0u8; 48];
+    let n = debug_text(s, &mut buf);
+    crate::str_of(out, buf.get(..n).unwrap_or_default());
 }
 
 /// `Secure.float()`.
@@ -300,9 +437,7 @@ pub extern "C" fn agl_rt_rand_uuid(out: *mut Str) {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_rand_index(len: i64) -> i64 {
-    draw(|g| g.index(count(len)))
-        .and_then(|i| i64::try_from(i).ok())
-        .unwrap_or(-1)
+    index_of(draw(|g| g.index(count(len))))
 }
 
 /// `Secure.shuffle`: shuffles list `l`, a fresh copy with one owner, of
@@ -310,18 +445,7 @@ pub extern "C" fn agl_rt_rand_index(len: i64) -> i64 {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_rand_shuffle(l: *mut u8, esize: i64) {
-    let es = count(esize);
-    let len = list::len(l);
-    draw(|g| {
-        g.shuffle(len, |i, j| {
-            if i != j {
-                // SAFETY: `i` and `j` are distinct elements below `len`.
-                unsafe {
-                    core::ptr::swap_nonoverlapping(list::at(l, es, i), list::at(l, es, j), es);
-                }
-            }
-        });
-    });
+    draw(|g| shuffle_list(g, l, esize));
 }
 
 #[cfg(test)]
@@ -377,6 +501,43 @@ mod tests {
         assert_eq!(xs, ["b", "c", "d", "e", "a"]);
         g.shuffle(0, |_, _| unreachable!());
         assert_eq!(g.int(1, 100), Some(28));
+    }
+
+    /// The opening draws of `run/0075-sim-seeded-all`, as `agl run`
+    /// printed them: each updates the state it is given.
+    #[test]
+    fn seeded_draws_match_the_interpreter() {
+        let mut s = -1;
+        assert!(!seeded(&mut s, Gen::bool));
+        assert_eq!(s, -7_046_029_254_386_353_132);
+        assert_eq!(seeded(&mut s, |g| g.int(1, 6)), Some(4));
+        assert_eq!(
+            seeded(&mut s, |g| g.int(i64::MIN, i64::MAX)),
+            Some(-5_174_644_438_530_358_807)
+        );
+        assert_eq!(seeded(&mut s, Gen::float), 0.426_234_449_445_166_4);
+        assert_eq!(
+            seeded(&mut s, |g| bytes(g, 5)),
+            [0xae, 0x69, 0x80, 0x57, 0x2e]
+        );
+        let before = s;
+        assert_eq!(seeded(&mut s, |g| g.int(6, 1)), None);
+        assert_eq!(seeded(&mut s, |g| g.index(0)), None);
+        assert_eq!(s, before);
+        let mut t = 1;
+        assert_eq!(seeded(&mut t, |g| g.int(1, 6)), Some(6));
+    }
+
+    #[test]
+    fn seeded_debug_is_the_signed_state() {
+        let text = |s: i64| {
+            let mut buf = [0u8; 48];
+            let n = debug_text(s, &mut buf);
+            String::from_utf8(buf[..n].to_vec()).unwrap()
+        };
+        assert_eq!(text(-1), "rand.Seeded.from(-1)");
+        assert_eq!(text(0), "rand.Seeded.from(0)");
+        assert_eq!(text(i64::MIN), "rand.Seeded.from(-9223372036854775808)");
     }
 
     #[test]
