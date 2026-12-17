@@ -320,7 +320,12 @@ pub(crate) mod run {
         assert!(core::mem::size_of::<Scope>() == 24 && core::mem::align_of::<Scope>() == 8);
 
     impl Scope {
-        const fn child(parent: *mut Scope) -> Scope {
+        /// The scope this one is a child of, null for the root.
+        pub(crate) const fn parent(&self) -> *mut Scope {
+            self.parent
+        }
+
+        pub(crate) const fn child(parent: *mut Scope) -> Scope {
             Scope {
                 parent,
                 cancelled: false,

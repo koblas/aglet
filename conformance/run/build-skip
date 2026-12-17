@@ -4,4 +4,3 @@
 0038-sim-fs-read-only-not-built fs: the backend does not compile `Fs.read_only` yet (#782)
 0039-sim-fs-open-not-built fs: the backend does not compile `Fs.open` yet (#782)
 0050-sim-fs-create-not-built fs: the backend does not compile `Fs.create` yet (#782)
-0044-sim-net-only net: the backend does not compile `Net.only` yet (#791)

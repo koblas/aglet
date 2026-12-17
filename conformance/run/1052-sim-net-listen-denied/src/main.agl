@@ -1,0 +1,17 @@
+module app
+
+import std.net
+
+// `Net.listen` through a narrowed `Net` at a host outside its list fails
+// with `Denied(host)` (DOC-SPEC 8 "Narrowing"); `?` hands it to `main`,
+// whose report shows the `listen` site.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  io.console.print("before")?
+  let l = io.net.only(hosts: ["api.test"]).listen(host: "Web.test", port: 80)?
+  io.console.print("listening")?
+  release(take l)
+  return Ok(())
+}
+
+// Ends the listener's life here.
+fn release(l: take net.Listener) {}

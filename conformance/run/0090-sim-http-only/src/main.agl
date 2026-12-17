@@ -1,0 +1,55 @@
+module app
+
+import std.http
+import std.net
+import std.time
+
+// `http.send` through a narrowed `Net` (DOC-SPEC 8 "Narrowing", NH-2): a
+// host outside the list is `Connect(Denied(host))`, the host as the URL
+// writes it, after the URL and header checks and before any lookup; a
+// listed host is reached, names compared without case, and a nested
+// `only` intersects. A handler's `Io` is not narrowed.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {body}"
+    },
+    Err(http.BadUrl(url)) => f"bad url [{url}]",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(_)) => "connect",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  let inner = http.get(io.net, "http://web.test/in")
+  return http.text(200, f"{req.url} {answer(inner)}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let a = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: show) })
+    g.io.clock.sleep(time.ms(1))?
+    let n = g.io.net.only(hosts: ["API.test", "none.test"])
+    let bad = http.Request(method: http.Get, url: "http://Other.TEST/h", headers: [("x", "a\nb")], body: Bytes.empty())
+    let seen = [
+      answer(http.get(n, "http://Api.Test/x")),
+      answer(http.get(n, "http://Other.TEST/y")),
+      answer(http.get(n, "http://none.test/z")),
+      answer(http.get(n, "ftp://other.test/")),
+      answer(http.send(n, bad)),
+      answer(http.get(n.only(hosts: ["other.test", "none.test"]), "http://api.test/x")),
+      answer(http.get(n.only(hosts: ["other.test"]), "http://other.test/x")),
+    ]
+    a.cancel()
+    return Ok(seen)
+  })?
+  for s in got {
+    io.console.print(s)?
+  }
+  return Ok(())
+}
