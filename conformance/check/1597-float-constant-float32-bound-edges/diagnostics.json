@@ -1,0 +1,213 @@
+[
+  {
+    "code": "type-refinement-range-empty",
+    "docs": "agl explain type-refinement-range-empty",
+    "fixes": [],
+    "message": "this range holds no value, so no value has this type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`0.90000004` lies outside `UpToNine`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "BelowNine.of(0.9)",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "check it with `BelowNine.of`, which returns an `Option<BelowNine>`"
+      }
+    ],
+    "message": "this literal does not fit `BelowNine`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`1.0e999` lies outside `Float`, and this bound reads a `Float` constant, so it is a `Float`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`big` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Float`, found `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Float`, found `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`big2 * 10.0 - big2 * 10.0` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 61,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Float`, found `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "this literal is out of range for `Float`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 57
+      }
+    }
+  }
+]

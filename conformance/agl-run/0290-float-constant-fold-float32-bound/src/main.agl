@@ -1,0 +1,38 @@
+module app
+
+import std.json
+import std.string
+
+// A `Float32` bound that reads a `Float` constant is rounded once from its
+// `Float` value (BK-91, ruling #825): `third * 3.0` is
+// `0.9000000000000001`, which rounds to `0.89999998`, the `Float32` value
+// of `0.9`. Rounded at each step it would be `0.90000004`. `.of` and
+// `json.decode` agree with the checker, in `agl run` and `agl build`.
+let third: Float = 0.3
+
+pub type UpToNine = Float32 in 0.0..=third * 3.0
+
+pub type BelowNine = Float32 in 0.0..<third * 3.0
+
+fn show<T>(r: Result<T, json.Error>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"[{e.path}] {e.message}",
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  line(io, "up of 0.9", text: string.debug(UpToNine.of(0.9)))?
+  line(io, "up of 0.90000004", text: string.debug(UpToNine.of(0.90000004)))?
+  line(io, "below of 0.9", text: string.debug(BelowNine.of(0.9)))?
+  line(io, "below of 0.8", text: string.debug(BelowNine.of(0.8)))?
+  line(io, "up decode 0.9", text: show(json.decode<UpToNine>("0.9")))?
+  line(io, "up decode 0.90000004", text: show(json.decode<UpToNine>("0.90000004")))?
+  line(io, "below decode 0.9", text: show(json.decode<BelowNine>("0.9")))?
+  return Ok(())
+}

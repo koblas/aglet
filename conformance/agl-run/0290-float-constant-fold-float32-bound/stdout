@@ -1,0 +1,7 @@
+up of 0.9: Some(0.9)
+up of 0.90000004: None
+below of 0.9: None
+below of 0.8: Some(0.8)
+up decode 0.9: ok
+up decode 0.90000004: [] 0.90000004 is not a UpToNine
+below decode 0.9: [] 0.9 is not a BelowNine

@@ -50,7 +50,7 @@ type A = Float32 in 0.0..=3.5e38 * 0.5
 type F = Float32 in -(-3.5e38)..
 
 // A `Float` constant past binary32's range, read as a `Float32` bound, is
-// rounded to an infinity (ruling pending, #825).
+// rounded to an infinity (BK-91).
 let f2: Float = 3.4028236e38
 
 type X2 = Float32 in 0.0..=f2

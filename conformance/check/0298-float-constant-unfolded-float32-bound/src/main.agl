@@ -1,0 +1,31 @@
+module app
+
+import std.math
+import app.lim
+
+// A `Float32` bound that reads a `Float` constant and does not fold is
+// typed as a `Float`, with no known value, as on a `Float` range (BK-91).
+let m: Float = 1.0
+
+let k2: Float = 2.0
+
+type Halved = Float32 in 0.0..=m / 2.0
+
+type Larger = Float32 in 0.0..=m.max(2.0)
+
+type Pi = Float32 in 0.0..=math.pi
+
+type Turn = Float32 in 0.0..=math.pi * 2.0
+
+type Ratio = Float32 in 0.0..=k2 / m
+
+// A constant read more than once folds the same way.
+type Cube = Float32 in 0.0..=m * m * m
+
+fn cube() -> Cube { 1.0 }
+
+// A `module.name` constant: `lim.third * 3.0` rounds once to `0.89999998`,
+// the `Float32` value of `0.9`.
+type FromNine = Float32 in lim.third * 3.0..
+
+fn from_nine() -> FromNine { 0.9 }

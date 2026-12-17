@@ -889,11 +889,20 @@ fn bounds(
                     continue;
                 }
                 Folded::Unknown => {
+                    // A `Float32` bound that reads a `Float` constant is a
+                    // `Float` (BK-91).
+                    let root = if want == Prim::Float32
+                        && crate::lower::reads_float_constant(env, ast, unit, n)
+                    {
+                        Prim::Float
+                    } else {
+                        want
+                    };
                     untyped.push(Untyped {
                         unit,
                         decl,
                         node: n,
-                        root: Ty::Prim(want),
+                        root: Ty::Prim(root),
                     });
                     continue;
                 }
@@ -1034,10 +1043,26 @@ fn fault_diagnostic(
             span,
             "this bound lies past every integer type".to_string(),
         ),
+        // `Float` is not `base`'s root here (BK-91).
+        Fault::OutsideFloat(span, text) => Diagnostic::error(
+            "type-literal-unrepresentable",
+            span,
+            format!(
+                "`{}` lies outside `Float`, and this bound reads a `Float` constant, so it is a `Float`",
+                quoted(&text)
+            ),
+        ),
         Fault::Outside(span, text, want) => Diagnostic::error(
             "type-literal-unrepresentable",
             span,
             outside(&text, want, base),
+        ),
+        Fault::Narrower(span, text) => Diagnostic::error(
+            "type-value-mismatch",
+            span,
+            format!(
+                "this bound reads a `Float` constant, so it is a `Float`, and `{text}` is a `Float32`; nothing converts it implicitly"
+            ),
         ),
     }
 }
@@ -1142,8 +1167,8 @@ fn judge(
 /// ([`outside`]); a literal inside a larger bound is reported at itself by
 /// the fold ([`Fault::Outside`]). Any other bound has no finite value of
 /// its own: a `Float32` step whose result is an infinity or NaN, a
-/// `Float32` constant whose value is one, or a `Float` constant past
-/// binary32's range read at `Float32` (#825). The bound is quoted as
+/// `Float32` constant whose value is one, or a bound reading a `Float`
+/// constant whose `Float` value rounds to one (BK-91). The bound is quoted as
 /// written, never by value.
 fn non_finite(
     ast: &crate::syntax::Ast<'_>,
