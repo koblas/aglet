@@ -1,0 +1,26 @@
+module app
+
+import std.string
+
+// Clauses that hold: the entry copies of `mut` parameters and the
+// `old(…)` values are released on return, in a loop (BK-88).
+fn grow(xs: mut List<Int>, s: mut String) -> Int
+  ensures xs.len() == old(xs.len()) + 1
+  ensures s == f"{old(s)}!"
+  ensures result == xs.len()
+{
+  xs.push(xs.len())
+  s = f"{s}!"
+  return xs.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var xs = [0]
+  var s = "a"
+  for _ in 0..<3 {
+    let n = grow(mut xs, mut s)
+    io.console.print(f"{n} {s}")?
+  }
+  io.console.print(string.debug(xs))?
+  return Ok(())
+}

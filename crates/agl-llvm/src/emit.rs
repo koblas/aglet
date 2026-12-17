@@ -1167,6 +1167,10 @@ struct Fn<'m, 'p> {
     /// In a std or constructor value's thunk, the `i32` operand of the
     /// site it was called at, which [`Loc::DYNAMIC`] stands for (BK-63).
     dynamic: Option<String>,
+    /// Each `mut` parameter's value on entry, by slot, for the report of
+    /// a false `ensures` (BK-88): the place holding a copy, and whether
+    /// it holds the value's report text instead, owned by the frame.
+    entry: HashMap<u32, (String, bool)>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -1233,6 +1237,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             transient: Vec::new(),
             defers: Vec::new(),
             skips: Vec::new(),
+            entry: HashMap::new(),
             dynamic: None,
         }
     }
@@ -1378,9 +1383,6 @@ impl<'m, 'p> Fn<'m, 'p> {
         }
         let f = self.f;
         if let Some(c) = &f.contract {
-            if !c.olds.is_empty() {
-                return no("`old(…)` in an `ensures` clause", Some(self.f.loc));
-            }
             for (i, clause) in c.requires.iter().enumerate() {
                 // `%proved` has a bit for each of the first 64 clauses,
                 // set when the caller proved it; any later one is
@@ -1400,6 +1402,22 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.clause(clause, None, "%site")?;
                 self.br(&done);
                 self.start(&done);
+            }
+            if !c.ensures.is_empty() {
+                self.snapshot_mut_params()?;
+            }
+            for (s, e) in &c.olds {
+                // Each `old(e)` on entry, after `requires` holds.
+                let want = self.slot_ty(*s);
+                let want = (!matches!(want, ValTy::Other(_))).then_some(want);
+                let v = self.eval(e, want.as_ref())?;
+                let v = self.own(e, v)?;
+                if let Some(slot @ ValTy::Other(_)) = self.slots.get_mut(*s as usize) {
+                    *slot = v.ty.clone();
+                }
+                let l = self.lty(&v.ty)?;
+                self.line(&format!("store {l} {}, ptr %s{s}", v.op));
+                self.own_slot(*s);
             }
         }
         let ret = self.ret.clone();
@@ -1439,8 +1457,37 @@ impl<'m, 'p> Fn<'m, 'p> {
         ))
     }
 
+    /// Keeps each `mut` parameter's value on entry for an `ensures`
+    /// report, which shows the value the caller passed (BK-88): a copy
+    /// of a value that holds no count, else its report text, as `agl
+    /// run` keeps it, so the body's changes neither reach it nor copy a
+    /// shared list.
+    fn snapshot_mut_params(&mut self) -> R<()> {
+        let f = self.f;
+        for p in &f.params {
+            if p.mode != agl_ir::Mode::Mut {
+                continue;
+            }
+            let t = self.slot_ty(p.slot);
+            let v = self.load_slot(p.slot, &t)?;
+            if self.m.counted(&t) {
+                let text = self.render(&v)?;
+                let at = self.spill(&text)?;
+                if let Some(frame) = self.scopes.first_mut() {
+                    frame.push((at.clone(), ValTy::Str));
+                }
+                self.entry.insert(p.slot, (at, true));
+            } else {
+                let at = self.spill(&v)?;
+                self.entry.insert(p.slot, (at, false));
+            }
+        }
+        Ok(())
+    }
+
     /// Checks `clause`; false traps `Contract` at the call site, its
     /// report naming each parameter's value (and the result, `result`).
+    /// An `ensures` report shows a `mut` parameter's value on entry.
     fn clause(&mut self, clause: &agl_ir::Clause, result: Option<&V>, site: &str) -> R<()> {
         let c = self.eval(&clause.cond, Some(&ValTy::Bool))?;
         let (bad, ok) = (self.label("bad"), self.label("ok"));
@@ -1452,21 +1499,33 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         let mut msg = self.lit(format!("`{}` is false; ", clause.text).as_bytes());
         let mut first = true;
-        let mut parts: Vec<(String, V)> = Vec::new();
+        // Each part's value, or its report text when `true`.
+        let mut parts: Vec<(String, V, bool)> = Vec::new();
         for (name, slot) in &contract.params {
             let t = self.slot_ty(*slot);
-            let v = self.load_slot(*slot, &t)?;
-            parts.push((name.clone(), v));
+            let entry = result.and(self.entry.get(slot).cloned());
+            let part = match entry {
+                Some((at, true)) => (self.load(ValTy::Str, &at)?, true),
+                Some((at, false)) => (self.load(t, &at)?, false),
+                None => (self.load_slot(*slot, &t)?, false),
+            };
+            parts.push((name.clone(), part.0, part.1));
         }
         if let Some(r) = result {
-            parts.push(("result".into(), r.clone()));
+            parts.push(("result".into(), r.clone(), false));
         }
-        for (name, v) in parts {
+        for (name, v, text) in parts {
             let sep = if first { "" } else { ", " };
             first = false;
             let label = self.lit(format!("{sep}{name} = ").as_bytes());
             msg = self.concat(&msg, &label)?;
-            let shown = self.render(&v)?;
+            let shown = if text {
+                // `concat` takes it; the frame still owns the kept text.
+                self.retain(&v)?;
+                v
+            } else {
+                self.render(&v)?
+            };
             msg = self.concat(&msg, &shown)?;
         }
         let kind = self.m.cstr("Contract");
