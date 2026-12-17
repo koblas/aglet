@@ -1,0 +1,16 @@
+lines: 3
+boxed reader: a
+boxed writer: boxed
+before finish: NotFound("copy.txt")
+copied: 6
+copy: a
+b
+c
+
+stacked reader: 6
+stacked writer: qr
+upload: datamore
+abandoned upload ok: false
+abandoned upload: NotFound("failed.txt")
+abandoned on ? ok: false
+abandoned on ?: NotFound("half.txt")

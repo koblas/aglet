@@ -1,0 +1,77 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// File streams under the simulated `Io` (DOC-SPEC 13 `std.fs`, decision
+// ST-2), in both builds (design 782): a reader reads the file as it was at
+// `open`; a writer touches the file system only at `finish`, which replaces
+// the file and stamps `modified` with the virtual clock; an empty `finish`
+// makes an empty file; an abandoned writer publishes nothing (ST-1).
+fn write_then_fail(files: Fs, path: String; text: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let w = files.create(path)?
+  w.write_string(text)?
+  w.flush()?
+  let _ = files.read_string("nope")?
+  return w.finish()
+}
+
+fn show(io: Io, what: String, r: Result<String, fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(s) => io.console.print(f"{what}: {s}")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.write_string("a.txt", content: "one\ntwo\nthree")?
+  let r = io.fs.open("a.txt")?
+  io.fs.write_string("a.txt", content: "changed")?
+  while let Some(line) = r.read_line()? {
+    io.console.print(f"snapshot: {line}")?
+  }
+  r.close()
+  show(io, "after the reader", io.fs.read_string("a.txt"))?
+
+  let w = io.fs.create("out.txt")?
+  w.write_string("ab")?
+  w.write("cd".to_bytes())?
+  w.flush()?
+  show(io, "before finish", io.fs.read_string("out.txt"))?
+  io.clock.sleep(time.ms(5))?
+  w.finish()?
+  show(io, "after finish", io.fs.read_string("out.txt"))?
+  let e = io.fs.stat("out.txt")?
+  io.console.print(f"stamped: {e.size} {e.modified.to_rfc3339()}")?
+
+  let again = io.fs.create("a.txt")?
+  again.write_string("replaced")?
+  show(io, "replacing, before finish", io.fs.read_string("a.txt"))?
+  again.finish()?
+  show(io, "replaced", io.fs.read_string("a.txt"))?
+
+  let empty = io.fs.create("empty.txt")?
+  empty.finish()?
+  let st = io.fs.stat("empty.txt")?
+  io.console.print(f"empty: {st.size}")?
+
+  let r2 = io.fs.open("out.txt")?
+  let chunk = r2.read(max: 3)?
+  io.console.print(f"chunk: {chunk.is_some()}")?
+  let rest = r2.read_all(max: 10)?
+  io.console.print(f"rest: {rest.len()}")?
+  r2.close()
+
+  io.fs.write_string("old.txt", content: "kept")?
+  let old = write_then_fail(io.fs, "old.txt", text: "lost").is_ok()
+  io.console.print(f"abandoned old: {old}")?
+  let fresh = write_then_fail(io.fs, "new.txt", text: "lost").is_ok()
+  io.console.print(f"abandoned new: {fresh}")?
+  show(io, "old", io.fs.read_string("old.txt"))?
+  show(io, "new", io.fs.read_string("new.txt"))?
+  return Ok(())
+}

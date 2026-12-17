@@ -1,0 +1,69 @@
+module app
+
+import std.fs
+import std.stream
+
+// File-stream errors under the simulated `Io` (decisions ST-2, ST-13), in
+// both builds (design 782): `open` and `create` check at once; `finish`
+// re-checks where it publishes. Each error is a value.
+fn created(io: Io, what: String, r: take Result<stream.Writer<fs.File>, fs.Error | Cancelled>)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  match r {
+    Ok(w) => {
+      w.finish()?
+      io.console.print(f"{what}: ok")?
+    },
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+fn opened(io: Io, what: String, r: take Result<stream.Reader<fs.File>, fs.Error | Cancelled>)
+  -> Result<(), Cancelled>
+{
+  match r {
+    Ok(rd) => {
+      rd.close()
+      io.console.print(f"{what}: ok")?
+    },
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+fn finished(io: Io, what: String, r: Result<(), stream.Error | Cancelled>)
+  -> Result<(), Cancelled>
+{
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  opened(io, "open missing", take io.fs.open("missing.txt"))?
+  opened(io, "open a directory", take io.fs.open("d"))?
+  opened(io, "open the root", take io.fs.open(""))?
+  opened(io, "open above the root", take io.fs.open("../x"))?
+  opened(io, "open above a view", take io.fs.dir("d").open("../x"))?
+  created(io, "create a directory", take io.fs.create("d"))?
+  created(io, "create a view root", take io.fs.dir("d").create(""))?
+  created(io, "create with no parent", take io.fs.create("none/x.txt"))?
+  io.fs.write_string("file", content: "f")?
+  created(io, "create under a file", take io.fs.create("file/x.txt"))?
+
+  let w = io.fs.create("x")?
+  w.write_string("data")?
+  io.fs.make_dir("x")?
+  finished(io, "finish over a directory", w.finish())?
+
+  io.fs.make_dir("gone")?
+  let w2 = io.fs.dir("gone").create("y.txt")?
+  w2.write_string("data")?
+  io.fs.remove("gone")?
+  finished(io, "finish after the parent went", w2.finish())?
+  return Ok(())
+}

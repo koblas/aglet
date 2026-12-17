@@ -1,0 +1,33 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// A file writer whose flush is cancelled inside `io.within` is broken: its
+// `finish` outside the scope gives the kept `Cancelled` again (decision
+// ST-17), whose return trace starts at that `finish` (ST-28), and which
+// leaves `main` by `?`. Nothing is published. A cancelled scope cannot
+// print, so it logs.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = io.fs.create("out.txt")?
+  w.write_string("kept")?
+  match io.within(time.ms(10), fn(inner) -> Result<(), Cancelled> {
+    if inner.clock.sleep(time.ms(50)).is_err() {
+      inner.log.info("deadline passed")
+    }
+    if w.flush().is_err() {
+      inner.log.info("flush failed")
+    }
+    return Ok(())
+  }) {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  for e in io.fs.list("")? {
+    io.console.print(e.name)?
+  }
+  w.finish()?
+  io.console.print("unreachable")?
+  return Ok(())
+}

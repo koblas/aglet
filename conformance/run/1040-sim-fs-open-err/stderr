@@ -1,0 +1,4 @@
+error: NotFound("missing.txt")
+  return trace:
+    src/main.agl:9:11  open
+    src/main.agl:9:36  ?

@@ -1,0 +1,4 @@
+error: A x3
+  return trace:
+    src/main.agl:29:12  Err(…)
+    src/main.agl:41:25  ?

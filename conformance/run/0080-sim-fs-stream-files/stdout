@@ -1,0 +1,16 @@
+snapshot: one
+snapshot: two
+snapshot: three
+after the reader: changed
+before finish: NotFound("out.txt")
+after finish: abcd
+stamped: 4 2000-01-01T00:00:00.005000000Z
+replacing, before finish: changed
+replaced: replaced
+empty: 0
+chunk: true
+rest: 1
+abandoned old: false
+abandoned new: false
+old: kept
+new: NotFound("new.txt")

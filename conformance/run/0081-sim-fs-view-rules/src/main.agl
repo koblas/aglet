@@ -1,0 +1,107 @@
+module app
+
+import std.fs
+import std.stream
+
+// The narrowed `Fs` (DOC-SPEC 8 "Narrowing", decisions SM-9, ST-13) under
+// the simulated `Io`, in both builds (design 782). Each error is a value.
+fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+fn text(io: Io, what: String, r: Result<String, fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(s) => io.console.print(f"{what}: {s}")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+fn created(io: Io, what: String, r: take Result<stream.Writer<fs.File>, fs.Error | Cancelled>)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  match r {
+    Ok(w) => {
+      w.finish()?
+      io.console.print(f"{what}: created")?
+    },
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+fn opened(io: Io, what: String, r: take Result<stream.Reader<fs.File>, fs.Error | Cancelled>)
+  -> Result<(), Cancelled>
+{
+  match r {
+    Ok(rd) => {
+      rd.close()
+      io.console.print(f"{what}: opened")?
+    },
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("data")?
+  io.fs.make_dir("data/sub")?
+  io.fs.write_string("top.txt", content: "top")?
+  let data = io.fs.dir("data")
+  let sub = data.dir("sub")
+  say(io, "write in sub", sub.write_string("f.txt", content: "deep"))?
+  text(io, "read through the world", io.fs.read_string("data/sub/f.txt"))?
+  text(io, "read through data", data.read_string("sub/f.txt"))?
+  text(io, "dot-dot inside the view", sub.read_string("../sub/f.txt"))?
+  text(io, "above the view", data.read_string("../top.txt"))?
+  text(io, "absolute-looking path", data.read_string("/sub/f.txt"))?
+
+  let above = data.dir("../..")
+  text(io, "view above the root: read", above.read_string("top.txt"))?
+  say(io, "view above the root: write", above.write_string("x.txt", content: "x"))?
+  text(io, "view above the root, narrowed again", above.dir("data").read_string("sub/f.txt"))?
+
+  say(io, "remove the view root", sub.remove(""))?
+  say(io, "write at the view root", sub.write_string("", content: "x"))?
+  say(io, "make_dir in a view", data.make_dir("new"))?
+  say(io, "rename in a view", data.rename(from: "sub/f.txt", to: "new/g.txt"))?
+  for e in data.list("new")? {
+    io.console.print(f"listed: {e.name} {e.size} {e.is_dir}")?
+  }
+  let st = data.stat("new/g.txt")?
+  io.console.print(f"stat: {st.name} {st.size}")?
+
+  let ro = data.read_only()
+  text(io, "read-only read", ro.read_string("new/g.txt"))?
+  say(io, "read-only write_string", ro.write_string("new/g.txt", content: "no"))?
+  say(io, "read-only write_bytes", ro.write_bytes("b.bin", "no".to_bytes()))?
+  say(io, "read-only remove", ro.remove("new/g.txt"))?
+  say(io, "read-only make_dir", ro.make_dir("other"))?
+  say(io, "read-only rename", ro.rename(from: "new/g.txt", to: "h.txt"))?
+  say(io, "read-only above the view", ro.write_string("../top.txt", content: "no"))?
+  created(io, "read-only create", take ro.create("c.txt"))?
+  opened(io, "read-only open", take ro.open("new/g.txt"))?
+  say(io, "read-only, narrowed: write", ro.dir("new").write_string("g.txt", content: "no"))?
+  text(io, "read-only, narrowed: read", ro.dir("new").read_string("g.txt"))?
+  say(io, "the world is still writable", io.fs.write_string("data/new/g.txt", content: "yes"))?
+  text(io, "after", data.read_string("new/g.txt"))?
+  io.fs.make_dir("a")?
+  let a = io.fs.dir("a")
+  let root = a.stat(".")?
+  io.console.print(f"view root name: '{root.name}' {root.is_dir}")?
+  let world = io.fs.stat(".")?
+  io.console.print(f"world root name: '{world.name}'")?
+  say(io, "rename the view root onto itself", a.rename(from: ".", to: "."))?
+  say(io, "rename the world root onto itself", io.fs.rename(from: ".", to: "."))?
+  a.write_string("x", content: "x")?
+  say(io, "rename onto the view root", a.rename(from: "x", to: "."))?
+  say(io, "make_dir at a missing view's root", io.fs.dir("missing").make_dir("."))?
+  io.fs.write_string("f", content: "file")?
+  say(io, "write at a file view's root", io.fs.dir("f").write_string(".", content: "replaced"))?
+  text(io, "the file", io.fs.read_string("f"))?
+  return Ok(())
+}

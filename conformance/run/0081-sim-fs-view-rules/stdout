@@ -1,0 +1,36 @@
+write in sub: ok
+read through the world: deep
+read through data: deep
+dot-dot inside the view: Denied("../sub/f.txt")
+above the view: Denied("../top.txt")
+absolute-looking path: deep
+view above the root: read: Denied("top.txt")
+view above the root: write: Denied("x.txt")
+view above the root, narrowed again: Denied("sub/f.txt")
+remove the view root: Denied("")
+write at the view root: Failed("is a directory")
+make_dir in a view: ok
+rename in a view: ok
+listed: g.txt 4 false
+stat: g.txt 4
+read-only read: deep
+read-only write_string: Denied("new/g.txt")
+read-only write_bytes: Denied("b.bin")
+read-only remove: Denied("new/g.txt")
+read-only make_dir: Denied("other")
+read-only rename: Denied("new/g.txt")
+read-only above the view: Denied("../top.txt")
+read-only create: Denied("c.txt")
+read-only open: opened
+read-only, narrowed: write: Denied("g.txt")
+read-only, narrowed: read: deep
+the world is still writable: ok
+after: yes
+view root name: 'a' true
+world root name: ''
+rename the view root onto itself: Exists(".")
+rename the world root onto itself: Denied(".")
+rename onto the view root: Exists(".")
+make_dir at a missing view's root: ok
+write at a file view's root: ok
+the file: replaced

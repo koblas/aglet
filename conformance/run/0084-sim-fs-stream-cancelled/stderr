@@ -1,0 +1,13 @@
+{"level":"info","message":"deadline passed"}
+{"level":"info","message":"open missing: cancelled"}
+{"level":"info","message":"open through a view: cancelled"}
+{"level":"info","message":"create: cancelled"}
+{"level":"info","message":"read: cancelled"}
+{"level":"info","message":"write: ok"}
+{"level":"info","message":"flush: cancelled"}
+{"level":"info","message":"finish: cancelled"}
+{"level":"info","message":"second: deadline passed"}
+{"level":"info","message":"buffered line inside: ok"}
+{"level":"info","message":"end inside: cancelled"}
+{"level":"info","message":"buffered write inside: ok"}
+{"level":"info","message":"flush inside: cancelled"}
