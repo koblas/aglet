@@ -13,7 +13,7 @@
 //!   A cmp reads only the value at the start of what `a` and `b` point
 //!   to, so it also orders `(key, item)` pairs by their key.
 
-use super::{Fn, Module, R, V, closure::FN_LTY, has_param, no};
+use super::{Fn, Module, R, V, closure::FN_LTY, has_param, no, record_names};
 use agl_ir::{OrdBy, Shape, ValTy};
 use std::fmt::Write as _;
 
@@ -499,8 +499,8 @@ impl Fn<'_, '_> {
                 let decl = *decl;
                 let info = self.m.type_info(decl)?;
                 let (sum, n) = match &info.shape {
-                    Shape::Record(_) => (false, 1),
                     Shape::Sum(vs) => (true, vs.len()),
+                    _ if record_names(info).is_some() => (false, 1),
                     _ => return no(format!("a value of type `{}`", info.name), None),
                 };
                 let mut out = Vec::new();

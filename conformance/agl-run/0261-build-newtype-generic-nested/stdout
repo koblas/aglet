@@ -1,0 +1,7 @@
+#1 #2
+Outer(Id(2)) 2
+2
+Wrap(3) Wrap("s") Wrap([Id(4), Id(5)])
+4 s 2
+true false
+Pt(P(x: 1, y: 2)) 2

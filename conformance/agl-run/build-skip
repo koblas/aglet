@@ -24,5 +24,6 @@
 1215-net-only-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0044-sim-net-only)
 0228-build-json-decode-len-refine-not-built json.decode over a refinement whose check the backend does not build (BK-72); its refusal is pinned in `build-stderr`
 0229-build-json-decode-value-not-built json.decode over a refinement whose check the backend does not build, as a std function value (BK-63, BK-72); its refusal is pinned in `build-stderr`
-0225-build-json-newtype package newtypes: the backend does not compile a package newtype yet (#810)
+0264-build-json-decode-newtype-len-not-built json.decode of a newtype over a refinement whose check the backend does not build (BK-72, BK-82); its refusal is pinned in `build-stderr`
+0265-build-json-decode-newtype-value-not-built json.decode of a newtype over a refinement whose check the backend does not build, as a std function value (BK-63, BK-72, BK-82); its refusal is pinned in `build-stderr`
 0226-build-json-refined-text json.decode over a length or Float refinement, whose check the backend does not build (BK-72, #814)

@@ -1,0 +1,16 @@
+module app
+
+import std.json
+import std.string
+
+pub type Name = String len 1..=20
+
+pub type Handle = new Name
+
+// A newtype over a `len` refinement: `agl build` does not build the
+// check yet, so it refuses the decode as for the refinement (BK-4, BK-72).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(string.debug(json.decode<Handle>("\"ada\"")))?
+  io.console.print(string.debug(json.decode<Handle>("\"\"")))?
+  return Ok(())
+}

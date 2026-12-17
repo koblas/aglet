@@ -1,0 +1,50 @@
+module app
+
+import std.string
+
+// Generic and nested newtypes, methods and a hand-written `Show` on a
+// newtype under `agl build` (#810, BK-82).
+pub type Wrap<T> = new T
+
+pub type Id = new Int
+
+pub type Outer = new Id
+
+pub type P = { x: Int, y: Int }
+
+pub type Pt = new P
+
+impl Id {
+  fn next(self) -> Id {
+    return Id(self.value + 1)
+  }
+}
+
+impl Show for Id {
+  fn show(self) -> String {
+    return f"#{self.value}"
+  }
+}
+
+fn unwrap<T>(w: Wrap<T>) -> T {
+  return w.value
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let i = Id(1)
+  io.console.print(f"{i} {i.next()}")?
+  let o = Outer(i.next())
+  io.console.print(f"{string.debug(o)} {o.value.value}")?
+  let Outer(Id(k)) = o
+  io.console.print(f"{k}")?
+  let w = Wrap(3)
+  let ws = Wrap("s")
+  let wl = Wrap([Id(4), Id(5)])
+  io.console.print(f"{string.debug(w)} {string.debug(ws)} {string.debug(wl)}")?
+  io.console.print(f"{unwrap(w) + 1} {unwrap(ws)} {unwrap(wl).len()}")?
+  let differ = ws == Wrap("t")
+  io.console.print(f"{w == Wrap(3)} {differ}")?
+  let pt = Pt(P(x: 1, y: 2))
+  io.console.print(f"{string.debug(pt)} {pt.value.y}")?
+  return Ok(())
+}

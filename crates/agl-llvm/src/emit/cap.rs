@@ -6,7 +6,7 @@
 //! and checked, and RFC 3339 text both ways is an `agl-rt` call (`time.rs`,
 //! design 762).
 
-use super::{Fn, R, V, no};
+use super::{Fn, R, V, no, record_names};
 use agl_ir::{FloatTy, IntTy, Loc, Shape, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
@@ -274,11 +274,11 @@ impl Fn<'_, '_> {
         let ValTy::Named { ty, .. } = &plat else {
             return no("`env.Platform`", Some(loc));
         };
-        let Shape::Record(names) = &self.m.type_info(*ty)?.shape else {
+        let Some(names) = record_names(self.m.type_info(*ty)?) else {
             return no("`env.Platform`", Some(loc));
         };
         let mut fields = Vec::new();
-        for n in names {
+        for n in names.iter() {
             fields.push(match n.as_str() {
                 "os" => os.clone(),
                 "arch" => arch.clone(),

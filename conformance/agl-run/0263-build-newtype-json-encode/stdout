@@ -1,0 +1,14 @@
+7
+{"id":1,"tags":["a","b"]}
+{"a":1,"b":2}
+Ok(Map.from([(Key("z"), 3)]))
+Err(Error(message: "expected a number, found a string", path: "/id"))
+Ok(P(50))
+Err(Error(message: "101 is not a Pct", path: ""))
+Err(Error(message: "200 is not a Pct", path: "/1"))
+[1,2]
+Ok(Wrap([3, 4]))
+Err(Error(message: "expected a number, found a string", path: "/1"))
+{"x":1,"y":2}
+Ok(Pt(Point(x: 5, y: 6)))
+Err(Error(message: "expected a number, found a boolean", path: "/y"))

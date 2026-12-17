@@ -1,0 +1,4 @@
+src/main.agl:17:33: trap Contract: `requires i.value < 100` is false; i = Id(100)
+  src/main.agl:17:33
+  src/main.agl:17:33
+  src/main.agl:15:1
