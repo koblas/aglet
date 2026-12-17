@@ -255,63 +255,70 @@ impl Fn<'_, '_> {
         self.release(items)
     }
 
-    /// The address a `mut` receiver or argument names, and its type: the
-    /// root's slot, or the field of the record stored there. A field's
-    /// list is written through `agl_rt_list_unique` as any other (BK-15).
-    /// A boxed field on the path is refused (BK-12, #781).
-    pub(super) fn place_slot(&mut self, a: &Arg, loc: Loc) -> R<(String, ValTy)> {
+    /// The path of a `mut` receiver or argument (see [`Fn::place_path`]).
+    pub(super) fn mut_path(&mut self, a: &Arg, loc: Loc) -> R<PlacePath> {
         let Arg::Mut(p) = a else {
             return no("a `mut` member on a value", Some(loc));
         };
-        let (at, t, _) = self.walk_place(p, loc, false)?;
-        Ok((at, t))
+        self.place_path(p, Some(loc))
     }
 
-    /// The type of place `p`, emitting nothing.
-    pub(super) fn place_ty(&self, p: &Place, loc: Loc) -> R<ValTy> {
+    /// The address a `mut` resource receiver names and its type:
+    /// [`Fn::mut_path`] then [`Fn::place_at`], for a member that only
+    /// loads the receiver. A resource record is never shared, so the walk
+    /// copies nothing, its place among the arguments does not matter
+    /// (BK-77), and there is no box to mark after.
+    pub(super) fn place_slot(&mut self, a: &Arg, loc: Loc) -> R<(String, ValTy)> {
+        let path = self.mut_path(a, loc)?;
+        let (at, _) = self.place_at(&path);
+        Ok((at, path.ty))
+    }
+
+    /// Place `p` walked once, emitting nothing into the block: per field
+    /// its index, the record's LLVM type and, for a boxed field, the
+    /// payload size and retain function; and the place's type.
+    pub(super) fn place_path(&mut self, p: &Place, loc: Option<Loc>) -> R<PlacePath> {
         let mut t = self.slot_ty(p.root);
+        let mut steps = Vec::new();
         for name in &p.fields {
-            t = self.place_field(&t, name, loc)?.2;
+            let (index, decl, ft) = self.place_field(&t, name, loc)?;
+            let record = self.lty(&t)?;
+            let boxed = if self.m.boxed(decl, &ft) {
+                let size = self.m.layout(&ft, 0)?.1;
+                Some((size, self.retain_fn(&ft)))
+            } else {
+                None
+            };
+            steps.push(Step {
+                index,
+                record,
+                boxed,
+            });
+            t = ft;
         }
-        Ok(t)
+        Ok(PlacePath {
+            root: p.root,
+            steps,
+            ty: t,
+        })
     }
 
-    /// The address assignment `p = …` writes, its type, and the last box
-    /// the path passes through: each boxed field on the path is made
-    /// unique first (`agl_rt_box_unique`), so the write lands where only
-    /// this owner sees it (DOC-SPEC 10 rule 3, Copies table).
-    pub(super) fn assign_slot(
-        &mut self,
-        p: &Place,
-        loc: Loc,
-    ) -> R<(String, ValTy, Option<String>)> {
-        self.walk_place(p, loc, true)
-    }
-
-    /// Walks place `p` to its address; `boxes` makes each boxed field on
-    /// the way unique, else one is refused.
-    fn walk_place(
-        &mut self,
-        p: &Place,
-        loc: Loc,
-        boxes: bool,
-    ) -> R<(String, ValTy, Option<String>)> {
-        let mut at = format!("%s{}", p.root);
-        let mut t = self.slot_ty(p.root);
+    /// The address `path` names and the last box it passes through: each
+    /// boxed field on the way is made unique, outside in
+    /// (`agl_rt_box_unique`), so a write there lands where only this owner
+    /// sees it (DOC-SPEC 10 rule 3, Copies table). A caller evaluates every
+    /// other argument first (BK-77) and, after its write, marks the place
+    /// when the last box is marked ([`Fn::mark_into`], GT-7).
+    pub(super) fn place_at(&mut self, path: &PlacePath) -> (String, Option<String>) {
+        let mut at = format!("%s{}", path.root);
         let mut last = None;
-        for name in &p.fields {
-            let (i, decl, ft) = self.place_field(&t, name, loc)?;
-            let l = self.lty(&t)?;
+        for s in &path.steps {
             let mut g = self.t();
             self.line(&format!(
-                "{g} = getelementptr {l}, ptr {at}, i32 0, i32 {i}"
+                "{g} = getelementptr {}, ptr {at}, i32 0, i32 {}",
+                s.record, s.index
             ));
-            if self.m.boxed(decl, &ft) {
-                if !boxes {
-                    return no(format!("writing the field `{name}` in place"), Some(loc));
-                }
-                let size = self.m.layout(&ft, 0)?.1;
-                let r = self.retain_fn(&ft);
+            if let Some((size, r)) = &s.boxed {
                 self.line(&format!(
                     "call void @agl_rt_box_unique(ptr {g}, i64 {size}, ptr {r})"
                 ));
@@ -321,15 +328,69 @@ impl Fn<'_, '_> {
                 self.line(&format!("{g} = getelementptr i8, ptr {b}, i64 8"));
                 last = Some(b);
             }
-            (at, t) = (g, ft);
+            at = g;
         }
-        Ok((at, t, last))
+        (at, last)
+    }
+
+    /// After a write of the place at `at`, of type `t`, whose path's last
+    /// box is `last`: marks what the place holds when the box is marked.
+    pub(super) fn mark_place(&mut self, last: Option<&str>, at: &str, t: &ValTy) {
+        if let Some(b) = last {
+            self.mark_into(b, at, t);
+        }
+    }
+
+    /// The `mut` arguments of a call, each `(position, path)`, walked in
+    /// argument order once every value argument is made (BK-77), each
+    /// address given to `fill` with the call's operand at its position
+    /// in `ops`. The checker keeps two of them from overlapping, so the
+    /// walks do not interact. The caller passes what comes back to
+    /// [`Fn::mark_places`] after the call.
+    #[must_use]
+    pub(super) fn walk_places<T>(
+        &mut self,
+        places: Vec<(usize, PlacePath)>,
+        ops: &mut [T],
+        fill: impl std::ops::Fn(&mut T, &str),
+    ) -> Vec<Written> {
+        places
+            .into_iter()
+            .map(|(pos, path)| {
+                let (at, last) = self.place_at(&path);
+                if let Some(op) = ops.get_mut(pos) {
+                    fill(op, &at);
+                }
+                Written {
+                    at,
+                    last,
+                    ty: path.ty,
+                }
+            })
+            .collect()
+    }
+
+    /// After a call that wrote through `written`, each place marked when
+    /// its last box is; nothing when the call does not return (`live`
+    /// false).
+    pub(super) fn mark_places(&mut self, written: &[Written], live: bool) {
+        if !live {
+            return;
+        }
+        for w in written {
+            self.mark_place(w.last.as_deref(), &w.at, &w.ty);
+        }
     }
 
     /// Field `name` of the record type `t`: its index, the record's
     /// declaration and the field's type.
-    fn place_field(&self, t: &ValTy, name: &str, loc: Loc) -> R<(usize, TypeId, ValTy)> {
-        let refuse = || no(format!("writing the field `{name}` in place"), Some(loc));
+    fn place_field(&self, t: &ValTy, name: &str, loc: Option<Loc>) -> R<(usize, TypeId, ValTy)> {
+        let refuse = || {
+            no(
+                format!("a place through `.{name}` of a value that is no record"),
+                loc,
+            )
+        };
         let ValTy::Named { ty: decl, .. } = t else {
             return refuse();
         };
@@ -464,10 +525,12 @@ impl Fn<'_, '_> {
             let Some(recv) = args.first() else {
                 return refuse();
             };
-            let (slot, lt) = self.place_slot(recv, loc)?;
-            let ValTy::List(e) = lt else { return refuse() };
-            let e = *e;
-            return self.list_write(name, &slot, &e, args, loc);
+            let path = self.mut_path(recv, loc)?;
+            let ValTy::List(e) = &path.ty else {
+                return refuse();
+            };
+            let e = (**e).clone();
+            return self.list_write(name, &path, &e, args, loc);
         }
         // Every argument is read: one the member made is held until the
         // member is done, then released.
@@ -1030,8 +1093,17 @@ impl Fn<'_, '_> {
         }
     }
 
-    /// The members that write the receiver in `slot`.
-    fn list_write(&mut self, name: &str, slot: &str, e: &ValTy, args: &[Arg], loc: Loc) -> R<V> {
+    /// The members that write the receiver at `path`, a list of `e`: the
+    /// arguments are evaluated before the place is walked (BK-77), and
+    /// the place is marked after the write when its last box is.
+    fn list_write(
+        &mut self,
+        name: &str,
+        path: &PlacePath,
+        e: &ValTy,
+        args: &[Arg],
+        loc: Loc,
+    ) -> R<V> {
         let mut vals = Vec::new();
         for (k, a) in args.iter().enumerate().skip(1) {
             let Arg::Value(x) = a else {
@@ -1054,6 +1126,15 @@ impl Fn<'_, '_> {
             };
             vals.push(v);
         }
+        let (slot, last) = self.place_at(path);
+        let r = self.list_edit(name, &slot, e, &vals, loc)?;
+        self.mark_place(last.as_deref(), &slot, &path.ty);
+        Ok(r)
+    }
+
+    /// `List.{name}` on the list of `e` in `slot`, with the
+    /// evaluated arguments `vals` (receiver excluded).
+    fn list_edit(&mut self, name: &str, slot: &str, e: &ValTy, vals: &[V], loc: Loc) -> R<V> {
         let arg = |k: usize| -> R<V> {
             match vals.get(k) {
                 Some(v) => Ok(v.clone()),
@@ -1160,6 +1241,37 @@ impl Fn<'_, '_> {
         }
         Ok(v)
     }
+}
+
+/// A place walked without emitting ([`Fn::place_path`]): its root slot,
+/// one [`Step`] per field and its type.
+pub(super) struct PlacePath {
+    root: u32,
+    steps: Vec<Step>,
+    pub(super) ty: ValTy,
+}
+
+/// One field of a [`PlacePath`]: its index in the record of LLVM type
+/// `record`, and for a boxed field the payload size and retain function.
+struct Step {
+    index: usize,
+    record: String,
+    boxed: Option<(u64, String)>,
+}
+
+impl PlacePath {
+    /// Whether the path passes through a boxed field.
+    pub(super) fn boxed(&self) -> bool {
+        self.steps.iter().any(|s| s.boxed.is_some())
+    }
+}
+
+/// A `mut` argument's place once walked ([`Fn::walk_places`]): the
+/// place's address, last box and type.
+pub(super) struct Written {
+    at: String,
+    last: Option<String>,
+    ty: ValTy,
 }
 
 /// The count a `for` takes on what it walks ([`Fn::traversal`]).

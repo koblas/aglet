@@ -1,0 +1,50 @@
+module app
+
+// The other arguments of a mutating call are evaluated before the boxes on
+// its place are made unique (BK-77). The argument `A(c: x.c, w: 1)` retains
+// box `c`, so the walk copies `c` and then `d`, and the pushed `A` keeps the
+// old, empty `xs`: `1 0`. Walked first, the push would land in place and
+// `xs` would hold an `A` reaching itself (`1 1`, and a leak). The same holds
+// for a tree member, whose inserted `A` keeps the old, empty `m`, and for a
+// function value's `mut` argument.
+type A = { c: C, w: Int }
+
+type C = { d: D, a: Option<A> }
+
+type D = { xs: List<A>, m: Map<Int, A>, c: Option<C> }
+
+fn inner(xs: List<A>) -> Int {
+  match xs.first() {
+    Some(a) => return a.c.d.xs.len(),
+    None => return -1,
+  }
+}
+
+fn inner_map(m: Map<Int, A>) -> Int {
+  match m.get(1) {
+    Some(a) => return a.c.d.m.len(),
+    None => return -1,
+  }
+}
+
+fn put(xs: mut List<A>, a: A) {
+  xs.push(a)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let e: Map<Int, A> = Map.from([])
+  var x = A(c: C(d: D(xs: [], m: e, c: None), a: None), w: 0)
+  x.c.d.xs.push(A(c: x.c, w: 1))
+  io.console.print(f"member {x.c.d.xs.len()} {inner(x.c.d.xs)}")?
+  var y = A(c: C(d: D(xs: [], m: e, c: None), a: None), w: 0)
+  put(mut y.c.d.xs, A(c: y.c, w: 1))
+  io.console.print(f"call {y.c.d.xs.len()} {inner(y.c.d.xs)}")?
+  var t = A(c: C(d: D(xs: [], m: e, c: None), a: None), w: 0)
+  t.c.d.m.insert(1, A(c: t.c, w: 1))
+  io.console.print(f"tree {t.c.d.m.len()} {inner_map(t.c.d.m)}")?
+  var v = A(c: C(d: D(xs: [], m: e, c: None), a: None), w: 0)
+  let putv = fn(mut xs: List<A>, a: A) -> () { xs.push(a) }
+  putv(mut v.c.d.xs, A(c: v.c, w: 1))
+  io.console.print(f"lambda {v.c.d.xs.len()} {inner(v.c.d.xs)}")?
+  return Ok(())
+}

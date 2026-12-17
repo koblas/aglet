@@ -1,0 +1,17 @@
+module app
+
+// An argument of a mutating call through a boxed field traps before the
+// place is made unique (BK-77): the trap and its trace match `agl run`.
+type A = { b: B, w: Int }
+
+type B = { a: Option<A>, items: List<Int> }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let top = 9223372036854775806 + args.len()
+  var x = A(b: B(a: None, items: []), w: 0)
+  let y = x
+  io.console.print(f"before {y.b.items.len()}")?
+  x.b.items.push(top + 2)
+  io.console.print(f"after {x.b.items.len()}")?
+  return Ok(())
+}

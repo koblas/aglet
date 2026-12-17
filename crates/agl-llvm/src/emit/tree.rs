@@ -282,7 +282,8 @@ impl Fn<'_, '_> {
         let Some(recv) = args.first() else {
             return refuse();
         };
-        let (slot, t) = self.place_slot(recv, loc)?;
+        let path = self.mut_path(recv, loc)?;
+        let t = path.ty.clone();
         let Some((_, key, v)) = parts(&t) else {
             return refuse();
         };
@@ -316,7 +317,13 @@ impl Fn<'_, '_> {
             };
             vals.push(x_v);
         }
+        // The place is walked once the arguments are made (BK-77), and
+        // marked after the write when its last box is (GT-7).
+        let (slot, last) = self.place_at(&path);
         let r = self.tree_put(owner, name, (&slot, &t), &vals, loc, ord);
+        if r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never)) {
+            self.mark_place(last.as_deref(), &slot, &t);
+        }
         // What `insert` took is the tree's; a key `remove` read goes.
         let live = name == "remove" && r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));
         self.unhold_all(held, live)?;
