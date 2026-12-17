@@ -1615,7 +1615,8 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// Retains each counted slot `pat` just bound and registers it in the
     /// innermost scope: the bindings of a pattern over a place the body may
     /// assign own what they read, so the assignment frees only what no
-    /// binding holds (DOC-SPEC 10 Memory rule 1).
+    /// binding holds (DOC-SPEC 10 Memory rule 1); so do those of a `match`
+    /// arm over a value it made, which the arm then releases (NS-9).
     fn hold_binds(&mut self, pat: &Pat) -> R<()> {
         let mut todo = vec![pat];
         while let Some(p) = todo.pop() {
@@ -3025,12 +3026,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let sl = self.lty(&s.ty)?;
                 let p = self.alloca(&sl);
                 self.line(&format!("store {sl} {}, ptr {p}", s.op));
-                // A scrutinee the `match` made is its own until the end.
-                // One read from a place an arm may assign is not: each
-                // arm's bindings are retained for its body instead
-                // ([`Fn::hold_binds`]). Every arm yields its value owned,
-                // so the `match` is one made value whichever arm ran
-                // ([`list::reads_place`]).
+                // A scrutinee the `match` made is its own: each arm that
+                // matches retains its bindings and releases it, and the
+                // scope here releases it only if no arm ran. One read from
+                // a place an arm may assign is not: each arm's bindings are
+                // retained for its body instead ([`Fn::hold_binds`]).
+                // Every arm yields its value owned, so the `match` is one
+                // made value whichever arm ran ([`list::reads_place`]).
                 let made = !list::reads_place(scrutinee);
                 let hold = !made && self.assignable(scrutinee);
                 if made {
@@ -3042,16 +3044,22 @@ impl<'m, 'p> Fn<'m, 'p> {
                 for (pat, body) in arms {
                     let next = self.label("arm");
                     self.pat(pat, &p, &s.ty, &next)?;
-                    // An arm that binds nothing of it releases it as the
-                    // arm starts (NS-9); zeroed, the scope's release at
-                    // the end, or an exit from the arm, finds nothing.
-                    if made && !pat_binds(pat) {
-                        self.release_at(&p, &s.ty)?;
-                        self.zero_at(&p, &s.ty)?;
-                    }
-                    if hold {
+                    // Each arm releases a made scrutinee as it starts, so
+                    // only its bindings hold what they bound while the body
+                    // runs (NS-9): a part no binding takes, such as a
+                    // connection under `(Ok(_), n)`, is dropped there.
+                    // The bindings are retained first, since they read
+                    // into the value uncounted. Zeroed, the scope's
+                    // release at the end, or an exit from the arm, finds
+                    // nothing.
+                    let keep = hold || made;
+                    if keep {
                         self.scopes.push(Vec::new());
                         self.hold_binds(pat)?;
+                    }
+                    if made {
+                        self.release_at(&p, &s.ty)?;
+                        self.zero_at(&p, &s.ty)?;
                     }
                     // Inside an `is` arm over a union local, the local is
                     // the member it matched (how lowering dispatches a
@@ -3074,7 +3082,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     if list::reads_place(body) && !matches!(v.ty, ValTy::Never) {
                         self.retain(&v)?;
                     }
-                    if hold {
+                    if keep {
                         self.close_scope()?;
                     }
                     self.join_arm(&mut out, v, &end)?;
@@ -5097,28 +5105,6 @@ fn describe_stmt(s: &Stmt) -> String {
 /// own what its tail reads, or defer a call, which runs after the tail is
 /// read and may end that scope's values: either way the block yields its
 /// tail owned.
-/// Whether `pat` binds any slot (`Bind` or `Traced`) of the value it
-/// tests: such a binding reads into the value, uncounted.
-fn pat_binds(pat: &Pat) -> bool {
-    let mut work = vec![pat];
-    while let Some(p) = work.pop() {
-        match p {
-            Pat::Bind(_) | Pat::Traced { .. } => return true,
-            Pat::Tuple(ps) => work.extend(ps),
-            Pat::Is { pat, .. } => work.push(pat),
-            Pat::Ctor { fields, .. } => work.extend(fields.iter().map(|(_, f)| f)),
-            Pat::Wild
-            | Pat::Int(_)
-            | Pat::Str(_)
-            | Pat::Bool(_)
-            | Pat::Range { .. }
-            | Pat::Unit
-            | Pat::Unsupported { .. } => {}
-        }
-    }
-    false
-}
-
 pub(super) fn binds(stmts: &[Stmt]) -> bool {
     stmts
         .iter()

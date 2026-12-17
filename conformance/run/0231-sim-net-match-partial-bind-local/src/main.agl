@@ -1,0 +1,20 @@
+module app
+
+import std.net
+import std.stream
+
+// The scrutinee is a local the `match` takes (NS-9): the arm binds only
+// the `Int`, so the accepted `Conn` is dropped as the arm starts and the
+// read inside it gives `Reset`, in both builds (NS-4).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  let pair = (l.accept(), 1)
+  match pair {
+    (Ok(_), n) => io.console.print(f"{n} {cr.read_all(max: 10).is_err()}")?,
+    (Err(_), _) => io.console.print("no")?,
+  }
+  cr.close()
+  io.console.print(f"fin {cw.finish().is_err()}")?
+  return Ok(())
+}
