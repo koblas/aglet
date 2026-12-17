@@ -1,0 +1,133 @@
+module app
+
+import std.stream
+import app.m
+
+// A one-field constructor as a function value takes its parameter where the
+// field holds a resource, as a named `take` function does (decision RS-27,
+// #786); over a plain value it lends, as before. It does on every route: an
+// annotation, a return, an argument, an annotated join or list, and a join
+// whose first value is a named `take` function.
+resource type Wrap = { r: stream.Reader<stream.Memory> }
+
+resource type Slot =
+  | Full(r: stream.Reader<stream.Memory>)
+  | Empty
+
+resource type Hold<S> = { s: S }
+
+impl<S> Hold<S> {
+  pub fn wrap(s: take S) -> Option<S> {
+    let w: fn(take S) -> Option<S> = Some
+    return w(take s)
+  }
+}
+
+fn generic<T>(x: T) -> Option<T> {
+  let s: fn(T) -> Option<T> = Some
+  return s(x)
+}
+
+fn reader() -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory("ab\n".to_bytes()))
+}
+
+fn some() -> Option<stream.Reader<stream.Memory>> {
+  let s: fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> = Some
+  let r = reader()
+  return s(take r)
+}
+
+fn ok() -> Result<stream.Reader<stream.Memory>, String> {
+  let s: fn(take stream.Reader<stream.Memory>) -> Result<stream.Reader<stream.Memory>, String> = Ok
+  return s(take reader())
+}
+
+fn wrap() -> Wrap {
+  let w: fn(take stream.Reader<stream.Memory>) -> Wrap = Wrap
+  let r = reader()
+  return w(take r)
+}
+
+fn plain(xs: List<Int>) -> List<Option<Int>> {
+  let s: fn(Int) -> Option<Int> = Some
+  var out = xs.map(Some)
+  out.push(s(1))
+  return out
+}
+
+fn taker(r: take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> {
+  Some(r)
+}
+
+fn pass(f: fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>) -> Int {
+  0
+}
+
+fn pick<F>(f: F; other: F) -> F { f }
+
+fn returned() -> fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> {
+  Some
+}
+
+fn argument() -> Int {
+  pass(Some)
+}
+
+fn annotated(n: Int) -> Option<stream.Reader<stream.Memory>> {
+  let f: fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> = if n > 0 {
+    Some
+  } else {
+    taker
+  }
+  return f(take reader())
+}
+
+fn listed() -> Natural {
+  let fs: List<fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>> = [
+    Some,
+  ]
+  return fs.len()
+}
+
+fn variant() -> Slot {
+  let f: fn(take stream.Reader<stream.Memory>) -> Slot = Full
+  return f(take reader())
+}
+
+fn qualified() -> m.Box {
+  let f: fn(take stream.Reader<stream.Memory>) -> m.Box = m.Box
+  return f(take reader())
+}
+
+fn joined(n: Int) -> Option<stream.Reader<stream.Memory>> {
+  let f = if n > 0 { taker } else { Some }
+  return f(take reader())
+}
+
+fn matched(n: Int) -> Option<stream.Reader<stream.Memory>> {
+  let f = match n > 0 {
+    true => taker,
+    false => Some,
+  }
+  return f(take reader())
+}
+
+fn joined_list() -> Natural {
+  let fs = [taker, Some]
+  return fs.len()
+}
+
+fn picked() -> Option<stream.Reader<stream.Memory>> {
+  let f = pick(taker, other: Some)
+  return f(take reader())
+}
+
+fn sourced<S: stream.Source>(r: take stream.Reader<S>) -> Option<stream.Reader<S>> {
+  let _: fn(take S) -> Option<S> = Some
+  return Some(r)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  Ok(())
+}

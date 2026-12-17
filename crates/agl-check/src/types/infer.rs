@@ -370,6 +370,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// The later branches, arms and elements of joins with no expected
     /// type, typed against the first one's base (decision RC-8).
     join_kids: HashSet<u32>,
+    /// Each later value of `join_kids` with its join's first value, when
+    /// it has one.
+    join_heads: Vec<(u32, u32)>,
     /// The values of each nested join that kept its base type, by node.
     join_leaves: HashMap<u32, Vec<(u32, Ty)>>,
     /// The children of each list, tuple, `if`, `match` and container call,
@@ -447,6 +450,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
     take_sites: Vec<(u32, Ty)>,
+    /// Each constructor used as a function value, not called, with its
+    /// name: judged once settled for a `read` slot that may hold a
+    /// resource (decision RS-27).
+    ctor_values: Vec<(u32, String)>,
     /// Function literal parameters with no type source: no expected
     /// function type and none written (E0210, DOC-SPEC 5 "Closures"). Each
     /// is the parameter node, its literal and its position.
@@ -785,6 +792,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             mut_arg_params: Vec::new(),
             mut_self_calls: Vec::new(),
             join_kids: HashSet::new(),
+            join_heads: Vec::new(),
             join_leaves: HashMap::new(),
             sites: HashMap::new(),
             call_plans: HashMap::new(),
@@ -808,6 +816,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             walked_joins: HashSet::new(),
             settled: HashMap::new(),
             take_sites: Vec::new(),
+            ctor_values: Vec::new(),
             untyped_lits: Vec::new(),
             let_lambdas: HashMap::new(),
             lit_args: HashMap::new(),
@@ -842,6 +851,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.check_bound_uses();
         self.check_wrapped_calls();
         self.report_take_sites();
+        self.report_lending_ctor_values();
         self.report_untyped_lits();
         self.closure_results();
         self.late_conversions();
@@ -1723,7 +1733,7 @@ impl Walk<'_, '_> {
                         Expect::None if !p_has_else => Expect::Discard,
                         Expect::None => match p_first {
                             Some(t) if index == 2 => {
-                                self.join_kids.insert(n);
+                                self.join_later(n, p_first_node);
                                 Expect::Ty(self.join_expect(p_first_node, &t))
                             }
                             _ => Expect::None,
@@ -1737,7 +1747,7 @@ impl Walk<'_, '_> {
                     Expect::Ty(e) => Expect::Ty(e),
                     Expect::None => match p_first {
                         Some(t) => {
-                            self.join_kids.insert(n);
+                            self.join_later(n, p_first_node);
                             Expect::Ty(self.join_expect(p_first_node, &t))
                         }
                         None => Expect::None,
@@ -1787,7 +1797,7 @@ impl Walk<'_, '_> {
                 };
                 let joined = match (&elem, live0) {
                     (None, Some((first, t))) => {
-                        self.join_kids.insert(n);
+                        self.join_later(n, Some(first));
                         Some(self.join_expect(Some(first), &t))
                     }
                     _ => None,
@@ -2218,10 +2228,14 @@ impl Walk<'_, '_> {
                 Ty::Unknown
             }
             SyntaxKind::NameExpr | SyntaxKind::FieldExpr => {
+                let want = match &expect {
+                    Expect::Ty(x) => Some(x),
+                    _ => None,
+                };
                 let t = if kind == SyntaxKind::NameExpr {
-                    self.name_expr(n)
+                    self.name_expr(n, want)
                 } else {
-                    self.field_expr(n, &f.kids)
+                    self.field_expr(n, &f.kids, want)
                 };
                 // A constructor with no fields, as `None`, is a value, not
                 // a call: a written expected type decides its type
@@ -3072,7 +3086,9 @@ impl Walk<'_, '_> {
         })
     }
 
-    fn name_expr(&mut self, n: u32) -> Ty {
+    /// The type of name `n`; `want`, its expected type, is what a
+    /// constructor value adopts `take` slots from.
+    fn name_expr(&mut self, n: u32, want: Option<&Ty>) -> Ty {
         if self.ast.has_keyword(n, Keyword::SelfValue) {
             self.name_sites
                 .insert((capture::Root::SelfValue, self.ast.span(n).start, n));
@@ -3123,7 +3139,7 @@ impl Walk<'_, '_> {
                 .and_then(|_| self.env.pkg_ctor(self.module, &name))
                 .or_else(|| prelude_ctor(&name));
             if let Some(c) = ctor {
-                return self.ctor_value(n, &name, c);
+                return self.ctor_value(n, &name, c, want);
             }
         }
         Ty::Unknown
@@ -3794,7 +3810,9 @@ impl Walk<'_, '_> {
         ty
     }
 
-    fn ctor_value(&mut self, n: u32, name: &str, c: Ctor) -> Ty {
+    /// The type of constructor `c` named at `n`, as a value or a callee;
+    /// `want` is its expected type, whose `take` slots a value adopts.
+    fn ctor_value(&mut self, n: u32, name: &str, c: Ctor, want: Option<&Ty>) -> Ty {
         let vars: Vec<(ParamId, Ty)> = c
             .tparams
             .iter()
@@ -3847,12 +3865,36 @@ impl Walk<'_, '_> {
                 ty: subst(t, &map, 0),
             })
             .collect();
+        let callee = self.is_callee(n);
+        // A value stores its argument, so it takes it where its expected
+        // type says `take`; `mut` is never adopted, nor `take` of a type
+        // parameter judged at use that may not hold a resource (decisions
+        // RS-27, MC-14): `S` of `Reader<S>` may, a bare `T` may not.
+        let taken: Vec<bool> = match want.map(|x| self.tab.resolve(x)) {
+            Some(Ty::Fn(xs, _)) if !callee && xs.len() == params.len() => (xs.iter())
+                .map(|(m, x)| {
+                    *m == Mode::Take
+                        && (!self.env.take_judged_at_use(x) || self.holds_or_may(x, true))
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let mode = |i: usize| match taken.get(i) {
+            Some(true) => Mode::Take,
+            _ => Mode::Read,
+        };
         let ty = Ty::Fn(
-            params.iter().map(|p| (Mode::Read, p.ty.clone())).collect(),
+            (params.iter().enumerate())
+                .map(|(i, p)| (mode(i), p.ty.clone()))
+                .collect(),
             Box::new(owner.clone()),
         );
         self.facts.value_tys.insert(n, ty.clone());
-        if self.is_callee(n) {
+        // `Upper` of `Upper.over(…)` names the type, not a value.
+        if !callee && !self.is_member_base(n) {
+            self.ctor_values.push((n, name.to_string()));
+        }
+        if callee {
             self.lin.ctor_callees.insert(n);
             self.callees.insert(
                 n,
@@ -4060,7 +4102,9 @@ impl Walk<'_, '_> {
         }
     }
 
-    fn field_expr(&mut self, n: u32, kids: &[(u32, Ty)]) -> Ty {
+    /// The type of member expression `n`; `want` as for
+    /// [`Self::name_expr`].
+    fn field_expr(&mut self, n: u32, kids: &[(u32, Ty)], want: Option<&Ty>) -> Ty {
         let Some((base, bt)) = kids.first().cloned() else {
             return Ty::Unknown;
         };
@@ -4096,7 +4140,7 @@ impl Walk<'_, '_> {
                     if upper && sm.ctors.iter().any(|(c, _)| *c == member) {
                         self.facts.std_ctors.insert(n, (sm.name, member.clone()));
                         if let Some(c) = self.env.std_ctor(sm.name, &member) {
-                            return self.ctor_value(n, &member, c);
+                            return self.ctor_value(n, &member, c, want);
                         }
                     }
                     // A name a closed module lacks is E0199, not a value.
@@ -4123,7 +4167,7 @@ impl Walk<'_, '_> {
                     .and_then(|tb| tb.ctors.get(&member))
                     .is_some_and(|c| here || c.public);
                 return match self.env.pkg_ctor(m, &member).filter(|_| has) {
-                    Some(c) => self.ctor_value(n, &member, c),
+                    Some(c) => self.ctor_value(n, &member, c, want),
                     None => Ty::Unknown,
                 };
             }
@@ -4757,8 +4801,17 @@ impl Walk<'_, '_> {
             }
             return Some(Expect::Ty(fresh));
         };
-        self.join_kids.insert(expr);
+        self.join_later(expr, head);
         Some(Expect::Ty(self.join_expect(head, &head_ty)))
+    }
+
+    /// Records `later` as a later value of a join whose first value is
+    /// `first`, when it has one.
+    fn join_later(&mut self, later: u32, first: Option<u32>) {
+        self.join_kids.insert(later);
+        if let Some(first) = first {
+            self.join_heads.push((later, first));
+        }
     }
 
     /// Settles the argument joins of list `list` from its typed arguments
@@ -5484,6 +5537,60 @@ impl Walk<'_, '_> {
                 );
             }
             self.out.push(d);
+        }
+    }
+
+    /// `type-value-mismatch` at each constructor value whose settled type
+    /// lends, at a `read` slot, a value that may hold a resource: it
+    /// stores its argument, so it is `fn(take …)` (decision RS-27). One per
+    /// value, whatever route gave it that type; none at a value whose type
+    /// already has its own report. A constructor value first in a join
+    /// whose later value does not fit it (a `take` function) has that
+    /// mismatch as its one report: its type arguments are quiet.
+    fn report_lending_ctor_values(&mut self) {
+        let ctors: HashSet<u32> = self.ctor_values.iter().map(|(n, _)| *n).collect();
+        let mut quieted = HashSet::new();
+        for (later, first) in std::mem::take(&mut self.join_heads) {
+            let c = self.tail_value(first);
+            if !ctors.contains(&c) || !self.mismatched_at(later) {
+                continue;
+            }
+            if let Some(t) = self.facts.value_tys.get(&c) {
+                self.tab.free_vars(t, &mut self.quiet_vars);
+            }
+            quieted.insert(c);
+        }
+        for (n, name) in std::mem::take(&mut self.ctor_values) {
+            if quieted.contains(&n) {
+                continue;
+            }
+            let Some(t) = self.facts.value_tys.get(&n) else {
+                continue;
+            };
+            let Ty::Fn(ps, ret) = self.tab.settle(t) else {
+                continue;
+            };
+            let lends: Vec<bool> = (ps.iter())
+                .map(|(m, p)| *m == Mode::Read && self.holds_or_may(p, true))
+                .collect();
+            if !lends.contains(&true) || self.mismatched_at(n) || self.inside_mismatch(n) {
+                continue;
+            }
+            let taken = Ty::Fn(
+                (ps.iter().zip(&lends))
+                    .map(|((m, p), &l)| (if l { Mode::Take } else { *m }, p.clone()))
+                    .collect(),
+                ret.clone(),
+            );
+            let is = self.name_of(&taken);
+            let lent = self.name_of(&Ty::Fn(ps, ret));
+            self.error(
+                "type-value-mismatch",
+                self.ast.span(n),
+                format!(
+                    "`{name}` stores its argument, so as a value it takes it: it is `{is}`, not `{lent}`; write the parameter's type with `take`"
+                ),
+            );
         }
     }
 

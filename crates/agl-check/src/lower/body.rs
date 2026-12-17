@@ -1122,7 +1122,7 @@ impl<'c, 'a> Body<'c, 'a> {
                         ty,
                         targs,
                         variant,
-                        fn_ty: self.value_fn_ty(n, "a constructor"),
+                        fn_ty: self.value_fn_ty(n, "a constructor", true),
                         loc: self.loc(n),
                     },
                     // The checker rejects one with two or more fields
@@ -1281,7 +1281,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 ty,
                 targs: 0,
                 variant,
-                fn_ty: self.value_fn_ty(n, &format!("`{module}.{name}`")),
+                fn_ty: self.value_fn_ty(n, &format!("`{module}.{name}`"), true),
                 loc: self.loc(n),
             },
         }
@@ -1618,9 +1618,11 @@ impl<'c, 'a> Body<'c, 'a> {
     /// constructor used as a value, in this instance (BK-63).
     /// [`ir::ValTy::Other`] naming `what` when it has none or holds an
     /// `Unknown`, and naming the resource when a parameter may hold one,
-    /// which the checker lets have two owners (#786). A function-typed
-    /// parameter holds none: its environment is counted (BK-15).
-    fn value_fn_ty(&self, n: u32, what: &str) -> ir::ValTy {
+    /// unless `ctor` (a constructor) and that parameter is `take`: the
+    /// value moves it into what it builds (decision RS-27). A
+    /// function-typed parameter holds none: its environment is counted
+    /// (BK-15).
+    fn value_fn_ty(&self, n: u32, what: &str, ctor: bool) -> ir::ValTy {
         let other = || ir::ValTy::Other(format!("{what} as a value"));
         let Some(t) = self.facts().and_then(|f| f.value_tys.get(&n)) else {
             return other();
@@ -1632,7 +1634,8 @@ impl<'c, 'a> Body<'c, 'a> {
         if crate::types::has_unknown(&t, 0) {
             return other();
         }
-        if ps.iter().any(|(_, p)| self.cx.env.may_hold_resource(p)) {
+        let moved = |m: &crate::types::Mode| ctor && *m == crate::types::Mode::Take;
+        if (ps.iter()).any(|(m, p)| !moved(m) && self.cx.env.may_hold_resource(p)) {
             return ir::ValTy::Other(format!(
                 "{what} as a value over a parameter that may hold a resource"
             ));
@@ -1648,7 +1651,7 @@ impl<'c, 'a> Body<'c, 'a> {
         let param = match (owner, name) {
             ("Reader", "over" | "sized") => "S",
             ("Writer", "over") => "K",
-            _ => return self.value_fn_ty(callee, &format!("`{owner}.{name}`")),
+            _ => return self.value_fn_ty(callee, &format!("`{owner}.{name}`"), false),
         };
         let t = self
             .facts()

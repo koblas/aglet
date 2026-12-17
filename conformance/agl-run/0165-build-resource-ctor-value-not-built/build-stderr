@@ -1,1 +1,0 @@
-agl: src/main.agl:10:85: a constructor as a value over a parameter that may hold a resource is not compiled yet

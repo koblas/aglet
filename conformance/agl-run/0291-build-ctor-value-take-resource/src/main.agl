@@ -1,0 +1,26 @@
+module app
+
+import std.stream
+import std.string
+
+// A constructor value over a resource takes it (decision RS-27, #786): the
+// reader moves into the `Option`, and into the `Wrap`, which read it and
+// release it once, under `agl run` and `agl build` alike.
+resource type Wrap = { r: stream.Reader<stream.Memory> }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let s: fn(take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> = Some
+  let r = stream.Reader.over(take stream.memory("ab\ncd\n".to_bytes()))
+  let o = s(take r)
+  match o {
+    Some(x) => {
+      io.console.print(string.debug(x.read_line()?))?
+      io.console.print(string.debug(x.read_line()?))?
+    },
+    None => io.console.print("none")?,
+  }
+  let w: fn(take stream.Reader<stream.Memory>) -> Wrap = Wrap
+  let wrapped = w(take stream.Reader.over(take stream.memory("ef\n".to_bytes())))
+  io.console.print(string.debug(wrapped.r.read_line()?))?
+  return Ok(())
+}

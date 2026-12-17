@@ -17,7 +17,7 @@
 
 use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
-use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Mode, Pat, Program, ValTy};
+use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Mode, Pat, Place, Program, ValTy};
 use std::fmt::Write as _;
 
 /// The LLVM type of every function value.
@@ -447,8 +447,8 @@ impl Fn<'_, '_> {
 
     /// The body of a [`Helper::StdValue`] or [`Helper::CtorValue`] of
     /// function type `t`, its signature and result type: a frame of one
-    /// slot per parameter, each the caller's (read, never released here),
-    /// and the direct call or construction over them, its sites the one
+    /// slot per parameter, each the caller's (read, never released here)
+    /// or a constructor's `take` (moved into the value), and the direct call or construction over them, its sites the one
     /// the thunk was called at (`%site`). `Err` starts a new return trace
     /// there, as `agl run` does for a call through the value (BK-63). A
     /// member whose emission bakes its site into another function is
@@ -465,8 +465,12 @@ impl Fn<'_, '_> {
             return no(what, None);
         };
         // A member with a `mut` or `take` parameter (as `net.serve`) is
-        // refused here, as is one that never returns.
-        if ps.iter().any(|(m, _)| *m != Mode::Read) || **ret == ValTy::Never {
+        // refused here, as is one that never returns. A constructor's
+        // `take` parameter is the thunk's, moved into the value it builds
+        // (decision RS-27).
+        let ctor = matches!(kind, Helper::CtorValue { .. });
+        let refused = |m: &Mode| *m == Mode::Mut || (*m == Mode::Take && !ctor);
+        if ps.iter().any(|(m, _)| refused(m)) || **ret == ValTy::Never {
             return no(what, None);
         }
         let ret = (**ret).clone();
@@ -476,7 +480,7 @@ impl Fn<'_, '_> {
         self.at = self.m.site;
         let mut params = Vec::new();
         let mut args = Vec::new();
-        for (i, (_, p)) in ps.iter().enumerate() {
+        for (i, (m, p)) in ps.iter().enumerate() {
             let l = self.lty(p)?;
             let _ = writeln!(self.allocas, "  %s{i} = alloca {l}");
             self.line(&format!("store {l} %a{i}, ptr %s{i}"));
@@ -484,7 +488,16 @@ impl Fn<'_, '_> {
             let Ok(s) = u32::try_from(i) else {
                 return no(what, None);
             };
-            args.push(Expr::Local(s));
+            if *m == Mode::Take {
+                // Owned, and moved out whole: nothing is left to release.
+                self.owned.insert(s);
+                args.push(Expr::Move(Place {
+                    root: s,
+                    fields: Vec::new(),
+                }));
+            } else {
+                args.push(Expr::Local(s));
+            }
         }
         let e = match kind {
             Helper::StdValue {

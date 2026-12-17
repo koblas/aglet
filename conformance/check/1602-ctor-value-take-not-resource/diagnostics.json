@@ -1,0 +1,80 @@
+[
+  {
+    "code": "resource-take-target-invalid",
+    "docs": "agl explain resource-take-target-invalid",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut Int) -> Option<Int>`, found `fn(_) -> Option<_>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(take T) -> Option<T>`, found `fn(_) -> Option<_>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 20
+      }
+    }
+  }
+]

@@ -1,0 +1,109 @@
+module app
+
+import std.stream
+import std.string
+
+// A constructor stores its argument, so as a value over a resource it is
+// `fn(take R) -> …`, and a type that lends the argument does not fit
+// (decision RS-27, #786): one report at the value on every route, none at
+// the join or the call.
+resource type Wrap = { r: stream.Reader<stream.Memory> }
+
+resource type Hold<S> = { s: S }
+
+impl<S> Hold<S> {
+  pub fn wrap(s: take S) -> Option<S> {
+    let w: fn(S) -> Option<S> = Some
+    return w(s)
+  }
+}
+
+fn reader() -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory("ab\n".to_bytes()))
+}
+
+fn none_of(r: stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> { None }
+
+fn keep(f: fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>>) -> Int { 0 }
+
+fn pick<F>(f: F; other: F) -> F { f }
+
+fn wrap() -> Wrap {
+  let w: fn(stream.Reader<stream.Memory>) -> Wrap = Wrap
+  return w(reader())
+}
+
+fn returned() -> fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> { Some }
+
+fn argument() -> Int {
+  keep(Some)
+}
+
+fn joined(n: Int) -> Option<stream.Reader<stream.Memory>> {
+  let f = if n > 0 { Some } else { none_of }
+  let r = reader()
+  return f(r)
+}
+
+fn matched(n: Int) -> Option<stream.Reader<stream.Memory>> {
+  let f = match n > 0 {
+    true => Some,
+    false => none_of,
+  }
+  let r = reader()
+  return f(r)
+}
+
+fn listed() -> Natural {
+  let fs = [none_of, Some]
+  return fs.len()
+}
+
+fn picked() -> Option<stream.Reader<stream.Memory>> {
+  let f = pick(Some, other: none_of)
+  let r = reader()
+  return f(r)
+}
+
+// A value whose call already has a mismatch gets no second report.
+fn one() -> String {
+  keep(Some)
+}
+
+fn taker(r: take stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> {
+  Some(r)
+}
+
+// A constructor first in a join with a named `take` function lends, so the
+// function does not fit it: one report there, none at the constructor.
+fn taker_joined(n: Int) -> Option<stream.Reader<stream.Memory>> {
+  let f = if n > 0 { Some } else { taker }
+  return f(take reader())
+}
+
+fn taker_listed() -> Natural {
+  let fs = [Some, taker]
+  return fs.len()
+}
+
+fn taker_picked() -> Option<stream.Reader<stream.Memory>> {
+  let f = pick(Some, other: taker)
+  return f(take reader())
+}
+
+fn sourced<S: stream.Source>(r: take stream.Reader<S>) -> Option<stream.Reader<S>> {
+  let _: fn(S) -> Option<S> = Some
+  return Some(r)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let s: fn(stream.Reader<stream.Memory>) -> Option<stream.Reader<stream.Memory>> = Some
+  let r = stream.Reader.over(take stream.memory("ab\ncd\n".to_bytes()))
+  let o = s(r)
+  match o {
+    Some(x) => io.console.print(string.debug(x.read_line()?))?,
+    None => {},
+  }
+  io.console.print(string.debug(r.read_line()?))?
+  return Ok(())
+}

@@ -1,0 +1,55 @@
+[
+  {
+    "code": "call-mode-marker-mismatch",
+    "docs": "agl explain call-mode-marker-mismatch",
+    "fixes": [],
+    "message": "this parameter is `take`: mark the argument `take` at the call",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`r` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`r` is given away here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 23
+      }
+    }
+  }
+]
