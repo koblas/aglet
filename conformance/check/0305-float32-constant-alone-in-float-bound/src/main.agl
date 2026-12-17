@@ -1,0 +1,31 @@
+module app
+
+// A `Float32` bound expression, its constants all `Float32`, bounds a
+// `Float` range: its value widens exactly (BK-89). Only a bound that also
+// reads a `Float` constant mixes the two (BK-91, #827).
+let k: Float32 = 2.0
+
+let k2: Float32 = 0.5
+
+let m: Float = 1.0
+
+type Alone = Float in 0.0..=k
+
+type WithLiteral = Float in 0.0..=k * 2.0
+
+type TwoNarrow = Float in 0.0..=k * k2
+
+// Each end is its own expression: one `Float32`, one `Float`.
+type EachEnd = Float in k2..=m
+
+type Wide = Float in 0.0..=m * 2.0
+
+fn alone() -> Alone { 2.0 }
+
+fn with_literal() -> WithLiteral { 4.0 }
+
+fn two_narrow() -> TwoNarrow { 1.0 }
+
+fn each_end() -> EachEnd { 0.75 }
+
+fn wide() -> Wide { 2.0 }

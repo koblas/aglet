@@ -879,16 +879,18 @@ pub(crate) enum Fault {
     /// A float literal past `Float`'s range in a `Float32` bound that
     /// reads a `Float` constant, so is a `Float` (E0201, BK-91).
     OutsideFloat(Span, String),
-    /// A `Float32` constant in a `Float32` bound that reads a `Float`
-    /// constant, so is a `Float` (E0200, BK-91): what is written.
+    /// A `Float32` constant in a bound, of either float root, that reads a
+    /// `Float` constant, so is a `Float` (E0200, BK-91, BK-94): what is
+    /// written.
     Narrower(Span, String),
 }
 
 /// Where an expression is folded: its unit, the root type its value has,
 /// whether it is a constant's initializer (whose values must each lie in
-/// `want`), how many constants were passed through to reach it, and
-/// whether it is a `Float32` bound folded at `Float` because it reads a
-/// `Float` constant (BK-91).
+/// `want`), how many constants were passed through to reach it, whether
+/// it is a `Float32` bound folded at `Float` because it reads a `Float`
+/// constant (BK-91), and whether the bound, of either float root, reads a
+/// `Float` constant, so is a `Float` expression (BK-91, #827).
 #[derive(Clone, Copy)]
 struct FoldAt {
     unit: usize,
@@ -896,6 +898,7 @@ struct FoldAt {
     inner: bool,
     hops: usize,
     for_float32: bool,
+    reads_float: bool,
 }
 
 /// One step of [`bound_fold`]'s explicit stack.
@@ -1008,7 +1011,8 @@ fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
         return Fold::Unknown;
     };
     let top = ast.span(n);
-    let for_float32 = want == Prim::Float32 && reads_float_constant(env, &ast, unit, n);
+    let reads_float = want.is_float() && reads_float_constant(env, &ast, unit, n);
+    let for_float32 = want == Prim::Float32 && reads_float;
     let mut work = vec![Step::Eval(
         n,
         FoldAt {
@@ -1017,6 +1021,7 @@ fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
             inner: false,
             hops: 0,
             for_float32,
+            reads_float,
         },
     )];
     let mut vals: Vec<Fold> = Vec::new();
@@ -1369,7 +1374,7 @@ fn fold_node(
                     // (BK-91): a fault only if the bound folds, so its
                     // value is still folded. Inside a `Float` constant's
                     // initializer the type pass reports it.
-                    Ty::Prim(Prim::Float32) if at.for_float32 && at.want == Prim::Float => {
+                    Ty::Prim(Prim::Float32) if at.reads_float && at.want == Prim::Float => {
                         let fault = Fault::Narrower(ast.span(n), ast.one_line(ast.span(n)));
                         if at.inner {
                             return bad(fault);
@@ -1400,6 +1405,7 @@ fn fold_node(
                         inner: true,
                         hops: at.hops + 1,
                         for_float32: at.for_float32,
+                        reads_float: at.reads_float,
                     },
                 ));
                 return Some(Next::Pushed);

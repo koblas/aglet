@@ -1,0 +1,116 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "this bound reads a `Float` constant, so it is a `Float`, and `k` is a `Float32`; nothing converts it implicitly",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "this bound reads a `Float` constant, so it is a `Float`, and `k` is a `Float32`; nothing converts it implicitly",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "this bound reads a `Float` constant, so it is a `Float`, and `k` is a `Float32`; nothing converts it implicitly",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Float`, found `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Float`, found `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "this bound reads a `Float` constant, so it is a `Float`, and `k2` is a `Float32`; nothing converts it implicitly",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 30
+      }
+    }
+  }
+]
