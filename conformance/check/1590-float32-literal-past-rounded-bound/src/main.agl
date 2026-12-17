@@ -1,0 +1,39 @@
+module app
+
+// A literal whose `Float32` value lies past the rounded bound is out of
+// range (BK-89, #818), as `.of` finds at run time.
+
+type Tenth = Float32 in 0.0..=0.1
+
+fn past() -> Tenth { 0.100000009 }
+
+// `0.1` rounds to the excluded bound.
+type BelowTenth = Float32 in 0.0..<0.1
+
+fn at_excluded() -> BelowTenth { 0.1 }
+
+// A `Float` range compares the literal as written: unchanged.
+type Tenth64 = Float in 0.0..=0.1
+
+fn past64() -> Tenth64 { 0.100000005 }
+
+// A level over `Tenth` whose bound rounds past `Tenth`'s.
+type Wide = Tenth in 0.0..=0.100000009
+
+// Below a low bound that rounds down.
+type FromSeven = Float32 in 0.7..
+
+fn below_seven() -> FromSeven { 0.69999993 }
+
+// Past a bound folded step by step at `Float32`.
+let sq: Float32 = 0.1 * 0.1
+
+type Square = Float32 in 0.0..=sq
+
+fn past_square() -> Square { 0.0100000015 }
+
+// A literal one rounding takes past `1.0`, though two roundings (through
+// `Float`) would land on it.
+type One = Float32 in 0.0..=1.0
+
+fn halfway() -> One { 1.0000000596046447753906250001 }

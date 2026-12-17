@@ -863,12 +863,23 @@ fn bounds(
     let mut ends: [Option<BoundLit>; 2] = [None, None];
     for (i, (node, exclusive_high)) in [(low, false), (high, !inclusive)].into_iter().enumerate() {
         let Some(n) = node else { continue };
-        let lit = match bound_literal(ast, n) {
-            Some(lit) => lit,
+        // `shown` is a `Float32` bound's text for messages: a literal as
+        // written, a folded bound as its shortest binary32 text.
+        let (lit, shown) = match bound_literal(ast, n) {
+            // A `Float32` literal bound is judged by its value rounded
+            // once to binary32, as lowering builds it (BK-89).
+            Some(BoundLit::Float(v)) if want == Prim::Float32 => (
+                BoundLit::Float(crate::lower::float32_bound(ast, n, v)),
+                Some(v.to_string()),
+            ),
+            Some(lit) => (lit, None),
             // Any other bound is read as the literal it folds to
             // (decisions TL-11b, TL-11f), typed as DOC-SPEC 4 types it.
             None => match folded_bound(env, unit, n, want) {
-                Folded::Lit(lit) => lit,
+                Folded::Lit(BoundLit::Float(v)) if want == Prim::Float32 => {
+                    (BoundLit::Float(v), Some(float32_text(v)))
+                }
+                Folded::Lit(lit) => (lit, None),
                 Folded::Bad(fault) => {
                     out.push(fault_diagnostic(env, unit, fault, kind, base_name));
                     continue;
@@ -888,7 +899,7 @@ fn bounds(
                 }
             },
         };
-        match judge(kind, &lit, exclusive_high, below.as_ref(), base_name) {
+        match judge(kind, &lit, shown, exclusive_high, below.as_ref(), base_name) {
             Some((code, message)) => out.push(Diagnostic::error(code, ast.span(n), message)),
             None => {
                 if let Some(slot) = ends.get_mut(i) {
@@ -1034,9 +1045,12 @@ fn a_type(name: &str) -> String {
 /// Why bound `lit` is not a value of the base: E0200 for a literal of
 /// another type, E0201 for one outside the base, with the message. An
 /// exclusive high bound counts by its last value (`UInt8 in 0..<256`).
+/// `shown` is a `Float32` bound's text for the message, when `lit` is
+/// its rounding.
 fn judge(
     kind: Kind,
     lit: &BoundLit,
+    shown: Option<String>,
     exclusive_high: bool,
     below: Option<&agl_ir::Refine>,
     base: &str,
@@ -1103,7 +1117,7 @@ fn judge(
                     "type-literal-unrepresentable",
                     format!(
                         "`{}` lies outside `{base}`",
-                        written_float(v, exclusive_high)
+                        written_float(&shown.unwrap_or_else(|| v.to_string()), exclusive_high)
                     ),
                 )
             })
@@ -1122,12 +1136,20 @@ fn written(v: i128, exclusive_high: bool) -> String {
     }
 }
 
-fn written_float(v: f64, exclusive_high: bool) -> String {
+fn written_float(v: &str, exclusive_high: bool) -> String {
     if exclusive_high {
         format!("..<{v}")
     } else {
         v.to_string()
     }
+}
+
+/// `Float32` value `v`, widened, as its shortest binary32 text.
+fn float32_text(v: f64) -> String {
+    // reason: `v` is a binary32 value widened, so narrowing is exact.
+    #[allow(clippy::cast_possible_truncation)]
+    let r = v as f32;
+    r.to_string()
 }
 
 /// Whether integer bound `v` (the last value is `v - 1` for an exclusive

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-refinement-range-empty",
+    "docs": "agl explain type-refinement-range-empty",
+    "fixes": [],
+    "message": "this range holds no value, so no value has this type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 5
+      }
+    }
+  }
+]

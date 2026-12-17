@@ -2673,6 +2673,44 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 self.option(v.ty.clone(), &ok, &v)
             }
+            Expr::RefineOf {
+                check:
+                    agl_ir::Refine::Float {
+                        low,
+                        high,
+                        high_inclusive,
+                    },
+                value,
+            } => {
+                let v = self.expr(value, None)?;
+                let ValTy::Float(ft) = v.ty else {
+                    return no("a refinement's `of` of no float", None);
+                };
+                // A `Float32` widens exactly; its bounds are already
+                // rounded (BK-89). The order is DOC-SPEC 4's: NaN sorts
+                // above every number, so it passes a low bound (`uge`)
+                // and fails any high one (`ole`/`olt`); `-0.0` is `0.0`.
+                let d = match ft {
+                    agl_ir::FloatTy::Float32 => {
+                        let d = self.t();
+                        self.line(&format!("{d} = fpext float {} to double", v.op));
+                        d
+                    }
+                    agl_ir::FloatTy::Float => v.op.clone(),
+                };
+                let hc = if *high_inclusive { "ole" } else { "olt" };
+                let mut ok = "true".to_string();
+                for (bound, c) in [(low, "uge"), (high, hc)] {
+                    let Some(b) = bound else { continue };
+                    let k = float::float_const(*b, agl_ir::FloatTy::Float);
+                    let t = self.t();
+                    self.line(&format!("{t} = fcmp {c} double {d}, {k}"));
+                    let a = self.t();
+                    self.line(&format!("{a} = and i1 {ok}, {t}"));
+                    ok = a;
+                }
+                self.option(v.ty.clone(), &ok, &v)
+            }
             Expr::Closure(id) => self.closure(*id),
             Expr::Func(id) => self.func_value(*id),
             Expr::StdFunc {

@@ -1,0 +1,22 @@
+literal: 0.1
+of 0.1: Some(0.1)
+of 0.100000005: Some(0.1)
+of 0.100000009: None
+of -0.0: Some(-0.0)
+below of 0.1: None
+below of 0.09: Some(0.09)
+f64 of 0.1: Some(0.1)
+f64 of 0.100000005: None
+seven literal: Some(0.7)
+seven decode: Ok(0.7)
+below seven: None
+square of sq: Some(0.010000001)
+pos of nan: Some(math.nan)
+tenth of nan: None
+big of inf: Some(math.inf)
+low of -inf: Some(-math.inf)
+decode 0.1: Ok(0.1)
+decode 0.100000005: Ok(0.1)
+decode 0.100000009: [] 0.10000001 is not a Tenth
+below decode 0.1: [] 0.1 is not a BelowTenth
+f64 decode 0.100000005: [] 0.100000005 is not a Tenth64

@@ -1,0 +1,101 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "0.1\n\nfn paren() -> ParenTenth { 0.1 }\n\nfn paren_rounds() -> ParenTenth { 0.100000005 }\n\nfn paren_over() -> ParenTenth { 0.100000009 }\n\n// The text in parentheses is rounded once, straight to `Float32`: just\n// above the midpoint between `1.0` and `1.0000001`, it rounds up to\n// `1.0000001` (through `Float` it would tie down to `1.0`), so the range\n// holds nothing.\ntype Empty = Float32 in 1.00000005960464477539062500001",
+            "span": {
+              "end": {
+                "col": 58,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 36,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "ParenTenth.of(0.100000009)",
+            "span": {
+              "end": {
+                "col": 45,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "check it with `ParenTenth.of`, which returns an `Option<ParenTenth>`"
+      }
+    ],
+    "message": "this literal does not fit `ParenTenth`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-refinement-range-empty",
+    "docs": "agl explain type-refinement-range-empty",
+    "fixes": [],
+    "message": "this range holds no value, so no value has this type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 70,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 18
+      }
+    }
+  }
+]
