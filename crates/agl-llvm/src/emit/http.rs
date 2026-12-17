@@ -252,6 +252,23 @@ impl Fn<'_, '_> {
         ));
         self.line(&format!("br i1 {ok}, label %{go}, label %{bad_hdr}"));
         self.start(&go);
+        // NH-2's narrowing step (NH-4): a host a narrowed `Net` may not
+        // reach is `Connect(Denied(host))`, the host as the URL writes it.
+        let sl = self.lty(&ValTy::Str)?;
+        let host = self.alloca(&sl);
+        let (denied, allowed) = (self.label("httpdenied"), self.label("httpallowed"));
+        let ok = self.t();
+        self.line(&format!(
+            "{ok} = call i1 @agl_rt_http_allows(ptr {}, ptr {up}, ptr {host})",
+            net.op
+        ));
+        self.line(&format!("br i1 {ok}, label %{allowed}, label %{denied}"));
+        self.start(&denied);
+        let h = self.load(ValTy::Str, &host)?;
+        let cause = self.net_err("Denied", &[h], loc)?;
+        let e = self.http_err("Connect", &[cause], loc)?;
+        self.http_fail(&out, e, loc)?;
+        self.start(&allowed);
         let m = self.field_of(req, 0, &method, rq)?;
         let ml = self.lty(&method)?;
         let tag = self.t();

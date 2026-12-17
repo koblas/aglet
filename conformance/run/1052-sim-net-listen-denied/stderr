@@ -1,0 +1,4 @@
+error: Denied("Web.test")
+  return trace:
+    src/main.agl:10:11  listen
+    src/main.agl:10:78  ?

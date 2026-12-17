@@ -4,8 +4,8 @@ import std.net
 
 // `Net.only` narrows the network to some hosts (DOC-SPEC 8 "Narrowing"):
 // a host outside the list is `Denied` before any lookup, a nested `only`
-// intersects, and names compare without case. `agl build` does not
-// compile `Net.only` yet (run/build-skip).
+// intersects, and names compare without case. Both builds run it
+// (decision BK-81).
 fn how(r: Result<net.Conn, net.Error | Cancelled>) -> String {
   match r {
     Ok(_) => "ok",

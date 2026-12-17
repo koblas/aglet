@@ -1,0 +1,18 @@
+module app
+
+import std.net
+
+// `Net.connect` through a narrowed `Net` to a host outside its list fails
+// with `Denied(host)` before any lookup (DOC-SPEC 8 "Narrowing"); `?`
+// hands it to `main`, whose report shows the `connect` site.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  io.console.print("before")?
+  let n = io.net.only(hosts: ["api.test"]).only(hosts: ["API.TEST", "svc.test"])
+  let c = n.connect(host: "Svc.Test", port: 7000)?
+  io.console.print("connected")?
+  drop(take c)
+  return Ok(())
+}
+
+// Ends the connection's life here.
+fn drop(c: take net.Conn) {}

@@ -1,0 +1,7 @@
+200 http://Api.Test/x unreachable
+denied Other.TEST
+unreachable
+bad url [ftp://other.test/]
+protocol a request header is not valid HTTP/1.1
+denied api.test
+denied other.test
