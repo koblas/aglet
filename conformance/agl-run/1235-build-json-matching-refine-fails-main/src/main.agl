@@ -1,0 +1,16 @@
+module app
+
+import std.json
+
+// A `matching` decode failure returned from `main` fails the program with
+// the same report in both builds (BK-85, BK-86).
+
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub fn main(io: Io, args: List<String>) -> Result<(), json.Error | Cancelled> {
+  let ok = json.decode<List<Sku>>("[\"A-100\"]")?
+  io.console.print(f"{ok.len()}")?
+  let _ = json.decode<List<Sku>>("[\"A-100\",\"B-2\"]")?
+  io.console.print("unreachable")?
+  return Ok(())
+}

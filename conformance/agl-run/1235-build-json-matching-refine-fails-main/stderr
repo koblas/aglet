@@ -1,0 +1,4 @@
+error: Error(message: "\"B-2\" is not a Sku", path: "/1")
+  return trace:
+    src/main.agl:13:11  decode
+    src/main.agl:13:56  ?

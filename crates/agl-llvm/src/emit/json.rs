@@ -6,10 +6,62 @@
 //! another encoder, so any depth encodes in constant native stack (JS-9,
 //! BK-71).
 
+use super::float::float_const;
 use super::helper::Helper;
 use super::{Fn, MAX_DEPTH, Module, R, Site, V, no, text_at};
-use agl_ir::{Codec, CodecId, Loc, Shape, ValTy};
-use std::collections::HashSet;
+use agl_ir::pattern::{NfaInst, Pattern};
+use agl_ir::{Codec, CodecId, FloatTy, Loc, Refine, Shape, ValTy};
+
+/// The opcodes of a pattern table, as the table in `agl-rt`'s
+/// `pattern.rs` module docs names them (its `OP_*` constants).
+const OP_CHAR: i32 = 0;
+const OP_ANY: i32 = 1;
+const OP_CLASS: i32 = 2;
+const OP_SPLIT: i32 = 3;
+const OP_JMP: i32 = 4;
+const OP_MATCH: i32 = 5;
+
+/// `p`'s compiled NFA as the table `agl-rt`'s `pattern.rs` runs (design
+/// 814, BK-86), laid out as that module's docs say: little-endian `i32`
+/// words, the instruction count, each instruction as `(op, a, b)`, then
+/// each class as `(negated, n, lo0, hi0, …)`; a class instruction's `a`
+/// is the word its class starts at.
+fn pattern_table(p: &Pattern) -> Vec<u8> {
+    let nfa = p.nfa();
+    let word = |x: usize| i32::try_from(x).unwrap_or(i32::MAX);
+    let mut starts = Vec::with_capacity(nfa.classes.len());
+    let mut at = 1 + 3 * nfa.insts.len();
+    for c in &nfa.classes {
+        starts.push(word(at));
+        at += 2 + 2 * c.ranges.len();
+    }
+    let mut words = vec![word(nfa.insts.len())];
+    for i in &nfa.insts {
+        words.extend(match *i {
+            NfaInst::Char(c) => [OP_CHAR, word(c as usize), 0],
+            NfaInst::Any => [OP_ANY, 0, 0],
+            NfaInst::Class(k) => [OP_CLASS, starts.get(k as usize).copied().unwrap_or(-1), 0],
+            NfaInst::Split(a, b) => [OP_SPLIT, a, b],
+            NfaInst::Jmp(a) => [OP_JMP, a, 0],
+            NfaInst::Match => [OP_MATCH, 0, 0],
+        });
+    }
+    for c in &nfa.classes {
+        words.extend([i32::from(c.negated), word(c.ranges.len())]);
+        for &(lo, hi) in &c.ranges {
+            words.extend([word(lo as usize), word(hi as usize)]);
+        }
+    }
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// The item count from which a collection's `string.debug` text is over
+/// the 60 bytes a refinement message shows (design 814, BK-85): each
+/// item's text is at least 1 byte and items are joined by `", "` inside
+/// `[…]`, so `n` items take at least `3n` bytes (`Map.from([…])` and
+/// `Set.from([…])` more). 20 items can take exactly 60 and are shown;
+/// 21 take at least 63.
+pub(super) const UNSHOWN_ITEMS: i64 = 21;
 
 /// `s` as a JSON string, quoted and escaped as `agl-rt` writes one.
 fn quoted(s: &str) -> String {
@@ -84,40 +136,6 @@ fn bind(template: &ValTy, actual: &ValTy, got: &mut [Option<ValTy>]) {
 }
 
 impl Module<'_> {
-    /// The name of the first refinement codec `c` reaches whose check the
-    /// backend does not build (`Len`, `Float`, `Matching`; only `Int` is
-    /// built): `json.decode` over it is refused (BK-4, BK-72).
-    pub(super) fn unbuilt_check(&self, c: CodecId) -> Option<String> {
-        let mut seen = HashSet::new();
-        let mut todo = vec![c];
-        while let Some(c) = todo.pop() {
-            if !seen.insert(c) {
-                continue;
-            }
-            match self.prog.codecs.get(c as usize)? {
-                Codec::Refine { name, base, check } => {
-                    if !matches!(check, agl_ir::Refine::Int { .. }) {
-                        return Some(name.clone());
-                    }
-                    todo.push(*base);
-                }
-                Codec::List(x) | Codec::Set { item: x, .. } | Codec::Option { some: x, .. } => {
-                    todo.push(*x);
-                }
-                Codec::Newtype { inner, .. } => todo.push(*inner),
-                Codec::Map { key, value, .. } => todo.extend([*value, *key]),
-                Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs) => {
-                    todo.extend(cs.iter().rev());
-                }
-                Codec::Sum { variants, .. } => {
-                    todo.extend(variants.iter().rev().flat_map(|v| v.iter().rev()));
-                }
-                _ => {}
-            }
-        }
-        None
-    }
-
     /// The type codec `c` reads and writes, `None` for one no value has.
     pub(super) fn codec_ty(&self, c: CodecId) -> Option<ValTy> {
         self.codec_ty_at(c, &mut Vec::new())
@@ -564,9 +582,6 @@ impl Fn<'_, '_> {
     fn json_read(&mut self, text: &V, codec: Option<CodecId>, loc: Loc) -> R<V> {
         let (helper, t, site) = match codec {
             Some(c) => {
-                if let Some(name) = self.m.unbuilt_check(c) {
-                    return no(format!("`json.decode` of `{name}`"), Some(loc));
-                }
                 let Some(t) = self.m.codec_ty(c) else {
                     return no("`json.decode`", Some(loc));
                 };
@@ -1098,33 +1113,184 @@ impl Fn<'_, '_> {
                 self.br(fail);
                 self.start(&done);
             }
-            (
-                Codec::Refine {
-                    name,
-                    base,
-                    check: agl_ir::Refine::Int { low, high },
-                },
-                ValTy::Int(it),
-            ) => {
-                let (it, base, low, high) = (*it, *base, *low, *high);
-                let (np, nl) = self.jconst(name.as_bytes());
+            (Codec::Refine { name, base, check }, _) => {
+                let (name, base, check) = (name.clone(), *base, check.clone());
                 let ok = self.jd_call(Helper::JsonDec(base), t, "%n", "%out");
                 self.jd_guard(&ok, fail, |_| Ok(()))?;
+                self.jd_refine(t, &name, &check, fail)?;
+            }
+            _ => return refuse(self),
+        }
+        Ok(())
+    }
+
+    /// Checks the `t` in `%out`, decoded by a refinement's base, against
+    /// `check`; on a miss fills `%err` with `<value> is not a <name>`,
+    /// releases the value and branches to `fail` (design 814).
+    fn jd_refine(&mut self, t: &ValTy, name: &str, check: &Refine, fail: &str) -> R<()> {
+        let (np, nl) = self.jconst(name.as_bytes());
+        let v = self.load(t.clone(), "%out")?;
+        match (check, t) {
+            (&Refine::Int { low, high }, &ValTy::Int(it)) => {
                 let (min, max) = it.range();
                 let bit = |x: i128| x as i64;
                 let lo = bit(low.map_or(min, |l| l.clamp(min, max)));
                 let hi = bit(high.map_or(max, |h| h.clamp(min, max)));
-                let v = self.load(t.clone(), "%out")?;
                 let w = self.widen64(&v, it)?;
                 let ok = self.t();
                 self.line(&format!(
                     "{ok} = call i1 @agl_rt_jd_refine_int(ptr %err, i64 {w}, i32 {}, i64 {lo}, i64 {hi}, ptr {np}, i64 {nl})",
                     i32::from(!super::signed(it))
                 ));
-                self.jd_guard(&ok, fail, |_| Ok(()))?;
+                self.jd_guard(&ok, fail, |_| Ok(()))
             }
-            _ => return refuse(self),
+            (
+                &Refine::Float {
+                    low,
+                    high,
+                    high_inclusive,
+                },
+                &ValTy::Float(f),
+            ) => {
+                let is32 = matches!(f, FloatTy::Float32);
+                let d = if is32 {
+                    let d = self.t();
+                    self.line(&format!("{d} = fpext float {} to double", v.op));
+                    d
+                } else {
+                    v.op.clone()
+                };
+                let bound = |b: Option<f64>| {
+                    let k = float_const(b.unwrap_or(0.0), FloatTy::Float);
+                    format!("i32 {}, double {k}", i32::from(b.is_some()))
+                };
+                let ok = self.t();
+                self.line(&format!(
+                    "{ok} = call i1 @agl_rt_jd_refine_float(ptr %err, double {d}, i32 {}, {}, {}, i32 {}, ptr {np}, i64 {nl})",
+                    i32::from(is32),
+                    bound(low),
+                    bound(high),
+                    i32::from(high_inclusive)
+                ));
+                self.jd_guard(&ok, fail, |_| Ok(()))
+            }
+            (&Refine::Len { low, high }, _) => {
+                let n = match t {
+                    ValTy::Str => self.jd_scalars(),
+                    ValTy::Bytes => {
+                        let n = self.t();
+                        self.line(&format!("{n} = extractvalue %str {}, 2", v.op));
+                        n
+                    }
+                    ValTy::List(_) => self.list_len(&v.op),
+                    ValTy::Map(..) | ValTy::Set(_) => {
+                        let n = self.t();
+                        self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {})", v.op));
+                        n
+                    }
+                    _ => return no(format!("`json.decode` of `{name}`"), None),
+                };
+                let ok = self.jd_len_in(&n, low, high);
+                let no_ = self.label("jrefno");
+                self.jd_refine_step(&ok, &no_);
+                let items = matches!(t, ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_));
+                self.jd_refine_miss(&v, &no_, items.then_some(n.as_str()), np, nl, fail)
+            }
+            (
+                Refine::Matching {
+                    patterns,
+                    low,
+                    high,
+                },
+                ValTy::Str,
+            ) => {
+                let n = self.jd_scalars();
+                let ok = self.jd_len_in(&n, *low, *high);
+                let no_ = self.label("jrefno");
+                self.jd_refine_step(&ok, &no_);
+                for p in patterns {
+                    let (tp, tl) = self.jconst(&pattern_table(p));
+                    let ok = self.t();
+                    self.line(&format!(
+                        "{ok} = call i1 @agl_rt_pattern_match(ptr {tp}, i64 {tl}, ptr %out)"
+                    ));
+                    self.jd_refine_step(&ok, &no_);
+                }
+                self.jd_refine_miss(&v, &no_, None, np, nl, fail)
+            }
+            _ => no(format!("`json.decode` of `{name}`"), None),
         }
+    }
+
+    /// The scalars of the `String` in `%out`.
+    fn jd_scalars(&mut self) -> String {
+        let n = self.t();
+        self.line(&format!("{n} = call i64 @agl_rt_str_len(ptr %out)"));
+        n
+    }
+
+    /// Whether count `n` lies in `low..=high`, the bounds clamped to `i64`:
+    /// `agl-ir`'s `Refine::length_fits`, which `agl run` uses, emitted for
+    /// a count known only at run time (a count is never negative and never
+    /// over `i64::MAX`, so the clamp changes no answer).
+    fn jd_len_in(&mut self, n: &str, low: Option<i128>, high: Option<i128>) -> String {
+        let clamp = |x: i128| x.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64;
+        let lo = low.map_or(i64::MIN, clamp);
+        let hi = high.map_or(i64::MAX, clamp);
+        let (a, b, ok) = (self.t(), self.t(), self.t());
+        self.line(&format!("{a} = icmp sge i64 {n}, {lo}"));
+        self.line(&format!("{b} = icmp sle i64 {n}, {hi}"));
+        self.line(&format!("{ok} = and i1 {a}, {b}"));
+        ok
+    }
+
+    /// Goes on when `ok`, else to block `no_`.
+    fn jd_refine_step(&mut self, ok: &str, no_: &str) {
+        let go = self.label("jrefok");
+        self.line(&format!("br i1 {ok}, label %{go}, label %{no_}"));
+        self.start(&go);
+    }
+
+    /// Ends a check whose misses branch to block `no_`: there, `<value> is
+    /// not a <name>` (the name the constant at `np`, `nl` bytes) goes to
+    /// `%err`, `v` is released and the decode fails. When `v` is a
+    /// collection, `items` is its item count: from [`UNSHOWN_ITEMS`]
+    /// items its text is over 60 bytes, so it is not rendered (the printer
+    /// is quadratic in the items) and `the value` is written directly.
+    fn jd_refine_miss(
+        &mut self,
+        v: &V,
+        no_: &str,
+        items: Option<&str>,
+        np: String,
+        nl: usize,
+        fail: &str,
+    ) -> R<()> {
+        let yes = self.label("jrefyes");
+        self.br(&yes);
+        self.start(no_);
+        if let Some(n) = items {
+            let (many, shown) = (self.t(), self.label("jrefshow"));
+            let big = self.label("jrefbig");
+            self.line(&format!("{many} = icmp sge i64 {n}, {UNSHOWN_ITEMS}"));
+            self.line(&format!("br i1 {many}, label %{big}, label %{shown}"));
+            self.start(&big);
+            self.line(&format!(
+                "call void @agl_rt_je_refine_value(ptr %err, ptr {np}, i64 {nl})"
+            ));
+            self.release(v)?;
+            self.br(fail);
+            self.start(&shown);
+        }
+        let shown = self.printed(v)?;
+        let p = self.spill(&shown)?;
+        self.line(&format!(
+            "call void @agl_rt_je_refine(ptr %err, ptr {p}, ptr {np}, i64 {nl})"
+        ));
+        self.release(&shown)?;
+        self.release(v)?;
+        self.br(fail);
+        self.start(&yes);
         Ok(())
     }
 
@@ -1420,6 +1586,59 @@ impl Fn<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The words of `source`'s table.
+    fn table_words(source: &str) -> Vec<i32> {
+        let p = Pattern::parse(source).expect("pattern parses");
+        pattern_table(&p)
+            .chunks(4)
+            .map(|w| i32::from_le_bytes(w.try_into().expect("whole words")))
+            .collect()
+    }
+
+    #[test]
+    fn pattern_tables_have_the_runtime_layout() {
+        // Six instructions, then the class at word 1 + 3 * 6.
+        assert_eq!(
+            table_words("A-[0-9]{3}"),
+            [
+                [6].as_slice(),
+                &[OP_CHAR, 'A' as i32, 0],
+                &[OP_CHAR, '-' as i32, 0],
+                &[OP_CLASS, 19, 0],
+                &[OP_CLASS, 19, 0],
+                &[OP_CLASS, 19, 0],
+                &[OP_MATCH, 0, 0],
+                &[0, 1, '0' as i32, '9' as i32],
+            ]
+            .concat()
+        );
+        // A loop of relative offsets, then the negated class at word 13.
+        assert_eq!(
+            table_words("[^ ]*"),
+            [
+                [4].as_slice(),
+                &[OP_SPLIT, 1, 3],
+                &[OP_CLASS, 13, 0],
+                &[OP_JMP, -2, 0],
+                &[OP_MATCH, 0, 0],
+                &[1, 1, ' ' as i32, ' ' as i32],
+            ]
+            .concat()
+        );
+        // No classes: the table ends after the instructions.
+        assert_eq!(
+            table_words("a.c"),
+            [
+                [4].as_slice(),
+                &[OP_CHAR, 'a' as i32, 0],
+                &[OP_ANY, 0, 0],
+                &[OP_CHAR, 'c' as i32, 0],
+                &[OP_MATCH, 0, 0],
+            ]
+            .concat()
+        );
+    }
 
     #[test]
     fn member_keys_are_quoted_and_comma_led_after_the_first() {

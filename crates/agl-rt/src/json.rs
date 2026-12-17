@@ -1169,6 +1169,71 @@ pub extern "C" fn agl_rt_jd_refine_int(
     false
 }
 
+/// `<shown> is not a <name>`, `shown` given whole when it is at most 60
+/// bytes and as `the value` otherwise, as `agl run`'s `debug_within(v,
+/// 60)` gives it (design 814, BK-85). `None` is a text known to be over
+/// 60 bytes without rendering it.
+fn refine_failed(me: &mut JErr, shown: Option<&[u8]>, name: &[u8]) {
+    match shown {
+        Some(s) if s.len() <= 60 => me.msg.extend(s),
+        _ => me.msg.extend(b"the value"),
+    }
+    me.msg.extend(b" is not a ");
+    me.msg.extend(name);
+}
+
+/// A refinement check failed on a value whose `string.debug` text is
+/// `shown`: `<shown> is not a <name>` in `e`, the name the `n` bytes at `p`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_je_refine(e: *mut JErr, shown: *const Str, p: *const u8, n: i64) {
+    refine_failed(jerr(e), Some(crate::sys::bytes(shown)), konst(p, n));
+}
+
+/// A refinement check failed on a value whose `string.debug` text is
+/// known to be over 60 bytes (a collection of at least 21 items):
+/// `the value is not a <name>` in `e`, the name the `n` bytes at `p`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_je_refine_value(e: *mut JErr, p: *const u8, n: i64) {
+    refine_failed(jerr(e), None, konst(p, n));
+}
+
+/// Whether `v` lies in a `Float in` range by DOC-SPEC 4's order: NaN sorts
+/// above every number, so it lies in a range with no upper bound and in no
+/// other; `-0.0` equals `0.0`. No bound is NaN. The order is `agl-interp`
+/// `value.rs`'s `float_cmp`, which `agl run` checks the range with; keep
+/// the two in step.
+fn float_within(v: f64, lo: Option<f64>, hi: Option<f64>, hi_incl: bool) -> bool {
+    lo.is_none_or(|l| v.is_nan() || v >= l)
+        && hi.is_none_or(|h| !v.is_nan() && if hi_incl { v <= h } else { v < h })
+}
+
+/// Whether `v` (a `Float32` widened when `is32`) lies in `lo..hi`, a
+/// bound present when its flag is set and `hi` included when `hi_incl`;
+/// else `false` with `<v> is not a <name>` in `e`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_jd_refine_float(
+    e: *mut JErr,
+    v: f64,
+    is32: i32,
+    has_lo: i32,
+    lo: f64,
+    has_hi: i32,
+    hi: f64,
+    hi_incl: i32,
+    p: *const u8,
+    n: i64,
+) -> bool {
+    let lo = (has_lo != 0).then_some(lo);
+    let hi = (has_hi != 0).then_some(hi);
+    if float_within(v, lo, hi, hi_incl != 0) {
+        return true;
+    }
+    let mut shown = crate::float::Buf::new();
+    crate::float::float_debug(v, is32 != 0, &mut shown);
+    refine_failed(jerr(e), Some(shown.as_bytes()), konst(p, n));
+    false
+}
+
 /// Adds path segment index `i`.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_je_index(e: *mut JErr, i: i64) {
@@ -1553,6 +1618,44 @@ pub(crate) mod tests {
             assert_eq!(text(&g), want);
             g.free();
         }
+    }
+
+    #[test]
+    fn float_ranges_place_nan_last_and_zero_unsigned() {
+        let nan = f64::NAN;
+        assert!(float_within(nan, Some(0.0), None, false));
+        assert!(!float_within(nan, None, Some(f64::INFINITY), true));
+        assert!(float_within(-0.0, Some(0.0), Some(1.0), false));
+        assert!(float_within(-0.0, None, Some(0.0), true));
+        assert!(!float_within(-0.0, None, Some(0.0), false));
+        assert!(!float_within(1.0, Some(0.0), Some(1.0), false));
+        assert!(float_within(1.0, Some(0.0), Some(1.0), true));
+        assert!(!float_within(
+            f64::NEG_INFINITY,
+            Some(-1.0e300),
+            None,
+            false
+        ));
+        let tenth = f64::from(0.1f32);
+        assert!(!float_within(tenth, Some(0.0), Some(0.1), true));
+    }
+
+    #[test]
+    fn refinement_text_over_60_bytes_is_the_value() {
+        let mut e = JErr {
+            msg: Grow::new(),
+            segs: Grow::new(),
+            ends: Grow::new(),
+        };
+        refine_failed(&mut e, Some(&[b'x'; 60]), b"T");
+        assert_eq!(text(&e.msg), format!("{} is not a T", "x".repeat(60)));
+        e.msg.truncate(0);
+        refine_failed(&mut e, Some(&[b'x'; 61]), b"T");
+        assert_eq!(text(&e.msg), "the value is not a T");
+        e.msg.truncate(0);
+        refine_failed(&mut e, None, b"T");
+        assert_eq!(text(&e.msg), "the value is not a T");
+        e.free();
     }
 
     #[test]

@@ -1,0 +1,71 @@
+module app
+
+import std.json
+import std.string
+
+// `json.decode` runs a `matching` refinement's patterns over the whole
+// text, after its length, as `agl run` does (BK-85, BK-86).
+
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub type Pet = String matching "(cat|dog)s?"
+
+pub type Hex = String matching "[0-9a-f]{2,4}"
+
+pub type Plain = String matching "[^ ]+"
+
+pub type Greek = String matching "[α-ω]+"
+
+pub type Dot = String matching "a.c"
+
+pub type Ace = Sku matching "A.*"
+
+pub type Short = Plain len 2..=3
+
+pub type Empty = String matching ""
+
+pub type Slow = String matching "(a*)*(a|b)*b"
+
+pub type Order = { sku: Sku, pets: List<Pet> }
+
+fn show<T>(r: Result<T, json.Error>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"[{e.path}] {e.message}",
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  line(io, "sku ok", text: string.debug(json.decode<Sku>("\"A-100\"")))?
+  line(io, "sku lower", text: show(json.decode<Sku>("\"a-100\"")))?
+  line(io, "sku prefix only", text: show(json.decode<Sku>("\"A-1000\"")))?
+  line(io, "sku inside", text: show(json.decode<Sku>("\"xA-100\"")))?
+  line(io, "pet alternatives", text: string.debug(json.decode<List<Pet>>("[\"cat\",\"dogs\",\"cats\"]")))?
+  line(io, "pet other", text: show(json.decode<Pet>("\"cow\"")))?
+  line(io, "hex counted", text: string.debug(json.decode<List<Hex>>("[\"0f\",\"abc\",\"dead\"]")))?
+  line(io, "hex too long", text: show(json.decode<Hex>("\"deadb\"")))?
+  line(io, "hex too short", text: show(json.decode<Hex>("\"a\"")))?
+  line(io, "plain negated", text: show(json.decode<Plain>("\"a b\"")))?
+  line(io, "greek scalars", text: string.debug(json.decode<Greek>("\"αβγ\"")))?
+  line(io, "greek other", text: show(json.decode<Greek>("\"αbγ\"")))?
+  line(io, "dot one scalar", text: string.debug(json.decode<Dot>("\"aβc\"")))?
+  line(io, "dot two bytes", text: show(json.decode<Dot>("\"abbc\"")))?
+  line(io, "ace ok", text: string.debug(json.decode<Ace>("\"A-123\"")))?
+  line(io, "ace inner", text: show(json.decode<Ace>("\"A-12\"")))?
+  line(io, "ace outer", text: show(json.decode<Ace>("\"B-123\"")))?
+  line(io, "short ok", text: string.debug(json.decode<Short>("\"ab\"")))?
+  line(io, "short long", text: show(json.decode<Short>("\"abcd\"")))?
+  line(io, "short space", text: show(json.decode<Short>("\"a b\"")))?
+  line(io, "empty ok", text: string.debug(json.decode<Empty>("\"\"")))?
+  line(io, "empty other", text: show(json.decode<Empty>("\"a\"")))?
+  line(io, "slow ok", text: string.debug(json.decode<Slow>("\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"")))?
+  line(io, "slow miss", text: show(json.decode<Slow>("\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"")))?
+  line(io, "order item", text: show(json.decode<Order>("{\"sku\":\"A-100\",\"pets\":[\"cat\",\"pig\"]}")))?
+  line(io, "sku key", text: show(json.decode<Map<Sku, Int>>("{\"A-100\":1,\"A-1\":2}")))?
+  return Ok(())
+}

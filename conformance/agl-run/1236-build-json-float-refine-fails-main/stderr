@@ -1,0 +1,4 @@
+error: Error(message: "math.nan is not a Ratio", path: "/1")
+  return trace:
+    src/main.agl:13:11  decode
+    src/main.agl:13:52  ?

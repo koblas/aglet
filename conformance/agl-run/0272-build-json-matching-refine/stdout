@@ -1,0 +1,26 @@
+sku ok: Ok("A-100")
+sku lower: [] "a-100" is not a Sku
+sku prefix only: [] "A-1000" is not a Sku
+sku inside: [] "xA-100" is not a Sku
+pet alternatives: Ok(["cat", "dogs", "cats"])
+pet other: [] "cow" is not a Pet
+hex counted: Ok(["0f", "abc", "dead"])
+hex too long: [] "deadb" is not a Hex
+hex too short: [] "a" is not a Hex
+plain negated: [] "a b" is not a Plain
+greek scalars: Ok("αβγ")
+greek other: [] "αbγ" is not a Greek
+dot one scalar: Ok("aβc")
+dot two bytes: [] "abbc" is not a Dot
+ace ok: Ok("A-123")
+ace inner: [] "A-12" is not a Sku
+ace outer: [] "B-123" is not a Ace
+short ok: Ok("ab")
+short long: [] "abcd" is not a Short
+short space: [] "a b" is not a Plain
+empty ok: Ok("")
+empty other: [] "a" is not a Empty
+slow ok: Ok("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab")
+slow miss: [] "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" is not a Slow
+order item: [/pets/1] "pig" is not a Pet
+sku key: [/A-1] "A-1" is not a Sku

@@ -1,0 +1,16 @@
+module app
+
+import std.json
+
+// A `Float` range decode failure returned from `main` fails the program
+// with the same report in both builds (BK-85).
+
+pub type Ratio = Float in 0.0..=1.0
+
+pub fn main(io: Io, args: List<String>) -> Result<(), json.Error | Cancelled> {
+  let ok = json.decode<List<Ratio>>("[0.5]")?
+  io.console.print(f"{ok.len()}")?
+  let _ = json.decode<List<Ratio>>("[0.5,\"NaN\"]")?
+  io.console.print("unreachable")?
+  return Ok(())
+}

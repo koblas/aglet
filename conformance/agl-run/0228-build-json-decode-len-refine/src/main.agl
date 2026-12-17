@@ -5,8 +5,7 @@ import std.string
 
 pub type Name = String len 1..=20
 
-// `agl run` decodes into a `Len` refinement and checks it; `agl build`
-// does not build that check yet, so it refuses the call (BK-4, BK-72).
+// `json.decode` into a `len` refinement checks it, in both builds (BK-85).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(string.debug(json.decode<Name>("\"ada\"")))?
   io.console.print(string.debug(json.decode<Name>("\"\"")))?

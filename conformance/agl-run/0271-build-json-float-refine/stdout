@@ -1,0 +1,29 @@
+ratio ok: Ok(1.0)
+ratio high: [] 1.5 is not a Ratio
+ratio low: [] -0.25 is not a Ratio
+ratio nan: [] math.nan is not a Ratio
+ratio inf: [] math.inf is not a Ratio
+ratio neg inf: [] -math.inf is not a Ratio
+ratio neg zero: Ok(-0.0)
+unit at top: [] 1.0 is not a Unit
+unit below top: Ok(0.999)
+pos nan: Ok(math.nan)
+pos inf: Ok(math.inf)
+pos huge: Ok(1.0e300)
+pos negative: [] -1.0e300 is not a Pos
+pos tiny negative: [] -1.0e-7 is not a Pos
+neg nan: [] math.nan is not a Neg
+neg zero: Ok(0.0)
+neg huge: [] 1.0e300 is not a Neg
+ratio32 ok: Ok(0.5)
+ratio32 top: [] 1.0 is not a Ratio32
+ratio32 small: [] -0.1 is not a Ratio32
+ratio32 nan: [] math.nan is not a Ratio32
+tenth rounded up: [] 0.1 is not a Tenth
+tenth below: Ok(0.09)
+mid edges: Ok([-1.5, 2.5])
+mid out: [/1] 2.5000001 is not a Mid
+pt field: [/y] 2.0 is not a Ratio
+ratio key: [/b] 7.0 is not a Ratio
+ratio pairs key: [/1/0] 2.0 is not a Ratio
+ratio set item: [/1] 2.0 is not a Ratio
