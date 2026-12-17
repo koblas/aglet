@@ -1,0 +1,51 @@
+// A closure whose error set the context already fixes still rejects a `?`
+// outside it (IMP-11, #785, T-29): by a written parameter type, by a type
+// argument an earlier argument decides, and by a `return Err(…)` in the
+// closure after the `?`.
+module app
+
+type A = | A1
+
+type B = | B1
+
+fn a() -> Result<Int, A> {
+  Ok(1)
+}
+
+fn b() -> Result<Int, B> {
+  Ok(2)
+}
+
+fn fixed(f: fn() -> Result<Int, A>) -> Result<Int, A> {
+  f()
+}
+
+fn run<T, E>(f: fn() -> Result<T, E>) -> Result<T, E> {
+  f()
+}
+
+fn after<E>(e: E, f: fn() -> Result<Int, E>) -> Result<Int, E> {
+  f()
+}
+
+fn by_parameter() -> Result<Int, A> {
+  fixed(fn() {
+    let x = a()?
+    return Ok(x + b()?)
+  })
+}
+
+fn by_earlier_argument() -> Result<Int, A> {
+  after(A1, fn() { Ok(a()? + b()?) })
+}
+
+fn by_return() -> Result<Int, A> {
+  let r = run(fn() {
+    let x = b()?
+    if x > 2 {
+      return Err(A1)
+    }
+    return Ok(x)
+  })
+  return r
+}
