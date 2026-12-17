@@ -1,0 +1,109 @@
+string for int: [] expected a number, found a string
+int for string: [] expected a string, found a number
+null for int: [] expected a number, found null
+bool for int: [] expected a number, found a boolean
+object for list: [] expected an array, found an object
+object for set: [] expected an array, found an object
+array for record: [] expected an object, found an empty array
+array for string map: [] expected an object, found an array of 1 item
+object for int map: [] expected an array of pairs, found an object
+float string: [] expected a number, or "NaN", "Infinity" or "-Infinity"
+bool for bytes: [] expected a string, found a boolean
+wrong kind in field: [/name] expected a string, found a number
+wrong kind in list: [/sizes/1] expected a number, found a string
+missing field: [] missing field "pct"
+missing first: [] missing field "name"
+unknown tag: [/tag] unknown tag "Nope"
+tag missing: [] missing field "tag"
+tag not a string: [/tag] expected a string, found a number
+missing variant field: [] missing field "radius"
+in a list: [/1/radius] expected a number, or "NaN", "Infinity" or "-Infinity"
+nested index: [/items/1/sizes/1] 1.5 is not a whole number
+tilde key: [/a~0b] expected a number, found a string
+slash key: [/a~1b] expected a number, found a string
+both keys: [/~0~1] expected a number, found a string
+empty key: [/] expected a number, found a string
+map value: [/1/1] expected a number, found a string
+two bad fields: [/pct] expected a number, found a string
+pct high: [] 101 is not a Pct
+pct low: [] -1 is not a Pct
+pct in record: [/pct] 200 is not a Pct
+natural: [] -1 is not a Natural
+positive: [] 0 is not a Positive
+byte: [] 256 is not a Byte
+fraction: [] 1.5 is not a whole number
+int8 high: [] 128 is out of range for `Int8`
+int8 low: [] -129 is out of range for `Int8`
+uint8 negative: [] -1 is out of range for `UInt8`
+uint64 high: [] 18446744073709551616 is out of range for `UInt64`
+int high: [] 9223372036854775808 is out of range for `Int`
+int low: [] -9223372036854775809 is out of range for `Int`
+huge exponent: [] 1e999999999999 is out of range for `Int`
+negative huge exponent: [] 1e-999999999999 is not a whole number
+float past range: [] 1e400 is out of range for `Float`
+float32 past range: [] 1e39 is out of range for `Float32`
+long number text: [] 1000000000000000000000000000000000000000… is out of range for `Int`
+long fraction: [] 0.00000000000000000000000000000000000000… is not a whole number
+field range: [/tiny] 256 is out of range for `UInt8`
+special in int: [] expected a number, found a string
+set duplicate: [/2] duplicate item
+set three equal: [/1] duplicate item
+map duplicate key: [] duplicate key "a" at line 1, column 8
+pair duplicate: [/1] duplicate key
+loose duplicate: [/1] duplicate key
+loose set duplicate: [/2] duplicate item
+tuple long: [] expected an array of 2 items, found an array of 3 items
+tuple short: [] expected an array of 2 items, found an array of 1 item
+unit items: [] expected an empty array, found an array of 1 item
+unit wrong: [] expected an empty array, found null
+not pairs: [/0] expected an array of 2 items, found a number
+bad pair: [/0] expected an array of 2 items, found an array of 1 item
+bad pair 3: [/0] expected an array of 2 items, found an array of 3 items
+pair key: [/0/0] expected a number, found a string
+option two items: [] expected null or an array of 1 item, found an array of 2 items
+wrapped option: [/0] expected a number, found a string
+option inner: [] expected a number, found a string
+bad rfc3339: [] expected RFC 3339 text
+instant number: [] expected a string, found a number
+instant past i64: [] expected RFC 3339 text
+instant month: [] expected RFC 3339 text
+fractional duration: [] 1.5 is not a whole number
+duration past int: [] 9223372036854775808 is out of range for `Duration`
+bad base64: [] expected base64 text
+bad base64 char: [] expected base64 text
+base64 three pads: [] expected base64 text
+base64 pad inside: [] expected base64 text
+base64 bits past one pad: [] expected base64 text
+base64 bits past two pads: [] expected base64 text
+in a stamp: [/1] expected RFC 3339 text
+unclosed member: [] expected a value at line 2, column 2
+trailing text: [] text after the value at line 1, column 3
+empty text: [] unexpected end of text at line 1, column 1
+bad literal: [] expected a value at line 1, column 1
+bad number: [] text after the value at line 1, column 2
+plus: [] expected a value at line 1, column 1
+unclosed string: [] unterminated string at line 1, column 5
+bad escape: [] an unknown escape at line 1, column 4
+plus in escape: [] expected four hex digits at line 1, column 4
+control in string: [] a control character in a string at line 1, column 4
+later line: [] expected a value at line 3, column 3
+non-ascii column: [] expected a value at line 1, column 8
+lone surrogate: [] a lone surrogate at line 1, column 8
+lone low surrogate: [] a lone surrogate at line 1, column 8
+bom: [] expected a value at line 1, column 1
+duplicate member: [] duplicate key "name" at line 1, column 13
+duplicate member later line: [] duplicate key "a" at line 2, column 2
+lone minus: [] expected a digit at line 1, column 2
+bare exponent: [] expected a digit in the exponent at line 1, column 3
+bare point: [] expected a digit after `.` at line 1, column 3
+trailing comma in array: [] expected a value at line 1, column 6
+missing comma in array: [] expected `,` or `]` at line 1, column 4
+trailing comma in object: [] expected a string key at line 1, column 8
+missing colon: [] expected `:` at line 1, column 6
+number key: [] expected a string key at line 1, column 2
+missing comma in object: [] expected `,` or `}` at line 1, column 8
+parse nan: [] expected a value at line 1, column 1
+decode nan literal: [] expected a value at line 1, column 1
+decode infinity literal: [] expected a value at line 1, column 1
+value past float: [] 1e400 is out of range for `Float`
+value list: [] expected a value at line 1, column 4

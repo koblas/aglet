@@ -1,0 +1,250 @@
+module app
+
+import std.json
+import std.time
+
+// Each failing decode of JS-5..JS-8, JS-10 and JS-12 gives its message and
+// its RFC 6901 path: the compiled build prints what `agl run` prints.
+pub type Pct = Int in 0..=100
+
+pub type Item = { name: String, pct: Pct, sizes: List<Int>, note: Option<String> }
+
+pub type Shape =
+  | Circle(radius: Float)
+  | Empty
+
+pub type Wide = { small: Int8, tiny: UInt8, huge: UInt64, f: Float32 }
+
+pub type Nested = { items: List<Item>, by: Map<String, List<Int>> }
+
+/// Names equal when they have the same length.
+pub type Loose = { n: String }
+
+impl Ord for Loose {
+  fn cmp(self, other: Loose) -> Ordering {
+    self.n.len().cmp(other.n.len())
+  }
+}
+
+fn show<T>(r: Result<T, json.Error>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"[{e.path}] {e.message}",
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+fn kinds(io: Io) -> Result<(), Cancelled> {
+  line(io, "string for int", text: show(json.decode<Int>("\"1\"")))?
+  line(io, "int for string", text: show(json.decode<String>("1")))?
+  line(io, "null for int", text: show(json.decode<Int>("null")))?
+  line(io, "bool for int", text: show(json.decode<Int>("true")))?
+  line(io, "object for list", text: show(json.decode<List<Int>>("{}")))?
+  line(io, "object for set", text: show(json.decode<Set<Int>>("{}")))?
+  line(io, "array for record", text: show(json.decode<Item>("[]")))?
+  line(io, "array for string map", text: show(json.decode<Map<String, Int>>("[[\"a\",1]]")))?
+  line(io, "object for int map", text: show(json.decode<Map<Int, Int>>("{\"1\":1}")))?
+  line(io, "float string", text: show(json.decode<Float>("\"1.5\"")))?
+  line(io, "bool for bytes", text: show(json.decode<Bytes>("false")))?
+  line(
+    io,
+    "wrong kind in field",
+    text: show(json.decode<Item>("{\"name\":1,\"pct\":2,\"sizes\":[]}")),
+  )?
+  line(
+    io,
+    "wrong kind in list",
+    text: show(json.decode<Item>("{\"name\":\"a\",\"pct\":2,\"sizes\":[1,\"x\"]}")),
+  )?
+  return Ok(())
+}
+
+fn fields(io: Io) -> Result<(), Cancelled> {
+  line(io, "missing field", text: show(json.decode<Item>("{\"name\":\"a\"}")))?
+  line(io, "missing first", text: show(json.decode<Item>("{}")))?
+  line(io, "unknown tag", text: show(json.decode<Shape>("{\"tag\":\"Nope\"}")))?
+  line(io, "tag missing", text: show(json.decode<Shape>("{\"radius\":1.0}")))?
+  line(io, "tag not a string", text: show(json.decode<Shape>("{\"tag\":1}")))?
+  line(io, "missing variant field", text: show(json.decode<Shape>("{\"tag\":\"Circle\"}")))?
+  line(
+    io,
+    "in a list",
+    text: show(
+      json.decode<List<Shape>>("[{\"tag\":\"Empty\"},{\"tag\":\"Circle\",\"radius\":\"r\"}]"),
+    ),
+  )?
+  line(
+    io,
+    "nested index",
+    text: show(
+      json.decode<Nested>(
+        "{\"items\":[{\"name\":\"a\",\"pct\":1,\"sizes\":[]},{\"name\":\"b\",\"pct\":1,\"sizes\":[0,1.5]}],\"by\":{}}",
+      ),
+    ),
+  )?
+  line(io, "tilde key", text: show(json.decode<Map<String, Int>>("{\"a~b\":\"x\"}")))?
+  line(io, "slash key", text: show(json.decode<Map<String, Int>>("{\"a/b\":\"x\"}")))?
+  line(io, "both keys", text: show(json.decode<Map<String, Int>>("{\"~/\":\"x\"}")))?
+  line(io, "empty key", text: show(json.decode<Map<String, Int>>("{\"\":\"x\"}")))?
+  line(io, "map value", text: show(json.decode<Map<Int, Int>>("[[1,1],[2,\"x\"]]")))?
+  line(
+    io,
+    "two bad fields",
+    text: show(json.decode<Item>("{\"note\":3,\"sizes\":[],\"name\":\"a\",\"pct\":\"x\"}")),
+  )?
+  return Ok(())
+}
+
+fn refinements(io: Io) -> Result<(), Cancelled> {
+  line(io, "pct high", text: show(json.decode<Pct>("101")))?
+  line(io, "pct low", text: show(json.decode<Pct>("-1")))?
+  line(
+    io,
+    "pct in record",
+    text: show(json.decode<Item>("{\"name\":\"a\",\"pct\":200,\"sizes\":[]}")),
+  )?
+  line(io, "natural", text: show(json.decode<Natural>("-1")))?
+  line(io, "positive", text: show(json.decode<Positive>("0")))?
+  line(io, "byte", text: show(json.decode<Byte>("256")))?
+  return Ok(())
+}
+
+fn numbers(io: Io) -> Result<(), Cancelled> {
+  line(io, "fraction", text: show(json.decode<Int>("1.5")))?
+  line(io, "int8 high", text: show(json.decode<Int8>("128")))?
+  line(io, "int8 low", text: show(json.decode<Int8>("-129")))?
+  line(io, "uint8 negative", text: show(json.decode<UInt8>("-1")))?
+  line(io, "uint64 high", text: show(json.decode<UInt64>("18446744073709551616")))?
+  line(io, "int high", text: show(json.decode<Int>("9223372036854775808")))?
+  line(io, "int low", text: show(json.decode<Int>("-9223372036854775809")))?
+  line(io, "huge exponent", text: show(json.decode<Int>("1e999999999999")))?
+  line(io, "negative huge exponent", text: show(json.decode<Int>("1e-999999999999")))?
+  line(io, "float past range", text: show(json.decode<Float>("1e400")))?
+  line(io, "float32 past range", text: show(json.decode<Float32>("1e39")))?
+  line(
+    io,
+    "long number text",
+    text: show(json.decode<Int>("1000000000000000000000000000000000000000000000000000")),
+  )?
+  line(
+    io,
+    "long fraction",
+    text: show(json.decode<Int>("0.00000000000000000000000000000000000000001")),
+  )?
+  line(
+    io,
+    "field range",
+    text: show(json.decode<Wide>("{\"small\":1,\"tiny\":256,\"huge\":0,\"f\":0}")),
+  )?
+  line(io, "special in int", text: show(json.decode<Int>("\"NaN\"")))?
+  return Ok(())
+}
+
+fn collections(io: Io) -> Result<(), Cancelled> {
+  line(io, "set duplicate", text: show(json.decode<Set<Int>>("[1,2,1]")))?
+  line(io, "set three equal", text: show(json.decode<Set<Int>>("[1,1,1]")))?
+  line(io, "map duplicate key", text: show(json.decode<Map<String, Int>>("{\"a\":1,\"a\":2}")))?
+  line(io, "pair duplicate", text: show(json.decode<Map<Int, Int>>("[[1,1],[1,2]]")))?
+  line(
+    io,
+    "loose duplicate",
+    text: show(json.decode<Map<Loose, Int>>("[[{\"n\":\"a\"},1],[{\"n\":\"b\"},2]]")),
+  )?
+  line(
+    io,
+    "loose set duplicate",
+    text: show(json.decode<Set<Loose>>("[{\"n\":\"a\"},{\"n\":\"bb\"},{\"n\":\"c\"}]")),
+  )?
+  line(io, "tuple long", text: show(json.decode<(Int, Int)>("[1,2,3]")))?
+  line(io, "tuple short", text: show(json.decode<(Int, Int)>("[1]")))?
+  line(io, "unit items", text: show(json.decode<()>("[1]")))?
+  line(io, "unit wrong", text: show(json.decode<()>("null")))?
+  line(io, "not pairs", text: show(json.decode<Map<Int, Int>>("[1]")))?
+  line(io, "bad pair", text: show(json.decode<Map<Int, Int>>("[[1]]")))?
+  line(io, "bad pair 3", text: show(json.decode<Map<Int, Int>>("[[1,2,3]]")))?
+  line(io, "pair key", text: show(json.decode<Map<Int, Int>>("[[\"a\",1]]")))?
+  line(io, "option two items", text: show(json.decode<Option<Option<Int>>>("[1,2]")))?
+  line(io, "wrapped option", text: show(json.decode<Option<Option<Int>>>("[\"x\"]")))?
+  line(io, "option inner", text: show(json.decode<Option<Int>>("\"x\"")))?
+  return Ok(())
+}
+
+fn leaves(io: Io) -> Result<(), Cancelled> {
+  line(io, "bad rfc3339", text: show(json.decode<time.Instant>("\"yesterday\"")))?
+  line(io, "instant number", text: show(json.decode<time.Instant>("1")))?
+  line(io, "instant past i64", text: show(json.decode<time.Instant>("\"2300-01-01T00:00:00Z\"")))?
+  line(io, "instant month", text: show(json.decode<time.Instant>("\"2000-13-01T00:00:00Z\"")))?
+  line(io, "fractional duration", text: show(json.decode<time.Duration>("1.5")))?
+  line(io, "duration past int", text: show(json.decode<time.Duration>("9223372036854775808")))?
+  line(io, "bad base64", text: show(json.decode<Bytes>("\"aGk\"")))?
+  line(io, "bad base64 char", text: show(json.decode<Bytes>("\"a!k=\"")))?
+  line(io, "base64 three pads", text: show(json.decode<Bytes>("\"a===\"")))?
+  line(io, "base64 pad inside", text: show(json.decode<Bytes>("\"aGk=aGk=\"")))?
+  line(io, "base64 bits past one pad", text: show(json.decode<Bytes>("\"aGl=\"")))?
+  line(io, "base64 bits past two pads", text: show(json.decode<Bytes>("\"aB==\"")))?
+  line(
+    io,
+    "in a stamp",
+    text: show(json.decode<List<time.Instant>>("[\"2000-01-01T00:00:00Z\",\"x\"]")),
+  )?
+  return Ok(())
+}
+
+fn syntax(io: Io) -> Result<(), Cancelled> {
+  line(io, "unclosed member", text: show(json.decode<Int>("{\"a\":\n }")))?
+  line(io, "trailing text", text: show(json.decode<Int>("1 x")))?
+  line(io, "empty text", text: show(json.decode<Int>("")))?
+  line(io, "bad literal", text: show(json.decode<Bool>("tru")))?
+  line(io, "bad number", text: show(json.decode<Int>("01")))?
+  line(io, "plus", text: show(json.decode<Int>("+1")))?
+  line(io, "unclosed string", text: show(json.decode<String>("\"abc")))?
+  line(io, "bad escape", text: show(json.decode<String>("\"\\x\"")))?
+  line(io, "plus in escape", text: show(json.decode<String>("\"\\u+0e9\"")))?
+  line(io, "control in string", text: show(json.decode<String>("\"a\u{1}b\"")))?
+  line(io, "later line", text: show(json.decode<List<Int>>("[1,\n2,\n  x]")))?
+  line(io, "non-ascii column", text: show(json.decode<List<String>>("[\"é😀\", x]")))?
+  line(io, "lone surrogate", text: show(json.decode<String>("\"\\ud800\"")))?
+  line(io, "lone low surrogate", text: show(json.decode<String>("\"\\udc00\"")))?
+  line(io, "bom", text: show(json.decode<Int>("\u{FEFF}1")))?
+  line(io, "duplicate member", text: show(json.decode<Item>("{\"name\":\"a\",\"name\":\"b\"}")))?
+  line(
+    io,
+    "duplicate member later line",
+    text: show(json.decode<json.Value>("{\"a\":1,\n \"a\":2}")),
+  )?
+  line(io, "lone minus", text: show(json.decode<json.Value>("-")))?
+  line(io, "bare exponent", text: show(json.decode<json.Value>("1e")))?
+  line(io, "bare point", text: show(json.decode<json.Value>("1.")))?
+  line(io, "trailing comma in array", text: show(json.decode<json.Value>("[1,2,]")))?
+  line(io, "missing comma in array", text: show(json.decode<json.Value>("[1 2]")))?
+  line(io, "trailing comma in object", text: show(json.decode<json.Value>("{\"a\":1,}")))?
+  line(io, "missing colon", text: show(json.decode<json.Value>("{\"a\" 1}")))?
+  line(io, "number key", text: show(json.decode<json.Value>("{1:1}")))?
+  line(io, "missing comma in object", text: show(json.decode<json.Value>("{\"a\":1 \"b\":2}")))?
+  return Ok(())
+}
+
+fn parsing(io: Io) -> Result<(), Cancelled> {
+  line(io, "parse nan", text: show(json.parse("NaN")))?
+  line(io, "decode nan literal", text: show(json.decode<Float>("NaN")))?
+  line(io, "decode infinity literal", text: show(json.decode<Float>("Infinity")))?
+  line(io, "value past float", text: show(json.parse("1e400")))?
+  line(io, "value list", text: show(json.parse("[1,]")))?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  kinds(io)?
+  fields(io)?
+  refinements(io)?
+  numbers(io)?
+  collections(io)?
+  leaves(io)?
+  syntax(io)?
+  parsing(io)?
+  return Ok(())
+}

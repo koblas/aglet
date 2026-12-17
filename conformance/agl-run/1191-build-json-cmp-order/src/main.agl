@@ -1,0 +1,105 @@
+module app
+
+import std.json
+import std.string
+
+// A `Set` or `Map` keeps the order of its key's `Ord`, here a package `cmp`
+// (JS-5, JS-10): the order of the decoded items, the duplicate the order
+// finds, and a `cmp` that traps while decoding, which is a trap and no
+// `Err` (BK-54, BK-25).
+pub type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}
+
+/// Names equal when they have the same length.
+pub type Loose = { n: String }
+
+impl Ord for Loose {
+  fn cmp(self, other: Loose) -> Ordering {
+    self.n.len().cmp(other.n.len())
+  }
+}
+
+/// A `cmp` that gives up on a 13.
+pub type Unlucky = { n: Int }
+
+impl Ord for Unlucky {
+  fn cmp(self, other: Unlucky) -> Ordering {
+    assert self.n != 13 && other.n != 13, "unlucky"
+    return self.n.cmp(other.n)
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  line(io, "set encode", text: json.encode(Set.from([Rank(1), Rank(3), Rank(2)])))?
+  line(
+    io,
+    "set decode",
+    text: string.debug(json.decode<Set<Rank>>("[{\"n\":1},{\"n\":3},{\"n\":2}]")),
+  )?
+  line(io, "map encode", text: json.encode(Map.from([(Rank(1), "a"), (Rank(2), "b")])))?
+  line(
+    io,
+    "map decode",
+    text: string.debug(json.decode<Map<Rank, Int>>("[[{\"n\":1},1],[{\"n\":3},3],[{\"n\":2},2]]")),
+  )?
+  line(
+    io,
+    "set duplicate",
+    text: string.debug(json.decode<Set<Rank>>("[{\"n\":1},{\"n\":2},{\"n\":1}]")),
+  )?
+  line(
+    io,
+    "map duplicate",
+    text: string.debug(json.decode<Map<Rank, Int>>("[[{\"n\":1},1],[{\"n\":2},2],[{\"n\":1},3]]")),
+  )?
+  line(
+    io,
+    "loose object map",
+    text: string.debug(json.decode<Map<Loose, Int>>("[[{\"n\":\"a\"},1],[{\"n\":\"bb\"},2]]")),
+  )?
+  line(
+    io,
+    "loose duplicate member",
+    text: string.debug(json.decode<Map<Loose, Int>>("[[{\"n\":\"a\"},1],[{\"n\":\"b\"},2]]")),
+  )?
+  line(
+    io,
+    "loose duplicate item",
+    text: string.debug(json.decode<Set<Loose>>("[{\"n\":\"a\"},{\"n\":\"bb\"},{\"n\":\"c\"}]")),
+  )?
+  line(
+    io,
+    "loose in a list",
+    text: string.debug(
+      json.decode<List<Set<Loose>>>("[[{\"n\":\"a\"}],[{\"n\":\"b\"},{\"n\":\"b\"}]]"),
+    ),
+  )?
+  line(
+    io,
+    "unlucky without 13",
+    text: string.debug(json.decode<Set<Unlucky>>("[{\"n\":3},{\"n\":1},{\"n\":2}]")),
+  )?
+  let caught = io.isolate(fn(inner) -> Int {
+    match json.decode<Set<Unlucky>>("[{\"n\":1},{\"n\":13},{\"n\":2}]") {
+      Ok(s) => return s.len(),
+      Err(_) => return 0 - 1,
+    }
+  })
+  match caught {
+    Ok(n) => line(io, "isolated", text: f"no trap {n}")?,
+    Err(t) => line(io, "isolated trap", text: t.message)?,
+  }
+  let r = json.decode<Set<Unlucky>>("[{\"n\":5},{\"n\":13},{\"n\":7}]")
+  line(io, "unreached", text: string.debug(r))?
+  return Ok(())
+}

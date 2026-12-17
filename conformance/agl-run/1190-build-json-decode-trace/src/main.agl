@@ -1,0 +1,17 @@
+module app
+
+import std.json
+
+pub type Pct = Int in 0..=100
+
+pub type Item = { name: String, pct: Pct }
+
+// A `decode` that fails and is returned through `?` starts its return trace
+// at the call (TR-4): the line names `decode`, as `agl run` prints it.
+pub fn main(io: Io, args: List<String>) -> Result<(), json.Error | Cancelled> {
+  let good = json.decode<Item>("{\"name\":\"a\",\"pct\":5}")?
+  io.console.print(f"read {good.name} {good.pct}")?
+  let bad = json.decode<Item>("{\"name\":\"b\",\"pct\":500}")?
+  io.console.print(f"unreached {bad.name}")?
+  return Ok(())
+}

@@ -1,0 +1,204 @@
+module app
+
+import std.json
+import std.math
+import std.time
+
+// Every codec kind written by `json.encode` (DOC-SPEC 13, JS-1..JS-4, JS-9,
+// JS-12): the compiled build prints what `agl run` prints.
+pub type Pct = Int in 0..=100
+
+pub type Code = String len 1..=3
+
+pub type Item = { name: String, pct: Pct, sizes: List<Int>, note: Option<String> }
+
+pub type Shape =
+  | Circle(radius: Float)
+  | Rect(w: Int, h: Int)
+  | Empty
+
+pub type Tree =
+  | Leaf
+  | Node(left: Tree, value: Int, right: Tree)
+
+pub type Pair<T> = { first: T, second: T }
+
+pub type Widths = {
+  a: Int8,
+  b: Int16,
+  c: Int32,
+  d: UInt8,
+  e: UInt16,
+  f: UInt32,
+  g: UInt64,
+  h: Float32,
+}
+
+pub type Stamp = { at: time.Instant, took: time.Duration, raw: Bytes }
+
+/// An order the other way round from `Int`'s.
+pub type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+fn records(io: Io) -> Result<(), Cancelled> {
+  let item = Item(name: "a", pct: 40, sizes: [1, 2], note: Some("n"))
+  line(io, "record", text: json.encode(item))?
+  line(io, "record none", text: json.encode(Item(name: "", pct: 0, sizes: [], note: None)))?
+  line(io, "circle", text: json.encode(Circle(1.5)))?
+  line(io, "rect", text: json.encode(Rect(w: 2, h: 3)))?
+  line(io, "empty", text: json.encode(Empty))?
+  let tree = Node(left: Leaf, value: 1, right: Node(left: Leaf, value: 2, right: Leaf))
+  line(io, "tree", text: json.encode(tree))?
+  line(io, "generic", text: json.encode(Pair(first: "a", second: "b")))?
+  let c: Code = "ab"
+  line(io, "refinement", text: json.encode(c))?
+  let p: Pct = 99
+  line(io, "int refinement", text: json.encode(p))?
+  return Ok(())
+}
+
+fn options(io: Io) -> Result<(), Cancelled> {
+  let a: Option<Option<Int>> = None
+  let b: Option<Option<Int>> = Some(None)
+  let c: Option<Option<Int>> = Some(Some(1))
+  line(io, "nested none", text: json.encode(a))?
+  line(io, "nested some none", text: json.encode(b))?
+  line(io, "nested some some", text: json.encode(c))?
+  let d: Option<Int> = Some(5)
+  line(io, "some", text: json.encode(d))?
+  line(io, "some unit", text: json.encode(Some(())))?
+  let e: Option<List<Option<String>>> = Some([Some("x"), None])
+  line(io, "option list", text: json.encode(e))?
+  return Ok(())
+}
+
+fn collections(io: Io) -> Result<(), Cancelled> {
+  line(io, "list", text: json.encode([1, 2, 3]))?
+  let empty: List<Int> = []
+  line(io, "empty list", text: json.encode(empty))?
+  line(io, "list of lists", text: json.encode([[1], [], [2, 3]]))?
+  line(io, "set", text: json.encode(Set.from([3, 1, 2])))?
+  line(io, "set by cmp", text: json.encode(Set.from([Rank(1), Rank(3), Rank(2)])))?
+  line(io, "string map", text: json.encode(Map.from([("b", 2), ("a", 1)])))?
+  let none: Map<String, Int> = Map.from([])
+  line(io, "empty string map", text: json.encode(none))?
+  let none2: Map<Int, Int> = Map.from([])
+  line(io, "empty int map", text: json.encode(none2))?
+  line(io, "int map", text: json.encode(Map.from([(2, "x"), (1, "y")])))?
+  line(io, "ord key map", text: json.encode(Map.from([(Rank(1), 1)])))?
+  let k: Code = "ab"
+  let m: Map<Code, Int> = Map.from([(k, 1)])
+  line(io, "refined key map", text: json.encode(m))?
+  line(io, "tuple", text: json.encode((1, "a", true)))?
+  line(io, "unit", text: json.encode(()))?
+  line(io, "bool", text: json.encode(true))?
+  line(io, "false", text: json.encode(false))?
+  return Ok(())
+}
+
+fn numbers(io: Io) -> Result<(), Cancelled> {
+  let w = Widths(
+    a: -128,
+    b: 32767,
+    c: -2147483648,
+    d: 255,
+    e: 65535,
+    f: 4294967295,
+    g: 18446744073709551615,
+    h: 0.1,
+  )
+  line(io, "limits", text: json.encode(w))?
+  let lo = Widths(a: 127, b: -32768, c: 2147483647, d: 0, e: 0, f: 0, g: 0, h: -3.5)
+  line(io, "limits low", text: json.encode(lo))?
+  line(io, "int max", text: json.encode(9223372036854775807))?
+  line(io, "int min", text: json.encode(-9223372036854775807 - 1))?
+  line(io, "past 2^53", text: json.encode(9007199254740993))?
+  line(io, "float", text: json.encode(1.5))?
+  line(io, "float whole", text: json.encode(2.0))?
+  line(io, "float tiny", text: json.encode(1.0e-7))?
+  line(io, "float big", text: json.encode(1.0e21))?
+  line(io, "float neg zero", text: json.encode(-0.0))?
+  line(io, "special floats", text: json.encode([math.nan, math.inf, -math.inf]))?
+  let f: Float32 = 0.1
+  line(io, "float32", text: json.encode(f))?
+  return Ok(())
+}
+
+fn text(io: Io) -> Result<(), Cancelled> {
+  line(io, "escapes", text: json.encode("q\"b\\n\n\t\r\u{8}\u{C}/"))?
+  line(io, "control", text: json.encode("\u{1}\u{1F}\u{7F}"))?
+  line(io, "non-ascii", text: json.encode("é😀日本"))?
+  line(io, "empty", text: json.encode(""))?
+  line(io, "bytes", text: json.encode("hi".to_bytes()))?
+  line(io, "bytes empty", text: json.encode(Bytes.empty()))?
+  line(io, "bytes 1", text: json.encode("h".to_bytes()))?
+  line(io, "bytes 2", text: json.encode("hi!".to_bytes()))?
+  return Ok(())
+}
+
+fn times(io: Io) -> Result<(), Cancelled> {
+  let at = time.parse_rfc3339("2000-01-01T01:00:00.5+01:00").or(io.clock.now())
+  let s = Stamp(at: at, took: time.ms(2), raw: "hi".to_bytes())
+  line(io, "stamp", text: json.encode(s))?
+  line(io, "duration", text: json.encode(time.ms(-3)))?
+  return Ok(())
+}
+
+fn values(io: Io) -> Result<(), Cancelled> {
+  let v: json.Value = json.Object(
+    Map.from(
+      [
+        ("n", json.Number(1.0)),
+        ("z", json.Null),
+        ("a", json.Array([json.Boolean(true), json.Text("x")])),
+      ],
+    ),
+  )
+  line(io, "value", text: json.encode(v))?
+  line(io, "value nan", text: json.encode(json.Number(math.nan)))?
+  line(io, "value inf", text: json.encode(json.Number(-math.inf)))?
+  line(io, "value empty", text: json.encode(json.Array([])))?
+  let none: Option<json.Value> = None
+  let some: Option<json.Value> = Some(json.Null)
+  line(io, "option value none", text: json.encode(none))?
+  line(io, "option value null", text: json.encode(some))?
+  let r: Result<Int, String> = Ok(1)
+  line(io, "result ok", text: json.encode(r))?
+  let e: Result<Int, String> = Err("bad")
+  line(io, "result err", text: json.encode(e))?
+  return Ok(())
+}
+
+fn traps(io: Io) -> Result<(), Cancelled> {
+  let caught = io.isolate(fn(inner) -> Int {
+    assert false, "boom"
+    return 1
+  })
+  match caught {
+    Ok(_) => line(io, "trap", text: "none")?,
+    Err(t) => line(io, "trap", text: json.encode(t))?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  records(io)?
+  options(io)?
+  collections(io)?
+  numbers(io)?
+  text(io)?
+  times(io)?
+  values(io)?
+  traps(io)?
+  return Ok(())
+}

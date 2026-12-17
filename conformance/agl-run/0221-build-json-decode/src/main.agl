@@ -1,0 +1,247 @@
+module app
+
+import std.json
+import std.math
+import std.string
+import std.time
+
+// `json.decode` reads what `json.encode` writes, and the lenient inputs of
+// JS-6, JS-7 and JS-10: the compiled build prints what `agl run` prints.
+pub type Pct = Int in 0..=100
+
+pub type Item = { name: String, pct: Pct, sizes: List<Int>, note: Option<String> }
+
+pub type Shape =
+  | Circle(radius: Float)
+  | Rect(w: Int, h: Int)
+  | Empty
+
+pub type Tree =
+  | Leaf
+  | Node(left: Tree, value: Int, right: Tree)
+
+pub type Pair<T> = { first: T, second: T }
+
+pub type Widths = {
+  a: Int8,
+  b: Int16,
+  c: Int32,
+  d: UInt8,
+  e: UInt16,
+  f: UInt32,
+  g: UInt64,
+  h: Float32,
+}
+
+pub type Stamp = { at: time.Instant, took: time.Duration, raw: Bytes }
+
+/// An order the other way round from `Int`'s.
+pub type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+fn round_trips(io: Io) -> Result<(), Cancelled> {
+  let item = Item(name: "a", pct: 40, sizes: [1, 2], note: Some("n"))
+  let a = json.decode<Item>(json.encode(item))
+  line(io, "item", text: string.debug(a))?
+  line(io, "item same", text: string.debug(a == Ok(item)))?
+  line(io, "shape", text: string.debug(json.decode<Shape>("{\"tag\":\"Rect\",\"w\":2,\"h\":3}")))?
+  line(io, "shape unit", text: string.debug(json.decode<Shape>("{\"tag\":\"Empty\"}")))?
+  line(
+    io,
+    "shape reordered",
+    text: string.debug(json.decode<Shape>("{\"h\":3,\"tag\":\"Rect\",\"w\":2}")),
+  )?
+  let tree = Node(left: Leaf, value: 1, right: Node(left: Leaf, value: 2, right: Leaf))
+  line(io, "tree", text: string.debug(json.decode<Tree>(json.encode(tree))))?
+  line(
+    io,
+    "generic",
+    text: string.debug(json.decode<Pair<String>>("{\"first\":\"a\",\"second\":\"b\"}")),
+  )?
+  line(io, "int refinement", text: string.debug(json.decode<Pct>("100")))?
+  line(io, "nested options", text: string.debug(json.decode<Option<Option<Int>>>("[null]")))?
+  line(io, "nested some", text: string.debug(json.decode<Option<Option<Int>>>("[1]")))?
+  line(io, "nested null", text: string.debug(json.decode<Option<Option<Int>>>("null")))?
+  line(io, "unit option", text: string.debug(json.decode<Option<()>>("[]")))?
+  return Ok(())
+}
+
+fn collections(io: Io) -> Result<(), Cancelled> {
+  line(io, "list", text: string.debug(json.decode<List<Int>>("[1,2,3]")))?
+  line(io, "empty list", text: string.debug(json.decode<List<Bool>>("[]")))?
+  line(io, "set unsorted", text: string.debug(json.decode<Set<Int>>("[3,1,2]")))?
+  line(
+    io,
+    "set by cmp",
+    text: string.debug(json.decode<Set<Rank>>("[{\"n\":1},{\"n\":3},{\"n\":2}]")),
+  )?
+  line(io, "string map", text: string.debug(json.decode<Map<String, Int>>("{\"b\":2,\"a\":1}")))?
+  line(io, "int map", text: string.debug(json.decode<Map<Int, String>>("[[2,\"x\"],[1,\"y\"]]")))?
+  line(
+    io,
+    "rank map",
+    text: string.debug(json.decode<Map<Rank, Int>>("[[{\"n\":1},1],[{\"n\":3},3]]")),
+  )?
+  line(io, "tuple", text: string.debug(json.decode<(Int, String, Bool)>("[1,\"a\",true]")))?
+  line(io, "unit", text: string.debug(json.decode<()>("[]")))?
+  line(io, "list of lists", text: string.debug(json.decode<List<List<Int>>>("[[1],[],[2,3]]")))?
+  return Ok(())
+}
+
+fn numbers(io: Io) -> Result<(), Cancelled> {
+  let w = Widths(
+    a: -128,
+    b: 32767,
+    c: -2147483648,
+    d: 255,
+    e: 65535,
+    f: 4294967295,
+    g: 18446744073709551615,
+    h: 0.1,
+  )
+  line(io, "limits", text: string.debug(json.decode<Widths>(json.encode(w))))?
+  line(io, "int max", text: string.debug(json.decode<Int>("9223372036854775807")))?
+  line(io, "int min", text: string.debug(json.decode<Int>("-9223372036854775808")))?
+  line(io, "past 2^53", text: string.debug(json.decode<Int>("9007199254740993")))?
+  line(io, "1e2", text: string.debug(json.decode<Int>("1e2")))?
+  line(io, "100.0", text: string.debug(json.decode<Int>("100.0")))?
+  line(io, "minus zero", text: string.debug(json.decode<Int>("-0")))?
+  line(io, "1E+2", text: string.debug(json.decode<Int>("1E+2")))?
+  line(io, "12e-1 as float", text: string.debug(json.decode<Float>("12e-1")))?
+  line(io, "int as float", text: string.debug(json.decode<Float>("3")))?
+  line(io, "float32", text: string.debug(json.decode<Float32>("0.1")))?
+  line(
+    io,
+    "special floats",
+    text: string.debug(json.decode<List<Float>>("[\"NaN\",\"Infinity\",\"-Infinity\"]")),
+  )?
+  line(
+    io,
+    "nan",
+    text: string.debug(
+      json.decode<Float>("\"NaN\"")
+        .map(fn(x) { x.is_nan() }),
+    ),
+  )?
+  line(io, "inf", text: string.debug(json.decode<Float>("\"Infinity\"") == Ok(math.inf)))?
+  return Ok(())
+}
+
+fn text(io: Io) -> Result<(), Cancelled> {
+  line(
+    io,
+    "escapes",
+    text: string.debug(json.decode<String>("\"\\u00e9\\ud83d\\ude00\\/\\b\\f\\t\\r\\n\\\"\\\\\"")),
+  )?
+  line(io, "surrogate pair", text: string.debug(json.decode<String>("\"\\uD83D\\uDE00\"")))?
+  line(io, "non-ascii", text: string.debug(json.decode<String>("\"é😀日本\"")))?
+  line(io, "bytes", text: string.debug(json.decode<Bytes>("\"aGk=\"")))?
+  line(io, "bytes empty", text: string.debug(json.decode<Bytes>("\"\"")))?
+  line(io, "bytes 1", text: string.debug(json.decode<Bytes>("\"aA==\"")))?
+  line(io, "whitespace", text: string.debug(json.decode<List<Int>>(" \t\r\n[ 1 ,\n2 ] \n")))?
+  return Ok(())
+}
+
+fn lenient(io: Io) -> Result<(), Cancelled> {
+  line(
+    io,
+    "unknown member",
+    text: string.debug(
+      json.decode<Item>("{\"name\":\"a\",\"pct\":1,\"sizes\":[],\"extra\":[1,{\"x\":null}]}"),
+    ),
+  )?
+  line(
+    io,
+    "missing option",
+    text: string.debug(json.decode<Item>("{\"sizes\":[],\"pct\":2,\"name\":\"b\"}")),
+  )?
+  line(
+    io,
+    "null option",
+    text: string.debug(json.decode<Item>("{\"name\":\"c\",\"pct\":3,\"sizes\":[],\"note\":null}")),
+  )?
+  line(
+    io,
+    "unknown in sum",
+    text: string.debug(json.decode<Shape>("{\"tag\":\"Circle\",\"radius\":2,\"extra\":1}")),
+  )?
+  line(
+    io,
+    "int as radius",
+    text: string.debug(json.decode<Shape>("{\"tag\":\"Circle\",\"radius\":2}")),
+  )?
+  return Ok(())
+}
+
+fn times(io: Io) -> Result<(), Cancelled> {
+  let at = time.parse_rfc3339("2000-01-01T01:00:00.5+01:00").or(io.clock.now())
+  let s = Stamp(at: at, took: time.ms(2), raw: "hi".to_bytes())
+  line(io, "stamp", text: string.debug(json.decode<Stamp>(json.encode(s)) == Ok(s)))?
+  let off = json.decode<time.Instant>("\"2000-01-01T01:00:00+01:00\"")
+  line(io, "offset", text: string.debug(off.map(fn(i) { i.to_rfc3339() })))?
+  let z = json.decode<time.Instant>("\"2000-01-01T00:00:00.000000001Z\"")
+  line(io, "nanosecond", text: string.debug(z.map(fn(i) { i.to_rfc3339() })))?
+  let lower = json.decode<time.Instant>("\"2000-01-01t00:00:00z\"")
+  line(io, "lower case", text: string.debug(lower.map(fn(i) { i.to_rfc3339() })))?
+  line(io, "duration", text: string.debug(json.decode<time.Duration>("-3000000")))?
+  line(io, "duration 1e3", text: string.debug(json.decode<time.Duration>("1e3")))?
+  return Ok(())
+}
+
+fn values(io: Io) -> Result<(), Cancelled> {
+  let v = json.decode<json.Value>("{\"a\":[true,\"x\",null,1.5],\"n\":1,\"z\":{}}")
+  line(io, "value", text: string.debug(v))?
+  line(io, "value number", text: string.debug(json.decode<json.Value>("1")))?
+  line(io, "value special", text: string.debug(json.decode<json.Value>("\"NaN\"")))?
+  line(io, "value tagged", text: string.debug(json.decode<json.Value>("{\"tag\":\"Null\"}")))?
+  line(io, "option value", text: string.debug(json.decode<Option<json.Value>>("[null]")))?
+  line(io, "option value none", text: string.debug(json.decode<Option<json.Value>>("null")))?
+  line(
+    io,
+    "result ok",
+    text: string.debug(json.decode<Result<Int, String>>("{\"tag\":\"Ok\",\"value\":1}")),
+  )?
+  line(
+    io,
+    "result err",
+    text: string.debug(json.decode<Result<Int, String>>("{\"tag\":\"Err\",\"error\":\"bad\"}")),
+  )?
+  return Ok(())
+}
+
+fn traps(io: Io) -> Result<(), Cancelled> {
+  let caught = io.isolate(fn(inner) -> Int {
+    assert false, "boom"
+    return 1
+  })
+  match caught {
+    Ok(_) => line(io, "trap", text: "none")?,
+    Err(t) => {
+      let back = json.decode<Trap>(json.encode(t))
+      line(io, "trap", text: string.debug(back == Ok(t)))?
+    },
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  round_trips(io)?
+  collections(io)?
+  numbers(io)?
+  text(io)?
+  lenient(io)?
+  times(io)?
+  values(io)?
+  traps(io)?
+  return Ok(())
+}

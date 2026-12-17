@@ -47,8 +47,16 @@ impl Fn<'_, '_> {
     /// The descriptor of tree type `t` for a call at `loc`, ordered by
     /// `ord` when the call compares keys.
     pub(super) fn tree_desc(&mut self, t: &ValTy, ord: Option<OrdBy>, loc: Loc) -> R<String> {
+        let at = self.m.loc(loc);
+        self.tree_desc_at(t, ord, &format!("inttoptr (i64 {at} to ptr)"))
+            .map_err(|e| super::located(e, loc))
+    }
+
+    /// As [`Fn::tree_desc`], the `cmp` context (the call's site) the `ptr`
+    /// operand `ctx`.
+    pub(super) fn tree_desc_at(&mut self, t: &ValTy, ord: Option<OrdBy>, ctx: &str) -> R<String> {
         let Some((e, key, v)) = parts(t) else {
-            return no("a tree member of a value that is no Map or Set", Some(loc));
+            return no("a tree member of a value that is no Map or Set", None);
         };
         let es = self.esize(&e)?;
         let voff = self.voff(&e, v.is_some())?;
@@ -56,7 +64,6 @@ impl Fn<'_, '_> {
             Some(o) => self.m.helper(Helper::Cmp(o), &key),
             None => "null".into(),
         };
-        let at = self.m.loc(loc);
         let r = self.retain_fn(&e);
         let rk = self.release_fn(&key);
         let rv = match &v {
@@ -68,7 +75,7 @@ impl Fn<'_, '_> {
             format!("i64 {es}"),
             format!("i64 {voff}"),
             format!("ptr {cmp}"),
-            format!("ptr inttoptr (i64 {at} to ptr)"),
+            format!("ptr {ctx}"),
             format!("ptr {r}"),
             format!("ptr {rk}"),
             format!("ptr {rv}"),

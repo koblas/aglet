@@ -1,0 +1,87 @@
+module app
+
+import std.http
+import std.json
+import std.string
+
+// Codecs the other cases leave out: an opaque type at home,
+// `Option<json.Value>`, a `Tagged` record whose
+// field is named `tag`, a generic `T: Json` helper, and `http.json` and
+// `decode` used as std values (JS-2, JS-3, JS-11, BK-63).
+pub opaque type Cents = { amount: Int, unit: String }
+
+pub type Tagged = { a: Option<Option<Int>>, tag: Int }
+
+pub type Pair = { first: Int, second: Int }
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+fn twice<T: Json>(x: T) -> Bool {
+  json.decode<T>(json.encode(x)) == Ok(x)
+}
+
+fn encode_all<T: Json>(items: List<T>) -> List<String> {
+  items.map(fn(x) { json.encode(x) })
+}
+
+fn respond(make: fn(http.Status, Pair) -> http.Response) -> http.Response {
+  make(202, Pair(first: 3, second: 4))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let c = Cents(amount: 5, unit: "USD")
+  line(io, "opaque", text: json.encode(c))?
+  line(
+    io,
+    "opaque decode",
+    text: string.debug(json.decode<Cents>("{\"amount\":5,\"unit\":\"USD\"}") == Ok(c)),
+  )?
+  line(io, "opaque list", text: json.encode([c, Cents(amount: 1, unit: "EUR")]))?
+  line(io, "opaque error", text: string.debug(json.decode<Cents>("{\"amount\":5}")))?
+
+  let nothing: Option<json.Value> = None
+  let null: Option<json.Value> = Some(json.Null)
+  let num: Option<json.Value> = Some(json.Number(2.5))
+  line(io, "option value", text: json.encode([nothing, null, num]))?
+  line(
+    io,
+    "option value decode",
+    text: string.debug(json.decode<List<Option<json.Value>>>("[null,[null],[2.5]]")),
+  )?
+  line(io, "option value two items", text: string.debug(json.decode<Option<json.Value>>("[1,2]")))?
+
+  let t = Tagged(a: Some(None), tag: 4)
+  line(io, "tag field", text: json.encode(t))?
+  line(
+    io,
+    "tag field decode",
+    text: string.debug(json.decode<Tagged>("{\"tag\":4,\"a\":[null]}") == Ok(t)),
+  )?
+
+  line(io, "bound pair", text: string.debug(twice(Pair(first: 1, second: 2))))?
+  line(io, "bound list", text: string.debug(twice([Some(1), None])))?
+  line(io, "bound cents", text: string.debug(twice(c)))?
+  line(io, "bound map", text: string.debug(twice(Map.from([("a", [1]), ("b", [])]))))?
+  line(io, "generic encode", text: string.debug(encode_all([Some(1), None])))?
+
+  let r = http.json(201, Pair(first: 1, second: 2))
+  let body = string.debug(r.body.to_string())
+  line(io, "http json", text: f"{r.status} {r.headers.len()} {body}")?
+  for (name, value) in r.headers {
+    line(io, "header", text: f"{name}={value}")?
+  }
+  let made = respond(http.json)
+  let made_body = string.debug(made.body.to_string())
+  line(io, "http json value", text: f"{made.status} {made_body} {made.headers.len()}")?
+  let strs = http.json(200, "a\"b")
+  line(io, "http json string", text: string.debug(strs.body.to_string()))?
+  let lists = http.json(200, [Some(1), None])
+  line(io, "http json list", text: string.debug(lists.body.to_string()))?
+  let dec: fn(String) -> Result<Pair, json.Error> = json.decode
+  let back = dec(made.body.to_string().or(""))
+  line(io, "decode value", text: string.debug(back))?
+  return Ok(())
+}

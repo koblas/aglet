@@ -1,0 +1,20 @@
+opaque: {"amount":5,"unit":"USD"}
+opaque decode: true
+opaque list: [{"amount":5,"unit":"USD"},{"amount":1,"unit":"EUR"}]
+opaque error: Err(Error(message: "missing field \"unit\"", path: ""))
+option value: [null,[null],[2.5]]
+option value decode: Ok([None, Some(Null), Some(Number(2.5))])
+option value two items: Err(Error(message: "expected null or an array of 1 item, found an array of 2 items", path: ""))
+tag field: {"a":[null],"tag":4}
+tag field decode: true
+bound pair: true
+bound list: true
+bound cents: true
+bound map: true
+generic encode: ["1", "null"]
+http json: 201 1 Some("\{\"first\":1,\"second\":2\}")
+header: content-type=application/json
+http json value: 202 Some("\{\"first\":3,\"second\":4\}") 1
+http json string: Some("\"a\\\"b\"")
+http json list: Some("[1,null]")
+decode value: Ok(Pair(first: 3, second: 4))

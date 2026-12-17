@@ -1,0 +1,61 @@
+record: {"name":"a","pct":40,"sizes":[1,2],"note":"n"}
+record none: {"name":"","pct":0,"sizes":[],"note":null}
+circle: {"tag":"Circle","radius":1.5}
+rect: {"tag":"Rect","w":2,"h":3}
+empty: {"tag":"Empty"}
+tree: {"tag":"Node","left":{"tag":"Leaf"},"value":1,"right":{"tag":"Node","left":{"tag":"Leaf"},"value":2,"right":{"tag":"Leaf"}}}
+generic: {"first":"a","second":"b"}
+refinement: "ab"
+int refinement: 99
+nested none: null
+nested some none: [null]
+nested some some: [1]
+some: 5
+some unit: []
+option list: ["x",null]
+list: [1,2,3]
+empty list: []
+list of lists: [[1],[],[2,3]]
+set: [1,2,3]
+set by cmp: [{"n":3},{"n":2},{"n":1}]
+string map: {"a":1,"b":2}
+empty string map: {}
+empty int map: []
+int map: [[1,"y"],[2,"x"]]
+ord key map: [[{"n":1},1]]
+refined key map: {"ab":1}
+tuple: [1,"a",true]
+unit: []
+bool: true
+false: false
+limits: {"a":-128,"b":32767,"c":-2147483648,"d":255,"e":65535,"f":4294967295,"g":18446744073709551615,"h":0.1}
+limits low: {"a":127,"b":-32768,"c":2147483647,"d":0,"e":0,"f":0,"g":0,"h":-3.5}
+int max: 9223372036854775807
+int min: -9223372036854775808
+past 2^53: 9007199254740993
+float: 1.5
+float whole: 2.0
+float tiny: 1.0e-7
+float big: 1.0e21
+float neg zero: -0.0
+special floats: ["NaN","Infinity","-Infinity"]
+float32: 0.1
+escapes: "q\"b\\n\n\t\r\u0008\u000c/"
+control: "\u0001\u001f"
+non-ascii: "é😀日本"
+empty: ""
+bytes: "aGk="
+bytes empty: ""
+bytes 1: "aA=="
+bytes 2: "aGkh"
+stamp: {"at":"2000-01-01T00:00:00.500000000Z","took":2000000,"raw":"aGk="}
+duration: -3000000
+value: {"a":[true,"x"],"n":1.0,"z":null}
+value nan: "NaN"
+value inf: "-Infinity"
+value empty: []
+option value none: null
+option value null: [null]
+result ok: {"tag":"Ok","value":1}
+result err: {"tag":"Err","error":"bad"}
+trap: {"kind":{"tag":"Assertion"},"message":"boom","location":"src/main.agl:184:5","trace":["src/main.agl:184:5","src/main.agl:183:16","src/main.agl:202:3","src/main.agl:194:1"]}

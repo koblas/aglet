@@ -169,6 +169,40 @@ pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, re
     unsafe { *slot = out };
 }
 
+/// One pass of the stable bottom-up merge `agl-interp` runs: the runs of
+/// `width` positions in `0..n` merged in pairs, left to right. Of the
+/// heads `a` of the left run and `b` of the right, `b` goes first only
+/// when `right_first(b, a)`; `put` takes each position in output order.
+/// Once a package `cmp` trapped it is not asked again (design 712): the
+/// rest merges in order. [`agl_rt_list_sort`] and `json.decode`'s trees
+/// both sort through it, so a `cmp` sees the same pairs in the same order.
+pub(crate) fn merge_pass(
+    n: usize,
+    width: usize,
+    mut right_first: impl FnMut(usize, usize) -> bool,
+    mut put: impl FnMut(usize),
+) {
+    let mut lo = 0;
+    while lo < n {
+        let mid = lo.saturating_add(width).min(n);
+        let hi = mid.saturating_add(width).min(n);
+        let (mut a, mut b) = (lo, mid);
+        while a < mid && b < hi {
+            if !crate::unwind::pending() && right_first(b, a) {
+                put(b);
+                b += 1;
+            } else {
+                put(a);
+                a += 1;
+            }
+        }
+        for k in (a..mid).chain(b..hi) {
+            put(k);
+        }
+        lo = hi;
+    }
+}
+
 /// A new list of `l`'s elements in order, stable: of two elements the
 /// right one goes first only when `cmp(ctx, right, left)` is negative.
 /// The same bottom-up merge `agl-interp` runs, so a package `cmp` is
@@ -192,32 +226,16 @@ pub extern "C" fn agl_rt_list_sort(
     let mut width = 1usize;
     while width < n {
         let mut out = 0;
-        let mut lo = 0;
-        while lo < n {
-            let mid = lo.saturating_add(width).min(n);
-            let hi = mid.saturating_add(width).min(n);
-            let (mut a, mut b) = (lo, mid);
-            let mut put = |from: usize| {
+        merge_pass(
+            n,
+            width,
+            |b, a| cmp(ctx, at(src, es, b), at(src, es, a)) < 0,
+            |from| {
                 // SAFETY: `from < n` and `out < n`.
                 unsafe { core::ptr::copy_nonoverlapping(at(src, es, from), at(dst, es, out), es) };
                 out += 1;
-            };
-            while a < mid && b < hi {
-                // Once a package `cmp` trapped, it is not called again
-                // (design 712): the rest merges in order, counts kept.
-                if !crate::unwind::pending() && cmp(ctx, at(src, es, b), at(src, es, a)) < 0 {
-                    put(b);
-                    b += 1;
-                } else {
-                    put(a);
-                    a += 1;
-                }
-            }
-            for k in (a..mid).chain(b..hi) {
-                put(k);
-            }
-            lo = hi;
-        }
+            },
+        );
         head(dst).len = n as i64;
         core::mem::swap(&mut src, &mut dst);
         width = width.saturating_mul(2);

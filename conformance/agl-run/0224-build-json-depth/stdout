@@ -1,0 +1,6 @@
+chain text: 4400013
+chain head: {"tag":"Link","next":{"tag":"Link","next
+small chain: Ok(2)
+1000 levels: true
+1001 levels: Err(Error(message: "nested too deeply at line 1, column 1001", path: ""))
+lists: Ok([[[1]], [[2], [3]]])
