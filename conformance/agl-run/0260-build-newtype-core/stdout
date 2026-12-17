@@ -1,0 +1,14 @@
+7
+Id(7)
+true true false
+7
+[Id(1), Id(2), Id(3)]
+Name("ann") 3 true
+Pair(a: Id(8), b: Name("ann"))
+8 ann
+Tags(["x"]) Tags(["x", "y"]) false
+2 Set.from([Rank(2), Rank(1)])
+[Rank(3), Rank(2), Rank(1)]
+some 3
+true Some(Id(3))
+Money(7)

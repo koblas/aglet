@@ -35,6 +35,7 @@ use agl_ir::{
     Arg, BinOp, Expr, FieldKey, Func, FuncId, IntTy, Known, Loc, Num, Overflow, Pat, Program,
     Shape, Stmt, TypeId, UnOp, ValTy,
 };
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -247,6 +248,19 @@ fn has_param(t: &ValTy) -> bool {
         ValTy::Map(k, v) => has_param(k) || has_param(v),
         ValTy::Fn(ps, r) => ps.iter().any(|(_, p)| has_param(p)) || has_param(r),
         _ => false,
+    }
+}
+
+/// The field names of a type laid out as one struct of its fields, in
+/// declaration order: a record's names, or `["value"]` for a newtype,
+/// which is a one-field record (BK-82). `None` for a sum or a foreign
+/// type. Every site that reads a record's fields by name goes through
+/// this, so a newtype builds wherever a record does.
+pub(crate) fn record_names(info: &agl_ir::TypeInfo) -> Option<Cow<'_, [String]>> {
+    match &info.shape {
+        Shape::Record(names) => Some(Cow::Borrowed(names.as_slice())),
+        Shape::Newtype => Some(Cow::Owned(vec!["value".to_string()])),
+        Shape::Sum(_) | Shape::Foreign { .. } => None,
     }
 }
 
@@ -646,7 +660,9 @@ impl<'p> Module<'p> {
             ValTy::Named { ty, .. } => {
                 let info = self.type_info(*ty)?;
                 match &info.shape {
-                    Shape::Record(_) => self.strukt(&self.fields(t, None)?, Some(*ty), depth)?,
+                    Shape::Record(_) | Shape::Newtype => {
+                        self.strukt(&self.fields(t, None)?, Some(*ty), depth)?
+                    }
                     Shape::Sum(vs) => {
                         let mut n = 0;
                         for v in 0..vs.len() {
@@ -660,7 +676,7 @@ impl<'p> Module<'p> {
                             (format!("{{ i32, [{w} x i64] }}"), 8 + 8 * w)
                         }
                     }
-                    Shape::Newtype | Shape::Foreign { .. } => {
+                    Shape::Foreign { .. } => {
                         return no(format!("the type `{}`", info.name), None);
                     }
                 }
@@ -2029,13 +2045,16 @@ impl<'m, 'p> Fn<'m, 'p> {
             ValTy::Named { ty: decl, .. } => {
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
-                    Shape::Record(names) => {
+                    Shape::Record(_) | Shape::Newtype => {
+                        let Some(names) = record_names(info) else {
+                            return no(format!("the fields of `{}`", info.name), None);
+                        };
                         let fs = self.m.fields(&ty, None)?;
                         let mut items = Vec::new();
                         for (i, ft) in fs.iter().enumerate() {
                             items.push(self.field_of(v, i, ft, *decl)?);
                         }
-                        self.print_items(&info.name, names, &items)
+                        self.print_items(&info.name, &names, &items)
                     }
                     Shape::Sum(vs) => {
                         let l = self.lty(&ty)?;
@@ -2065,7 +2084,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                             me.print_items(&variant.name, &variant.fields, &items)
                         })
                     }
-                    Shape::Newtype | Shape::Foreign { .. } => {
+                    Shape::Foreign { .. } => {
                         no(format!("a contract report showing `{}`", info.name), None)
                     }
                 }
@@ -2816,7 +2835,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     return no(format!("the field `{name}` of this value"), Some(*loc));
                 };
                 let info = self.m.type_info(*ty)?;
-                let Shape::Record(names) = &info.shape else {
+                let Some(names) = record_names(info) else {
                     return no(format!("the field `{name}` of `{}`", info.name), Some(*loc));
                 };
                 let Some(i) = names.iter().position(|n| n == name) else {
@@ -3784,13 +3803,13 @@ impl<'m, 'p> Fn<'m, 'p> {
                     return no(format!("the pattern `{name}`"), None);
                 };
                 let info = self.m.type_info(*decl)?;
+                if let Some(names) = record_names(info) {
+                    let names = names.into_owned();
+                    let fs = self.m.fields(ty, None)?;
+                    let l = self.lty(ty)?;
+                    return self.sub_pats(fields, &names, &fs, p, &l, *decl, fail);
+                }
                 match &info.shape {
-                    Shape::Record(names) => {
-                        let names = names.clone();
-                        let fs = self.m.fields(ty, None)?;
-                        let l = self.lty(ty)?;
-                        self.sub_pats(fields, &names, &fs, p, &l, *decl, fail)
-                    }
                     Shape::Sum(vs) => {
                         let Some(vi) = vs.iter().position(|v| v.name == *name) else {
                             return no(format!("the pattern `{name}`"), None);
@@ -5077,6 +5096,29 @@ fn i64_of(n: usize) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A newtype reads as a one-field record named `value` (BK-82); a sum
+    /// and a foreign type have no record names.
+    #[test]
+    fn record_names_treat_a_newtype_as_its_value_field() {
+        let info = |shape| agl_ir::TypeInfo {
+            name: "T".into(),
+            shape,
+            field_tys: Vec::new(),
+        };
+        let names = |s| record_names(&info(s)).map(|n| n.into_owned());
+        assert_eq!(names(Shape::Newtype), Some(vec!["value".to_string()]));
+        assert_eq!(
+            names(Shape::Record(vec!["a".into(), "b".into()])),
+            Some(vec!["a".to_string(), "b".to_string()])
+        );
+        assert_eq!(names(Shape::Sum(Vec::new())), None);
+        let foreign = Shape::Foreign {
+            symbol: "close".into(),
+            destructor: None,
+        };
+        assert_eq!(names(foreign), None);
+    }
 
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.
     #[test]

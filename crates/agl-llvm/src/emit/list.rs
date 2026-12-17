@@ -7,8 +7,8 @@
 //! elements retains each.
 
 use super::helper::Helper;
-use super::{Fn, Loop, R, V, no};
-use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Place, Shape, TypeId, ValTy};
+use super::{Fn, Loop, R, V, no, record_names};
+use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Place, TypeId, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
@@ -395,7 +395,7 @@ impl Fn<'_, '_> {
             return refuse();
         };
         let decl = *decl;
-        let Shape::Record(names) = &self.m.type_info(decl)?.shape else {
+        let Some(names) = record_names(self.m.type_info(decl)?) else {
             return refuse();
         };
         let Some(i) = names.iter().position(|n| n == name) else {

@@ -6,8 +6,7 @@ import std.string
 // A package newtype under `json.encode` and `json.decode` (DOC-SPEC 13,
 // JS-2, JS-5, JS-10): written as its underlying value, `Option` wrapping,
 // an object-form `Map` key, decode errors, and a package `cmp` ordering a
-// `Set` and a `Map`. The backend does not compile a package newtype yet,
-// so `build-skip` lists this case.
+// `Set` and a `Map`. Built by `agl build` since #810 (BK-82).
 pub type Id = new Int
 
 pub type Maybe = new Option<Int>

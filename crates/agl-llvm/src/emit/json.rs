@@ -439,6 +439,16 @@ impl Fn<'_, '_> {
                 self.jw_text(b"}");
                 self.jw_members(names, fields, &fs)?;
             }
+            // A newtype is its inner value's JSON (BK-82): field 0, no
+            // member of its own.
+            (Codec::Newtype { ty, inner, .. }, ValTy::Named { ty: decl, .. }) if ty == decl => {
+                let inner = *inner;
+                let (_, vs) = self.parts("%p", t, true)?;
+                let Some((fp, ft)) = vs.first().and_then(|f| f.first()).cloned() else {
+                    return refuse(self);
+                };
+                self.jw_push(inner, &fp, &ft);
+            }
             (Codec::Sum { ty, variants, .. }, ValTy::Named { .. }) => {
                 let info = self.m.type_info(*ty)?;
                 let Shape::Sum(shape) = &info.shape else {
@@ -1074,6 +1084,22 @@ impl Fn<'_, '_> {
                 let tys = self.m.fields(t, None)?;
                 let vals = self.jd_fields(names, &fields, &tys, fail)?;
                 let v = self.build(t, None, &vals)?;
+                self.jd_store(&v)?;
+            }
+            // A newtype decodes its inner value from the same node, adding
+            // no path segment (BK-82).
+            (Codec::Newtype { ty, inner, .. }, ValTy::Named { ty: decl, .. }) if ty == decl => {
+                let inner = *inner;
+                let tys = self.m.fields(t, None)?;
+                let [ft] = tys.as_slice() else {
+                    return refuse(self);
+                };
+                let fl = self.lty(ft)?;
+                let slot = self.alloca(&fl);
+                let ok = self.jd_call(Helper::JsonDec(inner), ft, "%n", &slot);
+                self.jd_guard(&ok, fail, |_| Ok(()))?;
+                let v = self.load(ft.clone(), &slot)?;
+                let v = self.build(t, None, &[v])?;
                 self.jd_store(&v)?;
             }
             (Codec::Sum { ty, variants, .. }, ValTy::Named { .. }) => {

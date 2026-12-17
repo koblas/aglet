@@ -22,4 +22,3 @@
 1212-build-fs-open-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.open`, pinned in `build-stderr`; its simulated form is `run/0080-sim-fs-stream-files`
 1213-build-fs-create-real fs: not built under the real `Io` by `agl run` either (AR-6); refused at `Fs.create`, pinned in `build-stderr`; its simulated form is `run/0080-sim-fs-stream-files`
 1215-net-only-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0044-sim-net-only)
-0225-build-json-newtype package newtypes: the backend does not compile a package newtype yet (#810)
