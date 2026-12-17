@@ -1,0 +1,30 @@
+module app
+
+import std.math
+
+// Both operands of an operator have the same type (DOC-SPEC 4): a `Float`
+// bound that reads a `Float` constant is a `Float`, and a `Float32`
+// constant in it is a mismatch, as on a `Float32` range (BK-91, #827).
+let k: Float32 = 2.0
+
+let m: Float = 1.0
+
+let k2: Float32 = k * 2.0
+
+type Times = Float in 0.0..=k * m
+
+// The `Float32` constant on the right.
+type Plus = Float in 0.0..=m + k
+
+// Under negation and parentheses, at the lower end.
+type Lower = Float in -(k - m)..=4.0
+
+// A bound that does not fold (`Float` `/`) is typed as a `Float` by the
+// type pass, with the same mismatch at `k`.
+type Divided = Float in 0.0..=k * m / 3.0
+
+// A `std` `Float` constant does not fold; the type pass reports `k`.
+type Turn = Float in 0.0..=math.pi * k
+
+// A `Float32` constant folded from another is itself the mismatch.
+type Chained = Float in 0.0..=k2 * m
