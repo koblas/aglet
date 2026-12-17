@@ -1,0 +1,50 @@
+module app
+
+import std.json
+import std.string
+
+// Newtypes encode as the value they wrap, and a `Map` keyed by a newtype
+// over `String` encodes as an object, under `agl build` (#810, JS-10). A
+// decode through a newtype runs the wrapped refinement's check, and a
+// generic newtype or one over a record carries its value's paths.
+// (DOC-SPEC 13, BK-82)
+pub type Id = new Int
+
+pub type Key = new String
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    self.value.cmp(other.value)
+  }
+}
+
+type Row = { id: Id, tags: List<Key> }
+
+pub type Pct = Int in 0..=100
+
+pub type P = new Pct
+
+pub type Wrap<T> = new T
+
+pub type Pt = new Point
+
+pub type Point = { x: Int, y: Int }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(json.encode(Id(7)))?
+  io.console.print(json.encode(Row(id: Id(1), tags: [Key("a"), Key("b")])))?
+  let m: Map<Key, Int> = Map.from([(Key("b"), 2), (Key("a"), 1)])
+  io.console.print(json.encode(m))?
+  io.console.print(string.debug(json.decode<Map<Key, Int>>("{\"z\":3}")))?
+  io.console.print(string.debug(json.decode<Row>("{\"id\":\"x\",\"tags\":[]}")))?
+  io.console.print(string.debug(json.decode<P>("50")))?
+  io.console.print(string.debug(json.decode<P>("101")))?
+  io.console.print(string.debug(json.decode<List<P>>("[1,200]")))?
+  io.console.print(json.encode(Wrap([1, 2])))?
+  io.console.print(string.debug(json.decode<Wrap<List<Int>>>("[3,4]")))?
+  io.console.print(string.debug(json.decode<Wrap<List<Int>>>("[3,\"x\"]")))?
+  io.console.print(json.encode(Pt(Point(x: 1, y: 2))))?
+  io.console.print(string.debug(json.decode<Pt>("{\"x\":5,\"y\":6}")))?
+  io.console.print(string.debug(json.decode<Pt>("{\"x\":5,\"y\":true}")))?
+  return Ok(())
+}

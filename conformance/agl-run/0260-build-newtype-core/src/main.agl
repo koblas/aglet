@@ -1,0 +1,65 @@
+module app
+
+import std.string
+
+// Package newtypes under `agl build` (#810, BK-82): built, read with
+// `.value`, destructured, compared, used as a function value, nested in
+// records, options, lists and sets, and released, as under `agl run`.
+pub type Id = new Int
+
+pub type Name = new String
+
+pub type Tags = new List<String>
+
+type Pair = { a: Id, b: Name }
+
+pub type Rank = new Int
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+pub type Money = new Int
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.value + other.value)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let i = Id(7 + args.len())
+  io.console.print(f"{i.value}")?
+  io.console.print(string.debug(i))?
+  io.console.print(f"{i == Id(7)} {i != Id(8)} {i == Id(8)}")?
+  let Id(n) = i
+  io.console.print(f"{n}")?
+  let ns = [1, 2, 3].map(Id)
+  io.console.print(string.debug(ns))?
+  let nm = Name("ann")
+  let same = nm == Name("ann")
+  io.console.print(f"{string.debug(nm)} {nm.value.len()} {same}")?
+  let p = Pair(a: Id(i.value + 1), b: nm)
+  io.console.print(string.debug(p))?
+  io.console.print(f"{p.a.value} {p.b.value}")?
+  var t = Tags(["x"])
+  var l = t.value
+  l.push("y")
+  let old = t
+  t = Tags(l)
+  io.console.print(f"{string.debug(old)} {string.debug(t)} {old == t}")?
+  let s: Set<Rank> = Set.from([Rank(1), Rank(1), Rank(2)])
+  io.console.print(f"{s.len()} {string.debug(s)}")?
+  let r = [Rank(1), Rank(3), Rank(2)].sort()
+  io.console.print(string.debug(r))?
+  let o: Option<Id> = Some(Id(3))
+  match o {
+    Some(Id(v)) => io.console.print(f"some {v}")?,
+    None => io.console.print("none")?,
+  }
+  io.console.print(f"{o == Some(Id(3))} {string.debug(o)}")?
+  io.console.print(string.debug(Money(3) + Money(4)))?
+  return Ok(())
+}

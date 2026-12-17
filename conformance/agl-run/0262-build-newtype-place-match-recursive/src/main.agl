@@ -1,0 +1,44 @@
+module app
+
+import std.string
+
+// Writes through `.value`, refutable newtype patterns, a recursive
+// newtype and a generic constructor used as a value under `agl build`
+// (#810, BK-82).
+pub type Id = new Int
+
+pub type Tags = new List<String>
+
+pub type Nest = new Option<Nest>
+
+pub type Wrap<T> = new T
+
+fn depth(n: Nest) -> Int {
+  match n {
+    Nest(None) => 0,
+    Nest(Some(inner)) => 1 + depth(inner),
+  }
+}
+
+fn kind(i: Id) -> String {
+  match i {
+    Id(0) => "zero",
+    Id(n) => f"other {n}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var t = Tags(["x"])
+  let before = t
+  t.value.push("y")
+  io.console.print(f"{string.debug(before)} {string.debug(t)}")?
+  var c = Id(1)
+  c.value = 2 + args.len()
+  io.console.print(string.debug(c))?
+  io.console.print(f"{kind(Id(0))} {kind(c)}")?
+  let n = Nest(Some(Nest(Some(Nest(None)))))
+  io.console.print(f"{string.debug(n)} {depth(n)}")?
+  let ws = [1, 2].map(Wrap)
+  io.console.print(string.debug(ws))?
+  return Ok(())
+}

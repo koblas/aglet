@@ -1,0 +1,19 @@
+module app
+
+// A trap inside a newtype's method carries the same trace under
+// `agl build` as under `agl run` (#810).
+pub type Count = new Int
+
+impl Count {
+  fn twice(self) -> Count {
+    return Count(self.value * 2)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let c = Count(4611686018427387903 + args.len())
+  io.console.print(f"{c.twice().value}")?
+  let d = Count(c.value + 1)
+  io.console.print(f"{d.twice().value}")?
+  return Ok(())
+}
