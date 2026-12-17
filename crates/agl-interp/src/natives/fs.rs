@@ -76,6 +76,21 @@ fn writable(c: &Cap, p: &str) -> Result<String, Fault> {
     path(c, p)
 }
 
+/// Whether canonical path `at` is view `c`'s root, which is a directory
+/// whatever node is there (design 812).
+fn is_root(c: &Cap, at: &str) -> bool {
+    c.root.as_deref() == Some(at)
+}
+
+/// As [`writable`], `Failed("is a directory")` at the view's root.
+fn writable_file_path(c: &Cap, p: &str) -> Result<String, Fault> {
+    let at = writable(c, p)?;
+    if is_root(c, &at) {
+        return Err(failed("is a directory"));
+    }
+    Ok(at)
+}
+
 fn read(i: &Interp<'_>, c: &Cap, p: &str) -> Result<Arc<[u8]>, Fault> {
     match i.world.files.get(&path(c, p)?) {
         Some(Node::File { data, .. }) => Ok(Arc::clone(data)),
@@ -86,7 +101,7 @@ fn read(i: &Interp<'_>, c: &Cap, p: &str) -> Result<Arc<[u8]>, Fault> {
 
 /// Writes `data` to the file at `p`, whose parent must be a directory.
 fn write(i: &mut Interp<'_>, c: &Cap, p: &str, data: Arc<[u8]>) -> Result<(), Fault> {
-    let at = writable(c, p)?;
+    let at = writable_file_path(c, p)?;
     publish(i, at, p, data)
 }
 
@@ -111,7 +126,7 @@ pub(super) fn publish_bytes(
 /// The canonical path a writer for `p` would publish to: what
 /// `write_bytes` checks, done at `create` (decision ST-2).
 fn creatable(i: &Interp<'_>, c: &Cap, p: &str) -> Result<String, Fault> {
-    let at = writable(c, p)?;
+    let at = writable_file_path(c, p)?;
     writable_file(i, &at, p)?;
     Ok(at)
 }
@@ -126,8 +141,7 @@ fn publish(i: &mut Interp<'_>, at: String, shown: &str, data: Arc<[u8]>) -> Resu
 }
 
 /// Whether a file may be written at canonical path `at`, written as
-/// `shown`: not over a directory (a view's root, the world's `/`
-/// included, is one: decision SM-9), and under one.
+/// `shown`: not over a directory, and under one.
 fn writable_file(i: &Interp<'_>, at: &str, shown: &str) -> Result<(), Fault> {
     if matches!(i.world.files.get(at), Some(Node::Dir { .. })) {
         return Err(failed("is a directory"));
@@ -212,7 +226,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             let at = writable(c, &p)?;
             // A view's root, the world's included, is not the view's to
             // remove (decision SM-9).
-            if c.root.as_deref() == Some(at.as_str()) {
+            if is_root(c, &at) {
                 return Err(denied(&p));
             }
             match i.world.files.get(&at) {
@@ -230,7 +244,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let p = text(a, 1)?.str().to_string();
         run(i, a, 0, |i, c| {
             let at = writable(c, &p)?;
-            if i.world.files.contains_key(&at) {
+            if is_root(c, &at) || i.world.files.contains_key(&at) {
                 return Err(Fault::Fs("Exists", p.clone()));
             }
             if !matches!(
@@ -250,7 +264,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         run(i, a, 0, |i, c| {
             let src = writable(c, &from)?;
             let dst = writable(c, &to)?;
-            if src.is_empty() || dst.is_empty() || dst.starts_with(&format!("{src}/")) {
+            // Every path in the view is at or under its root, a directory.
+            if is_root(c, &src) || is_root(c, &dst) || dst.starts_with(&format!("{src}/")) {
                 return Err(denied(&to));
             }
             let Some(node) = i.world.files.get(&src).cloned() else {

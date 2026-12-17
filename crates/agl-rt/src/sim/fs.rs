@@ -138,6 +138,22 @@ impl Lens<'_> {
         }
         self.path(p)
     }
+
+    /// Whether canonical path `at` is the view's root, which is a
+    /// directory whatever node is there (design 812).
+    fn is_root(self, at: &[u8]) -> bool {
+        self.root == Some(at)
+    }
+
+    /// As [`Lens::writable`], `Failed("is a directory")` at the view's
+    /// root (`natives/fs.rs` `writable_file_path`).
+    fn writable_file_path<'a>(self, p: &'a [u8]) -> Done<'a, Path> {
+        let at = self.writable(p)?;
+        if self.is_root(at.get()) {
+            return Err(failed(b"is a directory"));
+        }
+        Ok(at)
+    }
 }
 
 /// The canonical form of `path` under view root `root`, itself canonical
@@ -372,15 +388,14 @@ impl Table {
 
     /// Writes `data` to the file at `p`.
     fn write<'a>(&mut self, v: Lens<'_>, p: &'a [u8], data: &[u8], now: i64) -> Done<'a, ()> {
-        let at = v.writable(p)?;
+        let at = v.writable_file_path(p)?;
         self.writable_file(at.get(), p)?;
         self.publish(at.get(), Buf::of(&[data]), now);
         Ok(())
     }
 
     /// Whether a file may be written at canonical path `at`, written as
-    /// `shown`: not over a directory (a view's root, the world's
-    /// included, is one), and under one (`writable_file`).
+    /// `shown`: not over a directory, and under one (`writable_file`).
     fn writable_file<'a>(&self, at: &[u8], shown: &'a [u8]) -> Done<'a, ()> {
         if self.is_dir(at) {
             return Err(failed(b"is a directory"));
@@ -405,7 +420,7 @@ impl Table {
     /// The canonical path a writer for `p` would publish to, checked at
     /// `create` as a write is (decision ST-2; `creatable`).
     fn creatable<'a>(&self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, Path> {
-        let at = v.writable(p)?;
+        let at = v.writable_file_path(p)?;
         self.writable_file(at.get(), p)?;
         Ok(at)
     }
@@ -432,7 +447,7 @@ impl Table {
     /// world's included, is not the view's to remove.
     fn remove<'a>(&mut self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, ()> {
         let at = v.writable(p)?;
-        if v.root == Some(at.get()) {
+        if v.is_root(at.get()) {
             return Err(denied(p));
         }
         let Ok(i) = self.find(at.get()) else {
@@ -449,7 +464,7 @@ impl Table {
 
     fn make_dir<'a>(&mut self, v: Lens<'_>, p: &'a [u8], now: i64) -> Done<'a, ()> {
         let at = v.writable(p)?;
-        if self.get(at.get()).is_some() {
+        if v.is_root(at.get()) || self.get(at.get()).is_some() {
             return Err(exists(p));
         }
         if !self.is_dir(parent(at.get())) {
@@ -465,13 +480,13 @@ impl Table {
     }
 
     /// Moves `from`, and what is under it, to `to`, over a file there:
-    /// not the world's root, nor onto it or into its own subtree. A
-    /// view's own root is not refused here, as in `agl run`.
+    /// not the view's root, nor onto it or into its own subtree
+    /// (design 812).
     fn rename<'a>(&mut self, v: Lens<'_>, from: &'a [u8], to: &'a [u8]) -> Done<'a, ()> {
         let src = v.writable(from)?;
         let dst = v.writable(to)?;
         let (s, d) = (src.get(), dst.get());
-        if s.is_empty() || d.is_empty() || rest(d, s).is_some() {
+        if v.is_root(s) || v.is_root(d) || rest(d, s).is_some() {
             return Err(denied(to));
         }
         let Some(node) = self.get(s) else {
@@ -1243,8 +1258,8 @@ mod tests {
         assert_eq!(canon_in("a", "x/../.."), None);
     }
 
-    /// The view-root asymmetries `agl run` has (design 782): `remove`
-    /// refuses the view's root, `rename` only the world's.
+    /// A view's root is a directory whatever node is there (design 812):
+    /// the writes refuse it after `read_only` and above-root `Denied`.
     #[test]
     fn views_check_as_agl_run_does() {
         let mut t = Table::new(0);
@@ -1254,17 +1269,51 @@ mod tests {
         t.write(a, b"g", b"deep", 2).unwrap();
         assert_eq!(t.read(W, b"a/g", true).unwrap().get(), b"deep");
         assert_eq!(fault(t.remove(a, b".")), (DENIED, ".".into()));
-        assert_eq!(fault(t.rename(a, b".", b".")), (EXISTS, ".".into()));
+        assert_eq!(fault(t.rename(a, b".", b".")), (DENIED, ".".into()));
+        assert_eq!(fault(t.rename(a, b"g", b".")), (DENIED, ".".into()));
         assert_eq!(fault(t.rename(W, b".", b".")), (DENIED, ".".into()));
         assert_eq!(fault(t.write(a, b"../f", b"y", 2)), (DENIED, "../f".into()));
         assert_eq!(
             fault(t.write(a, b".", b"y", 2)),
             (FAILED, "is a directory".into())
         );
-        // A view of a missing directory makes it; one of a file writes it.
-        t.make_dir(view(Some("missing"), false), b".", 3).unwrap();
-        t.write(view(Some("f"), false), b".", b"new", 3).unwrap();
-        assert_eq!(t.read(W, b"f", true).unwrap().get(), b"new");
+        // A missing view's root and a file view's root are directories too.
+        let missing = view(Some("missing"), false);
+        assert_eq!(fault(t.make_dir(missing, b".", 3)), (EXISTS, ".".into()));
+        assert_eq!(
+            fault(t.make_dir(missing, b"x/..", 3)),
+            (EXISTS, "x/..".into())
+        );
+        assert!(t.get(b"missing").is_none());
+        let file = view(Some("f"), false);
+        assert_eq!(
+            fault(t.write(file, b".", b"new", 3)),
+            (FAILED, "is a directory".into())
+        );
+        assert!(matches!(
+            t.creatable(missing, b"."),
+            Err(Fault(FAILED, b"is a directory"))
+        ));
+        // Under a non-directory root the parent check still sees the node.
+        assert_eq!(
+            fault(t.write(missing, b"x", b"y", 3)),
+            (NOT_FOUND, "x".into())
+        );
+        // The world's root falls under the same rule.
+        assert_eq!(fault(t.make_dir(W, b".", 3)), (EXISTS, ".".into()));
+        assert_eq!(
+            fault(t.write(W, b".", b"y", 3)),
+            (FAILED, "is a directory".into())
+        );
+        assert!(matches!(
+            t.creatable(W, b"."),
+            Err(Fault(FAILED, b"is a directory"))
+        ));
+        assert_eq!(fault(t.rename(file, b"x", b".")), (DENIED, ".".into()));
+        assert_eq!(t.read(W, b"f", true).unwrap().get(), b"x");
+        assert_eq!(t.read(file, b".", true).unwrap().get(), b"x");
+        let ro_file = view(Some("f"), true);
+        assert_eq!(fault(t.write(ro_file, b".", b"y", 3)), (DENIED, ".".into()));
         let above = view(None, false);
         assert_eq!(fault(t.write(above, b"x", b"y", 2)), (DENIED, "x".into()));
         let ro = view(Some("a"), true);
