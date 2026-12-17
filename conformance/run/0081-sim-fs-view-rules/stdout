@@ -28,9 +28,31 @@ the world is still writable: ok
 after: yes
 view root name: 'a' true
 world root name: ''
-rename the view root onto itself: Exists(".")
+rename the view root onto itself: Denied(".")
 rename the world root onto itself: Denied(".")
-rename onto the view root: Exists(".")
-make_dir at a missing view's root: ok
-write at a file view's root: ok
-the file: replaced
+rename onto the view root: Denied(".")
+make_dir at a missing view's root: Exists(".")
+write at a file view's root: Failed("is a directory")
+the file: file
+rename from the view root: Denied("y")
+rename onto the view root through ..: Denied("x/..")
+rename onto a file view's root: Denied(".")
+write_bytes at a missing view's root: Failed("is a directory")
+create at a missing view's root: Failed("is a directory")
+create at a file view's root: Failed("is a directory")
+write at a missing view's root through ..: Failed("is a directory")
+read-only make_dir at the root: Denied(".")
+read-only write at the root: Denied(".")
+make_dir at a root under a missing parent: Exists(".")
+write at a root under a missing parent: Failed("is a directory")
+read at a file view's root: file
+open at a file view's root: opened
+stat at a file view's root: f false
+list at a file view's root: Failed("not a directory")
+read at a missing view's root: NotFound(".")
+open at a missing view's root: NotFound(".")
+stat at a missing view's root: NotFound(".")
+list at a missing view's root: NotFound(".")
+write under a missing view's root: NotFound("x")
+read-only rename onto the root: Denied("x")
+the world after: NotFound("gone")

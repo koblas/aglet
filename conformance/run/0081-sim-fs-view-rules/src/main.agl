@@ -47,6 +47,20 @@ fn opened(io: Io, what: String, r: take Result<stream.Reader<fs.File>, fs.Error 
   return Ok(())
 }
 
+fn listed(r: Result<List<fs.Entry>, fs.Error | Cancelled>) -> Result<(), fs.Error | Cancelled> {
+  match r {
+    Ok(_) => return Ok(()),
+    Err(e) => return Err(e),
+  }
+}
+
+fn stated(r: Result<fs.Entry, fs.Error | Cancelled>) -> Result<(), fs.Error | Cancelled> {
+  match r {
+    Ok(_) => return Ok(()),
+    Err(e) => return Err(e),
+  }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
   io.fs.make_dir("data")?
   io.fs.make_dir("data/sub")?
@@ -103,5 +117,32 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   io.fs.write_string("f", content: "file")?
   say(io, "write at a file view's root", io.fs.dir("f").write_string(".", content: "replaced"))?
   text(io, "the file", io.fs.read_string("f"))?
+  // A view's root is a directory (ruling #812), whatever is there; reads
+  // report the node that is there.
+  say(io, "rename from the view root", a.rename(from: ".", to: "y"))?
+  say(io, "rename onto the view root through ..", a.rename(from: "x", to: "x/.."))?
+  say(io, "rename onto a file view's root", io.fs.dir("f").rename(from: "x", to: "."))?
+  let gone = io.fs.dir("gone")
+  say(io, "write_bytes at a missing view's root", gone.write_bytes(".", "b".to_bytes()))?
+  created(io, "create at a missing view's root", take gone.create("."))?
+  created(io, "create at a file view's root", take io.fs.dir("f").create("."))?
+  say(io, "write at a missing view's root through ..", gone.write_string("x/..", content: "no"))?
+  say(io, "read-only make_dir at the root", gone.read_only().make_dir("."))?
+  say(io, "read-only write at the root", gone.read_only().write_string(".", content: "no"))?
+  let deep = io.fs.dir("no/such")
+  say(io, "make_dir at a root under a missing parent", deep.make_dir("."))?
+  say(io, "write at a root under a missing parent", deep.write_string(".", content: "no"))?
+  text(io, "read at a file view's root", io.fs.dir("f").read_string("."))?
+  opened(io, "open at a file view's root", take io.fs.dir("f").open("."))?
+  let fst = io.fs.dir("f").stat(".")?
+  io.console.print(f"stat at a file view's root: {fst.name} {fst.is_dir}")?
+  say(io, "list at a file view's root", listed(io.fs.dir("f").list(".")))?
+  text(io, "read at a missing view's root", gone.read_string("."))?
+  opened(io, "open at a missing view's root", take gone.open("."))?
+  say(io, "stat at a missing view's root", stated(gone.stat(".")))?
+  say(io, "list at a missing view's root", listed(gone.list(".")))?
+  say(io, "write under a missing view's root", gone.write_string("x", content: "no"))?
+  say(io, "read-only rename onto the root", a.read_only().rename(from: "x", to: "."))?
+  text(io, "the world after", io.fs.read_string("gone"))?
   return Ok(())
 }
