@@ -1,7 +1,6 @@
 // The brief's worked example (DOC-BRIEF, `module quotes`), changed only where
 // this checker needs it (SIM-10): `inventory` and `pricing` are modules of this
-// package, `OutOfStock(sku)` takes its one field positionally, and the `group`
-// closure writes its result type (#785).
+// package, and `OutOfStock(sku)` takes its one field positionally.
 
 module quotes
 
@@ -35,7 +34,7 @@ pub fn quote(io: Io, deps: Deps, sku_text: String)
   }
 
   let both = io.within(time.ms(800), fn(bounded) {
-    bounded.group(fn(g) -> Result<(inventory.Stock, Money), inventory.Error | pricing.Error> {
+    bounded.group(fn(g) {
       let stock = g.spawn(fn(t) { inventory.check(t, deps.inventory, sku) })
       let price = g.spawn(fn(t) { pricing.lookup(t, deps.pricing, sku) })
       return Ok((stock.join()?, price.join()?))
