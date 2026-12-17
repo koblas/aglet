@@ -1,0 +1,25 @@
+module app
+
+import std.json
+import std.string
+
+pub type Name = String len 1..=20
+
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub type Ratio = Float32 in 0.0..<1.0
+
+// The same `decode` as a std function value checks the refinement too
+// (BK-63, BK-85, BK-86).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let d: fn(String) -> Result<Name, json.Error> = json.decode
+  io.console.print(string.debug(d("\"ada\"")))?
+  io.console.print(string.debug(d("\"\"")))?
+  let s: fn(String) -> Result<Sku, json.Error> = json.decode
+  io.console.print(string.debug(s("\"A-123\"")))?
+  io.console.print(string.debug(s("\"A-12\"")))?
+  let r: fn(String) -> Result<Ratio, json.Error> = json.decode
+  io.console.print(string.debug(r("0.25")))?
+  io.console.print(string.debug(r("1.0")))?
+  return Ok(())
+}

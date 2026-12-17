@@ -1,0 +1,6 @@
+Ok("ada")
+Err(Error(message: "\"\" is not a Name", path: ""))
+Ok("A-123")
+Err(Error(message: "\"A-12\" is not a Sku", path: ""))
+Ok(0.25)
+Err(Error(message: "1.0 is not a Ratio", path: ""))

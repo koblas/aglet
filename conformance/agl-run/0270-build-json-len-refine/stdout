@@ -1,0 +1,38 @@
+code ok: Ok("abc")
+code scalars: Ok("αβγ")
+code scalars long: [] "αβγδ" is not a Code
+code empty: [] "" is not a Code
+code escapes: [] "a\"b\nc\\" is not a Code
+tag low only: [] "x" is not a Tag
+tag long ok: Ok("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")
+short high only: [] "xyz" is not a Short
+code at 60 bytes: [] "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" is not a Code
+code at 61 bytes: [] the value is not a Code
+code escaped at 61 bytes: [] the value is not a Code
+blob at 60 bytes: [] bytes.from_hex("000000000000000000000000000000000000000000") is not a Blob
+blob at 62 bytes: [] the value is not a Blob
+blob ok: Ok(bytes.from_hex("0102"))
+blob long: [] bytes.from_hex("010203") is not a Blob
+blob empty: [] bytes.from_hex("") is not a Blob
+few ok: Ok([1, 2])
+few empty: [] [] is not a Few
+few long: [] [1, 2, 3] is not a Few
+pair at 60 bytes: [] ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] is not a Pair
+pair at 61 bytes: [] the value is not a Pair
+grid nested: [] [[1], [2, 3]] is not a Grid
+grid nested long: [] the value is not a Grid
+tiny at 20 items: [] [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] is not a Tiny
+tiny at 21 items: [] the value is not a Tiny
+map ok: Ok(Map.from([("a", 1)]))
+map long: [] Map.from([("a", 1), ("b", 2)]) is not a One
+map at 21 items: [] the value is not a One
+set ok: Ok(Set.from([7]))
+set long: [] Set.from([1, 2]) is not a Single
+set at 21 items: [] the value is not a Single
+set empty: [] Set.from([]) is not a Single
+item ok: Ok(Item(code: "ab", tags: ["xy", "zw"]))
+item field: [/code] "abcd" is not a Code
+item list item: [/tags/1] "z" is not a Tag
+code in option: [] "abcd" is not a Code
+code key: [/abcd] "abcd" is not a Code
+few value: [/ab] [] is not a Few

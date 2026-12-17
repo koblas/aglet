@@ -3,8 +3,8 @@ module app
 import std.json
 import std.string
 
-// `json.decode` over a length or Float refinement (JS-10): the backend does
-// not build these checks yet (BK-72), so this case is skipped by the build suite.
+// `json.decode` over a length or Float refinement (JS-10), in both builds
+// (BK-85).
 pub type Code = String len 1..=3
 
 pub type Ratio = Float in 0.0..=1.0

@@ -32,6 +32,7 @@ mod float;
 mod grow;
 mod json;
 mod list;
+mod pattern;
 mod rand;
 mod sched;
 mod sim;

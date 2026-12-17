@@ -996,6 +996,10 @@ declare i1 @agl_rt_jd_float(ptr, i64, ptr, i32, ptr)
 declare i1 @agl_rt_jd_text(ptr, i64, ptr, i32, ptr)
 declare i1 @agl_rt_jd_instant(ptr, i64, ptr, ptr)
 declare i1 @agl_rt_jd_refine_int(ptr, i64, i32, i64, i64, ptr, i64)
+declare i1 @agl_rt_jd_refine_float(ptr, double, i32, i32, double, i32, double, i32, ptr, i64)
+declare void @agl_rt_je_refine(ptr, ptr, ptr, i64)
+declare void @agl_rt_je_refine_value(ptr, ptr, i64)
+declare i1 @agl_rt_pattern_match(ptr, i64, ptr)
 declare i64 @agl_rt_jd_tree(ptr, ptr, ptr)
 declare void @agl_rt_debug_instant(ptr, i64)
 declare void @agl_rt_debug_seeded(ptr, i64)
@@ -5993,5 +5997,31 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
             lines_with(&ir, &["@agl_rt_reader_package(", "ptr @h"]) > 0,
             "{ir}"
         );
+    }
+
+    /// A collection that fails a `len` check is not rendered when it has
+    /// 21 items or more (its text is then over 60 bytes, and the printer
+    /// is quadratic): the decode writes `the value` directly. A `String`
+    /// is always rendered (design 814, BK-85).
+    #[test]
+    fn a_long_collection_failing_len_is_not_rendered() {
+        let cases = [
+            ("List<Int> len 1..=2", true),
+            ("Map<String, Int> len 0..=1", true),
+            ("Set<Int> len 1..=1", true),
+            ("String len 1..=2", false),
+        ];
+        for (ty, guarded) in cases {
+            let (_, ir) = emit(&format!(
+                "import std.json\nimport std.string\n\npub type T = {ty}\n\n\
+                 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {{\n  \
+                 io.console.print(string.debug(json.decode<T>(\"[]\")))?\n  \
+                 return Ok(())\n}}\n"
+            ));
+            let ir = ir.unwrap();
+            let calls = ir.matches("call void @agl_rt_je_refine_value(").count();
+            let tests = ir.matches(&format!(", {}\n", json::UNSHOWN_ITEMS)).count();
+            assert_eq!((calls > 0, tests > 0), (guarded, guarded), "{ty}:\n{ir}");
+        }
     }
 }

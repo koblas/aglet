@@ -1,0 +1,69 @@
+module app
+
+import std.json
+import std.string
+
+// `json.decode` checks a `Float` range the way `agl run` does: NaN sorts
+// above every number and passes only a range with no upper bound, `-0.0`
+// equals `0.0`, and the value prints as `string.debug` prints it (BK-85).
+
+pub type Ratio = Float in 0.0..=1.0
+
+pub type Unit = Float in 0.0..<1.0
+
+pub type Pos = Float in 0.0..
+
+pub type Neg = Float in ..=0.0
+
+pub type Ratio32 = Float32 in 0.0..<1.0
+
+pub type Mid = Float in -1.5..=2.5
+
+pub type Tenth = Float32 in 0.0..=0.1
+
+pub type Pt = { x: Ratio, y: Ratio }
+
+fn show<T>(r: Result<T, json.Error>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"[{e.path}] {e.message}",
+  }
+}
+
+fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{label}: {text}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  line(io, "ratio ok", text: string.debug(json.decode<Ratio>("1")))?
+  line(io, "ratio high", text: show(json.decode<Ratio>("1.5")))?
+  line(io, "ratio low", text: show(json.decode<Ratio>("-0.25")))?
+  line(io, "ratio nan", text: show(json.decode<Ratio>("\"NaN\"")))?
+  line(io, "ratio inf", text: show(json.decode<Ratio>("\"Infinity\"")))?
+  line(io, "ratio neg inf", text: show(json.decode<Ratio>("\"-Infinity\"")))?
+  line(io, "ratio neg zero", text: string.debug(json.decode<Ratio>("-0.0")))?
+  line(io, "unit at top", text: show(json.decode<Unit>("1.0")))?
+  line(io, "unit below top", text: string.debug(json.decode<Unit>("0.999")))?
+  line(io, "pos nan", text: string.debug(json.decode<Pos>("\"NaN\"")))?
+  line(io, "pos inf", text: string.debug(json.decode<Pos>("\"Infinity\"")))?
+  line(io, "pos huge", text: string.debug(json.decode<Pos>("1e300")))?
+  line(io, "pos negative", text: show(json.decode<Pos>("-1e300")))?
+  line(io, "pos tiny negative", text: show(json.decode<Pos>("-1e-7")))?
+  line(io, "neg nan", text: show(json.decode<Neg>("\"NaN\"")))?
+  line(io, "neg zero", text: string.debug(json.decode<Neg>("0")))?
+  line(io, "neg huge", text: show(json.decode<Neg>("1e300")))?
+  line(io, "ratio32 ok", text: string.debug(json.decode<Ratio32>("0.5")))?
+  line(io, "ratio32 top", text: show(json.decode<Ratio32>("1")))?
+  line(io, "ratio32 small", text: show(json.decode<Ratio32>("-0.1")))?
+  line(io, "ratio32 nan", text: show(json.decode<Ratio32>("\"NaN\"")))?
+  line(io, "tenth rounded up", text: show(json.decode<Tenth>("0.1")))?
+  line(io, "tenth below", text: string.debug(json.decode<Tenth>("0.09")))?
+  line(io, "mid edges", text: string.debug(json.decode<List<Mid>>("[-1.5,2.5]")))?
+  line(io, "mid out", text: show(json.decode<List<Mid>>("[0,2.5000001]")))?
+  line(io, "pt field", text: show(json.decode<Pt>("{\"x\":0.5,\"y\":2}")))?
+  line(io, "ratio key", text: show(json.decode<Map<String, Ratio>>("{\"a\":0.5,\"b\":7}")))?
+  line(io, "ratio pairs key", text: show(json.decode<Map<Ratio, Int>>("[[0.5,1],[2.0,3]]")))?
+  line(io, "ratio set item", text: show(json.decode<Set<Ratio>>("[0.5,2.0]")))?
+  return Ok(())
+}

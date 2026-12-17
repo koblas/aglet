@@ -50,6 +50,41 @@ pub struct Pattern {
     to_match: Vec<u32>,
 }
 
+/// A pattern's compiled program, as [`Pattern::nfa`] copies it out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Nfa {
+    /// Instruction 0 is the start.
+    pub insts: Vec<NfaInst>,
+    /// The classes [`NfaInst::Class`] indexes.
+    pub classes: Vec<NfaClass>,
+}
+
+/// One instruction of an [`Nfa`]. Jump offsets are relative to the
+/// instruction that holds them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NfaInst {
+    /// Reads this scalar.
+    Char(char),
+    /// Reads any scalar.
+    Any,
+    /// Reads a scalar of class `k`.
+    Class(u32),
+    /// Continues at both offsets.
+    Split(i32, i32),
+    /// Continues at the offset.
+    Jmp(i32),
+    /// The whole text matched when reached after its last scalar.
+    Match,
+}
+
+/// A class of an [`Nfa`]: sorted, disjoint inclusive ranges, the class
+/// their complement when `negated`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NfaClass {
+    pub negated: bool,
+    pub ranges: Vec<(char, char)>,
+}
+
 /// What a [`Pattern::walk`] draws from: its caller's generator.
 pub trait Draws {
     /// A number in `0..n`, uniform; `n` is at least 1.
@@ -318,6 +353,34 @@ impl Pattern {
     /// The decoded pattern text.
     pub fn source(&self) -> &str {
         &self.source
+    }
+
+    /// A copy of the compiled program, for a backend that runs it outside
+    /// this crate (design 814): the same instructions [`Pattern::is_match`]
+    /// simulates.
+    pub fn nfa(&self) -> Nfa {
+        let off = |x: isize| i32::try_from(x).unwrap_or(i32::MAX);
+        let insts = self
+            .prog
+            .iter()
+            .map(|i| match i {
+                Inst::Char(c) => NfaInst::Char(*c),
+                Inst::Any => NfaInst::Any,
+                Inst::Class(k) => NfaInst::Class(u32::try_from(*k).unwrap_or(u32::MAX)),
+                Inst::Split(a, b) => NfaInst::Split(off(*a), off(*b)),
+                Inst::Jmp(a) => NfaInst::Jmp(off(*a)),
+                Inst::Match => NfaInst::Match,
+            })
+            .collect();
+        let classes = self
+            .classes
+            .iter()
+            .map(|c| NfaClass {
+                negated: c.negated,
+                ranges: c.ranges.clone(),
+            })
+            .collect();
+        Nfa { insts, classes }
     }
 
     /// Whether the pattern matches the whole of `text`, scalar by scalar.
@@ -1542,5 +1605,72 @@ mod tests {
         let p = Pattern::parse("ab|c").unwrap();
         assert_eq!(p.to_match.first(), Some(&1));
         assert_eq!(p.to_match.last(), Some(&0));
+    }
+
+    /// Whole-text match over an [`Nfa`] by sets of states, independent of
+    /// [`Pattern::run`].
+    fn nfa_matches(n: &Nfa, text: &str) -> bool {
+        let close = |start: Vec<usize>| {
+            let mut out = std::collections::BTreeSet::new();
+            let mut work = start;
+            while let Some(pc) = work.pop() {
+                if !out.insert(pc) {
+                    continue;
+                }
+                let at = |o: i32| pc.checked_add_signed(o as isize);
+                match n.insts.get(pc) {
+                    Some(NfaInst::Split(a, b)) => work.extend(at(*a).into_iter().chain(at(*b))),
+                    Some(NfaInst::Jmp(a)) => work.extend(at(*a)),
+                    _ => {}
+                }
+            }
+            out
+        };
+        let mut now = close(vec![0]);
+        for c in text.chars() {
+            let next = now
+                .iter()
+                .filter(|&&pc| match n.insts.get(pc) {
+                    Some(NfaInst::Char(x)) => *x == c,
+                    Some(NfaInst::Any) => true,
+                    Some(NfaInst::Class(k)) => n.classes.get(*k as usize).is_some_and(|k| {
+                        k.ranges.iter().any(|&(lo, hi)| lo <= c && c <= hi) != k.negated
+                    }),
+                    _ => false,
+                })
+                .map(|pc| pc + 1)
+                .collect();
+            now = close(next);
+        }
+        now.iter()
+            .any(|&pc| matches!(n.insts.get(pc), Some(NfaInst::Match)))
+    }
+
+    #[test]
+    fn the_copied_nfa_matches_what_the_pattern_matches() {
+        let cases = [
+            ("A-[0-9]{3}", ["A-100", "A-1000", "a-100", ""]),
+            ("cats?|dogs?", ["cat", "dogs", "cow", "catss"]),
+            ("[^ ]*", ["ab", "a b", "", " "]),
+            ("[a-f0-9]{2,4}", ["0f", "deadb", "a", "dead"]),
+            ("a.c", ["aβc", "abbc", "ac", "abc"]),
+            ("(a|aa)*b", ["aaab", "aaa", "b", "ab"]),
+        ];
+        for (p, texts) in cases {
+            let pat = Pattern::parse(p).unwrap();
+            let nfa = pat.nfa();
+            for t in texts {
+                assert_eq!(nfa_matches(&nfa, t), pat.is_match(t), "{p} on {t:?}");
+            }
+        }
+        let n = Pattern::parse("[^a-c]").unwrap().nfa();
+        assert_eq!(
+            n.classes,
+            vec![NfaClass {
+                negated: true,
+                ranges: vec![('a', 'c')]
+            }]
+        );
+        assert_eq!(n.insts, vec![NfaInst::Class(0), NfaInst::Match]);
     }
 }
