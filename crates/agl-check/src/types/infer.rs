@@ -5474,11 +5474,18 @@ impl Walk<'_, '_> {
             {
                 continue;
             }
-            let Some(name) = self.ast.lower(p) else {
-                continue;
+            // A tuple-pattern parameter has no place for a type (DOC-SPEC
+            // 3, `LamParam`): it is reported at the pattern, and the fix is
+            // a named parameter taken apart in the body (#607).
+            let tuple = self.ast.node_of(p, SyntaxKind::TuplePat);
+            let (at, text) = match (tuple, self.ast.lower(p)) {
+                (Some(tp), _) => {
+                    let at = self.ast.span(tp);
+                    (at, self.ast.one_line(at))
+                }
+                (None, Some(name)) => (self.ast.token_span(name), self.ast.text(name).to_string()),
+                (None, None) => continue,
             };
-            let at = self.ast.token_span(name);
-            let text = self.ast.text(name).to_string();
             let mut seen: Option<Ty> = None;
             let mut one = true;
             for a in self.lit_args.get(&(lambda, i)).into_iter().flatten() {
@@ -5518,15 +5525,28 @@ impl Walk<'_, '_> {
                     _ => seen = Some(t),
                 }
             }
-            let fix = seen.filter(|_| one).map(|t| self.name_of(&t));
-            let mut d = Diagnostic::error(
-                "closure-parameter-type-missing",
-                at,
+            let fix = seen.as_ref().filter(|_| one).map(|t| self.name_of(t));
+            let message = if let Some(tp) = tuple {
+                // The calls' one type names the example only when it is a
+                // tuple the pattern can take apart.
+                let parts = self.ast.nodes(tp).count();
+                let example = match &seen {
+                    Some(Ty::Tuple(ts)) if one && ts.len() == parts => {
+                        fix.as_deref().map(|tn| format!(", as in `pair: {tn}`"))
+                    }
+                    _ => None,
+                }
+                .unwrap_or_default();
+                format!(
+                    "cannot infer the type of `{text}`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type{example}, and take it apart in the body"
+                )
+            } else {
                 format!(
                     "cannot infer the type of `{text}`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `{text}: Int`"
-                ),
-            );
-            if let Some(tn) = fix {
+                )
+            };
+            let mut d = Diagnostic::error("closure-parameter-type-missing", at, message);
+            if let Some(tn) = fix.filter(|_| tuple.is_none()) {
                 d = d.with_fix(
                     format!("write its type `{tn}`"),
                     Applicability::Review,
