@@ -1,0 +1,264 @@
+[
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `requires` clause names `io`, a capability (`Io`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `ensures` clause names `r`, a resource (`stream.Reader<fs.File>`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `requires` clause names `t`, a task (`Task<Int>`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `ensures` clause names `io`, a capability (`Io`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `requires` clause names `io`, a capability (`Io`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `requires` clause names `self`, a resource (`Feed`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `ensures` clause names `result`, a resource (`Feed`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 59
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 59
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`read` adds a `requires` clause that `Read.read` does not have, and a caller through `Read` cannot see it: check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `ensures` clause names `io`, a capability (`Io`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`result` has no value on entry: `old` reads a value as the call found it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `ensures` clause names `result`, a resource (`Conn`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 112
+      }
+    }
+  }
+]

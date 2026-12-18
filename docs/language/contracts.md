@@ -284,6 +284,11 @@ src/main.agl:13:23: trap Contract: `requires amount <= balance` is false; balanc
 A false clause is a `Contract` trap that names the clause and the argument
 values. The program exits with status 101.
 
+A clause is pure: it may read plain values and handles, but it names no
+capability, task or resource that it receives as a parameter, `self` or
+`result`. The function itself may take an `Io`; its clauses may not use it
+(see [A clause that is not pure](#a-clause-that-is-not-pure)).
+
 ## What is proved and what is checked at run time
 
 At each call, the checker evaluates each `requires` clause under the interval
@@ -417,6 +422,28 @@ src/main.agl:10:3-10:31: error[contract-requires-violated] this call makes `requ
 ```
 
 Pass a value the clause allows, or guard the call.
+
+### A clause that is not pure
+
+```rust title="AGL, rejected"
+module app
+
+import std.time
+
+fn stamp(io: Io; start: time.Instant) -> time.Instant
+  requires io.clock.now() > start
+{
+  io.clock.now()
+}
+```
+
+```text title="agl check"
+src/main.agl:6:12-6:14: error[contract-clause-not-pure] this `requires` clause names `io`, a capability (`Io`): a contract must be pure, so it may read only plain values and handles
+  docs: agl explain contract-clause-not-pure
+```
+
+The caller reads the clock and passes the time as a parameter, which the
+clause then compares.
 
 ### A pattern outside the `matching` subset
 

@@ -1,0 +1,113 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// DOC-SPEC 12: a `requires` or `ensures` clause that names a capability,
+// a task or a resource is not pure (contract-clause-not-pure, decision
+// CP-1): one report per clause, at the first such name (CP-3).
+pub fn after(io: Io, start: time.Instant) -> Bool
+  requires io.clock.now() > start
+{
+  io.clock.now() > start
+}
+
+fn open_len(r: stream.Reader<fs.File>) -> Int { 0 }
+
+pub fn sized(r: take stream.Reader<fs.File>, n: Int) -> stream.Reader<fs.File>
+  ensures open_len(r) >= n
+{ r }
+
+fn waiting(t: Task<Int>) -> Bool { true }
+
+pub fn joined(t: take Task<Int>, n: Int) -> Task<Int>
+  requires n > 0 && waiting(t)
+{ t }
+
+// `old` of a capability is still a name of it.
+pub fn clocked(io: Io, start: time.Instant) -> Bool
+  ensures old(io.clock.now()) > start
+{
+  io.clock.now() > start
+}
+
+// Two impure names in one clause: one report.
+pub fn both(io: Io, t: take Task<Int>, start: time.Instant) -> Task<Int>
+  requires io.clock.now() > start && waiting(t)
+{ t }
+
+// A resource `self`, and a resource `result`.
+pub resource type Feed = { id: Int }
+
+impl Feed {
+  fn id_of(self) -> Int
+    requires self.id > 0
+  {
+    self.id
+  }
+}
+
+pub fn make(n: Int) -> Feed
+  ensures result.id_of() == n
+{
+  Feed(n)
+}
+
+// A function literal's capture is E0441's alone (decision CP-2).
+pub fn lambda(io: Io, start: time.Instant) -> Bool
+  requires [1].any(fn(k) { k > 0 && io.clock.now() > start })
+{
+  io.clock.now() > start
+}
+
+// An interface impl's `requires` is E0230's alone (decision CP-5).
+interface Read {
+  fn read(self, io: Io) -> Bool
+}
+
+pub type Gauge = { level: Int }
+
+impl Read for Gauge {
+  fn read(self, io: Io) -> Bool
+    requires io.clock.now() > io.clock.now()
+  {
+    self.level > 0
+  }
+}
+
+impl Read for Feed {
+  fn read(self, io: Io) -> Bool
+    ensures io.clock.now() == io.clock.now()
+  {
+    self.id > 0
+  }
+}
+
+// `old(result)` is E0200's alone (OL-1).
+pub fn remade(n: Int) -> Feed
+  ensures old(result).id == n
+{
+  Feed(n)
+}
+
+// A resource result whose type requires a finishing method: one report.
+pub resource type Conn requires close = { id: Int }
+
+impl Conn {
+  pub fn close(take self) -> Int {
+    let Conn(id) = self
+    return id
+  }
+}
+
+pub fn dial(n: Int) -> Conn
+  ensures result.id == n
+{
+  Conn(n)
+}
+
+// A clause that is not `Bool` is the type rule's (decision CP-7).
+pub fn sum(n: Int) -> Int
+  requires n + 1
+{ n }

@@ -2,7 +2,7 @@
 
 # `contract` diagnostics
 
-The `contract` area covers `requires`, `ensures` and interval proofs. It has 5 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `contract` area covers `requires`, `ensures` and interval proofs. It has 6 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `contract-impl-requires-forbidden` { #contract-impl-requires-forbidden }
 
@@ -15,6 +15,18 @@ A caller through an interface sees only the interface's own `requires` clauses. 
 **Fix.** check the condition in the function's body, or add the `requires` to the interface's declaration.
 
 **Look it up.** `agl explain contract-impl-requires-forbidden`
+
+## `contract-clause-not-pure` { #contract-clause-not-pure }
+
+contract clause is not pure
+
+A `requires` or `ensures` clause states what holds before or after a call, so it must be pure: it names no capability, task or resource that it receives from outside, that is a parameter, `self` or `result`. It may read plain values and handles, call functions on them, and name `old(x)` and `result` when these are plain. A clause that did I/O, or read a resource it was given, would act on the world each time it is checked. A resource the clause makes itself from plain values is not judged, nor is a name the clause binds to one. The function itself may take a capability or a resource; only its clauses may not name one. A function literal in a clause is judged by the capture rules instead.
+
+**Example.** `fn after(io: Io, start: Instant) -> Bool requires io.clock.now() > start`, or `fn make(n: Int) -> Feed ensures result.id_of() == n` with `resource type Feed`.
+
+**Fix.** compute the value the clause needs into a plain parameter and state the contract over that, or check the condition in the body.
+
+**Look it up.** `agl explain contract-clause-not-pure`
 
 ## `contract-refinement-not-proved` { #contract-refinement-not-proved }
 

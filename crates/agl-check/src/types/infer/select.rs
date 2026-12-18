@@ -125,9 +125,41 @@ impl Walk<'_, '_> {
     /// capability or resource it uses is a capture, E0441's or E0421's
     /// (decision SEL-10).
     fn guard_purity(&mut self, g: u32) {
+        let Some((n, t, what)) = self.first_impure_name(g, false) else {
+            return;
+        };
+        let shown = self.shown_name(n);
+        let tn = self.name_of(&t);
+        self.error(
+            "select-guard-not-pure",
+            self.ast.span(n),
+            format!(
+                "this guard names `{shown}`, {what} (`{tn}`): a guard must be pure, so compute the condition into a `Bool` before the `select`"
+            ),
+        );
+    }
+
+    /// The first name under `root`, in source order, that is not pure
+    /// (DOC-SPEC 8, decisions SEL-3 and CP-1), with its type and what it
+    /// is. Function literals are skipped: what one uses is a capture.
+    /// `result` counts only where the walk took it for the function's
+    /// result (`clause_results`). With `outer_only`, a name bound under
+    /// `root` itself (a match binding, a block `let`) is not judged: it
+    /// holds only what `root` made (decision CP-6, contract clauses).
+    pub(super) fn first_impure_name(
+        &self,
+        root: u32,
+        outer_only: bool,
+    ) -> Option<(u32, Ty, &'static str)> {
         let mut names: Vec<u32> = Vec::new();
+        let mut inner: Vec<usize> = Vec::new();
         let mut in_lambda = 0usize;
-        for ev in self.ast.tree().preorder_from(g) {
+        for ev in self.ast.tree().preorder_from(root) {
+            if let (true, WalkEvent::Enter(n)) = (outer_only, &ev)
+                && let Some(&id) = self.res.binds.get(n)
+            {
+                inner.push(id);
+            }
             match ev {
                 WalkEvent::Enter(n) if self.ast.kind(n) == Some(SyntaxKind::Lambda) => {
                     in_lambda += 1;
@@ -143,25 +175,25 @@ impl Walk<'_, '_> {
                 _ => {}
             }
         }
-        for n in names {
-            let Some(t) = self.name_type(n) else { continue };
-            let Some(what) = self.impure_name(&t) else {
-                continue;
+        names.into_iter().find_map(|n| {
+            if self.res.locals.get(&n).is_some_and(|id| inner.contains(id)) {
+                return None;
+            }
+            let t = if self.facts.clause_results.contains(&n) {
+                self.tab.resolve(&self.clause_result()?)
+            } else {
+                self.name_type(n)?
             };
-            let shown = self
-                .ast
-                .lower(n)
-                .map_or_else(|| "self".to_string(), |k| self.ast.text(k).to_string());
-            let tn = self.name_of(&t);
-            self.error(
-                "select-guard-not-pure",
-                self.ast.span(n),
-                format!(
-                    "this guard names `{shown}`, {what} (`{tn}`): a guard must be pure, so compute the condition into a `Bool` before the `select`"
-                ),
-            );
-            return;
-        }
+            let what = self.impure_name(&t)?;
+            Some((n, t, what))
+        })
+    }
+
+    /// How name expression `n` is written: its name, or `self`.
+    pub(super) fn shown_name(&self, n: u32) -> String {
+        self.ast
+            .lower(n)
+            .map_or_else(|| "self".to_string(), |k| self.ast.text(k).to_string())
     }
 
     /// The type of name expression `n` when it is a local or `self`,
@@ -177,7 +209,7 @@ impl Walk<'_, '_> {
     }
 
     /// What makes a value of type `t` impure to name, for DOC-SPEC 11's
-    /// purity of a guard (and E0720's, when it is built): a second-class
+    /// purity of a guard and DOC-SPEC 12's of a contract: a second-class
     /// value (a capability or a task) or a resource.
     pub(super) fn impure_name(&self, t: &Ty) -> Option<&'static str> {
         if second_class(t) {

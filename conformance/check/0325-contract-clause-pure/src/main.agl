@@ -1,0 +1,86 @@
+module app
+
+// DOC-SPEC 12: `requires` and `ensures` are pure: they name no capability,
+// no task and no resource (decision CP-1). Plain values, handles and
+// function values are pure.
+pub type Gauge = { level: Int }
+
+impl Gauge {
+  pub fn lower(self, by: Int) -> Gauge
+    requires by >= 0 && self.level > by
+    ensures result.level == old(self.level) - by
+  {
+    Gauge(self.level - by)
+  }
+}
+
+pub fn apply(f: fn(Int) -> Int, x: Int) -> Int
+  requires f(x) >= 0
+  ensures result == f(x)
+{
+  f(x)
+}
+
+// A handle is an ordinary value (DOC-SPEC 8).
+fn open(s: Sender<Int>) -> Bool { true }
+
+pub fn queued(s: Sender<Int>, n: Int) -> Int
+  requires n > 0 && open(s)
+  ensures result >= n
+{ n }
+
+// A function may take a capability; its clauses only must not name it.
+pub fn timed(io: Io, n: Int) -> Int
+  requires n > 0
+  ensures result > 0
+{
+  let _ = io.clock.now()
+  return n
+}
+
+// A generic parameter that may be a resource is not one (decision CP-4).
+fn seen<T>(x: T) -> Bool { true }
+
+pub fn keep<T>(x: T, n: Int) -> Int
+  requires seen(x) && n >= 0
+{ n }
+
+// The type-level `requires` of a resource type is another construct: it
+// lists finishing methods and is no contract clause.
+resource type Enc requires finish = { n: Int }
+
+impl Enc {
+  fn finish(take self) -> Int {
+    let Enc(n) = self
+    return n
+  }
+}
+
+// A resource made inside the clause by a pure call is not a name of one
+// (decision CP-6).
+pub resource type Tx = { n: Int }
+
+fn open_tx(n: Int) -> Tx {
+  Tx(n)
+}
+
+pub fn opened(n: Int) -> Int
+  requires open_tx(n).n > 0
+{ n }
+
+impl Tx {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+pub fn opened_method(n: Int) -> Int
+  requires open_tx(n).size() > 0
+{ n }
+
+// A name the clause binds itself holds only what the clause made.
+pub fn opened_bound(n: Int) -> Int
+  requires match open_tx(n) {
+    t => t.n > 0,
+  }
+{ n }
