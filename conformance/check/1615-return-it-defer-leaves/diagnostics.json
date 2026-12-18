@@ -1,0 +1,162 @@
+[
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Option<Sink>` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Option<Sink>` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Some(Sink(\"s\"",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  }
+]

@@ -1,0 +1,17 @@
+module app
+
+// What the safe "return it" fix of check/1616-return-it-defer-stays makes:
+// no deferred call leaves, so the returned resource reaches the caller
+// (decision RS-28).
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn make(n: Int) -> Option<Sink> {
+  defer pass(n)
+  return Some(Sink("s"))
+}
