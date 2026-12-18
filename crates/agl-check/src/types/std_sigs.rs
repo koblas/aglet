@@ -276,6 +276,9 @@ pub(crate) struct StdSigs {
     /// The `(owner, name)` keys of [`Self::listing`] whose file the
     /// interpreter does not run yet.
     unbuilt: HashMap<&'static str, HashSet<String>>,
+    /// The members whose declaration carries `@noalloc`, by owner name
+    /// (ruling #839, NA-14).
+    noalloc: HashMap<&'static str, HashSet<String>>,
     /// Every declaration of the embedded files, in file and source order,
     /// as `agl query` lists them (design 632).
     pub(crate) decls: Vec<StdDecl>,
@@ -411,6 +414,12 @@ impl StdSigs {
             .iter()
             .find(|(o, n, _)| *o == owner && *n == name)
             .map(|(_, _, p)| *p)
+    }
+
+    /// Whether std member `owner.name` is declared `@noalloc` (ruling
+    /// #839).
+    pub(crate) fn noalloc(&self, owner: &str, name: &str) -> bool {
+        self.noalloc.get(owner).is_some_and(|ns| ns.contains(name))
     }
 
     /// Member `name` of `t`'s owner: a method or an associated function.
@@ -663,6 +672,7 @@ impl Lower<'_, '_> {
                         let owner = h.owner;
                         if let Some((name, sig)) = self.function(item, Some(h)) {
                             self.member_decl(owner, &name, &sig, item);
+                            self.mark_noalloc(owner.name(), &name, item);
                             self.add_member(owner, name, sig);
                         }
                     }
@@ -703,6 +713,7 @@ impl Lower<'_, '_> {
                     let owner = h.owner;
                     if let Some((name, sig)) = self.function(item, Some(h)) {
                         self.member_decl(owner, &name, &sig, item);
+                        self.mark_noalloc(owner.name(), &name, item);
                         self.add_member(owner, name, sig);
                     }
                 }
@@ -719,6 +730,14 @@ impl Lower<'_, '_> {
                 Some(SyntaxKind::ModuleDecl) => {}
                 _ => self.unknown = true,
             }
+        }
+    }
+
+    /// Records `owner.name` as `@noalloc` when declaration `item` says so.
+    fn mark_noalloc(&mut self, owner: &'static str, name: &str, item: u32) {
+        if self.ast.attribute(item, "noalloc").is_some() {
+            let set = self.out.noalloc.entry(owner).or_default();
+            set.insert(name.to_string());
         }
     }
 

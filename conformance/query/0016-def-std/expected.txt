@@ -1,2 +1,2 @@
 prelude
-fn is_some(self) -> Bool
+@noalloc fn is_some(self) -> Bool

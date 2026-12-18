@@ -80,9 +80,9 @@ Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must
 
 `@noalloc` function allocates
 
-A function or method marked `@noalloc` does not allocate, in its body or its `requires` and `ensures` clauses. These allocate: a list literal, the empty one included; an f-string with a placeholder; a closure that captures a binding; a value of a recursive sum type, as built (`Some(c)` allocates when `c`'s type holds an `Option` of itself); a call of a function or method not marked `@noalloc`, every library function included, and a call through a function value, an interface or a bound; an operator that runs an `impl` method not marked; and a `for` over a `Seq`. A call of a marked function allocates nothing here: its own body is checked. `todo` and an `assert`'s message are built only on the way to a trap, and are not checked.
+A function or method marked `@noalloc` does not allocate, in its body or its `requires` and `ensures` clauses. These allocate: a list literal, the empty one included; an f-string with a placeholder; a closure that captures a binding; a value of a recursive sum type, as built (`Some(c)` allocates when `c`'s type holds an `Option` of itself); a call of a function or method not marked `@noalloc`, and a call through a function value, an interface or a bound; an operator that runs an `impl` method not marked; and a `for` over a `Seq`. A call of a marked function allocates nothing here: its own body is checked. The library marks the reads that never allocate (`len`, `is_empty` and `get` on the collections and text, `abs`, `min`, `max` and `pow` on `Int` and `Float`, and `Option` and `Result` queries such as `is_some` and `or`); any other library call allocates. `todo` and an `assert`'s message are built only on the way to a trap, and are not checked.
 
-**Example.** `@noalloc fn total(xs: List<Int>) -> Int { xs.len() }`, or `@noalloc fn show(n: Int) -> String { f"{n}" }`.
+**Example.** `@noalloc fn total(xs: List<Int>) -> Int { xs.reverse().len() }`, or `@noalloc fn show(n: Int) -> String { f"{n}" }`.
 
 **Fix.** compute the value without allocating, as with a `for` over the list, or remove `@noalloc`.
 

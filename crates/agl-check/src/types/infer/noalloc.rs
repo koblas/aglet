@@ -12,7 +12,7 @@
 //! - a constructor whose value, as built, is of a recursive sum type
 //!   (NA-10);
 //! - a call of anything but a function or method marked `@noalloc`: every
-//!   library function (NA-2), a function value (NA-3), an interface or a
+//!   library function not on the marked list (NA-2, NA-14), a function value (NA-3), an interface or a
 //!   bound (NA-5); a dependency's marked function counts (NA-11);
 //! - `+ - * < <= > >=` that runs a package `impl` method not marked, or
 //!   goes through a bound (NA-5);
@@ -253,6 +253,9 @@ impl Walk<'_, '_> {
             }
             ast.one_line(ast.span(callee))
         } else if let Some(s) = f.std.get(&callee) {
+            if self.env.std.noalloc(s.owner, &s.name) {
+                return self.marked_std_site(s.owner, &s.name, callee, call);
+            }
             format!("{}.{}", s.owner, s.name)
         } else if let Some(d) = f.dispatch.get(&callee) {
             let iface = self.name_of(&Ty::Named(d.iface.clone(), Vec::new()));
@@ -266,6 +269,61 @@ impl Walk<'_, '_> {
             self.callee_span(callee),
             format!("this calls `{name}`, which is not marked `@noalloc`"),
         )
+    }
+
+    /// Call `call` of library member `owner.name`, marked `@noalloc`
+    /// (NA-14): a site only when its `Option` result, as built, is of a
+    /// recursive sum type (NA-16), or when it looks up a key whose ordering
+    /// runs a `cmp` not marked (NA-17).
+    fn marked_std_site(&self, owner: &str, name: &str, callee: u32, call: u32) -> Option<Site> {
+        let at = self.callee_span(callee);
+        if let Some(t) = self.resolved_ty_of(call) {
+            let t = self.tab.settle(&t);
+            let option = matches!(self.env.root(&t), Ty::Named(Def::Prelude("Option"), _));
+            if option && self.env.recursive_sum(&t) {
+                let tn = self.name_of(&t);
+                let what = format!(
+                    "this `{owner}.{name}` builds a value of the recursive type `{tn}`, which allocates"
+                );
+                return Site::allocates(at, what);
+            }
+        }
+        if !matches!((owner, name), ("Map", "get" | "has") | ("Set", "has")) {
+            return None;
+        }
+        let base = self.ast.nodes(callee).next()?;
+        let t = self.tab.settle(&self.resolved_ty_of(base)?);
+        let Ty::Named(Def::Prelude("Map" | "Set"), args) = self.env.root(&t) else {
+            return None;
+        };
+        let by = self.unmarked_member(args.first()?, "Ord", "cmp")?;
+        Site::calls(
+            at,
+            format!(
+                "this `{owner}.{name}` compares keys with {by}, which is not marked `@noalloc`"
+            ),
+        )
+    }
+
+    /// The method `iface.member` that a value of `t` runs when it is not
+    /// marked `@noalloc`, named: through a bound, a package type's `impl`
+    /// method not marked, or a library type's, which no marker covers
+    /// (NA-5). `None` when it is built in or marked.
+    fn unmarked_member(&self, t: &Ty, iface: &'static str, member: &str) -> Option<String> {
+        let t = self.tab.settle(t);
+        match self.env.root(&t) {
+            Ty::Param(_) => {
+                let tn = self.name_of(&t);
+                Some(format!("`{iface}.{member}` through the bound on `{tn}`"))
+            }
+            Ty::Named(Def::Pkg { .. }, _) => {
+                let imp = self.env.impl_for(&t, &Def::Prelude(iface))?;
+                let it = imp.methods.get(member)?;
+                (!self.marked(it)).then(|| format!("`{}.{member}`", self.name_of(&t)))
+            }
+            Ty::Named(Def::Std(..), _) => Some(format!("`{}.{member}`", self.name_of(&t))),
+            _ => None,
+        }
     }
 
     /// Whether `callee` is a function value: a local, or an expression of
@@ -326,24 +384,7 @@ impl Walk<'_, '_> {
             .find(|&k| matches!(ast.token(k).map(|k| k.kind), Some(TokenKind::Punct(_))))
             .map_or(ast.span(n), |k| ast.token_span(k));
         let sym = ast.one_line(at);
-        let name = match self.env.root(t) {
-            Ty::Param(_) => {
-                let tn = self.name_of(t);
-                format!("`{iface}.{member}` through the bound on `{tn}`")
-            }
-            Ty::Named(Def::Pkg { .. }, _) => {
-                let imp = self.env.impl_for(t, &Def::Prelude(iface))?;
-                let it = imp.methods.get(member)?;
-                if self.marked(it) {
-                    return None;
-                }
-                format!("`{}.{member}`", self.name_of(t))
-            }
-            // A library type's operator runs a library method, which no
-            // marker covers (NA-2).
-            Ty::Named(Def::Std(..), _) => format!("`{}.{member}`", self.name_of(t)),
-            _ => return None,
-        };
+        let name = self.unmarked_member(t, iface, member)?;
         Site::calls(
             at,
             format!("this `{sym}` calls {name}, which is not marked `@noalloc`"),

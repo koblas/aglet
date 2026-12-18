@@ -6,10 +6,14 @@
 // section 13; the interpreter's natives are keyed by the same owner and name.
 
 impl Int
+@noalloc
 fn abs(self) -> Natural
+@noalloc
 fn min(self, other: Int) -> Int
+@noalloc
 fn max(self, other: Int) -> Int
 fn clamp(self; low: Int, high: Int) -> Int
+@noalloc
 fn pow(self, exponent: Natural) -> Int
 fn checked_div(self, divisor: Int) -> Option<Int>
 fn checked_rem(self, divisor: Int) -> Option<Int>
@@ -17,10 +21,14 @@ fn to_float(self) -> Float
 Int.parse(text: String) -> Option<Int>
 
 impl Float
+@noalloc
 fn abs(self) -> Float
+@noalloc
 fn min(self, other: Float) -> Float
+@noalloc
 fn max(self, other: Float) -> Float
 fn sqrt(self) -> Float
+@noalloc
 fn pow(self, exponent: Float) -> Float
 fn is_nan(self) -> Bool
 fn is_finite(self) -> Bool
@@ -30,7 +38,9 @@ fn trunc(self) -> Option<Int>
 Float.parse(text: String) -> Option<Float>
 
 impl String
+@noalloc
 fn len(self) -> Natural
+@noalloc
 fn is_empty(self) -> Bool
 fn contains(self, part: String) -> Bool
 fn starts_with(self, prefix: String) -> Bool
@@ -48,7 +58,9 @@ fn scalars(self) -> List<Int>
 fn to_bytes(self) -> Bytes
 
 impl Bytes
+@noalloc
 fn len(self) -> Natural
+@noalloc
 fn get(self, index: Int) -> Option<Byte>
 fn slice(self; from: Int, to: Int) -> Bytes
 fn compact(self) -> Bytes
@@ -57,8 +69,11 @@ Bytes.zeroed(size: Natural) -> Bytes
 fn to_string(self) -> Option<String>
 
 impl<T> List<T>
+@noalloc
 fn len(self) -> Natural
+@noalloc
 fn is_empty(self) -> Bool
+@noalloc
 fn get(self, index: Int) -> Option<T>
 fn first(self) -> Option<T>
 fn last(self) -> Option<T>
@@ -91,8 +106,11 @@ impl<K: Ord, V> Map<K, V>
 Map.from(pairs: List<(K, V)>) -> Map<K, V>
 
 impl<K, V> Map<K, V>
+@noalloc
 fn len(self) -> Natural
+@noalloc
 fn is_empty(self) -> Bool
+@noalloc
 fn get(self, key: K) -> Option<V>
 fn has(self, key: K) -> Bool
 fn insert(mut self, key: K, value: V)
@@ -106,7 +124,9 @@ impl<T: Ord> Set<T>
 Set.from(items: List<T>) -> Set<T>
 
 impl<T> Set<T>
+@noalloc
 fn len(self) -> Natural
+@noalloc
 fn is_empty(self) -> Bool
 fn has(self, item: T) -> Bool
 fn insert(mut self, item: T)
@@ -118,16 +138,22 @@ fn to_list(self) -> List<T>
 fn seq(self) -> Seq<T>
 
 impl<T> Option<T>
+@noalloc
 fn is_some(self) -> Bool
+@noalloc
 fn is_none(self) -> Bool
+@noalloc
 fn or(self, fallback: T) -> T
 fn map<U>(self, f: fn(T) -> U) -> Option<U>
 fn and_then<U>(self, f: fn(T) -> Option<U>) -> Option<U>
 fn ok_or<E>(self, error: E) -> Result<T, E>
 
 impl<T, E> Result<T, E>
+@noalloc
 fn is_ok(self) -> Bool
+@noalloc
 fn is_err(self) -> Bool
+@noalloc
 fn or(self, fallback: T) -> T
 fn ok(self) -> Option<T>
 fn map<U>(self, f: fn(T) -> U) -> Result<U, E>
