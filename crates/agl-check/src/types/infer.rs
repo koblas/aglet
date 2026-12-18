@@ -2128,6 +2128,44 @@ impl Walk<'_, '_> {
         None
     }
 
+    /// `contract-clause-not-pure` at the first name in `requires` or
+    /// `ensures` clause `c` that is a capability, a task or a resource
+    /// (DOC-SPEC 12; decisions CP-1, CP-3). Called as the clause closes, so
+    /// the frames end at its function. An interface impl's `requires` is
+    /// `contract-impl-requires-forbidden`'s alone (CP-5).
+    fn clause_purity(&mut self, c: u32) {
+        let requires = self.ast.has_keyword(c, Keyword::Requires);
+        if !requires && !self.ast.has_keyword(c, Keyword::Ensures) {
+            return;
+        }
+        if requires {
+            let mut up = self.frames.iter().rev();
+            let iface_impl = up
+                .find(|f| f.kind == Some(SyntaxKind::FnDecl))
+                .and_then(|_| up.next())
+                .is_some_and(|o| {
+                    o.kind == Some(SyntaxKind::ImplDecl)
+                        && self.ast.has_keyword(o.node, Keyword::For)
+                });
+            if iface_impl {
+                return;
+            }
+        }
+        let Some((n, t, what)) = self.first_impure_name(c, true) else {
+            return;
+        };
+        let shown = self.shown_name(n);
+        let tn = self.name_of(&t);
+        let kw = if requires { "requires" } else { "ensures" };
+        self.error(
+            "contract-clause-not-pure",
+            self.ast.span(n),
+            format!(
+                "this `{kw}` clause names `{shown}`, {what} (`{tn}`): a contract must be pure, so it may read only plain values and handles"
+            ),
+        );
+    }
+
     fn operand_expect(
         &self,
         op: Option<Punct>,
@@ -2463,6 +2501,7 @@ impl Walk<'_, '_> {
                 Ty::Unit
             }
             SyntaxKind::Clause => {
+                self.clause_purity(n);
                 if self.ast.has_keyword(n, Keyword::Ensures) {
                     self.ensures = self.ensures.saturating_sub(1);
                 }

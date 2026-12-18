@@ -1,0 +1,14 @@
+module app
+
+// DOC-SPEC 12: a package item named `result` keeps its own meaning in
+// `ensures` (OL-2), so naming it in a function whose result is a resource
+// names no resource.
+pub resource type Feed = { id: Int }
+
+fn result() -> Bool { true }
+
+pub fn made(n: Int) -> Feed
+  ensures result()
+{
+  Feed(n)
+}
