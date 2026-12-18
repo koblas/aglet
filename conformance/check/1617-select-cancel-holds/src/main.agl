@@ -1,0 +1,64 @@
+module app
+
+// A resource given away only in a `select` arm is still held when the
+// `select` is cancelled: no arm runs and the value is `Err(Cancelled)`
+// (DOC-SPEC 11 select rule 8, decision SEL-7). Returned without `?`, that
+// path leaves normally, so E0500 names the `select` as where it is held.
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pick(io: Io, a: Receiver<Int>) -> Result<Option<Sink>, Cancelled> {
+  let s = Sink("s")
+  return select {
+    _ = a.recv(io) => Some(s),
+  }
+}
+
+// Bound first, the same path leaves at the `return`.
+fn bound(io: Io, a: Receiver<Int>) -> Result<Option<Sink>, Cancelled> {
+  let s = Sink("s")
+  let r = select {
+    _ = a.recv(io) => Some(s),
+  }
+  return r
+}
+
+// Held on every path, not only the cancelled one: no note on the `select`.
+fn kept(io: Io, a: Receiver<Int>) -> Result<String, Cancelled> {
+  let s = Sink("s")
+  return select {
+    _ = a.recv(io) => s.name,
+  }
+}
+
+// An arm that gives the value away and then leaves does not go on: no note.
+fn diverges(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
+  let s = Sink("s")
+  let r = select {
+    _ = a.recv(io) => {
+      let _ = s.finish()
+      return Ok(1)
+    },
+  }
+  match r {
+    Err(e) => return Err(e),
+  }
+}
+
+// Two fields of one value held on the cancelled path, in its own finishing
+// method (RS-25): one note names both.
+resource type Pair requires close = { a: Sink, b: Sink }
+
+impl Pair {
+  fn close(take self, io: Io, c: Receiver<Int>) -> Result<Int, Cancelled> {
+    select {
+      _ = c.recv(io) => {
+        let _ = self.a.finish()
+        self.b.finish()
+      },
+    }
+  }
+}

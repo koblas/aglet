@@ -86,6 +86,20 @@
             "line": 56
           }
         }
+      },
+      {
+        "message": "if this `select` is cancelled, no arm runs and `out` is still held",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 49
+          }
+        }
       }
     ],
     "severity": "error",
