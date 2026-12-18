@@ -513,8 +513,6 @@ receives `t.io` where it would receive the real `Io`.
   `agl test --all` and `agl test --copies` exit with status 2.
 - `agl bench` is not built yet, and is not in the binary. A bench and its
   `@budget` are checked and never measured.
-- `@noalloc` is read and its position is checked. The body is not checked for
-  allocation.
 
 ## Look it up
 

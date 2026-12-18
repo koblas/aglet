@@ -1,0 +1,75 @@
+module app
+
+// DOC-SPEC 10: an operator through a bound runs a method no `@noalloc`
+// covers (decision NA-5). A type that grows its own arguments has its own
+// error, and its values get no second report.
+pub type Nest<T> =
+  | Flat(value: T)
+  | Deep(inner: Nest<List<T>>)
+
+@noalloc
+pub fn sum<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+@noalloc
+pub fn flat(n: Int) -> Nest<Int> {
+  Flat(n)
+}
+
+// Types that double or branch their arguments, alone or through each
+// other, and one that also reaches itself: each has its error alone.
+pub type Twice<T> =
+  | One(value: T)
+  | Two(inner: Twice<(T, T)>)
+
+@noalloc
+pub fn one(n: Int) -> Twice<Int> {
+  One(n)
+}
+
+pub type Fork<T> =
+  | Tip(value: T)
+  | Split(a: Fork<List<T>>, b: Fork<Option<T>>)
+
+@noalloc
+pub fn tip(n: Int) -> Fork<Int> {
+  Tip(n)
+}
+
+pub type Ping<T> =
+  | PingOn(b: Pong<T>)
+  | PingEnd
+
+pub type Pong<T> =
+  | PongOn(a: Ping<List<T>>, c: Ping<(T, T)>)
+  | PongEnd
+
+@noalloc
+pub fn ping() -> Ping<Int> { PingEnd }
+
+pub type Both<T> =
+  | Wider(x: Both<List<T>>)
+  | Same(y: Both<T>)
+  | Done
+
+@noalloc
+pub fn done() -> Both<Int> { Done }
+
+// A recursive sum that holds a type that grows is still reported.
+pub type Wrap =
+  | Wrapped(f: Fork<Int>, w: Wrap)
+  | Bare
+
+@noalloc
+pub fn bare() -> Wrap { Bare }
+
+// A literal that reads `self` captures it.
+pub type Point = { x: Int }
+
+impl Point {
+  @noalloc
+  pub fn reader(self) -> fn() -> Int {
+    fn() -> Int { self.x }
+  }
+}

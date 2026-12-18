@@ -2,7 +2,7 @@
 
 # `contract` diagnostics
 
-The `contract` area covers `requires`, `ensures` and interval proofs. It has 6 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `contract` area covers `requires`, `ensures` and interval proofs. It has 7 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `contract-impl-requires-forbidden` { #contract-impl-requires-forbidden }
 
@@ -75,3 +75,15 @@ Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must
 **Fix.** take the divisor as `Positive`, or guard it, as in `if b != 0 { a / b } else { 0 }`.
 
 **Look it up.** `agl explain contract-divisor-zero`
+
+## `contract-allocation-forbidden` { #contract-allocation-forbidden }
+
+`@noalloc` function allocates
+
+A function or method marked `@noalloc` does not allocate, in its body or its `requires` and `ensures` clauses. These allocate: a list literal, the empty one included; an f-string with a placeholder; a closure that captures a binding; a value of a recursive sum type, as built (`Some(c)` allocates when `c`'s type holds an `Option` of itself); a call of a function or method not marked `@noalloc`, every library function included, and a call through a function value, an interface or a bound; an operator that runs an `impl` method not marked; and a `for` over a `Seq`. A call of a marked function allocates nothing here: its own body is checked. `todo` and an `assert`'s message are built only on the way to a trap, and are not checked.
+
+**Example.** `@noalloc fn total(xs: List<Int>) -> Int { xs.len() }`, or `@noalloc fn show(n: Int) -> String { f"{n}" }`.
+
+**Fix.** compute the value without allocating, as with a `for` over the list, or remove `@noalloc`.
+
+**Look it up.** `agl explain contract-allocation-forbidden`

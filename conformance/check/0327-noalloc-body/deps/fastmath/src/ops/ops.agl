@@ -1,0 +1,6 @@
+module fastmath.ops
+
+@noalloc
+pub fn double(n: Int) -> Int {
+  n * 2
+}

@@ -338,10 +338,40 @@ src/main.agl:8:22-8:27: error[name-type-deprecated] `Cents` is deprecated: use M
 ### The other attributes
 
 `@deprecated` is one of three attributes; the list is closed, and a program
-cannot add one. `@noalloc` sits above a function or a method and states that
-it does not allocate. `agl` reads `@noalloc` and checks where it sits, and
-does not yet check the body: see [Not built yet](#not-built-yet). `@budget`
-sits above a bench, which [Tests](tests.md#benches) covers.
+cannot add one. `@budget` sits above a bench, which [Tests](tests.md#benches)
+covers. `@noalloc` sits above a function or a method and states that it does
+not allocate, directly or through anything it calls. Building a `List`, an
+f-string, a closure that captures, a value of a recursive sum type and a call
+to a function not marked `@noalloc` all allocate. Each is
+`contract-allocation-forbidden`:
+
+```rust title="AGL, rejected"
+module app
+
+@noalloc
+pub fn clamp(n: Int; low: Int) -> Int {
+  if n < low {
+    low
+  } else {
+    n
+  }
+}
+
+@noalloc
+pub fn pair(n: Int) -> List<Int> {
+  [n, clamp(n, low: 0)]
+}
+```
+
+```text title="agl check"
+src/main.agl:14:3-14:24: error[contract-allocation-forbidden] this list literal allocates, and `pair` is marked `@noalloc`
+  related 12:1-12:9: `pair` is marked `@noalloc` here
+  docs: agl explain contract-allocation-forbidden
+```
+
+The call to `clamp` is accepted because `clamp` is marked too. No library
+function is marked yet, so a call such as `xs.len()` counts as allocating
+inside a `@noalloc` body; the function drops the attribute or avoids the call.
 
 The three attribute mistakes each have a diagnostic. This file has all three:
 
@@ -529,12 +559,6 @@ are `foreign-function-keyword`, and `&x`, `*p` and `&mut x` are
 `foreign-reference-pointer`. [Deliberate omissions](omissions.md) lists the
 others. AGL has no default arguments, no variadic parameters and no
 overloading: a second function takes a second name.
-
-## Not built yet
-
-- `@noalloc` is read and its position is checked, and the body is not checked
-  for allocation: a `@noalloc` function that builds a `List<String>` passes
-  `agl check` and runs.
 
 ## Look it up
 

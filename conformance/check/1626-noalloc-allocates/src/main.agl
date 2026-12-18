@@ -1,0 +1,189 @@
+module app
+
+import std.time
+
+// DOC-SPEC 10: a `@noalloc` function must not allocate
+// (contract-allocation-forbidden): one report per site.
+pub type Tree =
+  | Leaf
+  | Node(left: Tree, right: Tree)
+
+pub type Money = { cents: Int }
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.cents + other.cents)
+  }
+}
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+fn plain(n: Int) -> Int { n }
+
+@noalloc
+pub fn lists(n: Int) -> Int {
+  let xs: List<Int> = []
+  let m = Map.from([(n, n)])
+  return xs.len() + m.len()
+}
+
+@noalloc
+pub fn texts(n: Int) -> String { f"n = {n}" }
+
+@noalloc
+pub fn closures(n: Int) -> fn(Int) -> Int {
+  fn(k: Int) -> Int { k + n }
+}
+
+@noalloc
+pub fn trees(n: Int) -> Tree {
+  Node(left: Leaf, right: Leaf)
+}
+
+@noalloc
+pub fn calls(xs: List<Int>, f: fn(Int) -> Int, n: Int) -> Int {
+  xs.len() + f(n) + plain(n)
+}
+
+@noalloc
+pub fn dispatch<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+@noalloc
+pub fn summed(a: Money; b: Money) -> Money {
+  a + b
+}
+
+impl Sub for Money {
+  fn sub(self, other: Money) -> Money {
+    Money(self.cents - other.cents)
+  }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering { Equal }
+}
+
+@noalloc
+pub fn less(a: Money; b: Money) -> Bool {
+  a < b
+}
+
+@noalloc
+pub fn spent(a: Money; b: Money) -> Money {
+  a - b
+}
+
+// A library type's operator runs a library method (decision NA-5).
+@noalloc
+pub fn std_ops(a: time.Duration, x: time.Instant; b: time.Duration, y: time.Instant) -> Bool {
+  a + b < a || x < y
+}
+
+// Iterating a `Seq` allocates (decision NA-9).
+@noalloc
+pub fn walked(xs: List<Int>) -> Int {
+  var t = 0
+  for x in xs.seq() {
+    t = t + x
+  }
+  return t
+}
+
+// The argument of an unmarked call is its own site.
+@noalloc
+pub fn nested(n: Int) -> Int {
+  plain([n].len())
+}
+
+@noalloc
+pub fn block(n: Int) -> String {
+  f"""
+      n = {n}"""
+}
+
+// Each capturing literal is a site, a nested one included.
+@noalloc
+pub fn nested_capture(n: Int) -> fn() -> fn() -> Int {
+  fn() -> fn() -> Int {
+    fn() -> Int { n }
+  }
+}
+
+// Recursive sum values, judged on the type as built (decision NA-10).
+@noalloc
+pub fn leaf() -> Tree { Leaf }
+
+pub type Even =
+  | Zero
+  | NextE(odd: Odd)
+
+pub type Odd =
+  | NextO(even: Even)
+
+@noalloc
+pub fn odd() -> Odd {
+  NextO(Zero)
+}
+
+pub type Bin<T> =
+  | Tip
+  | Fork(left: Bin<T>, value: T, right: Bin<T>)
+
+@noalloc
+pub fn tip() -> Bin<Int> { Tip }
+
+pub type Chain = { v: Int, next: Option<Chain> }
+
+@noalloc
+pub fn linked(c: Chain) -> Option<Chain> {
+  Some(c)
+}
+
+pub type Rose =
+  | Rose(kids: List<Rose>)
+
+@noalloc
+pub fn rose(kids: List<Rose>) -> Rose {
+  Rose(kids)
+}
+
+// A larger argument that does not grow leaves the type recursive.
+pub type Spin<T> =
+  | Lift(x: Spin<Option<Int>>)
+  | Keep(y: Spin<T>)
+  | Stop
+
+@noalloc
+pub fn stop() -> Spin<Int> { Stop }
+
+// A clause is walked like the body (decision NA-7).
+@noalloc
+pub fn guarded(n: Int) -> Int
+  requires f"{n}" != ""
+{ n }
+
+// Recovery: an unknown callee and a capture already reported get no
+// second report.
+@noalloc
+pub fn unknown(n: Int) -> Int {
+  missing(n)
+}
+
+pub resource type Handle = { id: Int }
+
+@noalloc
+pub fn held(h: Handle) -> fn() -> Int {
+  fn() -> Int { h.id }
+}
+
+@noalloc
+fn ticks(c: Clock) -> Int { 0 }
+
+@noalloc
+pub fn clocked(c: Clock) -> fn() -> Int {
+  fn() -> Int { ticks(c) }
+}

@@ -1,0 +1,43 @@
+module app
+
+// DOC-SPEC 10: an operator whose `impl` method is marked `@noalloc`
+// allocates nothing (decision NA-5), and an `Option` that holds another
+// `Option` is not a recursive sum (decision NA-10).
+pub type Money = { cents: Int }
+
+impl Add for Money {
+  @noalloc
+  fn add(self, other: Money) -> Money {
+    Money(self.cents + other.cents)
+  }
+}
+
+@noalloc
+pub fn summed(a: Money; b: Money) -> Money {
+  a + b
+}
+
+pub type Grade = { n: Int }
+
+impl Ord for Grade {
+  @noalloc
+  fn cmp(self, other: Grade) -> Ordering {
+    if self.n < other.n {
+      Less
+    } else if self.n == other.n {
+      Equal
+    } else {
+      Greater
+    }
+  }
+}
+
+@noalloc
+pub fn lower(a: Grade; b: Grade) -> Bool {
+  a < b
+}
+
+@noalloc
+pub fn wrapped(n: Int) -> Option<Option<Int>> {
+  Some(Some(n))
+}

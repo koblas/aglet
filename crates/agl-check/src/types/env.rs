@@ -48,6 +48,13 @@ pub(crate) const MAX_BASE_NODES: usize = 1024;
 /// [`MAX_DEPTH`].
 const MAX_WRITTEN_DEPTH: usize = agl_syntax::MAX_DEPTH as usize;
 
+/// How many nodes larger than the sum a part [`Env::recursive_sum`]
+/// follows may be.
+const RECURSIVE_SUM_NODES: usize = 64;
+
+/// How many parts [`Env::recursive_sum`] looks at.
+const RECURSIVE_SUM_STEPS: usize = 4096;
+
 /// How a refinement declaration's chain of bases ends ([`Env::chain`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ChainEnd {
@@ -2151,6 +2158,72 @@ impl<'a> Env<'a> {
             out.extend(c.fields.iter().map(|(_, ft)| super::ty::subst(ft, &map, 0)));
         }
         Some(out)
+    }
+
+    /// Whether `t` is a recursive sum type as instantiated: a sum (a
+    /// package or std one, `Option`, `Result`) that reaches `t` itself
+    /// through a payload, a field, a tuple, a refinement's base or a
+    /// prelude type's argument (design 638, decision NA-10).
+    ///
+    /// The walk is bounded by cost, not depth: a part more than
+    /// [`RECURSIVE_SUM_NODES`] nodes larger than `t` is not followed, and
+    /// after [`RECURSIVE_SUM_STEPS`] parts the answer is what was found so
+    /// far. Either limit is reached only past a type that grows. When that
+    /// part is an instance of `t`'s own package declaration, the
+    /// declaration grows its arguments and has its own
+    /// `type-instantiation-unbounded`, so `t` is not one (NA-13).
+    pub(crate) fn recursive_sum(&self, t: &Ty) -> bool {
+        let (own, start) = match t {
+            Ty::Named(d @ Def::Prelude("Option" | "Result"), args) => (d, args.clone()),
+            Ty::Named(d, _) => match self.payloads(t) {
+                Some(ps) => (d, ps),
+                None => return false,
+            },
+            _ => return false,
+        };
+        let size = nodes(t);
+        let cap = size.saturating_add(RECURSIVE_SUM_NODES);
+        let mut seen = std::collections::HashSet::new();
+        let mut work = start;
+        let mut hit = false;
+        let mut steps = 0;
+        while let Some(x) = work.pop() {
+            steps += 1;
+            if steps > RECURSIVE_SUM_STEPS {
+                break;
+            }
+            if &x == t {
+                hit = true;
+                continue;
+            }
+            if over_nodes(&x, &mut { cap }) {
+                if matches!(&x, Ty::Named(d @ Def::Pkg { .. }, _) if d == own) {
+                    return false;
+                }
+                continue;
+            }
+            if !seen.insert(x.clone()) {
+                continue;
+            }
+            let next: Vec<Ty> = match &x {
+                Ty::Named(Def::Prelude(_), args) => args.clone(),
+                Ty::Named(_, args) => {
+                    if let Some(b) = self.refinement_base(&x) {
+                        vec![b]
+                    } else if let Some(fs) = self.fields(&x) {
+                        fs.into_iter().map(|(_, f)| f).collect()
+                    } else if let Some(ps) = self.payloads(&x) {
+                        ps
+                    } else {
+                        args.clone()
+                    }
+                }
+                Ty::Tuple(ts) | Ty::Union(ts) => ts.clone(),
+                _ => Vec::new(),
+            };
+            work.extend(next);
+        }
+        hit
     }
 
     /// Whether a value of `t` is, or holds, a resource or a task (spec

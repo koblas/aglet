@@ -38,6 +38,7 @@ mod exhaust;
 mod interval;
 mod join;
 mod linear;
+mod noalloc;
 mod old;
 mod pattern;
 mod reach;
@@ -669,6 +670,7 @@ pub(crate) fn check_file(
         drive(&mut w, ast.tree(), root);
     }
     w.finish();
+    w.noalloc();
     w.facts.bindings = (w.bindings.iter())
         .map(|(&id, t)| (id, w.tab.settle(t)))
         .collect();

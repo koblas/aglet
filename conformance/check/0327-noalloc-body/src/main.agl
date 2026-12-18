@@ -1,0 +1,185 @@
+module app
+
+import fastmath.ops
+
+// DOC-SPEC 10: a `@noalloc` function does not allocate. Arithmetic,
+// records, non-recursive variants, matching, plain string literals and
+// calls to other `@noalloc` functions allocate nothing.
+pub type Point = { x: Int, y: Int }
+
+pub type Shape =
+  | Dot
+  | Box(w: Int, h: Int)
+
+@noalloc
+pub fn area(s: Shape) -> Int {
+  match s {
+    Dot => 0,
+    Box(w, h) => w * h,
+  }
+}
+
+@noalloc
+pub fn moved(p: Point, by: Int) -> Point {
+  Point(x: p.x + by, y: p.y + by)
+}
+
+@noalloc
+pub fn label(n: Int) -> String {
+  if n > 0 {
+    "positive"
+  } else {
+    "other"
+  }
+}
+
+@noalloc
+pub fn first(n: Int) -> Option<Int> {
+  if n > 0 {
+    Some(n)
+  } else {
+    None
+  }
+}
+
+// A call to itself and to another marked function.
+@noalloc
+pub fn fact(n: Int) -> Int {
+  if n <= 1 {
+    1
+  } else {
+    n * fact(n - 1)
+  }
+}
+
+@noalloc
+pub fn both(p: Point) -> Int {
+  area(Box(w: p.x, h: p.y)) + fact(3)
+}
+
+impl Point {
+  @noalloc
+  pub fn sum(self) -> Int {
+    self.x + self.y
+  }
+
+  @noalloc
+  pub fn twice(self) -> Int {
+    self.sum() * 2
+  }
+}
+
+// Iterating a list or a range allocates nothing (decision NA-9).
+@noalloc
+pub fn total(xs: List<Int>) -> Int {
+  var t = 0
+  for x in xs {
+    t = t + x
+  }
+  for i in 0..<3 {
+    t = t + i
+  }
+  return t
+}
+
+// A function literal that captures nothing.
+@noalloc
+pub fn picker(n: Int) -> fn(Int) -> Int {
+  let f = fn(k: Int) -> Int { k + 1 }
+  return f
+}
+
+// A clause is walked like the body (decision NA-7); this one allocates
+// nothing.
+@noalloc
+pub fn bounded(i: Int; n: Int) -> Int
+  requires i >= 0 && i < n
+{ i }
+
+// `old` in an `ensures` is not a call.
+@noalloc
+pub fn kept(n: Int) -> Int
+  ensures result == old(n)
+{ n }
+
+// `==` is structural, never a call (decision NA-5).
+pub type Bag = { items: List<Int> }
+
+@noalloc
+pub fn same(a: Bag; b: Bag) -> Bool {
+  a == b
+}
+
+// Block strings are built at compile time.
+@noalloc
+pub fn banner() -> String {
+  """
+      hello"""
+}
+
+// Iterating a set or a map allocates nothing (decision NA-9).
+@noalloc
+pub fn counted(s: Set<Int>, m: Map<Int, Int>) -> Int {
+  var t = 0
+  for x in s {
+    t = t + x
+  }
+  for (k, v) in m {
+    t = t + k + v
+  }
+  return t
+}
+
+// The trap path is not walked (decision NA-8).
+@noalloc
+pub fn checked(n: Int) -> Int {
+  assert n > 0, f"bad {n}"
+  return n
+}
+
+@noalloc
+pub fn later(n: Int) -> Int {
+  todo()
+}
+
+pub type Fail = | Fail
+
+@noalloc
+pub fn tried(r: Result<Int, Fail>) -> Result<Int, Fail> {
+  let _ = r?
+  return Err(Fail)
+}
+
+// Conversions, newtypes and refinements are language forms (decision
+// NA-12).
+pub type UserId = new Int
+
+pub type Percent = Int in 0..=100
+
+@noalloc
+pub fn widened(n: Int32) -> Int {
+  Int(n) + 1
+}
+
+@noalloc
+pub fn wrapped(n: Int) -> Int {
+  let id = UserId(n)
+  return id.value
+}
+
+@noalloc
+pub fn pct(n: Int) -> Option<Percent> {
+  Percent.of(n)
+}
+
+// A dependency's function marked `@noalloc` counts as marked (decision
+// NA-11).
+@noalloc
+pub fn doubled(n: Int) -> Int {
+  ops.double(n)
+}
+
+// An unmarked function may allocate.
+pub fn listed(n: Int) -> List<Int> {
+  [n, n]
+}

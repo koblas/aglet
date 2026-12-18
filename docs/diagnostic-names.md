@@ -42,12 +42,12 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 
 | | |
 | --- | --- |
-| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 147 (E0923 and E0924 are not in the spec yet, ruling #554) |
-| Codes in the spec but not implemented | 4 (E0340, E0730, E0920, E0922) |
+| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 148 (E0923 and E0924 are not in the spec yet, ruling #554) |
+| Codes in the spec but not implemented | 3 (E0340, E0920, E0922) |
 | Codes mapped | 151 |
 | Rows (causes) | 264 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code) |
 | Distinct names | 263 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 258 (the 5 for the four unimplemented codes are not registered) |
+| Names in the registry | 259 (the 4 for the three unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
 
 Retired by #634 (attributes, D-56, D-57): `name-deprecated-replacement-invalid` (the replacement
@@ -138,8 +138,8 @@ These are the ones where keeping to the shape cost clarity.
 - **In the registry, not assigned by the spec** (all marked `provisional`): E0009, E0014, E0015,
   E0016, E0017, E0018, E0019, E0049, E0050, E0051, E0052, E0053, E0054, E0056, E0057, E0058, E0059,
   E0060.
-- **In the spec, not implemented**: E0340 (`todo` in a release build), E0730 (`noalloc` violated), E0920 (lock file missing or out of date), E0922 (package does not
-  match its hash). They have rows with no emission site.
+- **In the spec, not implemented**: E0340 (`todo` in a release build), E0920 (lock file missing
+  or out of date), E0922 (package does not match its hash). They have rows with no emission site.
 - **E0830 is not a checker diagnostic.** `agl-interp/src/forall.rs:contract` writes its name into
   the text of a failing test's report.
 - **CLI errors have no code.** `agl` prints errors such as `agl: … not a package (no agl.toml)`,
@@ -422,7 +422,7 @@ matches the `format-` prefix.
 | E0702 | `matching` pattern outside the subset or too large | `contract-matching-pattern-invalid` | `agl-check/src/types/refine_decl.rs:pattern` | yes |
 | E0710 | integer divisor may be zero | `contract-divisor-zero` | `agl-check/src/types/refine_decl.rs:fault_diagnostic`, `agl-check/src/types/infer/interval.rs:divisors` | yes |
 | E0720 | impure expression in a contract | `contract-clause-not-pure` | `agl-check/src/types/infer.rs:clause_purity` | yes |
-| E0730 | `noalloc` function allocates | `contract-allocation-forbidden` | (not implemented) | yes |
+| E0730 | `noalloc` function allocates | `contract-allocation-forbidden` | `agl-check/src/types/infer/noalloc.rs:noalloc_fn` | yes |
 | E0800 | `Test` named outside a test file | `test-type-forbidden` | `agl-check/src/scope.rs:test_upper` | yes |
 | E0800 | bench outside `spec/` | `test-bench-misplaced` | `agl-check/src/test_fns.rs:benches` | yes |
 | E0801 | import of a module that holds only test files | `test-module-import-forbidden` | `agl-check/src/imports.rs:resolve` | yes |

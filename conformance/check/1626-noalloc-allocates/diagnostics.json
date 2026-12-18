@@ -1,0 +1,1347 @@
+[
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this list literal allocates, and `lists` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`lists` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Map.from`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`lists` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this list literal allocates, and `lists` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`lists` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `List.len`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`lists` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Map.len`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`lists` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this f-string allocates, and `texts` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`texts` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this closure captures `n`, so it allocates, and `closures` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`closures` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Node` builds a value of the recursive type `Tree`, which allocates, and `trees` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`trees` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Leaf` builds a value of the recursive type `Tree`, which allocates, and `trees` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`trees` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Leaf` builds a value of the recursive type `Tree`, which allocates, and `trees` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`trees` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `List.len`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`calls` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `f`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`calls` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `plain`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`calls` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Sized.size`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`dispatch` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `+` calls `Money.add`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`summed` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `<` calls `Money.cmp`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`less` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `-` calls `Money.sub`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`spent` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 75
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 75
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `+` calls `time.Duration.add`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`std_ops` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 81
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 81
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `<` calls `time.Duration.cmp`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`std_ops` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 81
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 81
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `<` calls `time.Instant.cmp`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`std_ops` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 81
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 81
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `for` over a `Seq` allocates, and `walked` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 87
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 87
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `List.seq`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 87
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 87
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `plain`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nested` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 97
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 97
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this list literal allocates, and `nested` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nested` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 97
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 97
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `List.len`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nested` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 97
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 97
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this f-string allocates, and `block` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`block` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 102
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 102
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this closure captures `n`, so it allocates, and `nested_capture` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nested_capture` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 109
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 109
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 111
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this closure captures `n`, so it allocates, and `nested_capture` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nested_capture` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 109
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 109
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Leaf` builds a value of the recursive type `Tree`, which allocates, and `leaf` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`leaf` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 117
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 117
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 118
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `NextO` builds a value of the recursive type `Odd`, which allocates, and `odd` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`odd` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 129
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Zero` builds a value of the recursive type `Even`, which allocates, and `odd` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`odd` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 129
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Tip` builds a value of the recursive type `Bin<Int>`, which allocates, and `tip` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`tip` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 136
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 136
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 137
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Some` builds a value of the recursive type `Option<Chain>`, which allocates, and `linked` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`linked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 141
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 141
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 143
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 143
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Rose` builds a value of the recursive type `Rose`, which allocates, and `rose` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`rose` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 149
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 149
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 151
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 151
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Stop` builds a value of the recursive type `Spin<Int>`, which allocates, and `stop` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`stop` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 160
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 160
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 161
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 161
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this f-string allocates, and `guarded` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`guarded` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 164
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 164
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 166
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 166
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 173
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 173
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `h`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 180
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 180
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 180
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 180
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `c`, a capability (`Clock`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 188
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 188
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 188
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 188
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `t.equal`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`same` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 5
+          },
+          "file": "src/main_test.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 7
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  }
+]
