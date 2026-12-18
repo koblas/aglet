@@ -54,6 +54,9 @@ pub(super) struct Facts {
     /// Spans of the values that have E0330: the temporaries under one
     /// (`make()?` in `make()?.w`) have that report (decision RS-25b).
     unused_values: HashSet<Span>,
+    /// Spans of E0330 body tails that a leaving deferred call would drop
+    /// once returned: their `return it` fix is for review (decision RS-28).
+    dropped_tails: HashSet<Span>,
     /// Calls, `?`s and tuple literals whose value must be finished, with
     /// their type: dropped unbound, each is E0500 (decision RS-25b).
     temps: HashMap<u32, Ty>,
@@ -271,6 +274,10 @@ struct Carried {
     node: u32,
     /// The groups of the live slots given away into it.
     groups: Vec<usize>,
+    /// The span of the E0330 on a body tail carried only as its `return
+    /// it` fix would make it: a leaving deferred call marks that fix for
+    /// review and reports nothing (decision RS-28).
+    unused_tail: Option<Span>,
 }
 
 /// A loop being walked: the scope depth of its body and the paths that
@@ -395,7 +402,9 @@ impl Walk<'_, '_> {
         // An unused resource binding keeps E0161 alone (FL-6), but its fix
         // to `_` would drop the resource: the writer reviews it.
         for d in self.out.iter_mut() {
-            if d.code == "name-binding-unused" && self.lin.owned.contains(&d.span) {
+            if (d.code == "name-binding-unused" && self.lin.owned.contains(&d.span))
+                || (d.code == "call-return-missing" && self.lin.dropped_tails.contains(&d.span))
+            {
                 for f in &mut d.fixes {
                     f.applicability = Applicability::Review;
                 }
@@ -1487,18 +1496,23 @@ impl Flow<'_, '_, '_> {
     /// must be finished. `before` is the state and slot count before the
     /// walk: a slot counts when it was live then or was made by the walk
     /// (a `let` in a branch block, an arm's binding), and its binding has
-    /// no report. `None` when it carries neither.
+    /// no report. `None` when it carries neither. A body tail with E0330
+    /// (on `v` or a parenthesis around it) is read as the `return` its fix
+    /// would make it, and marked `unused_tail` (decision RS-28).
     fn carries(&self, v: u32, before: &(State, usize)) -> Option<Carried> {
         let ast = self.w.ast;
         let (st, made) = before;
         let held = st.as_ref()?;
         // The value itself, for the report's span and type.
+        let unused = |e: u32| self.w.lin.unused_values.contains(&ast.span(e));
         let mut v = v;
+        let mut tail = unused(v).then(|| ast.span(v));
         while matches!(
             ast.kind(v),
             Some(SyntaxKind::ParenExpr | SyntaxKind::ExprStmt)
         ) {
             v = ast.nodes(v).next()?;
+            tail = tail.or_else(|| unused(v).then(|| ast.span(v)));
         }
         let mut groups: Vec<usize> = Vec::new();
         let mut found = false;
@@ -1506,7 +1520,7 @@ impl Flow<'_, '_, '_> {
         while let Some(e) = work.pop() {
             let Some(kind) = ast.kind(e) else { continue };
             // A value with E0330 has that report.
-            if self.w.lin.unused_values.contains(&ast.span(e)) {
+            if e != v && unused(e) {
                 continue;
             }
             let kids = || {
@@ -1589,7 +1603,11 @@ impl Flow<'_, '_, '_> {
                 _ => {}
             }
         }
-        found.then_some(Carried { node: v, groups })
+        found.then_some(Carried {
+            node: v,
+            groups,
+            unused_tail: tail,
+        })
     }
 
     /// Whether a scope from depth `from` on has deferred calls.
@@ -1624,6 +1642,10 @@ impl Flow<'_, '_, '_> {
             .filter_map(|(_, c)| c.clone())
             .collect();
         for c in dropped {
+            if let Some(at) = c.unused_tail {
+                self.w.lin.dropped_tails.insert(at);
+                continue;
+            }
             self.reported.extend(c.groups.iter().copied());
             if !self.w.lin.carried_seen.insert(c.node) {
                 continue;
@@ -2695,6 +2717,7 @@ fn given_place(ast: Ast<'_>, v: u32) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use crate::{PackageSource, check_package};
+    use agl_syntax::diag::Applicability;
 
     /// The codes `src` reports, in order.
     fn codes(src: &str) -> Vec<&'static str> {
@@ -2711,9 +2734,9 @@ mod tests {
     }
 
     /// A body tail with E0330 is not an exit's value: a leaving deferred
-    /// call drops nothing it carries (decision RS-26). Not a conformance
-    /// case: the safe fix `return it` makes it one, so the E0500 it then
-    /// gets is new.
+    /// call drops nothing it carries (decision RS-26), so it has no E0500.
+    /// Its `return it` fix would make it one, so that fix is for review
+    /// (decision RS-28, `check/1615-return-it-defer-leaves`).
     #[test]
     fn unused_tail_is_not_carried() {
         let src = "module app\n\n\
@@ -2726,5 +2749,15 @@ mod tests {
         let got = codes(src);
         assert!(got.contains(&"call-return-missing"), "{got:?}");
         assert!(!got.contains(&"resource-value-not-finished"), "{got:?}");
+        let report = check_package(PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
+        });
+        let fixes: Vec<Applicability> = (report.files.iter())
+            .flat_map(|f| &f.diagnostics)
+            .filter(|d| d.code == "call-return-missing")
+            .flat_map(|d| d.fixes.iter().map(|f| f.applicability))
+            .collect();
+        assert_eq!(fixes, [Applicability::Review]);
     }
 }

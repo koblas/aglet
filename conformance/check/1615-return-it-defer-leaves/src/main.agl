@@ -1,0 +1,31 @@
+module app
+
+// The "return it" fix for an unused tail is not safe when a deferred call
+// in the body can leave and the tail holds a `requires` resource: the fixed
+// `return` would be replaced and its value dropped unfinished (decisions
+// RS-26, RS-28). The fix is offered for review instead.
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn make(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { 1 })
+  Some(Sink("s"))
+}
+
+// A tail holding no resource keeps its safe fix beside a leaving deferred call.
+fn count(n: Int; leave: Bool) -> Int {
+  defer pass(if leave { return 0 } else { 1 })
+  n + 1
+}
+
+// A parenthesised tail is the same tail: its fix is for review, and it has
+// no E0500 of its own.
+fn wrapped(n: Int; leave: Bool) -> Option<Sink> {
+  defer pass(if leave { return None } else { 1 })
+  (Some(Sink("s")))
+}

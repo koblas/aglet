@@ -1,0 +1,30 @@
+module app
+
+// With no deferred call that can leave, "return it" stays a safe fix for an
+// unused tail that holds a `requires` resource (decision RS-28).
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn make(n: Int) -> Option<Sink> {
+  defer pass(n)
+  Some(Sink("s"))
+}
+
+// A `return` in a closure inside the deferred call leaves only the closure.
+fn closure(n: Int) -> Option<Sink> {
+  defer pass(
+    fn(m: Int) -> Int {
+      if m > 0 {
+        return 1
+      } else {
+        m
+      }
+    }(n),
+  )
+  Some(Sink("s"))
+}
