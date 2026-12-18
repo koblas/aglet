@@ -136,7 +136,7 @@
     "code": "type-annotation-missing",
     "docs": "agl explain type-annotation-missing",
     "fixes": [],
-    "message": "cannot infer the type of this binding: `Task<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "message": "cannot infer the type of this binding: `Task<Result<_, Cancelled>>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
     "severity": "error",
     "span": {

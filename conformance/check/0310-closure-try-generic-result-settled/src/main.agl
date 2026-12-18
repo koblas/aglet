@@ -1,0 +1,76 @@
+// A closure whose result is an open type parameter settles it from its
+// `?` sites, as an inferred closure does (IMP-11, T-10, #692, #693): the
+// error set is their union, an `Option` site gives an `Option`, and a
+// spawned receive loop that returns `Ok(())` takes `Cancelled`.
+module app
+
+import std.task
+
+type A = | A1
+
+type B = | B1
+
+fn a() -> Result<Int, A> {
+  Ok(1)
+}
+
+fn b() -> Result<Int, B> {
+  Ok(2)
+}
+
+fn some() -> Option<Int> {
+  Some(3)
+}
+
+fn apply<T>(f: fn() -> T) -> T {
+  f()
+}
+
+fn union() -> Result<Int, A | B> {
+  let v = apply(fn() {
+    let x = a()?
+    return Ok(x + b()?)
+  })
+  return v
+}
+
+fn option() -> Option<Int> {
+  let v = apply(fn() {
+    let x = some()?
+    return Some(x + 1)
+  })
+  return v
+}
+
+fn returned_error() -> Result<Int, A> {
+  let v = apply(fn() {
+    let x = a()?
+    if x > 2 {
+      return Err(A1)
+    }
+    return Ok(x)
+  })
+  return v
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let w = g.spawn(fn(t) {
+      for {
+        guard let Some(n) = rx.recv(t)? else {
+          return Ok(())
+        }
+        t.log.info(f"got {n}")
+      }
+    })
+    match tx.send(g.io, 1) {
+      Ok(()) => {},
+      Err(_) => {},
+    }
+    tx.close(g.io)
+    let r: Result<(), Cancelled> = w.join()
+    return r
+  })?
+  return Ok(())
+}

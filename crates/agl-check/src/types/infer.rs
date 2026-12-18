@@ -6105,16 +6105,14 @@ impl Walk<'_, '_> {
         }
         let span = self.ast.span(n);
         let t = self.tab.resolve(&t);
-        let (kind, inner, err) = match self.tab.shallow(&t) {
+        let (kind, inner) = match self.tab.shallow(&t) {
             Ty::Named(Def::Prelude("Option"), a) => {
-                ("Option", a.first().cloned().unwrap_or(Ty::Unknown), None)
+                ("Option", a.first().cloned().unwrap_or(Ty::Unknown))
             }
-            Ty::Named(Def::Prelude("Result"), a) => (
-                "Result",
-                a.first().cloned().unwrap_or(Ty::Unknown),
-                Some(a.get(1).cloned().unwrap_or(Ty::Unknown)),
-            ),
-            Ty::Unknown | Ty::Var(_) => ("", Ty::Unknown, None),
+            Ty::Named(Def::Prelude("Result"), a) => {
+                ("Result", a.first().cloned().unwrap_or(Ty::Unknown))
+            }
+            Ty::Unknown | Ty::Var(_) => ("", Ty::Unknown),
             Ty::Never => return Ty::Never,
             other => {
                 let tn = self.name_of(&other);
@@ -6149,43 +6147,69 @@ impl Walk<'_, '_> {
             return inner;
         }
         let r = self.tab.resolve(&r);
-        // A closure whose result a generic call leaves with an open error
-        // set (`io.group(fn(g) { … })`) widens it by every site, as an
-        // inferred one does (IMP-11, #785): the first `?` must not pin it.
-        if kind == "Result"
-            && self.open_error_set(&r)
+        // A closure whose result a generic call leaves open (`g.spawn(fn(t)
+        // { … })`), or leaves with an open error set (`io.group(fn(g) {
+        // … })`), keeps every site for its end, as an inferred one does
+        // (IMP-11, #692, #785): the first `?` must not pin it.
+        let open = matches!(self.tab.shallow(&r), Ty::Var(_))
+            || (kind == "Result" && self.open_error_set(&r));
+        if open
+            && !kind.is_empty()
             && let Some((_, FnCx::Closure { sites, .. })) = self.fns.last_mut()
         {
             sites.push((span, t.clone()));
             return inner;
         }
-        let rk = match self.tab.shallow(&r) {
+        if self.check_site(span, &t, &r) {
+            inner
+        } else {
+            Ty::Unknown
+        }
+    }
+
+    /// What a `?` operand `t` is: `"Option"`, `"Result"` with its error,
+    /// or `""` for anything else.
+    fn site_kind(&self, t: &Ty) -> (&'static str, Option<Ty>) {
+        match self.tab.shallow(t) {
+            Ty::Named(Def::Prelude("Option"), _) => ("Option", None),
+            Ty::Named(Def::Prelude("Result"), a) => {
+                ("Result", Some(a.get(1).cloned().unwrap_or(Ty::Unknown)))
+            }
+            _ => ("", None),
+        }
+    }
+
+    /// Checks a `?` site on `t` against the result `r` of the function it
+    /// returns from (DOC-SPEC 7, Propagation). False when the kinds differ.
+    fn check_site(&mut self, span: Span, t: &Ty, r: &Ty) -> bool {
+        let (kind, err) = self.site_kind(t);
+        let rk = match self.tab.shallow(r) {
             Ty::Named(Def::Prelude("Option"), _) => "Option",
             Ty::Named(Def::Prelude("Result"), _) => "Result",
-            Ty::Unknown | Ty::Var(_) => return inner,
+            Ty::Unknown | Ty::Var(_) => return true,
             Ty::Never => {
                 self.error(
                     "call-propagate-context-invalid",
                     span,
                     "`?` is allowed only in a function, a closure or a test".into(),
                 );
-                return Ty::Unknown;
+                return false;
             }
             _ => "",
         };
         if kind.is_empty() {
             if rk.is_empty() {
-                let rn = self.name_of(&r);
+                let rn = self.name_of(r);
                 self.error(
                     "call-propagate-result-mismatch",
                     span,
                     format!("`?` needs a function that returns an `Option` or a `Result`; this one returns `{rn}`"),
                 );
             }
-            return inner;
+            return true;
         }
         if kind != rk {
-            let rn = self.name_of(&r);
+            let rn = self.name_of(r);
             let what = if kind == "Option" {
                 "an `Option`"
             } else {
@@ -6198,13 +6222,13 @@ impl Walk<'_, '_> {
                     "`?` on {what} needs a function that returns {what}; this one returns `{rn}`"
                 ),
             );
-            return Ty::Unknown;
+            return false;
         }
-        if let (Some(e), Ty::Named(_, ra)) = (err, self.tab.shallow(&r)) {
+        if let (Some(e), Ty::Named(_, ra)) = (err, self.tab.shallow(r)) {
             let fe = ra.get(1).cloned().unwrap_or(Ty::Unknown);
             self.propagated_error_fits(span, &e, &fe);
         }
-        inner
+        true
     }
 
     /// The members of `e` that fit no member of `set`.
@@ -6263,8 +6287,11 @@ impl Walk<'_, '_> {
             }
             return None;
         }
-        if !inferred {
-            self.settle_open_error_set(&result, &sites);
+        // An expected result the closure decided (its value, a `return`)
+        // checks the sites kept while it was open; one still open is
+        // settled from them as an inferred one is (#692).
+        if !inferred && !matches!(self.tab.shallow(&self.tab.resolve(&result)), Ty::Var(_)) {
+            self.settle_expected(&result, &sites);
             return None;
         }
         let opt = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Named(Def::Prelude("Option"), _));
@@ -6328,31 +6355,39 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Settles the error set of a closure with an expected `Result`
-    /// whose `?` sites `try_type` deferred: still open, it becomes the
-    /// union of their errors; decided meanwhile (a `return Err(…)`, an
-    /// argument after the closure), each site is checked against it.
-    fn settle_open_error_set(&mut self, result: &Ty, sites: &[(Span, Ty)]) {
+    /// Checks the `?` sites kept for a closure's expected result `result`,
+    /// now decided (T-30): its error set, if still open, becomes the union
+    /// of the `Result` sites' errors (T-29); otherwise each site is checked
+    /// against it (T-10). A `Never` result (`return stop()`) can return no
+    /// error, so each site is a mismatch.
+    fn settle_expected(&mut self, result: &Ty, sites: &[(Span, Ty)]) {
         let r = self.tab.resolve(result);
-        let Ty::Named(Def::Prelude("Result"), a) = self.tab.shallow(&r) else {
+        if matches!(self.tab.shallow(&r), Ty::Never) {
+            for (span, _) in sites {
+                self.closure_not_either(*span, &r);
+            }
+            return;
+        }
+        let set = match self.tab.shallow(&r) {
+            Ty::Named(Def::Prelude("Result"), a) => a.get(1).map(|e| self.tab.resolve(e)),
+            _ => None,
+        };
+        let Some(Ty::Var(v)) = set.as_ref().map(|e| self.tab.shallow(e)) else {
+            for (span, t) in sites {
+                self.check_site(*span, t, &r);
+            }
             return;
         };
-        let set = self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown));
-        let errs: Vec<(Span, Ty)> = sites
-            .iter()
-            .filter_map(|(s, t)| match self.tab.walk(t) {
-                Ty::Named(_, a) => Some((*s, a.get(1).cloned().unwrap_or(Ty::Unknown))),
-                _ => None,
-            })
-            .collect();
-        if let Ty::Var(v) = self.tab.shallow(&set) {
-            let union = Ty::union(errs.iter().map(|(_, e)| self.tab.resolve(e)).collect());
-            self.tab.bind(v, union);
-            return;
+        let mut errs = Vec::new();
+        for (span, t) in sites {
+            match self.site_kind(t) {
+                ("Result", Some(e)) => errs.push(self.tab.resolve(&e)),
+                _ => {
+                    self.check_site(*span, t, &r);
+                }
+            }
         }
-        for (span, e) in errs {
-            self.propagated_error_fits(span, &e, &set);
-        }
+        self.tab.bind(v, Ty::union(errs));
     }
 
     /// Reports the members of a `?` site's error `e` that the error set
