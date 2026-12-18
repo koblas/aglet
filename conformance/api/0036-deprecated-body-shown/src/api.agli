@@ -8,6 +8,7 @@ fn double(self) -> Money {
   self.twice()
 }
 
+@noalloc
 fn twice(self) -> Money
 
 @deprecated("use Wide")

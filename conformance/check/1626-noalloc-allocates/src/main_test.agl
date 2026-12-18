@@ -1,0 +1,12 @@
+module app
+
+// A test helper's call of a `Test` method is a call of a function not
+// marked `@noalloc` (decision NA-2).
+@noalloc
+fn same(t: Test, n: Int) {
+  t.equal(n, want: 1)
+}
+
+fn test_same(t: Test) {
+  same(t, plain(1))
+}

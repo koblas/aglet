@@ -1676,9 +1676,9 @@ pub fn area(width: Int; height: Int) -> Int {
 
 <!-- agl: run check -->
 
-Checking the body is not built yet: `agl` reads the attribute and checks
-where it sits, and a `@noalloc` function that builds a list passes
-`agl check`. On a type it is [`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden). The earlier
+A body that builds a `List`, an f-string, a closure that captures or a value
+of a recursive sum type, or that calls a function not marked `@noalloc`, is
+[`contract-allocation-forbidden`](../toolchain/diagnostics/contract.md#contract-allocation-forbidden). On a type it is [`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden). The earlier
 spelling, a `noalloc` clause after the result type, is
 [`syntax-attribute-spelling-stale`](../toolchain/diagnostics/syntax.md#syntax-attribute-spelling-stale). It is not a hint to an optimiser, as
 C's `inline` is: the specification makes it a promise that is checked.

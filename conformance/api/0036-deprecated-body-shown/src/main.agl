@@ -20,6 +20,7 @@ impl Money {
     self.twice()
   }
 
+  @noalloc
   pub fn twice(self) -> Money {
     Money(self.cents * 2)
   }
