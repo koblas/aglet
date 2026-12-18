@@ -9,11 +9,11 @@ Low
 Digit
   fn double(self) -> Int
 Int
-  fn abs(self) -> Natural
-  fn min(self, other: Int) -> Int
-  fn max(self, other: Int) -> Int
+  @noalloc fn abs(self) -> Natural
+  @noalloc fn min(self, other: Int) -> Int
+  @noalloc fn max(self, other: Int) -> Int
   fn clamp(self; low: Int, high: Int) -> Int
-  fn pow(self, exponent: Natural) -> Int
+  @noalloc fn pow(self, exponent: Natural) -> Int
   fn checked_div(self, divisor: Int) -> Option<Int>
   fn checked_rem(self, divisor: Int) -> Option<Int>
   fn to_float(self) -> Float

@@ -1,0 +1,81 @@
+module app
+
+import std.time
+
+// DOC-SPEC 10: a `@noalloc` function calls only `@noalloc` functions; a
+// library member not on the list (ruling #839, NA-15) is still a site, one
+// report each (contract-allocation-forbidden).
+@noalloc
+pub fn builds(s: String) -> Int {
+  s.upper().len()
+}
+
+@noalloc
+pub fn reverses(xs: List<Int>) -> Int {
+  xs.reverse().len()
+}
+
+@noalloc
+pub fn converts(r: Result<Int, String>) -> Bool {
+  r.ok().is_some()
+}
+
+@noalloc
+pub fn narrow(n: Int8) -> Int8 {
+  n.abs()
+}
+
+@noalloc
+pub fn reads(m: Map<String, Int>) -> Bool {
+  m.has("k")
+}
+
+@noalloc
+pub fn closure(o: Option<Int>, k: Int) -> Int {
+  o.map(fn(x) { x + k })
+    .or(0)
+}
+
+@noalloc
+pub fn fallback(o: Option<Int>) -> Result<Int, String> {
+  o.ok_or("none")
+}
+
+// `Map.get` compares keys: a `cmp` not marked, or one through a bound, is
+// what it runs (NA-17).
+pub type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering {
+    self.major.cmp(other.major)
+  }
+}
+
+@noalloc
+pub fn looks(m: Map<Version, Int>, v: Version) -> Int {
+  m.get(v).or(0)
+}
+
+@noalloc
+pub fn bound<K: Ord>(m: Map<K, Int>, k: K) -> Int {
+  m.get(k).or(0)
+}
+
+// A `get` whose `Option` holds a recursive type builds a value of it
+// (NA-10, NA-16).
+pub type Chain = { value: Int, next: Option<Chain> }
+
+@noalloc
+pub fn chained(xs: List<Chain>) -> Bool {
+  xs.get(0).is_some()
+}
+
+@noalloc
+pub fn chain_map(m: Map<String, Chain>) -> Bool {
+  m.get("k").is_some()
+}
+
+@noalloc
+pub fn waits(m: Map<time.Duration, Int>, d: time.Duration) -> Int {
+  m.get(d).or(0)
+}

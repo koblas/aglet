@@ -1,0 +1,74 @@
+module app
+
+// DOC-SPEC 10: library functions that never allocate are marked `@noalloc`
+// (ruling #839, NA-14), so a `@noalloc` function may call them.
+@noalloc
+pub fn ints(a: Int; b: Int) -> Int {
+  a.abs() + a.min(b) + a.max(b) + a.pow(2)
+}
+
+@noalloc
+pub fn floats(a: Float; b: Float) -> Float {
+  a.abs() + a.min(b) + a.max(b) + a.pow(b)
+}
+
+@noalloc
+pub fn text(s: String, b: Bytes) -> Bool {
+  s.len() > b.len() && !s.is_empty() && b.get(0).is_some()
+}
+
+@noalloc
+pub fn lists(xs: List<Int>) -> Int {
+  if xs.is_empty() {
+    return 0
+  }
+  return xs.len() + xs.get(0).or(0)
+}
+
+@noalloc
+pub fn maps(m: Map<String, Int>, s: Set<Int>) -> Int {
+  if m.is_empty() || s.is_empty() {
+    return 0
+  }
+  return m.len() + s.len() + m.get("k").or(0)
+}
+
+@noalloc
+pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
+  if o.is_none() || r.is_err() {
+    return 0
+  }
+  if o.is_some() && r.is_ok() {
+    return o.or(1) + r.or(2)
+  }
+  return 0
+}
+
+// A `Map.get` on a key whose `cmp` is marked compares without allocating
+// (NA-17).
+pub type Rank = { n: Int }
+
+impl Ord for Rank {
+  @noalloc
+  fn cmp(self, other: Rank) -> Ordering {
+    if self.n < other.n {
+      return Less
+    }
+    if self.n > other.n {
+      return Greater
+    }
+    return Equal
+  }
+}
+
+@noalloc
+pub fn ranked(m: Map<Rank, Int>, r: Rank) -> Int {
+  m.get(r).or(0)
+}
+
+// A `get` over a type parameter builds an `Option<T>`, judged as `Some(x)`
+// is in a generic body (NA-10, NA-16): not a site here (#842).
+@noalloc
+pub fn has_first<T>(xs: List<T>) -> Bool {
+  xs.get(0).is_some()
+}

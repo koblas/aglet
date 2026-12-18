@@ -105,74 +105,6 @@
     "code": "contract-allocation-forbidden",
     "docs": "agl explain contract-allocation-forbidden",
     "fixes": [],
-    "message": "this calls `List.len`, which is not marked `@noalloc`",
-    "related": [
-      {
-        "message": "`lists` is marked `@noalloc` here",
-        "span": {
-          "end": {
-            "col": 9,
-            "line": 25
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 25
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 16,
-        "line": 29
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 13,
-        "line": 29
-      }
-    }
-  },
-  {
-    "code": "contract-allocation-forbidden",
-    "docs": "agl explain contract-allocation-forbidden",
-    "fixes": [],
-    "message": "this calls `Map.len`, which is not marked `@noalloc`",
-    "related": [
-      {
-        "message": "`lists` is marked `@noalloc` here",
-        "span": {
-          "end": {
-            "col": 9,
-            "line": 25
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 25
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 26,
-        "line": 29
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 23,
-        "line": 29
-      }
-    }
-  },
-  {
-    "code": "contract-allocation-forbidden",
-    "docs": "agl explain contract-allocation-forbidden",
-    "fixes": [],
     "message": "this f-string allocates, and `texts` is marked `@noalloc`",
     "related": [
       {
@@ -336,40 +268,6 @@
       "start": {
         "col": 27,
         "line": 42
-      }
-    }
-  },
-  {
-    "code": "contract-allocation-forbidden",
-    "docs": "agl explain contract-allocation-forbidden",
-    "fixes": [],
-    "message": "this calls `List.len`, which is not marked `@noalloc`",
-    "related": [
-      {
-        "message": "`calls` is marked `@noalloc` here",
-        "span": {
-          "end": {
-            "col": 9,
-            "line": 45
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 45
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 9,
-        "line": 47
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 47
       }
     }
   },
@@ -811,40 +709,6 @@
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 99
-      }
-    }
-  },
-  {
-    "code": "contract-allocation-forbidden",
-    "docs": "agl explain contract-allocation-forbidden",
-    "fixes": [],
-    "message": "this calls `List.len`, which is not marked `@noalloc`",
-    "related": [
-      {
-        "message": "`nested` is marked `@noalloc` here",
-        "span": {
-          "end": {
-            "col": 9,
-            "line": 97
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 97
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 16,
-        "line": 99
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 13,
         "line": 99
       }
     }

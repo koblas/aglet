@@ -1,7 +1,7 @@
 Option<T>
-  fn is_some(self) -> Bool
-  fn is_none(self) -> Bool
-  fn or(self, fallback: T) -> T
+  @noalloc fn is_some(self) -> Bool
+  @noalloc fn is_none(self) -> Bool
+  @noalloc fn or(self, fallback: T) -> T
   fn map<U>(self, f: fn(T) -> U) -> Option<U>
   fn and_then<U>(self, f: fn(T) -> Option<U>) -> Option<U>
   fn ok_or<E>(self, error: E) -> Result<T, E>
