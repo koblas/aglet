@@ -1,0 +1,232 @@
+[
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(a, b)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, as in `pair: (Int, Int)`, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(Only(w), _)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, as in `pair: (String, Int)`, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(a, b, c)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(a, b)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `((a, b), c)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, as in `pair: ((Int, Int), Int)`, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(a, b)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, as in `pair: (Int, Int)`, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ": Int",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 45
+              }
+            }
+          }
+        ],
+        "title": "write its type `Int`"
+      }
+    ],
+    "message": "cannot infer the type of `n`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `n: Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(c, d)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, as in `pair: (Int, Int)`, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "closure-parameter-type-missing",
+    "docs": "agl explain closure-parameter-type-missing",
+    "fixes": [],
+    "message": "cannot infer the type of `(1, b)`: a function literal's tuple-pattern parameter takes its type from the expected function type, and this one has none; name the parameter with its type, as in `pair: (Int, Int)`, and take it apart in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "match-binding-pattern-refutable",
+    "docs": "agl explain match-binding-pattern-refutable",
+    "fixes": [],
+    "message": "this parameter pattern can fail to match (`1` does not cover every value); take a name and use `match` in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `apply(fn(_) -> Int, _)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 63
+      }
+    }
+  }
+]

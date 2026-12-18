@@ -12,7 +12,7 @@ A parameter of a function literal takes its type from the function type expected
 
 **Example.** `let inc = fn(n) { n + 1 }`.
 
-**Fix.** write the parameter's type, as in `fn(n: Int)`, or pass the literal where a function type is expected.
+**Fix.** write the parameter's type, as in `fn(n: Int)`, or pass the literal where a function type is expected. A tuple-pattern parameter, as in `fn((a, b))`, has no place for a type: name the parameter with its type, as in `fn(pair: (Int, Int))`, and take it apart in the body.
 
 **Look it up.** `agl explain closure-parameter-type-missing`
 

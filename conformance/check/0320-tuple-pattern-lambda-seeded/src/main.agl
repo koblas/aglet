@@ -1,0 +1,26 @@
+module app
+
+// A tuple-pattern closure parameter takes its type from the expected
+// function type: a written one, a method's, or a generic call's seed (#607).
+fn fl(x: Float) -> Float { x }
+
+pub fn written() -> Float {
+  let g: fn((Float, Float)) -> Float = fn((a, b)) { fl(a) + fl(b) }
+  return g((1.0, 2.0))
+}
+
+pub fn method(pairs: List<(String, Int)>) -> List<String> {
+  pairs.map(fn((name, _)) { name })
+}
+
+pub fn seeded() -> Seq<Int> {
+  Seq.unfold((0, 1), fn((a, b)) { Some((a, (b, a + b))) })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = written()
+  let _ = method([("a", 1)])
+  let _ = seeded()
+  assert args.len() >= 0, "used"
+  return Ok(())
+}
