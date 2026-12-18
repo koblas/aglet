@@ -1,0 +1,113 @@
+// A `?` in a closure whose result is an open type parameter is checked
+// against the result the closure settles on (DOC-SPEC 7, IMP-11, T-10,
+// #692): a spawned worker whose body gives `()`, a generic call whose
+// body gives an `Int`, an `Option` `?` in a closure that returns a
+// `Result`, an error set a `return Err(…)` fixes (ruling #804), a
+// first site seen while the result was still open, a result a `return`
+// makes `Never`, `Option` and `Result` sites mixed while it is open, and
+// an argument after the closure that disagrees with the error set its
+// sites settled (T-30).
+module app
+
+type A = | A1
+
+type B = | B1
+
+fn a() -> Result<Int, A> {
+  Ok(1)
+}
+
+fn b() -> Result<Int, B> {
+  Ok(2)
+}
+
+fn some() -> Option<Int> {
+  Some(3)
+}
+
+fn apply<T>(f: fn() -> T) -> T {
+  f()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) {
+    let w = g.spawn(fn(t) {
+      t.checkpoint()?
+      t.log.info("x")
+    })
+    w.cancel()
+  })
+  return Ok(())
+}
+
+fn to_int() -> Int {
+  let v = apply(fn() {
+    let x = a()?
+    return x + 1
+  })
+  return v
+}
+
+fn option_in_result() -> Result<Int, A> {
+  let v = apply(fn() {
+    let x = some()?
+    return Ok(x)
+  })
+  return v
+}
+
+fn by_return() -> Result<Int, A> {
+  let v = apply(fn() {
+    let x = b()?
+    if x > 2 {
+      return Err(A1)
+    }
+    return Ok(x)
+  })
+  return v
+}
+
+fn first_site_kept() -> Result<Int, B> {
+  let v = apply(fn() {
+    let x = a()?
+    return Ok(x + b()?)
+  })
+  return v
+}
+
+fn stop() -> Never { todo }
+
+fn two<T>(f: fn() -> T, x: T) -> T {
+  f()
+}
+
+fn never_result() -> Int {
+  let w = two(
+    fn() {
+      assert b()? > 0, "positive"
+      return stop()
+    },
+    1,
+  )
+  return w + 1
+}
+
+fn mixed_kinds() -> Int {
+  let _ = apply(fn() {
+    let _ = a()?
+    let _ = some()?
+    for {}
+  })
+  return 1
+}
+
+fn later_argument() -> Result<Int, A> {
+  let v = two(
+    fn() {
+      let _ = b()?
+      for {}
+    },
+    a(),
+  )
+  return v
+}

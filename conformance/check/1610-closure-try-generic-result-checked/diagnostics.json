@@ -1,0 +1,154 @@
+[
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "`?` on an `Option` needs a function that returns an `Option`; this one returns `Result<Int, _>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "call-propagate-error-mismatch",
+    "docs": "agl explain call-propagate-error-mismatch",
+    "fixes": [],
+    "message": "`?` can return `B`, which this function's error set `A` does not include",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Result<Int, B>`, found `Result<Int, A | B>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "`?` needs the closure to return an `Option` or a `Result`; it returns `Never`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "this closure uses `?` on both an `Option` and a `Result`; they do not mix",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Result<_, B>`, found `Result<Int, A>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 110
+      }
+    }
+  }
+]
