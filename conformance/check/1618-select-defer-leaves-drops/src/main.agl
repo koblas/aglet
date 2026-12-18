@@ -1,0 +1,21 @@
+module app
+
+// A deferred call that leaves replaces `return select { … }?`, so the arm's
+// value is dropped unfinished (decision RS-26), through the `select`.
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn pick(io: Io, a: Receiver<Int>; leave: Bool) -> Result<Option<Sink>, Cancelled> {
+  defer pass(if leave { return Ok(None) } else { 1 })
+  let s = Sink("s")
+  return Ok(
+    select {
+      _ = a.recv(io) => Some(s),
+    }?,
+  )
+}

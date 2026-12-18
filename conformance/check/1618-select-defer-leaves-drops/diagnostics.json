@@ -1,0 +1,36 @@
+[
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Result<Option<Sink>, Cancelled>` holds a value that must be finished, and is dropped unfinished when a deferred call leaves in place of the exit that carries it: finish it before the exit, or keep `return`, `break` and `continue` out of the deferred call",
+    "related": [
+      {
+        "message": "this leaves the deferred call, so the value is dropped",
+        "span": {
+          "end": {
+            "col": 40,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 16
+      }
+    }
+  }
+]

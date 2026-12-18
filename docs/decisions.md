@@ -613,6 +613,7 @@ The checker half of `select` (DOC-SPEC 11): E0620, E0622, E0623 (ruling #176), t
 | SEL-9 | **Spec defect.** DOC-SPEC 11's select example is not canonical: `main`'s and `gave_up`'s bodies are `{ return x }`, which DOC-SPEC 6 makes E0010. **Ruling #214**; the cases use the formatted form | `check/0090-select`, `test/0032-group-lines` (`the_section_program`) |
 | SEL-10 | A select guard that uses a capability or resource only inside a function literal | Not E0624: the literal's capture is E0441's or E0421's, the one root cause (design 055) | `check/1303-guard-impure` |
 | SEL-11 | A guard that names several impure values | One E0624 per guard, at its first impure name (design 055) | `check/1303-guard-impure` |
+| SEL-12 | E0500 for a value an arm gives away, held on the cancelled path (#774) | The reject stands (rule 8, SEL-7): with no `?`, `Err(Cancelled)` leaves normally with the value held. The E0500 gets a second related note at the `select`: "if this `select` is cancelled, no arm runs and `s` is still held". Only when an arm that goes on past the `select` gives the value away: an arm that gives it away and then leaves (`return`) adds no note, nor does a value no arm gives away. Several held parts of one value share one note | `check/1617-select-cancel-holds`, `check/0316-select-try-returns`, `check/1618-select-defer-leaves-drops` |
 
 ## Randomness (design 040; DOC-SPEC rev 400)
 

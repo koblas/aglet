@@ -1,0 +1,31 @@
+module app
+
+// With `?` the cancelled path leaves by failure, so only the arm's path
+// returns normally, and it gives `s` away (decision SEL-7). A deferred call
+// that does not leave keeps the value (decision RS-26).
+resource type Sink requires finish = { name: String }
+
+impl Sink {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn pass(n: Int) -> Int { n }
+
+fn pick(io: Io, a: Receiver<Int>) -> Result<Option<Sink>, Cancelled> {
+  let s = Sink("s")
+  return Ok(
+    select {
+      _ = a.recv(io) => Some(s),
+    }?,
+  )
+}
+
+fn deferred(io: Io, a: Receiver<Int>; n: Int) -> Result<Option<Sink>, Cancelled> {
+  defer pass(n)
+  let s = Sink("s")
+  return Ok(
+    select {
+      _ = a.recv(io) => Some(s),
+    }?,
+  )
+}

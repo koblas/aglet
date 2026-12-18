@@ -112,6 +112,9 @@ struct Slot {
     lost: bool,
     /// Its whole binding was given away (`let q = p`), not this field.
     whole: bool,
+    /// The `select` whose cancelled path keeps it held, when an arm that
+    /// goes on gives it away (DOC-SPEC 11 select rule 8, decision SEL-7).
+    cancel: Option<Span>,
 }
 
 impl Slot {
@@ -121,6 +124,9 @@ impl Slot {
         self.whole |= o.whole;
         if self.gone.is_none() {
             self.gone = o.gone;
+        }
+        if self.cancel.is_none() {
+            self.cancel = o.cancel;
         }
     }
 }
@@ -1421,6 +1427,21 @@ impl Flow<'_, '_, '_> {
                 span: at,
                 message: still,
             });
+            // Held only because a `select` was cancelled (SEL-7).
+            let cancelled: Vec<(Span, &String)> = (held.iter().zip(&names))
+                .filter_map(|(&i, n)| Some((v.get(i)?.cancel?, n)))
+                .collect();
+            if let Some(&(sel, _)) = cancelled.first() {
+                let list: Vec<&str> = cancelled.iter().map(|(_, n)| n.as_str()).collect();
+                let is = if list.len() == 1 { "is" } else { "are" };
+                d.related.push(Related {
+                    span: sel,
+                    message: format!(
+                        "if this `select` is cancelled, no arm runs and {} {is} still held",
+                        list.join(", ")
+                    ),
+                });
+            }
             self.w.out.push(d);
         }
     }
@@ -1527,8 +1548,9 @@ impl Flow<'_, '_, '_> {
                         work.extend(ast.nodes(arm).nth(1));
                     }
                 }
-                // No case pins this yet: a resource moved in a `select` arm
-                // is (falsely) rejected before the exit is reached.
+                // `return select { … }?`: the arms' values are the exit's
+                // (`check/1618-select-defer-leaves-drops`). Without `?` the
+                // cancelled path keeps what an arm gives away, E0500 first.
                 SyntaxKind::SelectExpr => {
                     for arm in kids().filter(|&a| {
                         matches!(
@@ -2307,10 +2329,7 @@ impl Flow<'_, '_, '_> {
                 forks.push(None);
             }
         }
-        let mut out: State = None;
-        if !self.w.lin.tried_selects.contains(&e) {
-            join(&mut out, st);
-        }
+        let mut ends: Vec<State> = Vec::with_capacity(arms.len());
         for (arm, fork) in arms.iter().zip(&forks) {
             let Some(body) = arm.body else { continue };
             let mut b = match fork {
@@ -2327,7 +2346,26 @@ impl Flow<'_, '_, '_> {
             let depth = self.scopes.len() - 1;
             self.leave(&b, depth, ast.span(body));
             self.scopes.pop();
-            join(&mut out, &b);
+            ends.push(b);
+        }
+        let mut out: State = None;
+        if !self.w.lin.tried_selects.contains(&e) {
+            // No arm runs: a slot an arm gives away is held on this path
+            // because the `select` was cancelled, which E0500 names.
+            let mut cancelled = st.clone();
+            for (i, s) in cancelled.iter_mut().flatten().enumerate() {
+                let given = ends
+                    .iter()
+                    .flatten()
+                    .any(|b| b.get(i).is_some_and(|x| !x.live));
+                if s.live && given && s.cancel.is_none() {
+                    s.cancel = Some(ast.span(e));
+                }
+            }
+            join(&mut out, &cancelled);
+        }
+        for b in &ends {
+            join(&mut out, b);
         }
         *st = out;
     }
