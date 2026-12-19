@@ -39,8 +39,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         Ok(i.unit_or_cancelled(live))
     }),
     Entry(&["Console"], "read_line", |i, _, a, loc| {
-        if i.io_point(scope(a, 0)?, loc)? {
+        let s = scope(a, 0)?;
+        if i.io_point(s, loc)? {
             return Ok(i.cancelled());
+        }
+        if i.world.real.is_some() {
+            return host_read_line(i, s, loc);
         }
         let line = i.world.stdin.pop_front().map(|l| Value::string(&l));
         let v = i.option(line);
@@ -235,6 +239,35 @@ fn print_line(line: &str, loc: Loc) -> Eval<()> {
     match crate::host::print_line(line) {
         Ok(()) => Ok(()),
         Err(_) => fail(Stop::Host("standard output closed".into()), loc),
+    }
+}
+
+/// `Console.read_line` under the real `Io` through `scope`, after its io
+/// point (design 844): parks on the host until standard input gives a
+/// line or its end. Cut short by `scope`'s cancellation it gives
+/// `Err(Cancelled)` and consumes nothing (decision AR-19). A poller that
+/// cannot be made or fails stops the run with an internal error (INV-11).
+fn host_read_line(i: &mut Interp<'_>, scope: u32, loc: Loc) -> Eval<Value> {
+    use crate::host::stdin::Step;
+    loop {
+        let step = i.world.host().and_then(crate::host::Host::read_line_step);
+        let wait = match step {
+            Ok(Step::Line(l)) => {
+                let v = i.option(Some(Value::string(&l)));
+                return Ok(i.result(Ok(v)));
+            }
+            Ok(Step::End) => {
+                let v = i.option(None);
+                return Ok(i.result(Ok(v)));
+            }
+            Ok(Step::Park(w)) => w,
+            Err(e) => return crate::eval::internal(&format!("standard input: {e}")),
+        };
+        i.switch(crate::sched::Wait::Host(wait), scope, loc)?;
+        i.world.sync();
+        if i.world.blocked(scope) {
+            return Ok(i.cancelled());
+        }
     }
 }
 

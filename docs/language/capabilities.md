@@ -367,9 +367,9 @@ of plain data and functions that take the capability beside it.
 
 ## Not built yet
 
-- Under `agl run`, `Fs`, `Net`, `Proc`, `Rand` and `io.console.read_line` are
-  not built yet: the program stops with exit status 2 at the first call. All
-  of them run under `agl test`, on the simulated `Io`.
+- Under `agl run`, `Fs`, `Net`, `Proc` and `Rand` are not built yet: the
+  program stops with exit status 2 at the first call. All of them run under
+  `agl test`, on the simulated `Io`.
 
 - Calling a foreign function is not built yet. `agl check` checks the
   declaration and every call, and `agl run` stops with exit status 2 at the

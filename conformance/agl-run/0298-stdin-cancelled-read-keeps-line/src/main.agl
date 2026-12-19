@@ -1,0 +1,22 @@
+module app
+
+import std.time
+
+// A read in a cancelled scope gives `Err(Cancelled)` and consumes
+// nothing: the next read gets the line (decision AR-19).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let none = "none"
+  let first = io.console.read_line()?.or(none)
+  io.console.print(first)?
+  let r = io.within(time.ms(10), fn(inner) -> Bool {
+    let slept = inner.clock.sleep(time.ms(50)).is_ok()
+    return !slept && inner.console.read_line().is_err()
+  })
+  match r {
+    Finished(cut) => io.console.print(f"finished {cut}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  let second = io.console.read_line()?.or(none)
+  io.console.print(second)?
+  return Ok(())
+}

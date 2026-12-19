@@ -1,0 +1,705 @@
+//! The host poller of a compiled program's real `Io` (design 844;
+//! `agl-interp` `host/poll.rs`): kqueue on macOS, epoll on Linux, and a
+//! wake pipe that a helper thread writes one word to when its job is
+//! done. libc and the kernel's calls are declared here (BK-2).
+//!
+//! A descriptor registers edge-triggered (`EV_CLEAR`, `EPOLLET`), as mio
+//! registers it for `agl run`, and is never made non-blocking: a
+//! [`Poller::rearm`] before every park is the level check, and readiness
+//! is a one-shot token that [`Poller::take_ready`] consumes for the one
+//! `read` that follows. The wake pipe is the poller's own: level-triggered,
+//! non-blocking, drained at each wait.
+//!
+//! A helper thread runs its job on what the job's record moved in, then
+//! writes the record's address to the wake pipe: one word, under
+//! `PIPE_BUF`, so the write is atomic. It never touches the scheduler, a
+//! task, a scope or a counted object, and takes no lock; libc `malloc` is
+//! thread-safe. The worker alone turns a result into an AGL value.
+
+use crate::grow::Grow;
+use core::ptr::{null, null_mut};
+use core::sync::atomic::{AtomicPtr, Ordering};
+
+// reason: `*mut u8` for `void *` is the same ABI, and matches `lib.rs`'s
+// declarations of these symbols; the lint fires in the unit tests, where
+// `std` declares them too.
+#[allow(suspicious_runtime_symbol_definitions)]
+unsafe extern "C" {
+    fn pipe(fds: *mut i32) -> i32;
+    fn read(fd: i32, buf: *mut u8, n: usize) -> isize;
+    fn write(fd: i32, buf: *const u8, n: usize) -> isize;
+    fn fcntl(fd: i32, cmd: i32, ...) -> i32;
+    #[cfg_attr(
+        all(target_os = "macos", target_arch = "x86_64"),
+        link_name = "fstat$INODE64"
+    )]
+    fn fstat(fd: i32, st: *mut u8) -> i32;
+    fn malloc(n: usize) -> *mut u8;
+    fn realloc(p: *mut u8, n: usize) -> *mut u8;
+    fn free(p: *mut u8);
+    fn pthread_create(
+        thread: *mut usize,
+        attr: *const u8,
+        start: extern "C" fn(*mut u8) -> *mut u8,
+        arg: *mut u8,
+    ) -> i32;
+    fn pthread_detach(thread: usize) -> i32;
+    #[cfg(target_os = "macos")]
+    fn __error() -> *mut i32;
+    #[cfg(not(target_os = "macos"))]
+    fn __errno_location() -> *mut i32;
+}
+
+const EINTR: i32 = 4;
+const F_GETFL: i32 = 3;
+const F_SETFL: i32 = 4;
+// The same on macOS and Linux.
+const F_GETFD: i32 = 1;
+const F_SETFD: i32 = 2;
+const FD_CLOEXEC: i32 = 1;
+#[cfg(target_os = "macos")]
+const O_NONBLOCK: i32 = 0x4;
+#[cfg(not(target_os = "macos"))]
+const O_NONBLOCK: i32 = 0x800;
+
+/// The calling thread's `errno`.
+fn errno() -> i32 {
+    // SAFETY: libc's thread-local `errno` location.
+    unsafe {
+        #[cfg(target_os = "macos")]
+        let p = __error();
+        #[cfg(not(target_os = "macos"))]
+        let p = __errno_location();
+        *p
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod os {
+    use core::ptr::null;
+
+    /// `struct timespec` on 64-bit macOS.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Timespec {
+        sec: i64,
+        nsec: i64,
+    }
+
+    /// `struct kevent` from macOS `<sys/event.h>`.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub(super) struct Event {
+        pub(super) ident: usize,
+        pub(super) filter: i16,
+        pub(super) flags: u16,
+        pub(super) fflags: u32,
+        pub(super) data: isize,
+        pub(super) udata: usize,
+    }
+
+    pub(super) const EMPTY: Event = Event {
+        ident: 0,
+        filter: 0,
+        flags: 0,
+        fflags: 0,
+        data: 0,
+        udata: 0,
+    };
+
+    const EVFILT_READ: i16 = -1;
+    const EV_ADD: u16 = 0x1;
+    const EV_CLEAR: u16 = 0x20;
+    const EV_RECEIPT: u16 = 0x40;
+    const EV_ERROR: u16 = 0x4000;
+
+    unsafe extern "C" {
+        fn kqueue() -> i32;
+        fn kevent(
+            kq: i32,
+            changes: *const Event,
+            n: i32,
+            events: *mut Event,
+            m: i32,
+            timeout: *const Timespec,
+        ) -> i32;
+    }
+
+    pub(super) fn create() -> i32 {
+        // SAFETY: libc `kqueue`.
+        unsafe { kqueue() }
+    }
+
+    /// Registers `fd` for reading under `token`, or registers it again
+    /// (`EV_ADD` on a registered one): whether the kernel accepted it.
+    /// `EV_RECEIPT` returns the change's own result, so a refusal shows
+    /// here and not as a later event.
+    pub(super) fn register(q: i32, fd: i32, token: usize, edge: bool, _again: bool) -> bool {
+        let change = Event {
+            ident: fd as usize,
+            filter: EVFILT_READ,
+            flags: EV_ADD | EV_RECEIPT | if edge { EV_CLEAR } else { 0 },
+            fflags: 0,
+            data: 0,
+            udata: token,
+        };
+        let mut got = EMPTY;
+        let now = Timespec { sec: 0, nsec: 0 };
+        // SAFETY: one change in and room for its receipt.
+        let n = unsafe { kevent(q, &change, 1, &mut got, 1, &now) };
+        n == 1 && (got.flags & EV_ERROR == 0 || got.data == 0)
+    }
+
+    /// Up to `evs.len()` events, waiting at most `timeout` nanoseconds
+    /// (`None`: no bound): how many, or -1.
+    pub(super) fn wait(q: i32, evs: &mut [Event], timeout: Option<i64>) -> i32 {
+        let ts = timeout.map(|ns| Timespec {
+            sec: ns / 1_000_000_000,
+            nsec: ns % 1_000_000_000,
+        });
+        let tp = ts.as_ref().map_or(null(), |t| t as *const Timespec);
+        let m = i32::try_from(evs.len()).unwrap_or(i32::MAX);
+        // SAFETY: room for `m` events.
+        unsafe { kevent(q, null(), 0, evs.as_mut_ptr(), m, tp) }
+    }
+
+    pub(super) fn token(e: &Event) -> usize {
+        e.udata
+    }
+
+    /// Where `st_mode` sits in `struct stat` (64-bit inodes), a `u16`.
+    pub(super) const MODE_AT: usize = 4;
+    pub(super) const MODE_WIDE: bool = false;
+}
+
+#[cfg(target_os = "linux")]
+mod os {
+    /// `struct epoll_event`: packed on x86_64, as `<sys/epoll.h>` has it.
+    #[cfg_attr(target_arch = "x86_64", repr(C, packed))]
+    #[cfg_attr(not(target_arch = "x86_64"), repr(C))]
+    #[derive(Clone, Copy)]
+    pub(super) struct Event {
+        pub(super) events: u32,
+        pub(super) data: u64,
+    }
+
+    pub(super) const EMPTY: Event = Event { events: 0, data: 0 };
+
+    const EPOLLIN: u32 = 0x1;
+    const EPOLLET: u32 = 1 << 31;
+    const EPOLL_CTL_ADD: i32 = 1;
+    const EPOLL_CTL_MOD: i32 = 3;
+    const EPOLL_CLOEXEC: i32 = 0x80000;
+
+    unsafe extern "C" {
+        fn epoll_create1(flags: i32) -> i32;
+        fn epoll_ctl(epfd: i32, op: i32, fd: i32, ev: *mut Event) -> i32;
+        fn epoll_wait(epfd: i32, evs: *mut Event, max: i32, timeout: i32) -> i32;
+    }
+
+    pub(super) fn create() -> i32 {
+        // SAFETY: libc `epoll_create1`.
+        unsafe { epoll_create1(EPOLL_CLOEXEC) }
+    }
+
+    /// Registers `fd` for reading under `token`, or registers it `again`
+    /// (`EPOLL_CTL_MOD`): whether the kernel accepted it. epoll refuses a
+    /// regular file and `/dev/null` with `EPERM`.
+    pub(super) fn register(q: i32, fd: i32, token: usize, edge: bool, again: bool) -> bool {
+        let mut ev = Event {
+            events: EPOLLIN | if edge { EPOLLET } else { 0 },
+            data: token as u64,
+        };
+        let op = if again { EPOLL_CTL_MOD } else { EPOLL_CTL_ADD };
+        // SAFETY: `ev` is a live event.
+        unsafe { epoll_ctl(q, op, fd, &mut ev) == 0 }
+    }
+
+    /// Up to `evs.len()` events, waiting at most `timeout` nanoseconds,
+    /// rounded up to whole milliseconds (`None`: no bound): how many, or
+    /// -1.
+    pub(super) fn wait(q: i32, evs: &mut [Event], timeout: Option<i64>) -> i32 {
+        let ms = timeout.map_or(-1, |ns| {
+            i32::try_from(ns.saturating_add(999_999) / 1_000_000).unwrap_or(i32::MAX)
+        });
+        let m = i32::try_from(evs.len()).unwrap_or(i32::MAX);
+        // SAFETY: room for `m` events.
+        unsafe { epoll_wait(q, evs.as_mut_ptr(), m, ms) }
+    }
+
+    pub(super) fn token(e: &Event) -> usize {
+        let d = e.data;
+        d as usize
+    }
+
+    /// Where `st_mode` sits in `struct stat`, a `u32`.
+    #[cfg(target_arch = "x86_64")]
+    pub(super) const MODE_AT: usize = 24;
+    #[cfg(not(target_arch = "x86_64"))]
+    pub(super) const MODE_AT: usize = 16;
+    pub(super) const MODE_WIDE: bool = true;
+}
+
+/// What a task parked on the host waits for (`agl-interp`
+/// `sched::HostWait`): a watched descriptor's token, or a job.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum HostWait {
+    Fd(u32),
+    Job(u64),
+}
+
+/// The wake pipe's token, which no watch gets.
+const WAKE: usize = usize::MAX;
+
+/// A job that finished: its id and its record, holding its result.
+#[derive(Clone, Copy)]
+struct Finished {
+    id: u64,
+    arg: *mut u8,
+}
+
+/// The record a helper thread gets: what it runs, on what, and where it
+/// says it is done.
+#[repr(C)]
+struct Job {
+    id: u64,
+    wake: i32,
+    run: extern "C" fn(*mut u8),
+    arg: *mut u8,
+}
+
+pub(crate) struct Poller {
+    q: i32,
+    wake_r: i32,
+    wake_w: i32,
+    /// Each watched descriptor, by token.
+    fds: Grow<i32>,
+    /// The tokens reported ready and not yet taken.
+    ready: Grow<u32>,
+    done: Grow<Finished>,
+    next_job: u64,
+    /// A wait failed: every host waiter wakes, and its call stops the run.
+    pub(crate) broken: bool,
+}
+
+impl Poller {
+    /// A poller and its wake pipe; `None` when the kernel gives neither.
+    pub(crate) fn new() -> Option<Poller> {
+        let q = os::create();
+        let mut fds = [-1i32; 2];
+        // SAFETY: room for two descriptors.
+        if q < 0 || unsafe { pipe(fds.as_mut_ptr()) } != 0 {
+            return None;
+        }
+        let [wake_r, wake_w] = fds;
+        // SAFETY: libc `fcntl` on the pipe just made.
+        let ok = unsafe {
+            let fl = fcntl(wake_r, F_GETFL);
+            fl >= 0 && fcntl(wake_r, F_SETFL, fl | O_NONBLOCK) == 0
+        };
+        // None of the three passes to a program the run starts, as mio
+        // has it in the interpreter.
+        let ok = ok && [q, wake_r, wake_w].iter().all(|fd| cloexec(*fd));
+        if !ok || !os::register(q, wake_r, WAKE, false, false) {
+            return None;
+        }
+        Some(Poller {
+            q,
+            wake_r,
+            wake_w,
+            fds: Grow::new(),
+            ready: Grow::new(),
+            done: Grow::new(),
+            next_job: 0,
+            broken: false,
+        })
+    }
+
+    /// Registers `fd` for reading, edge-triggered: its token, or `None`
+    /// when the kernel refuses it.
+    pub(crate) fn watch(&mut self, fd: i32) -> Option<u32> {
+        let token = u32::try_from(self.fds.len()).ok()?;
+        if !os::register(self.q, fd, token as usize, true, false) {
+            return None;
+        }
+        self.fds.push(fd);
+        Some(token)
+    }
+
+    /// Registers `w` again, so the next wait reports it if it is ready
+    /// now: the level check before every park.
+    pub(crate) fn rearm(&mut self, w: u32) -> bool {
+        self.fds
+            .as_slice()
+            .get(w as usize)
+            .is_some_and(|fd| os::register(self.q, *fd, w as usize, true, true))
+    }
+
+    /// Runs `run(arg)` on a new detached helper thread; the wait after it
+    /// returns sees the job finished, and [`Poller::take`] gives `arg`
+    /// back. `None` when no thread can be made.
+    pub(crate) fn submit(&mut self, run: extern "C" fn(*mut u8), arg: *mut u8) -> Option<u64> {
+        let id = self.next_job;
+        // SAFETY: libc `malloc`; the record is written before the thread
+        // starts and is the thread's alone until it hands it back.
+        let job = unsafe { malloc(core::mem::size_of::<Job>()) }.cast::<Job>();
+        if job.is_null() {
+            return None;
+        }
+        // SAFETY: a fresh block the size of a `Job`.
+        unsafe {
+            job.write(Job {
+                id,
+                wake: self.wake_w,
+                run,
+                arg,
+            });
+        }
+        let mut thread = 0usize;
+        // SAFETY: libc `pthread_create` with default attributes.
+        if unsafe { pthread_create(&mut thread, null(), helper, job.cast()) } != 0 {
+            // SAFETY: no thread got the record.
+            unsafe { free(job.cast()) };
+            return None;
+        }
+        // SAFETY: the thread just made.
+        unsafe { pthread_detach(thread) };
+        self.next_job += 1;
+        Some(id)
+    }
+
+    /// Blocks until a watched descriptor is ready, a job finishes, or
+    /// `timeout` nanoseconds pass (`None`: no bound; `Some(0)` only
+    /// looks). False when the wait failed.
+    pub(crate) fn wait(&mut self, timeout: Option<i64>) -> bool {
+        let mut evs = [os::EMPTY; 16];
+        let n = os::wait(self.q, &mut evs, timeout.map(|t| t.max(0)));
+        if n < 0 {
+            return errno() == EINTR;
+        }
+        let n = usize::try_from(n).unwrap_or(0);
+        for e in evs.iter().take(n) {
+            let t = os::token(e);
+            if t == WAKE {
+                self.drain();
+            } else if let Ok(t) = u32::try_from(t)
+                && (t as usize) < self.fds.len()
+                && !self.ready(t)
+            {
+                self.ready.push(t);
+            }
+        }
+        true
+    }
+
+    /// Takes every finished job's record off the wake pipe.
+    fn drain(&mut self) {
+        let mut words = [0usize; 16];
+        loop {
+            // SAFETY: room for `words`; the read end does not block.
+            let got = unsafe {
+                read(
+                    self.wake_r,
+                    words.as_mut_ptr().cast(),
+                    core::mem::size_of_val(&words),
+                )
+            };
+            let Ok(got) = usize::try_from(got) else {
+                return;
+            };
+            if got == 0 {
+                return;
+            }
+            for w in words.iter().take(got / core::mem::size_of::<usize>()) {
+                let job = *w as *mut Job;
+                // SAFETY: a record `submit` made, handed back by its
+                // thread, which no longer touches it.
+                let (id, arg) = unsafe { ((*job).id, (*job).arg) };
+                // SAFETY: as above.
+                unsafe { free(job.cast()) };
+                self.done.push(Finished { id, arg });
+            }
+        }
+    }
+
+    /// Whether `w` was reported ready and its token not yet taken.
+    pub(crate) fn ready(&self, w: u32) -> bool {
+        self.ready.as_slice().contains(&w)
+    }
+
+    /// Takes `w`'s readiness token: true when there was one, and the one
+    /// `read` it allows cannot block.
+    pub(crate) fn take_ready(&mut self, w: u32) -> bool {
+        let Some(at) = self.ready.as_slice().iter().position(|t| *t == w) else {
+            return false;
+        };
+        remove(&mut self.ready, at);
+        true
+    }
+
+    /// Whether job `j` finished and is not yet taken.
+    pub(crate) fn finished(&self, j: u64) -> bool {
+        self.done.as_slice().iter().any(|f| f.id == j)
+    }
+
+    /// Job `j`'s record once it finished, holding its result.
+    pub(crate) fn take(&mut self, j: u64) -> Option<*mut u8> {
+        let at = self.done.as_slice().iter().position(|f| f.id == j)?;
+        let arg = self.done.as_slice().get(at).map(|f| f.arg);
+        remove(&mut self.done, at);
+        arg
+    }
+
+    /// Whether host wait `h` can go on: the poller reported it, or broke.
+    pub(crate) fn host_ready(&self, h: HostWait) -> bool {
+        self.broken
+            || match h {
+                HostWait::Fd(w) => self.ready(w),
+                HostWait::Job(j) => self.finished(j),
+            }
+    }
+}
+
+/// Takes item `at` out of `g`, the last item moving into its place.
+fn remove<T: Copy>(g: &mut Grow<T>, at: usize) {
+    let last = g.len().saturating_sub(1);
+    g.as_mut_slice().swap(at, last);
+    g.truncate(last);
+}
+
+/// A helper thread: runs its job, then hands the record back through the
+/// wake pipe.
+extern "C" fn helper(p: *mut u8) -> *mut u8 {
+    let job = p.cast::<Job>();
+    let word = p as usize;
+    // SAFETY: the record `submit` made, this thread's alone until the
+    // write hands it back.
+    unsafe {
+        ((*job).run)((*job).arg);
+        let wake = (*job).wake;
+        while write(
+            wake,
+            (&raw const word).cast(),
+            core::mem::size_of::<usize>(),
+        ) < 0
+            && errno() == EINTR
+        {}
+    }
+    null_mut()
+}
+
+/// Whether descriptor `fd` is a FIFO, a socket or a character device,
+/// which a poller may watch (design 844); false when `fstat` fails.
+pub(crate) fn pollable(fd: i32) -> bool {
+    const S_IFMT: u32 = 0o170_000;
+    const S_IFIFO: u32 = 0o010_000;
+    const S_IFCHR: u32 = 0o020_000;
+    const S_IFSOCK: u32 = 0o140_000;
+    // Larger than `struct stat` on each platform, and aligned for it.
+    let mut st = [0u64; 32];
+    // SAFETY: room for a `struct stat`.
+    if unsafe { fstat(fd, st.as_mut_ptr().cast()) } != 0 {
+        return false;
+    }
+    // SAFETY: `MODE_AT` plus the field's width is inside `st`.
+    let mode = unsafe {
+        let p = st.as_ptr().cast::<u8>().add(os::MODE_AT);
+        if os::MODE_WIDE {
+            p.cast::<u32>().read_unaligned()
+        } else {
+            u32::from(p.cast::<u16>().read_unaligned())
+        }
+    };
+    matches!(mode & S_IFMT, S_IFIFO | S_IFCHR | S_IFSOCK)
+}
+
+/// One `read(2)` of up to `n` bytes into `buf`: how many, 0 at the end,
+/// negative on an error.
+pub(crate) fn read_fd(fd: i32, buf: *mut u8, n: usize) -> isize {
+    // SAFETY: the caller's `buf` holds `n` bytes.
+    unsafe { read(fd, buf, n) }
+}
+
+/// Sets `FD_CLOEXEC` on `fd`: whether it took.
+fn cloexec(fd: i32) -> bool {
+    // SAFETY: libc `fcntl`; a bad `fd` only fails.
+    unsafe {
+        let fl = fcntl(fd, F_GETFD);
+        fl >= 0 && fcntl(fd, F_SETFD, fl | FD_CLOEXEC) == 0
+    }
+}
+
+/// Whether the last call failed with `EINTR`.
+pub(crate) fn interrupted() -> bool {
+    errno() == EINTR
+}
+
+/// Whether the last call failed with `EINTR` or `EAGAIN` (`EWOULDBLOCK`
+/// is the same value on both platforms): a read worth trying again after
+/// the next readiness, not an end. Only for a polled descriptor; a helper
+/// thread retrying on `EAGAIN` would spin.
+pub(crate) fn try_again() -> bool {
+    matches!(errno(), EINTR | crate::os::EAGAIN)
+}
+
+/// libc `malloc`, `realloc` and `free`, which a helper thread may call:
+/// the runtime's own allocator counts for the worker.
+pub(crate) fn raw_alloc(n: usize) -> *mut u8 {
+    // SAFETY: libc `malloc`.
+    unsafe { malloc(n.max(1)) }
+}
+
+pub(crate) fn raw_grow(p: *mut u8, n: usize) -> *mut u8 {
+    // SAFETY: libc `realloc` of a block `raw_alloc` made.
+    unsafe { realloc(p, n.max(1)) }
+}
+
+pub(crate) fn raw_free(p: *mut u8) {
+    // SAFETY: libc `free` of a block `raw_alloc` made, or null.
+    unsafe { free(p) }
+}
+
+static POLLER: AtomicPtr<Poller> = AtomicPtr::new(null_mut());
+
+/// The run's poller, made on first use; `None` when it cannot be made.
+/// The worker alone uses it, and no reference is held across a switch.
+pub(crate) fn global<'a>() -> Option<&'a mut Poller> {
+    let mut p = POLLER.load(Ordering::Relaxed);
+    if p.is_null() {
+        let made = Poller::new()?;
+        p = raw_alloc(core::mem::size_of::<Poller>()).cast();
+        if p.is_null() {
+            return None;
+        }
+        // SAFETY: a fresh block the size of a `Poller`.
+        unsafe { p.write(made) };
+        POLLER.store(p, Ordering::Relaxed);
+    }
+    // SAFETY: see above.
+    Some(unsafe { &mut *p })
+}
+
+/// The run's poller if one was made: a decision looks no further while
+/// none was.
+pub(crate) fn existing<'a>() -> Option<&'a mut Poller> {
+    let p = POLLER.load(Ordering::Relaxed);
+    // SAFETY: made by `global`, used by the worker alone.
+    (!p.is_null()).then(|| unsafe { &mut *p })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::os::fd::AsRawFd;
+    use std::time::{Duration, Instant};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn kevent_has_the_layout_of_sys_event_h() {
+        assert_eq!(core::mem::size_of::<os::Event>(), 32);
+        assert_eq!(core::mem::offset_of!(os::Event, filter), 8);
+        assert_eq!(core::mem::offset_of!(os::Event, flags), 10);
+        assert_eq!(core::mem::offset_of!(os::Event, fflags), 12);
+        assert_eq!(core::mem::offset_of!(os::Event, data), 16);
+        assert_eq!(core::mem::offset_of!(os::Event, udata), 24);
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn epoll_event_is_packed_on_x86_64() {
+        assert_eq!(core::mem::size_of::<os::Event>(), 12);
+        assert_eq!(core::mem::offset_of!(os::Event, data), 4);
+    }
+
+    #[cfg(all(target_os = "linux", not(target_arch = "x86_64")))]
+    #[test]
+    fn epoll_event_is_not_packed_off_x86_64() {
+        assert_eq!(core::mem::size_of::<os::Event>(), 16);
+        assert_eq!(core::mem::offset_of!(os::Event, data), 8);
+    }
+
+    #[test]
+    fn the_poller_s_descriptors_close_on_exec() {
+        let p = Poller::new().unwrap();
+        for fd in [p.q, p.wake_r, p.wake_w] {
+            // SAFETY: libc `fcntl` on a descriptor the poller holds.
+            let fl = unsafe { fcntl(fd, F_GETFD) };
+            assert!(fl >= 0 && fl & FD_CLOEXEC != 0, "descriptor {fd}");
+        }
+    }
+
+    #[test]
+    fn fstat_tells_a_pipe_from_a_regular_file() {
+        let (r, _w) = std::io::pipe().unwrap();
+        assert!(pollable(r.as_raw_fd()));
+        let f = std::fs::File::open(env!("CARGO_MANIFEST_PATH")).unwrap();
+        assert!(!pollable(f.as_raw_fd()));
+        assert!(!pollable(-1));
+    }
+
+    #[test]
+    fn a_pipe_wakes_the_wait_when_it_becomes_readable() {
+        let (r, mut w) = std::io::pipe().unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd()).unwrap();
+        assert!(p.wait(Some(0)));
+        assert!(!p.ready(at));
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            w.write_all(b"x\n").unwrap();
+            w
+        });
+        assert!(p.wait(Some(10_000_000_000)));
+        assert!(p.take_ready(at));
+        assert!(!p.take_ready(at), "the token is one-shot");
+        drop(writer.join().unwrap());
+    }
+
+    #[test]
+    fn a_wait_with_nothing_ready_ends_at_its_bound() {
+        let (r, _w) = std::io::pipe().unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd()).unwrap();
+        let start = Instant::now();
+        assert!(p.wait(Some(30_000_000)));
+        assert!(start.elapsed() >= Duration::from_millis(25));
+        assert!(!p.ready(at));
+    }
+
+    extern "C" fn add_one(p: *mut u8) {
+        std::thread::sleep(Duration::from_millis(10));
+        // SAFETY: the test's `u64`.
+        unsafe { *p.cast::<u64>() += 1 };
+    }
+
+    #[test]
+    fn a_finished_job_wakes_the_wait_and_hands_back_its_record() {
+        let mut p = Poller::new().unwrap();
+        let mut v = Box::new(41u64);
+        let arg: *mut u64 = &mut *v;
+        let j = p.submit(add_one, arg.cast()).unwrap();
+        while !p.finished(j) {
+            assert!(p.wait(Some(10_000_000_000)));
+        }
+        assert_eq!(p.take(j), Some(arg.cast()));
+        assert_eq!(*v, 42);
+        assert!(p.take(j).is_none());
+    }
+
+    #[test]
+    fn a_rearm_reports_a_descriptor_still_readable() {
+        let (r, mut w) = std::io::pipe().unwrap();
+        w.write_all(b"abc").unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd()).unwrap();
+        assert!(p.wait(Some(1_000_000_000)));
+        assert!(p.take_ready(at));
+        // Nothing was read: the edge is spent, the level is not.
+        assert!(p.wait(Some(0)));
+        assert!(!p.ready(at));
+        assert!(p.rearm(at));
+        assert!(p.wait(Some(1_000_000_000)));
+        assert!(p.ready(at));
+    }
+}

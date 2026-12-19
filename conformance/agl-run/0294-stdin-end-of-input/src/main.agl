@@ -1,7 +1,7 @@
 module app
 
-// Not built under the real `Io` yet: the run stops with a report
-// instead of using a simulated stand-in.
+// Standard input is `/dev/null`: the first read gives end of input
+// under the real `Io` (decision AR-18).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print("before")?
   match io.console.read_line()? {

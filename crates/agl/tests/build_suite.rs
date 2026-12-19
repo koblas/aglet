@@ -3,8 +3,10 @@
 //! 707, BK-9). For each case `agl build` runs in its directory. A build
 //! that fails must print what `agl run` printed and stop with its status
 //! (its `stdout` file must be empty); a build that succeeds is run with the
-//! case's `args` and `env`, and its stdout, stderr and status must equal
-//! the case's files, which `agl run` blessed. This test never writes them.
+//! case's `args`, `env` and standard input (`stdin` or `stdin-hold`, as
+//! `run_suite` gives them; AR-21), and its stdout, stderr and status must
+//! equal the case's files, which `agl run` blessed. This test never writes
+//! them.
 //!
 //! `conformance/agl-run/build-skip` lists, one `name reason` a line, the
 //! cases the build refuses: each must stop with status 2 and `is not
@@ -17,7 +19,7 @@
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -61,12 +63,29 @@ fn with_env(mut cmd: Command, case: &Path, name: &str, keep: &[&str]) -> Command
 const DEADLINE: Duration = Duration::from_secs(30);
 
 /// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
-fn output_within(mut cmd: Command) -> Option<Output> {
+/// With `stdin`, the program gets that case's standard input as
+/// `run_suite` gives `agl run` (AR-21): the `stdin` file, or a pipe holding
+/// `stdin-hold`'s bytes and kept open until it exits; else `/dev/null`.
+fn output_within(mut cmd: Command, stdin: Option<&Path>) -> Option<Output> {
+    let hold = stdin.and_then(|c| std::fs::read(c.join("stdin-hold")).ok());
+    if hold.is_some() {
+        cmd.stdin(Stdio::piped());
+    } else if let Some(f) = stdin.and_then(|c| std::fs::File::open(c.join("stdin")).ok()) {
+        cmd.stdin(Stdio::from(f));
+    } else {
+        // Never the test process's own: a read would wait on a terminal.
+        cmd.stdin(Stdio::null());
+    }
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn");
+    // Held until the program exits: its reads never see the end.
+    let held = child.stdin.take().map(|mut w| {
+        let _ = w.write_all(hold.as_deref().unwrap_or_default());
+        w
+    });
     let drain = |r: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut buf = Vec::new();
@@ -100,6 +119,7 @@ fn output_within(mut cmd: Command) -> Option<Output> {
         }
         std::thread::sleep(Duration::from_millis(10));
     };
+    drop(held);
     Some(Output {
         status,
         stdout: out.join().expect("stdout reader"),
@@ -251,7 +271,7 @@ fn check(
         cmd.env("AGL_BUILD_NAIVE_COUNTS", "1");
     }
     cmd.arg("build").arg("-o").arg(&exe);
-    let Some(built) = output_within(cmd) else {
+    let Some(built) = output_within(cmd, None) else {
         failures.push(format!("{name}: the build ran past {DEADLINE:?}"));
         return;
     };
@@ -294,7 +314,7 @@ fn check(
         // `with_env` clears the environment; the counters go to a
         // file, never stdout or stderr (BK-20).
         run.env("AGL_RT_STATS", &stats).args(args.lines());
-        let Some(ran) = output_within(run) else {
+        let Some(ran) = output_within(run, Some(case)) else {
             failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
             return;
         };

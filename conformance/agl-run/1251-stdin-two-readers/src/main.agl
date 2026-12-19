@@ -1,0 +1,31 @@
+module app
+
+import std.time
+
+fn reader(io: Io) -> Result<Bool, Cancelled> {
+  match io.within(time.ms(300), fn(inner) { inner.console.read_line() }) {
+    Finished(Ok(Some(_))) => Ok(true),
+    Finished(Ok(None)) => Ok(false),
+    Finished(Err(e)) => Err(e),
+    TimedOut => Err(Cancelled),
+  }
+}
+
+// Two tasks wait on one line: one reads it, the other's read never
+// blocks the thread and is cut short by its deadline. The counts print
+// whichever task won; `main` then returns the loser's `Err(Cancelled)`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { reader(t) })
+    let b = g.spawn(fn(t) { reader(t) })
+    let ra = a.join()
+    let rb = b.join()
+    let read = if ra.or(false) { 1 } else { 0 } + if rb.or(false) { 1 } else { 0 }
+    let cut = if ra.is_err() { 1 } else { 0 } + if rb.is_err() { 1 } else { 0 }
+    g.io.console.print(f"lines {read}, timed out {cut}")?
+    let _ = ra?
+    let _ = rb?
+    return Ok(())
+  })?
+  return Ok(())
+}

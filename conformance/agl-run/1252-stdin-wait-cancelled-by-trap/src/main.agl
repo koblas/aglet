@@ -1,0 +1,22 @@
+module app
+
+import std.time
+
+// A sibling's trap cancels the group (DOC-SPEC 11, Groups), which cuts
+// the reader's waiting read short; the group's end, which waits for the
+// reader, comes, and the trap report ends the run with status 101. Were
+// the read not cut, the run would wait for input forever.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let r = g.spawn(fn(t) { t.console.read_line() })
+    let k = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(20))?
+      assert args.len() > 3, "boom"
+      return Ok(())
+    })
+    let _ = r.join()?
+    k.join()?
+    return Ok(())
+  })?
+  return Ok(())
+}

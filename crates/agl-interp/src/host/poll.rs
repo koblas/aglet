@@ -1,0 +1,238 @@
+//! The host poller of the real `Io` (design 844): one per run, made on
+//! first use. A task parks on a descriptor's readiness or on a job run on
+//! a helper thread, and the scheduler's idle step waits here, bounded by
+//! its next timer (DOC-SPEC 11, "Scheduling"). Built on `mio`: kqueue on
+//! macOS, epoll on Linux, and a `Waker` that a finished job wakes it by.
+//!
+//! mio registers edge-triggered, and descriptor 0 stays blocking, so a
+//! descriptor is never drained to `EAGAIN`: [`Poller::rearm`] before every
+//! park is the level check, and readiness is a one-shot token that
+//! [`Poller::take_ready`] consumes for the one `read` that follows.
+//!
+//! A job owns what it touches and hands back an owned value over a
+//! channel; it never sees an AGL value, a task or the world. The channel
+//! is the only thing two threads share.
+
+use mio::unix::SourceFd;
+use mio::{Events, Interest, Poll, Token, Waker};
+use std::any::Any;
+use std::collections::{BTreeMap, BTreeSet};
+use std::os::fd::RawFd;
+use std::sync::{Arc, mpsc};
+use std::time::Duration;
+
+/// A descriptor [`Poller::watch`] registered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Watch(usize);
+
+/// A job [`Poller::submit`] started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct JobId(u64);
+
+/// What a job hands back: an owned host value.
+pub(crate) type Done = Box<dyn Any + Send>;
+
+/// The waker's token, which no watch gets.
+const WAKE: Token = Token(usize::MAX);
+
+pub(crate) struct Poller {
+    poll: Poll,
+    events: Events,
+    waker: Arc<Waker>,
+    send: mpsc::Sender<(JobId, Done)>,
+    recv: mpsc::Receiver<(JobId, Done)>,
+    /// Each watched descriptor and its interest, by watch.
+    fds: BTreeMap<usize, (RawFd, Interest)>,
+    /// The watches reported ready and not yet taken.
+    ready: BTreeSet<usize>,
+    /// The jobs that finished, with what they handed back, until taken.
+    done: BTreeMap<JobId, Done>,
+    next_watch: usize,
+    next_job: u64,
+}
+
+impl std::fmt::Debug for Poller {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Poller")
+            .field("ready", &self.ready)
+            .field("done", &self.done.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Poller {
+    pub(crate) fn new() -> std::io::Result<Self> {
+        let poll = Poll::new()?;
+        let waker = Arc::new(Waker::new(poll.registry(), WAKE)?);
+        let (send, recv) = mpsc::channel();
+        Ok(Poller {
+            poll,
+            events: Events::with_capacity(64),
+            waker,
+            send,
+            recv,
+            fds: BTreeMap::new(),
+            ready: BTreeSet::new(),
+            done: BTreeMap::new(),
+            next_watch: 0,
+            next_job: 0,
+        })
+    }
+
+    /// Registers descriptor `fd` for `interest`. `Err` when the kernel
+    /// refuses it (epoll gives `EPERM` for a regular file or `/dev/null`).
+    pub(crate) fn watch(&mut self, fd: RawFd, interest: Interest) -> std::io::Result<Watch> {
+        let w = self.next_watch;
+        self.poll
+            .registry()
+            .register(&mut SourceFd(&fd), Token(w), interest)?;
+        self.next_watch += 1;
+        self.fds.insert(w, (fd, interest));
+        Ok(Watch(w))
+    }
+
+    /// Registers `w` again, so the kernel reports it at the next wait if
+    /// it is ready now: the level check before every park.
+    pub(crate) fn rearm(&mut self, w: Watch) -> std::io::Result<()> {
+        let Some((fd, interest)) = self.fds.get(&w.0).copied() else {
+            return Err(std::io::Error::other("rearm of a descriptor not watched"));
+        };
+        self.poll
+            .registry()
+            .reregister(&mut SourceFd(&fd), Token(w.0), interest)
+    }
+
+    /// Runs `job` on a new detached helper thread; the wait after it
+    /// finishes sees what it handed back.
+    pub(crate) fn submit(
+        &mut self,
+        job: impl FnOnce() -> Done + Send + 'static,
+    ) -> std::io::Result<JobId> {
+        let id = JobId(self.next_job);
+        let send = self.send.clone();
+        let waker = Arc::clone(&self.waker);
+        std::thread::Builder::new()
+            .name("agl-host-job".into())
+            .spawn(move || {
+                let out = job();
+                // The receiver goes only with the run.
+                if send.send((id, out)).is_ok() {
+                    let _ = waker.wake();
+                }
+            })?;
+        self.next_job += 1;
+        Ok(id)
+    }
+
+    /// Blocks until a watched descriptor is ready, a job finishes, or
+    /// `timeout` passes (`None`: no bound); `Some(ZERO)` only looks.
+    pub(crate) fn wait(&mut self, timeout: Option<Duration>) -> std::io::Result<()> {
+        match self.poll.poll(&mut self.events, timeout) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+        for e in &self.events {
+            let t = e.token();
+            if t != WAKE && self.fds.contains_key(&t.0) {
+                self.ready.insert(t.0);
+            }
+        }
+        // The waker is edge-triggered too: every finished job is taken.
+        while let Ok((id, out)) = self.recv.try_recv() {
+            self.done.insert(id, out);
+        }
+        Ok(())
+    }
+
+    /// Whether `w` was reported ready and its token not yet taken.
+    pub(crate) fn ready(&self, w: Watch) -> bool {
+        self.ready.contains(&w.0)
+    }
+
+    /// Takes `w`'s readiness token: true when there was one, and the one
+    /// `read` it allows cannot block.
+    pub(crate) fn take_ready(&mut self, w: Watch) -> bool {
+        self.ready.remove(&w.0)
+    }
+
+    /// Whether job `j` finished and its value is not yet taken.
+    pub(crate) fn finished(&self, j: JobId) -> bool {
+        self.done.contains_key(&j)
+    }
+
+    /// What job `j` handed back, once it finished.
+    pub(crate) fn take(&mut self, j: JobId) -> Option<Done> {
+        self.done.remove(&j)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::os::fd::AsRawFd;
+    use std::time::Instant;
+
+    #[test]
+    fn a_pipe_wakes_the_wait_when_it_becomes_readable() {
+        let (r, mut w) = std::io::pipe().unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd(), Interest::READABLE).unwrap();
+        p.wait(Some(Duration::ZERO)).unwrap();
+        assert!(!p.ready(at));
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            w.write_all(b"x\n").unwrap();
+            w
+        });
+        p.wait(Some(Duration::from_secs(10))).unwrap();
+        assert!(p.take_ready(at));
+        assert!(!p.take_ready(at), "the token is one-shot");
+        drop(writer.join().unwrap());
+    }
+
+    #[test]
+    fn a_wait_with_nothing_ready_ends_at_its_bound() {
+        let (r, _w) = std::io::pipe().unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd(), Interest::READABLE).unwrap();
+        let start = Instant::now();
+        p.wait(Some(Duration::from_millis(30))).unwrap();
+        assert!(start.elapsed() >= Duration::from_millis(25));
+        assert!(!p.ready(at));
+    }
+
+    #[test]
+    fn a_finished_job_wakes_the_wait_and_hands_back_its_value() {
+        let mut p = Poller::new().unwrap();
+        let j = p
+            .submit(|| {
+                std::thread::sleep(Duration::from_millis(10));
+                Box::new(7_u32)
+            })
+            .unwrap();
+        while !p.finished(j) {
+            p.wait(Some(Duration::from_secs(10))).unwrap();
+        }
+        let v = p.take(j).unwrap().downcast::<u32>().unwrap();
+        assert_eq!(*v, 7);
+        assert!(p.take(j).is_none());
+    }
+
+    #[test]
+    fn a_rearm_reports_a_descriptor_still_readable() {
+        let (r, mut w) = std::io::pipe().unwrap();
+        w.write_all(b"abc").unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd(), Interest::READABLE).unwrap();
+        p.wait(Some(Duration::from_secs(1))).unwrap();
+        assert!(p.take_ready(at));
+        // Nothing was read: the edge is spent, the level is not.
+        p.wait(Some(Duration::ZERO)).unwrap();
+        assert!(!p.ready(at));
+        p.rearm(at).unwrap();
+        p.wait(Some(Duration::from_secs(1))).unwrap();
+        assert!(p.ready(at));
+    }
+}

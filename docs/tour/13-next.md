@@ -78,7 +78,6 @@ the compiler rejects.
 
 ## Not built yet
 
-`agl run` uses the real `Io`, and parts of it are not built yet: reading a
-line with `io.console.read_line`, and the file system through `io.fs`, stop
-the program with exit status 2. Both work in `agl test`, which runs against
-a simulated world.
+`agl run` uses the real `Io`, and parts of it are not built yet: the file
+system through `io.fs` stops the program with exit status 2. It works in
+`agl test`, which runs against a simulated world.

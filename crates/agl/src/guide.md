@@ -1664,7 +1664,7 @@ fn count(a: UInt8, b: Int32) -> Int {
 `io.clock` (`Clock`), `io.log` (`Log`). Pass a function the narrowest one it needs. Their calls, and
 channel `send` and `recv`, return `Result<_, … | Cancelled>`; `io.group`, `join` and
 `task.each` return their function's result as it is, and `io.within` returns `Timed<T>`. In tests all of them run on the simulated
-`t.io`; under `agl run`, `Fs` and `read_line` are not built yet.
+`t.io`; under `agl run`, `Fs` is not built yet.
 
 ```agl
 module app
@@ -1933,8 +1933,7 @@ for any result, `--in <module>` narrows) and the closest ones when none fits; `d
 Exit status: 0 clean, 1 when diagnostics or test failures were reported, 2 for a usage or
 internal error. `agl run` exits 0 when `main` returns `Ok`, 1 when it returns `Err` (printed on
 stderr) or the package fails to check, 101 on a trap, and 2 for a usage or internal error. Under
-`agl run`, `Fs`, `Net`, `Proc`, `Rand` and `io.console.read_line` are not built yet and stop
-with exit 2. `agl test` is what judges a program: write a test for what `main` should do and
+`agl run`, `Fs`, `Net`, `Proc` and `Rand` are not built yet and stop with exit 2. `agl test` is what judges a program: write a test for what `main` should do and
 use `agl run` only to try it.
 
 `--json`, before or after the command, prints one JSON object per line instead:

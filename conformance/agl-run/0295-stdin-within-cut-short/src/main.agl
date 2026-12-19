@@ -1,0 +1,20 @@
+module app
+
+import std.time
+
+// Standard input is a pipe held open with nothing in it. The deadline
+// cuts the waiting read short; the body ignores the `Err(Cancelled)` and
+// returns a value, and `within` still yields `TimedOut` (IMP-18).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(300), fn(inner) -> Int {
+    match inner.console.read_line() {
+      Ok(_) => 1,
+      Err(_) => 2,
+    }
+  })
+  match r {
+    Finished(v) => io.console.print(f"finished {v}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

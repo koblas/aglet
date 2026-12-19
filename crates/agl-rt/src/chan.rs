@@ -61,6 +61,8 @@ pub(crate) enum Wait {
     Select(*const Arm, usize),
     /// A listener's backlog or a connection's pipe (`crate::net`, NS-8).
     Net(crate::sim::net::NetWait, *mut Chan),
+    /// Host I/O under the real `Io` (design 844).
+    Host(crate::poll::HostWait),
 }
 
 /// One live arm of a `select`, as the compiled code lays it out: the end,
@@ -373,6 +375,7 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
         Wait::Net(crate::sim::net::NetWait::Accept, _) => put(b"to accept a connection"),
         Wait::Net(crate::sim::net::NetWait::Read, _) => put(b"to read from a connection"),
         Wait::Net(crate::sim::net::NetWait::Http, _) => put(b"for an HTTP response"),
+        Wait::Host(_) => put(b"for host I/O"),
     }
 }
 

@@ -748,16 +748,50 @@ pub(crate) mod run {
                 // connection readies an accept.
                 Wait::Net(NetWait::Accept, c) => blocked(scope) || ch(c).queued() > 0,
                 Wait::Net(NetWait::Read | NetWait::Http, c) => blocked(scope) || ch(c).recv_ready(),
+                Wait::Host(h) => {
+                    blocked(scope) || crate::poll::existing().is_some_and(|p| p.host_ready(h))
+                }
             }
+        }
+    }
+
+    /// Whether a live task waits on the host: only then does a decision
+    /// look at the poller (design 844). False at once while none was made.
+    fn host_waits() -> bool {
+        if crate::poll::existing().is_none() {
+            return false;
+        }
+        let live = &world().live;
+        (0..live.len).filter_map(|i| live.get(i)).any(|t| {
+            // SAFETY: live tasks are records.
+            unsafe { matches!(((*t).state, (*t).wait), (State::Chan, Wait::Host(_))) }
+        })
+    }
+
+    /// Waits on the poller until it reports something or the clock
+    /// reaches `until` (no bound with `None`). A failed wait marks the
+    /// poller broken, which wakes every host waiter.
+    fn wait_host(until: Option<i64>) {
+        let Some(p) = crate::poll::existing() else {
+            return;
+        };
+        let left = until.map(|t| t.saturating_sub(cap::agl_rt_clock_now()).max(0));
+        if !p.broken && !p.wait(left) {
+            p.broken = true;
         }
     }
 
     /// One scheduling decision (`World::decide`): the next task to run.
     /// With none ready it sleeps to the earliest wake; with none pending
     /// every task waits for another, which no program this backend
-    /// compiles can reach.
+    /// compiles can reach. While a task waits on the host, each round
+    /// first looks at the poller, and the idle step waits on it, bounded
+    /// by the next wake, instead (design 844).
     fn decide() -> *mut Task {
         loop {
+            if host_waits() {
+                wait_host(Some(0));
+            }
             let now = cap::agl_rt_clock_now();
             fire_timers(now);
             let w = world();
@@ -773,7 +807,14 @@ pub(crate) mod run {
                     }
                     None => internal(b"a decision picked no task"),
                 },
+                // The host waiters are looked at again: what ran since
+                // the round began may have left none, and then a stuck
+                // round is a deadlock.
+                Next::Wait(t) if host_waits() => {
+                    wait_host(Some(next_timer(now).map_or(t, |x| x.min(t))))
+                }
                 Next::Wait(t) => cap::sleep_until(next_timer(now).map_or(t, |x| x.min(t))),
+                Next::Stuck if host_waits() => wait_host(next_timer(now)),
                 Next::Stuck => match next_timer(now) {
                     Some(t) => cap::sleep_until(t),
                     None => deadlock(),

@@ -1,0 +1,16 @@
+module app
+
+// Standard input is a regular file, read on a helper thread. Lines split
+// as a stream's `read_line` does: no `\n` or `\r\n`, a last line with no
+// newline is a line, then end of input (decision AR-20).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for {
+    match io.console.read_line()? {
+      Some(line) => io.console.print(f"[{line}]")?,
+      None => {
+        io.console.print("end of input")?
+        return Ok(())
+      },
+    }
+  }
+}
