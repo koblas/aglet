@@ -183,6 +183,19 @@ pub(crate) struct Resolved {
     /// Each `NameExpr` naming a prelude numeric type as a call's callee:
     /// the conversion `T(value)` to that type (DOC-SPEC 4, design 050).
     pub(crate) conversions: HashMap<u32, crate::types::Prim>,
+    /// Each local's name and the byte range where it is visible, from its
+    /// name to the end of its scope: a fix the type pass writes must not
+    /// start with a name a local hides (decision SG-11).
+    pub(crate) local_ranges: Vec<(String, u32, u32)>,
+}
+
+impl Resolved {
+    /// Whether a local named `name` is visible at byte offset `at`.
+    pub(crate) fn local_visible(&self, name: &str, at: u32) -> bool {
+        self.local_ranges
+            .iter()
+            .any(|(n, lo, hi)| n == name && *lo <= at && at < *hi)
+    }
 }
 
 /// A use of a module-level function.
@@ -421,7 +434,7 @@ pub(crate) fn check_file(
         }
     }
     while !w.scopes.is_empty() {
-        w.pop_scope();
+        w.pop_scope(u32::MAX);
     }
     w.report_unknown_upper();
     w.settle_renames();
@@ -771,7 +784,7 @@ impl Walk<'_, '_> {
             self.tparams.pop();
         }
         if opens_scope(kind) {
-            self.pop_scope();
+            self.pop_scope(self.ast.span(n).end);
         }
     }
 
@@ -1001,12 +1014,16 @@ impl Walk<'_, '_> {
         self.visible.entry(name).or_default().push(id);
     }
 
-    fn pop_scope(&mut self) {
+    /// Closes the innermost scope, which ends at byte offset `end`.
+    fn pop_scope(&mut self, end: u32) {
         let Some(ids) = self.scopes.pop() else { return };
         for id in ids.into_iter().rev() {
             let Some(b) = self.bindings.get(id) else {
                 continue;
             };
+            self.res
+                .local_ranges
+                .push((b.name.clone(), b.span.start, end));
             if let Some(v) = self.visible.get_mut(&b.name) {
                 v.pop();
             }

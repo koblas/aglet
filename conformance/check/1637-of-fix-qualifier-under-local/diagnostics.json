@@ -1,0 +1,306 @@
+[
+  {
+    "because": [
+      {
+        "message": "`rates` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rates.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 49,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 44,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `rates.Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "rates",
+        "range": ".."
+      }
+    ],
+    "message": "`rates` may lie outside 0..=9",
+    "needed": {
+      "for": "`rates.Small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 7
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rates.Small.of(n)",
+            "span": {
+              "end": {
+                "col": 40,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 39,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "check it with `rates.Small.of`, which returns an `Option<rates.Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 40,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 39,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `rates.Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may lie outside 0..=9",
+    "needed": {
+      "for": "`rates.Small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 10
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rates.Small.of(n)",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "check it with `rates.Small.of`, which returns an `Option<rates.Small>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `rates.Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may lie outside 0..=9",
+    "needed": {
+      "for": "`let a: rates.Small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 15
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`rates` is set to `n * 2`, which is any Int",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rates.clamp(low: 0, high: 9)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `rates.Small`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "rates",
+        "range": ".."
+      }
+    ],
+    "message": "`rates` may lie outside 0..=9",
+    "needed": {
+      "for": "`let b: rates.Small`",
+      "range": "0..=9"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 17
+      }
+    }
+  }
+]

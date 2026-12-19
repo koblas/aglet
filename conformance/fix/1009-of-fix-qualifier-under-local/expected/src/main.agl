@@ -1,0 +1,7 @@
+module app
+
+import app.rates
+
+// A parameter named `rates` hides the module and a string has no clamp:
+// no fix is written, and the file is left as it is (decision SG-11).
+pub fn hidden(rates: String) -> rates.Code { rates }

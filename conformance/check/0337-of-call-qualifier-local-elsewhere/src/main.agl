@@ -1,0 +1,13 @@
+module app
+
+import app.rates
+
+// A local named `rates` in another function does not hide the module
+// here: the `.of` call the fix writes checks clean.
+pub fn checked(n: Int) -> Option<rates.Small> {
+  rates.Small.of(n)
+}
+
+pub fn twice(rates: Int) -> Int {
+  rates * 2
+}

@@ -1,0 +1,8 @@
+module app
+
+import app.rates
+
+// A parameter named `rates` hides the module, so no `.of` fix is offered
+// (decision SG-11): the first review fix is the clamp, and the result
+// checks clean.
+pub fn hidden(rates: Int) -> rates.Small { rates }
