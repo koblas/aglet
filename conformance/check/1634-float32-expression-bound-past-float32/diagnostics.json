@@ -1,0 +1,40 @@
+[
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`big * big` has no finite `Float32` value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-literal-unrepresentable",
+    "docs": "agl explain type-literal-unrepresentable",
+    "fixes": [],
+    "message": "`1.0e39` lies outside `Float32`, and this bound reads a `Float32` constant, so it is a `Float32`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 12
+      }
+    }
+  }
+]

@@ -1,0 +1,12 @@
+module app
+
+// A `Float32` expression bounding a `Float` range overflows at `Float32`,
+// as `agl run` computes it (BK-90, BK-95): it has no finite value, and a
+// literal in it lies outside `Float32`.
+let big: Float32 = 3.0e38
+
+let a: Float32 = 0.1
+
+type Squared = Float in 0.0..=big * big
+
+type Scaled = Float in 0.0..=a * 1.0e39

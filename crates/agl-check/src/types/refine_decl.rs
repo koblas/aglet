@@ -890,14 +890,9 @@ fn bounds(
                 }
                 Folded::Unknown => {
                     // A `Float32` bound that reads a `Float` constant is a
-                    // `Float` (BK-91).
-                    let root = if want == Prim::Float32
-                        && crate::lower::reads_float_constant(env, ast, unit, n)
-                    {
-                        Prim::Float
-                    } else {
-                        want
-                    };
+                    // `Float` (BK-91), a `Float` one reading only `Float32`
+                    // constants a `Float32` (BK-95).
+                    let root = crate::lower::bound_expr_root(env, ast, unit, n, want);
                     untyped.push(Untyped {
                         unit,
                         decl,
@@ -1043,13 +1038,14 @@ fn fault_diagnostic(
             span,
             "this bound lies past every integer type".to_string(),
         ),
-        // `Float` is not `base`'s root here (BK-91).
-        Fault::OutsideFloat(span, text) => Diagnostic::error(
+        // `root` is not `base`'s root here (BK-91, BK-95).
+        Fault::OutsideRead(span, text, root) => Diagnostic::error(
             "type-literal-unrepresentable",
             span,
             format!(
-                "`{}` lies outside `Float`, and this bound reads a `Float` constant, so it is a `Float`",
-                quoted(&text)
+                "`{}` lies outside `{r}`, and this bound reads a `{r}` constant, so it is a `{r}`",
+                quoted(&text),
+                r = root.name()
             ),
         ),
         Fault::Outside(span, text, want) => Diagnostic::error(

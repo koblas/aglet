@@ -1,0 +1,19 @@
+module app
+
+import std.string
+
+// A `Float` range bounded by a `Float32` expression tests against its
+// `Float32` value, in `agl run` and `agl build` (BK-95, #829).
+let a: Float32 = 0.1
+
+pub type Low = Float in a * a..
+
+pub type Top = Float in 0.0..=a * 2.0
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"low of 0.0100000005: {string.debug(Low.of(0.0100000005))}")?
+  io.console.print(f"low of 0.010000000707805157: {string.debug(Low.of(0.010000000707805157))}")?
+  io.console.print(f"top of 0.20000000298023224: {string.debug(Top.of(0.20000000298023224))}")?
+  io.console.print(f"top of 0.2000000030: {string.debug(Top.of(0.2000000030))}")?
+  return Ok(())
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Low.of(0.0100000005)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "check it with `Low.of`, which returns an `Option<Low>`"
+      }
+    ],
+    "message": "this literal does not fit `Low`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 10
+      }
+    }
+  }
+]
