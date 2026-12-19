@@ -1,0 +1,37 @@
+module app
+
+import std.fs
+
+// `rename` and `remove` under the real `Io` (design 846), checked in the
+// simulated `Fs`'s order, each error with the path as written.
+fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("w")?
+  io.fs.write_string("w/a", content: "a")?
+  io.fs.write_string("w/c", content: "c")?
+  io.fs.make_dir("w/d1")?
+  io.fs.make_dir("w/d2")?
+  say(io, "rename", io.fs.rename(from: "w/a", to: "w/b"))?
+  say(io, "rename over a file", io.fs.rename(from: "w/b", to: "w/c"))?
+  io.console.print(io.fs.read_string("w/c")?)?
+  say(io, "rename a directory onto one", io.fs.rename(from: "w/d1", to: "w/d2"))?
+  say(io, "rename a missing file", io.fs.rename(from: "w/missing", to: "w/d1"))?
+  say(io, "rename under itself", io.fs.rename(from: "w/c", to: "w/c/g"))?
+  say(io, "rename into a missing directory", io.fs.rename(from: "w/c", to: "w/none/c"))?
+  say(io, "rename into a missing directory in a view", io.fs.dir("w").rename(from: "c", to: "none/c"))?
+  say(io, "remove a file", io.fs.remove("w/c"))?
+  say(io, "remove an empty directory", io.fs.remove("w/d2"))?
+  io.fs.write_string("w/d1/x", content: "x")?
+  say(io, "remove a full directory", io.fs.remove("w/d1"))?
+  for e in io.fs.list("w")? {
+    io.console.print(f"left: {e.name}")?
+  }
+  return Ok(())
+}

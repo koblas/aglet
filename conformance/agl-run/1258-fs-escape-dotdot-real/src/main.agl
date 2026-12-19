@@ -1,0 +1,30 @@
+module app
+
+import std.fs
+
+// `..` cannot leave a real view (design 846, AR-28, SM-9): a read and an
+// `open` above the view's root are `Denied`, and so is every use of a view
+// made above its parent's root; `main` returns the last: status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("v")?
+  io.fs.write_string("x", content: "outside")?
+  let v = io.fs.dir("v")
+  match v.read_string("../x") {
+    Ok(s) => io.console.print(f"read above the root: {s}")?,
+    Err(e) => io.console.print(f"read above the root: {e}")?,
+  }
+  match v.open("../x") {
+    Ok(r) => {
+      r.close()
+      io.console.print("open above the root: opened")?
+    },
+    Err(e) => io.console.print(f"open above the root: {e}")?,
+  }
+  match v.read_string("/../x") {
+    Ok(s) => io.console.print(f"read above a leading slash: {s}")?,
+    Err(e) => io.console.print(f"read above a leading slash: {e}")?,
+  }
+  let above = v.dir("..")
+  io.console.print(above.read_string("x")?)?
+  return Ok(())
+}

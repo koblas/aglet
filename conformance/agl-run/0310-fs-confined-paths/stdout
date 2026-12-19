@@ -1,0 +1,16 @@
+inside link: a x
+link with .. inside: b y
+slash is the root: root x
+nested view: a x
+nested view, link out of it: Denied("up")
+physical .. in a view: root x
+physical .. in the world: root x
+40 links: chain end
+stat through a link: ldin true
+listed in b: lb false
+listed in b: y.txt false
+remove a link: ok
+rename a link: ok
+the target after both: root x
+through the moved link: root x
+the removed link: NotFound("rmlink")

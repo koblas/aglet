@@ -12,6 +12,9 @@
 //! Each operation is one `extern "C"` function giving its outcome: `0` for
 //! `Ok`, `1 + k` for variant `k` of `fs.Error` (`NotFound`, `Denied`,
 //! `Exists`, `Failed`), whose field it writes to `out` as a new string.
+//! Under the real `Io` each entry hands its call to `host_fs` instead
+//! (design 846), which adds `5`, a call cut short while it waited; a real
+//! view is interned here too, its root holding its encoded place.
 
 use crate::sys::{alloc, free_raw, grow_raw};
 use core::cmp::Ordering;
@@ -550,6 +553,13 @@ pub struct Shape {
     modified: i64,
 }
 
+impl Shape {
+    /// The bytes of one entry.
+    pub(crate) fn entry_size(&self) -> usize {
+        usize::try_from(self.entry_size).unwrap_or(0)
+    }
+}
+
 /// FNV-1a over the parts, one after another.
 fn fnv(parts: &[&[u8]]) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325_u64;
@@ -690,7 +700,7 @@ impl Interned {
 }
 
 #[cfg(not(test))]
-mod entry {
+pub(crate) mod entry {
     use super::{
         Buf, Done, Fault, Interned, Lens, NOT_FOUND, Node, Path, Shape, Table, base_name, fnv,
         resolve,
@@ -698,6 +708,7 @@ mod entry {
     use crate::Str;
     use crate::cap::EPOCH;
     use crate::count::{self, Drop, text_buf};
+    use crate::host_fs::entry as real;
     use crate::list;
     use crate::sched::run::{Scope, agl_rt_io_point, running_scope};
     use crate::stream::{
@@ -809,7 +820,7 @@ mod entry {
     }
 
     /// Writes a new string holding a copy of `b` to `out`.
-    fn give(out: *mut Str, b: &[u8]) {
+    pub(crate) fn give(out: *mut Str, b: &[u8]) {
         let p = text_buf(b.len());
         // SAFETY: `p` holds `b.len()` bytes; `b` does not overlap it.
         unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len()) };
@@ -834,22 +845,32 @@ mod entry {
     /// Writes the entry of `node` at `key` to `rec`, laid out as `shape`.
     fn put_entry(rec: *mut u8, shape: &Shape, key: &[u8], node: Node) {
         let size = if node.dir { 0 } else { node.data.len as i64 };
+        write_entry(rec, shape, base_name(key), size, node.dir, node.modified);
+    }
+
+    /// Writes an `fs.Entry` of these fields to `rec`, laid out as `shape`.
+    pub(crate) fn write_entry(
+        rec: *mut u8,
+        shape: &Shape,
+        name: &[u8],
+        size: i64,
+        dir: bool,
+        modified: i64,
+    ) {
         let at = |off: i64| rec.wrapping_add(off.max(0) as usize);
         // SAFETY: `rec` is an `fs.Entry` the emitted `shape` describes.
         unsafe {
-            let name = at(shape.name).cast::<Str>();
+            let slot = at(shape.name).cast::<Str>();
             let mut s = Str {
                 ptr: null_mut(),
                 off: 0,
                 len: 0,
             };
-            give(&mut s, base_name(key));
-            name.write_unaligned(s);
+            give(&mut s, name);
+            slot.write_unaligned(s);
             at(shape.size_at).cast::<i64>().write_unaligned(size);
-            at(shape.dir).write(u8::from(node.dir));
-            at(shape.modified)
-                .cast::<i64>()
-                .write_unaligned(node.modified);
+            at(shape.dir).write(u8::from(dir));
+            at(shape.modified).cast::<i64>().write_unaligned(modified);
         }
     }
 
@@ -864,7 +885,11 @@ mod entry {
         path: *const Str,
         text: i32,
         out: *mut Str,
+        site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            return real::read(host(tok), tok, bytes(path), text != 0, out, site);
+        }
         let r = files().read(lens(tok), bytes(path), text != 0);
         outcome(r, out, |data| give(out, data.get()))
     }
@@ -876,7 +901,11 @@ mod entry {
         path: *const Str,
         data: *const Str,
         out: *mut Str,
+        site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            return real::write(host(tok), tok, bytes(path), bytes(data), out, site);
+        }
         let r = files().write(lens(tok), bytes(path), bytes(data), now());
         outcome(r, out, |()| {})
     }
@@ -889,7 +918,13 @@ mod entry {
         list: *mut *mut u8,
         shape: *const Shape,
         out: *mut Str,
+        site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            // SAFETY: the emitted code passes its shape.
+            let shape = unsafe { &*shape };
+            return real::list(host(tok), tok, bytes(path), list, shape, out, site);
+        }
         let t = files();
         let r = t.list(lens(tok), bytes(path));
         outcome(r, out, |at: Path| {
@@ -915,7 +950,13 @@ mod entry {
         rec: *mut u8,
         shape: *const Shape,
         out: *mut Str,
+        site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            // SAFETY: the emitted code passes its shape.
+            let shape = unsafe { &*shape };
+            return real::stat(host(tok), tok, bytes(path), rec, shape, out, site);
+        }
         let r = files().stat(lens(tok), bytes(path));
         outcome(r, out, |(at, n): (Path, Node)| {
             // SAFETY: the emitted code passes its shape.
@@ -924,12 +965,28 @@ mod entry {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_remove(tok: *mut Scope, path: *const Str, out: *mut Str) -> i32 {
+    pub extern "C" fn agl_rt_fs_remove(
+        tok: *mut Scope,
+        path: *const Str,
+        out: *mut Str,
+        _site: i32,
+    ) -> i32 {
+        if !crate::simulated() {
+            return real::remove(host(tok), bytes(path), out);
+        }
         outcome(files().remove(lens(tok), bytes(path)), out, |()| {})
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_make_dir(tok: *mut Scope, path: *const Str, out: *mut Str) -> i32 {
+    pub extern "C" fn agl_rt_fs_make_dir(
+        tok: *mut Scope,
+        path: *const Str,
+        out: *mut Str,
+        _site: i32,
+    ) -> i32 {
+        if !crate::simulated() {
+            return real::make_dir(host(tok), bytes(path), out);
+        }
         let r = files().make_dir(lens(tok), bytes(path), now());
         outcome(r, out, |()| {})
     }
@@ -940,16 +997,37 @@ mod entry {
         from: *const Str,
         to: *const Str,
         out: *mut Str,
+        _site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            return real::rename(host(tok), bytes(from), bytes(to), out);
+        }
         let r = files().rename(lens(tok), bytes(from), bytes(to));
         outcome(r, out, |()| {})
     }
 
+    /// What `tok` sees under the real `Io`: a view's root holds its place
+    /// (`host_fs::place_under`), never empty; the world's is empty.
+    fn host<'a>(tok: *mut Scope) -> real::Lens<'a> {
+        let v = lens(tok);
+        real::Lens {
+            place: v.root.filter(|r| !r.is_empty()),
+            read_only: v.read_only,
+        }
+    }
+
     /// `Fs.dir(path)`: the view of `path` under `tok`'s root, `None` when
-    /// above it, keeping `tok`'s read-only flag. Never an error.
+    /// above it, keeping `tok`'s read-only flag. Never an error. Under the
+    /// real `Io` a view is a path, so one above the root is still made,
+    /// and each use of it is `Denied` (design 846).
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_fs_dir(tok: *mut Scope, path: *const Str) -> *mut Scope {
         let v = lens(tok);
+        if !crate::simulated() {
+            let place = crate::host_fs::place_under(host(tok).place, bytes(path));
+            let root = Path(Buf::of(&[place.as_slice()]));
+            return intern(tok, Some(root), v.read_only);
+        }
         let root = v.root.and_then(|r| resolve(r, bytes(path)));
         intern(tok, root, v.read_only)
     }
@@ -974,7 +1052,7 @@ mod entry {
 
     /// The box `{ count, head }` of a file source or sink, followed by
     /// the `eb`-byte errors at `errs`, which it takes.
-    fn boxed<T>(head: T, errs: *const u8, n: usize, eb: i64) -> *mut u8 {
+    pub(crate) fn boxed<T>(head: T, errs: *const u8, n: usize, eb: i64) -> *mut u8 {
         let eb = usize::try_from(eb).unwrap_or(0);
         let size = core::mem::size_of::<T>();
         let b = marked_obj(8 + size + n * eb);
@@ -987,7 +1065,7 @@ mod entry {
     }
 
     /// Where error `which` of the source or sink `head` at `v` is.
-    fn err_at<T>(v: *mut T, eb: i64, which: usize) -> *mut u8 {
+    pub(crate) fn err_at<T>(v: *mut T, eb: i64, which: usize) -> *mut u8 {
         let eb = usize::try_from(eb).unwrap_or(0);
         // SAFETY: the errors follow `head` in its box.
         unsafe { v.cast::<u8>().add(core::mem::size_of::<T>() + which * eb) }
@@ -1155,7 +1233,18 @@ mod entry {
         size: i64,
         rd: *mut *mut Reader,
         out: *mut Str,
+        mkerr: real::MkErr,
+        site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            let file = real::Stream {
+                stopped,
+                eb,
+                size,
+                mkerr,
+            };
+            return real::open(host(tok), tok, bytes(path), file, rd, out, site);
+        }
         let r = files().read(lens(tok), bytes(path), false);
         outcome(r, out, |data| {
             let head = FileIn {
@@ -1190,7 +1279,19 @@ mod entry {
         size: i64,
         wr: *mut *mut Writer,
         out: *mut Str,
+        mkerr: real::MkErr,
+        site: i32,
     ) -> i32 {
+        if !crate::simulated() {
+            let file = real::Stream {
+                stopped: errs,
+                eb,
+                size,
+                mkerr,
+            };
+            let sink = real::SinkErrs { er, ed };
+            return real::create(host(tok), tok, bytes(path), file, sink, wr, out, site);
+        }
         let shown = bytes(path);
         let r = files().creatable(lens(tok), shown);
         let failed = r.is_err();

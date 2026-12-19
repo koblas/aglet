@@ -1,0 +1,44 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+fn names(files: Fs, dir: String) -> Result<String, fs.Error | Cancelled> {
+  var s = "["
+  for e in files.list(dir)? {
+    s = f"{s} {e.name}"
+  }
+  return Ok(f"{s} ]")
+}
+
+// `finish` in a cancelled scope (design 846, ST-6): `Err(Cancelled)`, and
+// nothing is published, not even a staged file; `main` returns the read of
+// the file that never came: status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("o")?
+  let r = io.within(time.ms(20), fn(inner) -> Result<(), fs.Error | stream.Error | Cancelled> {
+    let w = inner.fs.create("o/out")?
+    w.write_string("data")?
+    inner.clock.sleep(time.ms(500)).or(())
+    let done = w.finish()
+    let said = match done {
+      Ok(_) => "finish ok",
+      Err(Cancelled) => "finish cancelled",
+      Err(_) => "finish failed",
+    }
+    match inner.shielded(time.ms(500), fn(s) { s.console.print(said) }) {
+      Finished(p) => p?,
+      TimedOut => return Err(Cancelled),
+    }
+    return done
+  })
+  match r {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  let left = names(io.fs, "o")?
+  io.console.print(f"listed: {left}")?
+  io.console.print(io.fs.read_string("o/out")?)?
+  return Ok(())
+}
