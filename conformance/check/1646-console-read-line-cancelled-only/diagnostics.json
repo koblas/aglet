@@ -1,0 +1,21 @@
+[
+  {
+    "code": "call-propagate-error-mismatch",
+    "docs": "agl explain call-propagate-error-mismatch",
+    "fixes": [],
+    "message": "`?` can return `stream.Error`, which this function's error set `Cancelled` does not include",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  }
+]

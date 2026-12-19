@@ -1,0 +1,17 @@
+module app
+
+import std.stream
+import std.string
+
+// DOC-SPEC 13 `Console.read_line` (ruling #867): a line that is not UTF-8
+// is `Err(Failed("not UTF-8 text"))` and is consumed, so the next line
+// still reads (as ST-7); a last part with no newline that is not UTF-8
+// is the same, and then the input ends.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  var n = 0
+  while n < 4 {
+    io.console.print(string.debug(io.console.read_line()))?
+    n = n + 1
+  }
+  return Ok(())
+}

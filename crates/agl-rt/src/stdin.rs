@@ -3,9 +3,10 @@
 //! and not yet returned, and how more are read. A FIFO, socket or
 //! character device the poller accepts is read when it is ready (Fd);
 //! anything else, a regular file included, on a helper thread (Helper).
-//! Lines split as a stream's `read_line` does (ST-7); a bad UTF-8
-//! sequence decodes as U+FFFD and a read error ends the input (decision
-//! AR-20).
+//! Lines split as a stream's `read_line` does (ST-7); a line that is not
+//! UTF-8 is consumed and reported, and a failed read drops the bytes
+//! gathered for the line and is reported, leaving no other state (ruling
+//! #867, decision AR-49). A closed descriptor is the end.
 
 use crate::grow::Grow;
 use crate::poll::{self, HostWait, Poller};
@@ -18,7 +19,7 @@ pub(crate) struct Stdin {
     /// Bytes read and not yet returned.
     buf: Grow<u8>,
     mode: Mode,
-    /// The end was read, or a read failed: sticky.
+    /// The end was read: sticky.
     eof: bool,
 }
 
@@ -40,6 +41,10 @@ enum Mode {
 pub(crate) enum Step {
     /// The caller's line buffer holds a whole line, decoded.
     Line,
+    /// A line, or a last part, that is not UTF-8: consumed.
+    Bad,
+    /// A read failed: the bytes gathered for the line are dropped.
+    Failed,
     End,
     /// Nothing yet: park on this, then step again.
     Park(HostWait),
@@ -48,20 +53,25 @@ pub(crate) enum Step {
 }
 
 /// A helper job's record: moved in, the descriptor; handed back, the
-/// bytes read (a libc block) and whether the input ended.
+/// bytes read (a libc block), whether the input ended and whether a read
+/// failed.
 #[repr(C)]
 struct ReadJob {
     fd: i32,
     end: bool,
+    failed: bool,
     out: *mut u8,
     len: usize,
 }
 
 impl Stdin {
-    /// The state over `fd`, in the mode its type gives: Fd for a FIFO,
-    /// socket or character device `p` accepts, else Helper.
+    /// The state over `fd`, in the mode its type gives: the end when `fd`
+    /// is closed, Fd for a FIFO, socket or character device `p` accepts,
+    /// else Helper.
     pub(crate) fn open(fd: i32, p: &mut Poller) -> Stdin {
-        if poll::pollable(fd) {
+        if !poll::is_open(fd) {
+            Stdin::ended()
+        } else if poll::pollable(fd) {
             Stdin::fd(fd, p)
         } else {
             Stdin::helper(fd)
@@ -89,29 +99,45 @@ impl Stdin {
         }
     }
 
-    /// One step of a read: a whole line into `line`, the end, or what to
-    /// park on. Consumes a readiness token only to `read` once, and a
-    /// finished job only to keep what it read.
+    /// No standard input to read (descriptor 0 is closed): the end.
+    pub(crate) fn ended() -> Stdin {
+        Stdin {
+            buf: Grow::new(),
+            mode: Mode::Helper {
+                fd: -1,
+                pending: None,
+            },
+            eof: true,
+        }
+    }
+
+    /// One step of a read: a whole line into `line`, a line that is not
+    /// UTF-8, a failed read, the end, or what to park on. Consumes a
+    /// readiness token only to `read` once, and a finished job only to
+    /// keep what it read.
     pub(crate) fn step(&mut self, p: &mut Poller, line: &mut Grow<u8>) -> Step {
         if p.broken {
             return Step::Fail;
         }
         loop {
-            if self.split(line) {
-                return Step::Line;
+            if let Some(s) = self.split(line) {
+                return s;
             }
             if self.eof {
                 if self.buf.len() == 0 {
                     return Step::End;
                 }
-                lossy(self.buf.as_slice(), line);
+                let s = decode(self.buf.as_slice(), line);
                 self.buf.truncate(0);
-                return Step::Line;
+                return s;
             }
             match self.mode {
                 Mode::Fd { fd, watch } => {
                     if p.take_ready(watch) {
-                        self.fill(fd);
+                        if self.fill(fd) {
+                            self.buf.truncate(0);
+                            return Step::Failed;
+                        }
                         continue;
                     }
                     if !p.rearm(watch) {
@@ -130,15 +156,20 @@ impl Stdin {
                     let job = rec.cast::<ReadJob>();
                     // SAFETY: the record this job was submitted with,
                     // handed back; `out` holds `len` bytes or is null.
-                    unsafe {
-                        let (out, len) = ((*job).out, (*job).len);
-                        if !out.is_null() {
+                    let failed = unsafe {
+                        let (out, len, failed) = ((*job).out, (*job).len, (*job).failed);
+                        if !out.is_null() && !failed {
                             self.buf.extend(core::slice::from_raw_parts(out, len));
                         }
-                        self.eof |= (*job).end;
+                        self.eof |= (*job).end && !failed;
                         poll::raw_free(out);
-                    }
+                        failed
+                    };
                     poll::raw_free(rec);
+                    if failed {
+                        self.buf.truncate(0);
+                        return Step::Failed;
+                    }
                 }
                 Mode::Helper { fd, pending: None } => {
                     let rec = poll::raw_alloc(core::mem::size_of::<ReadJob>()).cast::<ReadJob>();
@@ -150,6 +181,7 @@ impl Stdin {
                         rec.write(ReadJob {
                             fd,
                             end: false,
+                            failed: false,
                             out: null_mut(),
                             len: 0,
                         });
@@ -171,63 +203,68 @@ impl Stdin {
     /// One `read` of `fd` onto `buf`. An interrupted read, or one that
     /// finds nothing (another reader of an inherited non-blocking
     /// descriptor took it), reads nothing: the token is spent, so the next
-    /// step re-arms and parks. Any other error ends the input (AR-20).
-    fn fill(&mut self, fd: i32) {
+    /// step re-arms and parks. Any other error fails the read (AR-49):
+    /// whether it did.
+    fn fill(&mut self, fd: i32) -> bool {
         let chunk = poll::raw_alloc(CHUNK);
         if chunk.is_null() {
             self.eof = true;
-            return;
+            return false;
         }
         let n = poll::read_fd(fd, chunk, CHUNK);
-        match usize::try_from(n) {
-            Ok(0) => self.eof = true,
-            // SAFETY: the read filled `n` bytes of `chunk`.
-            Ok(n) => self
-                .buf
-                .extend(unsafe { core::slice::from_raw_parts(chunk, n) }),
-            Err(_) => self.eof |= !poll::try_again(),
-        }
+        let failed = match usize::try_from(n) {
+            Ok(0) => {
+                self.eof = true;
+                false
+            }
+            Ok(n) => {
+                // SAFETY: the read filled `n` bytes of `chunk`.
+                self.buf
+                    .extend(unsafe { core::slice::from_raw_parts(chunk, n) });
+                false
+            }
+            Err(_) => !poll::try_again(),
+        };
         poll::raw_free(chunk);
+        failed
     }
 
     /// Moves the first whole line of `buf`, without its `\n` or `\r\n`,
-    /// into `line`, decoded: whether there was one.
-    fn split(&mut self, line: &mut Grow<u8>) -> bool {
+    /// into `line` as [`decode`] does: its step, or `None` when there is
+    /// no whole line.
+    fn split(&mut self, line: &mut Grow<u8>) -> Option<Step> {
         let b = self.buf.as_slice();
-        let Some(at) = b.iter().position(|c| *c == b'\n') else {
-            return false;
-        };
+        let at = b.iter().position(|c| *c == b'\n')?;
         let mut end = at;
         if at > 0 && b.get(at - 1) == Some(&b'\r') {
             end -= 1;
         }
-        lossy(b.get(..end).unwrap_or_default(), line);
+        let s = decode(b.get(..end).unwrap_or_default(), line);
         let rest = b.len() - at - 1;
         self.buf.as_mut_slice().copy_within(at + 1.., 0);
         self.buf.truncate(rest);
-        true
+        Some(s)
     }
 }
 
-/// `bytes` onto `out` as UTF-8, one U+FFFD for each bad sequence, as
-/// `String::from_utf8_lossy` gives `agl run` (BK-4).
-fn lossy(bytes: &[u8], out: &mut Grow<u8>) {
-    for chunk in bytes.utf8_chunks() {
-        out.extend(chunk.valid().as_bytes());
-        if !chunk.invalid().is_empty() {
-            out.extend("\u{FFFD}".as_bytes());
-        }
+/// `bytes` onto `out` and `Line` when they are UTF-8, else `Bad` with
+/// `out` untouched: strict, as `String::from_utf8` gives `agl run`.
+fn decode(bytes: &[u8], out: &mut Grow<u8>) -> Step {
+    if core::str::from_utf8(bytes).is_err() {
+        return Step::Bad;
     }
+    out.extend(bytes);
+    Step::Line
 }
 
-/// A helper job: reads its descriptor until a `\n` or the end into a
-/// libc block, and records what it read in its record. A read error
-/// ends the input.
+/// A helper job: reads its descriptor until a `\n`, the end or a failed
+/// read into a libc block, and records what it read in its record.
 extern "C" fn read_job(p: *mut u8) {
     let job = p.cast::<ReadJob>();
     // SAFETY: the record `step` submitted, this thread's alone.
     let fd = unsafe { (*job).fd };
     let (mut out, mut len, mut cap, mut end) = (null_mut::<u8>(), 0usize, 0usize, false);
+    let mut failed = false;
     loop {
         if len == cap {
             let more = cap.saturating_mul(2).max(CHUNK);
@@ -248,7 +285,7 @@ extern "C" fn read_job(p: *mut u8) {
             if poll::interrupted() {
                 continue;
             }
-            end = true;
+            failed = true;
             break;
         };
         if n == 0 {
@@ -267,28 +304,44 @@ extern "C" fn read_job(p: *mut u8) {
         (*job).out = out;
         (*job).len = len;
         (*job).end = end;
+        (*job).failed = failed;
     }
 }
 
 #[cfg(not(test))]
-mod entry {
+pub(crate) mod entry {
     use super::{Grow, Stdin, Step};
     use crate::Str;
     use crate::chan::Wait;
     use crate::poll;
     use crate::sched::run::{Scope, block, blocked, internal};
     use core::ptr::null_mut;
-    use core::sync::atomic::{AtomicPtr, Ordering};
+    use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
     static STDIN: AtomicPtr<Stdin> = AtomicPtr::new(null_mut());
+
+    /// Descriptor 0 was closed when the process started.
+    static CLOSED: AtomicBool = AtomicBool::new(false);
+
+    /// Notes whether descriptor 0 is closed, before anything can open a
+    /// descriptor that would take its number: a read then reads the end,
+    /// never the poller's or a file's descriptor.
+    pub(crate) fn at_start() {
+        CLOSED.store(!poll::is_open(0), Ordering::Relaxed);
+    }
 
     /// The process's standard input, opened on the first read.
     fn stdin<'a>(p: &mut poll::Poller) -> &'a mut Stdin {
         let mut s = STDIN.load(Ordering::Relaxed);
         if s.is_null() {
             s = crate::sys::alloc(core::mem::size_of::<Stdin>()).cast();
+            let opened = if CLOSED.load(Ordering::Relaxed) {
+                Stdin::ended()
+            } else {
+                Stdin::open(0, p)
+            };
             // SAFETY: a fresh block the size of a `Stdin`.
-            unsafe { s.write(Stdin::open(0, p)) };
+            unsafe { s.write(opened) };
             STDIN.store(s, Ordering::Relaxed);
         }
         // SAFETY: made above; the worker alone uses it, and no reference
@@ -299,7 +352,8 @@ mod entry {
     /// `Console.read_line` under the real `Io` through `scope`, after its
     /// io point, at `site` (design 844): 0 with the line written to `out`
     /// as a new string, 3 at the end of input, 1 when `scope` was
-    /// cancelled while it waited, which consumes nothing (AR-19). A
+    /// cancelled while it waited, which consumes nothing (AR-19), 4 for a
+    /// line that is not UTF-8 and 5 for a failed read (ruling #867). A
     /// poller that cannot be made or fails stops the program (INV-11).
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_console_read_line(scope: *mut Scope, out: *mut Str, site: i32) -> i32 {
@@ -316,6 +370,8 @@ mod entry {
                     return 0;
                 }
                 Step::End => return 3,
+                Step::Bad => return 4,
+                Step::Failed => return 5,
                 Step::Fail => internal(b"waiting on standard input failed"),
                 Step::Park(h) => {
                     block(Wait::Host(h), scope, site);
@@ -334,17 +390,29 @@ mod tests {
     use std::io::Write;
     use std::os::fd::AsRawFd;
 
+    /// Steps until anything but a park, waiting on the poller between.
+    fn settle(s: &mut Stdin, p: &mut Poller, line: &mut Grow<u8>) -> Step {
+        loop {
+            match s.step(p, line) {
+                Step::Park(_) => assert!(p.wait(Some(10_000_000_000))),
+                done => return done,
+            }
+        }
+    }
+
     /// Steps until a line or the end, waiting on the poller between.
     fn next(s: &mut Stdin, p: &mut Poller) -> Option<String> {
         let mut line = Grow::new();
-        loop {
-            match s.step(p, &mut line) {
-                Step::Park(_) => assert!(p.wait(Some(10_000_000_000))),
-                Step::Line => return Some(String::from_utf8(line.as_slice().to_vec()).unwrap()),
-                Step::End => return None,
-                Step::Fail => panic!("the poller failed"),
-            }
+        match settle(s, p, &mut line) {
+            Step::Line => Some(String::from_utf8(line.as_slice().to_vec()).unwrap()),
+            Step::End => None,
+            other => panic!("not a line or the end: {other:?}"),
         }
+    }
+
+    /// Steps until anything but a park; the line, if any, is dropped.
+    fn next_step(s: &mut Stdin, p: &mut Poller) -> Step {
+        settle(s, p, &mut Grow::new())
     }
 
     fn some(s: &str) -> Option<String> {
@@ -398,8 +466,99 @@ mod tests {
         let mut s = Stdin::open(f.as_raw_fd(), &mut p);
         assert!(matches!(s.mode, Mode::Helper { .. }));
         assert_eq!(next(&mut s, &mut p), some("one"));
-        assert_eq!(next(&mut s, &mut p), some("\u{FFFD}x"));
+        assert_eq!(next_step(&mut s, &mut p), Step::Bad);
         assert_eq!(next(&mut s, &mut p), None);
+    }
+
+    // A line that is not UTF-8 is consumed: the next line reads, and a
+    // bad last part is `Bad` too, then the end.
+    #[test]
+    fn a_bad_line_is_consumed_and_the_next_one_reads() {
+        let mut p = Poller::new().unwrap();
+        let (r, mut w) = std::io::pipe().unwrap();
+        let mut s = Stdin::open(r.as_raw_fd(), &mut p);
+        w.write_all(b"\xFFx\nok\n\xFE").unwrap();
+        drop(w);
+        assert_eq!(next_step(&mut s, &mut p), Step::Bad);
+        assert_eq!(next(&mut s, &mut p), some("ok"));
+        assert_eq!(next_step(&mut s, &mut p), Step::Bad);
+        assert_eq!(next(&mut s, &mut p), None);
+    }
+
+    // A failed read drops the bytes gathered for the line and leaves no
+    // other state: the next read reads again (AR-49).
+    #[test]
+    fn a_failed_read_drops_the_partial_line_and_the_next_read_works() {
+        let mut p = Poller::new().unwrap();
+        let dir = std::fs::File::open("/").unwrap();
+        let mut s = Stdin::helper(dir.as_raw_fd());
+        s.buf.extend(b"part");
+        assert_eq!(next_step(&mut s, &mut p), Step::Failed);
+        assert_eq!(s.buf.len(), 0);
+        let (r, mut w) = std::io::pipe().unwrap();
+        s.mode = Mode::Helper {
+            fd: r.as_raw_fd(),
+            pending: None,
+        };
+        w.write_all(b"next\n").unwrap();
+        assert_eq!(next(&mut s, &mut p), some("next"));
+    }
+
+    // Fd mode: a read that fails with anything but `EINTR` or `EAGAIN` is
+    // `Failed`, and drops the partial line. The watch is a pipe's, made
+    // ready by a write; the read is a directory's, which fails.
+    #[test]
+    fn a_failed_read_in_fd_mode_is_failed() {
+        let mut p = Poller::new().unwrap();
+        let (r, mut w) = std::io::pipe().unwrap();
+        let dir = std::fs::File::open("/").unwrap();
+        let watch = p.watch(r.as_raw_fd()).unwrap();
+        let mut s = Stdin {
+            buf: Grow::new(),
+            mode: Mode::Fd {
+                fd: dir.as_raw_fd(),
+                watch,
+            },
+            eof: false,
+        };
+        s.buf.extend(b"part");
+        w.write_all(b"x").unwrap();
+        assert_eq!(next_step(&mut s, &mut p), Step::Failed);
+        assert_eq!(s.buf.len(), 0);
+        assert!(!s.eof);
+        // The next call reads again (AR-49): with the read now the pipe's,
+        // its `x` and a further write make a line.
+        if let Mode::Fd { fd, .. } = &mut s.mode {
+            *fd = r.as_raw_fd();
+        }
+        w.write_all(b"y\n").unwrap();
+        assert_eq!(next(&mut s, &mut p), some("xy"));
+    }
+
+    // A job left pending by a cancelled read (AR-19) that comes back with
+    // an error gives `Failed` to the read that adopts it.
+    #[test]
+    fn an_adopted_job_that_failed_gives_failed() {
+        let mut p = Poller::new().unwrap();
+        let dir = std::fs::File::open("/").unwrap();
+        let mut s = Stdin::helper(dir.as_raw_fd());
+        let Step::Park(HostWait::Job(j)) = s.step(&mut p, &mut Grow::new()) else {
+            panic!("no job")
+        };
+        while !p.finished(j) {
+            assert!(p.wait(Some(10_000_000_000)));
+        }
+        assert_eq!(s.step(&mut p, &mut Grow::new()), Step::Failed);
+    }
+
+    // A closed descriptor is the end every time, with no read.
+    #[test]
+    fn a_closed_stdin_is_the_end_every_time() {
+        let mut p = Poller::new().unwrap();
+        assert!(!poll::is_open(1 << 20));
+        let mut s = Stdin::open(1 << 20, &mut p);
+        assert_eq!(s.step(&mut p, &mut Grow::new()), Step::End);
+        assert_eq!(s.step(&mut p, &mut Grow::new()), Step::End);
     }
 
     #[test]
@@ -439,17 +598,16 @@ mod tests {
         assert_eq!(next(&mut s, &mut p), some("z"));
     }
 
-    // A failed read is a lasting end of input (AR-20): a directory as
-    // standard input, whose read fails with `EISDIR`.
+    // A failed read is not the end (AR-49): a directory as standard
+    // input, whose read fails with `EISDIR`, fails every read.
     #[test]
-    fn a_directory_as_stdin_is_a_failed_read_and_a_lasting_end() {
+    fn a_directory_as_stdin_fails_every_read() {
         let mut p = Poller::new().unwrap();
         let dir = std::fs::File::open("/").unwrap();
         let mut s = Stdin::open(dir.as_raw_fd(), &mut p);
         assert!(matches!(s.mode, Mode::Helper { .. }));
-        assert_eq!(next(&mut s, &mut p), None);
-        // At once, with no new job.
-        assert_eq!(s.step(&mut p, &mut Grow::new()), Step::End);
+        assert_eq!(next_step(&mut s, &mut p), Step::Failed);
+        assert_eq!(next_step(&mut s, &mut p), Step::Failed);
     }
 
     // A failed wait wakes every host waiter, and its read stops the run.

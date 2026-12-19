@@ -1,0 +1,16 @@
+module app
+
+import std.stream
+import std.string
+import std.time
+
+// DOC-SPEC 13 `Console.read_line` (ruling #867, AR-49): a program started
+// with descriptor 0 closed reads the end, every time. The sleep first
+// makes the runtime open its poller before the first read, so a read of
+// descriptor 0 would be a read of the poller's descriptor (AR-50).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  io.console.print(string.debug(io.console.read_line()))?
+  io.console.print(string.debug(io.console.read_line()))?
+  return Ok(())
+}

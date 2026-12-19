@@ -1,0 +1,15 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 `Console.read_line` returns
+// `Result<Option<String>, stream.Error | Cancelled>` (ruling #867): `?`
+// on it checks in a function whose error set holds both.
+fn first(console: Console) -> Result<Option<String>, stream.Error | Cancelled> {
+  Ok(console.read_line()?)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.console.print(first(io.console)?.or("nothing"))?
+  return Ok(())
+}

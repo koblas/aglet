@@ -19,7 +19,9 @@ The console is handed to the function.
 ## AGL
 
 ```agl
-fn number_lines(console: Console) -> Result<Int, Cancelled>
+import std.stream
+
+fn number_lines(console: Console) -> Result<Int, stream.Error | Cancelled>
 ```
 
 ## Go

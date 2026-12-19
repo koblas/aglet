@@ -1,10 +1,11 @@
 module app
 
+import std.stream
 import std.time
 
 // A read in a cancelled scope gives `Err(Cancelled)` and consumes
 // nothing: the next read gets the line (decision AR-19).
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let none = "none"
   let first = io.console.read_line()?.or(none)
   io.console.print(first)?

@@ -1,0 +1,19 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 `Console.read_line` returns
+// `Result<Option<String>, stream.Error | Cancelled>` (ruling #867); under
+// the simulated `Io` its lines are the scripted text, then `None`.
+pub fn count(console: Console) -> Result<Int, stream.Error | Cancelled> {
+  var n = 0
+  while let Some(_) = console.read_line()? {
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.console.print(f"{count(io.console)?}")?
+  return Ok(())
+}

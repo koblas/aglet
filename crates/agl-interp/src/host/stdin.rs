@@ -3,8 +3,9 @@
 //! more are read. A pipe, socket or terminal the poller accepts is read
 //! when it is ready (Fd); anything else, a regular file included, on a
 //! helper thread (Helper). Lines split as a stream's `read_line` does
-//! (ST-7); a bad UTF-8 sequence decodes as U+FFFD and a read error ends
-//! the input (decision AR-20).
+//! (ST-7); a line that is not UTF-8 is consumed and reported, and a failed
+//! read drops the bytes gathered for the line and is reported, leaving no
+//! other state (ruling #867, decision AR-49).
 
 use super::poll::{Done, JobId, Poller, Watch};
 use crate::sched::HostWait;
@@ -21,7 +22,7 @@ pub(crate) struct Stdin {
     /// Bytes read and not yet returned.
     buf: Vec<u8>,
     mode: Mode,
-    /// The end was read, or a read failed: sticky.
+    /// The end was read: sticky.
     eof: bool,
 }
 
@@ -42,14 +43,27 @@ enum Mode {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     Line(String),
+    /// A line, or a last part, that is not UTF-8: consumed.
+    Bad,
+    /// A read failed: the bytes gathered for the line are dropped.
+    Failed,
     End,
     /// Nothing yet: park on this, then step again.
     Park(HostWait),
 }
 
-/// What a helper job hands back: the reader, the bytes it read, and
-/// whether the input ended.
-type Read1 = (File, Vec<u8>, bool);
+/// How a helper job's reading stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stop {
+    /// It read a `\n`.
+    Line,
+    End,
+    Failed,
+}
+
+/// What a helper job hands back: the reader, the bytes it read, and why
+/// it stopped.
+type Read1 = (File, Vec<u8>, Stop);
 
 impl Stdin {
     /// The state over `file`, in the mode its type gives (design 844):
@@ -106,20 +120,20 @@ impl Stdin {
         }
     }
 
-    /// One step of a read: a whole line, the end, or what to park on.
-    /// Consumes a readiness token only to `read` once, and a finished
-    /// job's value only to keep what it read. `Err` when the poller fails.
+    /// One step of a read: a whole line, a line that is not UTF-8, a
+    /// failed read, the end, or what to park on. Consumes a readiness
+    /// token only to `read` once, and a finished job's value only to keep
+    /// what it read. `Err` when the poller fails.
     pub(crate) fn step(&mut self, poller: &mut Poller) -> std::io::Result<Step> {
         loop {
             if let Some(line) = self.split() {
-                return Ok(Step::Line(line));
+                return Ok(decode(line));
             }
             if self.eof {
                 if self.buf.is_empty() {
                     return Ok(Step::End);
                 }
-                let rest = std::mem::take(&mut self.buf);
-                return Ok(Step::Line(String::from_utf8_lossy(&rest).into_owned()));
+                return Ok(decode(std::mem::take(&mut self.buf)));
             }
             match &mut self.mode {
                 Mode::Fd { file, watch } => {
@@ -129,16 +143,19 @@ impl Stdin {
                         // (another reader of an inherited non-blocking
                         // descriptor took it), reads nothing: the token is
                         // spent, so the next round re-arms and parks. Any
-                        // other error ends the input (AR-20).
+                        // other error fails this read (AR-49).
                         match file.read(&mut chunk) {
                             Ok(0) => self.eof = true,
                             Ok(n) => self.buf.extend(chunk.iter().take(n)),
-                            Err(e) => {
-                                self.eof |= !matches!(
+                            Err(e)
+                                if matches!(
                                     e.kind(),
                                     std::io::ErrorKind::Interrupted
                                         | std::io::ErrorKind::WouldBlock
-                                )
+                                ) => {}
+                            Err(_) => {
+                                self.buf.clear();
+                                return Ok(Step::Failed);
                             }
                         }
                         continue;
@@ -155,10 +172,14 @@ impl Stdin {
                         let Ok(got) = done.downcast::<Read1>() else {
                             return Err(std::io::Error::other("a job handed back a stranger"));
                         };
-                        let (file, bytes, end) = *got;
+                        let (file, bytes, stop) = *got;
                         *reader = Some(file);
+                        if stop == Stop::Failed {
+                            self.buf.clear();
+                            return Ok(Step::Failed);
+                        }
                         self.buf.extend(bytes);
-                        self.eof |= end;
+                        self.eof |= stop == Stop::End;
                         continue;
                     }
                     let Some(file) = reader.take() else {
@@ -174,35 +195,43 @@ impl Stdin {
 
     /// The first whole line of `buf`, taken off without its `\n` or
     /// `\r\n`.
-    fn split(&mut self) -> Option<String> {
+    fn split(&mut self) -> Option<Vec<u8>> {
         let at = self.buf.iter().position(|b| *b == b'\n')?;
         let mut line: Vec<u8> = self.buf.drain(..=at).collect();
         line.pop();
         if line.last() == Some(&b'\r') {
             line.pop();
         }
-        Some(String::from_utf8_lossy(&line).into_owned())
+        Some(line)
     }
 }
 
-/// A helper job: reads from `file` until a `\n` or the end, and hands the
-/// reader back with what it read. A read error ends the input.
+/// `line` as a `Line` when it is UTF-8, else `Bad`: strict, no U+FFFD.
+fn decode(line: Vec<u8>) -> Step {
+    match String::from_utf8(line) {
+        Ok(s) => Step::Line(s),
+        Err(_) => Step::Bad,
+    }
+}
+
+/// A helper job: reads from `file` until a `\n`, the end or a failed
+/// read, and hands the reader back with what it read.
 fn read_one_line(mut file: File) -> Read1 {
     let mut got = Vec::new();
     let mut chunk = vec![0; CHUNK];
     loop {
         match file.read(&mut chunk) {
-            Ok(0) => return (file, got, true),
+            Ok(0) => return (file, got, Stop::End),
             Ok(n) => {
                 let part = chunk.iter().take(n);
                 let line = part.clone().any(|b| *b == b'\n');
                 got.extend(part);
                 if line {
-                    return (file, got, false);
+                    return (file, got, Stop::Line);
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(_) => return (file, got, true),
+            Err(_) => return (file, got, Stop::Failed),
         }
     }
 }
@@ -280,8 +309,85 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         assert!(matches!(s.mode, Mode::Helper { .. }));
         assert_eq!(next(&mut s, &mut p), line("one"));
-        assert_eq!(next(&mut s, &mut p), line("\u{FFFD}x"));
+        assert_eq!(next(&mut s, &mut p), Step::Bad);
         assert_eq!(next(&mut s, &mut p), Step::End);
+    }
+
+    // A line that is not UTF-8 is consumed: the next line reads, and a
+    // bad last part is `Bad` too, then the end.
+    #[test]
+    fn a_bad_line_is_consumed_and_the_next_one_reads() {
+        let mut p = Poller::new().unwrap();
+        let (r, mut w) = pipe_file();
+        let mut s = Stdin::open(r, &mut p);
+        w.write_all(b"\xFFx\nok\n\xFE").unwrap();
+        drop(w);
+        assert_eq!(next(&mut s, &mut p), Step::Bad);
+        assert_eq!(next(&mut s, &mut p), line("ok"));
+        assert_eq!(next(&mut s, &mut p), Step::Bad);
+        assert_eq!(next(&mut s, &mut p), Step::End);
+    }
+
+    // A failed read drops the bytes gathered for the line and leaves no
+    // other state: the next read reads again (AR-49).
+    #[test]
+    fn a_failed_read_drops_the_partial_line_and_the_next_read_works() {
+        let mut p = Poller::new().unwrap();
+        let mut s = Stdin::helper(File::open("/").unwrap());
+        s.buf = b"part".to_vec();
+        assert_eq!(next(&mut s, &mut p), Step::Failed);
+        assert!(s.buf.is_empty());
+        let (r, mut w) = pipe_file();
+        s.mode = Mode::Helper {
+            reader: Some(r),
+            pending: None,
+        };
+        w.write_all(b"next\n").unwrap();
+        assert_eq!(next(&mut s, &mut p), line("next"));
+    }
+
+    // Fd mode: a read that fails with anything but `EINTR` or `EAGAIN` is
+    // `Failed`, and drops the partial line. The watch is a pipe's, made
+    // ready by a write; the read is a directory's, which fails.
+    #[test]
+    fn a_failed_read_in_fd_mode_is_failed() {
+        let mut p = Poller::new().unwrap();
+        let (r, mut w) = pipe_file();
+        let watch = p.watch(r.as_raw_fd(), mio::Interest::READABLE).unwrap();
+        let mut s = Stdin {
+            buf: b"part".to_vec(),
+            mode: Mode::Fd {
+                file: File::open("/").unwrap(),
+                watch,
+            },
+            eof: false,
+        };
+        w.write_all(b"x").unwrap();
+        assert_eq!(next(&mut s, &mut p), Step::Failed);
+        assert!(s.buf.is_empty());
+        assert!(!s.eof);
+        // The next call reads again (AR-49): with the read now the pipe's,
+        // its `x` and a further write make a line.
+        if let Mode::Fd { file, .. } = &mut s.mode {
+            *file = r;
+        }
+        w.write_all(b"y\n").unwrap();
+        assert_eq!(next(&mut s, &mut p), line("xy"));
+    }
+
+    // A job left pending by a cancelled read (AR-19) that comes back with
+    // an error gives `Failed` to the read that adopts it.
+    #[test]
+    fn an_adopted_job_that_failed_gives_failed() {
+        let mut p = Poller::new().unwrap();
+        let mut s = Stdin::helper(File::open("/").unwrap());
+        let Step::Park(HostWait::Job(j)) = s.step(&mut p).unwrap() else {
+            panic!("no job")
+        };
+        while !p.finished(j) {
+            p.wait(Some(Duration::from_secs(10))).unwrap();
+        }
+        assert_eq!(s.step(&mut p).unwrap(), Step::Failed);
     }
 
     #[test]
@@ -319,16 +425,15 @@ mod tests {
         assert_eq!(s.step(&mut p).unwrap(), line("z"));
     }
 
-    // A failed read is a lasting end of input (AR-20): a directory as
-    // standard input, whose read fails with `EISDIR`.
+    // A failed read is not the end (AR-49): a directory as standard
+    // input, whose read fails with `EISDIR`, fails every read.
     #[test]
-    fn a_directory_as_stdin_is_a_failed_read_and_a_lasting_end() {
+    fn a_directory_as_stdin_fails_every_read() {
         let mut p = Poller::new().unwrap();
         let mut s = Stdin::open(File::open("/").unwrap(), &mut p);
         assert!(matches!(s.mode, Mode::Helper { .. }));
-        assert_eq!(next(&mut s, &mut p), Step::End);
-        // At once, with no new job.
-        assert_eq!(s.step(&mut p).unwrap(), Step::End);
+        assert_eq!(next(&mut s, &mut p), Step::Failed);
+        assert_eq!(next(&mut s, &mut p), Step::Failed);
     }
 
     #[test]

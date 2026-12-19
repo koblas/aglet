@@ -1,6 +1,8 @@
 module app
 
-fn number_lines(console: Console) -> Result<Int, Cancelled> {
+import std.stream
+
+fn number_lines(console: Console) -> Result<Int, stream.Error | Cancelled> {
   var number = 0
   var printed = 0
   while let Some(line) = console.read_line()? {

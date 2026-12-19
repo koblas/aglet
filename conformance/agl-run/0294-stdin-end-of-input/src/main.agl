@@ -1,8 +1,10 @@
 module app
 
+import std.stream
+
 // Standard input is `/dev/null`: the first read gives end of input
 // under the real `Io` (decision AR-18).
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   io.console.print("before")?
   match io.console.read_line()? {
     Some(line) => io.console.print(line)?,

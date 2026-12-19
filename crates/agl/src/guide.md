@@ -328,7 +328,9 @@ runs while `e`, an `Option`, is `Some` (no other pattern), which is how input is
 ```agl file=src/input.agl
 module app
 
-fn count_chars(io: Io) -> Result<Int, Cancelled> {
+import std.stream
+
+fn count_chars(io: Io) -> Result<Int, stream.Error | Cancelled> {
   var count = 0
   while let Some(line) = io.console.read_line()? {
     count = count + line.len()
@@ -1583,7 +1585,8 @@ fn test_two_keys(t: Test) {
 
 `io.console.print(text)` writes a line and returns `Result<(), Cancelled>`.
 `io.console.read_line()` reads a line of standard input and returns
-`Result<Option<String>, Cancelled>`, `None` at the end; loop over it with `while let`.
+`Result<Option<String>, stream.Error | Cancelled>`, `None` at the end; loop over it with `while let`.
+A line that is not UTF-8, or a failed read, is `Err(stream.Failed(reason))`.
 
 A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a new one, and `to_list`, `fold`,
 `first` and a `for` loop run it.
@@ -1670,10 +1673,11 @@ channel `send` and `recv`, return `Result<_, … | Cancelled>`; `io.group`, `joi
 module app
 
 import std.fs
+import std.stream
 import std.task
 import std.time
 
-fn ask_name(console: Console) -> Result<String, Cancelled> {
+fn ask_name(console: Console) -> Result<String, stream.Error | Cancelled> {
   console.print("name?")?
   return Ok(console.read_line()?.or("nobody"))
 }
@@ -1757,11 +1761,12 @@ fn letters(io: Io, words: List<String>) -> Result<Int, task.Closed | Cancelled> 
 module app
 
 import std.fs
+import std.stream
 import std.task
 import std.testing
 import std.time
 
-fn test_effects(t: Test) -> Result<(), fs.Error | task.Closed | Cancelled> {
+fn test_effects(t: Test) -> Result<(), fs.Error | stream.Error | task.Closed | Cancelled> {
   testing.stdin(t.io, ["Ada"])
   t.equal(ask_name(t.io.console)?, want: "Ada")
   t.equal(testing.printed(t.io), want: ["name?"])

@@ -1,0 +1,14 @@
+module app
+
+import std.stream
+import std.string
+
+// DOC-SPEC 13 `Console.read_line` (ruling #867): a failed host read is an
+// `Err`, not the end of input, and leaves nothing behind: the next call
+// reads again and fails again (decision AR-49). `stdin-dir` gives the
+// case's own directory as standard input, whose read fails.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.console.print(string.debug(io.console.read_line()))?
+  io.console.print(string.debug(io.console.read_line()))?
+  return Ok(())
+}
