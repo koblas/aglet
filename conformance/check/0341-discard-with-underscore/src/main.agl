@@ -1,0 +1,11 @@
+module app
+
+fn count(xs: List<Int>) -> Int {
+  let _ = xs.len()
+  return 0
+}
+
+fn first(p: (Int, Int)) -> Int {
+  let (a, _) = p
+  return a
+}

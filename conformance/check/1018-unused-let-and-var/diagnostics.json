@@ -104,7 +104,7 @@
         "title": "replace with `_`"
       }
     ],
-    "message": "`_z` is never used",
+    "message": "`_z` is never used: a leading `_` does not mark a binding unused, only `_` alone does",
     "related": [],
     "severity": "error",
     "span": {

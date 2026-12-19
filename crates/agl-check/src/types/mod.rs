@@ -130,8 +130,9 @@ fn check_unit(
     let typed = infer::check_file(env, unit, res, out);
     // A value that is surely a `Result`, resource or task keeps E0161 with
     // no fix: `let _ =` on it is E0331 (decision FX-5).
-    for &(index, value) in &res.wholes {
-        let risky = typed.values.get(&value).map(|t| env.risky(t));
+    for &(index, value, underscored) in &res.wholes {
+        let ty = typed.values.get(&value);
+        let risky = ty.map(|t| env.risky(t));
         let Some(d) = out.get_mut(index) else {
             continue;
         };
@@ -141,7 +142,20 @@ fn check_unit(
                     f.applicability = Applicability::Safe;
                 }
             }
-            Some(Tri::Yes) => d.fixes.clear(),
+            Some(Tri::Yes) => {
+                d.fixes.clear();
+                // `_r1` → `_` would be E0331 on a `Result`: name the form
+                // that is accepted instead (#861).
+                if underscored {
+                    d.message.push_str(
+                        if matches!(ty, Some(Ty::Named(Def::Prelude("Result"), _))) {
+                            ", but `let _ =` cannot drop a `Result`: handle it with `?` or `match`"
+                        } else {
+                            ", but `let _ =` cannot drop this value: use it"
+                        },
+                    );
+                }
+            }
             _ => {}
         }
     }

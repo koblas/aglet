@@ -1,0 +1,19 @@
+module app
+
+fn count(xs: List<Int>) -> Int {
+  let _total = xs.len()
+  return 0
+}
+
+fn second(p: (Int, Int)) -> Int {
+  let (_first, b) = p
+  return b
+}
+
+fn each(xs: List<Int>) -> Int {
+  var n = 0
+  for _x in xs {
+    n = n + 1
+  }
+  return n
+}

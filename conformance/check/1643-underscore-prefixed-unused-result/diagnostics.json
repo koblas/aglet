@@ -1,0 +1,78 @@
+[
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`_r1` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop a `Result`: handle it with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`_r2` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop a `Result`: handle it with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`_h` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop this value: use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`r` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 37
+      }
+    }
+  }
+]
