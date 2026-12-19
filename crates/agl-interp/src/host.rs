@@ -5,6 +5,7 @@
 //! process; the simulated world never calls it.
 
 pub(crate) mod fs;
+pub(crate) mod net;
 pub(crate) mod poll;
 pub(crate) mod stdin;
 

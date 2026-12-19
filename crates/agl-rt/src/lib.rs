@@ -34,6 +34,7 @@ mod grow;
 mod host_fs;
 mod json;
 mod list;
+mod net;
 mod pattern;
 mod poll;
 mod rand;

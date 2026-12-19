@@ -1,0 +1,90 @@
+module app
+
+import std.net
+import std.rand
+import std.stream
+
+// `net.serve` under the real `Io` runs each accepted host connection in
+// a task of its own behind an isolation boundary, and returns
+// `Err(Cancelled)` when its scope is cancelled (DOC-SPEC 9, 13; design
+// 848).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn echo(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  match w.write_string(f"echo {text}") {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+  match w.finish() {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+fn ask(n: Net, port: net.Port, text: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = n.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  w.write_string(text)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, echo) })
+    g.io.console.print(ask(g.io.net, port, "one")?)?
+    g.io.console.print(ask(g.io.net, port, "two")?)?
+    server.cancel()
+    return Ok(())
+  })?
+  io.console.print("serve ended")?
+  // The listener `serve` held is closed: its address is free again.
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(_) => io.console.print("address free")?,
+    Err(_) => io.console.print("address held")?,
+  }
+  return Ok(())
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

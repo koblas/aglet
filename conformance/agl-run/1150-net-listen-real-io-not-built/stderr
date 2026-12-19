@@ -1,1 +1,0 @@
-src/main.agl:9:11: not built yet in the bootstrap interpreter: `Net.listen` under the real `Io` (decision AR-6)

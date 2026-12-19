@@ -12,25 +12,42 @@
 use super::stream::{Got, Res, alloc, cancelled, error, handle, index, take};
 use super::{Entry, arg, cap, int_arg, list, scope, text};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
-use crate::sched::{Chan, End, NetWait, Wait};
+use crate::host::net as host_net;
+use crate::host::poll::{Dir, Level};
+use crate::sched::{Chan, End, HostWait, NetWait, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Text, Value, field_index};
 use crate::world::{Listening, World};
 use agl_ir::Loc;
 use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
 
-/// The read side of a connection: the receiver of its pipe, and the
-/// chunk being read, from `at` on.
+/// The read side of a connection: a simulated pipe, or a host socket's
+/// read half (design 848).
 #[derive(Debug)]
-pub(crate) struct Incoming {
+pub(crate) enum Incoming {
+    Sim(SimIn),
+    Host(host_net::ReadHalf),
+}
+
+/// The read side of a simulated connection: the receiver of its pipe,
+/// and the chunk being read, from `at` on.
+#[derive(Debug)]
+pub(crate) struct SimIn {
     rx: Arc<End>,
     rest: Vec<u8>,
     at: usize,
 }
 
-/// The write side of a connection: the sender of its pipe.
+/// The write side of a connection.
 #[derive(Debug)]
-pub(crate) struct Outgoing {
+pub(crate) enum Outgoing {
+    Sim(SimOut),
+    Host(host_net::WriteHalf),
+}
+
+/// The write side of a simulated connection: the sender of its pipe.
+#[derive(Debug)]
+pub(crate) struct SimOut {
     tx: Arc<End>,
 }
 
@@ -41,10 +58,17 @@ pub(crate) struct Conn {
     outgoing: Outgoing,
 }
 
-/// A listener, raw or an `http.serve`'s: the receiver of its backlog and
-/// where it listens.
+/// A listener: simulated, raw or an `http.serve`'s, or a host socket.
 #[derive(Debug)]
-pub(crate) struct Listener {
+pub(crate) enum Listener {
+    Sim(SimListener),
+    Host(Arc<host_net::Listener>),
+}
+
+/// A simulated listener: the receiver of its backlog and where it
+/// listens.
+#[derive(Debug)]
+pub(crate) struct SimListener {
     rx: Arc<End>,
     key: (String, u16),
     /// The world it listens in (TS-R1).
@@ -96,6 +120,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             not_a_host(i, &host)?
         } else if !allows(&c, &key) {
             i.std_value("net.Error", "Denied", vec![Value::string(&host)])?
+        } else if i.world.real.is_some() {
+            return i.host_connect(c.scope, &host, port, loc);
         } else if i.world.hosts.contains_key(&key) {
             // DOC-SPEC 13: a scripted host answers HTTP only, even with a
             // listener there (NH-8, NS-2).
@@ -131,6 +157,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             let e = i.std_value("net.Error", "Denied", vec![Value::string(&host)])?;
             return Ok(i.result(Err(e)));
         }
+        if i.world.real.is_some() {
+            return i.host_listen(c.scope, &host, port, loc);
+        }
         match i.open_listener(&host, port, false)? {
             Ok(h) => Ok(i.result(Ok(Value::Res(h)))),
             Err(e) => Ok(i.result(Err(e))),
@@ -139,8 +168,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Listener"], "accept", |i, _, a, loc| {
         let id = index(a, 0)?;
         match i.accept(id, i.scope, loc)? {
-            Some(conn) => Ok(i.result(Ok(conn))),
-            None => Ok(i.cancelled()),
+            Accepted::Conn(conn) => Ok(i.result(Ok(conn))),
+            Accepted::Cancelled => Ok(i.cancelled()),
+            Accepted::Failed(e) => Ok(i.result(Err(e))),
         }
     }),
     Entry(&["Conn"], "split", |i, _, a, _| {
@@ -156,7 +186,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             return super::wrong();
         };
         // The write side is finished: the peer reads to the end (NS-4).
-        i.world.sched.chan(c.outgoing.tx.chan)?.closed = true;
+        match c.outgoing {
+            Outgoing::Sim(o) => i.world.sched.chan(o.tx.chan)?.closed = true,
+            Outgoing::Host(mut o) => {
+                o.finished = true;
+                // A peer already gone shows at the first read.
+                let _ = o.conn().shutdown_write();
+            }
+        }
         Ok(super::stream::net_reader(i, c.incoming))
     }),
     Entry(&["net"], "serve", |i, _, a, loc| {
@@ -267,14 +304,14 @@ fn chan(world: &mut World, tx: Weak<End>, rx: Weak<End>) -> Eval<u32> {
 }
 
 /// One direction of a connection: its write and read sides.
-fn pipe(world: &mut World) -> Eval<(Outgoing, Incoming)> {
+fn pipe(world: &mut World) -> Eval<(SimOut, SimIn)> {
     let id = u32::try_from(world.sched.chans.len()).unwrap_or(u32::MAX);
     let tx = Arc::new(End { chan: id });
     let rx = Arc::new(End { chan: id });
     chan(world, Arc::downgrade(&tx), Arc::downgrade(&rx))?;
     Ok((
-        Outgoing { tx },
-        Incoming {
+        SimOut { tx },
+        SimIn {
             rx,
             rest: Vec::new(),
             at: 0,
@@ -284,8 +321,11 @@ fn pipe(world: &mut World) -> Eval<(Outgoing, Incoming)> {
 
 /// A listener's abandon action: the host and port are free again, and
 /// the connections or requests waiting in its backlog are dropped, so
-/// their peers see a reset (NS-4).
+/// their peers see a reset (NS-4). A host listener closes as it drops.
 pub(crate) fn close_listener(world: &mut World, l: &Listener) {
+    let Listener::Sim(l) = l else {
+        return;
+    };
     let was = world.switch(l.world);
     if world
         .listeners
@@ -302,8 +342,8 @@ pub(crate) fn close_listener(world: &mut World, l: &Listener) {
 }
 
 impl Incoming {
-    /// Up to `max` bytes, `None` at the end. The blocking check first;
-    /// then it waits while the pipe is empty and its writer is live.
+    /// Up to `max` bytes, `None` at the end. The blocking check first,
+    /// every time (NS-8).
     pub(crate) fn fill(
         &mut self,
         i: &mut Interp<'_>,
@@ -313,6 +353,48 @@ impl Incoming {
         if i.io_point(i.scope, loc)? {
             return Ok(Err(cancelled(i)));
         }
+        match self {
+            Incoming::Sim(s) => s.fill(i, max, loc),
+            Incoming::Host(h) => host_fill(i, h, max, loc),
+        }
+    }
+}
+
+/// A host read half's fill: up to `max` bytes, at most 64 KiB, parking
+/// on read readiness while there are none; `None` at the end.
+fn host_fill(
+    i: &mut Interp<'_>,
+    h: &mut host_net::ReadHalf,
+    max: usize,
+    loc: Loc,
+) -> Got<Option<Vec<u8>>> {
+    let conn = h.conn();
+    loop {
+        match conn.read(max) {
+            Ok(b) if b.is_empty() => {
+                h.ended = true;
+                return Ok(Ok(None));
+            }
+            Ok(b) => return Ok(Ok(Some(b))),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if park(i, conn.level(), Dir::Read, i.scope, loc)? {
+                    return Ok(Err(cancelled(i)));
+                }
+            }
+            // Every failure of an established connection is `Reset`, as
+            // the compiled code gives it (BK-4).
+            Err(_) => {
+                h.ended = true;
+                return Ok(Err(reset(i)?));
+            }
+        }
+    }
+}
+
+impl SimIn {
+    /// Up to `max` bytes, `None` at the end, after the blocking check:
+    /// it waits while the pipe is empty and its writer is live.
+    fn fill(&mut self, i: &mut Interp<'_>, max: usize, loc: Loc) -> Got<Option<Vec<u8>>> {
         let c = self.rx.chan;
         loop {
             // A read of the whole chunk takes it, with no copy.
@@ -357,13 +439,17 @@ impl Incoming {
 }
 
 impl Outgoing {
-    /// Pushes `data` to the peer; `Reset` when no reader is left. Never
-    /// waits (NS-3).
+    /// Sends `data` to the peer, after the blocking check. A simulated
+    /// pipe never waits (NS-3); a host socket waits for room (AR-47).
     pub(crate) fn drain(&mut self, i: &mut Interp<'_>, data: Vec<u8>, loc: Loc) -> Got<()> {
         if i.io_point(i.scope, loc)? {
             return Ok(Err(cancelled(i)));
         }
-        let ch = i.world.sched.chan(self.tx.chan)?;
+        let o = match self {
+            Outgoing::Sim(o) => o,
+            Outgoing::Host(h) => return host_drain(i, h, &data, loc),
+        };
+        let ch = i.world.sched.chan(o.tx.chan)?;
         if ch.receivers.strong_count() == 0 {
             return Ok(Err(reset(i)?));
         }
@@ -372,23 +458,104 @@ impl Outgoing {
         }
         let held = ch.bytes;
         i.reserve(held.saturating_add(data.len()), 1, loc)?;
-        i.world.sched.chan(self.tx.chan)?.push_bytes(data);
+        i.world.sched.chan(o.tx.chan)?.push_bytes(data);
         Ok(Ok(()))
     }
 
-    /// Closes the pipe: the peer reads to the end (NS-4). `Reset` when no
-    /// reader is left, so a lost tail is never silent.
+    /// Ends the write side: the peer reads to the end (NS-4). A simulated
+    /// pipe gives `Reset` when no reader is left, so a lost tail is never
+    /// silent. Cut short by cancellation, a host half goes unfinished.
     pub(crate) fn finish(self, i: &mut Interp<'_>, loc: Loc) -> Got<()> {
         if i.io_point(i.scope, loc)? {
             return Ok(Err(cancelled(i)));
         }
-        let ch = i.world.sched.chan(self.tx.chan)?;
+        let o = match self {
+            Outgoing::Sim(o) => o,
+            Outgoing::Host(mut h) => {
+                h.finished = true;
+                return match h.conn().shutdown_write() {
+                    Ok(()) => Ok(Ok(())),
+                    Err(_) => Ok(Err(reset(i)?)),
+                };
+            }
+        };
+        let ch = i.world.sched.chan(o.tx.chan)?;
         if ch.receivers.strong_count() == 0 {
             return Ok(Err(reset(i)?));
         }
         ch.closed = true;
         Ok(Ok(()))
     }
+}
+
+/// A host write half's drain: sends all of `data`, parking on write
+/// readiness while the host's buffers are full (AR-47). Cut short by
+/// cancellation, the bytes already sent stay sent (AR-44).
+fn host_drain(i: &mut Interp<'_>, h: &host_net::WriteHalf, data: &[u8], loc: Loc) -> Got<()> {
+    let conn = h.conn();
+    let mut at = 0;
+    while at < data.len() {
+        match conn.write(data.get(at..).unwrap_or_default()) {
+            Ok(n) => at += n,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if park(i, conn.level(), Dir::Write, i.scope, loc)? {
+                    return Ok(Err(cancelled(i)));
+                }
+            }
+            Err(_) => return Ok(Err(reset(i)?)),
+        }
+    }
+    Ok(Ok(()))
+}
+
+/// Parks the running task on `level` in direction `d`, through `scope`:
+/// true when its cancellation cut the park short. A poller that broke
+/// stops the run (design 844).
+fn park(i: &mut Interp<'_>, level: &Level, d: Dir, scope: u32, loc: Loc) -> Eval<bool> {
+    match i.world.host() {
+        Ok(h) => h.poller.park_level(level.watch, d),
+        Err(e) => return internal(&format!("the host poller: {e}")),
+    }
+    let parked = match level.arm(d) {
+        Ok(p) => p,
+        Err(e) => return internal(&format!("watching a socket: {e}")),
+    };
+    i.switch(Wait::Host(HostWait::Sock(level.watch, d)), scope, loc)?;
+    drop(parked);
+    host_broken(i)?;
+    i.world.sync();
+    Ok(i.world.blocked(scope))
+}
+
+/// Stops the run when the poller broke.
+fn host_broken(i: &mut Interp<'_>) -> Eval<()> {
+    match i.world.host() {
+        Ok(h) => match &h.broken {
+            Some(why) => internal(why),
+            None => Ok(()),
+        },
+        Err(e) => internal(&format!("the host poller: {e}")),
+    }
+}
+
+/// `f` as a `net.Error` value.
+fn fault_value(i: &Interp<'_>, f: &host_net::Fault) -> Eval<Value> {
+    match f {
+        host_net::Fault::Refused => i.std_value("net.Error", "Refused", Vec::new()),
+        host_net::Fault::Unreachable => i.std_value("net.Error", "Unreachable", Vec::new()),
+        host_net::Fault::Reset => i.std_value("net.Error", "Reset", Vec::new()),
+        host_net::Fault::Failed(why) => {
+            i.std_value("net.Error", "Failed", vec![Value::string(why)])
+        }
+    }
+}
+
+/// What `accept` gives.
+pub(crate) enum Accepted {
+    Conn(Value),
+    Cancelled,
+    /// A `net.Error`.
+    Failed(Value),
 }
 
 /// What a serve task runs: `handler(io, item)` behind the isolation
@@ -424,7 +591,12 @@ pub(crate) fn served(i: &mut Interp<'_>, s: &Served, args: Vec<Value>, loc: Loc)
                 line.push_str(",\"at\":");
                 crate::jsontext::write_str(&at, &mut line);
                 line.push('}');
-                i.world.log.push(line);
+                if i.world.real.is_some() {
+                    // Standard error, as `Log` writes (decision AR-4).
+                    crate::host::log_line(&line);
+                } else {
+                    i.world.log.push(line);
+                }
             }
             Ok(Value::Unit)
         }
@@ -572,8 +744,8 @@ impl Interp<'_> {
         let (up_tx, up_rx) = pipe(&mut self.world)?;
         let (down_tx, down_rx) = pipe(&mut self.world)?;
         let server = Conn {
-            incoming: up_rx,
-            outgoing: down_tx,
+            incoming: Incoming::Sim(up_rx),
+            outgoing: Outgoing::Sim(down_tx),
         };
         let server = self.world.alloc(Res::Conn(server));
         self.world
@@ -582,8 +754,8 @@ impl Interp<'_> {
             .buf
             .push_back(Value::Res(server));
         let client = Conn {
-            incoming: down_rx,
-            outgoing: up_tx,
+            incoming: Incoming::Sim(down_rx),
+            outgoing: Outgoing::Sim(up_tx),
         };
         Ok(alloc(self, Res::Conn(client)))
     }
@@ -608,30 +780,187 @@ impl Interp<'_> {
         self.world
             .listeners
             .insert(key.clone(), Listening { chan, http });
-        Ok(Ok(self.world.alloc(Res::Listener(Listener {
-            rx,
-            key,
-            world: self.world.current,
-        }))))
+        Ok(Ok(self.world.alloc(Res::Listener(Listener::Sim(
+            SimListener {
+                rx,
+                key,
+                world: self.world.current,
+            },
+        )))))
     }
 
     /// The oldest item in listener `id`'s backlog, waiting in `scope` while
-    /// there is none; `None` when the scope is cancelled.
-    fn accept(&mut self, id: u32, scope: u32, loc: Loc) -> Eval<Option<Value>> {
+    /// there is none, after the blocking check. A host listener skips a
+    /// client gone before it was accepted, and maps any other failure.
+    fn accept(&mut self, id: u32, scope: u32, loc: Loc) -> Eval<Accepted> {
         if self.io_point(scope, loc)? {
-            return Ok(None);
+            return Ok(Accepted::Cancelled);
         }
         let backlog = match self.world.res.get(id as usize).map(|s| &s.res) {
-            Some(Some(Res::Listener(l))) => l.rx.chan,
+            Some(Some(Res::Listener(Listener::Sim(l)))) => l.rx.chan,
+            Some(Some(Res::Listener(Listener::Host(l)))) => {
+                let l = Arc::clone(l);
+                return self.host_accept(&l, scope, loc);
+            }
             _ => return super::wrong(),
         };
         loop {
             if let Some(item) = self.world.sched.chan(backlog)?.buf.pop_front() {
-                return Ok(Some(item));
+                return Ok(Accepted::Conn(item));
             }
             self.switch(Wait::Net(backlog, NetWait::Accept), scope, loc)?;
             if self.world.blocked(scope) {
-                return Ok(None);
+                return Ok(Accepted::Cancelled);
+            }
+        }
+    }
+
+    fn host_accept(&mut self, l: &host_net::Listener, scope: u32, loc: Loc) -> Eval<Accepted> {
+        loop {
+            match l.accept() {
+                Ok(s) => {
+                    let made = self
+                        .world
+                        .host()
+                        .and_then(|h| host_net::Conn::adopt(&mut h.poller, s));
+                    return match made {
+                        Ok(c) => Ok(Accepted::Conn(self.host_conn(c))),
+                        Err(e) => Ok(Accepted::Failed(fault_value(self, &host_net::fault(&e))?)),
+                    };
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    if park(self, l.level(), Dir::Read, scope, loc)? {
+                        return Ok(Accepted::Cancelled);
+                    }
+                }
+                Err(e) => return Ok(Accepted::Failed(fault_value(self, &host_net::fault(&e))?)),
+            }
+        }
+    }
+
+    /// A `Conn` over host connection `c`.
+    fn host_conn(&mut self, c: host_net::Conn) -> Value {
+        let c = Arc::new(c);
+        let conn = Conn {
+            incoming: Incoming::Host(host_net::ReadHalf::new(Arc::clone(&c))),
+            outgoing: Outgoing::Host(host_net::WriteHalf::new(c)),
+        };
+        alloc(self, Res::Conn(conn))
+    }
+
+    /// The addresses of `host` at `port`, looked up through `scope` unless
+    /// it is an address literal; else the call's result, an error or
+    /// `Err(Cancelled)`. A cancelled lookup's job runs on; what it hands
+    /// back is never taken.
+    fn host_addrs(
+        &mut self,
+        scope: u32,
+        host: &str,
+        port: u16,
+        loc: Loc,
+    ) -> Eval<Result<Vec<std::net::SocketAddr>, Value>> {
+        if let Some(a) = host_net::literal(host, port) {
+            return Ok(Ok(vec![a]));
+        }
+        let j = match self
+            .world
+            .host()
+            .and_then(|h| host_net::lookup(&mut h.poller, host, port))
+        {
+            Ok(j) => j,
+            Err(e) => return internal(&format!("looking up a host: {e}")),
+        };
+        loop {
+            if let Some(done) = self.world.host().ok().and_then(|h| h.poller.take(j)) {
+                return match host_net::looked_up(done) {
+                    Ok(v) => Ok(Ok(v)),
+                    Err(f) => {
+                        let e = fault_value(self, &f)?;
+                        Ok(Err(self.result(Err(e))))
+                    }
+                };
+            }
+            self.switch(Wait::Host(HostWait::Job(j)), scope, loc)?;
+            host_broken(self)?;
+            self.world.sync();
+            if self.world.blocked(scope) {
+                return Ok(Err(self.cancelled()));
+            }
+        }
+    }
+
+    /// `Net.connect` under the real `Io`, after its switch point and the
+    /// host and `only` checks (design 848): port 0 is `Refused`; else each
+    /// address in order, the first made winning, or the last one's error.
+    fn host_connect(&mut self, scope: u32, host: &str, port: u16, loc: Loc) -> Eval<Value> {
+        if port == 0 {
+            let e = fault_value(self, &host_net::Fault::Refused)?;
+            return Ok(self.result(Err(e)));
+        }
+        let addrs = match self.host_addrs(scope, host, port, loc)? {
+            Ok(a) => a,
+            Err(r) => return Ok(r),
+        };
+        let mut last = host_net::Fault::Unreachable;
+        for a in addrs {
+            let opened = self
+                .world
+                .host()
+                .and_then(|h| host_net::Conn::open(&mut h.poller, a));
+            let c = match opened {
+                Ok(c) => c,
+                Err(e) => {
+                    last = host_net::fault(&e);
+                    continue;
+                }
+            };
+            loop {
+                match c.connected() {
+                    Ok(true) => {
+                        let v = self.host_conn(c);
+                        return Ok(self.result(Ok(v)));
+                    }
+                    Ok(false) => {
+                        if park(self, c.level(), Dir::Write, scope, loc)? {
+                            return Ok(self.cancelled());
+                        }
+                    }
+                    Err(e) => {
+                        last = host_net::fault(&e);
+                        break;
+                    }
+                }
+            }
+        }
+        let e = fault_value(self, &last)?;
+        Ok(self.result(Err(e)))
+    }
+
+    /// `Net.listen` under the real `Io`, after its switch point and the
+    /// host and `only` checks: the first address that binds (AR-41); the
+    /// address in use is `Failed` in the simulated words (NS-1).
+    fn host_listen(&mut self, scope: u32, host: &str, port: u16, loc: Loc) -> Eval<Value> {
+        let addrs = match self.host_addrs(scope, host, port, loc)? {
+            Ok(a) => a,
+            Err(r) => return Ok(r),
+        };
+        let bound = self
+            .world
+            .host()
+            .and_then(|h| host_net::Listener::bind(&mut h.poller, &addrs));
+        match bound {
+            Ok(l) => {
+                let h = self.world.alloc(Res::Listener(Listener::Host(Arc::new(l))));
+                Ok(self.result(Ok(Value::Res(h))))
+            }
+            Err(e) => {
+                let f = if host_net::in_use(&e) {
+                    host_net::Fault::Failed(format!("address in use: {host}:{port}"))
+                } else {
+                    host_net::fault(&e)
+                };
+                let e = fault_value(self, &f)?;
+                Ok(self.result(Err(e)))
             }
         }
     }
@@ -653,12 +982,25 @@ impl Interp<'_> {
         let body = Value::Func(Callable::Served(Arc::new(Served { handler, http })));
         let ran: Eval<()> = loop {
             match self.accept(l.0, io, loc) {
-                Ok(Some(item)) => {
+                Ok(Accepted::Conn(item)) => {
                     if let Err(e) = self.start_task(g, body.clone(), vec![item], loc) {
                         break Err(e);
                     }
                 }
-                Ok(None) => break Ok(()),
+                Ok(Accepted::Cancelled) => break Ok(()),
+                // The host is out of descriptors or buffers: serve returns
+                // only when cancelled (NS-7), so it waits 10 ms in its
+                // scope and accepts again.
+                Ok(Accepted::Failed(_)) => {
+                    let until = self.world.now.saturating_add(10_000_000);
+                    if let Err(e) = self.switch(Wait::Sleep(until), io, loc) {
+                        break Err(e);
+                    }
+                    self.world.sync();
+                    if self.world.blocked(io) {
+                        break Ok(());
+                    }
+                }
                 Err(e) => break Err(e),
             }
         };
@@ -866,7 +1208,11 @@ mod tests {
             .map_err(|_| "chan")?
             .buf
             .push_back(Value::Unit);
-        let l = w.alloc(Res::Listener(Listener { rx, key, world: 0 }));
+        let l = w.alloc(Res::Listener(Listener::Sim(SimListener {
+            rx,
+            key,
+            world: 0,
+        })));
         w.sweep();
         assert_eq!(w.listeners.len(), 1);
         drop(l);

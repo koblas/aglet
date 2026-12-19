@@ -10,6 +10,12 @@
 //! `read` that follows. The wake pipe is the poller's own: level-triggered,
 //! non-blocking, drained at each wait.
 //!
+//! A socket's watch is *level* instead (design 848): its owner registers
+//! it again, for the directions some task is parked on, before every
+//! park ([`Level::arm`]); the readiness a wait reports, per direction,
+//! wakes every task parked on that direction and lasts until one parks
+//! there again ([`Poller::park_level`]).
+//!
 //! A helper thread runs its job on what the job's record moved in, then
 //! writes the record's address to the wake pipe: one word, under
 //! `PIPE_BUF`, so the write is atomic. It never touches the scheduler, a
@@ -51,6 +57,7 @@ unsafe extern "C" {
 }
 
 const EINTR: i32 = 4;
+const EMFILE: i32 = 24;
 const F_GETFL: i32 = 3;
 const F_SETFL: i32 = 4;
 // The same on macOS and Linux.
@@ -63,7 +70,7 @@ const O_NONBLOCK: i32 = 0x4;
 const O_NONBLOCK: i32 = 0x800;
 
 /// The calling thread's `errno`.
-fn errno() -> i32 {
+pub(crate) fn errno() -> i32 {
     // SAFETY: libc's thread-local `errno` location.
     unsafe {
         #[cfg(target_os = "macos")]
@@ -170,6 +177,59 @@ mod os {
     /// Where `st_mode` sits in `struct stat` (64-bit inodes), a `u16`.
     pub(super) const MODE_AT: usize = 4;
     pub(super) const MODE_WIDE: bool = false;
+
+    const EVFILT_WRITE: i16 = -2;
+    const EV_DELETE: u16 = 0x2;
+    const EV_EOF: u16 = 0x8000;
+    const ENOENT: isize = 2;
+
+    /// Registers socket `fd` under `token`, edge-triggered, for reading
+    /// when `read` and writing when `write`, deleting the filter of a
+    /// direction left out: whether the kernel accepted each change. A
+    /// filter not there to delete is no failure.
+    pub(super) fn register_level(
+        q: i32,
+        fd: i32,
+        token: usize,
+        (read, write): (bool, bool),
+        _again: bool,
+    ) -> bool {
+        let change = |filter, on: bool| Event {
+            ident: fd as usize,
+            filter,
+            flags: EV_RECEIPT | if on { EV_ADD | EV_CLEAR } else { EV_DELETE },
+            fflags: 0,
+            data: 0,
+            udata: token,
+        };
+        let changes = [change(EVFILT_READ, read), change(EVFILT_WRITE, write)];
+        let mut got = [EMPTY; 2];
+        let now = Timespec { sec: 0, nsec: 0 };
+        // SAFETY: two changes in and room for their receipts.
+        let n = unsafe { kevent(q, changes.as_ptr(), 2, got.as_mut_ptr(), 2, &now) };
+        n == 2
+            && got
+                .iter()
+                .all(|e| e.flags & EV_ERROR == 0 || e.data == 0 || e.data == ENOENT)
+    }
+
+    /// Deletes both of socket `fd`'s filters.
+    pub(super) fn unregister(q: i32, fd: i32) {
+        register_level(q, fd, 0, (false, false), true);
+    }
+
+    /// The directions ([`super::Dir::bit`]) event `e` reports: an error
+    /// wakes both.
+    pub(super) fn dirs(e: &Event) -> u8 {
+        if e.flags & EV_ERROR != 0 || (e.flags & EV_EOF != 0 && e.fflags != 0) {
+            return 3;
+        }
+        match e.filter {
+            EVFILT_READ => 1,
+            EVFILT_WRITE => 2,
+            _ => 0,
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -238,6 +298,54 @@ mod os {
     #[cfg(not(target_arch = "x86_64"))]
     pub(super) const MODE_AT: usize = 16;
     pub(super) const MODE_WIDE: bool = true;
+
+    const EPOLLOUT: u32 = 0x4;
+    const EPOLLERR: u32 = 0x8;
+    const EPOLLHUP: u32 = 0x10;
+    const EPOLLRDHUP: u32 = 0x2000;
+    const EPOLL_CTL_DEL: i32 = 2;
+
+    /// Registers socket `fd` under `token`, edge-triggered, for reading
+    /// when `read` and writing when `write`: added the first time,
+    /// modified after (`again`). Whether the kernel accepted it.
+    pub(super) fn register_level(
+        q: i32,
+        fd: i32,
+        token: usize,
+        (read, write): (bool, bool),
+        again: bool,
+    ) -> bool {
+        let mut ev = Event {
+            events: EPOLLET
+                | if read { EPOLLIN | EPOLLRDHUP } else { 0 }
+                | if write { EPOLLOUT } else { 0 },
+            data: token as u64,
+        };
+        let op = if again { EPOLL_CTL_MOD } else { EPOLL_CTL_ADD };
+        // SAFETY: `ev` is a live event.
+        unsafe { epoll_ctl(q, op, fd, &mut ev) == 0 }
+    }
+
+    /// Takes socket `fd` out of the set.
+    pub(super) fn unregister(q: i32, fd: i32) {
+        let mut ev = EMPTY;
+        // SAFETY: `ev` is a live event, which old kernels want.
+        unsafe { epoll_ctl(q, EPOLL_CTL_DEL, fd, &mut ev) };
+    }
+
+    /// The directions ([`super::Dir::bit`]) event `e` reports: an error
+    /// or a hang-up wakes both.
+    pub(super) fn dirs(e: &Event) -> u8 {
+        let ev = e.events;
+        let mut bits = 0;
+        if ev & (EPOLLIN | EPOLLRDHUP | EPOLLHUP | EPOLLERR) != 0 {
+            bits |= 1;
+        }
+        if ev & (EPOLLOUT | EPOLLHUP | EPOLLERR) != 0 {
+            bits |= 2;
+        }
+        bits
+    }
 }
 
 /// What a task parked on the host waits for (`agl-interp`
@@ -246,10 +354,31 @@ mod os {
 pub(crate) enum HostWait {
     Fd(u32),
     Job(u64),
+    /// A socket's level watch, in one direction (design 848).
+    Sock(u32, Dir),
+}
+
+/// A direction of a socket's level watch.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Dir {
+    Read,
+    Write,
+}
+
+impl Dir {
+    fn bit(self) -> u8 {
+        match self {
+            Dir::Read => 1,
+            Dir::Write => 2,
+        }
+    }
 }
 
 /// The wake pipe's token, which no watch gets.
 const WAKE: usize = usize::MAX;
+
+/// Set in a level watch's token, above every one-shot watch's.
+const LEVEL: usize = 1 << 32;
 
 /// A job that finished: its id and its record, holding its result.
 #[derive(Clone, Copy)]
@@ -288,6 +417,9 @@ pub(crate) struct Poller {
     /// when it arrives.
     abandoned: Grow<Abandoned>,
     next_job: u64,
+    /// Each level watch's readiness, by watch: the directions
+    /// ([`Dir::bit`]) a wait reported since a task last parked there.
+    levels: Grow<u8>,
     /// A wait failed: every host waiter wakes, and its call stops the run.
     pub(crate) broken: bool,
 }
@@ -322,8 +454,55 @@ impl Poller {
             done: Grow::new(),
             abandoned: Grow::new(),
             next_job: 0,
+            levels: Grow::new(),
             broken: false,
         })
+    }
+
+    /// Registers socket `fd` as a level watch (design 848), readable for
+    /// now: the watch its owner arms ([`Level::arm`]) before every park
+    /// and unwatches ([`Level::unwatch`]) before it closes the socket.
+    /// The error number when the kernel refuses it. Each watch keeps one
+    /// byte of readiness for the run's life.
+    pub(crate) fn watch_level(&mut self, fd: i32) -> Result<Level, i32> {
+        let Ok(w) = u32::try_from(self.levels.len()) else {
+            return Err(EMFILE);
+        };
+        if !os::register_level(self.q, fd, LEVEL | w as usize, (true, false), false) {
+            return Err(errno());
+        }
+        self.levels.push(0);
+        Ok(Level {
+            w,
+            fd,
+            parked: [0, 0],
+            gone: false,
+        })
+    }
+
+    /// Whether a wait reported level watch `w` ready in direction `d`
+    /// since a task last parked on it there.
+    pub(crate) fn level_ready(&self, w: u32, d: Dir) -> bool {
+        self.levels
+            .as_slice()
+            .get(w as usize)
+            .is_some_and(|b| b & d.bit() != 0)
+    }
+
+    /// Forgets that `w` was ready in direction `d`: a task parks there
+    /// again, after a try that would block, and the [`Level::arm`] that
+    /// follows has the kernel report it again if it is ready now.
+    pub(crate) fn park_level(&mut self, w: u32, d: Dir) {
+        if let Some(b) = self.levels.as_mut_slice().get_mut(w as usize) {
+            *b &= !d.bit();
+        }
+    }
+
+    /// Records that a wait reported level watch `w` ready in `bits`.
+    fn level_seen(&mut self, w: u32, bits: u8) {
+        if let Some(b) = self.levels.as_mut_slice().get_mut(w as usize) {
+            *b |= bits;
+        }
     }
 
     /// Registers `fd` for reading, edge-triggered: its token, or `None`
@@ -393,6 +572,10 @@ impl Poller {
             let t = os::token(e);
             if t == WAKE {
                 self.drain();
+            } else if t & LEVEL != 0 {
+                if let Ok(w) = u32::try_from(t & !LEVEL) {
+                    self.level_seen(w, os::dirs(e));
+                }
             } else if let Ok(t) = u32::try_from(t)
                 && (t as usize) < self.fds.len()
                 && !self.ready(t)
@@ -483,7 +666,66 @@ impl Poller {
             || match h {
                 HostWait::Fd(w) => self.ready(w),
                 HostWait::Job(j) => self.finished(j),
+                HostWait::Sock(w, d) => self.level_ready(w, d),
             }
+    }
+}
+
+/// A socket's level watch (design 848), which its owner keeps beside
+/// the socket: how many tasks are parked on each direction, so an arm
+/// registers only the directions some task waits on, and a writable
+/// socket never wakes a parked reader in a loop.
+pub(crate) struct Level {
+    pub(crate) w: u32,
+    fd: i32,
+    /// Tasks parked to read and to write.
+    parked: [u32; 2],
+    gone: bool,
+}
+
+impl Level {
+    fn count(&mut self, d: Dir) -> &mut u32 {
+        let [r, w] = &mut self.parked;
+        match d {
+            Dir::Read => r,
+            Dir::Write => w,
+        }
+    }
+
+    /// Parks a task on direction `d`: registers the watch again for the
+    /// directions some task is parked on, `d` among them, so the next
+    /// wait reports each that is ready now. False when the kernel
+    /// refused; [`Level::unpark`] undoes the count either way.
+    pub(crate) fn arm(&mut self, p: &mut Poller, d: Dir) -> bool {
+        *self.count(d) += 1;
+        let [r, w] = self.parked;
+        let token = LEVEL | self.w as usize;
+        os::register_level(p.q, self.fd, token, (r > 0, w > 0), true)
+    }
+
+    /// The task parked on `d` woke.
+    pub(crate) fn unpark(&mut self, d: Dir) {
+        let c = self.count(d);
+        *c = c.saturating_sub(1);
+    }
+
+    /// Unwatches the socket, before its owner closes it; once. What a
+    /// wait reported for it is forgotten.
+    pub(crate) fn unwatch(&mut self, p: &mut Poller) {
+        if core::mem::replace(&mut self.gone, true) {
+            return;
+        }
+        os::unregister(p.q, self.fd);
+        p.park_level(self.w, Dir::Read);
+        p.park_level(self.w, Dir::Write);
+    }
+
+    /// Unwatches the socket of a connection aborted under the tasks
+    /// parked on it, and marks both directions ready, so each wakes and
+    /// its call sees the abort.
+    pub(crate) fn abort(&mut self, p: &mut Poller) {
+        self.unwatch(p);
+        p.level_seen(self.w, Dir::Read.bit() | Dir::Write.bit());
     }
 }
 
@@ -555,7 +797,7 @@ pub(crate) fn is_open(fd: i32) -> bool {
 }
 
 /// Sets `FD_CLOEXEC` on `fd`: whether it took.
-fn cloexec(fd: i32) -> bool {
+pub(crate) fn cloexec(fd: i32) -> bool {
     // SAFETY: libc `fcntl`; a bad `fd` only fails.
     unsafe {
         let fl = fcntl(fd, F_GETFD);
@@ -769,5 +1011,110 @@ mod tests {
         assert!(p.rearm(at));
         assert!(p.wait(Some(1_000_000_000)));
         assert!(p.ready(at));
+    }
+
+    /// A connected loopback pair: the watched end and its peer.
+    fn pair() -> (std::net::TcpStream, std::net::TcpStream) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let a = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (b, _) = l.accept().unwrap();
+        a.set_nonblocking(true).unwrap();
+        (a, b)
+    }
+
+    #[test]
+    fn a_reader_and_a_writer_parked_on_one_socket_both_wake() {
+        let (a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let mut lv = p.watch_level(a.as_raw_fd()).unwrap();
+        assert!(lv.arm(&mut p, Dir::Read));
+        assert!(lv.arm(&mut p, Dir::Write));
+        b.write_all(b"x").unwrap();
+        let start = Instant::now();
+        while !(p.level_ready(lv.w, Dir::Read) && p.level_ready(lv.w, Dir::Write)) {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            assert!(p.wait(Some(100_000_000)));
+        }
+        // Readiness lasts until a task parks there again.
+        assert!(p.wait(Some(0)));
+        assert!(p.host_ready(HostWait::Sock(lv.w, Dir::Read)));
+        p.park_level(lv.w, Dir::Read);
+        assert!(!p.level_ready(lv.w, Dir::Read));
+        assert!(p.level_ready(lv.w, Dir::Write));
+        lv.unwatch(&mut p);
+    }
+
+    #[test]
+    fn a_parked_reader_is_not_woken_by_writability() {
+        let (a, _b) = pair();
+        let mut p = Poller::new().unwrap();
+        let mut lv = p.watch_level(a.as_raw_fd()).unwrap();
+        assert!(p.wait(Some(20_000_000)));
+        p.park_level(lv.w, Dir::Read);
+        p.park_level(lv.w, Dir::Write);
+        assert!(lv.arm(&mut p, Dir::Read));
+        for _ in 0..3 {
+            assert!(p.wait(Some(20_000_000)));
+            assert!(!p.level_ready(lv.w, Dir::Read));
+            assert!(!p.level_ready(lv.w, Dir::Write), "write is not armed");
+        }
+        lv.unpark(Dir::Read);
+        lv.unwatch(&mut p);
+    }
+
+    #[test]
+    fn an_abort_wakes_the_tasks_parked_on_both_directions() {
+        let (a, _b) = pair();
+        let mut p = Poller::new().unwrap();
+        let mut lv = p.watch_level(a.as_raw_fd()).unwrap();
+        p.park_level(lv.w, Dir::Read);
+        p.park_level(lv.w, Dir::Write);
+        assert!(lv.arm(&mut p, Dir::Read));
+        assert!(!p.level_ready(lv.w, Dir::Read));
+        // Another task aborts the connection under the parked reader.
+        lv.abort(&mut p);
+        assert!(p.host_ready(HostWait::Sock(lv.w, Dir::Read)));
+        assert!(p.host_ready(HostWait::Sock(lv.w, Dir::Write)));
+        lv.unpark(Dir::Read);
+    }
+
+    #[test]
+    fn a_park_cut_short_leaves_nothing_watched() {
+        let (a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let mut lv = p.watch_level(a.as_raw_fd()).unwrap();
+        assert!(lv.arm(&mut p, Dir::Write));
+        assert!(p.wait(Some(30_000_000)));
+        assert!(p.level_ready(lv.w, Dir::Write));
+        // A cancelled connect gives its socket up while the wait's report
+        // stands: nothing of it is left, and nothing of it is reported.
+        lv.unpark(Dir::Write);
+        lv.unwatch(&mut p);
+        assert!(!p.level_ready(lv.w, Dir::Write));
+        b.write_all(b"x").unwrap();
+        assert!(p.wait(Some(30_000_000)));
+        assert!(!p.level_ready(lv.w, Dir::Read));
+    }
+
+    #[test]
+    fn an_arm_reports_a_socket_already_readable() {
+        let (a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let mut lv = p.watch_level(a.as_raw_fd()).unwrap();
+        b.write_all(b"x").unwrap();
+        let start = Instant::now();
+        while !p.level_ready(lv.w, Dir::Read) {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            assert!(p.wait(Some(100_000_000)));
+        }
+        // The byte is still unread: the park after a try that would block
+        // is told at its next wait.
+        p.park_level(lv.w, Dir::Read);
+        assert!(!p.level_ready(lv.w, Dir::Read));
+        assert!(lv.arm(&mut p, Dir::Read));
+        assert!(p.wait(Some(100_000_000)));
+        assert!(p.level_ready(lv.w, Dir::Read));
+        lv.unpark(Dir::Read);
+        lv.unwatch(&mut p);
     }
 }

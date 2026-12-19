@@ -1,0 +1,82 @@
+module app
+
+import std.net
+import std.rand
+import std.stream
+
+// A `Net` narrowed with `only` reaches a listed host under the real
+// `Io`; hosts compare as written, case ignored (DOC-SPEC 8; AR-43).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn reply(l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let c = l.accept()?
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  w.write_string(f"reached {text}")?
+  w.finish()?
+  return Ok(())
+}
+
+fn ask(n: Net, host: String, port: net.Port)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = n.connect(host: host, port: port)?
+  let (r, w) = c.split()
+  w.write_string(host)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+// Connects to `host` through a `Net` narrowed to `hosts`.
+fn talk(io: Io, l: take net.Listener, hosts: List<String>, host: String, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { reply(take l) })
+    let narrowed = g.io.net.only(hosts: hosts)
+    g.io.console.print(ask(narrowed, host, port)?)?
+    server.join()?
+    return Ok(())
+  })
+}
+
+// Listens on `host` at the first free port from `port` on, at most
+// `tries` of them, moving on only when a port is in use (AR-46: a
+// listener cannot report its port). A name's listener binds the first
+// of its addresses that binds, which a connect to the name tries first.
+fn on_free_port(io: Io, hosts: List<String>, host: String, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: host, port: port) {
+    Ok(l) => talk(io, take l, hosts, host, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, hosts, host, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let secure = rand.Secure.from(io.rand)
+  let ip = secure.int(low: 20000, high: 60000).clamp(low: 0, high: 65535)
+  on_free_port(io, ["127.0.0.1"], "127.0.0.1", ip, 50)?
+  let named = secure.int(low: 20000, high: 60000).clamp(low: 0, high: 65535)
+  on_free_port(io, ["LOCALHOST", "example.com"], "localhost", named, 50)?
+  io.console.print("done")?
+  return Ok(())
+}

@@ -2571,13 +2571,17 @@ const SPAWNS: &[(&str, &str)] = &[
 
 /// Under the real `Io` of `agl run`, the report of std member
 /// `owner.name` called with `values` when it is not built yet (design
-/// 586): each member that acts through a `Net` or `Proc` capability, and
-/// `http.serve` (decision AR-6; `Fs` is built, AR-27). Their simulated
-/// forms would be silent stand-ins (INV-11).
+/// 586): each member that acts through a `Proc` capability, and every
+/// `http` member but `text` and `json` (decision AR-6; `Fs` is built,
+/// AR-27, and `Net`, AR-48). Their simulated forms would be silent
+/// stand-ins (INV-11).
 fn not_built_real(owner: &str, name: &str, values: &[Value]) -> Option<String> {
     let decision = match (owner, name, values.first()) {
-        ("http", "serve", _) => "AR-6",
-        (_, _, Some(Value::Cap(c))) if matches!(c.kind, CapKind::Net | CapKind::Proc) => "AR-6",
+        // Only the pure members of `http` run under the real `Io`: its
+        // requests and serving wait for #849 (design 848).
+        ("http", "text" | "json", _) => return None,
+        ("http", _, _) => "AR-6",
+        (_, _, Some(Value::Cap(c))) if matches!(c.kind, CapKind::Proc) => "AR-6",
         _ => return None,
     };
     Some(format!(
