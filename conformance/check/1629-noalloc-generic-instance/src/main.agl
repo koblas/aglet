@@ -1,0 +1,21 @@
+module app
+
+// DOC-SPEC 10 (NA-18): a generic `@noalloc` function instantiated with a
+// type that makes what it builds a recursive sum allocates; the report is
+// at the instantiating call (contract-allocation-forbidden).
+pub type Chain = { value: Int, next: Option<Chain> }
+
+@noalloc
+pub fn wrap<T>(x: T) -> Option<T> {
+  Some(x)
+}
+
+@noalloc
+pub fn first<T>(xs: List<T>) -> Bool {
+  xs.get(0).is_some()
+}
+
+@noalloc
+pub fn boxed(c: Chain, xs: List<Chain>) -> Bool {
+  wrap(c).is_some() && first(xs)
+}

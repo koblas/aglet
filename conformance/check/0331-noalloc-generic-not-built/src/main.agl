@@ -1,0 +1,35 @@
+module app
+
+// DOC-SPEC 10 (NA-18): a recursive type argument is not by itself a site;
+// only a value of a recursive sum built in the instance is, and only for a
+// call in a marked body.
+pub type Chain = { value: Int, next: Option<Chain> }
+
+pub type Node = { value: Int, kids: List<Node> }
+
+@noalloc
+pub fn id<T>(x: T) -> T { x }
+
+@noalloc
+pub fn ok<T>(x: T) -> Result<T, Int> {
+  Ok(x)
+}
+
+@noalloc
+pub fn wrap<T>(x: T) -> Option<T> {
+  Some(x)
+}
+
+@noalloc
+pub fn chained(c: Chain) -> Bool {
+  id(c).value > 0 && ok(c).is_ok()
+}
+
+@noalloc
+pub fn nodes(n: Node) -> Bool {
+  wrap(n).is_some()
+}
+
+pub fn unmarked(c: Chain) -> Bool {
+  wrap(c).is_some()
+}

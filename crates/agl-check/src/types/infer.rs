@@ -39,6 +39,7 @@ mod interval;
 mod join;
 mod linear;
 mod noalloc;
+pub(crate) use noalloc::instances as noalloc_instances;
 mod old;
 mod pattern;
 mod reach;
@@ -981,6 +982,10 @@ pub(crate) struct Facts {
     /// enclosing `impl`'s included (design 034). Settled after the file;
     /// may name the body's own type parameters.
     pub(crate) targs: HashMap<u32, Vec<(ParamId, Ty)>>,
+    /// Each `@noalloc` function's or method's `FnDecl`: what it builds
+    /// over type parameters and the marked generic functions it calls
+    /// (design 842).
+    pub(crate) noalloc: HashMap<u32, noalloc::Summary>,
     /// Each callee the checker resolved through an interface rather than
     /// to one function: a bound, a union, an interface path, `T.f()`, or
     /// a built-in implementation (design 034).
