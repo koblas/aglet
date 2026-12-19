@@ -1,0 +1,15 @@
+module app
+
+import std.string
+
+// The `Option` and the `List` placeholders are wrapped in `string.debug`,
+// and `import std.string` is added once (decision GN-31).
+fn find(items: List<Int>) -> Option<Int> {
+  items.first()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{string.debug(find([1]))}")?
+  io.console.print(f"{string.debug(args)}")?
+  return Ok(())
+}

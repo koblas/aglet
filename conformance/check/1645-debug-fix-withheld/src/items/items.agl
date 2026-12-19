@@ -1,0 +1,6 @@
+module app.items
+
+// An item named `string` would take the call.
+fn string() -> Int { 1 }
+
+fn text(o: Option<Int>) -> String { f"{string()} {o}" }

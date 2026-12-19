@@ -1,0 +1,6 @@
+module app.aliased
+
+// `std.string` is imported under another name.
+import std.string as s
+
+fn text(o: Option<Int>) -> String { f"{o} {s.debug(1)}" }

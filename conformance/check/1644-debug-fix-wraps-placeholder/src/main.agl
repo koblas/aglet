@@ -1,0 +1,22 @@
+module app
+
+// Each placeholder without `Show` gets a safe fix that wraps it in
+// `string.debug`, and adds `import std.string` since the file has none
+// (decision GN-31). A `Seq` is collected first.
+fn find(items: List<Int>) -> Option<Int> {
+  items.first()
+}
+
+fn text(xs: List<Int>, s: Seq<Int>) -> String { f"{find(xs)} {xs} {s}" }
+
+fn pair(x: Int, s: String) -> String { f"{(x, s)}" }
+
+fn seqs() -> Result<Seq<Int>, String> {
+  Err("none")
+}
+
+fn tried() -> Result<String, String> {
+  Ok(f"{seqs()?}")
+}
+
+fn bounded<T: Data>(xs: List<T>) -> String { f"{xs}" }
