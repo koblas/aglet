@@ -1,0 +1,226 @@
+[
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Tally` is a resource type, so the receiver of `Add.add` is a resource and the method is not pure, as an operator method must be: give `Tally` a plain method instead, such as `fn plus`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Tally` is a resource type, so the receiver of `Sub.sub` is a resource and the method is not pure, as an operator method must be: give `Tally` a plain method instead, such as `fn minus`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Tally` is a resource type, so the receiver of `Mul.mul` is a resource and the method is not pure, as an operator method must be: give `Tally` a plain method instead, such as `fn times`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Tally` is a resource type, so the receiver of `Ord.cmp` is a resource and the method is not pure, as an operator method must be: give `Tally` a plain method instead, such as `fn compare`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Cell` is a resource type, so the receiver of `Add.add` is a resource and the method is not pure, as an operator method must be: give `Cell` a plain method instead, such as `fn plus`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Cell` is a resource type, so the receiver of `Ord.cmp` is a resource and the method is not pure, as an operator method must be: give `Cell` a plain method instead, such as `fn compare`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `Tally` is not: it is or holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
+    "fixes": [],
+    "message": "`Add` is already implemented for `Tally`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Add` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Handle` is a resource type, so the receiver of `Ord.cmp` is a resource and the method is not pure, as an operator method must be: give `Handle` a plain method instead, such as `fn compare`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`impl Mul for Cell<Int>` lacks `mul` that `Mul` declares",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-pure",
+    "docs": "agl explain type-operator-not-pure",
+    "fixes": [],
+    "message": "`Cell` is a resource type, so the receiver of `Mul.mul` is a resource and the method is not pure, as an operator method must be: give `Cell` a plain method instead, such as `fn times`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 81
+      }
+    }
+  }
+]

@@ -577,6 +577,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "type-impl-pub-forbidden", false,
         "`pub` on a member of an `impl Interface for Type`",
         "The interface decides the visibility of the members of `impl Interface for Type`: they are visible wherever the interface and the type both are. A `pub` there would be a second spelling of that.\n\nExample: `impl Show for Money { pub fn show(self) -> String { … } }`.\n\nFix: remove `pub`. To make the method visible, make the interface `pub`.";
+    "type-operator-not-pure", true,
+        "operator method on a resource type",
+        "The methods of the operator interfaces, `Ord`, `Add`, `Sub` and `Mul`, must be pure, and a function is pure only when none of its parameters, the receiver included, is a resource. An `impl` of one of them for a resource type gives a method whose receiver is that resource, so it cannot be pure.\n\nExample: `impl Add for Tally { fn add(self, other: Tally) -> Tally { … } }` where `Tally` is a `resource type`.\n\nFix: remove the `impl` and give the type a plain method instead, as in `impl Tally { fn plus(self, other: Tally) -> Tally { … } }`, called as `a.plus(b)`.";
     "type-bound-not-satisfied", false,
         "type does not implement the interface",
         "A type argument must implement every interface its bound names. Through an interface path, `I.m(a)`, the type of `Self` (the receiver's, or the one the arguments and the expected type decide) must implement `I`.\n\nExample: `Walk.walk(\"s\")` where nothing implements `Walk` for `String`.\n\nFix: write `impl Walk for String` in the interface's module, or pass a value of a type that implements it.";
@@ -1006,6 +1009,7 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "type-impl-duplicate",
     "type-impl-parameter-unused",
     "type-impl-pub-forbidden",
+    "type-operator-not-pure",
     "type-bound-not-satisfied",
     "type-data-not-satisfied",
     "type-instantiation-unbounded",

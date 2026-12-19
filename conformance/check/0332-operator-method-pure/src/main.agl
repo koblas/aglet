@@ -1,0 +1,55 @@
+module app
+
+// Operator methods must be pure (DOC-SPEC 6, 8): no parameter, the
+// receiver included, is a capability, a task or a resource. Each impl
+// below is on a type that holds none, so each is accepted.
+
+pub type Money = { cents: Int }
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.cents + other.cents)
+  }
+}
+
+impl Sub for Money {
+  fn sub(self, other: Money) -> Money {
+    Money(self.cents - other.cents)
+  }
+}
+
+impl Mul for Money {
+  fn mul(self, other: Money) -> Money {
+    Money(self.cents * other.cents)
+  }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    self.cents.cmp(other.cents)
+  }
+}
+
+// A handle is a plain value, not a resource: an operator on a type that
+// holds one is pure.
+pub type Line = { out: Sender<Int>, n: Int }
+
+impl Add for Line {
+  fn add(self, other: Line) -> Line {
+    Line(out: self.out, n: self.n + other.n)
+  }
+}
+
+// A type parameter alone cannot hold a resource (DOC-SPEC 10 rule 6), so
+// a generic impl is judged pure (decision CP-10).
+pub type Pair<T> = { a: T, b: T }
+
+impl<T: Add> Add for Pair<T> {
+  fn add(self, other: Pair<T>) -> Pair<T> {
+    Pair(a: self.a + other.a, b: self.b + other.b)
+  }
+}
+
+pub fn total(a: Money; b: Money) -> Money {
+  a + b - b * b
+}

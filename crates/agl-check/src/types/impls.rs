@@ -14,6 +14,7 @@
 
 use super::env::{Env, IfaceMember, ImplEntry, Sig, impls_overlap};
 use super::ty::{Def, Mode, ParamId, Ty, has_unknown, subst, write_ty};
+use crate::syntax::Ast;
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
 use std::collections::HashSet;
@@ -47,7 +48,8 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             c.unconstrained(out);
             // An earlier impl that covers this one (a blanket impl, say)
             // is reported first: a newtype would not escape it.
-            match (shadowed(env, i), &e.over_base) {
+            let earlier = shadowed(env, i);
+            match (earlier, &e.over_base) {
                 (Some(f), _) => c.duplicate(f, out),
                 (None, Some(base)) => c.over_base(base, out),
                 (None, None) => {}
@@ -56,6 +58,9 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             // judged against the interface: one root cause.
             if e.over_base.is_some() {
                 continue;
+            }
+            if earlier.is_none() {
+                c.impure(out);
             }
         }
         c.conformance(out);
@@ -133,16 +138,14 @@ pub(crate) fn law_data(env: &Env<'_>, laws: &[(Def, LawInfo)], extra: &mut [Vec<
         let (Some(ast), Some(out)) = (env.ast(e.unit), extra.get_mut(e.unit)) else {
             continue;
         };
-        let types: Vec<Span> = ast
-            .nodes(e.node)
-            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .map(|c| ast.span(c))
-            .collect();
-        let span = types.last().copied().unwrap_or_else(|| ast.span(e.node));
+        let types = header_types(&ast, e.node);
+        let span = target_span(&ast, e.node);
         // A target or interface argument that already has a diagnostic (a
         // bound it breaks, a name error) is that one root cause, and so is
         // one on the interface path (E0220, say), but for a missing member
-        // (E0230): the laws are judged whatever the members.
+        // (E0230): the laws are judged whatever the members. An operator's
+        // impl on a resource type has `type-operator-not-pure` there, pushed
+        // by `check_file` before this runs (CP-10).
         let path = types.first().copied().filter(|_| types.len() > 1);
         let within = |s: Span, o: Span| o.start <= s.start && s.end <= o.end;
         if out.iter().any(|d| {
@@ -163,6 +166,36 @@ pub(crate) fn law_data(env: &Env<'_>, laws: &[(Def, LawInfo)], extra: &mut [Vec<
         };
         out.push(Diagnostic::error("type-data-not-satisfied", span, message));
     }
+}
+
+/// The spans of the types in `impl` `node`'s header: the interface path,
+/// when there is one, then the target.
+fn header_types(ast: &Ast<'_>, node: u32) -> Vec<Span> {
+    ast.nodes(node)
+        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        .map(|c| ast.span(c))
+        .collect()
+}
+
+/// The target type of `impl` `node`, or the whole `impl` when it has none.
+fn target_span(ast: &Ast<'_>, node: u32) -> Span {
+    header_types(ast, node)
+        .last()
+        .copied()
+        .unwrap_or_else(|| ast.span(node))
+}
+
+/// Whether `t`'s head is a package type declared `resource` (decision
+/// CP-10): its arguments and fields are not looked at.
+fn resource_target(env: &Env<'_>, t: &Ty) -> bool {
+    let Ty::Named(Def::Pkg { module, name }, _) = t else {
+        return false;
+    };
+    let Some(it) = env.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+        return false;
+    };
+    env.ast(it.unit)
+        .is_some_and(|ast| ast.has_keyword(it.node, Keyword::Resource))
 }
 
 /// The E0250 message when law `law` of interface `iname`, put to `e`'s
@@ -389,6 +422,36 @@ impl Check<'_, '_> {
             Ty::Named(d, _) => self.env.def_name(self.unit, d),
             t => self.show(t),
         }
+    }
+
+    /// An operator's interface (the four of `env::is_operator_iface`, each
+    /// with its method and a plain name to suggest; any other interface is
+    /// not judged) on a resource type: its methods take the
+    /// resource as receiver, and an operator method must be pure
+    /// (DOC-SPEC 6, 8; decisions CP-9, CP-10). At the target, as
+    /// [`law_data`] reports, which then leaves the impl alone.
+    fn impure(&self, out: &mut Vec<Diagnostic>) {
+        if !resource_target(self.env, &self.e.target) {
+            return;
+        }
+        let Some(ast) = self.env.ast(self.unit) else {
+            return;
+        };
+        let (i, h) = (self.iname(), self.head());
+        let (method, plain) = match self.iface {
+            Def::Prelude("Add") => ("add", "plus"),
+            Def::Prelude("Sub") => ("sub", "minus"),
+            Def::Prelude("Mul") => ("mul", "times"),
+            Def::Prelude("Ord") => ("cmp", "compare"),
+            _ => return,
+        };
+        out.push(Diagnostic::error(
+            "type-operator-not-pure",
+            target_span(&ast, self.e.node),
+            format!(
+                "`{h}` is a resource type, so the receiver of `{i}.{method}` is a resource and the method is not pure, as an operator method must be: give `{h}` a plain method instead, such as `fn {plain}`"
+            ),
+        ));
     }
 
     fn misplaced(&self, out: &mut Vec<Diagnostic>) {

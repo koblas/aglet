@@ -1,0 +1,81 @@
+module app
+
+// Operator methods must be pure (DOC-SPEC 6, 8): a function whose
+// receiver is a resource is not. One report per impl, at its target.
+
+pub resource type Tally = { n: Int }
+
+impl Add for Tally {
+  fn add(self, other: Tally) -> Tally {
+    Tally(self.n + other.n)
+  }
+}
+
+impl Sub for Tally {
+  fn sub(self, other: Tally) -> Tally {
+    Tally(self.n - other.n)
+  }
+}
+
+impl Mul for Tally {
+  fn mul(self, other: Tally) -> Tally {
+    Tally(self.n * other.n)
+  }
+}
+
+// `Ord`'s laws would also make `Tally` not `Data`: the purity report is
+// the one root cause.
+impl Ord for Tally {
+  fn cmp(self, other: Tally) -> Ordering {
+    self.n.cmp(other.n)
+  }
+}
+
+// A generic resource type at a plain argument is still a resource.
+pub resource type Cell<T> = { v: T }
+
+impl Add for Cell<Int> {
+  fn add(self, other: Cell<Int>) -> Cell<Int> {
+    Cell(self.v + other.v)
+  }
+}
+
+// A generic resource type is judged by its head, at any argument (CP-10).
+impl<T: Ord> Ord for Cell<T> {
+  fn cmp(self, other: Cell<T>) -> Ordering {
+    self.v.cmp(other.v)
+  }
+}
+
+// The impl stays registered: its uses add no report.
+pub fn uses(a: Tally; b: Tally) -> Bool {
+  let c = a + b
+  return c < Tally(0)
+}
+
+// A law's parameters must be `Data`, which a resource is not (CP-11).
+pub interface Sized {
+  fn size(self) -> Int
+
+  law fits(t: Tally) { true }
+}
+
+// A second impl of one interface is `type-impl-duplicate` alone; the
+// first has the purity report.
+impl Add for Tally {
+  fn add(self, other: Tally) -> Tally {
+    Tally(self.n + other.n)
+  }
+}
+
+// A foreign resource type is a resource type.
+foreign resource type Handle = "handle"
+
+impl Ord for Handle {
+  fn cmp(self, other: Handle) -> Ordering {
+    Ordering.Equal
+  }
+}
+
+// A missing member is a second cause, reported beside the purity one.
+impl Mul for Cell<Int> {}
