@@ -5,10 +5,11 @@
 //! functions of an `impl I for T` are exempt too: the interface fixes
 //! their signatures, so its own signature carries the diagnostic.
 
-use super::env::{Env, Scope};
+use super::env::{Env, Param, Scope};
 use super::ty::{Prim, Ty, plain};
-use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Keyword, SyntaxKind};
+use crate::syntax::Ast;
+use agl_syntax::diag::{Edit, Related};
+use agl_syntax::{Applicability, Child, Diagnostic, Keyword, Punct, SyntaxKind, TokenKind};
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(unit) else { return };
@@ -50,7 +51,13 @@ fn check(env: &Env<'_>, unit: usize, f: u32, outer: Option<&Scope>, out: &mut Ve
     let Some(ast) = env.ast(unit) else { return };
     let sig = env.sig(unit, f, outer);
     let mut seen: Vec<(String, Ty, u32)> = Vec::new();
+    let mut dups: Vec<Diagnostic> = Vec::new();
+    // Per positional parameter: whether it must move after `;`.
+    let mut moved: Vec<(&Param, bool)> = Vec::new();
     for p in sig.params.iter().filter(|p| !p.labeled) {
+        // `seen` holds no `Unknown` and no `Bool`: neither finds a prior.
+        let prior = seen.iter().find(|(_, t, _)| *t == p.ty);
+        moved.push((p, prior.is_some() || p.ty == Ty::Prim(Prim::Bool)));
         let span = ast
             .lower(p.node)
             .map(|t| ast.token_span(t))
@@ -69,7 +76,7 @@ fn check(env: &Env<'_>, unit: usize, f: u32, outer: Option<&Scope>, out: &mut Ve
         if p.ty == Ty::Unknown {
             continue;
         }
-        if let Some((first, _, node)) = seen.iter().find(|(_, t, _)| *t == p.ty) {
+        if let Some((first, _, node)) = prior {
             let mut d = Diagnostic::error(
                 "call-positional-type-duplicate",
                 span,
@@ -86,9 +93,104 @@ fn check(env: &Env<'_>, unit: usize, f: u32, outer: Option<&Scope>, out: &mut Ve
                     .unwrap_or_default(),
                 message: format!("`{first}` is declared here"),
             });
-            out.push(d);
+            dups.push(d);
             continue;
         }
         seen.push((p.name.clone(), p.ty.clone(), p.node));
     }
+    let fix = (!dups.is_empty() && ast.kind(f) != Some(SyntaxKind::FnSig))
+        .then(|| move_fix(&ast, f, &moved))
+        .flatten();
+    for mut d in dups {
+        if let Some((title, edits)) = &fix {
+            d = d.with_fix(title.clone(), Applicability::Review, edits.clone());
+        }
+        out.push(d);
+    }
+}
+
+/// The most parameter names a declaration fix's title lists.
+const TITLE_NAMES: usize = 3;
+
+/// The declaration fix of design 860: the title and edits that move the
+/// marked positional parameters of `f` after `;`, or `None` unless they
+/// form the tail of the positional list. The `,` before the first becomes
+/// `;`; an existing `;` becomes `,`, or goes when a `,` precedes it.
+fn move_fix(ast: &Ast<'_>, f: u32, moved: &[(&Param, bool)]) -> Option<(String, Vec<Edit>)> {
+    let first = moved.iter().position(|(_, m)| *m)?;
+    if moved.get(first..)?.iter().any(|(_, m)| !m) {
+        return None;
+    }
+    let list = ast.node_of(f, SyntaxKind::ParamList)?;
+    // The list's children past trivia: a node as `None`, a token as its index.
+    let items: Vec<(Option<u32>, Option<u32>)> = ast
+        .children(list)
+        .iter()
+        .filter_map(|c| match *c {
+            Child::Node(n) => Some((Some(n), None)),
+            Child::Token(t) => ast
+                .token(t)
+                .filter(|tok| {
+                    !matches!(
+                        tok.kind,
+                        TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+                    )
+                })
+                .map(|_| (None, Some(t))),
+        })
+        .collect();
+    let punct = |t: Option<u32>, p: Punct| {
+        t.and_then(|t| ast.token(t))
+            .is_some_and(|tok| tok.kind == TokenKind::Punct(p))
+    };
+    let head = moved.get(first)?.0.node;
+    let at = items.iter().position(|(n, _)| *n == Some(head))?;
+    // The head follows an earlier positional parameter (a fix needs a
+    // duplicate, and a duplicate an earlier type), and the parser puts a
+    // `,` between two positional parameters. The checker sees no list
+    // with two `;`: that is a syntax error.
+    let (_, comma) = *items.get(at.checked_sub(1)?)?;
+    let mut edits = vec![Edit {
+        span: ast.token_span(comma?),
+        replace: ";".to_string(),
+    }];
+    let semis =
+        (0..items.len()).filter(|&i| punct(items.get(i).and_then(|(_, t)| *t), Punct::Semi));
+    for i in semis {
+        let before = i
+            .checked_sub(1)
+            .and_then(|j| items.get(j))
+            .and_then(|(_, t)| *t);
+        let semi = items.get(i).and_then(|(_, t)| *t)?;
+        edits.push(Edit {
+            span: ast.token_span(semi),
+            replace: if punct(before, Punct::Comma) { "" } else { "," }.to_string(),
+        });
+    }
+    let names: Vec<&str> = moved
+        .get(first..)?
+        .iter()
+        .map(|(p, _)| p.name.as_str())
+        .collect();
+    // Every duplicate carries this title: three names at most keep k
+    // diagnostics from growing as k².
+    let quoted = |suffix: &str| {
+        let mut parts: Vec<String> = names
+            .iter()
+            .take(TITLE_NAMES)
+            .map(|n| format!("`{n}{suffix}`"))
+            .collect();
+        if names.len() > TITLE_NAMES {
+            parts.push("…".to_string());
+        }
+        parts.join(", ")
+    };
+    let mut title = format!("label {} after `;`", quoted(""));
+    if ast.has_keyword(f, Keyword::Pub) {
+        title.push_str(&format!(
+            "; callers in other packages must write {}",
+            quoted(":")
+        ));
+    }
+    Some((title, edits))
 }

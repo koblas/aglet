@@ -1,0 +1,21 @@
+module app
+
+pub fn span(start: Int, end: Int) -> Int {
+  end - start
+}
+
+pub fn width() -> Int {
+  span(1, 4)
+}
+
+pub fn fib(n: Int, a: Int, b: Int) -> Int {
+  if n == 0 { a } else { fib(n - 1, b, a + b) }
+}
+
+pub fn joined(a: Int, b: Int,; sep: String) -> String {
+  f"{a}{sep}{b}"
+}
+
+pub fn shown() -> String {
+  joined(1, 2, sep: "-")
+}

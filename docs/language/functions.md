@@ -509,6 +509,8 @@ pub fn span(start: Int, end: Int) -> Int {
 ```text title="agl check"
 src/main.agl:3:25-3:28: error[call-positional-type-duplicate] `end` has the same type as `start`, `Int`; two positional parameters must not share a type: label one after `;`
   related 3:13-3:18: `start` is declared here
+  fix (review): label `end` after `;`; callers in other packages must write `end:`
+    3:23-3:24 -> ";"
   docs: agl explain call-positional-type-duplicate
 ```
 

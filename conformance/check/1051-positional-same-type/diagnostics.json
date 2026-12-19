@@ -36,7 +36,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "label `b` after `;`"
+      }
+    ],
     "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {
@@ -70,7 +91,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "label `end` after `;`"
+      }
+    ],
     "message": "`end` has the same type as `start`, `Int`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {
@@ -104,7 +146,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "label `c`, `d` after `;`"
+      }
+    ],
     "message": "`c` has the same type as `a`, `String`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {
@@ -138,7 +201,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "label `c`, `d` after `;`"
+      }
+    ],
     "message": "`d` has the same type as `a`, `String`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {
@@ -172,7 +256,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "label `right` after `;`"
+      }
+    ],
     "message": "`right` has the same type as `left`, `T`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {
@@ -206,7 +311,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "label `b` after `;`"
+      }
+    ],
     "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {
@@ -240,7 +366,28 @@
   {
     "code": "call-positional-type-duplicate",
     "docs": "agl explain call-positional-type-duplicate",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "label `b` after `;`"
+      }
+    ],
     "message": "`b` has the same type as `a`, `List<Int>`; two positional parameters must not share a type: label one after `;`",
     "related": [
       {

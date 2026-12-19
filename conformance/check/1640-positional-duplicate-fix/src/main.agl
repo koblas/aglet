@@ -1,0 +1,72 @@
+module app
+
+// Fixed: the issue's example, `,` before `end` becomes `;`.
+fn span(start: Int, end: Int) -> Int {
+  end - start
+}
+
+// Fixed: two later parameters of one type, both moved.
+fn sum3(a: Int, b: Int, c: Int) -> Int {
+  a + b + c
+}
+
+// Fixed: the duplicate and a positional `Bool` form the tail.
+fn pad(text: String, fill: String, left: Bool) -> String {
+  if left { fill } else { text }
+}
+
+// Fixed: an existing `;` becomes `,`, moved ones go first.
+fn window(from: Int, to: Int; step: Int) -> Int {
+  to - from + step
+}
+
+// Fixed: generic parameters of one type.
+fn pick<T>(left: T, right: T) -> T { left }
+
+// Fixed: a foreign function.
+foreign fn c_max(a: Int, b: Int) -> Int = "max"
+
+type Blend = { level: Int }
+
+// Fixed: a member of an inherent impl; the receiver does not count.
+impl Blend {
+  fn mixed(self, a: Int, b: Int) -> Int {
+    self.level + a + b
+  }
+}
+
+// No fix: moving `b` would shift `name` to `b`'s position.
+fn tag(a: Int, b: Int, name: String) -> String {
+  name
+}
+
+// Fixed: the `Bool` sits between the two of one type; the edit goes before `flag`.
+fn between(a: Int, flag: Bool, b: Int) -> Int {
+  if flag { a } else { b }
+}
+
+// Fixed: a `;` straight after a `,` is deleted, not rewritten.
+fn comma_semi(a: Int, b: Int,; c: String) -> Int {
+  a + b + c.len()
+}
+
+// Fixed: on a `pub` item the title says dependents must add the label.
+pub fn exported(start: Int, end: Int) -> Int {
+  end - start
+}
+
+// No fix: a leading positional `Bool` would have to move too, shifting `a`.
+fn flag_first(flag: Bool, a: Int, b: Int) -> Int {
+  if flag { a } else { b }
+}
+
+// No fix: an interface signature (its impl members get no diagnostic).
+interface Mix {
+  fn mix(self, a: Int, b: Int) -> Int
+}
+
+
+// Four duplicates, each with the declaration fix: its title lists three names, then `…`.
+pub fn wide(a: Int, b: Int, c: Int, d: Int, e: Int) -> Int {
+  a + b + c + d + e
+}

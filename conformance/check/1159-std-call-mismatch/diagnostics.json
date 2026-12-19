@@ -59,7 +59,42 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "from: ",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 13
+              }
+            }
+          },
+          {
+            "replace": "to: ",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `slice(; from: Int, to: Int)`",
     "related": [],
     "severity": "error",
@@ -78,7 +113,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "separator: ",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 30,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `string.join(List<String>; separator: String)`",
     "related": [],
     "severity": "error",

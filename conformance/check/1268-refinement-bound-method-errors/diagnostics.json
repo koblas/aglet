@@ -240,7 +240,42 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "low: ",
+            "span": {
+              "end": {
+                "col": 40,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 40,
+                "line": 52
+              }
+            }
+          },
+          {
+            "replace": "high: ",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 43,
+                "line": 52
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `clamp(; low: Int, high: Int)`",
     "related": [],
     "severity": "error",

@@ -2,7 +2,42 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "y: ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 17
+              }
+            }
+          },
+          {
+            "replace": "z: ",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `Mk.mk(_; y: _, z: Int)`",
     "related": [],
     "severity": "error",

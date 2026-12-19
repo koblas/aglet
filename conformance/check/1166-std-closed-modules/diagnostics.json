@@ -116,7 +116,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "count: ",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 38,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `list.repeat(Int; count: Natural)`",
     "related": [],
     "severity": "error",
@@ -154,7 +175,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x: ",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `math.atan2(Float; x: Float)`",
     "related": [],
     "severity": "error",
@@ -173,7 +215,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "y: ",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `math.hypot(Float; y: Float)`",
     "related": [],
     "severity": "error",
@@ -192,7 +255,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b: ",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `math.gcd(Int; b: Int)`",
     "related": [],
     "severity": "error",
@@ -211,7 +295,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b: ",
+            "span": {
+              "end": {
+                "col": 40,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 40,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `math.lcm(Int; b: Int)`",
     "related": [],
     "severity": "error",

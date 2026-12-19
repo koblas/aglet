@@ -1,0 +1,136 @@
+module app
+
+fn span(start: Int; end: Int) -> Int {
+  end - start
+}
+
+fn window(from: Int; to: Int, step: Int) -> Int {
+  to - from + step
+}
+
+fn bump(n: Int; by: mut Int) {
+  by = by + n
+}
+
+fn two(a: Int; b: Int) -> Int {
+  a + b
+}
+
+fn pick<T>(left: T; right: T) -> T { left }
+
+type Pair = { a: Int, b: Int }
+
+type Meter = { base: Int }
+
+impl Meter {
+  fn scale(self, by: Int; offset: Int) -> Int {
+    self.base * by + offset
+  }
+}
+
+// Fixed: the issue's call.
+fn plain() -> Int {
+  span(1, 2)
+}
+
+// Fixed: several labels, one already written.
+fn mixed() -> Int {
+  window(0, 10, 2) + window(0, 10, step: 2)
+}
+
+// Fixed: the label goes before a `mut` marker.
+fn marker() -> Int {
+  var x = 0
+  bump(1, mut x)
+  return x
+}
+
+// Fixed: a method call; the receiver is not an argument.
+fn method(m: Meter) -> Int {
+  m.scale(2, 1)
+}
+
+// Fixed: an argument named as its own parameter still gets the label.
+fn own_name(end: Int) -> Int {
+  span(0, end)
+}
+
+// Fixed: a generic call.
+fn generic() -> Int {
+  pick(1, 2)
+}
+
+// Review fix: a bare name that is another parameter's name reads as a swap.
+fn swapped(to: Int; step: Int) -> Int {
+  window(0, step, to)
+}
+
+// Review fix: a positional argument named as a labelled parameter.
+fn swapped_first(b: Int) -> Int {
+  two(b, 1)
+}
+
+// Fixed, two diagnostics: the argument is checked against `end`'s type.
+fn wrong_type() -> Int {
+  span(1, "x")
+}
+
+// Review fix: the argument lacks the parameter's `mut` marker, which the fix does not add.
+fn missing_marker() -> Int {
+  var x = 0
+  bump(1, x)
+  return x
+}
+
+// No fix: a wrong label at a labelled position.
+fn wrong_label() -> Int {
+  window(0, 10, stride: 2)
+}
+
+// No fix: too few arguments.
+fn too_few() -> Int {
+  window(0, 10)
+}
+
+// No fix: too many arguments.
+fn too_many() -> Int {
+  span(1, 2, 3)
+}
+
+// No fix: a label at a positional parameter's position.
+fn labelled_positional() -> Int {
+  span(start: 1, 2)
+}
+
+// A tail with statements: a safe-fixed call is no cause, so the missing `return` shows too.
+fn tail_safe() -> Int {
+  let k = 1
+  span(k, 2)
+}
+
+// A tail with statements: a review-fixed call is still the cause, so no `call-return-missing`.
+fn tail_review(b: Int) -> Int {
+  let k = 1
+  two(b, k)
+}
+
+// A tail with statements: a constructor's safe label fix is no cause either.
+fn tail_ctor() -> Pair {
+  let k = 1
+  Pair(k, 2)
+}
+
+// A tail with statements: the argument's type mismatch has no fix, so it stays the cause.
+fn tail_wrong_type() -> Int {
+  let s = "x"
+  span(1, s)
+}
+
+// A tail with statements: an unused binding's safe fix is no cause.
+fn tail_unused(o: Option<Int>) -> Int {
+  let k = 1
+  match o {
+    Some(x) => k,
+    None => 2,
+  }
+}

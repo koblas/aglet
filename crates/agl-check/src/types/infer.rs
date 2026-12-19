@@ -2912,15 +2912,23 @@ impl Walk<'_, '_> {
         // would leave them (an unknown name, a bad `?`, an `if` with no
         // `else`). The one exception is the tail's own value not fitting
         // the result: E0200, after which the tail carries the result type.
-        // A `format` spelling is no cause: `return` keeps it (#621).
+        // A `format` spelling is no cause: `return` keeps it (#621). Nor is
+        // a diagnostic with a safe fix: the fix clears it and the body
+        // still needs `return` (design 860).
         // The read stops at the second cause, so a tail with many is not
-        // scanned whole; the `format` diagnostics before it are passed over.
+        // scanned whole; the diagnostics the filter drops are passed over.
         let mut causes = self
             .out
             .get(errs_at..)
             .unwrap_or_default()
             .iter()
-            .filter(|d| !agl_syntax::codes::is_format(d.code));
+            .filter(|d| {
+                !agl_syntax::codes::is_format(d.code)
+                    && !d
+                        .fixes
+                        .iter()
+                        .any(|f| f.applicability == Applicability::Safe)
+            });
         let mismatched = match (causes.next(), causes.next()) {
             (None, _) => false,
             (Some(d), None) if agl_syntax::codes::TYPE_MISMATCH.contains(&d.code) => {
@@ -4510,8 +4518,12 @@ impl Walk<'_, '_> {
             if let Some(hint) = self.ctor_label_hint(callee_node, &callee, &args) {
                 d.message.push_str(&hint);
             }
-            if let Some(edits) = self.ctor_label_edits(callee_node, &callee, &args) {
-                d = d.with_fix("label the arguments", Applicability::Safe, edits);
+            let fix = match self.ctor_label_edits(callee_node, &callee, &args) {
+                Some(edits) => Some((Applicability::Safe, edits)),
+                None => self.param_label_edits(callee_node, &callee, &args),
+            };
+            if let Some((applicability, edits)) = fix {
+                d = d.with_fix("label the arguments", applicability, edits);
                 // Recovery: each argument expects its field's type, as the
                 // labelled call will check it.
                 if !conversion {
@@ -4578,6 +4590,65 @@ impl Walk<'_, '_> {
             .collect();
         let fields: Vec<&str> = callee.params.iter().map(|p| p.name.as_str()).collect();
         pattern::label_edits(&fields, &parts, true)
+    }
+
+    /// The label fix for a call of a function with labelled parameters
+    /// that passes one of them positionally (design 860): one argument per
+    /// parameter, none labelled at a positional parameter, each labelled
+    /// one at its own parameter. Review when a bare positional argument is
+    /// another parameter's name, which reads as a swap (VL-2), or when an
+    /// argument's mode marker differs from its parameter's mode.
+    fn param_label_edits(
+        &self,
+        callee_node: u32,
+        callee: &Callee,
+        args: &[u32],
+    ) -> Option<(Applicability, Vec<Edit>)> {
+        let params = &callee.params;
+        if self.lin.ctor_callees.contains(&callee_node)
+            || args.len() != params.len()
+            || !params.iter().any(|p| p.labeled)
+        {
+            return None;
+        }
+        let mut review = false;
+        let mut edits = Vec::new();
+        for (i, (&a, p)) in args.iter().zip(params).enumerate() {
+            // The fix adds no marker, so applying it would bring up
+            // `call-mode-marker-mismatch`: not safe.
+            review |= super::env::param_mode(&self.ast, a) != p.mode;
+            match (arg_label(&self.ast, a), p.labeled) {
+                (Some(_), false) => return None,
+                (Some(l), true) if l != p.name => return None,
+                (Some(_), true) => {}
+                (None, labeled) => {
+                    let part = pattern::Part::argument(&self.ast, a);
+                    review |= part.name.as_deref().is_some_and(|n| {
+                        params
+                            .iter()
+                            .enumerate()
+                            .any(|(j, q)| j != i && q.name == n)
+                    });
+                    if labeled {
+                        edits.push(Edit {
+                            span: Span::new(part.span.start as usize, part.span.start as usize),
+                            replace: format!("{}: ", p.name),
+                        });
+                    }
+                }
+            }
+        }
+        // Defensive: with no edit every argument already fits its
+        // parameter, so `shape_fits` held and no mismatch reached here.
+        if edits.is_empty() {
+            return None;
+        }
+        let applicability = if review {
+            Applicability::Review
+        } else {
+            Applicability::Safe
+        };
+        Some((applicability, edits))
     }
 
     /// Records the arguments of a call of a generic signature with their

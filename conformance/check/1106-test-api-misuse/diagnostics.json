@@ -78,7 +78,42 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "that: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 11
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 11,
+                "line": 11
+              }
+            }
+          },
+          {
+            "replace": "reason: ",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 11
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 17,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `Test.check(; that: Bool, reason: String)`",
     "related": [],
     "severity": "error",
@@ -97,7 +132,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "seed: ",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 12
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 23,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `Test.simulated(; seed: Int)`",
     "related": [],
     "severity": "error",

@@ -1,0 +1,4 @@
+module app
+
+// Moving `b` after `;` would shift `name` to `b`'s position: no fix.
+pub fn tag(a: Int, b: Int, name: String) -> String { name }

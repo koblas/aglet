@@ -1,0 +1,918 @@
+[
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "end: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "to: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 38
+              }
+            }
+          },
+          {
+            "replace": "step: ",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 38
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `window(Int; to: Int, step: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "to: ",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 38
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `window(Int; to: Int, step: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "by: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `bump(Int; by: mut Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "offset: ",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `scale(Int; offset: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "end: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 55
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 55
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "right: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 60
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 60
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `pick(Int; right: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "to: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 65
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 65
+              }
+            }
+          },
+          {
+            "replace": "step: ",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 65
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 65
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `window(Int; to: Int, step: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "b: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `two(Int; b: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "end: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 75
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 75
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "by: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 81
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 81
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `bump(Int; by: mut Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `window(Int; to: Int, step: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `window(Int; to: Int, step: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 92
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 92
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 102
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 108
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 108
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "end: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 108
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 108
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "b: ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 114
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 114
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `two(Int; b: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 120
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 120
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Pair` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 120
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "a: ",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 120
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 120
+              }
+            }
+          },
+          {
+            "replace": "b: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 120
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 120
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `Pair(; a: Int, b: Int)`: a constructor with two or more fields takes each one by label, in declaration order, as `Pair(a: …, b: …)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 120
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "end: ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 126
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 126
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `span(Int; end: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 126
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 126
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 126
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 126
+      }
+    }
+  },
+  {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 132
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 132
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 135
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 132
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 133
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 133
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 133
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 133
+      }
+    }
+  }
+]
