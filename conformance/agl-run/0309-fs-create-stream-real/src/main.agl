@@ -1,0 +1,28 @@
+module app
+
+import std.fs
+import std.stream
+
+// `create` under the real `Io` (design 846): the writer drains into a
+// staged file that no `list` shows; `finish` publishes it under its name.
+fn names(files: Fs, dir: String) -> Result<String, fs.Error | Cancelled> {
+  var s = "["
+  for e in files.list(dir)? {
+    s = f"{s} {e.name}"
+  }
+  return Ok(f"{s} ]")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("o")?
+  let w = io.fs.create("o/out")?
+  w.write_string("hello")?
+  w.flush()?
+  let staged = names(io.fs, "o")?
+  io.console.print(f"before finish: {staged}")?
+  w.finish()?
+  let published = names(io.fs, "o")?
+  io.console.print(f"after finish: {published}")?
+  io.console.print(io.fs.read_string("o/out")?)?
+  return Ok(())
+}

@@ -31,6 +31,7 @@ mod chan;
 mod count;
 mod float;
 mod grow;
+mod host_fs;
 mod json;
 mod list;
 mod pattern;

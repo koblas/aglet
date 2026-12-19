@@ -1,0 +1,3 @@
+before finish: [ ]
+after finish: [ out ]
+hello

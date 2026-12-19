@@ -1,15 +1,16 @@
-//! `std.fs` under the simulated `Io`, and `Console.read_line` (DOC-SPEC 13,
-//! "Files and network", "Console"; DOC-SPEC 11, the simulated row; design
-//! 736). Each member is a switch point first, as `agl run`'s natives are:
-//! a cancelled scope gives `Err(Cancelled)` before the file system is
-//! touched. An `Fs` member is then one call into `agl-rt` `sim/fs.rs`, the
-//! world's in-memory file system, through the capability's token: `dir`
-//! and `read_only` make a view's token, without an io point (DOC-SPEC 8
-//! "Narrowing"; design 782), and `open` and `create` give runtime file
-//! streams. The simulated standard input is empty. A member's `Err`
-//! starts its return trace at the call (AR-2). A build under the real
-//! `Io` refuses them all (BK-4).
+//! `std.fs` and `Console.read_line` (DOC-SPEC 13, "Files and network",
+//! "Console"; DOC-SPEC 11; designs 736 and 846). Each member is a switch
+//! point first, as `agl run`'s natives are: a cancelled scope gives
+//! `Err(Cancelled)` before the file system is touched. An `Fs` member is
+//! then one call into `agl-rt` through the capability's token: the
+//! simulated `Io`'s in-memory file system (`sim/fs.rs`) or the host's
+//! (`host_fs.rs`), where a call waiting on the host and cut short gives
+//! `Err(Cancelled)` too. `dir` and `read_only` make a view's token, without
+//! an io point (DOC-SPEC 8 "Narrowing"; design 782), and `open` and
+//! `create` give runtime file streams. The simulated standard input is
+//! empty. A member's `Err` starts its return trace at the call (AR-2).
 
+use super::helper::Helper;
 use super::stream::BUFFER;
 use super::{Fn, R, SITE_KINDS, Site, V, no};
 use agl_ir::{IntTy, Loc, Shape, ValTy};
@@ -17,6 +18,10 @@ use agl_ir::{IntTy, Loc, Shape, ValTy};
 /// `fs.Error`'s variants, in the order the runtime numbers them: its
 /// outcome `1 + k` is variant `k`, and `0` is `Ok`.
 const VARIANTS: [&str; 4] = ["NotFound", "Denied", "Exists", "Failed"];
+
+/// The runtime's outcome of a real `Fs` call cut short while it waited:
+/// `Err(Cancelled)` (`agl-rt` `host_fs.rs`).
+const CUT: i32 = 5;
 
 /// The `stream.Failed` reason of a failed read of standard input, the
 /// same on every host (decision AR-49).
@@ -68,9 +73,6 @@ impl Fn<'_, '_> {
     /// `Fs.name` on the evaluated arguments `vals`, receiver first.
     pub(super) fn fs_member(&mut self, name: &str, vals: &[V], loc: Loc) -> R<V> {
         let refuse = || no(format!("`Fs.{name}`"), Some(loc));
-        if self.m.opts.simulate.is_none() {
-            return refuse();
-        }
         let (Some(io), args) = (vals.first(), vals.get(1..).unwrap_or_default()) else {
             return refuse();
         };
@@ -180,19 +182,41 @@ impl Fn<'_, '_> {
             Op::MakeDir => format!("agl_rt_fs_make_dir({}", ptrs.join(", ")),
             Op::Rename => format!("agl_rt_fs_rename({}", ptrs.join(", ")),
         };
+        // A real file stream's errors are built by a helper the runtime
+        // calls (design 846).
+        let mkerr = match op {
+            Op::Open | Op::Create => {
+                let se = self.stream_error_ty(loc)?;
+                format!(", ptr {}", self.m.helper(Helper::FileError, &se))
+            }
+            _ => String::new(),
+        };
+        let site = self.m.loc(loc);
         let st = self.t();
-        self.line(&format!("{st} = call i32 @{call}, ptr {out})"));
+        self.line(&format!(
+            "{st} = call i32 @{call}, ptr {out}{mkerr}, i32 {site})"
+        ));
         let okl = self.label("fsok");
+        let cut = self.label("fscut");
         let errs: Vec<String> = VARIANTS.iter().map(|_| self.label("fserr")).collect();
-        let cases: Vec<String> = errs
+        let mut cases: Vec<String> = errs
             .iter()
             .enumerate()
             .map(|(k, l)| format!("i32 {}, label %{l}", k + 1))
             .collect();
+        cases.push(format!("i32 {CUT}, label %{cut}"));
         self.line(&format!(
             "switch i32 {st}, label %{okl} [ {} ]",
             cases.join(" ")
         ));
+
+        // Cut short while it waited on the host: `Err(Cancelled)`, nothing
+        // published (AR-31).
+        self.start(&cut);
+        let c = self.build(&self.cancelled_ty(), Some(0), &[])?;
+        let c = self.coerce(c, &err, Some(loc))?;
+        self.err_at(&res, c, &slot, trace)?;
+        self.br(&done);
 
         self.start(&okl);
         let v = match (&payload, &value) {
@@ -427,6 +451,45 @@ impl Fn<'_, '_> {
         };
         let ev = self.build(&et, Some(v), &[field])?;
         self.coerce(ev, err, Some(loc))
+    }
+
+    /// The body of [`Helper::FileError`] for `err`, `stream.Error |
+    /// Cancelled`: `stream.File(fs.<variant %v>(field at %s))` to `%out`.
+    pub(super) fn file_error_body(&mut self, err: &ValTy) -> R<()> {
+        let loc = Loc::DYNAMIC;
+        let Some(e) = self.m.prog.std_type("fs.Error") else {
+            return no("`fs.Error`", None);
+        };
+        let fe = ValTy::Named {
+            ty: e,
+            args: Vec::new(),
+        };
+        let el = self.lty(err)?;
+        let done = self.label("fedone");
+        let arms: Vec<String> = VARIANTS.iter().map(|_| self.label("fev")).collect();
+        let cases: Vec<String> = arms
+            .iter()
+            .enumerate()
+            .take(VARIANTS.len() - 1)
+            .map(|(k, l)| format!("i32 {}, label %{l}", k + 1))
+            .collect();
+        let Some(last) = arms.last() else {
+            return no("`fs.Error` with no variants", None);
+        };
+        self.line(&format!(
+            "switch i32 %v, label %{last} [ {} ]",
+            cases.join(" ")
+        ));
+        for (variant, l) in VARIANTS.iter().zip(&arms) {
+            self.start(l);
+            let field = self.load(ValTy::Str, "%s")?;
+            let cause = self.fs_err(variant, field, &fe, loc)?;
+            let v = self.stream_err("File", &[cause], err, loc)?;
+            self.line(&format!("store {el} {}, ptr %out", v.op));
+            self.br(&done);
+        }
+        self.start(&done);
+        Ok(())
     }
 
     /// Where the runtime writes an `fs.Entry` (`agl-rt` `sim/fs.rs`

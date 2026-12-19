@@ -1,0 +1,7 @@
+inside: inside
+relative link out: Denied("out")
+absolute link: Denied("abs")
+world through the link: outside
+write through the link: Denied("out")
+create through the link: Denied("out")
+outside after: outside

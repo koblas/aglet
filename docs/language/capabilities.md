@@ -367,7 +367,7 @@ of plain data and functions that take the capability beside it.
 
 ## Not built yet
 
-- Under `agl run`, `Fs`, `Net`, `Proc` and `Rand` are not built yet: the
+- Under `agl run`, `Net` and `Proc` are not built yet: the
   program stops with exit status 2 at the first call. All of them run under
   `agl test`, on the simulated `Io`.
 

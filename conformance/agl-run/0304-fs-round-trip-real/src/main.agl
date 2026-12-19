@@ -1,0 +1,25 @@
+module app
+
+import std.fs
+import std.string
+
+// The real `Fs` (design 846): the issue's example reads a fixture through a
+// narrowed, read-only view; whole-file writes and reads in text and bytes;
+// an overwrite replaces; a write through a link inside the view writes the
+// link's target.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  let data = io.fs.dir("data").read_only()
+  io.console.print(data.read_string("a.txt")?)?
+  io.fs.write_string("data/b.txt", content: "first")?
+  io.fs.write_string("data/b.txt", content: "second")?
+  io.console.print(io.fs.read_string("data/b.txt")?)?
+  io.fs.write_bytes("data/c.bin", "abc".to_bytes())?
+  let back = io.fs.read_bytes("data/c.bin")?
+  io.console.print(string.debug(back))?
+  let view = io.fs.dir("data")
+  view.write_string("target.txt", content: "old")?
+  view.write_string("alias.txt", content: "through the link")?
+  io.console.print(view.read_string("target.txt")?)?
+  io.console.print(io.fs.read_string("data/alias.txt")?)?
+  return Ok(())
+}

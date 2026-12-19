@@ -1,0 +1,34 @@
+module app
+
+import std.fs
+
+// Links cannot leave a real view (design 846, AR-28): a relative link out
+// of the root and an absolute link are `Denied`; a chain of 41 links is
+// `Failed`, which `main` returns: status 1. The links come from `links`.
+fn text(io: Io, what: String, r: Result<String, fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(s) => io.console.print(f"{what}: {s}")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("outside.txt", content: "outside")?
+  let v = io.fs.dir("v")
+  text(io, "inside", v.read_string("keep.txt"))?
+  text(io, "relative link out", v.read_string("out"))?
+  text(io, "absolute link", v.read_string("abs"))?
+  text(io, "world through the link", io.fs.read_string("v/out"))?
+  match v.write_string("out", content: "no") {
+    Ok(_) => io.console.print("write through the link: ok")?,
+    Err(e) => io.console.print(f"write through the link: {e}")?,
+  }
+  match v.create("out") {
+    Ok(w) => io.console.print(f"create through the link: finished {w.finish().is_ok()}")?,
+    Err(e) => io.console.print(f"create through the link: {e}")?,
+  }
+  text(io, "outside after", io.fs.read_string("outside.txt"))?
+  io.console.print(v.read_string("l0")?)?
+  return Ok(())
+}

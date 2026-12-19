@@ -84,6 +84,9 @@ pub(crate) struct Cap {
     /// The canonical path the view sees as its root, `""` for all; `None`
     /// for a view made above the root, every use of which is `Denied`.
     pub(crate) root: Option<String>,
+    /// Under the real `Io`, the view `dir` made: `None` for the world
+    /// (design 846).
+    pub(crate) place: Option<Arc<crate::host::fs::Place>>,
     pub(crate) read_only: bool,
     /// The hosts a `Net` may reach, lower case; `None` for every host
     /// (decision NH-4).
@@ -104,6 +107,7 @@ impl Cap {
             kind,
             scope,
             root: Some(String::new()),
+            place: None,
             read_only: false,
             hosts: None,
             world,

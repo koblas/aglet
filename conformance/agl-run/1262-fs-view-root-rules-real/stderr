@@ -1,0 +1,4 @@
+error: Denied(".")
+  return trace:
+    src/main.agl:45:3   remove
+    src/main.agl:45:20  ?

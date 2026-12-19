@@ -1,0 +1,4 @@
+error: NotFound("o/out")
+  return trace:
+    src/main.agl:42:20  read_string
+    src/main.agl:42:46  ?
