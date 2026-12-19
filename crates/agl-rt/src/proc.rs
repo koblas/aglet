@@ -42,13 +42,14 @@ mod os {
     pub(super) const O_NONBLOCK: i32 = 0x800;
 
     unsafe extern "C" {
-        static environ: *const *const u8;
+        #[link_name = "environ"]
+        static ENVIRON: *const *const u8;
     }
 
     /// The process's environment, which the child inherits.
     pub(super) fn environ() -> *const *const u8 {
         // SAFETY: libc's `environ`, read on the worker alone.
-        unsafe { environ }
+        unsafe { ENVIRON }
     }
 }
 
