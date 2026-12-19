@@ -1,0 +1,23 @@
+module app
+
+// IX-12: guards a trace would not cite, because a nearer one proved as
+// much, still narrow the read.
+type Pct = Int in 0..=100
+
+fn pct(n: Pct) -> Pct { n }
+
+fn redundant(k: Int) -> Pct {
+  if k < 0 {
+    return 0
+  }
+  if k > 300 {
+    return 0
+  }
+  if k > 200 {
+    return 0
+  }
+  if k > 100 {
+    return 0
+  }
+  return pct(k)
+}

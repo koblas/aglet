@@ -1,30 +1,103 @@
 module app
 
-// D-54 (IX-11): a read cites at most 4 guards, nearest first, then counts
-// the rest; of the guards a change ended, only the one the last change
-// ended is cited; a guard that leaves the interval as it was is not cited.
+// D-54 (IX-11, as amended by IX-12): a read cites at most 4 guards,
+// nearest first, then counts the rest; a guard is cited only when it
+// tightens what the guards cited so far proved; of the guards a change
+// ended, one is cited: the one whose fact covered the bound the position
+// needs, else the nearest.
 fn need(n: Natural) -> Natural { n }
 
+type Pct = Int in 0..=100
+
+fn pct(n: Pct) -> Pct { n }
+
+// Each guard, read nearest first, tightens what the nearer ones proved.
 fn capped(k: Int) -> Natural {
-  if k > 100 {
-    return 0
-  }
-  if k > 99 {
-    return 0
-  }
-  if k > 98 {
-    return 0
-  }
-  if k > 97 {
+  if k > 95 {
     return 0
   }
   if k > 96 {
     return 0
   }
-  if k > 95 {
+  if k > 97 {
+    return 0
+  }
+  if k > 98 {
+    return 0
+  }
+  if k > 99 {
+    return 0
+  }
+  if k > 100 {
     return 0
   }
   return need(k)
+}
+
+// The guards on `k > 210` and farther prove nothing the one on `k > 200`
+// did not, so the lower bound from `k < 0` is cited, not counted.
+fn redundant(k: Int) -> Pct {
+  if k < 0 {
+    return 0
+  }
+  if k > 300 {
+    return 0
+  }
+  if k > 250 {
+    return 0
+  }
+  if k > 220 {
+    return 0
+  }
+  if k > 210 {
+    return 0
+  }
+  if k > 200 {
+    return 0
+  }
+  return pct(k)
+}
+
+// `s` may be negative: the dead guard cited is `s >= 0`, whose fact the
+// assignment ended, not the nearer `s <= 100`.
+fn covering(k: Int) -> Natural {
+  var s = k
+  if s >= 0 {
+    if s <= 100 {
+      s = s - 200
+      return need(s)
+    }
+  }
+  return 0
+}
+
+// The live guard proves the lower bound; the dead guard cited is `s > 100`,
+// which covered the missing upper one, not the nearer `s < 0`.
+fn missing(k: Int) -> Pct {
+  var s = k
+  if s > 100 {
+    return 0
+  }
+  if s < 0 {
+    return 0
+  }
+  s = s - 1
+  if s < 0 {
+    return 0
+  }
+  return pct(s)
+}
+
+// No dead guard covered the lower bound, so the nearest is cited.
+fn nearest(k: Int) -> Natural {
+  var s = k
+  if s <= 50 {
+    if s <= 100 {
+      s = s - 1
+      return need(s)
+    }
+  }
+  return 0
 }
 
 fn ended(k: Int) -> Natural {

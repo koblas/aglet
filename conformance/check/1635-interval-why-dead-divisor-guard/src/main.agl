@@ -1,0 +1,14 @@
+module app
+
+// IX-12: of the guards a change ended, a divisor's trace cites the one
+// whose fact left 0 out (`s != 0`), not the nearer `s <= 100`.
+fn ended(k: Int) -> Int {
+  var s = k
+  if s != 0 {
+    if s <= 100 {
+      s = s - 1
+      return 10 / s
+    }
+  }
+  return 0
+}

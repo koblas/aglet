@@ -1396,6 +1396,7 @@ DOC-SPEC 14, "Layout and rewrites": `agl fmt` changes layout only; a change to t
 | IX-9 | `needed` for a refinement chain | The blamed level's range, as the headline and `clamp` fix name it | `check/1430-refinement-chain-blame` |
 | IX-10 | DOC-SPEC 12's printed example joins causes into prose | One cause a line instead (candidate for DOC-SPEC 16) | `check/1507-interval-why-assignment` |
 | IX-11 | How many guards one read cites | At most 4 guards and arms, nearest first, then "… and N more"; of the guards a change ended, only the nearest, with that change; a guard or arm that leaves the interval as it started is not cited | `check/1516-interval-why-guard-cap` |
+| IX-12 | Which guards one read cites (amends IX-11, #645) | Walked nearest first, a guard or arm is cited only when it tightens the interval the ones walked before it gave (for a divisor, a first "not 0" counts); only those count toward the cap of 4 and "… and N more". Of the guards a change ended, one is cited, with that change: the nearest whose fact covered a bound the position needs and the live guards leave short (0 left out, for a divisor), else the nearest that narrowed the read | `check/1516-interval-why-guard-cap` (`redundant`, `covering`, `missing`, `nearest`), `check/1635-interval-why-dead-divisor-guard`, `check/0336-interval-why-redundant-guards` |
 
 ## `agl query` members, find, def, refs, callers and impls (design 632, D-55, DOC-SPEC rev 801)
 

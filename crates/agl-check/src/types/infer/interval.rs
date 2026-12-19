@@ -280,6 +280,10 @@ pub(super) struct Prover<'w, 'e, 'a> {
     /// Set while [`Prover::why_divisor`] explains a divisor, so a trace
     /// cites a guard whose only fact is "not 0" (decision NZ-1).
     divisor_trace: bool,
+    /// Set while [`Prover::why_refused`] explains a local read, to the
+    /// range its position needs, so a trace prefers the dead guard whose
+    /// fact covered it (IX-11, as amended).
+    need_trace: Option<Iv>,
 }
 
 /// One place where a `var` may change (design 612): the point from which
@@ -469,6 +473,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             assume: None,
             declares: HashMap::new(),
             divisor_trace: false,
+            need_trace: None,
         }
     }
 
