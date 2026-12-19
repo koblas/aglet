@@ -1,0 +1,2 @@
+src/main.agl:7:46-7:51: error[contract-refinement-not-proved] only a literal is proved to fit `rates.Code`, and this value is not one
+  docs: agl explain contract-refinement-not-proved

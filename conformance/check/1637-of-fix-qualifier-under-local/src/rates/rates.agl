@@ -1,0 +1,5 @@
+module app.rates
+
+pub type Small = Int in 0..=9
+
+pub type Code = String len 1..=3

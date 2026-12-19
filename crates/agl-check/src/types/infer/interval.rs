@@ -2078,10 +2078,14 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             format!("({text})")
         };
         let mut fixes = Vec::new();
-        if crate::lower::of_built(w.env, expected) {
-            // The call names the type without its arguments, which a
-            // path does not take: `Few.of(ys)`.
-            let (of, path) = (w.name_of(expected), w.head_name(expected));
+        // The call names the type without its arguments, which a path
+        // does not take: `Few.of(ys)`. A local that hides the path's
+        // qualifier at the use would take the call (decision SG-11).
+        let path = w.head_name(expected);
+        let qualifier = path.split('.').next().unwrap_or("");
+        let hidden = path.contains('.') && w.res.local_visible(qualifier, span.start);
+        if !hidden && crate::lower::of_built(w.env, expected) {
+            let of = w.name_of(expected);
             fixes.push(fix(
                 format!("check it with `{path}.of`, which returns an `Option<{of}>`"),
                 span,

@@ -134,3 +134,5 @@ Cases 1012 and 1014 are deleted: their programs are legal and live on in 0139 an
 - spec-reviewer (design, 6559805b): fix-then-ship — 7 MAJOR folded into the note before code; rulings #618, #624
 - spec-reviewer (review, 46532978): fix-then-ship — 3 MAJOR (N-29 add-import fix, records, #624) fixed in 21b6eff8 and aed48aa9, 3 MINOR fixed, 1 MINOR deferred (#625)
 - rust-reviewer (review, 46532978): fix-then-ship — 1 MAJOR (form coverage) and 3 MINOR fixed in 21b6eff8
+- #625 (deferred MINOR) fixed later: the type pass's `.of` fix now follows SG-8 (decision SG-11).
+- rust-reviewer (#625 fix, ef31bb19): ship — 1 MINOR (range start unpinned) fixed with a `let` case in check/1637, 1 MINOR (a String per local in `local_ranges`) left: not measurable now

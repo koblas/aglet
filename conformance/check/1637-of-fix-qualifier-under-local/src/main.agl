@@ -1,0 +1,19 @@
+module app
+
+import app.rates
+
+// The `.of` fix would write `rates.Small.of(rates)`, which the parameter
+// named `rates` hides here: no `.of` fix (decision SG-11).
+pub fn hidden(rates: Int) -> rates.Small { rates }
+
+// No local named `rates` is visible here: the `.of` fix names the type.
+pub fn shown(n: Int) -> rates.Small { n }
+
+// A `let` hides the module from its name on: the use before it keeps the
+// `.of` fix, the use after it loses it.
+pub fn later(n: Int) -> Int {
+  let a: rates.Small = n
+  let rates = n * 2
+  let b: rates.Small = rates
+  return a + b
+}
