@@ -6,7 +6,8 @@
 //! `no_std`, C ABI, every symbol `agl_rt_*`. It reaches the OS through libc
 //! `write`, `malloc`, `exit`, `signal`, pthreads and, for the real `Io`'s
 //! capabilities (`cap`), `getenv`, `clock_gettime` and `nanosleep`
-//! (BK-2). The emitted module
+//! (BK-2), and for its `Rand`, `arc4random_buf` (macOS) or `getrandom`
+//! (AR-25). The emitted module
 //! supplies `agl_program_main`, the location table `agl_locs`, the call
 //! limit `agl_calls_limit`, `main`'s stack size `agl_stack_bytes`, and
 //! which `Io` `main` gets: `agl_simulated`, `agl_seed` and
@@ -217,7 +218,7 @@ mod sys {
     use super::*;
 
     /// The calling thread's `errno`.
-    fn errno() -> i32 {
+    pub(super) fn errno() -> i32 {
         // SAFETY: libc's thread-local `errno` location.
         unsafe {
             #[cfg(target_os = "macos")]

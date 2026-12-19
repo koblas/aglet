@@ -17,7 +17,7 @@ use crate::eval::{ConstState, Eval, Failure, Flow, Interp, Report, Stop, fail, i
 use crate::limits::Budget;
 use crate::natives::Native;
 use crate::value::{Cap, CapKind, Value};
-use crate::world::{SplitMix64, World};
+use crate::world::{Draw as _, SplitMix64, World};
 use agl_ir::{Loc, Program};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, Weak};

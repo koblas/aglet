@@ -1,14 +1,16 @@
-//! `std.rand` (DOC-SPEC 13; design note 040). A `rand.Secure` is the
-//! `Rand` capability it was built from, and under simulation it draws from
-//! the test's SplitMix64 stream, one output per word. A `rand.Seeded` is
-//! the state of its own SplitMix64; its draws write the new state back
-//! into the receiver, which the caller stores (`mut self`). Both map
-//! outputs to values the same way (DOC-SPEC 12, decisions SM-4, RN-1..8).
+//! `std.rand` (DOC-SPEC 13; design notes 040, 845). A `rand.Secure` is
+//! the `Rand` capability it was built from, and draws from the world's
+//! `Rand`, one output per word: the test's SplitMix64 stream under
+//! simulation, the operating system's entropy under the real `Io`
+//! (decision AR-25). A `rand.Seeded` is the state of its own SplitMix64;
+//! its draws write the new state back into the receiver, which the caller
+//! stores (`mut self`). All map outputs to values the same way (DOC-SPEC
+//! 12, decisions SM-4, RN-1..8).
 
 use super::{Entry, arg, cap, int_arg, list, receiver, size, wrong};
-use crate::eval::{Eval, Interp, internal, trap};
+use crate::eval::{Eval, Interp, Stop, fail, internal, trap};
 use crate::value::{CapKind, Text, Value};
-use crate::world::SplitMix64;
+use crate::world::{Draw, Rand, SplitMix64};
 use agl_ir::{FloatTy, IntTy, Loc};
 use std::fmt::Write;
 use std::sync::Arc;
@@ -22,7 +24,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Secure"], "hex", |i, _, a, loc| {
         let n = positive(i, a, 1, loc)?;
         let mut s = String::with_capacity(n * 2);
-        for b in i.world.rand.bytes(n) {
+        for b in world_draw(i, loc, |g| Ok(g.bytes(n)))? {
             for d in [b >> 4, b & 15] {
                 s.push(char::from_digit(u32::from(d), 16).unwrap_or('0'));
             }
@@ -31,39 +33,40 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Secure"], "token", |i, _, a, loc| {
         let n = positive(i, a, 1, loc)?;
-        let s = url_base64(&i.world.rand.bytes(n));
+        let s = url_base64(&world_draw(i, loc, |g| Ok(g.bytes(n)))?);
         Ok(Value::Str(Text::new(s.into_bytes())))
     }),
-    Entry(&["Secure"], "uuid", |i, _, _, _| {
-        Ok(Value::string(&uuid(&i.world.rand.bytes(16))))
+    Entry(&["Secure"], "uuid", |i, _, _, loc| {
+        let raw = world_draw(i, loc, |g| Ok(g.bytes(16)))?;
+        Ok(Value::string(&uuid(&raw)))
     }),
     Entry(&["Secure"], "int", |i, _, a, loc| {
-        draw_int(&mut i.world.rand, a, loc)
+        world_draw(i, loc, |g| draw_int(g, a, loc))
     }),
-    Entry(&["Secure"], "float", |i, _, _, _| {
-        Ok(float(&mut i.world.rand))
+    Entry(&["Secure"], "float", |i, _, _, loc| {
+        world_draw(i, loc, |g| Ok(float(g)))
     }),
-    Entry(&["Secure"], "bool", |i, _, _, _| {
-        Ok(Value::Bool(i.world.rand.bool()))
+    Entry(&["Secure"], "bool", |i, _, _, loc| {
+        world_draw(i, loc, |g| Ok(Value::Bool(g.bool())))
     }),
     Entry(&["Secure"], "bytes", |i, _, a, loc| secure_bytes(i, a, loc)),
-    Entry(&["Secure"], "pick", |i, _, a, _| {
-        let v = pick(&mut i.world.rand, a)?;
+    Entry(&["Secure"], "pick", |i, _, a, loc| {
+        let v = world_draw(i, loc, |g| pick(g, a))?;
         Ok(i.option(v))
     }),
     Entry(&["Secure"], "shuffle", |i, _, a, loc| {
         reserve_list(i, a, loc)?;
-        shuffle(&mut i.world.rand, a)
+        world_draw(i, loc, |g| shuffle(g, a))
     }),
     Entry(&["Seeded"], "from", |_, _, a, _| {
         // The seed's 64-bit two's complement is the state (decision RN-1).
         let (seed, _) = int_arg(a, 0)?;
         Ok(Value::Seeded(two_complement(seed)?))
     }),
-    Entry(&["Seeded"], "from_entropy", |i, _, a, _| {
+    Entry(&["Seeded"], "from_entropy", |i, _, a, loc| {
         // Eight bytes of `Rand`, little-endian: one output (decision RN-2).
         rand_cap(a, 0)?;
-        Ok(Value::Seeded(i.world.rand.next()))
+        world_draw(i, loc, |g| Ok(Value::Seeded(g.next())))
     }),
     Entry(&["Seeded"], "int", |_, _, a, loc| {
         seeded(a, |g, a| draw_int(g, a, loc))
@@ -97,18 +100,30 @@ pub(super) const ENTRIES: &[Entry] = &[
 /// `Secure.bytes`: `OutOfMemory` past the heap limit.
 pub(super) fn secure_bytes(i: &mut Interp<'_>, args: &[Value], loc: Loc) -> Eval<Value> {
     let n = size(i, args, 1, 1, loc)?;
-    Ok(Value::Bytes(Text::new(i.world.rand.bytes(n))))
+    let raw = world_draw(i, loc, |g| Ok(g.bytes(n)))?;
+    Ok(Value::Bytes(Text::new(raw)))
+}
+
+/// Runs `draw` on the world's `Rand`. Under the real `Io`, a draw that
+/// read no entropy stops the program with the reason instead of giving
+/// its value (decision AR-26): never a fallback (INV-11).
+fn world_draw<T>(i: &mut Interp<'_>, loc: Loc, draw: impl FnOnce(&mut Rand) -> Eval<T>) -> Eval<T> {
+    let out = draw(&mut i.world.rand);
+    match i.world.rand.failure() {
+        Some(why) => fail(Stop::Host(why), loc),
+        None => out,
+    }
 }
 
 /// `pick(items)`: an item at a drawn index, `None` with no draw when the
 /// list is empty (decision RN-4).
-fn pick(g: &mut SplitMix64, args: &[Value]) -> Eval<Option<Value>> {
+fn pick(g: &mut impl Draw, args: &[Value]) -> Eval<Option<Value>> {
     let xs = list(args, 1)?;
     Ok(g.index(xs.len()).and_then(|k| xs.get(k).cloned()))
 }
 
 /// `shuffle(items)`: a shuffled copy (decision RN-4).
-fn shuffle(g: &mut SplitMix64, args: &[Value]) -> Eval<Value> {
+fn shuffle(g: &mut impl Draw, args: &[Value]) -> Eval<Value> {
     let mut xs = list(args, 1)?.as_ref().clone();
     g.shuffle(&mut xs);
     Ok(Value::List(Arc::new(xs)))
@@ -146,7 +161,7 @@ fn seeded<T>(
 
 /// `int(low, high)`: `Contract` when `low > high`, the `requires` of
 /// DOC-SPEC 13's listing (decision SM-15).
-fn draw_int(g: &mut SplitMix64, args: &[Value], loc: Loc) -> Eval<Value> {
+fn draw_int(g: &mut impl Draw, args: &[Value], loc: Loc) -> Eval<Value> {
     let (low, _) = int_arg(args, 1)?;
     let (high, _) = int_arg(args, 2)?;
     match g.int(low, high) {
@@ -159,7 +174,7 @@ fn draw_int(g: &mut SplitMix64, args: &[Value], loc: Loc) -> Eval<Value> {
     }
 }
 
-fn float(g: &mut SplitMix64) -> Value {
+fn float(g: &mut impl Draw) -> Value {
     Value::Float(g.float(), FloatTy::Float)
 }
 
@@ -227,6 +242,27 @@ mod tests {
     fn uuid_sets_version_and_variant() {
         assert_eq!(uuid(&[0xff; 16]), "ffffffff-ffff-4fff-bfff-ffffffffffff");
         assert_eq!(uuid(&[0; 16]), "00000000-0000-4000-8000-000000000000");
+    }
+
+    #[test]
+    fn unreadable_entropy_stops_main_with_status_2_and_no_fallback() {
+        let prog = agl_ir::Program::default();
+        let mut i = Interp::new(&prog, crate::Limits::default());
+        i.world.rand = Rand::Host(Box::new(crate::host::Entropy::at(
+            "/nonexistent/agl-entropy",
+        )));
+        let drawn = world_draw(&mut i, Loc::default(), |g| Ok(g.bytes(16)));
+        let Err(crate::eval::Flow::Fail(f)) = drawn else {
+            panic!("a draw with no entropy gave a value");
+        };
+        let (failure, status) = crate::main_stopped(&prog, f);
+        assert_eq!(status, 2);
+        assert_eq!(
+            failure.text(),
+            [
+                "agl: cannot read entropy from the operating system: No such file or directory (os error 2)"
+            ]
+        );
     }
 
     #[test]

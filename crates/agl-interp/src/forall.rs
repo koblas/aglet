@@ -17,7 +17,7 @@
 use crate::eval::{self, Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
 use crate::ordered::Ordered;
 use crate::value::{self, Text, Value};
-use crate::world::{SplitMix64, World};
+use crate::world::{Draw as _, SplitMix64, World};
 use agl_ir::pattern::{Draws, Pattern};
 use agl_ir::{
     Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, MAX_REFINEMENT_LEVELS, OrdBy, Program,

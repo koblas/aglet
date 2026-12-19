@@ -1,10 +1,12 @@
-//! The simulated `Io`'s `Rand` and the `rand.Secure` over it (DOC-SPEC 12
-//! SplitMix64, DOC-SPEC 13 `std.rand`; design 736-build-sim-rand): one
-//! SplitMix64 stream seeded with [`crate::seed`], apart from the
-//! scheduler's (SD-2), shared by every task of the single-threaded world
-//! (SIM-7). Draws are not traced. Each draw maps outputs to values as
-//! `agl-interp`'s `world::SplitMix64` and `natives/rand.rs` do, so both
-//! builds print the same values for a seed (BK-35).
+//! `Rand` and the `rand.Secure` over it, and `rand.Seeded` (DOC-SPEC 12
+//! SplitMix64, DOC-SPEC 13 `std.rand`; designs 736-build-sim-rand, 845).
+//! Under the simulated `Io`, one SplitMix64 stream seeded with
+//! [`crate::seed`], apart from the scheduler's (SD-2), shared by every
+//! task of the single-threaded world (SIM-7); draws are not traced. Under
+//! the real `Io`, the operating system's entropy, 8 bytes an output
+//! (AR-25). Each draw maps outputs to values as `agl-interp`'s
+//! `world::Draw` and `natives/rand.rs` do, so both builds print the same
+//! values for a seed (BK-35).
 
 #[cfg(not(test))]
 use crate::Str;
@@ -24,19 +26,29 @@ impl Gen {
     pub(crate) const fn new(seed: u64) -> Self {
         Gen(seed)
     }
+}
 
-    pub(crate) fn next(&mut self) -> u64 {
+impl Draw for Gen {
+    fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
+}
+
+/// A source of 64-bit outputs and how every draw maps them to values,
+/// as `agl-interp`'s `world::Draw` does (DOC-SPEC 12), shared by the
+/// seeded streams and the operating system's entropy.
+pub(crate) trait Draw {
+    /// The next output.
+    fn next(&mut self) -> u64;
 
     /// An integer in `low..=high` (decision SM-4), unbiased by rejection:
     /// an output at or above the largest multiple of the span below 2^64
     /// is drawn again. `None`, with no draw, when `low > high`.
-    pub(crate) fn int(&mut self, low: i64, high: i64) -> Option<i64> {
+    fn int(&mut self, low: i64, high: i64) -> Option<i64> {
         if low > high {
             return None;
         }
@@ -52,7 +64,7 @@ impl Gen {
     }
 
     /// A float in `0.0..1.0`: the top 53 bits of the next output.
-    pub(crate) fn float(&mut self) -> f64 {
+    fn float(&mut self) -> f64 {
         // reason: 53 bits convert to `f64` exactly.
         #[allow(clippy::cast_precision_loss)]
         let top = (self.next() >> 11) as f64;
@@ -60,20 +72,20 @@ impl Gen {
     }
 
     /// The low bit of one output (decision RN-3).
-    pub(crate) fn bool(&mut self) -> bool {
+    fn bool(&mut self) -> bool {
         self.next() & 1 == 1
     }
 
     /// An index below `len`, drawn as `int(0, len - 1)`; `None`, with no
     /// draw, when `len` is 0 (decision RN-4).
-    pub(crate) fn index(&mut self, len: usize) -> Option<usize> {
+    fn index(&mut self, len: usize) -> Option<usize> {
         let last = i64::try_from(len.checked_sub(1)?).ok()?;
         self.int(0, last).and_then(|n| usize::try_from(n).ok())
     }
 
     /// Fisher–Yates from the end over `len` items: each `i` from `len - 1`
     /// down to 1 swaps with `int(0, i)` (decision RN-4).
-    pub(crate) fn shuffle(&mut self, len: usize, mut swap: impl FnMut(usize, usize)) {
+    fn shuffle(&mut self, len: usize, mut swap: impl FnMut(usize, usize)) {
         for i in (1..len).rev() {
             if let Some(j) = self.index(i + 1) {
                 swap(i, j);
@@ -83,7 +95,7 @@ impl Gen {
 
     /// `count` bytes to `put`: successive outputs, little-endian, the
     /// rest of the last output dropped.
-    pub(crate) fn bytes(&mut self, count: usize, put: &mut dyn FnMut(u8)) {
+    fn bytes(&mut self, count: usize, put: &mut dyn FnMut(u8)) {
         let mut left = count;
         while left > 0 {
             let take = left.min(8);
@@ -95,7 +107,7 @@ impl Gen {
     }
 
     /// `n` bytes as lower-case hex, two digits a byte.
-    pub(crate) fn hex(&mut self, n: usize, put: &mut dyn FnMut(u8)) {
+    fn hex(&mut self, n: usize, put: &mut dyn FnMut(u8)) {
         self.bytes(n, &mut |b| {
             put(hex_digit(b >> 4));
             put(hex_digit(b & 15));
@@ -103,7 +115,7 @@ impl Gen {
     }
 
     /// `n` bytes as URL-safe base64 with no padding (decision RN-7).
-    pub(crate) fn token(&mut self, n: usize, put: &mut dyn FnMut(u8)) {
+    fn token(&mut self, n: usize, put: &mut dyn FnMut(u8)) {
         let (mut acc, mut k) = (0u32, 0u32);
         self.bytes(n, &mut |b| {
             acc = (acc << 8) | u32::from(b);
@@ -132,7 +144,7 @@ impl Gen {
     }
 
     /// A version 4 UUID from 16 bytes, lower case (RFC 9562).
-    pub(crate) fn uuid(&mut self) -> [u8; UUID_LEN] {
+    fn uuid(&mut self) -> [u8; UUID_LEN] {
         let mut raw = [0u8; 16];
         let mut at = 0;
         self.bytes(16, &mut |b| {
@@ -202,17 +214,120 @@ static STATE: AtomicU64 = AtomicU64::new(0);
 #[cfg(not(test))]
 static SEEDED: AtomicBool = AtomicBool::new(false);
 
-/// Runs `draw` on the world's stream, seeded with [`crate::seed`] at the
-/// first draw, and keeps its new state.
+/// The `Rand` a draw reads: the simulated world's stream, or the
+/// operating system's entropy (decision AR-25).
 #[cfg(not(test))]
-fn draw<T>(draw: impl FnOnce(&mut Gen) -> T) -> T {
+enum Source {
+    Sim(Gen),
+    Host,
+}
+
+#[cfg(not(test))]
+impl Draw for Source {
+    fn next(&mut self) -> u64 {
+        match self {
+            Source::Sim(g) => g.next(),
+            Source::Host => host_next(),
+        }
+    }
+}
+
+/// Runs `draw` on the world's `Rand`. Simulated, that is the world's
+/// stream, seeded with [`crate::seed`] at the first draw, and its new
+/// state is kept; real, the operating system's entropy, which holds no
+/// state.
+#[cfg(not(test))]
+fn draw<T>(draw: impl FnOnce(&mut Source) -> T) -> T {
+    if !crate::simulated() {
+        return draw(&mut Source::Host);
+    }
     if !SEEDED.swap(true, Ordering::Relaxed) {
         STATE.store(crate::seed(), Ordering::Relaxed);
     }
-    let mut g = Gen::new(STATE.load(Ordering::Relaxed));
+    let mut g = Source::Sim(Gen::new(STATE.load(Ordering::Relaxed)));
     let out = draw(&mut g);
-    STATE.store(g.0, Ordering::Relaxed);
+    if let Source::Sim(g) = g {
+        STATE.store(g.0, Ordering::Relaxed);
+    }
     out
+}
+
+#[cfg(all(not(test), target_os = "macos"))]
+unsafe extern "C" {
+    fn arc4random_buf(buf: *mut u8, n: usize);
+}
+
+#[cfg(all(not(test), not(target_os = "macos")))]
+unsafe extern "C" {
+    fn getrandom(buf: *mut u8, n: usize, flags: u32) -> isize;
+}
+
+unsafe extern "C" {
+    fn strerror(e: i32) -> *const core::ffi::c_char;
+}
+
+/// One output of the operating system's entropy: 8 bytes, little-endian
+/// (decision AR-25). When the system gives none, the program stops with
+/// status 2 and the reason, as `agl run` does (decision AR-26); never a
+/// seeded stand-in (INV-11).
+#[cfg(not(test))]
+fn host_next() -> u64 {
+    let mut word = [0u8; 8];
+    if let Err(e) = fill(&mut word, os_read) {
+        report_no_entropy(e, &mut crate::sys::err);
+        crate::sys::die(2);
+    }
+    u64::from_le_bytes(word)
+}
+
+/// Reads entropy into `buf`: how many bytes, or the `errno`.
+#[cfg(all(not(test), target_os = "macos"))]
+fn os_read(buf: &mut [u8]) -> Result<usize, i32> {
+    // SAFETY: `buf` is a live slice of `buf.len()` bytes; the call
+    // fills them all and cannot fail.
+    unsafe { arc4random_buf(buf.as_mut_ptr(), buf.len()) };
+    Ok(buf.len())
+}
+
+/// Reads entropy into `buf`: how many bytes, or the `errno`.
+#[cfg(all(not(test), not(target_os = "macos")))]
+fn os_read(buf: &mut [u8]) -> Result<usize, i32> {
+    // SAFETY: `buf` is a live slice of `buf.len()` bytes.
+    let n = unsafe { getrandom(buf.as_mut_ptr(), buf.len(), 0) };
+    usize::try_from(n).map_err(|_| crate::sys::errno())
+}
+
+/// `EIO`, for a read that gives no bytes and no `errno`.
+const EIO: i32 = 5;
+
+/// Fills `buf` by `read`, which reads into the bytes still empty: again
+/// after `EINTR` and after a short read. The `errno` of any other
+/// failure, and `EIO` for a read of nothing.
+fn fill(buf: &mut [u8], mut read: impl FnMut(&mut [u8]) -> Result<usize, i32>) -> Result<(), i32> {
+    let mut at = 0;
+    while let Some(rest) = buf.get_mut(at..).filter(|r| !r.is_empty()) {
+        match read(rest) {
+            Ok(0) => return Err(EIO),
+            Ok(n) => at += n,
+            Err(crate::EINTR) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// Writes to `put` the report of `errno` `e` that stops a program with
+/// no entropy, word for word as `agl run` writes it (decision AR-26).
+fn report_no_entropy(e: i32, put: &mut dyn FnMut(&[u8])) {
+    put(b"agl: cannot read entropy from the operating system: ");
+    // SAFETY: libc `strerror` gives a NUL-terminated string.
+    let why = unsafe { core::ffi::CStr::from_ptr(strerror(e)) };
+    put(why.to_bytes());
+    put(b" (os error ");
+    let mut buf = [0u8; 24];
+    let start = crate::decimal(u64::from(e.unsigned_abs()), e < 0, &mut buf);
+    put(buf.get(start..).unwrap_or_default());
+    put(b")\n");
 }
 
 /// Writes a new string of `len` bytes, which `fill` hands out, to `out`.
@@ -274,7 +389,7 @@ fn index_of(i: Option<usize>) -> i64 {
 /// Shuffles list `l`, a fresh copy with one owner, of elements `esize`
 /// bytes apart, in place, drawing from `g`.
 #[cfg(not(test))]
-fn shuffle_list(g: &mut Gen, l: *mut u8, esize: i64) {
+fn shuffle_list(g: &mut impl Draw, l: *mut u8, esize: i64) {
     let es = count(esize);
     let len = list::len(l);
     g.shuffle(len, |i, j| {
@@ -300,7 +415,7 @@ pub extern "C" fn agl_rt_rand_int(low: i64, high: i64, out: *mut i64) -> bool {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_rand_next() -> i64 {
-    draw(Gen::next).cast_signed()
+    draw(Source::next).cast_signed()
 }
 
 /// `Seeded.int(low, high)` on the state at `s`: false, with the state
@@ -390,14 +505,14 @@ pub extern "C" fn agl_rt_debug_seeded(out: *mut Str, s: i64) {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_rand_float() -> f64 {
-    draw(Gen::float)
+    draw(Source::float)
 }
 
 /// `Secure.bool()`.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_rand_bool() -> bool {
-    draw(Gen::bool)
+    draw(Source::bool)
 }
 
 /// `Rand.bytes(count)` and `Secure.bytes(count)`.
@@ -428,7 +543,7 @@ pub extern "C" fn agl_rt_rand_token(out: *mut Str, n: i64) {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_rand_uuid(out: *mut Str) {
-    let u = draw(Gen::uuid);
+    let u = draw(Source::uuid);
     text(out, Some(UUID_LEN), |put| u.iter().for_each(|b| put(*b)));
 }
 
@@ -462,6 +577,51 @@ mod tests {
         let mut v = Vec::new();
         f(g, n, &mut |b| v.push(b));
         String::from_utf8(v).unwrap()
+    }
+
+    #[test]
+    fn fill_reads_again_after_eintr_and_short_reads() {
+        let mut calls = 0;
+        let mut buf = [0u8; 8];
+        let got = fill(&mut buf, |rest| {
+            calls += 1;
+            match calls {
+                1 => Err(crate::EINTR),
+                2 => {
+                    rest[..3].fill(1);
+                    Ok(3)
+                }
+                _ => {
+                    rest.fill(2);
+                    Ok(rest.len())
+                }
+            }
+        });
+        assert_eq!(got, Ok(()));
+        assert_eq!(buf, [1, 1, 1, 2, 2, 2, 2, 2]);
+        assert_eq!(calls, 3);
+    }
+
+    #[test]
+    fn fill_stops_at_a_failing_read() {
+        assert_eq!(fill(&mut [0u8; 8], |_| Err(22)), Err(22));
+        assert_eq!(fill(&mut [0u8; 8], |_| Ok(0)), Err(EIO));
+        assert_eq!(fill(&mut [], |_| Err(22)), Ok(()));
+    }
+
+    #[test]
+    fn no_entropy_is_reported_as_agl_run_reports_it() {
+        for e in [1, EIO, 22] {
+            let mut v = Vec::new();
+            report_no_entropy(e, &mut |b| v.extend_from_slice(b));
+            assert_eq!(
+                String::from_utf8(v).unwrap(),
+                format!(
+                    "agl: cannot read entropy from the operating system: {}\n",
+                    std::io::Error::from_raw_os_error(e)
+                )
+            );
+        }
     }
 
     #[test]

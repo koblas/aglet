@@ -1,0 +1,17 @@
+module app
+
+// An `Fs` parameter lowers like any capability member, so the build is
+// refused at the member it does not compile, `Fs.read_string`, as
+// `agl run` stops there too (AR-6), not at the parameter's type (#730,
+// BK-50).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{size(io.fs)}")?
+  return Ok(())
+}
+
+fn size(f: Fs) -> Int {
+  match f.read_string("agl.toml") {
+    Ok(s) => s.len(),
+    Err(_) => 0,
+  }
+}

@@ -1,0 +1,27 @@
+module app
+
+import std.rand
+
+// The real `Io`'s `Rand` reads the operating system's entropy in both
+// builds (decision AR-25), so the case prints properties of the bytes,
+// never the bytes. A `Rand` passed as a parameter lowers like any
+// capability member (BK-50).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // The first draw against the first output of SplitMix64 seeded with 0,
+  // little-endian: the seeded stand-in a real `Rand` must never be
+  // (INV-11).
+  var zero = rand.Seeded.from(0)
+  io.console.print(f"not seeded with 0: {io.rand.bytes(8) != zero.bytes(8)}")?
+  let sizes: List<Natural> = [0, 1, 8, 9, 64]
+  for n in sizes {
+    io.console.print(f"{count(io.rand, n)}")?
+  }
+  let a = io.rand.bytes(16)
+  let b = io.rand.bytes(16)
+  io.console.print(f"differ: {a != b}")?
+  return Ok(())
+}
+
+fn count(r: Rand, n: Natural) -> Int {
+  r.bytes(n).len()
+}

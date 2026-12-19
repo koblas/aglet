@@ -1,0 +1,16 @@
+not seeded with 0: true
+36
+uuid shape: true
+uuids differ: true
+hex: 10 true
+token 1: 2
+token 2: 3
+token 3: 4
+token 4: 6
+bytes: 11 0
+ints in range: true
+floats in range: true
+bools both ways: true
+pick a member: true
+pick of none: true
+shuffle keeps items: true

@@ -1,0 +1,70 @@
+module app
+
+import std.rand
+
+// Every `rand.Secure` member under the real `Io` draws from the operating
+// system's entropy in both builds (decision AR-25). The case prints
+// properties, never values: lengths, ranges, a UUID's shape, and two
+// draws that differ.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = rand.Secure.from(io.rand)
+  // The first draw, against the first output of SplitMix64 seeded with 0
+  // (INV-11).
+  var zero = rand.Seeded.from(0)
+  io.console.print(f"not seeded with 0: {r.bytes(8) != zero.bytes(8)}")?
+  let id = r.uuid()
+  io.console.print(f"{id.len()}")?
+  io.console.print(f"uuid shape: {uuid_shape(id)}")?
+  io.console.print(f"uuids differ: {id != r.uuid()}")?
+  let h = r.hex(bytes: 5)
+  io.console.print(f"hex: {h.len()} {lower_hex(h)}")?
+  let sizes: List<Positive> = [1, 2, 3, 4]
+  for n in sizes {
+    io.console.print(f"token {n}: {r.token(bytes: n).len()}")?
+  }
+  io.console.print(f"bytes: {r.bytes(11).len()} {r.bytes(0).len()}")?
+  var ints = true
+  var floats = true
+  var trues = 0
+  for _ in 0..<1000 {
+    let n = r.int(low: 1, high: 6)
+    if n < 1 || n > 6 {
+      ints = false
+    }
+    let f = r.float()
+    if f < 0.0 || f >= 1.0 {
+      floats = false
+    }
+    if r.bool() {
+      trues = trues + 1
+    }
+  }
+  io.console.print(f"ints in range: {ints}")?
+  io.console.print(f"floats in range: {floats}")?
+  io.console.print(f"bools both ways: {trues > 0 && trues < 1000}")?
+  let items = ["a", "b", "c", "d", "e"]
+  let picked = match r.pick(items) {
+    Some(x) => items.contains(x),
+    None => false,
+  }
+  io.console.print(f"pick a member: {picked}")?
+  let none: List<String> = []
+  io.console.print(f"pick of none: {r.pick(none).is_none()}")?
+  io.console.print(f"shuffle keeps items: {r.shuffle(items).sort() == items}")?
+  return Ok(())
+}
+
+// Version 4 UUID text: dashes at 8, 13, 18 and 23, `4` at 14, one of
+// `89ab` at 19, lower-case hex elsewhere.
+fn uuid_shape(id: String) -> Bool {
+  let parts = id.split("-")
+  let lens = parts.map(fn(p) { p.len() })
+  let version = id.slice(from: 14, to: 15) == "4"
+  let variant = "89ab".contains(id.slice(from: 19, to: 20))
+  return lens == [8, 4, 4, 4, 12] && version && variant && lower_hex(id.replace(from: "-", to: ""))
+}
+
+fn lower_hex(s: String) -> Bool {
+  s.scalars()
+    .all(fn(c) { c >= 48 && c <= 57 || c >= 97 && c <= 102 })
+}

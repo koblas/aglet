@@ -652,32 +652,34 @@ fn run_main_in(
             };
             (f, 1)
         }
-        Err(f) => {
-            let stack = match (&f.stop, f.loc) {
-                (Stop::Trap(..), Some(at)) => {
-                    trap_trace(prog, at, f.stack.as_deref().unwrap_or_default())
-                }
-                _ => Vec::new(),
-            };
-            // The process's own I/O failed: no place in the program.
-            let loc = match f.stop {
-                Stop::Host(_) => None,
-                _ => f.loc,
-            };
-            let mut failure = stopped(prog, f.stop, loc);
-            failure.lines.extend(stack);
-            let status = match failure.kind {
-                FailureKind::Trap | FailureKind::Deadlock => 101,
-                _ => 2,
-            };
-            (failure, status)
-        }
+        Err(f) => main_stopped(prog, f),
     };
     let end = RunEnd {
         status,
         lines: failure.text(),
     };
     (end, world)
+}
+
+/// The report and exit status of a `main` that stopped with `f`: 101 for
+/// a trap or a deadlock, else 2.
+fn main_stopped(prog: &Program, f: eval::Failure) -> (Failure, u8) {
+    let stack = match (&f.stop, f.loc) {
+        (Stop::Trap(..), Some(at)) => trap_trace(prog, at, f.stack.as_deref().unwrap_or_default()),
+        _ => Vec::new(),
+    };
+    // The process's own I/O failed: no place in the program.
+    let loc = match f.stop {
+        Stop::Host(_) => None,
+        _ => f.loc,
+    };
+    let mut failure = stopped(prog, f.stop, loc);
+    failure.lines.extend(stack);
+    let status = match failure.kind {
+        FailureKind::Trap | FailureKind::Deadlock => 101,
+        _ => 2,
+    };
+    (failure, status)
 }
 
 fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
