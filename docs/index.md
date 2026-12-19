@@ -212,7 +212,7 @@ quiet for 200 ms, stopping
 | [`agl fmt`](toolchain/fmt.md) | Rewrites the layout into canonical form; the rewrites that change what code says (`while true`, a lone `return`) are `agl fix`'s | Built |
 | [`agl fix`](toolchain/fix.md) | Applies every `safe` fix, the `format` rewrites included; `--review` also applies `review` fixes | Built |
 | [`agl test`](toolchain/test.md) | Checks the package, then runs its tests, doc-comment examples and laws in a simulated world | Built without the test cache: every test runs each time |
-| [`agl run`](toolchain/run.md) | Checks the package, then runs `main` in the interpreter | Built for the console, the clock, `Rand` and `Fs`. `Net` and `Proc` are not built yet under the real `Io` |
+| [`agl run`](toolchain/run.md) | Checks the package, then runs `main` in the interpreter | Built for the console, the clock, `Rand`, `Fs` and `Proc`. `Net` is not built yet under the real `Io` |
 | [`agl api`](toolchain/api.md), [`agl query`](toolchain/query.md), [`agl guide`](toolchain/guide.md) | Writes the interface files, answers questions about the checked code, prints a language reference sized for a model | Built |
 | [`agl build`](toolchain/build.md) | Compiles through the Rust backend | Not built yet (Phase 2); exits with status 2 |
 

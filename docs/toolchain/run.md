@@ -132,24 +132,29 @@ program traps with `StackOverflow` or `OutOfMemory`. A run has no step budget:
 
 ## Not built yet
 
-`agl run` is built for the console, the clock, `Fs` and `Rand`, which reads
-the operating system's entropy. Under the real `Io`, `Net` and `Proc` are not
+`agl run` is built for the console, the clock, `Fs`, `Proc` and `Rand`,
+which reads the operating system's entropy. Under the real `Io`, `Net` is not
 built yet. A program that reaches one stops there with status 2:
 
 ```rust title="AGL"
 module app
 
-import std.proc
+fn reach(n: Net) -> Int {
+  match n.connect(host: "localhost", port: 80) {
+    Ok(_) => 1,
+    Err(_) => -1,
+  }
+}
 
-pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
-  let out = io.proc.run("ls", args: [], stdin: Bytes.empty())?
-  return io.console.print(f"status {out.status}")
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{reach(io.net)}")?
+  return Ok(())
 }
 ```
 
 <!-- agl: exit 2 -->
 ```text title="agl run"
-src/main.agl:6:13: not built yet in the bootstrap interpreter: `Proc.run` under the real `Io` (decision AR-6)
+src/main.agl:4:9: not built yet in the bootstrap interpreter: `Net.connect` under the real `Io` (decision AR-6)
 ```
 
 Under [`agl test`](test.md) the `Io` is `t.io`, the simulated world, where
