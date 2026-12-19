@@ -1,0 +1,24 @@
+module app
+
+// A `Float` range bound whose constants are all `Float32` is a `Float32`
+// expression (DOC-SPEC 4): it folds at `Float32`, each step rounded as
+// `agl run` computes it, and its value widens exactly (BK-89, BK-95).
+let a: Float32 = 0.1
+
+type Alone = Float in 0.0..=a
+
+type Doubled = Float in 0.0..=a * 2.0
+
+// `a * a` at `Float32` is 0.010000000707805157, above the `Float` product
+// 0.010000000298023226 of the widened `a`.
+type Square = Float in 0.0..=a * a
+
+// A bound that does not fold (`/` is not folded) is still typed as a
+// `Float32` expression, not a `Float` one reading a `Float32`.
+type Halved = Float in 0.0..=a / 2.0
+
+fn alone() -> Alone { 0.10000000149011612 }
+
+fn doubled() -> Doubled { 0.20000000298023224 }
+
+fn square() -> Square { 0.010000000707805157 }

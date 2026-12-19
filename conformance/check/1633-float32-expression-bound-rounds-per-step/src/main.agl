@@ -1,0 +1,10 @@
+module app
+
+// `a * a` is a `Float32` expression, worth 0.010000000707805157 (BK-95):
+// a value between it and the `Float` product of the widened `a`
+// (0.010000000298023226) lies below the bound.
+let a: Float32 = 0.1
+
+pub type Low = Float in a * a..
+
+let x: Low = 0.0100000005

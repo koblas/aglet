@@ -876,9 +876,11 @@ pub(crate) enum Fault {
     /// `Prim` (E0201, BK-90): the literal is the root cause, wherever in
     /// the bound it stands.
     Outside(Span, String, Prim),
-    /// A float literal past `Float`'s range in a `Float32` bound that
-    /// reads a `Float` constant, so is a `Float` (E0201, BK-91).
-    OutsideFloat(Span, String),
+    /// A float literal past the range of root `Prim` in a bound of the
+    /// other float root that reads a constant of `Prim`, so is a `Prim`:
+    /// a `Float32` bound reading a `Float` constant (E0201, BK-91), or a
+    /// `Float` bound reading only `Float32` constants (BK-95).
+    OutsideRead(Span, String, Prim),
     /// A `Float32` constant in a bound, of either float root, that reads a
     /// `Float` constant, so is a `Float` (E0200, BK-91, BK-94): what is
     /// written.
@@ -889,8 +891,10 @@ pub(crate) enum Fault {
 /// whether it is a constant's initializer (whose values must each lie in
 /// `want`), how many constants were passed through to reach it, whether
 /// it is a `Float32` bound folded at `Float` because it reads a `Float`
-/// constant (BK-91), and whether the bound, of either float root, reads a
-/// `Float` constant, so is a `Float` expression (BK-91, #827).
+/// constant (BK-91), whether it is a `Float` bound folded at `Float32`
+/// because it reads only `Float32` constants (BK-95), and whether the
+/// bound, of either float root, reads a `Float` constant, so is a `Float`
+/// expression (BK-91, #827).
 #[derive(Clone, Copy)]
 struct FoldAt {
     unit: usize,
@@ -898,6 +902,7 @@ struct FoldAt {
     inner: bool,
     hops: usize,
     for_float32: bool,
+    narrowed: bool,
     reads_float: bool,
 }
 
@@ -1005,22 +1010,25 @@ fn same_root(want: Prim, root: Prim) -> bool {
 ///
 /// A `Float32` bound that reads a `Float` constant is a `Float`
 /// expression (BK-91): folded at `Float`, a step past `Float`'s range kept
-/// as an infinity, then rounded once to binary32.
+/// as an infinity, then rounded once to binary32. A `Float` bound that
+/// reads `Float32` constants and no `Float` one is a `Float32` expression
+/// (BK-95): folded at `Float32`, its value widened exactly.
 fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
     let Some(ast) = env.ast(unit) else {
         return Fold::Unknown;
     };
     let top = ast.span(n);
     let reads_float = want.is_float() && reads_float_constant(env, &ast, unit, n);
-    let for_float32 = want == Prim::Float32 && reads_float;
+    let root = bound_expr_root(env, &ast, unit, n, want);
     let mut work = vec![Step::Eval(
         n,
         FoldAt {
             unit,
-            want: if for_float32 { Prim::Float } else { want },
+            want: root,
             inner: false,
             hops: 0,
-            for_float32,
+            for_float32: want == Prim::Float32 && root == Prim::Float,
+            narrowed: want == Prim::Float && root == Prim::Float32,
             reads_float,
         },
     )];
@@ -1086,15 +1094,45 @@ fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
     }
 }
 
+/// The root bound `n` of `unit`, of a refinement over root `want`, is
+/// folded at, as DOC-SPEC 4 types the expression: a `Float32` bound that
+/// reads a `Float` constant is a `Float` (BK-91), and a `Float` bound that
+/// reads a `Float32` constant and no `Float` one is a `Float32` (BK-95).
+/// Any other bound is folded at `want`.
+pub(crate) fn bound_expr_root(
+    env: &Env<'_>,
+    ast: &Ast<'_>,
+    unit: usize,
+    n: u32,
+    want: Prim,
+) -> Prim {
+    match want {
+        Prim::Float32 if reads_float_constant(env, ast, unit, n) => Prim::Float,
+        Prim::Float
+            if !reads_float_constant(env, ast, unit, n)
+                && reads_constant_of(env, ast, unit, n, Prim::Float32) =>
+        {
+            Prim::Float32
+        }
+        _ => want,
+    }
+}
+
 /// Whether bound `n` of `unit` reads, by name, `Type.name`, `module.name`
-/// or `std_module.name`, a constant whose root is `Float` (BK-91). Only
-/// the bound's own nodes are walked, not the initializers of what it reads.
+/// or `std_module.name`, a constant whose root is `Float` (BK-91).
 pub(crate) fn reads_float_constant(env: &Env<'_>, ast: &Ast<'_>, unit: usize, n: u32) -> bool {
+    reads_constant_of(env, ast, unit, n, Prim::Float)
+}
+
+/// Whether bound `n` of `unit` reads, by name, `Type.name`, `module.name`
+/// or `std_module.name`, a constant whose root is `root`. Only the bound's
+/// own nodes are walked, not the initializers of what it reads.
+fn reads_constant_of(env: &Env<'_>, ast: &Ast<'_>, unit: usize, n: u32, root: Prim) -> bool {
     // Must over-approximate the fold's node kinds: it walks every one.
     let mut stack = vec![n];
     while let Some(n) = stack.pop() {
         if crate::types::consts::bound_std_constant(env, ast, unit, n)
-            .is_some_and(|t| matches!(t, Ty::Prim(Prim::Float)))
+            .is_some_and(|t| *t == Ty::Prim(root))
         {
             return true;
         }
@@ -1104,7 +1142,7 @@ pub(crate) fn reads_float_constant(env: &Env<'_>, ast: &Ast<'_>, unit: usize, n:
         ) && let Some(it) = crate::types::consts::bound_item(env, ast, unit, n)
         {
             if it.kind == crate::items::ItemKind::Const
-                && matches!(env.root(&env.const_type(it)), Ty::Prim(Prim::Float))
+                && env.root(&env.const_type(it)) == Ty::Prim(root)
             {
                 return true;
             }
@@ -1405,6 +1443,7 @@ fn fold_node(
                         inner: true,
                         hops: at.hops + 1,
                         for_float32: at.for_float32,
+                        narrowed: false,
                         reads_float: at.reads_float,
                     },
                 ));
@@ -1514,7 +1553,14 @@ fn literal(ast: &Ast<'_>, n: u32, at: FoldAt, bad: impl Fn(Fault) -> Option<Next
         (BoundLit::Float(v), true) if at.want == Prim::Float32 => {
             let v = float32_bound(ast, n, v);
             if !v.is_finite() {
-                return bad(Fault::Outside(span, ast.one_line(span), at.want));
+                let text = ast.one_line(span);
+                // In a `Float` bound folded at `Float32` (BK-95), `Float32`
+                // is not the refinement's root.
+                return bad(if at.narrowed {
+                    Fault::OutsideRead(span, text, Prim::Float32)
+                } else {
+                    Fault::Outside(span, text, at.want)
+                });
             }
             Fold::Value(Num::Float(v))
         }
@@ -1525,7 +1571,7 @@ fn literal(ast: &Ast<'_>, n: u32, at: FoldAt, bad: impl Fn(Fault) -> Option<Next
                 // A `Float32` bound that reads a `Float` constant is a
                 // `Float`: a literal past its range is the root cause
                 // (BK-91).
-                return bad(Fault::OutsideFloat(span, ast.one_line(span)));
+                return bad(Fault::OutsideRead(span, ast.one_line(span), Prim::Float));
             } else {
                 Fold::Unknown
             }
