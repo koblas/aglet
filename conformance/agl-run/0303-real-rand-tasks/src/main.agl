@@ -1,0 +1,31 @@
+module app
+
+import std.rand
+
+// Tasks draw from the real `Io`'s `Rand`, the operating system's entropy,
+// as `main` does, in both builds (AR-25): no task falls back to a seeded
+// stream. `differs` takes a `rand.Secure` parameter (SIM-12). Each check
+// compares a draw with the first output of SplitMix64 seeded with 0, the
+// stand-in a real `Rand` must never be.
+fn differs(s: rand.Secure) -> Bool {
+  var zero = rand.Seeded.from(0)
+  return s.bytes(8) != zero.bytes(8)
+}
+
+fn chatter(io: Io, name: String) -> Result<(), Cancelled> {
+  let s = rand.Secure.from(io.rand)
+  io.console.print(f"{name} {differs(s)} {s.int(low: 1, high: 6) <= 6}")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    a.join()?
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    b.join()?
+    return Ok(())
+  })?
+  io.console.print(f"main {differs(rand.Secure.from(io.rand))}")?
+  return Ok(())
+}

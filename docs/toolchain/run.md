@@ -132,8 +132,9 @@ program traps with `StackOverflow` or `OutOfMemory`. A run has no step budget:
 
 ## Not built yet
 
-`agl run` is built for the console and the clock. Under the real `Io`, `Fs`,
-`Net`, `Proc`, `Rand` and `io.console.read_line` are not built yet. A program
+`agl run` is built for the console, the clock and `Rand`, which reads the
+operating system's entropy. Under the real `Io`, `Fs`, `Net`, `Proc` and
+`io.console.read_line` are not built yet. A program
 that reaches one stops there with status 2:
 
 ```rust title="AGL"

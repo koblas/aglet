@@ -1,0 +1,23 @@
+module app
+
+import std.rand
+
+// `Seeded.from_entropy` takes its seed from the real `Rand`, the
+// operating system's entropy, in both builds (decisions RN-2, AR-25).
+// Two such generators differ; a copy draws as its original does, since
+// `rand.Seeded` is plain data.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var a = rand.Seeded.from_entropy(io.rand)
+  var b = rand.Seeded.from_entropy(io.rand)
+  io.console.print(f"differ: {a != b}")?
+  // The state SplitMix64 seeded with 0 would give: its first output.
+  var zero = rand.Seeded.from(0)
+  io.console.print(f"not seeded with 0: {a != zero.split()}")?
+  var c = a
+  let x = a.int(low: 1, high: 1000000)
+  let y = c.int(low: 1, high: 1000000)
+  io.console.print(f"copy draws the same: {x == y}")?
+  io.console.print(f"in range: {x >= 1 && x <= 1000000}")?
+  io.console.print(f"{b.bytes(3).len()}")?
+  return Ok(())
+}

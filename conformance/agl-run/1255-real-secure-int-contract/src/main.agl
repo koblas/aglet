@@ -1,0 +1,19 @@
+module app
+
+import std.rand
+
+// Under the real `Io` as under the simulated one, `Secure.int` with
+// `low > high` breaks its `requires` and traps `Contract` before drawing,
+// with the same report in both builds (SM-15, AR-25). The bounds come
+// from the arguments, so the checker cannot rule it out.
+fn draw(r: rand.Secure, low: Int; high: Int) -> Int {
+  r.int(low: low, high: high)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = rand.Secure.from(io.rand)
+  let n = draw(r, 1, high: 6)
+  io.console.print(f"in range: {n >= 1 && n <= 6}")?
+  io.console.print(f"{draw(r, args.len() + 6, high: 1)}")?
+  return Ok(())
+}

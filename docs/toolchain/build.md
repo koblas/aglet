@@ -77,7 +77,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Compiles | Refused for now |
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | `Group.lines` and `Group.chunks`, and a resource passed across tasks |
-| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc`, `Rand`, `Console.read_line`, `http.serve` and `Secure`, which `agl run` does not build yet either |
+| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc`, `Console.read_line` and `http.serve`, which `agl run` does not build yet either |
 | `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | |
 | Generic functions and types, one copy per set of type arguments | |
 | `List`, `Map`, `Set` and `Seq`, with their members; closures and function values | `--release` |
@@ -85,6 +85,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | `io.console.print`, `String` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
 | Resource types and `defer`, with abandon actions on `?` exits and traps | `std.time` members other than `ms`, `since`, `to_ms`, comparison and `Duration` arithmetic and printing |
 | `Env.get`, `Env.platform`, `Clock.now`, `Clock.sleep`, `Clock.after` and every `Log` method | |
+| `Rand`, `rand.Secure` and `rand.Seeded`; under the real `Io` they read the operating system's entropy | |
 | Tasks and groups, channels, `select`, `Locked` and `par_map` | `Locked.with` given a parameter of function type |
 | `within`, `shielded`, `isolate` and `task.each` | `task.each` whose body is typed `Never` |
 
@@ -93,22 +94,25 @@ A refused program stops the build with one line naming what does not compile:
 ```rust title="AGL"
 module app
 
-fn count(r: Rand) -> Int {
-  return r.bytes(6).len()
+fn size(f: Fs) -> Int {
+  match f.read_string("agl.toml") {
+    Ok(s) => s.len(),
+    Err(_) => 0,
+  }
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  io.console.print(f"{count(io.rand)}")?
+  io.console.print(f"{size(io.fs)}")?
   return Ok(())
 }
 ```
 
 <!-- agl: exit 2 -->
 ```text title="agl build"
-agl: src/main.agl:4:10: `Rand.bytes` is not compiled yet
+agl: src/main.agl:4:9: `Fs.read_string` is not compiled yet
 ```
 
-`agl run` refuses this one too: `Rand` is not built under the real `Io` yet.
+`agl run` refuses this one too: `Fs` is not built under the real `Io` yet.
 
 ## Arguments and flags
 

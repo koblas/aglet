@@ -5,7 +5,8 @@
 //! test gets a fresh one, so no test sees another's.
 //!
 //! `agl run` gives `main` the real world instead (design 586): the same
-//! state with [`World::real`] set, whose clock follows the host's.
+//! state with [`World::real`] set, whose clock follows the host's and
+//! whose `Rand` reads the operating system's entropy.
 
 use crate::value::{Kind, ResId, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -37,18 +38,60 @@ impl SplitMix64 {
     pub(crate) fn state(&self) -> u64 {
         self.0
     }
+}
 
-    pub(crate) fn next(&mut self) -> u64 {
+impl Draw for SplitMix64 {
+    fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
+}
+
+/// The `Rand` a world draws from: SplitMix64 under simulation, the
+/// operating system's entropy under the real `Io` (decision AR-25).
+#[derive(Debug)]
+pub(crate) enum Rand {
+    Sim(SplitMix64),
+    // Boxed, so `World` keeps its size: a test's world counts against
+    // its heap limit, and a larger one moves where the limit trips
+    // (`test/1032-trace-heap-errors`).
+    Host(Box<crate::host::Entropy>),
+}
+
+impl Rand {
+    /// Why the host source stopped giving entropy, once, after a draw
+    /// that read none (decision AR-26): the draw's value is not to be
+    /// used. Always `None` under simulation.
+    pub(crate) fn failure(&mut self) -> Option<String> {
+        match self {
+            Rand::Sim(_) => None,
+            Rand::Host(h) => h.failure(),
+        }
+    }
+}
+
+impl Draw for Rand {
+    fn next(&mut self) -> u64 {
+        match self {
+            Rand::Sim(g) => g.next(),
+            Rand::Host(h) => h.next(),
+        }
+    }
+}
+
+/// A source of 64-bit outputs and how every draw maps them to values
+/// (DOC-SPEC 12, decisions SM-4, RN-3, RN-4), shared by every source so
+/// the mapping is the same whichever one a draw reads.
+pub(crate) trait Draw {
+    /// The next output.
+    fn next(&mut self) -> u64;
 
     /// An integer in `low..=high` (decision SM-4): the next output modulo
     /// the span. `None` when `low > high`.
-    pub(crate) fn int(&mut self, low: i128, high: i128) -> Option<i128> {
+    fn int(&mut self, low: i128, high: i128) -> Option<i128> {
         if low > high {
             return None;
         }
@@ -66,7 +109,7 @@ impl SplitMix64 {
     }
 
     /// A float in `0.0..1.0`: the top 53 bits of the next output.
-    pub(crate) fn float(&mut self) -> f64 {
+    fn float(&mut self) -> f64 {
         #[allow(clippy::cast_precision_loss)]
         let top = (self.next() >> 11) as f64;
         top * (1.0 / 9_007_199_254_740_992.0)
@@ -74,20 +117,20 @@ impl SplitMix64 {
 
     /// A `Bool`: `int(0, 1) == 1`, the low bit of one output (decision
     /// RN-3).
-    pub(crate) fn bool(&mut self) -> bool {
+    fn bool(&mut self) -> bool {
         self.next() & 1 == 1
     }
 
     /// An index below `len`, drawn as `int(0, len - 1)`; `None`, with no
     /// draw, when `len` is 0 (decision RN-4).
-    pub(crate) fn index(&mut self, len: usize) -> Option<usize> {
+    fn index(&mut self, len: usize) -> Option<usize> {
         let last = i128::try_from(len.checked_sub(1)?).ok()?;
         self.int(0, last).and_then(|n| usize::try_from(n).ok())
     }
 
     /// Fisher–Yates from the end: each `i` from `len - 1` down to 1 swaps
     /// with `int(0, i)` (decision RN-4).
-    pub(crate) fn shuffle<T>(&mut self, items: &mut [T]) {
+    fn shuffle<T>(&mut self, items: &mut [T]) {
         for i in (1..items.len()).rev() {
             if let Some(j) = self.index(i + 1) {
                 items.swap(i, j);
@@ -96,7 +139,7 @@ impl SplitMix64 {
     }
 
     /// `count` bytes: successive outputs, little-endian.
-    pub(crate) fn bytes(&mut self, count: usize) -> Vec<u8> {
+    fn bytes(&mut self, count: usize) -> Vec<u8> {
         let mut out = Vec::with_capacity(count);
         while out.len() < count {
             let word = self.next().to_le_bytes();
@@ -169,7 +212,7 @@ pub(crate) struct Side {
     programs: BTreeMap<String, Value>,
     hosts: BTreeMap<String, Value>,
     stand_ins: BTreeMap<u32, StandIn>,
-    rand: Option<SplitMix64>,
+    rand: Option<Rand>,
     listeners: BTreeMap<(String, u16), Listening>,
 }
 
@@ -205,7 +248,7 @@ pub(crate) struct World {
     /// Whether the running test is an integration test, whose foreign
     /// calls run compiled and so are not built here (decision SI-5).
     pub(crate) integration: bool,
-    pub(crate) rand: SplitMix64,
+    pub(crate) rand: Rand,
     /// The stream readers, writers and memory sources, connections and
     /// listeners made so far, by the index a `Value::Res` holds (designs
     /// 044 and 048).
@@ -279,7 +322,7 @@ impl World {
             others: Vec::new(),
             current: 0,
             integration: false,
-            rand: SplitMix64::new(seed),
+            rand: Rand::Sim(SplitMix64::new(seed)),
             res: Vec::new(),
             live_res: Vec::new(),
             live_foreign: BTreeSet::new(),
@@ -301,7 +344,8 @@ impl World {
     }
 
     /// The world `agl run` gives `main` (design 586): the clock starts at
-    /// the host's time, and the scheduler is seeded with 0 (decision
+    /// the host's time, `Rand` reads the operating system's entropy
+    /// (decision AR-25), and the scheduler is seeded with 0 (decision
     /// AR-11).
     pub(crate) fn real() -> Self {
         let wall = crate::host::Wall::start();
@@ -310,6 +354,7 @@ impl World {
             now,
             start: now,
             real: Some(wall),
+            rand: Rand::Host(Box::new(crate::host::Entropy::new())),
             ..World::new(0)
         }
     }
@@ -377,7 +422,7 @@ impl World {
             others: Vec::new(),
             current: 0,
             integration: false,
-            rand: SplitMix64::new(0),
+            rand: Rand::Sim(SplitMix64::new(0)),
             res: Vec::new(),
             live_res: Vec::new(),
             live_foreign: BTreeSet::new(),
@@ -398,7 +443,7 @@ impl World {
         files.insert(String::new(), Node::Dir { modified: self.now });
         self.others.push(Side {
             files,
-            rand: Some(SplitMix64::new(seed)),
+            rand: Some(Rand::Sim(SplitMix64::new(seed))),
             ..Side::default()
         });
         u32::try_from(self.others.len()).unwrap_or(u32::MAX)

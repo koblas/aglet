@@ -1,7 +1,7 @@
 //! The process the interpreter runs in, as the real `Io` of `agl run`
 //! reaches it (DOC-SPEC 3; design 586): the host's clock, sleeping,
-//! standard output, the `Log` lines on standard error, the environment
-//! and the platform. The only module of this crate that touches the
+//! standard output, the `Log` lines on standard error, the environment,
+//! the platform and the operating system's entropy. The only module of this crate that touches the
 //! process; the simulated world never calls it.
 
 use std::io::Write as _;
@@ -46,6 +46,81 @@ impl Wall {
     }
 }
 
+/// The operating system's entropy, which the real `Io`'s `Rand` reads
+/// (decision AR-25): `/dev/urandom`, opened at the first draw, one output
+/// a read of 8 bytes, little-endian. A read that fails is kept for
+/// [`Entropy::failure`], and its output, 0, is not to be used (AR-26).
+/// `EIO` on Linux and macOS alike.
+const EIO: i32 = 5;
+
+#[derive(Debug)]
+pub(crate) struct Entropy {
+    path: &'static str,
+    file: Option<std::io::BufReader<std::fs::File>>,
+    failed: Option<std::io::Error>,
+}
+
+impl Entropy {
+    pub(crate) fn new() -> Self {
+        Entropy::at("/dev/urandom")
+    }
+
+    /// The source read from `path`: tests open one that is not there.
+    pub(crate) fn at(path: &'static str) -> Self {
+        Entropy {
+            path,
+            file: None,
+            failed: None,
+        }
+    }
+
+    /// The next output; 0, with nothing read, once a read has failed.
+    pub(crate) fn next(&mut self) -> u64 {
+        if self.failed.is_some() {
+            return 0;
+        }
+        let mut word = [0u8; 8];
+        match self.read(&mut word) {
+            Ok(()) => u64::from_le_bytes(word),
+            Err(e) => {
+                self.failed = Some(e);
+                0
+            }
+        }
+    }
+
+    /// Fills `buf`; `read_exact` reads again after a short or
+    /// interrupted read. Buffered, so an output is not a system call. An
+    /// end of input is reported as `EIO`, as `agl-rt` reports a read of
+    /// nothing (AR-26).
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<()> {
+        use std::io::Read as _;
+        let file = match &mut self.file {
+            Some(f) => f,
+            None => self.file.insert(std::io::BufReader::with_capacity(
+                4096,
+                std::fs::File::open(self.path)?,
+            )),
+        };
+        file.read_exact(buf).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                std::io::Error::from_raw_os_error(EIO)
+            } else {
+                e
+            }
+        })
+    }
+
+    /// The report of a failed read, once: what `agl run` prints after
+    /// `agl: ` before it stops with status 2 (decision AR-26).
+    pub(crate) fn failure(&mut self) -> Option<String> {
+        let e = self.failed.take()?;
+        Some(format!(
+            "cannot read entropy from the operating system: {e}"
+        ))
+    }
+}
+
 /// Writes `line` and a newline to standard output, flushed.
 pub(crate) fn print_line(line: &str) -> std::io::Result<()> {
     let mut out = std::io::stdout().lock();
@@ -78,4 +153,31 @@ pub(crate) fn env_var(name: &str) -> Option<Result<String, ()>> {
 /// (`linux`, `aarch64`…).
 pub(crate) fn platform() -> (&'static str, &'static str) {
     (std::env::consts::OS, std::env::consts::ARCH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entropy_gives_eight_fresh_bytes_an_output() {
+        let mut e = Entropy::new();
+        let (a, b) = (e.next(), e.next());
+        assert!(e.failure().is_none());
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn an_entropy_failure_is_reported_once_and_draws_nothing() {
+        let mut e = Entropy::at("/nonexistent/agl-entropy");
+        assert_eq!(e.next(), 0);
+        assert_eq!(e.next(), 0);
+        assert_eq!(
+            e.failure().as_deref(),
+            Some(
+                "cannot read entropy from the operating system: No such file or directory (os error 2)"
+            )
+        );
+        assert!(e.failure().is_none());
+    }
 }

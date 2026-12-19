@@ -1,9 +1,9 @@
-//! The simulated `Io`'s `Rand` and `std.rand`'s `Secure` and `Seeded`
-//! (DOC-SPEC 13; designs 736-build-sim-rand, 783-build-seeded): each draw
-//! an `agl-rt` call (`rand.rs`). A `rand.Secure` is the `Rand` it was
-//! built from, the `Io` token, which is never read, and draws from the
-//! world's SplitMix64 stream; only a simulated `main` compiles it, as
-//! under the real `Io` every member is refused (BK-4, AR-6). A
+//! `Rand` and `std.rand`'s `Secure` and `Seeded` (DOC-SPEC 13; designs
+//! 736-build-sim-rand, 783-build-seeded, 845): each draw an `agl-rt` call
+//! (`rand.rs`). A `rand.Secure` is the `Rand` it was built from, the `Io`
+//! token, which is never read, and draws from the world's `Rand`: the
+//! SplitMix64 stream under the simulated `Io`, the operating system's
+//! entropy under the real one, which the runtime chooses (AR-25). A
 //! `rand.Seeded` is its own stream's `i64` state; a draw updates the
 //! state in the receiver's place (decision BK-79).
 
@@ -64,8 +64,7 @@ impl Member<'_> {
 impl Fn<'_, '_> {
     /// `owner.name` of `Rand`, `rand.Secure` or a `rand.Seeded`
     /// constructor on the evaluated arguments `vals`, receiver first.
-    /// `Seeded.from` needs no `Io`; the rest only a simulated `main`
-    /// compiles.
+    /// `Seeded.from` needs no `Io`; the rest draw from the world's `Rand`.
     pub(super) fn rand_member(&mut self, owner: &str, name: &str, vals: &[V], loc: Loc) -> R<V> {
         let who = Member { owner, name, loc };
         if (owner, name) == ("Seeded", "from") {
@@ -75,9 +74,6 @@ impl Fn<'_, '_> {
                 op: seed.op,
                 ty: ValTy::Seeded,
             });
-        }
-        if self.m.opts.simulate.is_none() {
-            return who.refuse();
         }
         match (owner, name) {
             ("Secure", "from") => who.arg(vals, 0, &ValTy::Io),
