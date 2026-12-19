@@ -1389,6 +1389,11 @@ impl Walk<'_, '_> {
                 (false, false) => {}
             }
         }
+        if kind == Some(SyntaxKind::ConstDecl)
+            && let Some(ann) = &frame.ann
+        {
+            self.const_resource(node, ann);
+        }
         let ty = self.synth(frame);
         if let Some(k) = kind {
             self.judge_rewrite(node, k);

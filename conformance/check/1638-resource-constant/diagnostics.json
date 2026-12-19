@@ -1,0 +1,21 @@
+[
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`R` is a resource, which has one owner: a constant cannot hold one, since every read of it would hand out the same value; make it a function that builds a new one, as in `fn make() -> R`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  }
+]

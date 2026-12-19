@@ -1,0 +1,25 @@
+module app
+
+// A constant of a plain type, or of a type holding a handle, is accepted:
+// a handle is an ordinary value (DOC-SPEC 10 rule 6, "Handles and
+// resources").
+pub resource type R = { n: Int }
+
+pub type Point = { x: Int, y: Int }
+
+let origin: Point = Point(x: 0, y: 0)
+
+let names: List<String> = ["a", "b"]
+
+let out: Option<Sender<Int>> = None
+
+pub fn first(r: R) -> Int {
+  origin.x + names.len() + r.n
+}
+
+pub fn has_out() -> Bool {
+  match out {
+    Some(_) => true,
+    None => false,
+  }
+}

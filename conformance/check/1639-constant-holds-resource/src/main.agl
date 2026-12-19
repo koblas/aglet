@@ -1,0 +1,34 @@
+module app
+
+// A constant whose type holds a resource, inside `Option`, a tuple or a
+// type's own constant, is rejected at the constant too (DOC-SPEC 10
+// rule 6).
+pub resource type R = { n: Int }
+
+let maybe: Option<R> = None
+
+let pair: (Int, R) = (1, R(2))
+
+pub type Box = { n: Int }
+
+impl Box {
+  let held: Option<R> = None
+}
+
+pub fn use_them() -> Int {
+  match maybe {
+    Some(r) => r.n,
+    None => 0,
+  }
+}
+
+// A collection of resources is reported once, where its type is written.
+let many: List<R> = []
+
+// A resource type's `impl` parameter may be a resource, so a constant
+// holding one is rejected too.
+pub resource type Hold<S> = { s: S }
+
+impl<S> Hold<S> {
+  let none: Option<S> = None
+}
