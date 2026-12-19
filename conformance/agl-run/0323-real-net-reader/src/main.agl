@@ -1,0 +1,87 @@
+module app
+
+import std.net
+import std.rand
+import std.stream
+
+// One split host connection read and written by two tasks at once:
+// each side reads while it writes, so neither half waits on the other
+// (design 848: a descriptor per direction). `Conn.reader` finishes the
+// write side, so the peer reads to the end (NS-4; AR-45).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 100000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// Sends `n` lines, and reads back what the peer sends, at the same time.
+fn chat(io: Io, c: take net.Conn, n: Int) -> Result<String, stream.Error | net.Error | Cancelled> {
+  let (r, w) = c.split()
+  return io.group(fn(g) -> Result<String, stream.Error | net.Error | Cancelled> {
+    let reader = g.spawn(fn(t) -> Result<String, Cancelled> { Ok(all_of(take r)) })
+    for i in 0..<n {
+      w.write_string(f"line {i}\n")?
+    }
+    w.finish()?
+    return Ok(reader.join()?)
+  })
+}
+
+fn serve(io: Io, l: take net.Listener) -> Result<String, stream.Error | net.Error | Cancelled> {
+  let c = l.accept()?
+  let got = chat(io, take c, 3000)?
+  let last = l.accept()?
+  let r = last.reader()
+  return Ok(f"{got.len()} {all_of(take r)}")
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { serve(t, take l) })
+    let c = g.io.net.connect(host: "127.0.0.1", port: port)?
+    let got = chat(g.io, take c, 3000)?
+    g.io.console.print(f"client read {got.len()}")?
+    let d = g.io.net.connect(host: "127.0.0.1", port: port)?
+    let (r, w) = d.split()
+    w.write_string("bye")?
+    w.finish()?
+    g.io.console.print(f"after reader: {all_of(take r)}")?
+    g.io.console.print(f"server read {server.join()?}")?
+    return Ok(())
+  })
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

@@ -2576,12 +2576,11 @@ const SPAWNS: &[(&str, &str)] = &[
 /// would be silent stand-ins (INV-11).
 fn not_built_real(owner: &str, name: &str, values: &[Value]) -> Option<String> {
     let decision = match (owner, name, values.first()) {
-        ("http", "serve", _) => "AR-6",
-        (_, _, Some(Value::Cap(c)))
-            if matches!(c.kind, CapKind::Fs | CapKind::Net | CapKind::Proc) =>
-        {
-            "AR-6"
-        }
+        // Only the pure members of `http` run under the real `Io`: its
+        // requests and serving wait for #849 (design 848).
+        ("http", "text" | "json", _) => return None,
+        ("http", _, _) => "AR-6",
+        (_, _, Some(Value::Cap(c))) if matches!(c.kind, CapKind::Fs | CapKind::Proc) => "AR-6",
         _ => return None,
     };
     Some(format!(

@@ -64,6 +64,8 @@ pub(crate) enum Wait {
 pub(crate) enum HostWait {
     Fd(crate::host::poll::Watch),
     Job(crate::host::poll::JobId),
+    /// A socket's level watch, in one direction (design 848).
+    Sock(crate::host::poll::Watch, crate::host::poll::Dir),
 }
 
 /// What a [`Wait::Net`] waits for.

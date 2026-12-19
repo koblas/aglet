@@ -1,0 +1,4 @@
+client read 28890
+after reader: 
+server read 28890 bye
+done

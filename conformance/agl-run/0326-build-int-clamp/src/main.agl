@@ -1,0 +1,15 @@
+module app
+
+// `Int.clamp(low:, high:)` is `low.max(x.min(high))` in both modes: below,
+// inside and above the bounds, and `low` when the bounds cross. An
+// unsigned type compares unsigned.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  io.console.print(f"{(n - 5).clamp(low: 0, high: 10)}")?
+  io.console.print(f"{(n + 7).clamp(low: 0, high: 10)}")?
+  io.console.print(f"{(n + 20).clamp(low: 0, high: 10)}")?
+  io.console.print(f"{(n + 5).clamp(low: 9, high: 2)}")?
+  let big: UInt32 = 4000000000
+  io.console.print(f"{big.clamp(low: 1, high: 3000000000)}")?
+  return Ok(())
+}

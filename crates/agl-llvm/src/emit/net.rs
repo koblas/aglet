@@ -1,11 +1,12 @@
-//! `std.net` under the simulated `Io` (DOC-SPEC 8 "Simulation", 9, 13;
-//! design 736): `Net.listen` and `Net.connect`, `Listener.accept`,
-//! `Conn.split` and `Conn.reader`, each a call into `agl-rt`'s `net`
-//! that returns a code this module turns into the `Result`, and
-//! `net.serve`, emitted inline as `agl run` runs it. Under the real `Io`
-//! each is refused at build time (BK-4). `Net.only` makes a view of the
-//! capability's scope that the runtime checks hosts against (design 791).
-//! `std.http` is in `http.rs`; its `serve` shares the loop here.
+//! `std.net` (DOC-SPEC 8 "Simulation", 9, 13; designs 736, 848):
+//! `Net.listen` and `Net.connect`, `Listener.accept`, `Conn.split` and
+//! `Conn.reader`, each a call into `agl-rt` that returns a code this
+//! module turns into the `Result`, and `net.serve`, emitted inline as
+//! `agl run` runs it. Under the simulated `Io` the calls are `sim/net.rs`'s
+//! `agl_rt_net_*`; under the real one, `net.rs`'s `agl_rt_real_*` on host
+//! sockets ([`Fn::net_sym`]). `Net.only` makes a view of the capability's
+//! scope that both check hosts against (design 791). `std.http` is in
+//! `http.rs`; its `serve` shares the loop here.
 
 use super::closure::FN_LTY;
 use super::stream::BUFFER;
@@ -30,9 +31,6 @@ impl Fn<'_, '_> {
         if owner == "http" {
             return self.http_member(name, vals, loc);
         }
-        if self.m.opts.simulate.is_none() {
-            return no(format!("`{owner}.{name}` under the real `Io`"), Some(loc));
-        }
         match (owner, name, vals) {
             ("Net", "only", [io, hosts]) => {
                 let es = self.esize(&ValTy::Str)?;
@@ -54,8 +52,9 @@ impl Fn<'_, '_> {
             ("Conn", "reader", [c]) => {
                 let (reset, stopped, eb, _, _) = self.pipe_errors(loc)?;
                 let r = self.t();
+                let f = self.net_sym("net_reader");
                 self.line(&format!(
-                    "{r} = call ptr @agl_rt_net_reader(ptr {}, ptr {reset}, ptr {stopped}, i64 {eb}, i64 {BUFFER})",
+                    "{r} = call ptr {f}(ptr {}, ptr {reset}, ptr {stopped}, i64 {eb}, i64 {BUFFER})",
                     c.op
                 ));
                 Ok(V {
@@ -71,6 +70,17 @@ impl Fn<'_, '_> {
                 self.build(&res, Some(1), &[e])
             }
             _ => no(format!("`{owner}.{name}`"), Some(loc)),
+        }
+    }
+
+    /// `agl-rt`'s symbol `base` of the `Io` `main` runs under: the
+    /// simulated network's `@agl_rt_<base>`, or the host's
+    /// `@agl_rt_real_<base>` (design 848).
+    pub(super) fn net_sym(&self, base: &str) -> String {
+        if self.m.opts.simulate.is_none() {
+            format!("@agl_rt_real_{base}")
+        } else {
+            format!("@agl_rt_{base}")
         }
     }
 
@@ -154,6 +164,7 @@ impl Fn<'_, '_> {
                 CANCELLED => Some(self.build(&cancelled, Some(0), &[])?),
                 REFUSED => Some(self.net_err("Refused", &[], loc)?),
                 UNREACHABLE => Some(self.net_err("Unreachable", &[], loc)?),
+                RESET => Some(self.net_err("Reset", &[], loc)?),
                 DENIED => {
                     let Some(why) = why else {
                         return no("a net call's host", Some(loc));
@@ -196,6 +207,9 @@ impl Fn<'_, '_> {
     /// `n.listen(host, port)` or `n.connect(host, port)` (`name`) through
     /// the capability's scope.
     fn net_open(&mut self, name: &str, io: &V, host: &V, port: &V, loc: Loc) -> R<V> {
+        if self.m.opts.simulate.is_none() {
+            return self.real_net_open(name, io, host, port, loc);
+        }
         let (ok, site, codes): (_, _, &[i32]) = if name == "listen" {
             (
                 ValTy::Listener,
@@ -221,11 +235,52 @@ impl Fn<'_, '_> {
         self.net_outcome(&st, ok, (&out, Some(&why)), codes, site, loc)
     }
 
+    /// `n.listen(host, port)` or `n.connect(host, port)` (`name`) on host
+    /// sockets (design 848), whose host lookup may wait at the call's
+    /// site and whose failures are any of the error map's.
+    fn real_net_open(&mut self, name: &str, io: &V, host: &V, port: &V, loc: Loc) -> R<V> {
+        let (ok, site) = if name == "listen" {
+            (ValTy::Listener, Site::Listen)
+        } else {
+            (ValTy::Conn, Site::Connect)
+        };
+        let hp = self.spill(host)?;
+        let out = self.alloca("ptr");
+        let sl = self.lty(&ValTy::Str)?;
+        let why = self.alloca(&sl);
+        let at = self.m.loc(loc);
+        let st = self.t();
+        self.line(&format!(
+            "{st} = call i32 @agl_rt_real_net_{name}(ptr {}, ptr {hp}, i64 {}, ptr {out}, ptr {why}, i32 {at})",
+            io.op, port.op
+        ));
+        let codes = [OK, CANCELLED, REFUSED, UNREACHABLE, FAILED, RESET, DENIED];
+        self.net_outcome(&st, ok, (&out, Some(&why)), &codes, site, loc)
+    }
+
     /// `l.accept()` through `scope`, the running task's when `None`.
     fn accept(&mut self, l: &V, scope: Option<&V>, loc: Loc) -> R<V> {
         let out = self.alloca("ptr");
         let at = self.m.loc(loc);
         let s = scope.map_or("null".to_string(), |s| s.op.clone());
+        if self.m.opts.simulate.is_none() {
+            let sl = self.lty(&ValTy::Str)?;
+            let why = self.alloca(&sl);
+            let st = self.t();
+            self.line(&format!(
+                "{st} = call i32 @agl_rt_real_net_accept(ptr {}, ptr {s}, ptr {out}, ptr {why}, i32 {at})",
+                l.op
+            ));
+            let codes = [OK, CANCELLED, REFUSED, UNREACHABLE, FAILED, RESET];
+            return self.net_outcome(
+                &st,
+                ValTy::Conn,
+                (&out, Some(&why)),
+                &codes,
+                Site::Accept,
+                loc,
+            );
+        }
         let st = self.t();
         self.line(&format!(
             "{st} = call i32 @agl_rt_net_accept(ptr {}, ptr {s}, ptr {out}, i32 {at})",
@@ -261,8 +316,9 @@ impl Fn<'_, '_> {
     fn split(&mut self, c: &V, loc: Loc) -> R<V> {
         let (reset, stopped, eb, er, ed) = self.pipe_errors(loc)?;
         let out = self.alloca("[2 x ptr]");
+        let f = self.net_sym("net_split");
         self.line(&format!(
-            "call void @agl_rt_net_split(ptr {}, ptr {reset}, ptr {stopped}, i64 {eb}, ptr {er}, ptr {ed}, i64 {BUFFER}, ptr {out})",
+            "call void {f}(ptr {}, ptr {reset}, ptr {stopped}, i64 {eb}, ptr {er}, ptr {ed}, i64 {BUFFER}, ptr {out})",
             c.op
         ));
         let ty = ValTy::Tuple(vec![ValTy::Reader, ValTy::Writer]);
@@ -308,10 +364,11 @@ impl Fn<'_, '_> {
         // is boxed and queued as the item's reply. The item goes as the
         // task ends: with its reply unsent after a trap, the client reads
         // `Reset` (NS-5).
+        let conn_drop = self.net_sym("conn_drop");
         let item_drop = if http {
             "@agl_rt_http_item_drop"
         } else {
-            "@agl_rt_conn_drop"
+            conn_drop.as_str()
         };
         let (load_arg, arg, done, unsent) = if http {
             if *mode == agl_ir::Mode::Take {
@@ -361,8 +418,15 @@ impl Fn<'_, '_> {
         self.br(&next);
         self.start(&next);
         let st = self.t();
+        // The host's accept waits out its other failures itself (NS-7),
+        // so either gives `OK` or `CANCELLED`.
+        let accept = if !http && self.m.opts.simulate.is_none() {
+            "@agl_rt_real_net_serve_accept"
+        } else {
+            "@agl_rt_net_accept"
+        };
         self.line(&format!(
-            "{st} = call i32 @agl_rt_net_accept(ptr {}, ptr {}, ptr {out}, i32 {at})",
+            "{st} = call i32 {accept}(ptr {}, ptr {}, ptr {out}, i32 {at})",
             l.op, io.op
         ));
         let got = self.t();
@@ -395,7 +459,12 @@ impl Fn<'_, '_> {
         self.line(&format!("call i1 @agl_rt_group_end(ptr {g}, i32 0)"));
         // The listener stayed open while the handlers ended, so a
         // connection queued meanwhile is reset with the backlog (NS-7).
-        self.line(&format!("call void @agl_rt_net_close(ptr {})", l.op));
+        let close = if http {
+            "@agl_rt_net_close".to_string()
+        } else {
+            self.net_sym("net_close")
+        };
+        self.line(&format!("call void {close}(ptr {})", l.op));
         Ok(())
     }
 }

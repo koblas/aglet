@@ -33,6 +33,7 @@ mod float;
 mod grow;
 mod json;
 mod list;
+mod net;
 mod pattern;
 mod poll;
 mod rand;

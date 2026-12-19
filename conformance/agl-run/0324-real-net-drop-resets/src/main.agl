@@ -1,0 +1,113 @@
+module app
+
+import std.net
+import std.rand
+import std.stream
+
+// A host connection released whole, unsplit and with nothing written,
+// is reset: the peer reads `Reset`, as in the simulated network. One
+// read to its end through `Conn.reader` closes cleanly. A listener
+// released with a connection still in its backlog: the host resets it
+// (NS-4; AR-45).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// Releases `c` when it returns (RS-11).
+fn discard(c: take net.Conn) {}
+
+fn serve(l: take net.Listener) -> Result<String, stream.Error | net.Error | Cancelled> {
+  let first = l.accept()?
+  discard(take first)
+  let second = l.accept()?
+  return Ok(all_of(take second.reader()))
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { serve(take l) })
+    let a = g.io.net.connect(host: "127.0.0.1", port: port)?
+    g.io.console.print(f"dropped whole: {all_of(take a.reader())}")?
+    let b = g.io.net.connect(host: "127.0.0.1", port: port)?
+    let (r, w) = b.split()
+    w.write_string("still read")?
+    w.finish()?
+    g.io.console.print(f"after reader: [{all_of(take r)}]")?
+    g.io.console.print(f"server read {server.join()?}")?
+    return Ok(())
+  })
+}
+
+// A connection queued in a listener's backlog, never accepted, when the
+// listener is released.
+fn backlog(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  let c = io.net.connect(host: "127.0.0.1", port: port)?
+  close(take l)
+  io.console.print(f"backlog: {all_of(take c.reader())}")?
+  return Ok(())
+}
+
+// Releases `l` when it returns (RS-11).
+fn close(l: take net.Listener) {}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn backlog_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => backlog(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return backlog_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  backlog_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}
