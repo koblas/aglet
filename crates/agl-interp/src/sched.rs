@@ -54,6 +54,16 @@ pub(crate) enum Wait {
     Select,
     /// A network operation on an internal channel (design 048).
     Net(u32, NetWait),
+    /// Host I/O under the real `Io` (design 844).
+    Host(HostWait),
+}
+
+/// What a [`Wait::Host`] waits for: a descriptor's readiness, or a job on
+/// a helper thread to finish.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HostWait {
+    Fd(crate::host::poll::Watch),
+    Job(crate::host::poll::JobId),
 }
 
 /// What a [`Wait::Net`] waits for.
@@ -394,9 +404,15 @@ impl World {
     /// is ready, then picks among the ready tasks, with one draw when there
     /// are two or more (decision TK-2). Under the real `Io` the clock
     /// follows the host's, and moving it to a timer takes that long.
+    /// While a task waits on the host, each round first looks at the
+    /// poller, and the idle step waits on it, bounded by the next timer,
+    /// instead of sleeping or reporting a deadlock (design 844).
     fn decide(&mut self) -> Decision {
         loop {
             self.sync();
+            if self.host_waits() {
+                self.wait_host(Some(self.now));
+            }
             self.sweep();
             self.fire_timers();
             self.refresh();
@@ -428,6 +444,13 @@ impl World {
             self.sched.ready = ready;
             if let Some(t) = pick {
                 return Decision::Run(t);
+            }
+            // Looked at again: what ran since the round began may have
+            // left no host waiter, and then this is a deadlock.
+            if self.host_waits() {
+                let until = self.next_timer();
+                self.wait_host(until);
+                continue;
             }
             match self.next_timer() {
                 Some(t) => self.wait_until(t),
@@ -517,6 +540,7 @@ impl World {
                         }
                         self.sched.done(other)
                     }
+                    Wait::Host(h) => self.blocked(scope) || self.host_ready(h),
                     Wait::GroupEnd(g) => self.sched.all_ended(g),
                     Wait::AnyDone(g, seen) => self.sched.ended_in(g) > seen,
                     Wait::Select => {
@@ -945,6 +969,7 @@ impl<'p> Interp<'p> {
                 Wait::Net(_, NetWait::Accept) => "to accept a connection".to_string(),
                 Wait::Net(_, NetWait::Read) => "to read from a connection".to_string(),
                 Wait::Net(_, NetWait::Reply) => "for an HTTP response".to_string(),
+                Wait::Host(_) => "for host I/O".to_string(),
                 Wait::Send(c) => format!("to send on channel {c}"),
                 Wait::Select => {
                     let ops: Vec<String> = t
@@ -1230,6 +1255,87 @@ mod tests {
         }
         assert!(matches!(w.decide(), Decision::Deadlock));
         drop(tx);
+    }
+
+    // A task parked on the host is no deadlock: the idle step waits on
+    // the poller until the pipe is readable (design 844).
+    #[test]
+    fn a_host_waiter_wakes_when_its_pipe_is_readable() {
+        use std::io::Write;
+        use std::os::fd::AsRawFd;
+        let mut w = World::real();
+        let (r, mut tx) = std::io::pipe().unwrap();
+        let host = w.host().unwrap();
+        let at = host
+            .poller
+            .watch(r.as_raw_fd(), mio::Interest::READABLE)
+            .unwrap();
+        let t = blocked(&mut w, Wait::Host(HostWait::Fd(at)));
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            tx.write_all(b"x").unwrap();
+            tx
+        });
+        assert!(matches!(w.decide(), Decision::Run(x) if x == t));
+        drop(writer.join().unwrap());
+    }
+
+    #[test]
+    fn a_host_waiter_wakes_when_its_job_finishes() {
+        let mut w = World::real();
+        let j = w
+            .host()
+            .unwrap()
+            .poller
+            .submit(|| {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                Box::new(())
+            })
+            .unwrap();
+        let t = blocked(&mut w, Wait::Host(HostWait::Job(j)));
+        assert!(matches!(w.decide(), Decision::Run(x) if x == t));
+        assert!(w.host_ready(HostWait::Job(j)));
+    }
+
+    // A failed poller wait wakes every host waiter, whose call then
+    // stops the run (design 844).
+    #[test]
+    fn a_broken_host_readies_every_host_wait() {
+        use std::os::fd::AsRawFd;
+        let mut w = World::real();
+        let (r, _tx) = std::io::pipe().unwrap();
+        let at = w
+            .host()
+            .unwrap()
+            .poller
+            .watch(r.as_raw_fd(), mio::Interest::READABLE)
+            .unwrap();
+        assert!(!w.host_ready(HostWait::Fd(at)));
+        w.host().unwrap().broken = Some("waiting on the host failed".to_string());
+        assert!(w.host_ready(HostWait::Fd(at)));
+    }
+
+    // The deadline over a parked task bounds the wait, and cancels it
+    // (IMP-18).
+    #[test]
+    fn a_host_waiter_wakes_at_its_deadline() {
+        use std::os::fd::AsRawFd;
+        let mut w = World::real();
+        let (r, _tx) = std::io::pipe().unwrap();
+        let at = w
+            .host()
+            .unwrap()
+            .poller
+            .watch(r.as_raw_fd(), mio::Interest::READABLE)
+            .unwrap();
+        let scope = w.child(0, Some(20_000_000));
+        let t = blocked(&mut w, Wait::Host(HostWait::Fd(at)));
+        w.sched.tasks.get_mut(t as usize).unwrap().waits_in = scope;
+        let start = std::time::Instant::now();
+        assert!(matches!(w.decide(), Decision::Run(x) if x == t));
+        assert!(start.elapsed() >= std::time::Duration::from_millis(15));
+        assert!(w.blocked(scope));
+        assert!(!w.host_ready(HostWait::Fd(at)));
     }
 
     /// `agl-rt` `sched.rs` `trace_file_has_the_interpreter_s_form` holds

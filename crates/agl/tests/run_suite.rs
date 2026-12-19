@@ -7,7 +7,10 @@
 //! An `args` file gives `main`'s arguments, one a line, empty lines
 //! included, passed after `--`. An `env` file gives the environment, one
 //! `K=V` a line; the process gets only that and `PATH`. Standard input is
-//! closed.
+//! the case's `stdin` file, given as a regular file; or a pipe that
+//! `stdin-hold`'s bytes are written to and that stays open until the
+//! process exits; else `/dev/null` (decision AR-21). A run past 30 s is
+//! killed and fails the case, so a lost wakeup fails rather than hangs.
 //!
 //! Set `UPDATE_EXPECT=1` to rewrite the expected files from current output,
 //! then read every changed file before committing it.
@@ -15,8 +18,65 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+/// How long `agl run` may run a case before it is killed.
+const DEADLINE: Duration = Duration::from_secs(30);
+
+/// `cmd`'s output with `case`'s standard input (AR-21), or `None` when it
+/// ran past [`DEADLINE`] and was killed.
+fn output_within(mut cmd: Command, case: &Path) -> Option<Output> {
+    let hold = std::fs::read(case.join("stdin-hold")).ok();
+    if hold.is_some() {
+        cmd.stdin(Stdio::piped());
+    } else if let Ok(f) = std::fs::File::open(case.join("stdin")) {
+        cmd.stdin(Stdio::from(f));
+    } else {
+        cmd.stdin(Stdio::null());
+    }
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    // Held until the process exits: its reads never see the end.
+    let held = child.stdin.take().map(|mut w| {
+        let _ = w.write_all(hold.as_deref().unwrap_or_default());
+        w
+    });
+    let drain = |r: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out = drain(child.stdout.take().map(|r| Box::new(r) as _));
+    let err = drain(child.stderr.take().map(|r| Box::new(r) as _));
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("wait") {
+            break status;
+        }
+        if start.elapsed() > DEADLINE {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    drop(held);
+    Some(Output {
+        status,
+        stdout: out.join().expect("stdout reader"),
+        stderr: err.join().expect("stderr reader"),
+    })
+}
 
 fn cases() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/agl-run");
@@ -66,8 +126,7 @@ fn run_suite() {
             .arg("--")
             .args(args.lines())
             .current_dir(&case)
-            .env_clear()
-            .stdin(Stdio::null());
+            .env_clear();
         if let Some(path) = std::env::var_os("PATH") {
             cmd.env("PATH", path);
         }
@@ -77,7 +136,10 @@ fn run_suite() {
                 .unwrap_or_else(|| panic!("{name}/env: `{line}` is not K=V"));
             cmd.env(k, v);
         }
-        let out = cmd.output().expect("run agl");
+        let Some(out) = output_within(cmd, &case) else {
+            failures.push(format!("{name}: `agl run` ran past {DEADLINE:?}"));
+            continue;
+        };
         let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         let status = out.status.code().unwrap_or(-1);

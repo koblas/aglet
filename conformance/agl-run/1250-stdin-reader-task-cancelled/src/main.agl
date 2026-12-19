@@ -1,0 +1,30 @@
+module app
+
+import std.time
+
+fn reader(io: Io) -> Result<(), Cancelled> {
+  let got = io.console.read_line()
+  let said = if got.is_err() { "reader cut short" } else { "reader read" }
+  match io.shielded(time.ms(500), fn(s) { s.console.print(said) }) {
+    Finished(r) => r?,
+    TimedOut => return Err(Cancelled),
+  }
+  return Ok(())
+}
+
+// `cancel` cuts a task's waiting read short: the reader reports it from
+// a shielded scope before the body, still sleeping, prints. Were the
+// read cut only by the group's end, the lines would come the other way.
+// The group then gives up with `Err(Cancelled)`, which `main` returns:
+// status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let r = g.spawn(fn(t) { reader(t) })
+    g.io.clock.sleep(time.ms(20))?
+    r.cancel()
+    g.io.clock.sleep(time.ms(20))?
+    g.io.console.print("body ends")?
+    return Err(Cancelled)
+  })?
+  return Ok(())
+}

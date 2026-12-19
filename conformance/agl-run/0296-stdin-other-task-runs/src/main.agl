@@ -1,0 +1,32 @@
+module app
+
+import std.time
+
+fn ticks(io: Io) -> Result<(), Cancelled> {
+  for i in 1..=3 {
+    io.clock.sleep(time.ms(10))?
+    io.console.print(f"tick {i}")?
+  }
+  return Ok(())
+}
+
+fn reader(io: Io) -> Result<(), Cancelled> {
+  match io.within(time.ms(400), fn(inner) { inner.console.read_line() }) {
+    Finished(_) => io.console.print("read")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}
+
+// A task waiting on standard input does not stop the others: the ticks
+// print while the read waits, then its deadline passes.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let r = g.spawn(fn(t) { reader(t) })
+    let k = g.spawn(fn(t) { ticks(t) })
+    k.join()?
+    r.join()?
+    return Ok(())
+  })?
+  return Ok(())
+}

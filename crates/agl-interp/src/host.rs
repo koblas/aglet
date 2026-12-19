@@ -4,7 +4,48 @@
 //! the platform and the operating system's entropy. The only module of this crate that touches the
 //! process; the simulated world never calls it.
 
+pub(crate) mod poll;
+pub(crate) mod stdin;
+
 use std::io::Write as _;
+
+/// A run's host I/O under the real `Io` (design 844), made on first use:
+/// the poller, and standard input once `read_line` reads it.
+#[derive(Debug)]
+pub(crate) struct Host {
+    pub(crate) poller: poll::Poller,
+    pub(crate) stdin: Option<stdin::Stdin>,
+    /// Why a wait on the poller failed: every host waiter then wakes, and
+    /// its call stops the run with an internal error.
+    pub(crate) broken: Option<String>,
+}
+
+impl Host {
+    pub(crate) fn new() -> std::io::Result<Self> {
+        Ok(Host {
+            poller: poll::Poller::new()?,
+            stdin: None,
+            broken: None,
+        })
+    }
+
+    /// One step of `Console.read_line` on the process's standard input,
+    /// opened on the first.
+    pub(crate) fn read_line_step(&mut self) -> std::io::Result<stdin::Step> {
+        if let Some(why) = &self.broken {
+            return Err(std::io::Error::other(why.clone()));
+        }
+        let poller = &mut self.poller;
+        let s = self.stdin.get_or_insert_with(|| {
+            use std::os::fd::AsFd as _;
+            match std::io::stdin().as_fd().try_clone_to_owned() {
+                Ok(fd) => stdin::Stdin::open(std::fs::File::from(fd), poller),
+                Err(_) => stdin::Stdin::ended(),
+            }
+        });
+        s.step(poller)
+    }
+}
 
 /// The host's clock: the wall time when the run started, and a monotonic
 /// clock since then, so the time it gives never goes back.

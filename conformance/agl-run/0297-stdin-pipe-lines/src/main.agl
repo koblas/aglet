@@ -1,0 +1,19 @@
+module app
+
+import std.time
+
+// Standard input is a pipe held open: two lines are read as they are
+// ready, and a third read waits until its deadline.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for _ in 1..=2 {
+    match io.console.read_line()? {
+      Some(line) => io.console.print(f"[{line}]")?,
+      None => io.console.print("end of input")?,
+    }
+  }
+  match io.within(time.ms(300), fn(inner) { inner.console.read_line() }) {
+    Finished(_) => io.console.print("read")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

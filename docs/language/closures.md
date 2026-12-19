@@ -290,12 +290,6 @@ Printing is an effect, so it belongs in a loop:
 `foreign-yield-statement`. [Deliberate omissions](omissions.md) lists the
 others.
 
-## Not built yet
-
-- `agl check` accepts `io.console.read_line()`, and `agl run` stops there:
-  the bootstrap interpreter reports `Console.read_line` under the real `Io` as
-  not built yet.
-
 ## Look it up
 
 - `agl explain` prints each rule with an example and its fix:

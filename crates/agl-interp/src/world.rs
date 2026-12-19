@@ -286,6 +286,9 @@ pub(crate) struct World {
     /// the virtual one follows. The natives that reach the host branch
     /// on it.
     pub(crate) real: Option<crate::host::Wall>,
+    /// Under the real `Io`, the poller and standard input, made when a
+    /// task first waits on the host (design 844).
+    pub(crate) host: Option<Box<crate::host::Host>>,
     /// Set while a program's `main` runs, with the real `Io` or a
     /// simulated one (design 715), rather than a test.
     pub(crate) main: bool,
@@ -333,8 +336,66 @@ impl World {
             forall: SplitMix64::new(SplitMix64::new(seed).next()),
             forall_failed: false,
             real: None,
+            host: None,
             main: false,
         }
+    }
+
+    /// The run's host I/O, made on first use; `Err` when the poller
+    /// cannot be made.
+    pub(crate) fn host(&mut self) -> std::io::Result<&mut crate::host::Host> {
+        let host = match self.host.take() {
+            Some(h) => h,
+            None => Box::new(crate::host::Host::new()?),
+        };
+        Ok(self.host.insert(host))
+    }
+
+    /// Whether any live task waits on the host: only then does a
+    /// decision look at the poller (design 844).
+    pub(crate) fn host_waits(&self) -> bool {
+        self.host.is_some()
+            && self.sched.live.iter().any(|i| {
+                self.sched.tasks.get(*i as usize).is_some_and(|t| {
+                    matches!(
+                        t.state,
+                        crate::sched::TState::Blocked(crate::sched::Wait::Host(_))
+                    )
+                })
+            })
+    }
+
+    /// Waits on the poller until it reports something or the clock
+    /// reaches `until` (no bound with `None`), then moves the clock up to
+    /// the host's. A failed wait marks the host broken, which wakes every
+    /// host waiter.
+    pub(crate) fn wait_host(&mut self, until: Option<i128>) {
+        let timeout = match (until, &self.real) {
+            (Some(t), Some(w)) => Some(std::time::Duration::from_nanos(
+                u64::try_from(t.saturating_sub(w.now()).max(0)).unwrap_or(u64::MAX),
+            )),
+            (Some(_), None) => Some(std::time::Duration::ZERO),
+            (None, _) => None,
+        };
+        if let Some(h) = &mut self.host
+            && h.broken.is_none()
+            && let Err(e) = h.poller.wait(timeout)
+        {
+            h.broken = Some(format!("waiting on the host failed: {e}"));
+        }
+        self.sync();
+    }
+
+    /// Whether host wait `h` can go on: the poller reported it, or the
+    /// host broke.
+    pub(crate) fn host_ready(&self, h: crate::sched::HostWait) -> bool {
+        self.host.as_ref().is_some_and(|host| {
+            host.broken.is_some()
+                || match h {
+                    crate::sched::HostWait::Fd(w) => host.poller.ready(w),
+                    crate::sched::HostWait::Job(j) => host.poller.finished(j),
+                }
+        })
     }
 
     /// Whether the scheduler's draws are recorded: under a simulated
@@ -433,6 +494,7 @@ impl World {
             forall: SplitMix64::new(0),
             forall_failed: false,
             real: None,
+            host: None,
             main: false,
         }
     }

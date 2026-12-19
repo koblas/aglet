@@ -1,4 +1,4 @@
-//! `std.fs` and `Console.read_line` under the simulated `Io` (DOC-SPEC 13,
+//! `std.fs` under the simulated `Io`, and `Console.read_line` (DOC-SPEC 13,
 //! "Files and network", "Console"; DOC-SPEC 11, the simulated row; design
 //! 736). Each member is a switch point first, as `agl run`'s natives are:
 //! a cancelled scope gives `Err(Cancelled)` before the file system is
@@ -212,13 +212,11 @@ impl Fn<'_, '_> {
         self.load(res, &slot)
     }
 
-    /// `Console.read_line(io)` under the simulated `Io`, whose standard
-    /// input is empty (SIM-3): a switch point, then `Ok(None)`. The
-    /// binary never reads its own standard input.
+    /// `Console.read_line(io)`: a switch point, then under the simulated
+    /// `Io`, whose standard input is empty (SIM-3), `Ok(None)`; under the
+    /// real one the runtime's line of standard input, its end, or
+    /// `Err(Cancelled)` when the wait was cut short (design 844).
     pub(super) fn read_line(&mut self, io: &V, loc: Loc) -> R<V> {
-        if self.m.opts.simulate.is_none() {
-            return no("`Console.read_line`", Some(loc));
-        }
         let opt = ValTy::Named {
             ty: self.m.prog.prelude.option,
             args: vec![ValTy::Str],
@@ -233,6 +231,35 @@ impl Fn<'_, '_> {
         let done = self.label("lineread");
         let go = self.cancelled_or_go(io, &res, (&slot, &done), trace, loc)?;
         self.start(&go);
+        if self.m.opts.simulate.is_none() {
+            let sl = self.lty(&ValTy::Str)?;
+            let out = self.alloca(&sl);
+            let c = self.t();
+            let site = self.m.loc(loc);
+            self.line(&format!(
+                "{c} = call i32 @agl_rt_console_read_line(ptr {}, ptr {out}, i32 {site})",
+                io.op
+            ));
+            let (some, none, cut) = (
+                self.label("lineok"),
+                self.label("lineend"),
+                self.label("linecut"),
+            );
+            self.line(&format!(
+                "switch i32 {c}, label %{none} [ i32 0, label %{some}  i32 1, label %{cut} ]"
+            ));
+            self.start(&some);
+            let v = self.load(ValTy::Str, &out)?;
+            let o = self.build(&opt, Some(0), &[v])?;
+            let r = self.build(&res, Some(0), &[o])?;
+            self.line(&format!("store {rl} {}, ptr {slot}", r.op));
+            self.br(&done);
+            self.start(&cut);
+            let cancelled = self.build(&self.cancelled_ty(), Some(0), &[])?;
+            self.err_at(&res, cancelled, &slot, trace)?;
+            self.br(&done);
+            self.start(&none);
+        }
         let none = self.build(&opt, Some(1), &[])?;
         let r = self.build(&res, Some(0), &[none])?;
         self.line(&format!("store {rl} {}, ptr {slot}", r.op));

@@ -77,7 +77,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Compiles | Refused for now |
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | `Group.lines` and `Group.chunks`, and a resource passed across tasks |
-| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc`, `Console.read_line` and `http.serve`, which `agl run` does not build yet either |
+| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Fs`, `Net`, `Proc` and `http.serve`, which `agl run` does not build yet either |
 | `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | |
 | Generic functions and types, one copy per set of type arguments | |
 | `List`, `Map`, `Set` and `Seq`, with their members; closures and function values | `--release` |
