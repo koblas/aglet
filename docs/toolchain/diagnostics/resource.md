@@ -6,11 +6,11 @@ The `resource` area covers linearity: resources finished, given away or lent. It
 
 ## `resource-storage-forbidden` { #resource-storage-forbidden }
 
-resource in a `var`, a collection, a message, a plain record field or a type argument
+resource in a `var`, a constant, a collection, a message, a plain record field or a type argument
 
-A resource is linear: it has one owner, which is a parameter, a `let` binding, a function's result (alone or inside `Result` or `Option`), a tuple element, or a field of another resource type. A `var`, a collection element, a channel message, a field of a type that is not a resource type, and a type argument other than `Option` and `Result` would let it be copied or lost.
+A resource is linear: it has one owner, which is a parameter, a `let` binding, a function's result (alone or inside `Result` or `Option`), a tuple element, or a field of another resource type. A `var`, a constant, a collection element, a channel message, a field of a type that is not a resource type, and a type argument other than `Option` and `Result` would let it be copied or lost.
 
-**Example.** `var h = open(path)`, `[h]`, a parameter `files: List<fs.File>`, `type Bag = { file: fs.File }`, or `dup(h)` where `fn dup<T>(x: T) -> (T, T)`.
+**Example.** `var h = open(path)`, `let h: fs.File = …` at module level, `[h]`, a parameter `files: List<fs.File>`, `type Bag = { file: fs.File }`, or `dup(h)` where `fn dup<T>(x: T) -> (T, T)`.
 
 **Fix.** bind it with `let`, declare the holding type `resource type`, and handle each resource on its own.
 

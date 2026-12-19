@@ -548,6 +548,35 @@ impl Walk<'_, '_> {
         hit
     }
 
+    /// E0422 at constant `decl` whose declared type `t` is or holds a
+    /// resource: a constant is not a place a resource may be, since every
+    /// read of it would hand out the one value (DOC-SPEC 10 rule 6;
+    /// #850). A collection of resources is reported where it is written.
+    pub(super) fn const_resource(&mut self, decl: u32, t: &Ty) {
+        let t = &self.tab.resolve(t);
+        if !self.resource_value(t) {
+            return;
+        }
+        let span = self
+            .ast
+            .lower(decl)
+            .map(|t| self.ast.token_span(t))
+            .unwrap_or_else(|| self.ast.span(decl));
+        let tn = self.name_of(t);
+        let what = if matches!(t, Ty::Named(d, _) if resource_head(self.env, d)) {
+            "is a resource"
+        } else {
+            "holds a resource"
+        };
+        self.error(
+            "resource-storage-forbidden",
+            span,
+            format!(
+                "`{tn}` {what}, which has one owner: a constant cannot hold one, since every read of it would hand out the same value; make it a function that builds a new one, as in `fn make() -> {tn}`"
+            ),
+        );
+    }
+
     /// E0440 at a `var` whose value is second-class (spec section 8), or
     /// E0422 at one that holds a resource (spec section 10). A collection
     /// of resources is reported where it is formed or written.

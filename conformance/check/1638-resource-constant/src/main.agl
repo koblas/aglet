@@ -1,0 +1,15 @@
+module app
+
+// A constant is not a place a resource may be (DOC-SPEC 10 rule 6): every
+// read of it would hand out the one value. One report, at the constant.
+pub resource type R = { n: Int }
+
+let k: R = R(1)
+
+fn eat(r: R) -> Int {
+  r.n
+}
+
+pub fn twice() -> Int {
+  eat(k) + eat(k)
+}
