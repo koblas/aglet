@@ -520,6 +520,13 @@ pub(crate) fn read_fd(fd: i32, buf: *mut u8, n: usize) -> isize {
     unsafe { read(fd, buf, n) }
 }
 
+/// Whether descriptor `fd` is open: `fcntl(F_GETFD)` fails with `EBADF`
+/// on one that is not.
+pub(crate) fn is_open(fd: i32) -> bool {
+    // SAFETY: libc `fcntl`; a bad `fd` only fails.
+    unsafe { fcntl(fd, F_GETFD) >= 0 }
+}
+
 /// Sets `FD_CLOEXEC` on `fd`: whether it took.
 fn cloexec(fd: i32) -> bool {
     // SAFETY: libc `fcntl`; a bad `fd` only fails.

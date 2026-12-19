@@ -4,7 +4,8 @@
 //! that fails must print what `agl run` printed and stop with its status
 //! (its `stdout` file must be empty); a build that succeeds is run with the
 //! case's `args`, `env` and standard input (`stdin` or `stdin-hold`, as
-//! `run_suite` gives them; AR-21), and its stdout, stderr and status must
+//! `run_suite` gives them; AR-21; with a `stdin-closed` file, descriptor 0
+//! closed, AR-50), and its stdout, stderr and status must
 //! equal the case's files, which `agl run` blessed. This test never writes
 //! them.
 //!
@@ -58,20 +59,38 @@ fn with_env(mut cmd: Command, case: &Path, name: &str, keep: &[&str]) -> Command
     cmd
 }
 
+/// The command that runs `prog` for `case`: `prog` itself, or, with a
+/// `stdin-closed` file, `prog` through `sh` with descriptor 0 closed, as
+/// `run_suite` runs `agl run` (AR-50). Arguments added later reach `prog`
+/// either way.
+fn program(case: &Path, prog: &Path) -> Command {
+    if !case.join("stdin-closed").exists() {
+        return Command::new(prog);
+    }
+    let mut cmd = Command::new("/bin/sh");
+    cmd.arg("-c").arg(r#"exec "$0" "$@" <&-"#).arg(prog);
+    cmd
+}
+
 /// How long a build or a built program may run before it is killed and
 /// the case fails, so a miscompiled loop cannot hang the suite.
 const DEADLINE: Duration = Duration::from_secs(30);
 
 /// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
 /// With `stdin`, the program gets that case's standard input as
-/// `run_suite` gives `agl run` (AR-21): the `stdin` file, or a pipe holding
-/// `stdin-hold`'s bytes and kept open until it exits; else `/dev/null`.
+/// `run_suite` gives `agl run` (AR-21): the `stdin` file, a pipe holding
+/// `stdin-hold`'s bytes and kept open until it exits, or the case's own
+/// directory with a `stdin-dir` file; else `/dev/null`.
 fn output_within(mut cmd: Command, stdin: Option<&Path>) -> Option<Output> {
     let hold = stdin.and_then(|c| std::fs::read(c.join("stdin-hold")).ok());
     if hold.is_some() {
         cmd.stdin(Stdio::piped());
     } else if let Some(f) = stdin.and_then(|c| std::fs::File::open(c.join("stdin")).ok()) {
         cmd.stdin(Stdio::from(f));
+    } else if let Some(c) = stdin.filter(|c| c.join("stdin-dir").exists()) {
+        cmd.stdin(Stdio::from(
+            std::fs::File::open(c).expect("open the case's directory"),
+        ));
     } else {
         // Never the test process's own: a read would wait on a terminal.
         cmd.stdin(Stdio::null());
@@ -310,7 +329,7 @@ fn check(
         let mut stats = exe.clone();
         stats.set_extension("stats");
         let _ = std::fs::remove_file(&stats);
-        let mut run = with_env(Command::new(&exe), case, name, &[]);
+        let mut run = with_env(program(case, &exe), case, name, &[]);
         // `with_env` clears the environment; the counters go to a
         // file, never stdout or stderr (BK-20).
         run.env("AGL_RT_STATS", &stats).args(args.lines());

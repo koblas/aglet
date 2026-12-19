@@ -244,7 +244,8 @@ fn print_line(line: &str, loc: Loc) -> Eval<()> {
 
 /// `Console.read_line` under the real `Io` through `scope`, after its io
 /// point (design 844): parks on the host until standard input gives a
-/// line or its end. Cut short by `scope`'s cancellation it gives
+/// line or its end; a line that is not UTF-8 or a failed read is
+/// `Err(Failed)` (ruling #867). Cut short by `scope`'s cancellation it gives
 /// `Err(Cancelled)` and consumes nothing (decision AR-19). A poller that
 /// cannot be made or fails stops the run with an internal error (INV-11).
 fn host_read_line(i: &mut Interp<'_>, scope: u32, loc: Loc) -> Eval<Value> {
@@ -260,6 +261,8 @@ fn host_read_line(i: &mut Interp<'_>, scope: u32, loc: Loc) -> Eval<Value> {
                 let v = i.option(None);
                 return Ok(i.result(Ok(v)));
             }
+            Ok(Step::Bad) => return read_line_failed(i, "not UTF-8 text"),
+            Ok(Step::Failed) => return read_line_failed(i, "standard input could not be read"),
             Ok(Step::Park(w)) => w,
             Err(e) => return crate::eval::internal(&format!("standard input: {e}")),
         };
@@ -269,6 +272,12 @@ fn host_read_line(i: &mut Interp<'_>, scope: u32, loc: Loc) -> Eval<Value> {
             return Ok(i.cancelled());
         }
     }
+}
+
+/// `Err(stream.Failed(reason))` from `Console.read_line` (ruling #867).
+fn read_line_failed(i: &Interp<'_>, reason: &str) -> Eval<Value> {
+    let e = crate::natives::stream::error(i, "Failed", vec![Value::string(reason)])?;
+    Ok(i.result(Err(e)))
 }
 
 /// The process's environment variable `name` (design 586): `None` when it

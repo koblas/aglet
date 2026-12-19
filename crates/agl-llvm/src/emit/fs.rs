@@ -18,6 +18,10 @@ use agl_ir::{IntTy, Loc, Shape, ValTy};
 /// outcome `1 + k` is variant `k`, and `0` is `Ok`.
 const VARIANTS: [&str; 4] = ["NotFound", "Denied", "Exists", "Failed"];
 
+/// The `stream.Failed` reason of a failed read of standard input, the
+/// same on every host (decision AR-49).
+const STDIN_FAILED_REASON: &[u8] = b"standard input could not be read";
+
 /// The compiled `Fs` members but the views: name, arguments after the
 /// receiver, what it calls and its return-trace site. Each is a switch
 /// point (TK-3).
@@ -214,16 +218,19 @@ impl Fn<'_, '_> {
 
     /// `Console.read_line(io)`: a switch point, then under the simulated
     /// `Io`, whose standard input is empty (SIM-3), `Ok(None)`; under the
-    /// real one the runtime's line of standard input, its end, or
-    /// `Err(Cancelled)` when the wait was cut short (design 844).
+    /// real one the runtime's line of standard input, its end,
+    /// `Err(Cancelled)` when the wait was cut short (design 844), or
+    /// `Err(Failed(reason))` for a line that is not UTF-8 or a failed read
+    /// (ruling #867), each `Err` with its trace started at the call.
     pub(super) fn read_line(&mut self, io: &V, loc: Loc) -> R<V> {
         let opt = ValTy::Named {
             ty: self.m.prog.prelude.option,
             args: vec![ValTy::Str],
         };
+        let err = self.stream_error_ty(loc)?;
         let res = ValTy::Named {
             ty: self.m.prog.prelude.result,
-            args: vec![opt.clone(), self.cancelled_ty()],
+            args: vec![opt.clone(), err.clone()],
         };
         let rl = self.lty(&res)?;
         let slot = self.alloca(&rl);
@@ -240,13 +247,16 @@ impl Fn<'_, '_> {
                 "{c} = call i32 @agl_rt_console_read_line(ptr {}, ptr {out}, i32 {site})",
                 io.op
             ));
-            let (some, none, cut) = (
+            let (some, none, cut, bad, failed) = (
                 self.label("lineok"),
                 self.label("lineend"),
                 self.label("linecut"),
+                self.label("linebad"),
+                self.label("linefail"),
             );
             self.line(&format!(
-                "switch i32 {c}, label %{none} [ i32 0, label %{some}  i32 1, label %{cut} ]"
+                "switch i32 {c}, label %{none} [ i32 0, label %{some}  i32 1, label %{cut}  \
+                 i32 4, label %{bad}  i32 5, label %{failed} ]"
             ));
             self.start(&some);
             let v = self.load(ValTy::Str, &out)?;
@@ -256,8 +266,18 @@ impl Fn<'_, '_> {
             self.br(&done);
             self.start(&cut);
             let cancelled = self.build(&self.cancelled_ty(), Some(0), &[])?;
+            let cancelled = self.coerce(cancelled, &err, Some(loc))?;
             self.err_at(&res, cancelled, &slot, trace)?;
             self.br(&done);
+            for (label, reason) in [
+                (&bad, super::stream::NOT_UTF8_REASON),
+                (&failed, STDIN_FAILED_REASON),
+            ] {
+                self.start(label);
+                let e = self.failed(reason, &err, loc)?;
+                self.err_at(&res, e, &slot, trace)?;
+                self.br(&done);
+            }
             self.start(&none);
         }
         let none = self.build(&opt, Some(1), &[])?;

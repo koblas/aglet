@@ -1,8 +1,9 @@
 module app
 
+import std.stream
 import std.time
 
-fn reader(io: Io) -> Result<Bool, Cancelled> {
+fn reader(io: Io) -> Result<Bool, stream.Error | Cancelled> {
   match io.within(time.ms(300), fn(inner) { inner.console.read_line() }) {
     Finished(Ok(Some(_))) => Ok(true),
     Finished(Ok(None)) => Ok(false),
@@ -14,8 +15,8 @@ fn reader(io: Io) -> Result<Bool, Cancelled> {
 // Two tasks wait on one line: one reads it, the other's read never
 // blocks the thread and is cut short by its deadline. The counts print
 // whichever task won; `main` then returns the loser's `Err(Cancelled)`.
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  io.group(fn(g) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
     let a = g.spawn(fn(t) { reader(t) })
     let b = g.spawn(fn(t) { reader(t) })
     let ra = a.join()

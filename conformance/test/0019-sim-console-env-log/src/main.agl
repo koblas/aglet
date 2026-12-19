@@ -1,9 +1,10 @@
 module app
 
 import std.env
+import std.stream
 
 // Echoes each input line, upper-cased, until the input ends.
-pub fn shout(console: Console) -> Result<Int, Cancelled> {
+pub fn shout(console: Console) -> Result<Int, stream.Error | Cancelled> {
   var n = 0
   while let Some(line) = console.read_line()? {
     console.print(line.upper())?

@@ -9,7 +9,10 @@
 //! `K=V` a line; the process gets only that and `PATH`. Standard input is
 //! the case's `stdin` file, given as a regular file; or a pipe that
 //! `stdin-hold`'s bytes are written to and that stays open until the
-//! process exits; else `/dev/null` (decision AR-21). A run past 30 s is
+//! process exits; or, with a `stdin-dir` file, the case's own directory,
+//! whose every read fails; else `/dev/null` (decision AR-21). With a
+//! `stdin-closed` file the process starts with descriptor 0 closed, run
+//! through `sh` (AR-50). A run past 30 s is
 //! killed and fails the case, so a lost wakeup fails rather than hangs.
 //!
 //! Set `UPDATE_EXPECT=1` to rewrite the expected files from current output,
@@ -34,6 +37,10 @@ fn output_within(mut cmd: Command, case: &Path) -> Option<Output> {
         cmd.stdin(Stdio::piped());
     } else if let Ok(f) = std::fs::File::open(case.join("stdin")) {
         cmd.stdin(Stdio::from(f));
+    } else if case.join("stdin-dir").exists() {
+        cmd.stdin(Stdio::from(
+            std::fs::File::open(case).expect("open the case's directory"),
+        ));
     } else {
         cmd.stdin(Stdio::null());
     }
@@ -76,6 +83,18 @@ fn output_within(mut cmd: Command, case: &Path) -> Option<Output> {
         stdout: out.join().expect("stdout reader"),
         stderr: err.join().expect("stderr reader"),
     })
+}
+
+/// The command that runs `prog` for `case`: `prog` itself, or, with a
+/// `stdin-closed` file, `prog` through `sh` with descriptor 0 closed
+/// (AR-50). Arguments added later reach `prog` either way.
+fn program(case: &Path, prog: &str) -> Command {
+    if !case.join("stdin-closed").exists() {
+        return Command::new(prog);
+    }
+    let mut cmd = Command::new("/bin/sh");
+    cmd.arg("-c").arg(r#"exec "$0" "$@" <&-"#).arg(prog);
+    cmd
 }
 
 fn cases() -> Vec<PathBuf> {
@@ -121,7 +140,7 @@ fn run_suite() {
         };
         let args = std::fs::read_to_string(case.join("args")).unwrap_or_default();
         let env = std::fs::read_to_string(case.join("env")).unwrap_or_default();
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agl"));
+        let mut cmd = program(&case, env!("CARGO_BIN_EXE_agl"));
         cmd.arg("run")
             .arg("--")
             .args(args.lines())

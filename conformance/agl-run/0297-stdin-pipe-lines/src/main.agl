@@ -1,10 +1,11 @@
 module app
 
+import std.stream
 import std.time
 
 // Standard input is a pipe held open: two lines are read as they are
 // ready, and a third read waits until its deadline.
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   for _ in 1..=2 {
     match io.console.read_line()? {
       Some(line) => io.console.print(f"[{line}]")?,

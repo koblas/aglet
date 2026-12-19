@@ -1,0 +1,4 @@
+Err(Failed("not UTF-8 text"))
+Ok(Some("ok"))
+Err(Failed("not UTF-8 text"))
+Ok(None)

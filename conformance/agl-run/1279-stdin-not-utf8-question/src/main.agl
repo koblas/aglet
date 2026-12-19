@@ -1,0 +1,13 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 13 `Console.read_line` (ruling #867): `?` passes a line that
+// is not UTF-8 up as `main`'s error, which fails the run.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  match io.console.read_line()? {
+    Some(line) => io.console.print(line)?,
+    None => io.console.print("end of input")?,
+  }
+  return Ok(())
+}

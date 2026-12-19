@@ -1,0 +1,4 @@
+error: Failed("standard input could not be read")
+  return trace:
+    src/main.agl:8:9   read_line
+    src/main.agl:8:31  ?

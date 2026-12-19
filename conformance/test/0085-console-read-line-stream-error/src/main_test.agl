@@ -1,0 +1,9 @@
+module app
+
+import std.testing
+
+fn test_scripted_lines_then_the_end(t: Test) {
+  testing.stdin(t.io, ["a", "b"])
+  t.equal(count(t.io.console), want: Ok(2))
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}

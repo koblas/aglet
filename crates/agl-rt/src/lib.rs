@@ -1329,6 +1329,7 @@ fn stack_size(bytes: i64) -> usize {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
+    stdin::entry::at_start();
     for i in 1..argc.max(1) {
         // SAFETY: `argv` holds `argc` NUL-terminated strings.
         let a = cstr(unsafe { *argv.add(i as usize) });

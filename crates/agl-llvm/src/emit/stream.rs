@@ -69,7 +69,7 @@ enum Short<'a> {
 /// The `stream.Failed` reasons for `CONTRACT` and `NOT_UTF8`, shared by
 /// `Reader.read` and the reading tasks.
 const CONTRACT_REASON: &[u8] = b"fill broke its contract";
-const NOT_UTF8_REASON: &[u8] = b"not UTF-8 text";
+pub(super) const NOT_UTF8_REASON: &[u8] = b"not UTF-8 text";
 
 /// What a fill thunk returns besides a buffer length.
 const FILL_NONE: i64 = -1;
@@ -559,7 +559,7 @@ impl Fn<'_, '_> {
     }
 
     /// `stream.Failed(reason)` as `stream.Error | Cancelled`.
-    fn failed(&mut self, reason: &[u8], err: &ValTy, loc: Loc) -> R<V> {
+    pub(super) fn failed(&mut self, reason: &[u8], err: &ValTy, loc: Loc) -> R<V> {
         let s = self.lit(reason);
         self.stream_err("Failed", &[s], err, loc)
     }

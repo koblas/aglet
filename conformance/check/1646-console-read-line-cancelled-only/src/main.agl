@@ -1,0 +1,13 @@
+module app
+
+// DOC-SPEC 13 `Console.read_line` can fail with `stream.Error` (ruling
+// #867): `?` on it in a function whose error set is `Cancelled` alone is
+// rejected.
+fn first(console: Console) -> Result<Option<String>, Cancelled> {
+  Ok(console.read_line()?)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(first(io.console)?.or("nothing"))?
+  return Ok(())
+}

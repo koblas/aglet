@@ -1,0 +1,4 @@
+error: Failed("not UTF-8 text")
+  return trace:
+    src/main.agl:8:9   read_line
+    src/main.agl:8:31  ?

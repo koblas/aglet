@@ -45,6 +45,7 @@ fn attempt(io: Io) -> Result<(), fs.Error | Cancelled> {
   note(io, "save through an Fs value", save(io.fs, "saved.txt"))
   match io.console.read_line() {
     Err(Cancelled) => io.log.info("read_line: cancelled"),
+    Err(_) => io.log.info("read_line: failed"),
     Ok(_) => io.log.info("read_line: ok"),
   }
   return Ok(())

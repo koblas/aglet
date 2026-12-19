@@ -1,14 +1,15 @@
 module app
 
+import std.stream
 import std.time
 
 // A deadline over a group cancels the group's scope, which cuts its
 // reader task's waiting read short: `join`, which keeps waiting, gets
 // the reader's `Err(Cancelled)` in time, and `within` yields `TimedOut`. `main` treats
 // that as a failure and returns `Err(Cancelled)`: status 1.
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let r = io.within(time.ms(50), fn(inner) -> Result<(), Cancelled> {
-    inner.group(fn(g) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let r = io.within(time.ms(50), fn(inner) -> Result<(), stream.Error | Cancelled> {
+    inner.group(fn(g) -> Result<(), stream.Error | Cancelled> {
       let rd = g.spawn(fn(t) { t.console.read_line() })
       let _ = rd.join()?
       return Ok(())

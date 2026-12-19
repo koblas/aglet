@@ -189,7 +189,9 @@ Iteration has two forms, one on each side of that line.
 ```rust title="AGL"
 module app
 
-fn count_chars(io: Io) -> Result<Int, Cancelled> {
+import std.stream
+
+fn count_chars(io: Io) -> Result<Int, stream.Error | Cancelled> {
   var count = 0
   while let Some(line) = io.console.read_line()? {
     count = count + line.len()

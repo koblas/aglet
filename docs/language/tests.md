@@ -194,9 +194,10 @@ called only in test files.
 module app
 
 import std.fs
+import std.stream
 import std.time
 
-pub fn ask_name(console: Console) -> Result<String, Cancelled> {
+pub fn ask_name(console: Console) -> Result<String, stream.Error | Cancelled> {
   console.print("name?")?
   return Ok(console.read_line()?.or("nobody"))
 }
@@ -213,10 +214,11 @@ pub fn retry_after(io: Io, path: String) -> Result<String, fs.Error | Cancelled>
 module app
 
 import std.fs
+import std.stream
 import std.testing
 import std.time
 
-fn test_ask_name_reads_one_line(t: Test) -> Result<(), Cancelled> {
+fn test_ask_name_reads_one_line(t: Test) -> Result<(), stream.Error | Cancelled> {
   testing.stdin(t.io, ["Ada"])
   t.equal(ask_name(t.io.console)?, want: "Ada")
   t.equal(testing.printed(t.io), want: ["name?"])
