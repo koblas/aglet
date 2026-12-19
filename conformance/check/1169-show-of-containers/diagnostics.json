@@ -2,7 +2,42 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(xs)",
+            "span": {
+              "end": {
+                "col": 46,
+                "line": 3
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 44,
+                "line": 3
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport std.string",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug` and import `std.string`"
+      }
+    ],
     "message": "`List<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(xs)}`, with `import std.string`",
     "related": [],
     "severity": "error",
@@ -21,7 +56,42 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(m)",
+            "span": {
+              "end": {
+                "col": 50,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 49,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport std.string",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug` and import `std.string`"
+      }
+    ],
     "message": "`Map<String, Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(m)}`, with `import std.string`",
     "related": [],
     "severity": "error",
@@ -40,7 +110,42 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(s)",
+            "span": {
+              "end": {
+                "col": 42,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 41,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport std.string",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug` and import `std.string`"
+      }
+    ],
     "message": "`Set<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(s)}`, with `import std.string`",
     "related": [],
     "severity": "error",
@@ -59,7 +164,42 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(p)",
+            "span": {
+              "end": {
+                "col": 48,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 9
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport std.string",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug` and import `std.string`"
+      }
+    ],
     "message": "`(Int, String)` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(p)}`, with `import std.string`",
     "related": [],
     "severity": "error",
@@ -97,7 +237,42 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(xs)",
+            "span": {
+              "end": {
+                "col": 39,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 37,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport std.string",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug` and import `std.string`"
+      }
+    ],
     "message": "`Few` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(xs)}`, with `import std.string`",
     "related": [],
     "severity": "error",

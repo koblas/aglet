@@ -2,18 +2,53 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(o)",
+            "span": {
+              "end": {
+                "col": 66,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 65,
+                "line": 8
+              }
+            }
+          },
+          {
+            "replace": "import std.string",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 3
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug`"
+      }
+    ],
     "message": "`Option<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(o)}`, with `import std.string`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 79,
+        "col": 66,
         "line": 8
       },
       "file": "src/main.agl",
       "start": {
-        "col": 78,
+        "col": 65,
         "line": 8
       }
     }
@@ -21,18 +56,53 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(r)",
+            "span": {
+              "end": {
+                "col": 70,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 69,
+                "line": 8
+              }
+            }
+          },
+          {
+            "replace": "import std.string",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 3
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug`"
+      }
+    ],
     "message": "`Result<Int, String>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(r)}`, with `import std.string`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 83,
+        "col": 70,
         "line": 8
       },
       "file": "src/main.agl",
       "start": {
-        "col": 82,
+        "col": 69,
         "line": 8
       }
     }
@@ -40,19 +110,54 @@
   {
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.debug(s.to_list())",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 42,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "import std.string",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 3
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "wrap it in `string.debug`"
+      }
+    ],
     "message": "`Seq<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(s.to_list())}`, with `import std.string`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 87,
-        "line": 8
+        "col": 43,
+        "line": 10
       },
       "file": "src/main.agl",
       "start": {
-        "col": 86,
-        "line": 8
+        "col": 42,
+        "line": 10
       }
     }
   }

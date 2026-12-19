@@ -1,0 +1,11 @@
+module app
+
+// A placeholder whose type has `Show` needs no `string.debug`, and no
+// fix is offered for it (decision GN-31).
+type Point = { x: Int, y: Int }
+
+impl Show for Point {
+  fn show(self) -> String { f"({self.x}, {self.y})" }
+}
+
+fn text(n: Int, s: String, p: Point) -> String { f"{n} {s} {p}" }

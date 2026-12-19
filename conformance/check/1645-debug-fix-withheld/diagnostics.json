@@ -1,0 +1,210 @@
+[
+  {
+    "code": "import-alias-redundant",
+    "docs": "agl explain import-alias-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 4
+              },
+              "file": "src/aliased/aliased.agl",
+              "start": {
+                "col": 18,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": "string",
+            "span": {
+              "end": {
+                "col": 45,
+                "line": 6
+              },
+              "file": "src/aliased/aliased.agl",
+              "start": {
+                "col": 44,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "remove the alias and write `string`"
+      }
+    ],
+    "message": "no other import of this file binds `string`, so `std.string` needs no alias",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 4
+      },
+      "file": "src/aliased/aliased.agl",
+      "start": {
+        "col": 22,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(o)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 6
+      },
+      "file": "src/aliased/aliased.agl",
+      "start": {
+        "col": 40,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(o)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 6
+      },
+      "file": "src/items/items.agl",
+      "start": {
+        "col": 51,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "import-name-unused",
+    "docs": "agl explain import-name-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "src/listed/listed.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "remove the import"
+      }
+    ],
+    "message": "`import std.list as string` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 4
+      },
+      "file": "src/listed/listed.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(o)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 6
+      },
+      "file": "src/listed/listed.agl",
+      "start": {
+        "col": 40,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(o)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 65,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 64,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`List<fn(Int) -> Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(fs)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 53,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 51,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`List<T>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(xs)}`, with `import std.string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 9
+      }
+    }
+  }
+]

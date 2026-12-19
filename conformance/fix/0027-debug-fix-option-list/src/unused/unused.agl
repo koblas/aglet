@@ -1,0 +1,7 @@
+module app.unused
+
+import std.string
+
+// `import std.string` is here but unused: the fix that drops it and the
+// wrap overlap, so the import stays and the result checks clean.
+fn text(o: Option<Int>) -> String { f"{o}" }

@@ -1,0 +1,13 @@
+module app
+
+import std.string
+
+// The text `agl fix` writes for an `Option`, a `List` and a `Seq`
+// placeholder checks clean (decision GN-31).
+fn find(items: List<Int>) -> Option<Int> {
+  items.first()
+}
+
+fn text(xs: List<Int>, s: Seq<Int>) -> String {
+  f"{string.debug(find(xs))} {string.debug(xs)} {string.debug(s.to_list())}"
+}

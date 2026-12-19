@@ -1,0 +1,5 @@
+module app
+
+// A parameter named `string` hides `std.string`, so no fix is offered
+// and the diagnostic stays (decision GN-31).
+fn text(string: Int, o: Option<Int>) -> String { f"{string} {o}" }

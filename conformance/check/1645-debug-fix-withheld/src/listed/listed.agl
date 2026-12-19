@@ -1,0 +1,6 @@
+module app.listed
+
+// `string` names another module here.
+import std.list as string
+
+fn text(o: Option<Int>) -> String { f"{o}" }

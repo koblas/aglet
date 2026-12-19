@@ -1,0 +1,9 @@
+module app
+
+// No fix where `string.debug` would not check (decision GN-31): a local
+// named `string` hides the module, and a list of functions is not `Data`.
+fn hidden(string: Int, o: Option<Int>) -> String { f"{string} {o}" }
+
+fn funcs(fs: List<fn(Int) -> Int>) -> String { f"{fs}" }
+
+fn unbounded<T>(xs: List<T>) -> String { f"{xs}" }

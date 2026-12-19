@@ -18,7 +18,7 @@ use crate::imports::Target;
 use crate::items::Shape;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use agl_syntax::diag::Edit;
+use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{
     Applicability, Diagnostic, Keyword, Punct, Span, StrForm, SyntaxKind, TokenKind, WalkEvent,
 };
@@ -6016,15 +6016,36 @@ impl Walk<'_, '_> {
             );
             return;
         }
+        let mut fixes = Vec::new();
         let fix = match &t {
             _ if iface_self(&t).is_some() => {
                 "a law sees only its interface's methods on `Self`".to_string()
             }
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
             // A `Seq` is not `Data`: its items are, once collected.
-            Ty::Named(Def::Prelude("Seq"), _) => self.debug_fix_seq(e),
+            Ty::Named(Def::Prelude("Seq"), args) => {
+                let src = self.placeholder_text(e);
+                let text = match self.ast.kind(e) {
+                    Some(
+                        SyntaxKind::NameExpr
+                        | SyntaxKind::CallExpr
+                        | SyntaxKind::FieldExpr
+                        | SyntaxKind::ParenExpr
+                        | SyntaxKind::TryExpr
+                        | SyntaxKind::TodoExpr,
+                    ) => format!("{src}.to_list()"),
+                    _ => format!("({src}).to_list()"),
+                };
+                let list = Ty::Named(Def::Prelude("List"), args.clone());
+                fixes.extend(self.debug_wrap(e, &list, &text));
+                format!("write `{{string.debug({text})}}`, with `import std.string`")
+            }
             // A refinement of a container counts as its base.
-            _ if super::bounds::debug_only(&self.env.root(&t)) => self.debug_fix(e),
+            _ if super::bounds::debug_only(&self.env.root(&t)) => {
+                let text = self.placeholder_text(e).to_string();
+                fixes.extend(self.debug_wrap(e, &t, &text));
+                format!("write `{{string.debug({text})}}`, with `import std.string`")
+            }
             _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
                 let an = self.name_of(&arg);
                 let bn = self.env.show_ty(self.unit, &b.as_ty());
@@ -6035,35 +6056,82 @@ impl Walk<'_, '_> {
             }
             _ => "embed a value that has it".to_string(),
         };
-        self.error(
+        let mut d = Diagnostic::error(
             "type-bound-not-satisfied",
             self.ast.span(e),
             format!("`{tn}` does not implement `Show`, so `{{…}}` cannot embed it: {fix}"),
         );
+        d.fixes = fixes;
+        self.out.push(d);
     }
 
-    /// E0240's advice for a container or tuple placeholder: its text is
-    /// `string.debug`'s (DOC-SPEC 6).
-    fn debug_fix(&self, e: u32) -> String {
+    /// The source text of placeholder `e`.
+    fn placeholder_text(&self, e: u32) -> &str {
         let span = self.ast.span(e);
-        let text = self
-            .ast
+        self.ast
             .src
             .get(span.start as usize..span.end as usize)
-            .unwrap_or("…");
-        format!("write `{{string.debug({text})}}`, with `import std.string`")
+            .unwrap_or("…")
     }
 
-    /// E0240's advice for a `Seq` placeholder: collect it first, since a
-    /// `Seq` is not `Data` (DOC-SPEC 7).
-    fn debug_fix_seq(&self, e: u32) -> String {
+    /// E0240's safe fix for a placeholder of type `t` whose text is
+    /// `string.debug`'s: `text` (the placeholder, collected when a `Seq`)
+    /// wrapped in `string.debug`, with `import std.string` added when the
+    /// file has none (decision GN-31). None where the call would not check
+    /// as written: `t` not known to be `Data`, `string` bound to anything
+    /// but `std.string` in the file, or a local named `string` visible at
+    /// the placeholder.
+    fn debug_wrap(&self, e: u32, t: &Ty, text: &str) -> Option<Fix> {
+        let data = Bound::bare(Def::Prelude("Data"));
+        if self.env.implements(t, &data) != Tri::Yes {
+            return None;
+        }
         let span = self.ast.span(e);
-        let text = self
-            .ast
-            .src
-            .get(span.start as usize..span.end as usize)
-            .unwrap_or("…");
-        format!("write `{{string.debug({text}.to_list())}}`, with `import std.string`")
+        if self.res.local_visible("string", span.start) {
+            return None;
+        }
+        let imports = self.env.imports.get(self.unit)?;
+        let table = self.env.table(self.module)?;
+        if table.lower.contains_key("string") {
+            return None;
+        }
+        let mut edits = vec![Edit {
+            span,
+            replace: format!("string.debug({text})"),
+        }];
+        let mut title = "wrap it in `string.debug`".to_string();
+        match imports
+            .by_name
+            .get("string")
+            .and_then(|&i| imports.list.get(i))
+        {
+            // The import as it stands, so a fix that would drop it as
+            // unused overlaps this one and waits a pass.
+            Some(imp) if imp.path == "std.string" => {
+                let at = imp.span.start as usize..imp.span.end as usize;
+                edits.push(Edit {
+                    span: imp.span,
+                    replace: self.ast.src.get(at)?.to_string(),
+                });
+            }
+            Some(_) => return None,
+            // An import of `std.string` that binds another name, or none.
+            None if imports.list.iter().any(|imp| imp.path == "std.string") => return None,
+            None => {
+                edits.extend(crate::scope::import_edits(
+                    &self.ast,
+                    imports,
+                    "std.string",
+                    None,
+                ));
+                title.push_str(" and import `std.string`");
+            }
+        }
+        Some(Fix {
+            title,
+            applicability: Applicability::Safe,
+            edits,
+        })
     }
 
     /// Whether an E0200 already covers node `n`: an enclosing mismatch is
