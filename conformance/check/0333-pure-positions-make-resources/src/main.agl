@@ -1,0 +1,27 @@
+module app
+
+// A resource made from plain values inside a pure position, and passed
+// on, is pure, as a contract clause's own resource is (decisions CP-6,
+// CP-11): only a capability or a resource received from outside is
+// judged, and none is in scope here.
+
+pub resource type Tally = { n: Int }
+
+pub fn size(t: Tally) -> Int {
+  t.n
+}
+
+// A constant initializer.
+pub let k: Int = size(Tally(3))
+
+// A refinement bound.
+pub type Small = Int in 0..=size(Tally(4))
+
+// A law body.
+pub interface Sized {
+  fn size_of(self) -> Int
+
+  law fits(t: Int) {
+    size(Tally(t)) == t
+  }
+}

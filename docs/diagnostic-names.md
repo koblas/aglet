@@ -45,9 +45,9 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 148 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 3 (E0340, E0920, E0922) |
 | Codes mapped | 151 |
-| Rows (causes) | 264 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code) |
-| Distinct names | 263 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 259 (the 4 for the three unimplemented codes are not registered) |
+| Rows (causes) | 265 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837, with no old code) |
+| Distinct names | 264 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 260 (the 4 for the three unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
 
 Retired by #634 (attributes, D-56, D-57): `name-deprecated-replacement-invalid` (the replacement
@@ -366,6 +366,7 @@ matches the `format-` prefix.
 | E0231 | second `impl` of one interface for one type, a refinement of a base that has it included | `type-impl-duplicate` | `agl-check/src/types/impls.rs:duplicate`, `agl-check/src/types/impls.rs:over_base` | yes |
 | E0231 | `impl` type parameter that does not appear in the target type | `type-impl-parameter-unused` | `agl-check/src/types/impls.rs:unused_params` | yes |
 | E0232 | `pub` on a member of an `impl Interface for Type` | `type-impl-pub-forbidden` | `agl-check/src/items.rs:pub_in_impl` | yes |
+| — | operator method on a resource type | `type-operator-not-pure` | `agl-check/src/types/impls.rs:impure` | no |
 | E0240 | type does not implement an interface a bound, `main`, an `f` placeholder or an interface path needs | `type-bound-not-satisfied` | `agl-check/src/types/kinds.rs:main_show`, `agl-check/src/types/kinds.rs:unmet`, `agl-check/src/types/infer.rs:interp_show`, `agl-check/src/types/infer/member.rs:resolve_iface_route` | yes |
 | E0250 | type is not `Data` where `Data` is needed | `type-data-not-satisfied` | `agl-check/src/types/kinds.rs:unmet`, `agl-check/src/types/impls.rs:law_data`, `agl-check/src/types/infer.rs:law_param_data`, `agl-check/src/types/infer.rs:data_operator`, `agl-check/src/types/infer/member.rs:find_cause` | yes |
 | E0251 | generic type or function needs a copy for ever larger types | `type-instantiation-unbounded` | `agl-check/src/types/inst_cycle.rs:check_types`, `agl-check/src/types/inst_cycle.rs:check` | yes |

@@ -2,7 +2,7 @@
 
 # `type` diagnostics
 
-The `type` area covers types, bounds, `impl`s, refinements and constants. It has 42 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `type` area covers types, bounds, `impl`s, refinements and constants. It has 43 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `type-main-signature-invalid` { #type-main-signature-invalid }
 
@@ -351,6 +351,20 @@ The interface decides the visibility of the members of `impl Interface for Type`
 **Fix.** remove `pub`. To make the method visible, make the interface `pub`.
 
 **Look it up.** `agl explain type-impl-pub-forbidden`
+
+## `type-operator-not-pure` { #type-operator-not-pure }
+
+operator method on a resource type
+
+The methods of the operator interfaces, `Ord`, `Add`, `Sub` and `Mul`, must be pure, and a function is pure only when none of its parameters, the receiver included, is a resource. An `impl` of one of them for a resource type gives a method whose receiver is that resource, so it cannot be pure.
+
+**Example.** `impl Add for Tally { fn add(self, other: Tally) -> Tally { … } }` where `Tally` is a `resource type`.
+
+**Fix.** remove the `impl` and give the type a plain method instead, as in `impl Tally { fn plus(self, other: Tally) -> Tally { … } }`, called as `a.plus(b)`.
+
+**Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
+
+**Look it up.** `agl explain type-operator-not-pure`
 
 ## `type-bound-not-satisfied` { #type-bound-not-satisfied }
 
