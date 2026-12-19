@@ -11,10 +11,15 @@
 //! that ends a connection is seen by its peer (NS-4). A file writer
 //! touches the file system only at `finish` (ST-2).
 
+use super::fs::{Parked, abandon, submit, wait_job};
 use super::{Entry, arg, bytes, int_arg, text, unchecked, wrong};
 use crate::eval::{Eval, Interp, internal};
+use crate::host::fs::{Staged, fault, read_some};
+use crate::host::poll::JobId;
 use crate::value::{ResId, Text, Value};
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
+use rustix::fd::OwnedFd;
+use rustix::io::Errno;
 use std::sync::Arc;
 
 /// The buffer a reader or a writer has unless `sized` says (ST-3).
@@ -71,6 +76,8 @@ enum Src {
     /// A file as it was at `open`. Each refill runs in the running scope
     /// (ST-6).
     File(Memory),
+    /// A file under the real `Io` (design 846), read in helper jobs.
+    Host(HostSrc),
     Memory(Memory),
     /// Another reader, which this one owns.
     Reader(Arc<ResId>),
@@ -103,6 +110,60 @@ enum Snk {
         drain: FuncId,
         finish: FuncId,
     },
+    /// A file under the real `Io` (design 846): its staged temporary file,
+    /// `None` once a drain failed or was cut short, which unlinked it
+    /// (ST-17); and the path as written.
+    Host {
+        staged: Option<Staged>,
+        shown: String,
+    },
+}
+
+/// A real file a reader reads (design 846): its descriptor, or the job
+/// that has it, which a `fill` cut short leaves for the next (AR-19);
+/// bytes a job read past what its `fill` asked for; the path as written.
+#[derive(Debug)]
+pub(crate) struct HostSrc {
+    fd: Option<OwnedFd>,
+    pending: Option<JobId>,
+    spare: Vec<u8>,
+    shown: String,
+}
+
+/// A reader over the real file `fd`, opened as `shown`.
+pub(crate) fn host_reader(i: &mut Interp<'_>, fd: OwnedFd, shown: String) -> Value {
+    let src = Src::Host(HostSrc {
+        fd: Some(fd),
+        pending: None,
+        spare: Vec::new(),
+        shown,
+    });
+    alloc(i, Res::Reader(Reader::over(src, BUFFER)))
+}
+
+/// A writer staging to `staged`, published at `finish` as `shown`.
+pub(crate) fn host_writer(i: &mut Interp<'_>, staged: Staged, shown: String) -> Value {
+    let sink = Snk::Host {
+        staged: Some(staged),
+        shown,
+    };
+    alloc(i, Res::Writer(Writer::over(sink, BUFFER)))
+}
+
+/// The helper job a real file reader `r` left pending, which goes with it.
+pub(crate) fn host_job(r: &Res) -> Option<JobId> {
+    match r {
+        Res::Reader(Reader {
+            src: Src::Host(h), ..
+        }) => h.pending,
+        _ => None,
+    }
+}
+
+/// `stream.File(cause)` for host fault `f`.
+fn file_error(i: &Interp<'_>, f: crate::host::fs::Fault) -> Eval<Value> {
+    let cause = super::fs::fs_error(i, f)?;
+    error(i, "File", vec![cause])
 }
 
 /// The outcome of a stream operation: `Err` holds the program's error
@@ -281,14 +342,96 @@ pub(crate) fn read_chunk(i: &mut Interp<'_>, id: u32, max: usize, loc: Loc) -> G
 /// one too: the outer owns it.
 pub(crate) fn close_reader(i: &mut Interp<'_>, id: u32) -> Eval<()> {
     let mut id = id;
-    while let Res::Reader(Reader {
-        src: Src::Reader(inner),
-        ..
-    }) = take(i, id)?
-    {
-        id = inner.0;
+    loop {
+        let r = take(i, id)?;
+        if let Some(j) = host_job(&r) {
+            abandon(i, j);
+        }
+        match r {
+            Res::Reader(Reader {
+                src: Src::Reader(inner),
+                ..
+            }) => id = inner.0,
+            _ => return Ok(()),
+        }
     }
-    Ok(())
+}
+
+impl HostSrc {
+    /// Up to `max` bytes of the file, read by a helper job the running
+    /// task parks on; a `fill` cut short leaves the job for the next.
+    fn fill(&mut self, i: &mut Interp<'_>, max: usize, loc: Loc) -> Got<Option<Vec<u8>>> {
+        if !self.spare.is_empty() {
+            let n = max.min(self.spare.len());
+            let rest = self.spare.split_off(n);
+            return Ok(Ok(Some(std::mem::replace(&mut self.spare, rest))));
+        }
+        let j = match (self.pending.take(), self.fd.take()) {
+            (Some(j), _) => j,
+            (None, Some(fd)) => submit(i, move || {
+                let r = read_some(&fd, max);
+                (fd, r)
+            })?,
+            (None, None) => return internal("a file reader with no descriptor"),
+        };
+        let scope = i.scope;
+        match wait_job::<(OwnedFd, Result<Vec<u8>, Errno>)>(i, j, scope, loc)? {
+            Parked::Cut => {
+                self.pending = Some(j);
+                Ok(Err(cancelled(i)))
+            }
+            Parked::Done((fd, r)) => {
+                self.fd = Some(fd);
+                match r {
+                    Ok(b) if b.is_empty() => Ok(Ok(None)),
+                    Ok(mut b) => {
+                        if b.len() > max {
+                            self.spare = b.split_off(max);
+                        }
+                        Ok(Ok(Some(b)))
+                    }
+                    Err(e) => Ok(Err(file_error(i, fault(e, &self.shown))?)),
+                }
+            }
+        }
+    }
+}
+
+/// A real file sink's drain: `data` appended to the staged file by a
+/// helper job. Failed or cut short, the staged file goes (ST-17).
+fn host_drain(
+    i: &mut Interp<'_>,
+    staged: &mut Option<Staged>,
+    shown: &str,
+    data: Vec<u8>,
+    loc: Loc,
+) -> Got<()> {
+    if i.io_point(i.scope, loc)? {
+        *staged = None;
+        return Ok(Err(cancelled(i)));
+    }
+    let Some(mut s) = staged.take() else {
+        return internal("a drain of a file writer whose file is gone");
+    };
+    let j = submit(i, move || {
+        let r = s.write(&data);
+        (s, r)
+    })?;
+    let scope = i.scope;
+    match wait_job::<(Staged, Result<(), Errno>)>(i, j, scope, loc)? {
+        Parked::Cut => {
+            abandon(i, j);
+            Ok(Err(cancelled(i)))
+        }
+        Parked::Done((s, Ok(()))) => {
+            *staged = Some(s);
+            Ok(Ok(()))
+        }
+        Parked::Done((s, Err(e))) => {
+            drop(s);
+            Ok(Err(file_error(i, fault(e, shown))?))
+        }
+    }
 }
 
 // ---- sources ----
@@ -302,6 +445,12 @@ impl Src {
                     return Ok(Err(cancelled(i)));
                 }
                 Ok(Ok(mem.take(max)))
+            }
+            Src::Host(h) => {
+                if i.io_point(i.scope, loc)? {
+                    return Ok(Err(cancelled(i)));
+                }
+                h.fill(i, max, loc)
             }
             Src::Memory(m) => Ok(Ok(m.take(max))),
             Src::Reader(h) => with_reader(i, h.0, |i, r| r.read(i, max, loc)),
@@ -500,6 +649,7 @@ impl Snk {
                 Ok(Ok(()))
             }
             Snk::Writer(h) => with_writer(i, h.0, |i, w| w.write(i, data, loc)),
+            Snk::Host { staged, shown } => host_drain(i, staged, shown, data, loc),
             Snk::Net(n) => n.drain(i, data, loc),
             Snk::Package { value, drain, .. } => {
                 let rest = vec![Value::Bytes(Text::new(data))];
@@ -526,6 +676,20 @@ impl Snk {
                 match published? {
                     Ok(()) => Ok(Ok(())),
                     Err(cause) => Ok(Err(error(i, "File", vec![cause])?)),
+                }
+            }
+            // Past its io point, the rename that publishes runs on the
+            // worker and is never cut short (AR-31).
+            Snk::Host { staged, shown } => {
+                if i.io_point(i.scope, loc)? {
+                    return Ok(Err(cancelled(i)));
+                }
+                let Some(s) = staged else {
+                    return internal("a finish of a file writer whose file is gone");
+                };
+                match s.publish(&shown) {
+                    Ok(()) => Ok(Ok(())),
+                    Err(f) => Ok(Err(file_error(i, f)?)),
                 }
             }
             Snk::Net(n) => n.finish(i, loc),

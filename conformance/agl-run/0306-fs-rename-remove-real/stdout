@@ -1,0 +1,12 @@
+rename: ok
+rename over a file: ok
+a
+rename a directory onto one: Exists("w/d2")
+rename a missing file: NotFound("w/missing")
+rename under itself: Denied("w/c/g")
+rename into a missing directory: NotFound("w/none/c")
+rename into a missing directory in a view: NotFound("none/c")
+remove a file: ok
+remove an empty directory: ok
+remove a full directory: Failed("directory not empty")
+left: d1

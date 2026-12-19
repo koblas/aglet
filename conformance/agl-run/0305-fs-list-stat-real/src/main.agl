@@ -1,0 +1,53 @@
+module app
+
+import std.fs
+import std.time
+
+// `make_dir`, `list` and `stat` under the real `Io` (design 846): a list
+// is sorted by name; `modified` falls between two clock readings; each
+// call on a missing path is `NotFound` with the path as written.
+fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  let before = io.clock.now()
+  io.clock.sleep(time.ms(50))?
+  io.fs.write_string("d/b.txt", content: "bee")?
+  io.fs.write_string("d/a.txt", content: "a")?
+  io.fs.make_dir("d/c")?
+  io.clock.sleep(time.ms(50))?
+  let after = io.clock.now()
+  for e in io.fs.list("d")? {
+    let size = if e.is_dir { "dir" } else { f"{e.size}" }
+    io.console.print(f"listed: {e.name} {size}")?
+  }
+  let f = io.fs.stat("d/b.txt")?
+  io.console.print(f"stat: {f.name} {f.size} {f.is_dir}")?
+  io.console.print(f"modified between: {before <= f.modified && f.modified <= after}")?
+  let d = io.fs.stat("d/c")?
+  io.console.print(f"stat: {d.name} {d.is_dir}")?
+  match io.fs.stat("d/none") {
+    Ok(_) => io.console.print("stat missing: found")?,
+    Err(e) => io.console.print(f"stat missing: {e}")?,
+  }
+  match io.fs.list("none") {
+    Ok(_) => io.console.print("list missing: found")?,
+    Err(e) => io.console.print(f"list missing: {e}")?,
+  }
+  say(io, "remove missing", io.fs.remove("d/none"))?
+  match io.fs.open("d/none") {
+    Ok(r) => {
+      r.close()
+      io.console.print("open missing: opened")?
+    },
+    Err(e) => io.console.print(f"open missing: {e}")?,
+  }
+  say(io, "make_dir under a missing parent", io.fs.make_dir("none/x"))?
+  return Ok(())
+}

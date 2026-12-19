@@ -1,0 +1,43 @@
+module app
+
+import std.time
+
+// A file call that waits (design 846, AR-31): standard input is a pipe held
+// open with nothing in it. A whole-file read of it, and a `fill` on a reader
+// over it, each park their task while another task prints, and a deadline
+// cuts each one short.
+fn ticker(t: Io) -> Result<(), Cancelled> {
+  for i in 0..<3 {
+    t.clock.sleep(time.ms(50))?
+    t.console.print(f"tick {i}")?
+  }
+  return Ok(())
+}
+
+fn fill_once(io: Io) -> Bool {
+  match io.fs.open("/dev/stdin") {
+    Ok(r) => {
+      var buf = Bytes.empty()
+      let got = r.fill(mut buf, max: 8).is_ok()
+      r.close()
+      got
+    },
+    Err(_) => false,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let tk = g.spawn(fn(t) { ticker(t) })
+    match g.io.within(time.ms(300), fn(inner) { inner.fs.read_string("/dev/stdin").is_ok() }) {
+      Finished(v) => g.io.console.print(f"read finished {v}")?,
+      TimedOut => g.io.console.print("read timed out")?,
+    }
+    match g.io.within(time.ms(300), fn(inner) { fill_once(inner) }) {
+      Finished(v) => g.io.console.print(f"fill finished {v}")?,
+      TimedOut => g.io.console.print("fill timed out")?,
+    }
+    return tk.join()
+  })?
+  return Ok(())
+}

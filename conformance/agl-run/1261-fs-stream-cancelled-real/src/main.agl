@@ -1,0 +1,40 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+fn reader(io: Io) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = io.fs.open("/dev/stdin")?
+  var buf = Bytes.empty()
+  let got = r.fill(mut buf, max: 8)
+  r.close()
+  let said = if got.is_err() { "reader cut short" } else { "reader read" }
+  match io.shielded(time.ms(500), fn(s) { s.console.print(said) }) {
+    Finished(p) => p?,
+    TimedOut => return Err(Cancelled),
+  }
+  return Ok(())
+}
+
+// A task parked in `fill` on a real file (design 846, AR-31): standard
+// input is a pipe held open with nothing in it. A deadline over the group
+// cancels the group's scope, which cuts the reader's `fill` short; the
+// reader reports it from a shielded scope, `join` gets its
+// `Err(Cancelled)`, and `main` returns `Err(Cancelled)`: status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = io.within(time.ms(50), fn(inner) -> Result<(), fs.Error | stream.Error | Cancelled> {
+    inner.group(fn(g) -> Result<(), fs.Error | stream.Error | Cancelled> {
+      let rd = g.spawn(fn(t) { reader(t) })
+      return rd.join()
+    })
+  })
+  match r {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => {
+      io.console.print("timed out")?
+      return Err(Cancelled)
+    },
+  }
+  return Ok(())
+}

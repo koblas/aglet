@@ -1,0 +1,10 @@
+kept
+4 1 4
+4
+write_string: Denied("r/a.txt")
+write_bytes: Denied("r/b.bin")
+make_dir: Denied("r/d")
+remove: Denied("r/a.txt")
+rename: Denied("r/a.txt")
+create: Denied("r/new.txt")
+kept

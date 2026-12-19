@@ -1,0 +1,43 @@
+module app
+
+import std.fs
+import std.stream
+
+// `read_only` under the real `Io` (design 846): every read goes through;
+// every write and `create` is `Denied` with the path as written.
+fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("r")?
+  io.fs.write_string("r/a.txt", content: "kept")?
+  let ro = io.fs.read_only()
+  io.console.print(ro.read_string("r/a.txt")?)?
+  let b = ro.read_bytes("r/a.txt")?
+  let n = ro.list("r")?.len()
+  let st = ro.stat("r/a.txt")?
+  io.console.print(f"{b.len()} {n} {st.size}")?
+  let rd = ro.open("r/a.txt")?
+  let all = rd.read_all(max: 64)?
+  io.console.print(f"{all.len()}")?
+  rd.close()
+  say(io, "write_string", ro.write_string("r/a.txt", content: "no"))?
+  say(io, "write_bytes", ro.write_bytes("r/b.bin", "no".to_bytes()))?
+  say(io, "make_dir", ro.make_dir("r/d"))?
+  say(io, "remove", ro.remove("r/a.txt"))?
+  say(io, "rename", ro.rename(from: "r/a.txt", to: "r/c.txt"))?
+  match ro.create("r/new.txt") {
+    Ok(w) => {
+      w.finish()?
+      io.console.print("create: ok")?
+    },
+    Err(e) => io.console.print(f"create: {e}")?,
+  }
+  io.console.print(io.fs.read_string("r/a.txt")?)?
+  return Ok(())
+}

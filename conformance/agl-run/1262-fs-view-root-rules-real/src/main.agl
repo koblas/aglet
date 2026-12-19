@@ -1,0 +1,47 @@
+module app
+
+import std.fs
+
+// SM-17's rules at real view roots (design 846, AR-28): a root is a
+// directory to every write, whatever is there; reads report what is there.
+// The rules hold on the path as written, before any lookup: under a missing
+// root, nested or not, and at the world's `.`, where `remove(".")` is
+// `Denied`, which `main` returns: status 1.
+fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("a")?
+  io.fs.write_string("a/x", content: "x")?
+  io.fs.write_string("f", content: "file")?
+  let a = io.fs.dir("a")
+  say(io, "write at a directory root", a.write_string(".", content: "no"))?
+  say(io, "make_dir at a directory root", a.make_dir("."))?
+  say(io, "rename onto a directory root", a.rename(from: "x", to: "."))?
+  say(io, "remove a directory root", a.remove("."))?
+  let f = io.fs.dir("f")
+  say(io, "write at a file root", f.write_string(".", content: "no"))?
+  let text = f.read_string(".")?
+  io.console.print(f"read at a file root: {text}")?
+  let gone = io.fs.dir("gone")
+  say(io, "make_dir at a missing root", gone.make_dir("."))?
+  match gone.stat(".") {
+    Ok(e) => io.console.print(f"stat at a missing root: {e.name}")?,
+    Err(e) => io.console.print(f"stat at a missing root: {e}")?,
+  }
+  say(io, "rename onto a file root", f.rename(from: "x", to: "."))?
+  say(io, "rename onto a missing root", gone.rename(from: "x", to: "."))?
+  say(io, "rename onto the world's root", io.fs.rename(from: "nope", to: "."))?
+  say(io, "rename a file onto the world's root", io.fs.rename(from: "f", to: "."))?
+  let nested = gone.dir("x")
+  say(io, "make_dir at a nested missing root", nested.make_dir("."))?
+  say(io, "write at a nested missing root", nested.write_string(".", content: "no"))?
+  say(io, "make_dir two levels under a real view", a.dir("gone").dir("y").make_dir("."))?
+  io.fs.remove(".")?
+  return Ok(())
+}

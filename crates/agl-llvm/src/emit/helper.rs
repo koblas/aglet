@@ -96,6 +96,11 @@ pub(super) enum Helper {
     JsonDec(agl_ir::CodecId),
     /// As [`Helper::JsonDec`], for `json.Value` with no codec (`parse`).
     JsonValue,
+    /// `void (i32 variant, ptr field, ptr out)`, the type `stream.Error |
+    /// Cancelled`: writes `stream.File(fs.<variant>(field))` to `out`,
+    /// taking the string at `field`; `variant` numbered as `agl-rt`'s
+    /// outcomes, 1 to 4 ([`Fn::file_error_body`]; design 846).
+    FileError,
 }
 
 impl Module<'_> {
@@ -946,6 +951,14 @@ impl Fn<'_, '_> {
             Helper::JsonEnc(c) => {
                 me.json_enc_body(&t, c)?;
                 ("void @h{k}(ptr %w, ptr %p)", None, "ret void".to_string())
+            }
+            Helper::FileError => {
+                me.file_error_body(&t)?;
+                (
+                    "void @h{k}(i32 %v, ptr %s, ptr %out)",
+                    None,
+                    "ret void".to_string(),
+                )
             }
             Helper::JsonDec(_) | Helper::JsonValue => {
                 let c = match kind {

@@ -1,0 +1,4 @@
+error: NotFound("data.txt")
+  return trace:
+    src/main.agl:9:14  read_string
+    src/main.agl:9:43  ?

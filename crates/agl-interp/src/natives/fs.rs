@@ -5,10 +5,20 @@
 //! as it was at `open`, and a writer publishes it only at `finish`
 //! (decision ST-2).
 
+//!
+//! Under the real `Io` each member goes to the host instead (design 846;
+//! `host/fs.rs`): an io point, then the data work as a helper job the task
+//! parks on, then any publishing step on the worker. A call cut short
+//! while parked gives `Err(Cancelled)` and publishes nothing (AR-31).
+
 use super::{Entry, bytes, cap, text};
-use crate::eval::{Eval, Flow, Interp};
+use crate::eval::{Eval, Flow, Interp, internal};
+use crate::host::fs::{self as hfs, Lens, Place};
+use crate::host::poll::JobId;
+use crate::sched::{HostWait, Wait};
 use crate::value::{Cap, Text, Value};
 use crate::world::{self, Node};
+use agl_ir::Loc;
 use std::sync::Arc;
 
 /// What a file operation failed with: an `fs.Error` variant and its
@@ -51,7 +61,13 @@ fn run(
     if i.io_point(c.scope, here)? {
         return Ok(i.cancelled());
     }
-    match op(i, &c) {
+    let r = op(i, &c);
+    give(i, r)
+}
+
+/// The program's `Result` of an operation's outcome `r`.
+fn give(i: &mut Interp<'_>, r: Done) -> Eval<Value> {
+    match r {
         Ok(v) => Ok(i.result(Ok(v))),
         Err(Fault::Fs(variant, field)) => {
             let e = i.std_value("fs.Error", variant, vec![Value::string(&field)])?;
@@ -173,27 +189,206 @@ fn text_of(data: &[u8]) -> Result<Value, Fault> {
     }
 }
 
+// ---- the real `Fs` (design 846) ----
+
+/// What capability `args[0]` sees when it is the real `Io`'s `Fs`: a
+/// simulated world's never is (TS-R1).
+fn real(i: &Interp<'_>, args: &[Value]) -> Eval<Option<Lens>> {
+    let c = cap(args, 0)?;
+    Ok((i.world.real.is_some() && c.world == 0).then(|| Lens {
+        place: c.place.clone(),
+        read_only: c.read_only,
+    }))
+}
+
+fn host_fault(f: hfs::Fault) -> Fault {
+    Fault::Fs(f.variant, f.field)
+}
+
+/// The `fs.Error` value of host fault `f`.
+pub(super) fn fs_error(i: &Interp<'_>, f: hfs::Fault) -> Eval<Value> {
+    i.std_value("fs.Error", f.variant, vec![Value::string(&f.field)])
+}
+
+/// How a wait on a helper job ended.
+pub(super) enum Parked<T> {
+    Done(T),
+    /// The scope was cancelled while it waited; the job still runs.
+    Cut,
+}
+
+/// Starts `job` on a helper thread (design 844). A poller that cannot be
+/// made stops the run with an internal error (INV-11).
+pub(super) fn submit<T: Send + 'static>(
+    i: &mut Interp<'_>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Eval<JobId> {
+    let host = match i.world.host() {
+        Ok(h) => h,
+        Err(e) => return internal(&format!("the host poller could not be made: {e}")),
+    };
+    let boxed = move || -> crate::host::poll::Done { Box::new(job()) };
+    match host.poller.submit(boxed) {
+        Ok(j) => Ok(j),
+        Err(e) => internal(&format!("no helper thread for a host job: {e}")),
+    }
+}
+
+/// Parks the running task through `scope` until job `j` hands back its
+/// `T`, or the scope is cancelled.
+pub(super) fn wait_job<T: 'static>(
+    i: &mut Interp<'_>,
+    j: JobId,
+    scope: u32,
+    loc: Loc,
+) -> Eval<Parked<T>> {
+    loop {
+        let host = match i.world.host() {
+            Ok(h) => h,
+            Err(e) => return internal(&format!("the host poller could not be made: {e}")),
+        };
+        if let Some(why) = &host.broken {
+            return internal(&why.clone());
+        }
+        if let Some(d) = host.poller.take(j) {
+            return match d.downcast::<T>() {
+                Ok(v) => Ok(Parked::Done(*v)),
+                Err(_) => internal("a host job handed back another type"),
+            };
+        }
+        i.switch(Wait::Host(HostWait::Job(j)), scope, loc)?;
+        i.world.sync();
+        if i.world.blocked(scope) {
+            return Ok(Parked::Cut);
+        }
+    }
+}
+
+/// Gives up job `j`: its result is dropped when it arrives, closing its
+/// descriptors and unlinking its temporary file.
+pub(super) fn abandon(i: &mut Interp<'_>, j: JobId) {
+    if let Some(h) = i.world.host.as_mut() {
+        h.poller.abandon(j);
+    }
+}
+
+/// One real `Fs` call: its io point, then `job` on a helper thread while
+/// the task parks, then `done` on what it gave, on the worker. Cut short,
+/// the job is abandoned and the call gives `Err(Cancelled)`.
+fn real_job<T: Send + 'static>(
+    i: &mut Interp<'_>,
+    args: &[Value],
+    job: impl FnOnce() -> Result<T, hfs::Fault> + Send + 'static,
+    done: impl FnOnce(&mut Interp<'_>, T) -> Done,
+) -> Eval<Value> {
+    let scope = cap(args, 0)?.scope;
+    let here = i.here;
+    if i.io_point(scope, here)? {
+        return Ok(i.cancelled());
+    }
+    let j = submit(i, job)?;
+    let r = match wait_job::<Result<T, hfs::Fault>>(i, j, scope, here)? {
+        Parked::Done(r) => r,
+        Parked::Cut => {
+            abandon(i, j);
+            return Ok(i.cancelled());
+        }
+    };
+    let out = match r {
+        Ok(v) => done(i, v),
+        Err(f) => Err(host_fault(f)),
+    };
+    give(i, out)
+}
+
+/// One real `Fs` call that only publishes: its io point, then `op` on the
+/// worker (AR-31).
+fn real_now(
+    i: &mut Interp<'_>,
+    args: &[Value],
+    op: impl FnOnce() -> Result<(), hfs::Fault>,
+) -> Eval<Value> {
+    run(i, args, 0, |_, _| {
+        op().map(|()| Value::Unit).map_err(host_fault)
+    })
+}
+
+/// A whole-file write under the real `Io`: staged in a job, published on
+/// the worker.
+fn real_write(
+    i: &mut Interp<'_>,
+    args: &[Value],
+    l: Lens,
+    p: String,
+    data: Arc<[u8]>,
+) -> Eval<Value> {
+    let q = p.clone();
+    real_job(
+        i,
+        args,
+        move || hfs::stage(&l, &q, &data),
+        move |_, s| s.publish(&p).map(|()| Value::Unit).map_err(host_fault),
+    )
+}
+
+fn host_entry(i: &mut Interp<'_>, e: hfs::Info) -> Done {
+    let fields = vec![
+        Value::string(&e.name),
+        Value::int(usize::try_from(e.size).unwrap_or(usize::MAX)),
+        Value::Bool(e.is_dir),
+        Value::Instant(e.modified),
+    ];
+    Ok(i.std_value("fs.Entry", "", fields)?)
+}
+
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Fs"], "read_string", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            return real_job(i, a, move || hfs::read(&l, &p), |_, b| text_of(&b));
+        }
         run(i, a, 0, |i, c| text_of(&read(i, c, &p)?))
     }),
     Entry(&["Fs"], "read_bytes", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            let job = move || hfs::read(&l, &p);
+            return real_job(i, a, job, |_, b| Ok(Value::Bytes(Text::new(b))));
+        }
         run(i, a, 0, |i, c| Ok(Value::Bytes(Text::of(read(i, c, &p)?))))
     }),
     Entry(&["Fs"], "write_string", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
         let data = text(a, 2)?.to_shared();
+        if let Some(l) = real(i, a)? {
+            return real_write(i, a, l, p, data);
+        }
         run(i, a, 0, |i, c| write(i, c, &p, data).map(|()| Value::Unit))
     }),
     Entry(&["Fs"], "write_bytes", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
         let data = bytes(a, 2)?.to_shared();
+        if let Some(l) = real(i, a)? {
+            return real_write(i, a, l, p, data);
+        }
         run(i, a, 0, |i, c| write(i, c, &p, data).map(|()| Value::Unit))
     }),
     Entry(&["Fs"], "list", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            return real_job(
+                i,
+                a,
+                move || hfs::list(&l, &p),
+                |i, es| {
+                    let mut out = Vec::with_capacity(es.len());
+                    for e in es {
+                        out.push(host_entry(i, e)?);
+                    }
+                    Ok(Value::list(out))
+                },
+            );
+        }
         let found = run(i, a, 0, |i, c| {
             let at = path(c, &p)?;
             match i.world.files.get(&at) {
@@ -212,6 +407,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "stat", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            return real_job(i, a, move || hfs::stat(&l, &p), host_entry);
+        }
         run(i, a, 0, |i, c| {
             let at = path(c, &p)?;
             let Some(n) = i.world.files.get(&at).cloned() else {
@@ -222,6 +420,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "remove", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            return real_now(i, a, || hfs::remove(&l, &p));
+        }
         run(i, a, 0, |i, c| {
             let at = writable(c, &p)?;
             // A view's root, the world's included, is not the view's to
@@ -242,6 +443,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "make_dir", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            return real_now(i, a, || hfs::make_dir(&l, &p));
+        }
         run(i, a, 0, |i, c| {
             let at = writable(c, &p)?;
             if is_root(c, &at) || i.world.files.contains_key(&at) {
@@ -261,6 +465,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Fs"], "rename", |i, _, a, _| {
         let from = text(a, 1)?.str().to_string();
         let to = text(a, 2)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            return real_now(i, a, || hfs::rename(&l, &from, &to));
+        }
         run(i, a, 0, |i, c| {
             let src = writable(c, &from)?;
             let dst = writable(c, &to)?;
@@ -306,6 +513,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "open", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            let q = p.clone();
+            let job = move || hfs::open(&l, &q);
+            return real_job(i, a, job, |i, fd| Ok(super::stream::host_reader(i, fd, p)));
+        }
         run(i, a, 0, |i, c| {
             let data = read(i, c, &p)?;
             Ok(super::stream::file_reader(i, data))
@@ -313,6 +525,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "create", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
+        if let Some(l) = real(i, a)? {
+            let q = p.clone();
+            let job = move || hfs::stage(&l, &q, &[]);
+            return real_job(i, a, job, |i, s| Ok(super::stream::host_writer(i, s, p)));
+        }
         run(i, a, 0, |i, c| {
             let at = creatable(i, c, &p)?;
             Ok(super::stream::file_writer(i, at, p.clone()))
@@ -324,7 +541,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         // A view of a path above the root sees nothing: each use of it is
         // `Denied`.
         let root = c.root.as_deref().and_then(|r| world::resolve(r, p));
-        Ok(Value::Cap(Arc::new(Cap { root, ..c.clone() })))
+        // Under the real `Io` a view is a path (design 846).
+        let place = Some(Arc::new(match &c.place {
+            None => Place::of(p),
+            Some(pl) => pl.under(p),
+        }));
+        Ok(Value::Cap(Arc::new(Cap {
+            root,
+            place,
+            ..c.clone()
+        })))
     }),
     Entry(&["Fs"], "read_only", |_, _, a, _| {
         let c = cap(a, 0)?;

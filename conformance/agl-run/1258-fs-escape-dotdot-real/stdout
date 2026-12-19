@@ -1,0 +1,3 @@
+read above the root: Denied("../x")
+open above the root: Denied("../x")
+read above a leading slash: Denied("/../x")

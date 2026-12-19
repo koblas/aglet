@@ -94,6 +94,10 @@ pub(crate) struct Poller {
     shared: Arc<Shared>,
     /// The jobs that finished, with what they handed back, until taken.
     done: BTreeMap<JobId, Done>,
+    /// The jobs no caller waits for: what each hands back is dropped as it
+    /// arrives, which closes its descriptors and unlinks its temporary
+    /// file (design 846).
+    abandoned: BTreeSet<JobId>,
     next_watch: usize,
     next_job: u64,
 }
@@ -126,6 +130,7 @@ impl Poller {
             ready: BTreeSet::new(),
             shared,
             done: BTreeMap::new(),
+            abandoned: BTreeSet::new(),
             next_watch: 0,
             next_job: 0,
         })
@@ -247,9 +252,19 @@ impl Poller {
         }
         // The waker is edge-triggered too: every finished job is taken.
         while let Ok((id, out)) = self.recv.try_recv() {
-            self.done.insert(id, out);
+            if !self.abandoned.remove(&id) {
+                self.done.insert(id, out);
+            }
         }
         Ok(())
+    }
+
+    /// Gives up job `j`: what it hands back, now or when it finishes, is
+    /// dropped unseen.
+    pub(crate) fn abandon(&mut self, j: JobId) {
+        if self.done.remove(&j).is_none() {
+            self.abandoned.insert(j);
+        }
     }
 
     /// Whether `w` was reported ready and its token not yet taken.

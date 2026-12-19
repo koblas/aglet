@@ -885,6 +885,12 @@ impl World {
     /// `r`'s abandon action: dropping it discards what it holds and ends
     /// its side of a connection (NS-4); a listener also drops its backlog.
     fn abandon(&mut self, r: crate::natives::stream::Res) {
+        // A real file reader's pending job goes with it (design 846).
+        if let Some(j) = crate::natives::stream::host_job(&r)
+            && let Some(h) = &mut self.host
+        {
+            h.poller.abandon(j);
+        }
         if let crate::natives::stream::Res::Listener(l) = r {
             crate::natives::net::close_listener(self, &l);
         }

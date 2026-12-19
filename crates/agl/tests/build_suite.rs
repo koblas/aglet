@@ -19,6 +19,9 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+mod common;
+
+use common::Scratch;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -330,6 +333,10 @@ fn check(
         stats.set_extension("stats");
         let _ = std::fs::remove_file(&stats);
         let mut run = with_env(program(case, &exe), case, name, &[]);
+        let scratch = Scratch::of(case, "build");
+        if let Some(s) = &scratch {
+            run.current_dir(&s.0);
+        }
         // `with_env` clears the environment; the counters go to a
         // file, never stdout or stderr (BK-20).
         run.env("AGL_RT_STATS", &stats).args(args.lines());

@@ -1,0 +1,14 @@
+module app
+
+import std.fs
+
+// A write through a real read-only view is `Denied` (design 846); `main`
+// returns it: status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("a.txt", content: "kept")?
+  let ro = io.fs.read_only()
+  io.console.print(ro.read_string("a.txt")?)?
+  ro.write_string("a.txt", content: "lost")?
+  io.console.print("unreachable")?
+  return Ok(())
+}

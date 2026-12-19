@@ -1,0 +1,46 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// A writer left on a `?` exit publishes nothing (ST-1); a writer whose
+// `flush` was cut short in a cancelled scope is broken: a later `write` and
+// `finish` give `Cancelled` again (ST-17), and it publishes nothing. Each
+// directory then removes, so no staged file was left (design 846); `main`
+// returns the read of the file that never came: status 1.
+fn dropped(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("p/a")?
+  w.write_string("lost")?
+  w.flush()?
+  let _ = files.read_string("p/nope")?
+  return w.finish()
+}
+
+fn say(io: Io, what: String, r: Result<(), fs.Error | stream.Error | Cancelled>)
+  -> Result<(), Cancelled>
+{
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("p")?
+  say(io, "dropped writer", dropped(io.fs))?
+  say(io, "remove its directory", io.fs.remove("p"))?
+  io.fs.make_dir("o")?
+  let w = io.fs.create("o/b")?
+  w.write_string("y")?
+  let _ = io.within(time.ms(20), fn(inner) {
+    inner.clock.sleep(time.ms(500)).or(())
+    return w.flush().is_ok()
+  })
+  say(io, "write after", w.write_string("z"))?
+  say(io, "finish after", w.finish())?
+  say(io, "remove its directory", io.fs.remove("o"))?
+  io.console.print(io.fs.read_string("o/b")?)?
+  return Ok(())
+}

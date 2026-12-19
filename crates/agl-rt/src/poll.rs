@@ -387,6 +387,13 @@ struct Finished {
     arg: *mut u8,
 }
 
+/// A job given up while it ran, and the drop its record gets.
+#[derive(Clone, Copy)]
+struct Abandoned {
+    id: u64,
+    drop: extern "C" fn(*mut u8),
+}
+
 /// The record a helper thread gets: what it runs, on what, and where it
 /// says it is done.
 #[repr(C)]
@@ -406,6 +413,9 @@ pub(crate) struct Poller {
     /// The tokens reported ready and not yet taken.
     ready: Grow<u32>,
     done: Grow<Finished>,
+    /// Jobs given up while they ran, each with the drop its record gets
+    /// when it arrives.
+    abandoned: Grow<Abandoned>,
     next_job: u64,
     /// Each level watch's readiness, by watch: the directions
     /// ([`Dir::bit`]) a wait reported since a task last parked there.
@@ -442,6 +452,7 @@ impl Poller {
             fds: Grow::new(),
             ready: Grow::new(),
             done: Grow::new(),
+            abandoned: Grow::new(),
             next_job: 0,
             levels: Grow::new(),
             broken: false,
@@ -600,8 +611,24 @@ impl Poller {
                 let (id, arg) = unsafe { ((*job).id, (*job).arg) };
                 // SAFETY: as above.
                 unsafe { free(job.cast()) };
-                self.done.push(Finished { id, arg });
+                let gone = self.abandoned.as_slice().iter().position(|a| a.id == id);
+                match gone.and_then(|at| self.abandoned.as_slice().get(at).map(|a| (at, a.drop))) {
+                    Some((at, drop)) => {
+                        remove(&mut self.abandoned, at);
+                        drop(arg);
+                    }
+                    None => self.done.push(Finished { id, arg }),
+                }
             }
+        }
+    }
+
+    /// Gives up job `j`: `drop` runs on its record, now if it finished,
+    /// else when it arrives, releasing what the job holds (design 846).
+    pub(crate) fn abandon(&mut self, j: u64, drop: extern "C" fn(*mut u8)) {
+        match self.take(j) {
+            Some(arg) => drop(arg),
+            None => self.abandoned.push(Abandoned { id: j, drop }),
         }
     }
 
@@ -934,6 +961,40 @@ mod tests {
         assert_eq!(p.take(j), Some(arg.cast()));
         assert_eq!(*v, 42);
         assert!(p.take(j).is_none());
+    }
+
+    extern "C" fn bump(p: *mut u8) {
+        std::thread::sleep(Duration::from_millis(10));
+        // SAFETY: the test's counter.
+        unsafe { &*p.cast::<std::sync::atomic::AtomicU64>() }.fetch_add(1, Ordering::SeqCst);
+    }
+
+    extern "C" fn drop_bump(p: *mut u8) {
+        // SAFETY: the test's counter.
+        unsafe { &*p.cast::<std::sync::atomic::AtomicU64>() }.fetch_add(100, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn an_abandoned_job_has_its_record_dropped_when_it_arrives_or_at_once() {
+        use std::sync::atomic::AtomicU64;
+        let mut p = Poller::new().unwrap();
+        let v = Box::new(AtomicU64::new(0));
+        let arg = (&raw const *v).cast_mut().cast::<u8>();
+        let j = p.submit(bump, arg).unwrap();
+        p.abandon(j, drop_bump);
+        while v.load(Ordering::SeqCst) < 100 {
+            assert!(p.wait(Some(10_000_000_000)));
+        }
+        assert_eq!(v.load(Ordering::SeqCst), 101);
+        assert!(!p.finished(j) && p.take(j).is_none());
+        // Already finished: dropped by the call.
+        let k = p.submit(bump, arg).unwrap();
+        while !p.finished(k) {
+            assert!(p.wait(Some(10_000_000_000)));
+        }
+        p.abandon(k, drop_bump);
+        assert_eq!(v.load(Ordering::SeqCst), 202);
+        assert!(!p.finished(k));
     }
 
     #[test]

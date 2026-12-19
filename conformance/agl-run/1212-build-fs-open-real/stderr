@@ -1,1 +1,0 @@
-src/main.agl:10:11: not built yet in the bootstrap interpreter: `Fs.open` under the real `Io` (decision AR-6)

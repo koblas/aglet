@@ -1,0 +1,64 @@
+module app
+
+import std.bytes
+import std.fs
+import std.stream
+
+// Error kinds of the real `Fs` (design 846, AR-29): `Exists`; a directory
+// read, opened or created is `is a directory` at the call; text that is not
+// UTF-8; and a `finish` whose path a directory took meanwhile, which `main`
+// returns: status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  match io.fs.make_dir("d") {
+    Ok(_) => io.console.print("make_dir twice: ok")?,
+    Err(e) => io.console.print(f"make_dir twice: {e}")?,
+  }
+  match io.fs.read_string("d") {
+    Ok(_) => io.console.print("read a directory: ok")?,
+    Err(e) => io.console.print(f"read a directory: {e}")?,
+  }
+  match io.fs.open("d") {
+    Ok(r) => {
+      r.close()
+      io.console.print("open a directory: ok")?
+    },
+    Err(e) => io.console.print(f"open a directory: {e}")?,
+  }
+  match io.fs.create("d") {
+    Ok(w) => {
+      w.finish()?
+      io.console.print("create a directory: ok")?
+    },
+    Err(e) => io.console.print(f"create a directory: {e}")?,
+  }
+  io.fs.write_bytes("bad.txt", bytes.from_hex("ff").or(Bytes.empty()))?
+  match io.fs.read_string("bad.txt") {
+    Ok(_) => io.console.print("read non-UTF-8: ok")?,
+    Err(e) => io.console.print(f"read non-UTF-8: {e}")?,
+  }
+  match io.fs.list("bad.txt") {
+    Ok(_) => io.console.print("list a file: ok")?,
+    Err(e) => io.console.print(f"list a file: {e}")?,
+  }
+  match io.fs.create("none/x") {
+    Ok(c) => io.console.print(f"create under a missing parent: finished {c.finish().is_ok()}")?,
+    Err(e) => io.console.print(f"create under a missing parent: {e}")?,
+  }
+  match io.fs.write_string("bad.txt/", content: "X") {
+    Ok(_) => io.console.print("write a file with a trailing slash: ok")?,
+    Err(e) => io.console.print(f"write a file with a trailing slash: {e}")?,
+  }
+  match io.fs.write_string("new/", content: "X") {
+    Ok(_) => io.console.print("write a new name with a trailing slash: ok")?,
+    Err(e) => io.console.print(f"write a new name with a trailing slash: {e}")?,
+  }
+  match io.fs.stat("new") {
+    Ok(_) => io.console.print("after it: new is there")?,
+    Err(e) => io.console.print(f"after it: {e}")?,
+  }
+  let w = io.fs.create("x")?
+  w.write_string("data")?
+  io.fs.make_dir("x")?
+  return w.finish()
+}
