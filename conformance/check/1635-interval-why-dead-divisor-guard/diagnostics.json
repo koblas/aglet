@@ -1,0 +1,75 @@
+[
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 6
+          }
+        }
+      },
+      {
+        "message": "the guard on line 7 proved it is not 0",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 7
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 9 ended it",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `s` may be zero; take it as `Positive`, or guard it, as in `if s != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 10
+      }
+    }
+  }
+]

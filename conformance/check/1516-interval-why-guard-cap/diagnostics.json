@@ -6,68 +6,68 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 8
+            "line": 15
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 8
-          }
-        }
-      },
-      {
-        "message": "the guard on line 24 proved at most 95",
-        "span": {
-          "end": {
-            "col": 12,
-            "line": 24
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 6,
-            "line": 24
-          }
-        }
-      },
-      {
-        "message": "the guard on line 21 proved at most 96",
-        "span": {
-          "end": {
-            "col": 12,
-            "line": 21
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 6,
-            "line": 21
-          }
-        }
-      },
-      {
-        "message": "the guard on line 18 proved at most 97",
-        "span": {
-          "end": {
-            "col": 12,
-            "line": 18
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 6,
-            "line": 18
-          }
-        }
-      },
-      {
-        "message": "the guard on line 15 proved at most 98",
-        "span": {
-          "end": {
-            "col": 12,
             "line": 15
+          }
+        }
+      },
+      {
+        "message": "the guard on line 31 proved at most 100",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 31
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 15
+            "line": 31
+          }
+        }
+      },
+      {
+        "message": "the guard on line 28 proved at most 99",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 28
+          }
+        }
+      },
+      {
+        "message": "the guard on line 25 proved at most 98",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 25
+          }
+        }
+      },
+      {
+        "message": "the guard on line 22 proved at most 97",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 22
           }
         }
       },
@@ -76,12 +76,12 @@
         "span": {
           "end": {
             "col": 12,
-            "line": 12
+            "line": 19
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 12
+            "line": 19
           }
         }
       }
@@ -97,12 +97,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 27
+                "line": 34
               },
               "file": "src/main.agl",
               "start": {
                 "col": 15,
-                "line": 27
+                "line": 34
               }
             }
           }
@@ -117,12 +117,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 27
+                "line": 34
               },
               "file": "src/main.agl",
               "start": {
                 "col": 15,
-                "line": 27
+                "line": 34
               }
             }
           }
@@ -146,12 +146,126 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 27
+        "line": 34
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 27
+        "line": 34
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`k` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 39
+          }
+        }
+      },
+      {
+        "message": "the guard on line 55 proved at most 200",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 55
+          }
+        }
+      },
+      {
+        "message": "the guard on line 40 proved 0 or more",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(k)",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "k.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "k",
+        "range": "0..=200"
+      }
+    ],
+    "message": "`k` may be more than 100",
+    "needed": {
+      "for": "`n: Pct` in `pct`",
+      "range": "0..=100"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 58
       }
     }
   },
@@ -162,40 +276,396 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 31
+            "line": 64
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 31
+            "line": 64
           }
         }
       },
       {
-        "message": "the guard on line 33 proved at most 1000",
+        "message": "the guard on line 65 proved 0 or more",
         "span": {
           "end": {
-            "col": 14,
-            "line": 33
+            "col": 12,
+            "line": 65
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 33
+            "line": 65
           }
         }
       },
       {
-        "message": "the assignment on line 36 ended it",
+        "message": "the assignment on line 67 ended it",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 67
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 67
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(s)",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.max(0)",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 68
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 77
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 77
+          }
+        }
+      },
+      {
+        "message": "the guard on line 85 proved 0 or more",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 85
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 85
+          }
+        }
+      },
+      {
+        "message": "the guard on line 78 proved at most 100",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 78
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 84 ended it",
         "span": {
           "end": {
             "col": 12,
-            "line": 36
+            "line": 84
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 36
+            "line": 84
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(s)",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": "0.."
+      }
+    ],
+    "message": "`s` may be more than 100",
+    "needed": {
+      "for": "`n: Pct` in `pct`",
+      "range": "0..=100"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 88
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 93
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 93
+          }
+        }
+      },
+      {
+        "message": "the guard on line 95 proved at most 100",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 95
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 95
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 96 ended it",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 96
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(s)",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 97
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 97
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "s.max(0)",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 97
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 97
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "s",
+        "range": ".."
+      }
+    ],
+    "message": "`s` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `need`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 97
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`s` is a var of type `Int`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 104
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 104
+          }
+        }
+      },
+      {
+        "message": "the guard on line 106 proved at most 1000",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 106
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 106
+          }
+        }
+      },
+      {
+        "message": "the assignment on line 109 ended it",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 109
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 109
           }
         }
       }
@@ -211,12 +681,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 37
+                "line": 110
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 37
+                "line": 110
               }
             }
           }
@@ -231,12 +701,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 37
+                "line": 110
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 37
+                "line": 110
               }
             }
           }
@@ -260,12 +730,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 37
+        "line": 110
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 37
+        "line": 110
       }
     }
   },
@@ -276,40 +746,40 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 31
+            "line": 104
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 31
+            "line": 104
           }
         }
       },
       {
-        "message": "the guard on line 38 proved at most 1000",
+        "message": "the guard on line 111 proved at most 1000",
         "span": {
           "end": {
             "col": 14,
-            "line": 38
+            "line": 111
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 38
+            "line": 111
           }
         }
       },
       {
-        "message": "the assignment on line 41 ended it",
+        "message": "the assignment on line 114 ended it",
         "span": {
           "end": {
             "col": 12,
-            "line": 41
+            "line": 114
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 41
+            "line": 114
           }
         }
       }
@@ -325,12 +795,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 42
+                "line": 115
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 42
+                "line": 115
               }
             }
           }
@@ -345,12 +815,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 42
+                "line": 115
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 42
+                "line": 115
               }
             }
           }
@@ -374,12 +844,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 42
+        "line": 115
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 42
+        "line": 115
       }
     }
   },
@@ -390,12 +860,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 47
+            "line": 120
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 47
+            "line": 120
           }
         }
       }
@@ -411,12 +881,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 49
+                "line": 122
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 49
+                "line": 122
               }
             }
           }
@@ -431,12 +901,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 49
+                "line": 122
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 49
+                "line": 122
               }
             }
           }
@@ -460,12 +930,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 49
+        "line": 122
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 49
+        "line": 122
       }
     }
   }

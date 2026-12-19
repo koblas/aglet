@@ -32,10 +32,18 @@ pub(super) struct Trace {
     base: Iv,
     root: Iv,
     root_name: String,
-    /// Whether a guard whose fact a change ended was cited.
-    dead: bool,
+    /// The cited guard whose fact a change ended: its index in `out`, and
+    /// whether its fact covered the bound the position needs.
+    dead: Option<(usize, bool)>,
     /// Whether the read is a divisor, so a "not 0" fact is cited.
     divisor: bool,
+    /// The range the read's position needs, when known: a dead guard whose
+    /// fact covered it is cited over a nearer one whose fact did not.
+    need: Option<Iv>,
+    /// The interval the live guards walked so far give, and whether one of
+    /// them gave "not 0": a guard is cited only when it tightens these.
+    known: Iv,
+    nonzero: bool,
     /// How many guards were cited, how many more narrowed the read but
     /// were not, past [`MAX_GUARDS`], and the first of those.
     cited: usize,
@@ -44,15 +52,34 @@ pub(super) struct Trace {
 }
 
 impl Trace {
-    /// Whether a dead guard is still worth reading: none was cited yet,
-    /// and the cap leaves room for it.
+    /// Whether a dead guard is still worth reading: the cap leaves room,
+    /// and none was cited yet, or the one cited did not cover the needed
+    /// bound and a farther one might.
     pub(super) fn wants_dead(&self) -> bool {
-        !self.dead && self.cited < MAX_GUARDS
+        let seeks = self.divisor || self.need.is_some();
+        self.cited < MAX_GUARDS
+            && match self.dead {
+                None => true,
+                Some((_, covers)) => seeks && !covers,
+            }
     }
 
     /// Whether a guard whose fact a change ended was cited.
     pub(super) fn cited_dead(&self) -> bool {
-        self.dead
+        self.dead.is_some()
+    }
+
+    /// Whether `own`, a dead guard's interval, would have given the read
+    /// what its position needs on a side the live guards leave short: for
+    /// a divisor, 0 left out. Every live guard is walked before any dead
+    /// one, so `known` is final here.
+    fn covers(&self, own: Iv, not_zero: bool) -> bool {
+        if self.divisor {
+            return not_zero || !own.holds(0);
+        }
+        self.need.is_some_and(|n| {
+            (self.known.lo < n.lo && own.lo >= n.lo) || (self.known.hi > n.hi && own.hi <= n.hi)
+        })
     }
 }
 
@@ -298,7 +325,15 @@ impl Prover<'_, '_, '_> {
                 what: Want::Range(shown(range, root)),
                 by: self.needed_by(site, expected),
             },
-            because: self.explain(leaf),
+            because: {
+                // A dead guard is chosen by the bound the read needs only
+                // when the read is the leaf itself, not an operand of it.
+                let local = self.kind(self.unparen(leaf)) == Some(SyntaxKind::NameExpr);
+                self.need_trace = local.then_some(range);
+                let b = self.explain(leaf);
+                self.need_trace = None;
+                b
+            },
         };
         (message, why)
     }
@@ -707,8 +742,11 @@ impl Prover<'_, '_, '_> {
                 base,
                 root,
                 root_name,
-                dead: false,
+                dead: None,
                 divisor: self.divisor_trace,
+                need: self.need_trace,
+                known: base,
+                nonzero: false,
                 cited: 0,
                 more: 0,
                 more_at: None,
@@ -725,9 +763,11 @@ impl Prover<'_, '_, '_> {
 
     /// Cites the guard `src` (`what`, such as "the guard") whose `facts`
     /// narrowed the read; `live` false when a change has since ended them.
-    /// Called nearest first. A source that leaves the interval as it
-    /// started is not cited; a dead one only when it is the first; past
-    /// [`MAX_GUARDS`], a live one is only counted (IX-11).
+    /// Called nearest first. A live source is cited only when it tightens
+    /// the interval the live sources walked so far give; past
+    /// [`MAX_GUARDS`] it is only counted. Of the dead sources, one is
+    /// cited: the nearest whose fact covered the bound the position needs,
+    /// else the nearest that narrowed the read at all (IX-11, as amended).
     pub(super) fn trace_guard(
         &self,
         t: &mut Trace,
@@ -736,46 +776,69 @@ impl Prover<'_, '_, '_> {
         facts: &[Fact],
         live: bool,
     ) {
-        let v = apply(t.base, facts);
+        // What the source proves by itself, as its line says.
+        let own = apply(t.base, facts);
         // A "not 0" inside the interval leaves it whole; for a divisor it
         // is the fact that counts (NZ-1).
-        let not_zero = t.divisor && v.holds(0) && facts.iter().any(|f| matches!(f, Fact::Not(0)));
-        if (v == t.base && !not_zero) || (!live && !t.wants_dead()) {
-            return;
-        }
+        let not_zero = t.divisor && own.holds(0) && facts.iter().any(|f| matches!(f, Fact::Not(0)));
         let span = self.w.ast.span(src);
-        if t.cited >= MAX_GUARDS {
-            t.more += 1;
-            t.more_at.get_or_insert(span);
+        if live {
+            let next = apply(t.known, facts);
+            let new_zero = not_zero && !t.nonzero && next.holds(0);
+            if next == t.known && !new_zero {
+                return;
+            }
+            t.known = next;
+            t.nonzero |= not_zero;
+            if t.cited >= MAX_GUARDS {
+                t.more += 1;
+                t.more_at.get_or_insert(span);
+                return;
+            }
+        } else if !t.wants_dead() || (own == t.base && !not_zero) {
             return;
         }
-        t.cited += 1;
-        t.out.push(Related {
-            span,
-            message: match (not_zero, v == t.base) {
-                (true, true) => format!(
-                    "{what} on line {} proved it is not 0",
-                    self.line(span.start)
-                ),
-                (true, false) => format!(
-                    "{what} on line {} proved {}, and not 0",
-                    self.line(span.start),
-                    range_words(shown(v, t.root), &t.root_name)
-                ),
-                _ => format!(
-                    "{what} on line {} proved {}",
-                    self.line(span.start),
-                    range_words(shown(v, t.root), &t.root_name)
-                ),
-            },
-        });
-        t.dead |= !live;
+        let line = self.line(span.start);
+        let message = match (not_zero, own == t.base) {
+            (true, true) => format!("{what} on line {line} proved it is not 0"),
+            (true, false) => format!(
+                "{what} on line {line} proved {}, and not 0",
+                range_words(shown(own, t.root), &t.root_name)
+            ),
+            _ => format!(
+                "{what} on line {line} proved {}",
+                range_words(shown(own, t.root), &t.root_name)
+            ),
+        };
+        let cite = Related { span, message };
+        if live {
+            t.cited += 1;
+            t.out.push(cite);
+            return;
+        }
+        let covers = t.covers(own, not_zero);
+        match t.dead {
+            // A farther dead source replaces the cited one only when its
+            // fact covered the needed bound; nothing is cited between them.
+            Some((i, false)) if covers => {
+                if let Some(slot) = t.out.get_mut(i) {
+                    *slot = cite;
+                }
+                t.dead = Some((i, true));
+            }
+            Some(_) => {}
+            None => {
+                t.dead = Some((t.out.len(), covers));
+                t.cited += 1;
+                t.out.push(cite);
+            }
+        }
     }
 
     /// Cites change `c`, which ended the facts of the guards before it,
     /// when one was cited.
     pub(super) fn trace_end(&self, t: &mut Trace, c: Change) {
-        if !t.dead {
+        if t.dead.is_none() {
             return;
         }
         let span = self.w.ast.span(c.node);
@@ -934,7 +997,9 @@ mod tests {
     #[test]
     fn past_the_cap_guards_are_counted_nearest_first() {
         let guards: String = (0..7)
-            .map(|i| format!("  if k > {} {{\n    return 0\n  }}\n", 100 - i))
+            // Farthest first in source, so each one read nearest first
+            // tightens what the nearer ones proved.
+            .map(|i| format!("  if k > {} {{\n    return 0\n  }}\n", 94 + i))
             .collect();
         let src = format!(
             "module app\n\nfn need(n: Natural) -> Natural {{ n }}\n\nfn f(k: Int) -> Natural {{\n{guards}  return need(k)\n}}\n"
@@ -942,9 +1007,9 @@ mod tests {
         let got = whys(&src);
         let causes = [
             "`k` is a parameter of type `Int`",
-            "the guard on line 24 proved at most 94",
-            "the guard on line 21 proved at most 95",
-            "the guard on line 18 proved at most 96",
+            "the guard on line 24 proved at most 100",
+            "the guard on line 21 proved at most 99",
+            "the guard on line 18 proved at most 98",
             "the guard on line 15 proved at most 97",
             "… and 3 more",
         ];
