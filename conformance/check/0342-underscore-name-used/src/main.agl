@@ -1,0 +1,6 @@
+module app
+
+fn total(xs: List<Int>) -> Int {
+  let _n = xs.len()
+  return _n
+}

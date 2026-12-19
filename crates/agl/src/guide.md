@@ -187,7 +187,8 @@ fn opposite(side: String) -> String {
   `let` is `name-binding-immutable`. A binding may shadow a name of an enclosing scope until its
   block ends, but not one bound earlier in the same block, and one pattern or parameter list
   may not bind a name twice (`name-shadowing-forbidden`),
-  and an unused local is `name-binding-unused`; name it `_`.
+  and an unused local is `name-binding-unused`; name it `_` alone (a leading `_`, as in
+  `_total`, does not mark a name unused).
 - A type annotation is needed only where nothing else gives the type: `var xs: List<Int> = []`.
 - `if`, `match` and blocks are expressions. An `if` used as a value needs `else`. A `match` must
   cover every case, with no guards; `_` matches anything. Literals (`"left"`, `3`, `true`)

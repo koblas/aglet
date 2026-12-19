@@ -146,8 +146,9 @@ pub(crate) struct Resolved {
     /// `Binder`, `IsPat`): its binding's id.
     pub(crate) binds: HashMap<u32, usize>,
     /// E0161 diagnostics on a whole `let`/`var` binding, by index into the
-    /// file's diagnostics, with the node of the bound value.
-    pub(crate) wholes: Vec<(usize, u32)>,
+    /// file's diagnostics, with the node of the bound value and whether
+    /// the name starts with `_` (#861).
+    pub(crate) wholes: Vec<(usize, u32, bool)>,
     /// Lower-case `NameExpr`s whose name a binding dropped by E0160 would
     /// have bound: the type pass leaves them `Unknown`.
     pub(crate) shadowed: HashSet<u32>,
@@ -1030,11 +1031,18 @@ impl Walk<'_, '_> {
             if b.param || b.used {
                 continue;
             }
-            let d = Diagnostic::error(
-                "name-binding-unused",
-                b.span,
-                format!("`{}` is never used", b.name),
-            );
+            // A leading `_` silences nothing in AGL, unlike Rust (#861).
+            let underscored = b.name.len() > 1 && b.name.starts_with('_');
+            let message = if underscored {
+                format!(
+                    "`{}` is never used: a leading `_` does not mark a binding unused, \
+                     only `_` alone does",
+                    b.name
+                )
+            } else {
+                format!("`{}` is never used", b.name)
+            };
+            let d = Diagnostic::error("name-binding-unused", b.span, message);
             let d = match &b.fix {
                 Fix::None => d,
                 Fix::Safe(s, r) => d.with_fix(
@@ -1059,7 +1067,7 @@ impl Walk<'_, '_> {
                 ),
             };
             if let Some(value) = b.whole.filter(|_| !b.rebound) {
-                self.res.wholes.push((self.out.len(), value));
+                self.res.wholes.push((self.out.len(), value, underscored));
             }
             self.out.push(d);
         }

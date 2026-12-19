@@ -1,0 +1,42 @@
+[
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 4
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`_total` is never used: a leading `_` does not mark a binding unused, only `_` alone does",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 4
+      }
+    }
+  }
+]
