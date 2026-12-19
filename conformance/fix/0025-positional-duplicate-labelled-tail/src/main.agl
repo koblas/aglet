@@ -1,0 +1,22 @@
+module app
+
+pub type Grid = { cols: Int }
+
+impl Grid {
+  pub fn cell(self, row: Int, col: Int) -> Int {
+    row * self.cols + col
+  }
+}
+
+pub fn window(
+  window_label_for_the_quarterly_report: String,
+  from: Int,
+  to: Int;
+  step_between_samples: Int,
+) -> Int {
+  to - from + step_between_samples + window_label_for_the_quarterly_report.len()
+}
+
+pub fn use_all(g: Grid) -> Int {
+  g.cell(1, 2) + window("w", 0, 10, step_between_samples: 2)
+}

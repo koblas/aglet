@@ -1,0 +1,10 @@
+module app
+
+pub fn window(from: Int; to: Int, step: Int) -> Int {
+  to - from + step
+}
+
+// The arguments read as `step` for `to` and `to` for `step`: a review fix only, which `agl fix` without `--review` leaves.
+pub fn swapped(to: Int; step: Int) -> Int {
+  window(0, step, to)
+}

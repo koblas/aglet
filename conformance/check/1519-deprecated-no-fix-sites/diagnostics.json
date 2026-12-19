@@ -295,6 +295,46 @@
     }
   },
   {
+    "code": "call-return-missing",
+    "docs": "agl explain call-return-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 118
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 118
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 118
+      }
+    }
+  },
+  {
     "code": "name-function-deprecated",
     "docs": "agl explain name-function-deprecated",
     "fixes": [],
@@ -316,7 +356,28 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b: ",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 118
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 118
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
     "message": "this call does not match `first(Int; b: String)`",
     "related": [],
     "severity": "error",

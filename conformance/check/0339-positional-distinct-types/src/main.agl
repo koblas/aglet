@@ -1,0 +1,25 @@
+module app
+
+type Meter = { base: Int }
+
+impl Meter {
+  fn scale(self, by: Int; offset: Int) -> Int {
+    self.base * by + offset
+  }
+}
+
+// Two positional parameters of different types: no diagnostic.
+fn repeat(text: String, times: Int) -> Int {
+  text.len() * times
+}
+
+// The fixed form of `span`, and its labelled calls.
+fn span(start: Int; end: Int) -> Int {
+  end - start
+}
+
+fn calls(m: Meter) -> Int {
+  var x = 3
+  x = x + 1
+  return repeat("ab", 2) + span(1, end: 2) + span(x, end: x) + m.scale(2, offset: 1)
+}

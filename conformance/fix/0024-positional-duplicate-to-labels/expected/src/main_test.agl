@@ -1,0 +1,5 @@
+module app
+
+fn test_span(t: Test) {
+  t.equal(span(2, end: 5), want: 3)
+}

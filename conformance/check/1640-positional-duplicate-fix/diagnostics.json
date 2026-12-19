@@ -1,0 +1,1073 @@
+[
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 4
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "label `end` after `;`"
+      }
+    ],
+    "message": "`end` has the same type as `start`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`start` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 4
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 4
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "label `b`, `c` after `;`"
+      }
+    ],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "label `b`, `c` after `;`"
+      }
+    ],
+    "message": "`c` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "label `fill`, `left` after `;`"
+      }
+    ],
+    "message": "`fill` has the same type as `text`, `String`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`text` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "call-bool-label-missing",
+    "docs": "agl explain call-bool-label-missing",
+    "fixes": [],
+    "message": "`left` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n    fill\n  } else {\n    text\n  }\n}\n\n// Fixed: an existing `;` becomes `,`, moved ones go first.\nfn window(from: Int, to: Int; step: Int) -> Int {\n  to - from + step\n}\n\n// Fixed: generic parameters of one type.\nfn pick<T>(left: T, right: T) -> T { left }\n\n// Fixed: a foreign function.\nforeign fn c_max(a: Int, b: Int) -> Int = \"max\"\n\ntype Blend = { level: Int }\n\n// Fixed: a member of an inherent impl; the receiver does not count.\nimpl Blend {\n  fn mixed(self, a: Int, b: Int) -> Int {\n    self.level + a + b\n  }\n}\n\n// No fix: moving `b` would shift `name` to `b`'s position.\nfn tag(a: Int, b: Int, name: String) -> String { name }\n\n// Fixed: the `Bool` sits between the two of one type; the edit goes before `flag`.\nfn between(a: Int, flag: Bool, b: Int) -> Int {\n  if flag {\n    a\n  } else {\n    b\n  }\n}\n\n// Fixed: a `;` straight after a `,` is deleted, not rewritten.\nfn comma_semi(a: Int, b: Int; c: String) -> Int {\n  a + b + c.len()\n}\n\n// Fixed: on a `pub` item the title says dependents must add the label.\npub fn exported(start: Int, end: Int) -> Int {\n  end - start\n}\n\n// No fix: a leading positional `Bool` would have to move too, shifting `a`.\nfn flag_first(flag: Bool, a: Int, b: Int) -> Int {\n  if flag {\n    a\n  } else {\n    b\n  }\n}\n\n// No fix: an interface signature (its impl members get no diagnostic).\ninterface Mix {\n  fn mix(self, a: Int, b: Int) -> Int\n}",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 67
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "label `to` after `;`"
+      }
+    ],
+    "message": "`to` has the same type as `from`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`from` is declared here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "label `right` after `;`"
+      }
+    ],
+    "message": "`right` has the same type as `left`, `T`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`left` is declared here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "foreign-grant-missing",
+    "docs": "agl explain foreign-grant-missing",
+    "fixes": [],
+    "message": "foreign function `c_max` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "label `b` after `;`"
+      }
+    ],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "label `b` after `;`"
+      }
+    ],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 39
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "call-bool-label-missing",
+    "docs": "agl explain call-bool-label-missing",
+    "fixes": [],
+    "message": "`flag` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "label `flag`, `b` after `;`"
+      }
+    ],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 49
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 30,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "label `b` after `;`"
+      }
+    ],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 54
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 54
+              }
+            }
+          }
+        ],
+        "title": "label `end` after `;`; callers in other packages must write `end:`"
+      }
+    ],
+    "message": "`end` has the same type as `start`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`start` is declared here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 54
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "call-bool-label-missing",
+    "docs": "agl explain call-bool-label-missing",
+    "fixes": [],
+    "message": "`flag` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 59
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 59
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 65
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 65
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "label `b`, `c`, `d`, … after `;`; callers in other packages must write `b:`, `c:`, `d:`, …"
+      }
+    ],
+    "message": "`b` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "label `b`, `c`, `d`, … after `;`; callers in other packages must write `b:`, `c:`, `d:`, …"
+      }
+    ],
+    "message": "`c` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "label `b`, `c`, `d`, … after `;`; callers in other packages must write `b:`, `c:`, `d:`, …"
+      }
+    ],
+    "message": "`d` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "call-positional-type-duplicate",
+    "docs": "agl explain call-positional-type-duplicate",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ";",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "label `b`, `c`, `d`, … after `;`; callers in other packages must write `b:`, `c:`, `d:`, …"
+      }
+    ],
+    "message": "`e` has the same type as `a`, `Int`; two positional parameters must not share a type: label one after `;`",
+    "related": [
+      {
+        "message": "`a` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 70
+      }
+    }
+  }
+]

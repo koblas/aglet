@@ -1,0 +1,5 @@
+src/main.agl:9:9-9:22: error[call-arguments-mismatch] this call does not match `window(Int; to: Int, step: Int)`
+  fix (review): label the arguments
+    9:13-9:13 -> "to: "
+    9:19-9:19 -> "step: "
+  docs: agl explain call-arguments-mismatch
