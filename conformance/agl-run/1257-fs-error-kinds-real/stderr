@@ -1,0 +1,3 @@
+error: File(Failed("is a directory"))
+  return trace:
+    src/main.agl:63:10  finish

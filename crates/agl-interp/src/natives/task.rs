@@ -314,6 +314,7 @@ impl Interp<'_> {
             kind: CapKind::Group,
             scope: gs,
             root: Some(String::new()),
+            place: None,
             read_only: false,
             hosts: None,
             world: 0,

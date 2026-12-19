@@ -1,0 +1,4 @@
+error: Failed("too many links")
+  return trace:
+    src/main.agl:32:20  read_string
+    src/main.agl:32:39  ?

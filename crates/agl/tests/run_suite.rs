@@ -21,6 +21,9 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+mod common;
+
+use common::Scratch;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -140,11 +143,12 @@ fn run_suite() {
         };
         let args = std::fs::read_to_string(case.join("args")).unwrap_or_default();
         let env = std::fs::read_to_string(case.join("env")).unwrap_or_default();
+        let scratch = Scratch::of(&case, "run");
         let mut cmd = program(&case, env!("CARGO_BIN_EXE_agl"));
         cmd.arg("run")
             .arg("--")
             .args(args.lines())
-            .current_dir(&case)
+            .current_dir(scratch.as_ref().map_or(case.as_path(), |s| s.0.as_path()))
             .env_clear();
         if let Some(path) = std::env::var_os("PATH") {
             cmd.env("PATH", path);

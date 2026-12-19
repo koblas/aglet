@@ -4,6 +4,7 @@
 //! the platform and the operating system's entropy. The only module of this crate that touches the
 //! process; the simulated world never calls it.
 
+pub(crate) mod fs;
 pub(crate) mod poll;
 pub(crate) mod proc;
 pub(crate) mod stdin;

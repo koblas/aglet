@@ -1,0 +1,4 @@
+error: Denied("x")
+  return trace:
+    src/main.agl:28:20  read_string
+    src/main.agl:28:42  ?

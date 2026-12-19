@@ -1,0 +1,59 @@
+module app
+
+import std.fs
+
+// Paths in a real view (design 846, AR-28): a link inside the view is
+// followed, a link's `..` stays inside, a leading `/` is the view's root,
+// a nested view is confined to its own root, and `..` after a link is
+// physical, in a view and in the world. A chain of 40 links resolves;
+// `stat` follows a final link and names the entry as the path does, `list`
+// gives each link's own entry, and `remove` and `rename` act on a link, not
+// its target. The links come from `links`.
+fn text(io: Io, what: String, r: Result<String, fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(s) => io.console.print(f"{what}: {s}")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
+  match r {
+    Ok(_) => io.console.print(f"{what}: ok")?,
+    Err(e) => io.console.print(f"{what}: {e}")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let v = io.fs.dir("root")
+  text(io, "inside link", v.read_string("in"))?
+  text(io, "link with .. inside", v.read_string("a/up"))?
+  text(io, "slash is the root", v.read_string("/x.txt"))?
+  text(io, "nested view", v.dir("a").read_string("x.txt"))?
+  text(io, "nested view, link out of it", v.dir("a").read_string("up"))?
+  text(io, "physical .. in a view", v.read_string("a/l/../x.txt"))?
+  text(io, "physical .. in the world", io.fs.read_string("root/a/l/../x.txt"))?
+  text(io, "40 links", v.read_string("chain/k0"))?
+  match v.stat("ldin") {
+    Ok(e) => io.console.print(f"stat through a link: {e.name} {e.is_dir}")?,
+    Err(e) => io.console.print(f"stat through a link: {e}")?,
+  }
+  match v.list("b") {
+    Ok(es) => {
+      for e in es {
+        io.console.print(f"listed in b: {e.name} {e.is_dir}")?
+      }
+    },
+    Err(e) => io.console.print(f"list b: {e}")?,
+  }
+  say(io, "remove a link", v.remove("rmlink"))?
+  say(io, "rename a link", v.rename(from: "mvlink", to: "moved"))?
+  text(io, "the target after both", v.read_string("x.txt"))?
+  text(io, "through the moved link", v.read_string("moved"))?
+  match v.stat("rmlink") {
+    Ok(e) => io.console.print(f"the removed link: {e.name}")?,
+    Err(e) => io.console.print(f"the removed link: {e}")?,
+  }
+  return Ok(())
+}

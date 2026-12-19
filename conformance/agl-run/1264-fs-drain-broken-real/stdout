@@ -1,0 +1,5 @@
+dropped writer: NotFound("p/nope")
+remove its directory: ok
+write after: cancelled
+finish after: cancelled
+remove its directory: ok

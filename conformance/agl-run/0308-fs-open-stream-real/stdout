@@ -1,0 +1,4 @@
+3 bytes.from_hex("616263")
+3 bytes.from_hex("646566")
+1 bytes.from_hex("67")
+end bytes.from_hex("")

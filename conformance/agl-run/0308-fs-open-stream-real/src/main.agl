@@ -1,0 +1,19 @@
+module app
+
+import std.fs
+import std.stream
+import std.string
+
+// `open` under the real `Io` (design 846): a reader over a file, filled in
+// chunks of at most three bytes until it ends.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.write_string("a.txt", content: "abcdefg")?
+  let r = io.fs.open("a.txt")?
+  var buf = Bytes.empty()
+  while let Some(n) = r.fill(mut buf, max: 3)? {
+    io.console.print(f"{string.debug(n)} {string.debug(buf)}")?
+  }
+  io.console.print(f"end {string.debug(buf)}")?
+  r.close()
+  return Ok(())
+}

@@ -1,0 +1,11 @@
+listed: a.txt 1
+listed: b.txt 3
+listed: c dir
+stat: b.txt 3 false
+modified between: true
+stat: c true
+stat missing: NotFound("d/none")
+list missing: NotFound("none")
+remove missing: NotFound("d/none")
+open missing: NotFound("d/none")
+make_dir under a missing parent: NotFound("none/x")

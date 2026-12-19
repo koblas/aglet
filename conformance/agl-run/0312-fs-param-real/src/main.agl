@@ -1,0 +1,20 @@
+module app
+
+import std.fs
+
+// An `Fs` parameter under the real `Io` (design 846): a member call on it
+// reaches the same file system as `io.fs` (BK-50).
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.write_string("note.txt", content: "four")?
+  io.console.print(f"{size(io.fs)}")?
+  let none = io.fs.dir("none")
+  io.console.print(f"{size(none)}")?
+  return Ok(())
+}
+
+fn size(f: Fs) -> Int {
+  match f.read_string("note.txt") {
+    Ok(s) => s.len(),
+    Err(_) => 0,
+  }
+}
