@@ -1,0 +1,15 @@
+module app
+
+import std.proc
+
+// `status` is the exit code, or 128 + n after signal n (AR-38). The
+// child gets `SIGPIPE` at its default, though the run ignores it (AR-37).
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let t = io.proc.run("true", args: [], stdin: Bytes.empty())?
+  let f = io.proc.run("false", args: [], stdin: Bytes.empty())?
+  let s = io.proc.run("sh", args: ["-c", "exit 7"], stdin: Bytes.empty())?
+  let k = io.proc.run("sh", args: ["-c", "kill -9 $$"], stdin: Bytes.empty())?
+  let p = io.proc.run("sh", args: ["-c", "kill -PIPE $$"], stdin: Bytes.empty())?
+  io.console.print(f"{t.status} {f.status} {s.status} {k.status} {p.status}")?
+  return Ok(())
+}

@@ -1,0 +1,4 @@
+error: Failed("argument holds a NUL byte")
+  return trace:
+    src/main.agl:7:13  run
+    src/main.agl:7:72  ?

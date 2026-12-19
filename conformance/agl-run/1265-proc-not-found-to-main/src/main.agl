@@ -2,11 +2,10 @@ module app
 
 import std.proc
 
-// Not built under the real `Io` yet: the run stops with a report
-// instead of using a simulated stand-in.
+// A missing program is `NotFound`; `?` hands it to `main`: AR-2's report.
 pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
   io.console.print("before")?
-  let out = io.proc.run("ls", args: ["-l"], stdin: Bytes.empty())?
+  let out = io.proc.run("no-such-agl-prog", args: [], stdin: Bytes.empty())?
   io.console.print(f"status {out.status}")?
   return Ok(())
 }

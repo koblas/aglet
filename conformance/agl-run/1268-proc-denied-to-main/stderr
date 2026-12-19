@@ -1,0 +1,4 @@
+error: Denied("/")
+  return trace:
+    src/main.agl:7:13  run
+    src/main.agl:7:61  ?

@@ -1,0 +1,18 @@
+module app
+
+import std.proc
+
+fn mib() -> Bytes {
+  Bytes.zeroed(1048576)
+}
+
+// More than a pipe holds, in and out at once, on stdout and on stderr:
+// pumped without deadlock (AR-39).
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let data = mib()
+  let a = io.proc.run("cat", args: [], stdin: data)?
+  io.console.print(f"{a.status} {a.stdout.len()} {a.stderr.len()} {a.stdout == data}")?
+  let b = io.proc.run("sh", args: ["-c", "cat >&2"], stdin: data)?
+  io.console.print(f"{b.status} {b.stdout.len()} {b.stderr.len()} {b.stderr == data}")?
+  return Ok(())
+}

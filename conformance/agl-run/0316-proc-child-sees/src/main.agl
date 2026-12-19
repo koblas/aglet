@@ -1,0 +1,31 @@
+module app
+
+import std.proc
+
+fn mib() -> Bytes {
+  Bytes.zeroed(1048576)
+}
+
+fn text(out: proc.Output) -> String {
+  match out.stdout.to_string() {
+    Some(s) => return s,
+    None => return "not UTF-8",
+  }
+}
+
+// A child that never reads its input is not an error (AR-39). A child
+// gets `argv[0]` = the program, its arguments in order, the environment,
+// the working directory and no descriptor of the run's (AR-37).
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let t = io.proc.run("true", args: [], stdin: mib())?
+  io.console.print(f"{t.status}")?
+  let a = io.proc.run("sh", args: ["-c", "printf %s \"$0\""], stdin: Bytes.empty())?
+  io.console.print(text(a))?
+  let script = "printf '%s %s %s' \"$0\" \"$1\" \"$AGL_X\"; test -f agl.toml && printf ' cwd'"
+  let s = io.proc.run("sh", args: ["-c", script, "a", "b"], stdin: Bytes.empty())?
+  io.console.print(text(s))?
+  let fds = "n=0; for f in 3 4 5 6 7 8 9; do [ -e /dev/fd/$f ] && n=$((n+1)); done; printf %s $n"
+  let d = io.proc.run("sh", args: ["-c", fds], stdin: Bytes.empty())?
+  io.console.print(f"open {text(d)}")?
+  return Ok(())
+}

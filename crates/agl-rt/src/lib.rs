@@ -35,6 +35,7 @@ mod json;
 mod list;
 mod pattern;
 mod poll;
+mod proc;
 mod rand;
 mod sched;
 mod sim;

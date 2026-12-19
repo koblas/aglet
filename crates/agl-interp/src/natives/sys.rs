@@ -76,8 +76,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         log(i, "error", a, true)
     }),
     Entry(&["Proc"], "run", |i, _, a, loc| {
-        if i.io_point(scope(a, 0)?, loc)? {
+        let s = scope(a, 0)?;
+        if i.io_point(s, loc)? {
             return Ok(i.cancelled());
+        }
+        if i.world.real.is_some() {
+            return host_proc_run(i, s, a, loc);
         }
         // A program `testing.program` scripted runs its handler on the
         // arguments and stdin; any other is not found (DOC-SPEC 13).
@@ -272,6 +276,93 @@ fn host_read_line(i: &mut Interp<'_>, scope: u32, loc: Loc) -> Eval<Value> {
             return Ok(i.cancelled());
         }
     }
+}
+
+/// `Proc.run(program, args:, stdin:)` under the real `Io` through
+/// `scope`, after its io point (design 847): parks on the host while the
+/// child's pipes are open and backs off on the clock until it exits. Cut
+/// short by `scope`'s cancellation it kills and reaps the child and gives
+/// `Err(Cancelled)`, its output dropped (AR-40). A broken poller stops
+/// the run with an internal error (INV-11).
+fn host_proc_run(i: &mut Interp<'_>, scope: u32, a: &[Value], loc: Loc) -> Eval<Value> {
+    use crate::host::proc::{Run, Step};
+    let program = text(a, 1)?.str().to_string();
+    let mut args = Vec::new();
+    for v in list(a, 2)?.iter() {
+        let Value::Str(t) = v else {
+            return super::wrong();
+        };
+        args.push(t.str().to_string());
+    }
+    let input = super::bytes(a, 3)?.bytes().to_vec();
+    let started = match i.world.host() {
+        Ok(h) => Run::start(&program, &args, &input, &mut h.poller),
+        Err(e) => return crate::eval::internal(&format!("the host poller: {e}")),
+    };
+    let mut run = match started {
+        Ok(r) => r,
+        Err(e) => return proc_error(i, e, &program),
+    };
+    loop {
+        let step = match i.world.host() {
+            Ok(h) if h.broken.is_none() => run.step(&mut h.poller),
+            Ok(h) => {
+                let why = h.broken.clone().unwrap_or_default();
+                return crate::eval::internal(&format!("a program's pipes: {why}"));
+            }
+            Err(e) => return crate::eval::internal(&format!("the host poller: {e}")),
+        };
+        match step {
+            Ok(Step::Park(w)) => i.switch(crate::sched::Wait::Host(w), scope, loc)?,
+            Ok(Step::Sleep(d)) => {
+                i.world.sync();
+                let wake = i.world.now.saturating_add(d);
+                i.switch(crate::sched::Wait::Sleep(wake), scope, loc)?;
+            }
+            Ok(Step::Done {
+                status,
+                stdout,
+                stderr,
+            }) => {
+                let out = i.std_value(
+                    "proc.Output",
+                    "",
+                    vec![
+                        Value::Int(status, agl_ir::IntTy::Int),
+                        Value::Bytes(crate::value::Text::new(stdout)),
+                        Value::Bytes(crate::value::Text::new(stderr)),
+                    ],
+                )?;
+                return Ok(i.result(Ok(out)));
+            }
+            Err(e) => {
+                if let Ok(h) = i.world.host() {
+                    run.cancel(&mut h.poller);
+                }
+                return proc_error(i, e, &program);
+            }
+        }
+        i.world.sync();
+        if i.world.blocked(scope) {
+            if let Ok(h) = i.world.host() {
+                run.cancel(&mut h.poller);
+            }
+            return Ok(i.cancelled());
+        }
+    }
+}
+
+/// `Err(e)` of `Proc.run` as a `proc.Error`; `NotFound` and `Denied` name
+/// `program`.
+fn proc_error(i: &mut Interp<'_>, e: crate::host::proc::Error, program: &str) -> Eval<Value> {
+    use crate::host::proc::Error;
+    let (variant, field) = match &e {
+        Error::NotFound => ("NotFound", program),
+        Error::Denied => ("Denied", program),
+        Error::Failed(why) => ("Failed", why.as_str()),
+    };
+    let e = i.std_value("proc.Error", variant, vec![Value::string(field)])?;
+    Ok(i.result(Err(e)))
 }
 
 /// `Err(stream.Failed(reason))` from `Console.read_line` (ruling #867).

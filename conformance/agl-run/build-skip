@@ -1,7 +1,6 @@
 # Cases `agl build` refuses, one `name reason` a line (design 707, BK-7).
 1006-fs-not-built fs: not built under the real `Io` by `agl run` either (AR-6); a real-`Io` case, its simulated form builds (run/0032-sim-fs-round-trip)
 1009-net-not-built net: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0042-sim-net-loopback)
-1010-proc-not-built proc: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0040-sim-proc-not-found)
 1013-http-serve-not-built http: not built under the real `Io` by `agl run` either (AR-6); its simulated form builds (run/0063-sim-http-serve)
 1015-foreign-not-built foreign code (#435)
 0161-build-defer-leaves-nested-too-deep deferred calls that leave, nested past eight blocks (BK-57, design 763)

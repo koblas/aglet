@@ -5,6 +5,7 @@
 //! process; the simulated world never calls it.
 
 pub(crate) mod poll;
+pub(crate) mod proc;
 pub(crate) mod stdin;
 
 use std::io::Write as _;

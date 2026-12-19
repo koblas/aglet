@@ -1,0 +1,32 @@
+module app
+
+import std.proc
+import std.time
+
+// `Proc.run` is an io point (TK-3): in a scope whose deadline has passed
+// it gives `Cancelled` before any spawn, never `NotFound`. Any other
+// result traps (status 101), since `within` drops the body's value.
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let r = io.within(time.ms(0), fn(inner) -> Result<String, Cancelled> {
+    match inner.proc.run("no-such-agl-prog", args: [], stdin: Bytes.empty()) {
+      Err(Cancelled) => return Err(Cancelled),
+      Err(_) => {
+        assert args.len() > 99, "not cancelled"
+        return Ok("other error")
+      },
+      Ok(_) => {
+        assert args.len() > 99, "ran"
+        return Ok("ran")
+      },
+    }
+  })
+  match r {
+    Finished(Ok(s)) => io.console.print(s)?,
+    Finished(Err(e)) => return Err(e),
+    TimedOut => {
+      io.console.print("timed out")?
+      return Err(Cancelled)
+    },
+  }
+  return Ok(())
+}

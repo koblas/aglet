@@ -41,8 +41,8 @@ pub(crate) struct Poller {
     waker: Arc<Waker>,
     send: mpsc::Sender<(JobId, Done)>,
     recv: mpsc::Receiver<(JobId, Done)>,
-    /// Each watched descriptor and its interest, by watch.
-    fds: BTreeMap<usize, (RawFd, Interest)>,
+    /// The descriptors watched under each watch, with their interests.
+    fds: BTreeMap<usize, Vec<(RawFd, Interest)>>,
     /// The watches reported ready and not yet taken.
     ready: BTreeSet<usize>,
     /// The jobs that finished, with what they handed back, until taken.
@@ -87,19 +87,55 @@ impl Poller {
             .registry()
             .register(&mut SourceFd(&fd), Token(w), interest)?;
         self.next_watch += 1;
-        self.fds.insert(w, (fd, interest));
+        self.fds.insert(w, vec![(fd, interest)]);
         Ok(Watch(w))
     }
 
-    /// Registers `w` again, so the kernel reports it at the next wait if
-    /// it is ready now: the level check before every park.
-    pub(crate) fn rearm(&mut self, w: Watch) -> std::io::Result<()> {
-        let Some((fd, interest)) = self.fds.get(&w.0).copied() else {
-            return Err(std::io::Error::other("rearm of a descriptor not watched"));
+    /// Registers descriptor `fd` for `interest` under `w` too: readiness
+    /// of any of `w`'s descriptors gives `w`'s token.
+    pub(crate) fn watch_also(
+        &mut self,
+        w: Watch,
+        fd: RawFd,
+        interest: Interest,
+    ) -> std::io::Result<()> {
+        let Some(fds) = self.fds.get_mut(&w.0) else {
+            return Err(std::io::Error::other("a descriptor added to no watch"));
         };
         self.poll
             .registry()
-            .reregister(&mut SourceFd(&fd), Token(w.0), interest)
+            .register(&mut SourceFd(&fd), Token(w.0), interest)?;
+        fds.push((fd, interest));
+        Ok(())
+    }
+
+    /// Stops watching `fd` under `w`, before it is closed; `w` goes, its
+    /// token with it, with its last descriptor.
+    pub(crate) fn unwatch(&mut self, w: Watch, fd: RawFd) -> std::io::Result<()> {
+        let Some(fds) = self.fds.get_mut(&w.0) else {
+            return Ok(());
+        };
+        fds.retain(|(f, _)| *f != fd);
+        if fds.is_empty() {
+            self.fds.remove(&w.0);
+            self.ready.remove(&w.0);
+        }
+        self.poll.registry().deregister(&mut SourceFd(&fd))
+    }
+
+    /// Registers `w`'s descriptors again, so the kernel reports each at
+    /// the next wait if it is ready now: the level check before every
+    /// park.
+    pub(crate) fn rearm(&mut self, w: Watch) -> std::io::Result<()> {
+        let Some(fds) = self.fds.get(&w.0) else {
+            return Err(std::io::Error::other("rearm of a descriptor not watched"));
+        };
+        for (fd, interest) in fds {
+            self.poll
+                .registry()
+                .reregister(&mut SourceFd(fd), Token(w.0), *interest)?;
+        }
+        Ok(())
     }
 
     /// Runs `job` on a new detached helper thread; the wait after it
@@ -218,6 +254,35 @@ mod tests {
         let v = p.take(j).unwrap().downcast::<u32>().unwrap();
         assert_eq!(*v, 7);
         assert!(p.take(j).is_none());
+    }
+
+    #[test]
+    fn a_read_and_a_write_end_share_one_watch_until_the_last_goes() {
+        let (r, mut w) = std::io::pipe().unwrap();
+        let (_r2, w2) = std::io::pipe().unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd(), Interest::READABLE).unwrap();
+        p.watch_also(at, w2.as_raw_fd(), Interest::WRITABLE)
+            .unwrap();
+        // Only the write end is ready: an empty pipe takes a write.
+        p.wait(Some(Duration::from_secs(1))).unwrap();
+        assert!(p.take_ready(at), "write interest wakes the shared watch");
+        // Without the write end the watch stays, woken by the read end.
+        p.unwatch(at, w2.as_raw_fd()).unwrap();
+        p.rearm(at).unwrap();
+        p.wait(Some(Duration::ZERO)).unwrap();
+        assert!(!p.ready(at), "the unwatched write end no longer wakes it");
+        w.write_all(b"x").unwrap();
+        p.wait(Some(Duration::from_secs(1))).unwrap();
+        assert!(p.ready(at));
+        // The last descriptor takes the watch, and its token, with it.
+        p.unwatch(at, r.as_raw_fd()).unwrap();
+        assert!(!p.ready(at));
+        assert!(p.rearm(at).is_err());
+        assert!(
+            p.watch_also(at, w2.as_raw_fd(), Interest::WRITABLE)
+                .is_err()
+        );
     }
 
     #[test]

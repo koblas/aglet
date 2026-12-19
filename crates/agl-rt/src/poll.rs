@@ -3,8 +3,9 @@
 //! wake pipe that a helper thread writes one word to when its job is
 //! done. libc and the kernel's calls are declared here (BK-2).
 //!
-//! A descriptor registers edge-triggered (`EV_CLEAR`, `EPOLLET`), as mio
-//! registers it for `agl run`, and is never made non-blocking: a
+//! A descriptor registers edge-triggered (`EV_CLEAR`, `EPOLLET`), for
+//! reading or writing, as mio registers it for `agl run`; several may
+//! share a token (a child's three pipes, design 847). A
 //! [`Poller::rearm`] before every park is the level check, and readiness
 //! is a one-shot token that [`Poller::take_ready`] consumes for the one
 //! `read` that follows. The wake pipe is the poller's own: level-triggered,
@@ -63,7 +64,7 @@ const O_NONBLOCK: i32 = 0x4;
 const O_NONBLOCK: i32 = 0x800;
 
 /// The calling thread's `errno`.
-fn errno() -> i32 {
+pub(crate) fn errno() -> i32 {
     // SAFETY: libc's thread-local `errno` location.
     unsafe {
         #[cfg(target_os = "macos")]
@@ -108,7 +109,9 @@ mod os {
     };
 
     const EVFILT_READ: i16 = -1;
+    const EVFILT_WRITE: i16 = -2;
     const EV_ADD: u16 = 0x1;
+    const EV_DELETE: u16 = 0x2;
     const EV_CLEAR: u16 = 0x20;
     const EV_RECEIPT: u16 = 0x40;
     const EV_ERROR: u16 = 0x4000;
@@ -130,15 +133,37 @@ mod os {
         unsafe { kqueue() }
     }
 
-    /// Registers `fd` for reading under `token`, or registers it again
-    /// (`EV_ADD` on a registered one): whether the kernel accepted it.
-    /// `EV_RECEIPT` returns the change's own result, so a refusal shows
-    /// here and not as a later event.
-    pub(super) fn register(q: i32, fd: i32, token: usize, edge: bool, _again: bool) -> bool {
+    /// Registers `fd` for reading (for writing when `write`) under
+    /// `token`, or registers it again (`EV_ADD` on a registered one):
+    /// whether the kernel accepted it. `EV_RECEIPT` returns the change's
+    /// own result, so a refusal shows here and not as a later event.
+    pub(super) fn register(q: i32, fd: i32, token: usize, edge: bool, again: bool) -> bool {
+        register_as(q, fd, token, edge, again, false)
+    }
+
+    pub(super) fn register_as(
+        q: i32,
+        fd: i32,
+        token: usize,
+        edge: bool,
+        _again: bool,
+        write: bool,
+    ) -> bool {
+        let flags = EV_ADD | EV_RECEIPT | if edge { EV_CLEAR } else { 0 };
+        change(q, fd, token, write, flags)
+    }
+
+    /// Stops watching `fd` for reading (writing when `write`).
+    pub(super) fn unregister(q: i32, fd: i32, write: bool) -> bool {
+        change(q, fd, 0, write, EV_DELETE | EV_RECEIPT)
+    }
+
+    /// One change to `fd`'s read or write filter: whether it took.
+    fn change(q: i32, fd: i32, token: usize, write: bool, flags: u16) -> bool {
         let change = Event {
             ident: fd as usize,
-            filter: EVFILT_READ,
-            flags: EV_ADD | EV_RECEIPT | if edge { EV_CLEAR } else { 0 },
+            filter: if write { EVFILT_WRITE } else { EVFILT_READ },
+            flags,
             fflags: 0,
             data: 0,
             udata: token,
@@ -186,8 +211,10 @@ mod os {
     pub(super) const EMPTY: Event = Event { events: 0, data: 0 };
 
     const EPOLLIN: u32 = 0x1;
+    const EPOLLOUT: u32 = 0x4;
     const EPOLLET: u32 = 1 << 31;
     const EPOLL_CTL_ADD: i32 = 1;
+    const EPOLL_CTL_DEL: i32 = 2;
     const EPOLL_CTL_MOD: i32 = 3;
     const EPOLL_CLOEXEC: i32 = 0x80000;
 
@@ -206,13 +233,32 @@ mod os {
     /// (`EPOLL_CTL_MOD`): whether the kernel accepted it. epoll refuses a
     /// regular file and `/dev/null` with `EPERM`.
     pub(super) fn register(q: i32, fd: i32, token: usize, edge: bool, again: bool) -> bool {
+        register_as(q, fd, token, edge, again, false)
+    }
+
+    /// As [`register`], for writing when `write`.
+    pub(super) fn register_as(
+        q: i32,
+        fd: i32,
+        token: usize,
+        edge: bool,
+        again: bool,
+        write: bool,
+    ) -> bool {
         let mut ev = Event {
-            events: EPOLLIN | if edge { EPOLLET } else { 0 },
+            events: if write { EPOLLOUT } else { EPOLLIN } | if edge { EPOLLET } else { 0 },
             data: token as u64,
         };
         let op = if again { EPOLL_CTL_MOD } else { EPOLL_CTL_ADD };
         // SAFETY: `ev` is a live event.
         unsafe { epoll_ctl(q, op, fd, &mut ev) == 0 }
+    }
+
+    /// Stops watching `fd`.
+    pub(super) fn unregister(q: i32, fd: i32, _write: bool) -> bool {
+        let mut ev = EMPTY;
+        // SAFETY: `ev` is a live event (old kernels want one for DEL).
+        unsafe { epoll_ctl(q, EPOLL_CTL_DEL, fd, &mut ev) == 0 }
     }
 
     /// Up to `evs.len()` events, waiting at most `timeout` nanoseconds,
@@ -268,12 +314,23 @@ struct Job {
     arg: *mut u8,
 }
 
+/// A watched descriptor: its token, and whether it is watched for
+/// writing rather than reading.
+#[derive(Clone, Copy)]
+struct Reg {
+    token: u32,
+    fd: i32,
+    write: bool,
+}
+
 pub(crate) struct Poller {
     q: i32,
     wake_r: i32,
     wake_w: i32,
-    /// Each watched descriptor, by token.
-    fds: Grow<i32>,
+    /// Each watched descriptor; several may share a token.
+    fds: Grow<Reg>,
+    /// The tokens given so far: the next one.
+    tokens: u32,
     /// The tokens reported ready and not yet taken.
     ready: Grow<u32>,
     done: Grow<Finished>,
@@ -308,6 +365,7 @@ impl Poller {
             wake_r,
             wake_w,
             fds: Grow::new(),
+            tokens: 0,
             ready: Grow::new(),
             done: Grow::new(),
             next_job: 0,
@@ -318,21 +376,58 @@ impl Poller {
     /// Registers `fd` for reading, edge-triggered: its token, or `None`
     /// when the kernel refuses it.
     pub(crate) fn watch(&mut self, fd: i32) -> Option<u32> {
-        let token = u32::try_from(self.fds.len()).ok()?;
+        let token = self.tokens;
         if !os::register(self.q, fd, token as usize, true, false) {
             return None;
         }
-        self.fds.push(fd);
+        self.tokens = token.checked_add(1)?;
+        self.fds.push(Reg {
+            token,
+            fd,
+            write: false,
+        });
         Some(token)
     }
 
-    /// Registers `w` again, so the next wait reports it if it is ready
-    /// now: the level check before every park.
+    /// Registers `fd` under token `w` too, for writing when `write`:
+    /// readiness of any of `w`'s descriptors gives `w`'s token. Whether
+    /// the kernel accepted it.
+    pub(crate) fn watch_also(&mut self, w: u32, fd: i32, write: bool) -> bool {
+        if w >= self.tokens || !os::register_as(self.q, fd, w as usize, true, false, write) {
+            return false;
+        }
+        self.fds.push(Reg {
+            token: w,
+            fd,
+            write,
+        });
+        true
+    }
+
+    /// Stops watching `fd`, before it is closed; its token stays ready
+    /// if it was.
+    pub(crate) fn unwatch(&mut self, fd: i32) {
+        let Some(at) = self.fds.as_slice().iter().position(|r| r.fd == fd) else {
+            return;
+        };
+        let write = self.fds.as_slice().get(at).is_some_and(|r| r.write);
+        // A registration the kernel no longer has goes with the close.
+        let _ = os::unregister(self.q, fd, write);
+        remove(&mut self.fds, at);
+    }
+
+    /// Registers `w`'s descriptors again, so the next wait reports each
+    /// if it is ready now: the level check before every park. False when
+    /// `w` has none or the kernel refuses one.
     pub(crate) fn rearm(&mut self, w: u32) -> bool {
-        self.fds
-            .as_slice()
-            .get(w as usize)
-            .is_some_and(|fd| os::register(self.q, *fd, w as usize, true, true))
+        let mut any = false;
+        for r in self.fds.as_slice().iter().filter(|r| r.token == w) {
+            if !os::register_as(self.q, r.fd, w as usize, true, true, r.write) {
+                return false;
+            }
+            any = true;
+        }
+        any
     }
 
     /// Runs `run(arg)` on a new detached helper thread; the wait after it
@@ -383,7 +478,7 @@ impl Poller {
             if t == WAKE {
                 self.drain();
             } else if let Ok(t) = u32::try_from(t)
-                && (t as usize) < self.fds.len()
+                && t < self.tokens
                 && !self.ready(t)
             {
                 self.ready.push(t);
@@ -692,6 +787,33 @@ mod tests {
         assert_eq!(p.take(j), Some(arg.cast()));
         assert_eq!(*v, 42);
         assert!(p.take(j).is_none());
+    }
+
+    #[test]
+    fn a_read_and_a_write_end_share_one_token() {
+        let (r, mut w) = std::io::pipe().unwrap();
+        let (_r2, w2) = std::io::pipe().unwrap();
+        let mut p = Poller::new().unwrap();
+        let at = p.watch(r.as_raw_fd()).unwrap();
+        assert!(p.watch_also(at, w2.as_raw_fd(), true));
+        assert!(!p.watch_also(at + 1, w2.as_raw_fd(), true), "no such token");
+        // Only the write end is ready: an empty pipe takes a write.
+        assert!(p.wait(Some(1_000_000_000)));
+        assert!(p.take_ready(at), "write interest wakes the shared token");
+        // Without the write end the token stays, woken by the read end.
+        p.unwatch(w2.as_raw_fd());
+        assert!(p.rearm(at));
+        assert!(p.wait(Some(0)));
+        assert!(!p.ready(at), "the unwatched write end no longer wakes it");
+        w.write_all(b"x").unwrap();
+        assert!(p.wait(Some(1_000_000_000)));
+        assert!(p.ready(at));
+        // With its last descriptor gone the token stays ready, as `unwatch`
+        // says, but has nothing left to rearm.
+        p.unwatch(r.as_raw_fd());
+        assert!(p.ready(at));
+        assert!(!p.rearm(at));
+        assert!(p.take_ready(at));
     }
 
     #[test]

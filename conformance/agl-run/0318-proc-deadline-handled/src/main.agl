@@ -1,0 +1,29 @@
+module app
+
+import std.time
+
+// A deadline cuts a run short while the child, its streams closed, has
+// not exited: the run gives `Err(Cancelled)` (any other result traps,
+// since `within` drops the body's value), the child is killed and
+// reaped, and `within` yields `TimedOut` (AR-40).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(50), fn(inner) -> Result<String, Cancelled> {
+    match inner.proc
+      .run("sh", args: ["-c", "exec >&- 2>&-; while :; do :; done"], stdin: Bytes.empty()) {
+      Err(Cancelled) => return Err(Cancelled),
+      Err(_) => {
+        assert args.len() > 99, "not cancelled"
+        return Ok("other error")
+      },
+      Ok(_) => {
+        assert args.len() > 99, "ran"
+        return Ok("ran")
+      },
+    }
+  })
+  match r {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

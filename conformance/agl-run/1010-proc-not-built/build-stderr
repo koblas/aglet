@@ -1,1 +1,0 @@
-agl: src/main.agl:9:13: `Proc.run` under the real `Io` is not compiled yet

@@ -1,0 +1,4 @@
+error: NotFound("no-such-agl-prog")
+  return trace:
+    src/main.agl:8:13  run
+    src/main.agl:8:76  ?
