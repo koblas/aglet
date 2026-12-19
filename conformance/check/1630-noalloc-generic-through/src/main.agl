@@ -1,0 +1,101 @@
+module app
+
+// DOC-SPEC 10 (NA-18): the instance is judged through the marked generic
+// functions it reaches, for a method of a generic type and a callee in
+// another file; one report per root cause, at the call whose type
+// arguments make the build recursive (contract-allocation-forbidden).
+pub type Chain = { value: Int, next: Option<Chain> }
+
+pub type Tree<T> =
+  | Tip
+  | Fork(item: T)
+
+pub type Box = { value: Int, tree: Tree<Box> }
+
+pub type Cell<T> = { item: T }
+
+impl<T> Cell<T> {
+  @noalloc
+  pub fn peek(self) -> Option<T> {
+    Some(self.item)
+  }
+}
+
+@noalloc
+pub fn wrap<T>(x: T) -> Option<T> {
+  Some(x)
+}
+
+@noalloc
+pub fn wrap2<T>(x: T) -> Bool {
+  wrap(x).is_some()
+}
+
+@noalloc
+pub fn none<T>(x: T) -> Option<T> { None }
+
+@noalloc
+pub fn tip<T>(x: T) -> Tree<T> { Tip }
+
+@noalloc
+pub fn pair<A, B>(a: A, b: B) -> Option<A> {
+  Some(a)
+}
+
+@noalloc
+pub fn through(c: Chain) -> Bool {
+  wrap2(c)
+}
+
+@noalloc
+pub fn method(cell: Cell<Chain>) -> Bool {
+  cell.peek().is_some()
+}
+
+@noalloc
+pub fn nothing(c: Chain) -> Bool {
+  none(c).is_none()
+}
+
+@noalloc
+pub fn boxes(b: Box) -> Bool {
+  match tip(b) {
+    Tip => true,
+    Fork(_) => false,
+  }
+}
+
+@noalloc
+pub fn once<U>(c: Chain, u: U) -> Bool {
+  pair(c, u).is_some()
+}
+
+@noalloc
+pub fn outer(c: Chain) -> Bool {
+  once(c, 1)
+}
+
+@noalloc
+pub fn elsewhere(c: Chain) -> Bool {
+  far(c).is_some()
+}
+
+@noalloc
+pub fn swap<A, B>(a: A, b: B, n: Int) -> Bool {
+  if n == 0 {
+    Some(a).is_some()
+  } else {
+    swap(b, a, n - 1)
+  }
+}
+
+@noalloc
+pub fn swapped(c: Chain) -> Bool {
+  swap(1, c, 1)
+}
+
+@noalloc
+pub fn valued(c: Chain) -> Bool {
+  let f: fn(Chain) -> Option<Chain> = wrap
+  return f(c).is_some()
+}

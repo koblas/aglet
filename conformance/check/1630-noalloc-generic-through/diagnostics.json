@@ -1,0 +1,274 @@
+[
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `wrap`, a value of the recursive type `Option<Chain>`, which allocates, and `through` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`through` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `peek`, a value of the recursive type `Option<Chain>`, which allocates, and `method` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`method` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `none`, a value of the recursive type `Option<Chain>`, which allocates, and `nothing` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nothing` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `tip`, a value of the recursive type `Tree<Box>`, which allocates, and `boxes` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`boxes` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 60
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 60
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `pair`, a value of the recursive type `Option<Chain>`, which allocates, and `once` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`once` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 68
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 68
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `far`, a value of the recursive type `Option<Chain>`, which allocates, and `elsewhere` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`elsewhere` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `swap`, a value of the recursive type `Option<Chain>`, which allocates, and `swapped` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`swapped` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 92
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `f`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`valued` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 97
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 97
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 100
+      }
+    }
+  }
+]

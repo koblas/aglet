@@ -1,0 +1,54 @@
+module app
+
+// DOC-SPEC 10 (NA-18): a generic `@noalloc` function that builds an
+// `Option<T>` is judged at each call in a marked body that instantiates
+// it. At a type that makes no recursive sum, nothing allocates.
+pub type Point = { x: Int, y: Int }
+
+pub type Cell<T> = { item: T }
+
+impl<T> Cell<T> {
+  @noalloc
+  pub fn peek(self) -> Option<T> {
+    Some(self.item)
+  }
+}
+
+@noalloc
+pub fn wrap<T>(x: T) -> Option<T> {
+  Some(x)
+}
+
+@noalloc
+pub fn first<T>(xs: List<T>) -> Bool {
+  xs.get(0).is_some()
+}
+
+@noalloc
+pub fn wrap2<T>(x: T) -> Bool {
+  wrap(x).is_some()
+}
+
+@noalloc
+pub fn ping<T>(x: T, n: Int) -> Bool {
+  if n > 0 {
+    pong(x, n - 1)
+  } else {
+    wrap(x).is_some()
+  }
+}
+
+@noalloc
+pub fn pong<T>(x: T, n: Int) -> Bool {
+  ping(x, n)
+}
+
+@noalloc
+pub fn ints(n: Int, xs: List<Int>) -> Bool {
+  wrap(n).is_some() && first(xs)
+}
+
+@noalloc
+pub fn points(p: Point, ps: List<Point>, cell: Cell<Point>) -> Bool {
+  wrap2(p) && first(ps) && cell.peek().is_some() && ping(p, 3)
+}

@@ -1,0 +1,6 @@
+module app
+
+@noalloc
+pub fn far<T>(x: T) -> Option<T> {
+  Some(x)
+}

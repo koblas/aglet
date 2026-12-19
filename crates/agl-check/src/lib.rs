@@ -609,6 +609,7 @@ fn names(
     types::consts::check(&env, &reach, &mut extra);
     let grown = types::inst_cycle::check_types(&env, env.units, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &grown, &mut extra);
+    types::noalloc_instances(&env, &facts, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
             &env,
@@ -697,6 +698,153 @@ mod tests {
     use super::*;
 
     const MANIFEST: &[u8] = b"[package]\nname = \"app\"\n";
+
+    /// The `contract-allocation-forbidden` reports for `boxed(c)` calling
+    /// `f0(c)`, where marked generic `f0` .. `f{last}` call each the next
+    /// and only `f{last}` builds an `Option<T>`.
+    fn noalloc_chain_reports(last: usize) -> usize {
+        let mut src = String::from(
+            "module app\n\npub type Chain = { value: Int, next: Option<Chain> }\n\n\
+             @noalloc\npub fn boxed(c: Chain) -> Bool {\n  f0(c)\n}\n",
+        );
+        for i in 0..last {
+            let next = i + 1;
+            src.push_str(&format!(
+                "\n@noalloc\npub fn f{i}<T>(x: T) -> Bool {{\n  f{next}(x)\n}}\n"
+            ));
+        }
+        src.push_str(&format!(
+            "\n@noalloc\npub fn f{last}<T>(x: T) -> Bool {{\n  Some(x).is_some()\n}}\n"
+        ));
+        noalloc_codes(&src)
+            .iter()
+            .filter(|c| *c == "contract-allocation-forbidden")
+            .count()
+    }
+
+    /// The codes `src`, as `src/main.agl` of package `app`, is reported
+    /// with.
+    fn noalloc_codes(src: &str) -> Vec<String> {
+        check_package(PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
+        })
+        .files
+        .iter()
+        .flat_map(|f| f.diagnostics.iter())
+        .map(|d| d.code.to_string())
+        .collect()
+    }
+
+    /// How many `contract-allocation-forbidden` reports `body`, after a
+    /// `Chain`, a `P<A, B>` and a marked `wrap<T>`, gets.
+    fn noalloc_reports(body: &str) -> usize {
+        let src = format!(
+            "module app\n\npub type Chain = {{ value: Int, next: Option<Chain> }}\n\n\
+             pub type P<A, B> = {{ a: A, b: B }}\n\n\
+             @noalloc\npub fn wrap<T>(x: T) -> Option<T> {{\n  Some(x)\n}}\n{body}"
+        );
+        noalloc_codes(&src)
+            .iter()
+            .filter(|c| *c == "contract-allocation-forbidden")
+            .count()
+    }
+
+    /// Design 842 (NA-18): a generic instance is judged through the
+    /// marked generic functions it reaches, 32 deep; past that, accepted.
+    #[test]
+    fn a_noalloc_instance_is_followed_32_functions_deep() {
+        assert_eq!(noalloc_chain_reports(31), 1);
+        assert_eq!(noalloc_chain_reports(32), 0);
+    }
+
+    /// Design 842: type arguments that double at each of 40 marked
+    /// functions are charged by their nodes, so the walk stops early
+    /// rather than building types of 2^40 nodes.
+    #[test]
+    fn a_noalloc_instance_of_doubling_type_arguments_finishes() {
+        let mut body = String::from("\n@noalloc\npub fn boxed(c: Chain) -> Bool {\n  f0(c)\n}\n");
+        for i in 0..40 {
+            let next = i + 1;
+            body.push_str(&format!(
+                "\n@noalloc\npub fn f{i}<T>(x: T) -> Bool {{\n  f{next}(P(a: x, b: x))\n}}\n"
+            ));
+        }
+        body.push_str("\n@noalloc\npub fn f40<T>(x: T) -> Bool {\n  wrap(x).is_some()\n}\n");
+        let started = std::time::Instant::now();
+        assert_eq!(noalloc_reports(&body), 0);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    /// Design 842: a function reached again under the same type arguments
+    /// is not walked again, so 2^15 paths through `g0` .. `g14` cost 15
+    /// functions and the walk still reaches `wrap`.
+    #[test]
+    fn a_noalloc_instance_walks_each_function_once_per_type_arguments() {
+        let mut body = String::from(
+            "\n@noalloc\npub fn boxed(c: Chain) -> Bool {\n  top(c)\n}\n\n\
+             @noalloc\npub fn top<T>(x: T) -> Bool {\n  g0(x) && wrap(x).is_some()\n}\n",
+        );
+        for i in 0..14 {
+            let next = i + 1;
+            body.push_str(&format!(
+                "\n@noalloc\npub fn g{i}<T>(x: T) -> Bool {{\n  g{next}(x) && g{next}(x)\n}}\n"
+            ));
+        }
+        body.push_str("\n@noalloc\npub fn g14<T>(x: T) -> Bool {\n  true\n}\n");
+        assert_eq!(noalloc_reports(&body), 1);
+    }
+
+    /// Design 842: a cycle that comes back with its type arguments swapped
+    /// is followed until they repeat, so `g` passing `f`'s `B` as its `A`
+    /// is seen to build an `Option<Chain>`.
+    #[test]
+    fn a_noalloc_instance_follows_a_cycle_that_swaps_type_arguments() {
+        let body = "\n@noalloc\npub fn top(c: Chain) -> Bool {\n  f(1, c, 1)\n}\n\n\
+             @noalloc\npub fn f<A, B>(a: A, b: B, n: Int) -> Bool {\n  \
+             if n == 0 { Some(a).is_some() } else { g(b, a, n - 1) }\n}\n\n\
+             @noalloc\npub fn g<A, B>(a: A, b: B, n: Int) -> Bool {\n  f(a, b, n)\n}\n";
+        assert_eq!(noalloc_reports(body), 1);
+    }
+
+    /// Design 842: past 4,096 nodes of type arguments passed on,
+    /// the walk stops and the instance is accepted; short of it, the build
+    /// in `wrap` is reported.
+    #[test]
+    fn a_noalloc_instance_walk_stops_past_its_node_budget() {
+        let fan = |n: usize| {
+            let calls: String = (0..n)
+                .map(|i| format!("k{i}(P(a: P(a: x, b: x), b: P(a: x, b: x))) && "))
+                .collect();
+            let mut body = format!(
+                "\n@noalloc\npub fn boxed(c: Chain) -> Bool {{\n  top(c)\n}}\n\n\
+                 @noalloc\npub fn top<T>(x: T) -> Bool {{\n  {calls}wrap(x).is_some()\n}}\n"
+            );
+            for i in 0..n {
+                body.push_str(&format!(
+                    "\n@noalloc\npub fn k{i}<T>(x: T) -> Bool {{\n  true\n}}\n"
+                ));
+            }
+            noalloc_reports(&body)
+        };
+        assert_eq!(fan(10), 1);
+        assert_eq!(fan(600), 0);
+    }
+
+    /// Design 842: a call whose type arguments hold an unresolved type,
+    /// which has its own diagnostic, is not judged.
+    #[test]
+    fn a_noalloc_instance_with_an_unresolved_type_argument_is_not_judged() {
+        let src = "module app\n\npub type Rec<T> = { v: T, next: Option<Rec<T>> }\n\n\
+             @noalloc\npub fn wrap<T>(x: T) -> Option<T> {\n  Some(x)\n}\n\n\
+             @noalloc\npub fn bad(r: Rec<Nope>) -> Bool {\n  wrap(r).is_some()\n}\n";
+        let codes = noalloc_codes(src);
+        assert!(!codes.is_empty(), "the unresolved type is reported");
+        assert!(
+            !codes.iter().any(|c| c == "contract-allocation-forbidden"),
+            "{codes:?}"
+        );
+    }
 
     thread_local! {
         /// The kinds of api-only reach site the last run's type pass
