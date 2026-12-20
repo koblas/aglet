@@ -1886,6 +1886,7 @@ pub(crate) mod tests {
 
     #[test]
     fn lists_write_their_items_in_order_at_any_nesting() {
+        let _g = crate::count::serial();
         let ints = list_of(&[1i64, -2, 3]);
         assert_eq!(encoded(|w| agl_rt_jw_list(w, ints, 8, int_enc)), "[1,-2,3]");
         let empty = list_of::<i64>(&[]);

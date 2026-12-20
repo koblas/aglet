@@ -67,6 +67,8 @@ pub(crate) fn stats() -> [i64; 3] {
 
 /// A new counted object of `n` bytes; the caller writes its count.
 pub(crate) fn new_obj(n: usize) -> *mut u8 {
+    #[cfg(test)]
+    held();
     let p = sys::alloc(n.max(8));
     LIVE.fetch_add(1, Ordering::Relaxed);
     ALLOCS.fetch_add(1, Ordering::Relaxed);
@@ -81,6 +83,8 @@ pub(crate) fn copied() {
 /// Frees object `p` without dropping what it holds: its last owner went
 /// and its contents were moved out or released.
 pub(crate) fn free_obj(p: *mut u8) {
+    #[cfg(test)]
+    held();
     LIVE.fetch_sub(1, Ordering::Relaxed);
     if CHECKED.load(Ordering::Relaxed) {
         // SAFETY: `p` is a live object; its count word is dead now.
@@ -448,13 +452,45 @@ pub extern "C" fn agl_rt_release_env(env: *mut u8) {
     release(env, drop);
 }
 
-/// Serializes the unit tests that touch the worklist, the quarantine or
-/// the freed-block note: they are process-wide statics.
+/// Serializes the unit tests that touch the worklist, the quarantine, the
+/// freed-block note or the `live` count: they are process-wide statics.
+/// Every test that makes or frees a counted object holds it, so a test
+/// comparing `live` before and after sees only its own objects (#888).
+/// [`new_obj`] and [`free_obj`] check that the calling thread holds it.
 #[cfg(test)]
-pub(crate) fn serial() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn serial() -> Serial {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
     // A test that panics while holding it leaves nothing half-done.
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
+    let g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    HELD.with(|h| h.set(true));
+    Serial(g)
+}
+
+#[cfg(test)]
+std::thread_local! {
+    /// Whether this thread holds [`serial`].
+    static HELD: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// [`serial`]'s guard: the lock, and this thread's note that it holds it.
+#[cfg(test)]
+pub(crate) struct Serial(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>);
+
+#[cfg(test)]
+impl core::ops::Drop for Serial {
+    fn drop(&mut self) {
+        HELD.with(|h| h.set(false));
+    }
+}
+
+/// Panics unless this thread holds [`serial`]: a test that makes or frees
+/// a counted object without it moves `live` under another test (#888).
+#[cfg(test)]
+fn held() {
+    assert!(
+        HELD.with(core::cell::Cell::get),
+        "a test made or freed a counted object without holding count::serial()"
+    );
 }
 
 #[cfg(test)]

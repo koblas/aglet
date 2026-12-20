@@ -1137,6 +1137,7 @@ mod tests {
 
     #[test]
     fn a_line_strips_its_newline_and_a_last_line_needs_none() {
+        let _g = crate::count::serial();
         let want: Vec<Result<Vec<u8>, i32>> = ["one", "two", "", "last"]
             .iter()
             .map(|s| Ok(s.as_bytes().to_vec()))
@@ -1147,6 +1148,7 @@ mod tests {
 
     #[test]
     fn a_line_that_is_not_utf8_is_consumed() {
+        let _g = crate::count::serial();
         assert_eq!(
             lines(b"\xff\nok\n", 3),
             vec![Err(NOT_UTF8), Ok(b"ok".to_vec())]
@@ -1155,6 +1157,7 @@ mod tests {
 
     #[test]
     fn a_read_gives_at_most_the_buffer_then_refills() {
+        let _g = crate::count::serial();
         let m = agl_rt_memory(&text(b"abcdefgh"));
         let r = agl_rt_reader_memory(m, 3);
         let mut err = [0u8; 64];
@@ -1172,6 +1175,7 @@ mod tests {
 
     #[test]
     fn a_growing_peek_leaves_bytes_read_before_it_alone() {
+        let _g = crate::count::serial();
         let m = agl_rt_memory(&text(b"abcdefgh"));
         let r = agl_rt_reader_memory(m, 2);
         let mut err = [0u8; 64];
@@ -1187,6 +1191,7 @@ mod tests {
 
     #[test]
     fn read_exact_short_ends_and_read_all_past_max_leaves_the_rest() {
+        let _g = crate::count::serial();
         let mut err = [0u8; 64];
         let r = agl_rt_reader_memory(agl_rt_memory(&text(b"abc")), 2);
         let mut out = empty();
@@ -1212,6 +1217,7 @@ mod tests {
 
     #[test]
     fn read_until_gathers_over_a_one_byte_buffer() {
+        let _g = crate::count::serial();
         let mut err = [0u8; 64];
         let r = agl_rt_reader_memory(agl_rt_memory(&text(b"ab;cd")), 1);
         let mut got = Vec::new();

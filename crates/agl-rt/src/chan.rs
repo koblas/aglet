@@ -657,6 +657,7 @@ mod tests {
 
     #[test]
     fn a_timer_whose_receiver_is_gone_is_dropped_unfired() {
+        let _g = crate::count::serial();
         let c = Chan::make(0, 1, 8, None);
         let rx = end(c, false);
         // SAFETY: a fresh record.
@@ -678,6 +679,7 @@ mod tests {
 
     #[test]
     fn a_due_timer_queues_its_instant_and_counts_as_a_sender_until_then() {
+        let _g = crate::count::serial();
         let c = Chan::make(0, 1, 8, None);
         let _rx = end(c, false);
         // SAFETY: a fresh record.
@@ -782,6 +784,7 @@ mod tests {
 
     #[test]
     fn a_huge_capacity_takes_memory_only_as_messages_queue() {
+        let _g = crate::count::serial();
         let c = Chan::make(0, usize::MAX, 8, None);
         let _rx = end(c, false);
         // SAFETY: the end keeps the record.
@@ -797,6 +800,7 @@ mod tests {
 
     #[test]
     fn a_full_channel_waits_and_a_receiverless_one_is_closed() {
+        let _g = crate::count::serial();
         let c = Chan::make(0, 1, 8, None);
         let (tx, rx) = (end(c, true), end(c, false));
         // SAFETY: the ends keep the record.
@@ -877,6 +881,7 @@ mod tests {
 
     #[test]
     fn a_waiter_s_report_names_its_channels() {
+        let _g = crate::count::serial();
         let c = Chan::make(2, 1, 8, None);
         let d = Chan::make(5, 1, 8, None);
         let (rx, tx) = (end(c, false), end(d, true));
