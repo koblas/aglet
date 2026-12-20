@@ -12,6 +12,8 @@ agl-ir.workspace = true
 cap.workspace = true
 mio.workspace = true
 rustix.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
 serde_json.workspace = true
 socket2.workspace = true
 

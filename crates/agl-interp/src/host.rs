@@ -1,7 +1,8 @@
 //! The process the interpreter runs in, as the real `Io` of `agl run`
 //! reaches it (DOC-SPEC 3; design 586): the host's clock, sleeping,
 //! standard output, the `Log` lines on standard error, the environment,
-//! the platform and the operating system's entropy. The only module of this crate that touches the
+//! the platform, the operating system's entropy and the trusted TLS roots.
+//! The only module of this crate that touches the
 //! process; the simulated world never calls it.
 
 pub(crate) mod fs;
@@ -9,6 +10,7 @@ pub(crate) mod net;
 pub(crate) mod poll;
 pub(crate) mod proc;
 pub(crate) mod stdin;
+pub(crate) mod tls;
 
 use std::io::Write as _;
 

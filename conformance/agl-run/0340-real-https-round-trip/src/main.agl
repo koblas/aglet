@@ -1,0 +1,86 @@
+module app
+
+import std.http
+import std.net
+
+// Under the real `Io`, `agl run` speaks TLS for `https` URLs (AR-63;
+// ruling #879) against the harness's loopback server, whose certificate a
+// test root in `SSL_CERT_FILE` vouches for (AR-64, AR-67). The server
+// answers `<method> <target> <body length>`: plainly, chunked, and read to
+// the end without `close_notify` (AR-66); by the IP address the certificate
+// names, and over TLS 1.2 (AR-64). Then many records each way: `/big`'s
+// 100 KiB body, sent in two halves 20 ms apart by a port that also sends
+// session tickets after the handshake, and a 2 MiB request body; their
+// lengths alone are printed. A built program refuses every `https` URL
+// instead (AR-51), so its output is `compiled-stdout`.
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// How a request ended, a body by its length.
+fn sized(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => f"{resp.status} {resp.body.len()}",
+    Err(e) => answer(Err(e)),
+  }
+}
+
+// `s` doubled `n` times.
+fn doubled(s: String, n: Int) -> String {
+  if n == 0 {
+    return s
+  }
+  return doubled(f"{s}{s}", n - 1)
+}
+
+// A port the harness gave in `name` (AR-67).
+fn port(io: Io, name: String) -> String {
+  io.env.get(name).or("0")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let trusted_port = port(io, "AGL_TLS_PORT")
+  let base = f"https://localhost:{trusted_port}"
+  io.console.print(answer(http.get(io.net, f"{base}/a")))?
+  let req = http.Request(
+    method: http.Post,
+    url: f"{base}/post",
+    headers: [("x-test", "1")],
+    body: "hello".to_bytes(),
+  )
+  io.console.print(answer(http.send(io.net, req)))?
+  let upper = f"HTTPS://localhost:{trusted_port}/x?q=1"
+  io.console.print(answer(http.get(io.net, upper)))?
+  io.console.print(answer(http.get(io.net, f"{base}/chunked")))?
+  io.console.print(answer(http.get(io.net, f"{base}/to-end")))?
+  let narrowed = io.net.only(hosts: ["localhost"])
+  io.console.print(answer(http.get(narrowed, f"{base}/narrowed")))?
+  io.console.print(answer(http.get(io.net, f"https://127.0.0.1:{trusted_port}/ip")))?
+  let v12_port = port(io, "AGL_TLS_12_PORT")
+  io.console.print(answer(http.get(io.net, f"https://localhost:{v12_port}/v12")))?
+  let ticket_port = port(io, "AGL_TLS_TICKET_PORT")
+  io.console.print(sized(http.get(io.net, f"https://localhost:{ticket_port}/big")))?
+  let upload = http.Request(
+    method: http.Post,
+    url: f"{base}/upload",
+    headers: [],
+    body: doubled("x", 21).to_bytes(),
+  )
+  io.console.print(answer(http.send(io.net, upload)))?
+  return Ok(())
+}

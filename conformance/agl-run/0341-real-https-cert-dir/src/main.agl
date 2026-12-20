@@ -1,0 +1,34 @@
+module app
+
+import std.http
+import std.net
+
+// The case's `tls` file reads `cert-dir`: the harness gives the test root
+// as `SSL_CERT_DIR`, a directory holding its PEM file, and no
+// `SSL_CERT_FILE` (AR-64, AR-67). The certificate of the loopback server
+// is trusted, so `get` answers. A built program refuses every `https`
+// URL instead (AR-51), so its output is `compiled-stdout`.
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let trusted_port = io.env.get("AGL_TLS_PORT").or("0")
+  io.console.print(answer(http.get(io.net, f"https://localhost:{trusted_port}/dir")))?
+  return Ok(())
+}

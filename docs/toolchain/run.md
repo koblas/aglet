@@ -134,8 +134,10 @@ program traps with `StackOverflow` or `OutOfMemory`. A run has no step budget:
 
 `agl run` is built for the console, the clock, `Fs`, `Net`, `Proc` and
 `Rand`, which reads the operating system's entropy. `http.send`, `http.get` and
-`http.serve` speak HTTP/1.1 over real sockets; `https` URLs are refused with
-`http.Error.Protocol`. The streaming `http` calls `fetch`, `upload` and
+`http.serve` speak HTTP/1.1 over real sockets. `http.send` and `http.get` speak
+TLS for `https` URLs and trust the system's certificates, or only those of
+`SSL_CERT_FILE` and `SSL_CERT_DIR` when either is set; a program built with
+`agl build` refuses `https` with `http.Error.Protocol` instead. The streaming `http` calls `fetch`, `upload` and
 `serve_streams` are not built yet. A program that reaches one stops there with
 status 2:
 
