@@ -1,0 +1,15 @@
+module app
+
+import std.stream
+
+// What one console read gave, logged so the test can see it after
+// `within` discards the body's value.
+pub fn log_read(io: Io) {
+  let what = match io.console.read_line() {
+    Ok(_) => "ok",
+    Err(e is Cancelled) => f"{e}",
+    Err(stream.Failed(r)) => f"failed {r}",
+    Err(_) => "other error",
+  }
+  io.log.info(what)
+}

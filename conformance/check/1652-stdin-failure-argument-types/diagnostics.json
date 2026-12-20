@@ -1,0 +1,40 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 8
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 31,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `testing.stdin_failure(Io, String)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 12
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 24,
+        "line": 12
+      }
+    }
+  }
+]

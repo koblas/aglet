@@ -1,9 +1,21 @@
 module app
 
+import std.stream
 import std.testing
 
 fn test_scripted_lines_then_the_end(t: Test) {
   testing.stdin(t.io, ["a", "b"])
   t.equal(count(t.io.console), want: Ok(2))
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}
+
+// Ruling #872: the queued failure reaches `count`'s `?`, so `count`
+// returns the error; the read after it gives the line queued after it.
+fn test_a_queued_failure_is_the_error_branch(t: Test) {
+  testing.stdin(t.io, ["a"])
+  testing.stdin_failure(t.io, "bad input")
+  testing.stdin(t.io, ["b"])
+  t.equal(count(t.io.console), want: Err(stream.Failed("bad input")))
+  t.equal(t.io.console.read_line(), want: Ok(Some("b")))
   t.equal(t.io.console.read_line(), want: Ok(None))
 }

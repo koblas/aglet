@@ -1,0 +1,21 @@
+module app
+
+import std.stream
+import std.testing
+import std.time
+
+// A read cut short by its scope's cancellation consumes nothing, a queued
+// failure included (decision AR-19); the read after it, in a live scope,
+// gives the failure (ruling #872).
+fn test_a_cancelled_read_leaves_the_failure_queued(t: Test) {
+  testing.stdin_failure(t.io, "x")
+  let r = t.io
+    .within(time.ms(10), fn(inner) {
+      testing.advance(inner, time.ms(10))
+      log_read(inner)
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"cancelled\"}"])
+  t.equal(t.io.console.read_line(), want: Err(stream.Failed("x")))
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}

@@ -1,0 +1,47 @@
+module app
+
+import std.stream
+import std.testing
+
+// DOC-SPEC 13 `testing.stdin_failure` (ruling #872): one queue in call
+// order; each failure fails one read and is consumed by it; the reads
+// after it go on with the lines queued after it (decision AR-75).
+fn test_lines_before_and_after_a_failure(t: Test) {
+  testing.stdin(t.io, ["a", "b"])
+  testing.stdin_failure(t.io, "x")
+  testing.stdin(t.io, ["c"])
+  t.equal(reads(t.io.console), want: ["line a", "line b", "failed 'x'", "line c", "end"])
+}
+
+fn test_two_failures_in_a_row_then_the_end(t: Test) {
+  testing.stdin_failure(t.io, "first")
+  testing.stdin_failure(t.io, "second")
+  t.equal(t.io.console.read_line(), want: Err(stream.Failed("first")))
+  t.equal(t.io.console.read_line(), want: Err(stream.Failed("second")))
+  t.equal(t.io.console.read_line(), want: Ok(None))
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}
+
+// The reason is passed through verbatim, the empty one included
+// (decision AR-76).
+fn test_the_reason_is_verbatim(t: Test) {
+  testing.stdin_failure(t.io, "")
+  testing.stdin_failure(t.io, "not UTF-8 text")
+  t.equal(reads(t.io.console), want: ["failed ''", "failed 'not UTF-8 text'", "end"])
+}
+
+// A failure queued after the end was read is still read next.
+fn test_a_failure_queued_after_the_end(t: Test) {
+  t.equal(t.io.console.read_line(), want: Ok(None))
+  testing.stdin_failure(t.io, "late")
+  t.equal(reads(t.io.console), want: ["failed 'late'", "end"])
+}
+
+// A failure queued after some lines were read comes after the lines
+// still queued, not before them.
+fn test_a_failure_queued_after_a_partial_read(t: Test) {
+  testing.stdin(t.io, ["a", "b"])
+  t.equal(t.io.console.read_line(), want: Ok(Some("a")))
+  testing.stdin_failure(t.io, "x")
+  t.equal(reads(t.io.console), want: ["line b", "failed 'x'", "end"])
+}

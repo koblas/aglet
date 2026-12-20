@@ -1894,7 +1894,8 @@ fn test_printing(t: Test) -> Result<(), Cancelled> {
   type for several. A failure is shrunk and prints its seed; `agl test --seed n` replays it and
   `agl test --explore n` tries `n` more seeds.
 - `std.testing` (test files only) sets up and reads the simulated world:
-  `testing.stdin(t.io, lines)`, `testing.file(t.io, path, content: text)`,
+  `testing.stdin(t.io, lines)`, `testing.stdin_failure(t.io, reason)` (the next `read_line` after
+  the lines queued so far is `Err(Failed(reason))`), `testing.file(t.io, path, content: text)`,
   `testing.advance(t.io, span)` to move the virtual clock, and `testing.printed(t.io)` and
   `testing.log_lines(t.io)`, the lines printed and logged so far. The clock is virtual, so a
   `sleep` costs no real time.

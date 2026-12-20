@@ -1,0 +1,21 @@
+module app
+
+import std.stream
+
+// Every read until the end of input, each as text.
+pub fn reads(console: Console) -> List<String> {
+  var out: List<String> = []
+  for {
+    let what = match console.read_line() {
+      Ok(Some(l)) => f"line {l}",
+      Ok(None) => "end",
+      Err(e is Cancelled) => f"{e}",
+      Err(stream.Failed(r)) => f"failed '{r}'",
+      Err(_) => "other error",
+    }
+    out.push(what)
+    if what == "end" || what == "cancelled" {
+      return out
+    }
+  }
+}

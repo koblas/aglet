@@ -1,0 +1,15 @@
+module app
+
+import std.stream
+import std.testing
+
+// A queued failure (ruling #872) propagated by `?` fails the test, and
+// its report shows the value and the read's return trace, as a failed
+// host read does under the real `Io`.
+fn test_a_queued_failure_fails_the_test(t: Test) -> Result<(), stream.Error | Cancelled> {
+  testing.stdin(t.io, ["a"])
+  testing.stdin_failure(t.io, "x")
+  let _ = t.io.console.read_line()?
+  let _ = t.io.console.read_line()?
+  return Ok(())
+}

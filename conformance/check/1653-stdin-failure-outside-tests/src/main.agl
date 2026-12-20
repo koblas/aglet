@@ -1,0 +1,9 @@
+module app
+
+import std.testing
+
+// `std.testing` scripts the simulated `Io`, which exists only in test
+// files: `stdin_failure` here is E0820 (ruling #872).
+pub fn setup(io: Io) {
+  testing.stdin_failure(io, "x")
+}
