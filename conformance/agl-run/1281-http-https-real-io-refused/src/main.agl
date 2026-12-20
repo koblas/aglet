@@ -3,10 +3,14 @@ module app
 import std.http
 import std.net
 
-// Under the real `Io` an `https` URL is valid (NH-1) but not supported:
+// An `https` URL is valid (NH-1). A built program does not support it:
 // after the URL and header checks and before the narrowing, `get` and
 // `send` give `Protocol("https is not supported")`, a `Net` narrowed to
-// other hosts included (AR-51; ruling #879). `main` returns it: status 1.
+// other hosts included (AR-51; ruling #879); that output is
+// `compiled-stdout` and `compiled-stderr`. `agl run` speaks TLS to the
+// harness's server instead (AR-63, AR-67), narrows before connecting, and
+// ends on a host the certificate does not name (AR-65). Either way `main`
+// returns the last error: status 1.
 
 // How a request ended.
 fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
@@ -28,19 +32,23 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let n = io.net
-  io.console.print(answer(http.get(n, "https://127.0.0.1/")))?
-  io.console.print(answer(http.get(n, "HTTPS://127.0.0.1:1/x")))?
+  let key = "AGL_TLS_PORT"
+  let p = io.env.get(key).or("0")
+  io.console.print(answer(http.get(n, f"https://localhost:{p}/")))?
+  io.console.print(answer(http.get(n, f"HTTPS://localhost:{p}/x")))?
   io.console.print(answer(http.get(n.only(hosts: ["a"]), "https://b/")))?
   io.console.print(answer(http.get(n, "https://[::1/")))?
   let headers = [("a b", "x")]
   let req = http.Request(
     method: http.Get,
-    url: "https://127.0.0.1/",
+    url: f"https://localhost:{p}/",
     headers: headers,
     body: Bytes.empty(),
   )
   io.console.print(answer(http.send(n, req)))?
-  let resp = http.get(n, "https://127.0.0.1/")?
+  let other = "AGL_TLS_OTHER_PORT"
+  let q = io.env.get(other).or("0")
+  let resp = http.get(n, f"https://localhost:{q}/")?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

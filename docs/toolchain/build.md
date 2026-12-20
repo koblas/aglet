@@ -86,6 +86,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Resource types and `defer`, with abandon actions on `?` exits and traps | `std.time` members other than `ms`, `since`, `to_ms`, comparison and `Duration` arithmetic and printing |
 | `Env.get`, `Env.platform`, `Clock.now`, `Clock.sleep`, `Clock.after` and every `Log` method | |
 | `Rand`, `rand.Secure` and `rand.Seeded`; under the real `Io` they read the operating system's entropy | |
+| `http.send`, `http.get` and `http.serve` over HTTP/1.1 | `https` URLs: a built program's `http.send` and `http.get` return `http.Error.Protocol("https is not supported")`, where `agl run` speaks TLS |
 | Tasks and groups, channels, `select`, `Locked` and `par_map` | `Locked.with` given a parameter of function type |
 | `within`, `shielded`, `isolate` and `task.each` | `task.each` whose body is typed `Never` |
 

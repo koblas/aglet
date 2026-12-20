@@ -6,7 +6,11 @@
 //!
 //! An `args` file gives `main`'s arguments, one a line, empty lines
 //! included, passed after `--`. An `env` file gives the environment, one
-//! `K=V` a line; the process gets only that and `PATH`. Standard input is
+//! `K=V` a line; the process gets only that and `PATH`, and with a `tls`
+//! file first the loopback TLS server's variables (AR-67,
+//! [`common::tls`]), which `env` lines override: its `AGL_TLS_*` ports
+//! and the test root, as `SSL_CERT_FILE` when the `tls` file is empty or
+//! as `SSL_CERT_DIR` alone when it reads `cert-dir`. Standard input is
 //! the case's `stdin` file, given as a regular file; or a pipe that
 //! `stdin-hold`'s bytes are written to and that stays open until the
 //! process exits; or, with a `stdin-dir` file, the case's own directory,
@@ -153,6 +157,7 @@ fn run_suite() {
         if let Some(path) = std::env::var_os("PATH") {
             cmd.env("PATH", path);
         }
+        common::tls_env(&mut cmd, &case);
         for line in env.lines().filter(|l| !l.is_empty()) {
             let (k, v) = line
                 .split_once('=')

@@ -1,0 +1,41 @@
+module app
+
+import std.http
+import std.net
+
+// A server whose certificate no root in the store vouches for: the
+// harness's self-signed `localhost` port. `get` gives
+// `Protocol("the server's certificate is not trusted")` (AR-65); `main`
+// returns it: status 1. A built program refuses `https` first (AR-51).
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// A port the harness gave in `name` (AR-67).
+fn port(io: Io, name: String) -> String {
+  io.env.get(name).or("0")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  let untrusted_port = port(io, "AGL_TLS_UNTRUSTED_PORT")
+  let url = f"https://localhost:{untrusted_port}/"
+  io.console.print(answer(http.get(io.net, url)))?
+  let resp = http.get(io.net, url)?
+  io.console.print(f"{resp.status}")?
+  return Ok(())
+}

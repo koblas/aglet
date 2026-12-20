@@ -9,6 +9,15 @@
 //! equal the case's files, which `agl run` blessed. This test never writes
 //! them.
 //!
+//! A case with a `tls` file gets the loopback TLS server's variables before
+//! its `env` lines, as `run_suite` gives them (AR-67, [`common::tls`]):
+//! the test root by `SSL_CERT_FILE`, or by `SSL_CERT_DIR` when the file
+//! reads `cert-dir`. Where its compiled mode
+//! differs on purpose (`https`, AR-63), `compiled-stdout` and
+//! `compiled-stderr` stand in for `stdout` and `stderr`; a `compiled-*`
+//! file without a `tls` file, equal to the file it stands in for, or for
+//! `status` fails the case (AR-68).
+//!
 //! `conformance/agl-run/build-skip` lists, one `name reason` a line, the
 //! cases the build refuses: each must stop with status 2 and `is not
 //! compiled yet`, and one that builds fails the test, so the list cannot go
@@ -53,6 +62,7 @@ fn with_env(mut cmd: Command, case: &Path, name: &str, keep: &[&str]) -> Command
             cmd.env(key, v);
         }
     }
+    common::tls_env(&mut cmd, case);
     for line in env.lines().filter(|l| !l.is_empty()) {
         let (k, v) = line
             .split_once('=')
@@ -364,8 +374,26 @@ fn check(
             format!("{bstatus}\n"),
         ]
     };
+    let tls = case.join("tls").exists();
+    if case.join("compiled-status").exists() {
+        failures.push(format!(
+            "{name}: has `compiled-status`, but a case's status is the same in both modes (AR-68)"
+        ));
+    }
     for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
-        let w = want(file);
+        let mut w = want(file);
+        let compiled = format!("compiled-{file}");
+        if let Ok(c) = std::fs::read_to_string(case.join(&compiled)) {
+            if !tls {
+                failures.push(format!(
+                    "{name}: has `{compiled}` but no `tls` file (AR-68)"
+                ));
+            }
+            if c == w {
+                failures.push(format!("{name}: `{compiled}` equals `{file}` (AR-68)"));
+            }
+            w = c;
+        }
         if w != got {
             failures.push(format!(
                 "{name}: {file} differs\n--- expected\n{w}--- actual\n{got}"

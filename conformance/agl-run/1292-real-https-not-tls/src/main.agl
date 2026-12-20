@@ -1,0 +1,45 @@
+module app
+
+import std.http
+import std.net
+
+// Peers that do not speak TLS: the harness's plain port answers the
+// client's hello with a clear-text `400`, and its silent port closes
+// before any handshake. Each gives `Protocol("the TLS exchange failed")`
+// (AR-65); `main` returns the last: status 1. A built program refuses
+// `https` first (AR-51).
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// A port the harness gave in `name` (AR-67).
+fn port(io: Io, name: String) -> String {
+  io.env.get(name).or("0")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  let plain_port = port(io, "AGL_TLS_PLAIN_PORT")
+  let silent_port = port(io, "AGL_TLS_SILENT_PORT")
+  let plain = f"https://localhost:{plain_port}/"
+  let silent = f"https://localhost:{silent_port}/"
+  io.console.print(answer(http.get(io.net, plain)))?
+  io.console.print(answer(http.get(io.net, silent)))?
+  let resp = http.get(io.net, silent)?
+  io.console.print(f"{resp.status}")?
+  return Ok(())
+}

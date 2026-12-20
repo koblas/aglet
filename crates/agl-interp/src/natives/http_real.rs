@@ -1,17 +1,21 @@
 //! `std.http` over host sockets under the real `Io` (DOC-SPEC 13
 //! `std.http`; design 849): `send` and `get` as a client of one request
-//! per connection, and `http.serve`'s listener and connection task, both
-//! speaking HTTP/1.1 through the codec `agl-rt` shares ([`crate::http1`]).
+//! per connection, `https` over a rustls client (design 883), and
+//! `http.serve`'s listener and connection task, all speaking HTTP/1.1
+//! through the codec `agl-rt` shares ([`crate::http1`]).
 
 use super::net::{self as n, Incoming, Outgoing, allows, call_handler, park, status_of, url_port};
 use super::stream::{Res, take};
 use crate::eval::{Eval, Interp};
 use crate::host::net as host_net;
 use crate::host::poll::Dir;
+use crate::host::tls as host_tls;
 use crate::http1::{self, Method, Reader, Side, Sink, Step};
 use crate::value::{Cap, Text, Value};
 use agl_ir::Loc;
-use std::sync::Arc;
+use rustls::pki_types::ServerName;
+use std::io::{Read as _, Write as _};
+use std::sync::{Arc, OnceLock};
 
 /// Bytes a codec writes or a reader's body.
 struct Out(Vec<u8>);
@@ -30,6 +34,8 @@ enum Moved {
     End,
     /// The connection failed: `Reset` (AR-42).
     Failed,
+    /// The TLS exchange failed: `Protocol` with this reason (AR-65).
+    Tls(&'static str),
     /// The scope parked in was cancelled or ran past its deadline.
     Cancelled,
 }
@@ -78,12 +84,176 @@ fn write_all(
     Ok(Moved::End)
 }
 
-/// Reads one message from `c` as `r` reads it, every byte into `buf` and
+/// The `Protocol` reasons of a TLS failure (AR-65).
+const NOT_FOR_HOST: &str = "the server's certificate is not valid for the host";
+const UNTRUSTED: &str = "the server's certificate is not trusted";
+const TLS_FAILED: &str = "the TLS exchange failed";
+
+/// The `Protocol` reason for a TLS failure `e` (AR-65).
+fn tls_reason(e: &rustls::Error) -> &'static str {
+    use rustls::CertificateError as C;
+    match e {
+        rustls::Error::InvalidCertificate(
+            C::NotValidForName | C::NotValidForNameContext { .. },
+        ) => NOT_FOR_HOST,
+        rustls::Error::InvalidCertificate(_) => UNTRUSTED,
+        _ => TLS_FAILED,
+    }
+}
+
+/// The name a certificate must carry for `host` as a URL writes it: an IP
+/// address (IPv6 without its brackets) or a DNS name; `None` for a host no
+/// certificate can name, such as `127.1` (AR-64, AR-65).
+fn server_name(host: &str) -> Option<ServerName<'static>> {
+    let bare = host
+        .strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host);
+    ServerName::try_from(bare).ok().map(|n| n.to_owned())
+}
+
+/// The TLS client's configuration, made on the first `https` request
+/// (AR-64): `ring`, TLS 1.2 and 1.3, the roots [`host_tls::roots`] reads;
+/// `None` when rustls refuses it.
+fn client_config() -> Option<Arc<rustls::ClientConfig>> {
+    static CONFIG: OnceLock<Option<Arc<rustls::ClientConfig>>> = OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            let roots = host_tls::roots();
+            // reason: `ring` is the chosen provider (AR-64); rustls
+            // deprecates it for lacking post-quantum key exchange only.
+            #[allow(deprecated)]
+            let provider = Arc::new(rustls::crypto::ring::default_provider());
+            let config = rustls::ClientConfig::builder_with_provider(provider)
+                .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
+                .ok()?
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+            Some(Arc::new(config))
+        })
+        .clone()
+}
+
+/// A TLS client over a connected socket, driven sans-I/O.
+struct Tls {
+    conn: rustls::ClientConnection,
+    /// Bytes read from the socket that `conn` has not taken yet.
+    pending: Vec<u8>,
+}
+
+/// A client's connection: the socket, or the socket under TLS. Every wait
+/// parks through the caller's scope, the handshake's included (AR-57).
+struct Wire<'c> {
+    c: &'c host_net::Conn,
+    tls: Option<Tls>,
+}
+
+impl Wire<'_> {
+    /// Up to [`CHUNK`] bytes of the peer's (plain) text; the handshake runs
+    /// first when it has not finished.
+    fn read(&mut self, i: &mut Interp<'_>, scope: u32, loc: Loc) -> Eval<Moved> {
+        let Some(t) = self.tls.as_mut() else {
+            return read_some(i, self.c, scope, loc);
+        };
+        loop {
+            let mut out = vec![0; CHUNK];
+            match t.conn.reader().read(&mut out) {
+                // `close_notify`, or the end without it (AR-66): the
+                // HTTP framing judges what was read.
+                Ok(0) => return Ok(Moved::End),
+                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(Moved::End),
+                Ok(n) => {
+                    out.truncate(n);
+                    return Ok(Moved::Bytes(out));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(_) => return Ok(Moved::Tls(TLS_FAILED)),
+            }
+            if let Some(m) = feed(i, self.c, t, scope, loc)? {
+                return Ok(m);
+            }
+        }
+    }
+
+    /// Sends all of `data`: `End` once sent, after the handshake when it
+    /// has not finished.
+    fn write(&mut self, i: &mut Interp<'_>, data: &[u8], scope: u32, loc: Loc) -> Eval<Moved> {
+        let Some(t) = self.tls.as_mut() else {
+            return write_all(i, self.c, data, scope, loc);
+        };
+        if t.conn.writer().write_all(data).is_err() {
+            return Ok(Moved::Tls(TLS_FAILED));
+        }
+        loop {
+            match flush(i, self.c, t, scope, loc)? {
+                Moved::End => {}
+                m => return Ok(m),
+            }
+            if !t.conn.is_handshaking() {
+                return Ok(Moved::End);
+            }
+            if let Some(m) = feed(i, self.c, t, scope, loc)? {
+                return Ok(m);
+            }
+        }
+    }
+}
+
+/// Sends what `t` has to send on `c`: `End` once sent.
+fn flush(i: &mut Interp<'_>, c: &host_net::Conn, t: &mut Tls, scope: u32, loc: Loc) -> Eval<Moved> {
+    while t.conn.wants_write() {
+        let mut out = Vec::new();
+        if t.conn.write_tls(&mut out).is_err() {
+            return Ok(Moved::Tls(TLS_FAILED));
+        }
+        match write_all(i, c, &out, scope, loc)? {
+            Moved::End => {}
+            m => return Ok(m),
+        }
+    }
+    Ok(Moved::End)
+}
+
+/// Gives `t` the next bytes from `c`, the pending ones first, and sends
+/// what that makes it answer: `None` to go on, or how the exchange ended.
+/// The peer's end is the end of the stream after the handshake and a
+/// failed exchange during it (AR-65, AR-66).
+fn feed(
+    i: &mut Interp<'_>,
+    c: &host_net::Conn,
+    t: &mut Tls,
+    scope: u32,
+    loc: Loc,
+) -> Eval<Option<Moved>> {
+    if t.pending.is_empty() {
+        match read_some(i, c, scope, loc)? {
+            Moved::Bytes(b) => t.pending = b,
+            Moved::End if t.conn.is_handshaking() => return Ok(Some(Moved::Tls(TLS_FAILED))),
+            // An empty read tells rustls the stream ended.
+            Moved::End => {}
+            m => return Ok(Some(m)),
+        }
+    }
+    let mut rest = t.pending.as_slice();
+    let Ok(n) = t.conn.read_tls(&mut rest) else {
+        return Ok(Some(Moved::Tls(TLS_FAILED)));
+    };
+    t.pending.drain(..n);
+    if let Err(e) = t.conn.process_new_packets() {
+        return Ok(Some(Moved::Tls(tls_reason(&e))));
+    }
+    match flush(i, c, t, scope, loc)? {
+        Moved::End => Ok(None),
+        m => Ok(Some(m)),
+    }
+}
+
+/// Reads one message from `w` as `r` reads it, every byte into `buf` and
 /// the body into `body`: the codec's last step (`Done` or `Bad`), or how
 /// the connection failed.
 fn read_message(
     i: &mut Interp<'_>,
-    c: &host_net::Conn,
+    w: &mut Wire<'_>,
     r: &mut Reader,
     buf: &mut Vec<u8>,
     body: &mut Out,
@@ -96,7 +266,7 @@ fn read_message(
             Step::More => {}
             s => return Ok(Ok(s)),
         }
-        match read_some(i, c, scope, loc)? {
+        match w.read(i, scope, loc)? {
             Moved::Bytes(b) => buf.extend_from_slice(&b),
             Moved::End => eof = true,
             m => return Ok(Err(m)),
@@ -155,10 +325,11 @@ fn shown_headers(head: &[u8], request: bool) -> Value {
 
 impl Interp<'_> {
     /// `http.send` under the real `Io`, after NH-2's switch point and its
-    /// URL and header checks: `https` is `Protocol` (AR-51), then the
-    /// narrowing, the connect, one exchange (AR-52, AR-53), and the
-    /// connection released. A failure after the connect is `Reset`; a
-    /// cancelled exchange aborts the connection (AR-57).
+    /// URL and header checks: the narrowing, the connect, for `https` a TLS
+    /// client over the socket (AR-63 to AR-66), one exchange (AR-52,
+    /// AR-53), and the connection released. A socket failure after the
+    /// connect is `Reset`, a TLS one `Protocol`; a cancelled exchange aborts
+    /// the connection (AR-57).
     pub(super) fn real_send(
         &mut self,
         net: &Cap,
@@ -177,9 +348,6 @@ impl Interp<'_> {
         let Some(t) = http1::target(url.bytes()) else {
             return super::wrong();
         };
-        if t.https {
-            return self.protocol(http1::HTTPS);
-        }
         if !allows(net, &host.to_ascii_lowercase()) {
             let cause = self.std_value("net.Error", "Denied", vec![Value::string(host)])?;
             return self.connect_failed(cause);
@@ -195,32 +363,54 @@ impl Interp<'_> {
             Value::Bytes(ref b) => b.clone(),
             _ => return super::wrong(),
         };
-        let mut wire = Out(Vec::new());
+        let mut request = Out(Vec::new());
         http1::write_request(
             m,
             &t,
             header_pairs(&hs)?.into_iter(),
             body.bytes(),
-            &mut wire,
+            &mut request,
         );
         let c = match self.host_open(net.scope, host, url_port(url.str()), loc)? {
             Ok(c) => c,
             Err(Some(e)) => return self.connect_failed(e),
             Err(None) => return Ok(self.cancelled()),
         };
+        let mut w = Wire { c: &c, tls: None };
+        if t.https {
+            let Some(name) = server_name(host) else {
+                return self.protocol(NOT_FOR_HOST);
+            };
+            let made =
+                client_config().and_then(|cfg| rustls::ClientConnection::new(cfg, name).ok());
+            let Some(mut conn) = made else {
+                return self.protocol(TLS_FAILED);
+            };
+            // The request is taken whole; `flush` sends it as it goes.
+            conn.set_buffer_limit(None);
+            w.tls = Some(Tls {
+                conn,
+                pending: Vec::new(),
+            });
+        }
         let mut r = Reader::new(Side::Response {
             head: m == Method::Head,
         });
         let (mut buf, mut body) = (Vec::new(), Out(Vec::new()));
-        let read = match write_all(self, &c, &wire.0, net.scope, loc)? {
-            Moved::End => read_message(self, &c, &mut r, &mut buf, &mut body, net.scope, loc)?,
+        let read = match w.write(self, &request.0, net.scope, loc)? {
+            Moved::End => read_message(self, &mut w, &mut r, &mut buf, &mut body, net.scope, loc)?,
             m => Err(m),
         };
+        drop(w);
         match read {
             Ok(Step::Done) => {}
             Ok(Step::Bad(f)) => {
                 c.abort();
                 return self.protocol(f.reason());
+            }
+            Err(Moved::Tls(why)) => {
+                c.abort();
+                return self.protocol(why);
             }
             Err(Moved::Cancelled) => {
                 c.abort();
@@ -305,7 +495,8 @@ pub(crate) fn serve_conn(
     let mut r = Reader::new(Side::Request);
     let (mut buf, mut body) = (Vec::new(), Out(Vec::new()));
     let mut wire = Out(Vec::new());
-    match read_message(i, &c, &mut r, &mut buf, &mut body, scope, loc)? {
+    let mut w = Wire { c: &c, tls: None };
+    match read_message(i, &mut w, &mut r, &mut buf, &mut body, scope, loc)? {
         Ok(Step::Done) => {
             let Some(m) = r.method() else {
                 return super::wrong();
@@ -352,4 +543,70 @@ pub(crate) fn serve_conn(
     wr.finished = true;
     close_gracefully(i, &c, scope, loc)?;
     Ok(Value::Unit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustls::{CertificateError as C, Error as E};
+
+    #[test]
+    fn a_wrong_name_is_not_for_the_host() {
+        let e = E::InvalidCertificate(C::NotValidForName);
+        assert_eq!(tls_reason(&e), NOT_FOR_HOST);
+        let e = E::InvalidCertificate(C::NotValidForNameContext {
+            expected: ServerName::try_from("a.test").unwrap().to_owned(),
+            presented: vec!["b.test".into()],
+        });
+        assert_eq!(tls_reason(&e), NOT_FOR_HOST);
+    }
+
+    #[test]
+    fn every_other_certificate_fault_is_untrusted() {
+        for c in [
+            C::UnknownIssuer,
+            C::Expired,
+            C::NotValidYet,
+            C::BadSignature,
+            C::Revoked,
+            C::BadEncoding,
+        ] {
+            assert_eq!(tls_reason(&E::InvalidCertificate(c)), UNTRUSTED);
+        }
+    }
+
+    #[test]
+    fn any_other_tls_error_is_a_failed_exchange() {
+        for e in [
+            E::InvalidMessage(rustls::InvalidMessage::InvalidContentType),
+            E::AlertReceived(rustls::AlertDescription::HandshakeFailure),
+            E::DecryptError,
+            E::General("x".into()),
+        ] {
+            assert_eq!(tls_reason(&e), TLS_FAILED);
+        }
+    }
+
+    #[test]
+    fn hosts_become_dns_names_or_ip_addresses() {
+        assert!(matches!(
+            server_name("localhost"),
+            Some(ServerName::DnsName(_))
+        ));
+        assert!(matches!(
+            server_name("127.0.0.1"),
+            Some(ServerName::IpAddress(_))
+        ));
+        assert!(matches!(
+            server_name("[::1]"),
+            Some(ServerName::IpAddress(_))
+        ));
+    }
+
+    #[test]
+    fn a_host_no_certificate_can_name_has_no_server_name() {
+        for host in ["127.1", "0", "1.2.3", "[::1"] {
+            assert!(server_name(host).is_none(), "{host}");
+        }
+    }
 }

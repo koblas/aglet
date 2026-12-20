@@ -1,0 +1,53 @@
+module app
+
+import std.http
+import std.net
+import std.time
+
+// `within` over `get` yields `TimedOut` both in the handshake (50 ms; the
+// harness's mute port reads the hello and never answers) and after it:
+// `/stall-body` answers the request with a head promising 10 bytes and 3
+// of them, then sends no more, and its 1 s deadline is far past the
+// handshake's time, so the read that waits is one after bytes arrived.
+// Reads through TLS park in the caller's scope as plain ones do (AR-57).
+// `main` returns `Err(Cancelled)` on every path: status 1. A built
+// program refuses `https` at once, so each `get` finishes (AR-51).
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// A port the harness gave in `name` (AR-67).
+fn port(io: Io, name: String) -> String {
+  io.env.get(name).or("0")
+}
+
+// `get` of `url` within `ms` milliseconds.
+fn timed(io: Io, url: String, ms: Int) -> Result<String, Cancelled> {
+  match io.within(time.ms(ms), fn(inner) { answer(http.get(inner.net, url)) }) {
+    Finished(s) => return Ok(f"finished: {s}"),
+    TimedOut => return Ok("timed out"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let mute_port = port(io, "AGL_TLS_MUTE_PORT")
+  let trusted_port = port(io, "AGL_TLS_PORT")
+  io.console.print(timed(io, f"https://localhost:{mute_port}/", 50)?)?
+  io.console.print(timed(io, f"https://localhost:{trusted_port}/stall-body", 1000)?)?
+  return Err(Cancelled)
+}

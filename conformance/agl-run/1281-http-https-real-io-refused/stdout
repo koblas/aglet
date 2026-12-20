@@ -1,5 +1,5 @@
-protocol https is not supported
-protocol https is not supported
-protocol https is not supported
+200 0 GET / 0
+200 0 GET /x 0
+denied b
 bad url
 protocol a request header is not valid HTTP/1.1

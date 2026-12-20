@@ -1,6 +1,31 @@
 //! What `run_suite` and `build_suite` share.
 
+pub mod tls;
+
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Gives `cmd` the loopback TLS server's variables when `case` holds a
+/// `tls` file (AR-67): its ports, and the test root as `SSL_CERT_FILE`,
+/// or as `SSL_CERT_DIR` alone when the file reads `cert-dir`. Call it
+/// before applying the case's `env` lines, so they override.
+pub fn tls_env(cmd: &mut Command, case: &Path) {
+    let Ok(mode) = std::fs::read_to_string(case.join("tls")) else {
+        return;
+    };
+    let e = tls::env();
+    match mode.trim() {
+        "" => cmd.env("SSL_CERT_FILE", &e.cert_file),
+        "cert-dir" => cmd.env("SSL_CERT_DIR", &e.cert_dir),
+        other => panic!(
+            "{}/tls: `{other}` is neither empty nor `cert-dir`",
+            case.display()
+        ),
+    };
+    for (k, v) in &e.ports {
+        cmd.env(k, v);
+    }
+}
 
 /// A case holding a `scratch` file runs in a fresh copy of itself, with
 /// its `links` file's `name -> target` lines made symbolic links, removed

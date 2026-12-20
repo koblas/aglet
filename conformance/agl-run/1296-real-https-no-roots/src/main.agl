@@ -1,0 +1,42 @@
+module app
+
+import std.http
+import std.net
+
+// The case's `env` points `SSL_CERT_FILE` at a file that does not
+// exist: the store loads nothing and trusts no certificate. `get` gives
+// `Protocol("the server's certificate is not trusted")`, not a trap
+// (AR-64); `main` returns it: status 1. A built program refuses `https`
+// first (AR-51).
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// A port the harness gave in `name` (AR-67).
+fn port(io: Io, name: String) -> String {
+  io.env.get(name).or("0")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  let trusted_port = port(io, "AGL_TLS_PORT")
+  let url = f"https://localhost:{trusted_port}/"
+  io.console.print(answer(http.get(io.net, url)))?
+  let resp = http.get(io.net, url)?
+  io.console.print(f"{resp.status}")?
+  return Ok(())
+}
