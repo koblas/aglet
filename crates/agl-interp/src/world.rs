@@ -394,6 +394,7 @@ impl World {
                 || match h {
                     crate::sched::HostWait::Fd(w) => host.poller.ready(w),
                     crate::sched::HostWait::Job(j) => host.poller.finished(j),
+                    crate::sched::HostWait::Sock(w, d) => host.poller.level_ready(w, d),
                 }
         })
     }

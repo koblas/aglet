@@ -1,0 +1,5 @@
+error: Refused
+  return trace:
+    src/main.agl:42:13  connect
+    src/main.agl:26:15  Err(…)
+    src/main.agl:42:56  ?

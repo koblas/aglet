@@ -9,16 +9,24 @@
 //! park is the level check, and readiness is a one-shot token that
 //! [`Poller::take_ready`] consumes for the one `read` that follows.
 //!
+//! A socket's watch is *level* instead (design 848): its owner registers
+//! it again, for the directions some task is parked on, before every
+//! park; the readiness a wait reports, per direction, wakes every task
+//! parked on that direction and lasts until one parks there again.
+//!
 //! A job owns what it touches and hands back an owned value over a
 //! channel; it never sees an AGL value, a task or the world. The channel
-//! is the only thing two threads share.
+//! is the only thing two threads share. The poller shares one registry
+//! handle and the level readiness with its level watches, so an abort can
+//! wake the tasks parked on its socket.
 
 use mio::unix::SourceFd;
-use mio::{Events, Interest, Poll, Token, Waker};
+use mio::{Events, Interest, Poll, Registry, Token, Waker};
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::fd::RawFd;
-use std::sync::{Arc, mpsc};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
 
 /// A descriptor [`Poller::watch`] registered.
@@ -29,11 +37,49 @@ pub(crate) struct Watch(usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct JobId(u64);
 
+/// A direction of a socket's level watch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Dir {
+    Read,
+    Write,
+}
+
+impl Dir {
+    fn bit(self) -> u8 {
+        match self {
+            Dir::Read => 1,
+            Dir::Write => 2,
+        }
+    }
+}
+
 /// What a job hands back: an owned host value.
 pub(crate) type Done = Box<dyn Any + Send>;
 
 /// The waker's token, which no watch gets.
 const WAKE: Token = Token(usize::MAX);
+
+/// What a poller shares with its level watches: one handle of its
+/// registry, and each level watch's readiness, by watch: the directions
+/// ([`Dir::bit`]) a wait reported since a task last parked there. Each
+/// watch keeps one byte for the run's life.
+struct Shared {
+    registry: Registry,
+    levels: Mutex<Vec<u8>>,
+}
+
+impl Shared {
+    fn levels(&self) -> MutexGuard<'_, Vec<u8>> {
+        self.levels.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Sets level watch `w`'s readiness to `f` of what it was.
+    fn update(&self, w: Watch, f: impl FnOnce(u8) -> u8) {
+        if let Some(b) = self.levels().get_mut(w.0) {
+            *b = f(*b);
+        }
+    }
+}
 
 pub(crate) struct Poller {
     poll: Poll,
@@ -45,6 +91,7 @@ pub(crate) struct Poller {
     fds: BTreeMap<usize, Vec<(RawFd, Interest)>>,
     /// The watches reported ready and not yet taken.
     ready: BTreeSet<usize>,
+    shared: Arc<Shared>,
     /// The jobs that finished, with what they handed back, until taken.
     done: BTreeMap<JobId, Done>,
     /// The jobs no caller waits for: what each hands back is dropped as it
@@ -69,6 +116,10 @@ impl Poller {
         let poll = Poll::new()?;
         let waker = Arc::new(Waker::new(poll.registry(), WAKE)?);
         let (send, recv) = mpsc::channel();
+        let shared = Arc::new(Shared {
+            registry: poll.registry().try_clone()?,
+            levels: Mutex::new(Vec::new()),
+        });
         Ok(Poller {
             poll,
             events: Events::with_capacity(64),
@@ -77,6 +128,7 @@ impl Poller {
             recv,
             fds: BTreeMap::new(),
             ready: BTreeSet::new(),
+            shared,
             done: BTreeMap::new(),
             abandoned: BTreeSet::new(),
             next_watch: 0,
@@ -143,6 +195,45 @@ impl Poller {
         Ok(())
     }
 
+    /// Registers socket `fd` as a level watch, readable for now, through
+    /// which its owner arms it ([`Level::arm`]) and unwatches it before it
+    /// closes.
+    pub(crate) fn watch_level(&mut self, fd: RawFd) -> std::io::Result<Level> {
+        let w = self.next_watch;
+        self.shared
+            .registry
+            .register(&mut SourceFd(&fd), Token(w), Interest::READABLE)?;
+        self.next_watch += 1;
+        let mut levels = self.shared.levels();
+        if levels.len() <= w {
+            levels.resize(w + 1, 0);
+        }
+        drop(levels);
+        Ok(Level {
+            watch: Watch(w),
+            fd,
+            shared: Arc::clone(&self.shared),
+            parked: [AtomicU32::new(0), AtomicU32::new(0)],
+            gone: AtomicBool::new(false),
+        })
+    }
+
+    /// Whether a wait reported level watch `w` ready in direction `d`
+    /// since a task last parked on it there.
+    pub(crate) fn level_ready(&self, w: Watch, d: Dir) -> bool {
+        self.shared
+            .levels()
+            .get(w.0)
+            .is_some_and(|b| b & d.bit() != 0)
+    }
+
+    /// Forgets that `w` was ready in direction `d`: a task parks there
+    /// again, after a try that would block, and the [`Level::arm`] that
+    /// follows has the kernel report it again if it is ready now.
+    pub(crate) fn park_level(&mut self, w: Watch, d: Dir) {
+        self.shared.update(w, |b| b & !d.bit());
+    }
+
     /// Runs `job` on a new detached helper thread; the wait after it
     /// finishes sees what it handed back.
     pub(crate) fn submit(
@@ -175,8 +266,24 @@ impl Poller {
         }
         for e in &self.events {
             let t = e.token();
-            if t != WAKE && self.fds.contains_key(&t.0) {
+            if t == WAKE {
+                continue;
+            }
+            if self.fds.contains_key(&t.0) {
                 self.ready.insert(t.0);
+                continue;
+            }
+            // A level watch: an error or a hang-up wakes both directions,
+            // whose next call reports it.
+            let mut bits = 0;
+            if e.is_readable() || e.is_read_closed() || e.is_error() {
+                bits |= Dir::Read.bit();
+            }
+            if e.is_writable() || e.is_write_closed() || e.is_error() {
+                bits |= Dir::Write.bit();
+            }
+            if bits != 0 {
+                self.shared.update(Watch(t.0), |b| b | bits);
             }
         }
         // The waker is edge-triggered too: every finished job is taken.
@@ -215,6 +322,88 @@ impl Poller {
     /// What job `j` handed back, once it finished.
     pub(crate) fn take(&mut self, j: JobId) -> Option<Done> {
         self.done.remove(&j)
+    }
+}
+
+/// A socket's level watch, which its owner holds next to the socket and
+/// drops first: dropping it unwatches the socket.
+pub(crate) struct Level {
+    pub(crate) watch: Watch,
+    fd: RawFd,
+    shared: Arc<Shared>,
+    /// How many tasks are parked on each direction, read and write.
+    parked: [AtomicU32; 2],
+    gone: AtomicBool,
+}
+
+impl std::fmt::Debug for Level {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Level")
+            .field("watch", &self.watch)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A task parked on a [`Level`] in a direction, until it is dropped.
+pub(crate) struct Parked<'a>(&'a Level, Dir);
+
+impl Drop for Parked<'_> {
+    fn drop(&mut self) {
+        self.0.count(self.1).fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+impl Level {
+    fn count(&self, d: Dir) -> &AtomicU32 {
+        let [r, w] = &self.parked;
+        match d {
+            Dir::Read => r,
+            Dir::Write => w,
+        }
+    }
+
+    /// Parks a task on direction `d`: registers the watch again for the
+    /// directions some task is parked on, `d` among them, so the next
+    /// wait reports each that is ready now.
+    pub(crate) fn arm(&self, d: Dir) -> std::io::Result<Parked<'_>> {
+        self.count(d).fetch_add(1, Ordering::Relaxed);
+        let parked = Parked(self, d);
+        let on = |d: Dir| self.count(d).load(Ordering::Relaxed) > 0;
+        let interest = match (on(Dir::Read), on(Dir::Write)) {
+            (true, true) => Interest::READABLE.add(Interest::WRITABLE),
+            (false, true) => Interest::WRITABLE,
+            _ => Interest::READABLE,
+        };
+        self.shared
+            .registry
+            .reregister(&mut SourceFd(&self.fd), Token(self.watch.0), interest)?;
+        Ok(parked)
+    }
+}
+
+impl Drop for Level {
+    fn drop(&mut self) {
+        self.unwatch();
+    }
+}
+
+impl Level {
+    /// Unwatches the socket, before its owner closes it; once. What a
+    /// wait reported for it is forgotten.
+    pub(crate) fn unwatch(&self) {
+        if !self.gone.swap(true, Ordering::Relaxed) {
+            let _ = self.shared.registry.deregister(&mut SourceFd(&self.fd));
+            self.shared.update(self.watch, |_| 0);
+        }
+    }
+
+    /// Unwatches the socket of a connection aborted under the tasks
+    /// parked on it, and marks both directions ready, so each wakes and
+    /// its call sees the abort.
+    pub(crate) fn abort(&self) {
+        self.unwatch();
+        self.shared
+            .update(self.watch, |_| Dir::Read.bit() | Dir::Write.bit());
     }
 }
 
@@ -269,6 +458,99 @@ mod tests {
         let v = p.take(j).unwrap().downcast::<u32>().unwrap();
         assert_eq!(*v, 7);
         assert!(p.take(j).is_none());
+    }
+
+    /// A connected loopback pair: the watched end and its peer.
+    fn pair() -> (std::net::TcpStream, std::net::TcpStream) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let a = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (b, _) = l.accept().unwrap();
+        a.set_nonblocking(true).unwrap();
+        (a, b)
+    }
+
+    #[test]
+    fn a_reader_and_a_writer_parked_on_one_socket_both_wake() {
+        let (a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let lv = p.watch_level(a.as_raw_fd()).unwrap();
+        let _r = lv.arm(Dir::Read).unwrap();
+        let _w = lv.arm(Dir::Write).unwrap();
+        b.write_all(b"x").unwrap();
+        let start = Instant::now();
+        while !(p.level_ready(lv.watch, Dir::Read) && p.level_ready(lv.watch, Dir::Write)) {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            p.wait(Some(Duration::from_millis(100))).unwrap();
+        }
+        // Readiness lasts until a task parks there again.
+        p.wait(Some(Duration::ZERO)).unwrap();
+        assert!(p.level_ready(lv.watch, Dir::Read));
+        p.park_level(lv.watch, Dir::Read);
+        assert!(!p.level_ready(lv.watch, Dir::Read));
+        assert!(p.level_ready(lv.watch, Dir::Write));
+    }
+
+    #[test]
+    fn a_parked_reader_is_not_woken_by_writability() {
+        let (a, _b) = pair();
+        let mut p = Poller::new().unwrap();
+        let lv = p.watch_level(a.as_raw_fd()).unwrap();
+        p.wait(Some(Duration::from_millis(20))).unwrap();
+        p.park_level(lv.watch, Dir::Read);
+        p.park_level(lv.watch, Dir::Write);
+        let _r = lv.arm(Dir::Read).unwrap();
+        for _ in 0..3 {
+            p.wait(Some(Duration::from_millis(20))).unwrap();
+            assert!(!p.level_ready(lv.watch, Dir::Read));
+            assert!(!p.level_ready(lv.watch, Dir::Write), "write is not armed");
+        }
+    }
+
+    #[test]
+    fn an_abort_wakes_the_tasks_parked_on_both_directions() {
+        let (a, _b) = pair();
+        let mut p = Poller::new().unwrap();
+        let lv = p.watch_level(a.as_raw_fd()).unwrap();
+        p.park_level(lv.watch, Dir::Read);
+        p.park_level(lv.watch, Dir::Write);
+        let _r = lv.arm(Dir::Read).unwrap();
+        assert!(!p.level_ready(lv.watch, Dir::Read));
+        // Another task aborts the connection under the parked reader.
+        lv.abort();
+        assert!(p.level_ready(lv.watch, Dir::Read));
+        assert!(p.level_ready(lv.watch, Dir::Write));
+    }
+
+    #[test]
+    fn a_park_cut_short_leaves_nothing_watched() {
+        let (a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let lv = p.watch_level(a.as_raw_fd()).unwrap();
+        let w = lv.watch;
+        {
+            let _w = lv.arm(Dir::Write).unwrap();
+            p.wait(Some(Duration::from_millis(30))).unwrap();
+            assert!(p.level_ready(w, Dir::Write));
+        }
+        // A cancelled connect drops its socket while the wait's report
+        // stands: nothing of it is left, and nothing of it is reported.
+        drop(lv);
+        assert!(!p.level_ready(w, Dir::Write));
+        b.write_all(b"x").unwrap();
+        p.wait(Some(Duration::from_millis(30))).unwrap();
+        assert!(!p.level_ready(w, Dir::Read));
+    }
+
+    #[test]
+    fn level_watches_share_one_registry_handle() {
+        let mut p = Poller::new().unwrap();
+        let pairs: Vec<_> = (0..4).map(|_| pair()).collect();
+        let levels: Vec<_> = pairs
+            .iter()
+            .map(|(a, _)| p.watch_level(a.as_raw_fd()).unwrap())
+            .collect();
+        // The poller's handle and each watch's are one allocation.
+        assert_eq!(Arc::strong_count(&p.shared), 1 + levels.len());
     }
 
     #[test]

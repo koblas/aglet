@@ -1,0 +1,46 @@
+module app
+
+import std.net
+
+// A `Net` narrowed with `only` refuses any other host before it looks
+// the name up or makes a connection: `connect` and `listen` give
+// `Denied(host)`, the host as written (DOC-SPEC 8; AR-43). `main`
+// returns the last: status 1.
+// How a call that gives a connection or a listener ended; what it gave
+// is dropped, which releases it.
+fn how(r: Result<(), net.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Reset) => "reset",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(_)) => "failed",
+  }
+}
+
+fn connected(r: Result<net.Conn, net.Error | Cancelled>) -> Result<(), net.Error | Cancelled> {
+  match r {
+    Ok(_) => Ok(()),
+    Err(e) => Err(e),
+  }
+}
+
+fn listening(r: Result<net.Listener, net.Error | Cancelled>) -> Result<(), net.Error | Cancelled> {
+  match r {
+    Ok(_) => Ok(()),
+    Err(e) => Err(e),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let n = io.net.only(hosts: ["127.0.0.1"])
+  io.console.print(how(connected(n.connect(host: "no-such.invalid", port: 80))))?
+  io.console.print(how(connected(n.connect(host: "localhost", port: 1))))?
+  io.console.print(how(listening(n.listen(host: "Localhost", port: 0))))?
+  let inner = n.only(hosts: ["localhost", "127.0.0.1"])
+  io.console.print(how(connected(inner.connect(host: "localhost", port: 1))))?
+  listening(n.listen(host: "0.0.0.0", port: 0))?
+  return Ok(())
+}

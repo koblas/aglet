@@ -367,9 +367,9 @@ of plain data and functions that take the capability beside it.
 
 ## Not built yet
 
-- Under `agl run`, `Net` is not built yet: the program stops with exit
-  status 2 at the first call. It runs under `agl test`, on the simulated
-  `Io`.
+- Under `agl run`, the requests and serving of `http` are not built yet:
+  the program stops with exit status 2 at the first call. They run under
+  `agl test`, on the simulated `Io`.
 
 - Calling a foreign function is not built yet. `agl check` checks the
   declaration and every call, and `agl run` stops with exit status 2 at the

@@ -13,6 +13,7 @@ cap.workspace = true
 mio.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
+socket2.workspace = true
 
 [lints]
 workspace = true

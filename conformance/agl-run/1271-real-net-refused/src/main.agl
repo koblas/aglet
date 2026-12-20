@@ -1,0 +1,45 @@
+module app
+
+import std.net
+
+// A connection to a loopback port no one listens on is refused by the
+// host: `Net.connect` gives `Err(net.Refused)`, port 0 too, without a
+// socket; a host that breaks the host rule is `Failed` (DOC-SPEC 13;
+// NS-2; AR-42). `main` returns the refusal: status 1.
+// How a call that gives a connection or a listener ended; what it gave
+// is dropped, which releases it.
+fn how(r: Result<(), net.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Reset) => "reset",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(_)) => "failed",
+  }
+}
+
+fn connected(r: Result<net.Conn, net.Error | Cancelled>) -> Result<(), net.Error | Cancelled> {
+  match r {
+    Ok(_) => Ok(()),
+    Err(e) => Err(e),
+  }
+}
+
+fn listening(r: Result<net.Listener, net.Error | Cancelled>) -> Result<(), net.Error | Cancelled> {
+  match r {
+    Ok(_) => Ok(()),
+    Err(e) => Err(e),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  io.console.print(how(connected(io.net.connect(host: "127.0.0.1", port: 1))))?
+  io.console.print(how(connected(io.net.connect(host: "127.0.0.1", port: 0))))?
+  io.console.print(how(connected(io.net.connect(host: "a b", port: 80))))?
+  io.console.print(how(listening(io.net.listen(host: "192.0.2.1", port: 80))))?
+  connected(io.net.connect(host: "127.0.0.1", port: 1))?
+  io.console.print("connected")?
+  return Ok(())
+}

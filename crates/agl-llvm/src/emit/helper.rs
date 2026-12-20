@@ -322,13 +322,13 @@ impl Fn<'_, '_> {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 let d = match t {
-                    ValTy::Locked(_) => "@agl_rt_cell_drop",
-                    ValTy::Reader => "@agl_rt_reader_drop",
-                    ValTy::Writer => "@agl_rt_writer_drop",
-                    ValTy::Memory => "@agl_rt_memory_drop",
-                    ValTy::Listener => "@agl_rt_listener_drop",
-                    ValTy::Conn => "@agl_rt_conn_drop",
-                    _ => "@agl_rt_end_drop",
+                    ValTy::Locked(_) => "@agl_rt_cell_drop".to_string(),
+                    ValTy::Reader => "@agl_rt_reader_drop".to_string(),
+                    ValTy::Writer => "@agl_rt_writer_drop".to_string(),
+                    ValTy::Memory => "@agl_rt_memory_drop".to_string(),
+                    ValTy::Listener => self.net_sym("listener_drop"),
+                    ValTy::Conn => self.net_sym("conn_drop"),
+                    _ => "@agl_rt_end_drop".to_string(),
                 };
                 self.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
             }

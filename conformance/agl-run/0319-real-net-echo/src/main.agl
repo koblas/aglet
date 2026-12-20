@@ -1,0 +1,82 @@
+module app
+
+import std.net
+import std.rand
+import std.stream
+
+// Under the real `Io` a program listens on a loopback port, accepts in a
+// task of its own, and talks to itself over a host TCP connection
+// (DOC-SPEC 13; design 848). `Listener` cannot report its port (AR-46),
+// so `main` tries ports from a random base until one binds; the case
+// prints no port.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// Echoes one connection in upper case, then a second one.
+fn echo(l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  for i in 0..<2 {
+    let c = l.accept()?
+    let (r, w) = c.split()
+    let text = all_of(take r)
+    w.write_string(f"{i}: {text.upper()}")?
+    w.finish()?
+  }
+  return Ok(())
+}
+
+fn ask(n: Net, port: net.Port, text: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = n.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  w.write_string(text)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { echo(take l) })
+    g.io.console.print(ask(g.io.net, port, "hello")?)?
+    g.io.console.print(ask(g.io.net, port, "again")?)?
+    server.join()?
+    return Ok(())
+  })
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use.
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

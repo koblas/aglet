@@ -15,7 +15,8 @@
 //! connection's reader and writer are counted objects marked at creation,
 //! as channel ends are, so a crossing walk never visits them and their
 //! drops run only when their last owner goes. Only a simulated `main`
-//! reaches this module: the build refuses `Net` under the real `Io`.
+//! reaches this module's calls; under the real `Io` they are `net.rs`'s,
+//! which share `Net.only`'s views and the helpers here.
 
 /// What a task blocked on the network waits for (`agl-interp`
 /// `NetWait`).
@@ -112,7 +113,7 @@ pub(crate) fn host_name(h: &[u8]) -> bool {
 }
 
 /// `n` in decimal, into `buf`; the digits written.
-fn decimal(n: i64, buf: &mut [u8; 20]) -> &[u8] {
+pub(crate) fn decimal(n: i64, buf: &mut [u8; 20]) -> &[u8] {
     let mut v = n.unsigned_abs();
     let mut at = buf.len();
     loop {
@@ -129,7 +130,7 @@ fn decimal(n: i64, buf: &mut [u8; 20]) -> &[u8] {
 }
 
 #[cfg(not(test))]
-mod run {
+pub(crate) mod run {
     use super::{
         CANCELLED, DENIED, FAILED, NetWait, OK, REFUSED, UNREACHABLE, decimal, header_ok,
         host_name, url_target,
@@ -203,7 +204,7 @@ mod run {
     /// The open listeners, newest first.
     static LISTENERS: AtomicPtr<Entry> = AtomicPtr::new(null_mut());
 
-    fn empty() -> Str {
+    pub(crate) fn empty() -> Str {
         Str {
             ptr: core::ptr::null(),
             off: 0,
@@ -212,7 +213,7 @@ mod run {
     }
 
     /// A new counted object of `n` bytes, one owner, marked.
-    fn marked_obj(n: usize) -> *mut u8 {
+    pub(crate) fn marked_obj(n: usize) -> *mut u8 {
         let p = count::new_obj(n);
         // SAFETY: a fresh block of at least 8 bytes.
         unsafe { p.cast::<i64>().write(1 | count::SHARED) };
@@ -320,7 +321,7 @@ mod run {
 
     /// Whether a call through `scope` may reach `host`, any case
     /// (`agl-interp` `allows`, NH-4): every host unless `scope` is a view.
-    fn allows(scope: *mut Scope, host: &[u8]) -> bool {
+    pub(crate) fn allows(scope: *mut Scope, host: &[u8]) -> bool {
         view_at(scope).is_none_or(|v| {
             hosts_of(v)
                 .iter()
@@ -667,7 +668,7 @@ mod run {
     }
 
     /// Writes to `out` a new string of `parts` one after another.
-    fn text(out: *mut Str, parts: &[&[u8]]) {
+    pub(crate) fn text(out: *mut Str, parts: &[&[u8]]) {
         let n = parts.iter().map(|p| p.len()).sum();
         let p = count::text_buf(n);
         let mut at = 0;
@@ -886,7 +887,7 @@ mod run {
 
     /// The box `{ count, value }` of a source or sink `head`, followed by
     /// the `eb`-byte errors at `reset` and `stopped`.
-    fn boxed<T>(head: T, reset: *const u8, stopped: *const u8, eb: i64) -> *mut u8 {
+    pub(crate) fn boxed<T>(head: T, reset: *const u8, stopped: *const u8, eb: i64) -> *mut u8 {
         let eb = usize::try_from(eb).unwrap_or(0);
         let size = core::mem::size_of::<T>();
         let b = marked_obj(8 + size + 2 * eb);
@@ -901,7 +902,7 @@ mod run {
     }
 
     /// Copies error `which` of the source or sink `head` at `v` to `err`.
-    fn give<T>(v: *mut T, eb: i64, which: usize, err: *mut u8) -> i64 {
+    pub(crate) fn give<T>(v: *mut T, eb: i64, which: usize, err: *mut u8) -> i64 {
         let eb = usize::try_from(eb).unwrap_or(0);
         // SAFETY: the errors follow `head` in its box; `err` holds one.
         unsafe {

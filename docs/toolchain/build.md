@@ -77,7 +77,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Compiles | Refused for now |
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | `Group.lines` and `Group.chunks`, and a resource passed across tasks |
-| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `Net` and `http.serve`, which `agl run` does not build yet either |
+| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | `http` requests and serving, which `agl run` does not build yet either |
 | `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | |
 | Generic functions and types, one copy per set of type arguments | |
 | `List`, `Map`, `Set` and `Seq`, with their members; closures and function values | `--release` |
@@ -94,8 +94,10 @@ A refused program stops the build with one line naming what does not compile:
 ```rust title="AGL"
 module app
 
+import std.http
+
 fn reach(n: Net) -> Int {
-  match n.connect(host: "localhost", port: 80) {
+  match http.get(n, "http://localhost:8080/") {
     Ok(_) => 1,
     Err(_) => -1,
   }
@@ -109,10 +111,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
 <!-- agl: exit 2 -->
 ```text title="agl build"
-agl: src/main.agl:4:9: `Net.connect` under the real `Io` is not compiled yet
+agl: src/main.agl:6:9: `http.get` under the real `Io` is not compiled yet
 ```
 
-`agl run` refuses this one too: `Net` is not built under the real `Io` yet.
+`agl run` refuses this one too: `http` requests are not built under the real `Io` yet.
 
 ## Arguments and flags
 

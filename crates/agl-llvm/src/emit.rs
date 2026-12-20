@@ -907,6 +907,15 @@ declare ptr @agl_rt_net_reader(ptr, ptr, ptr, i64, i64)
 declare void @agl_rt_net_close(ptr)
 declare void @agl_rt_listener_drop(ptr)
 declare void @agl_rt_conn_drop(ptr)
+declare i32 @agl_rt_real_net_listen(ptr, ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_real_net_connect(ptr, ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_real_net_accept(ptr, ptr, ptr, ptr, i32)
+declare i32 @agl_rt_real_net_serve_accept(ptr, ptr, ptr, i32)
+declare void @agl_rt_real_net_split(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr)
+declare ptr @agl_rt_real_net_reader(ptr, ptr, ptr, i64, i64)
+declare void @agl_rt_real_net_close(ptr)
+declare void @agl_rt_real_listener_drop(ptr)
+declare void @agl_rt_real_conn_drop(ptr)
 declare ptr @agl_rt_serve_spawn(ptr, ptr, ptr, ptr, ptr, i32)
 declare void @agl_rt_handler_trapped()
 declare i32 @agl_rt_http_listen(ptr, ptr, i64, ptr, ptr)
@@ -4825,6 +4834,26 @@ impl<'m, 'p> Fn<'m, 'p> {
                     "{t} = select i1 {c}, i{w} {}, i{w} {}",
                     y.op, x.op
                 ));
+                Ok(V { op: t, ty })
+            }
+            // `low.max(x.min(high))`, as `agl run` has it: `low` when the
+            // bounds cross.
+            "clamp" => {
+                let (Some(lo), Some(hi)) = (&y, vals.get(2)) else {
+                    return refuse();
+                };
+                if lo.ty != x.ty || hi.ty != x.ty {
+                    return refuse();
+                }
+                let (lt, gt) = if s { ("slt", "sgt") } else { ("ult", "ugt") };
+                let (c, m, d, t) = (self.t(), self.t(), self.t(), self.t());
+                self.line(&format!("{c} = icmp {lt} i{w} {}, {}", hi.op, x.op));
+                self.line(&format!(
+                    "{m} = select i1 {c}, i{w} {}, i{w} {}",
+                    hi.op, x.op
+                ));
+                self.line(&format!("{d} = icmp {gt} i{w} {}, {m}", lo.op));
+                self.line(&format!("{t} = select i1 {d}, i{w} {}, i{w} {m}", lo.op));
                 Ok(V { op: t, ty })
             }
             "bit_not" => {

@@ -1,0 +1,131 @@
+module app
+
+import std.net
+import std.rand
+import std.stream
+
+// A trap in a `net.serve` handler under the real `Io` ends that task
+// with one log line and resets its connection, unsplit or split after a
+// write; the next connection is served (DOC-SPEC 9; NS-5; AR-45).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// Traps before it splits its connection.
+fn trap_unsplit(io: Io, c: take net.Conn) {
+  let n: Int = 9223372036854775807
+  io.log.info(f"{n + 1}")
+  let r = c.reader()
+  r.close()
+}
+
+fn handle(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  match w.write_string(f"echo {text}") {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+  if text == "split" {
+    let n: Int = 9223372036854775807
+    io.log.info(f"{n + 2}")
+  }
+  match w.finish() {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+// Reads what the handler gives, writing nothing.
+fn listen_to(n: Net, port: net.Port) -> Result<String, stream.Error | net.Error | Cancelled> {
+  let c = n.connect(host: "127.0.0.1", port: port)?
+  let r = c.reader()
+  return Ok(all_of(take r))
+}
+
+fn ask(n: Net, port: net.Port, text: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = n.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  w.write_string(text)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+fn talk(io: Io, first: take net.Listener, at: net.Port; second: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  let replies = io.group(fn(g) -> Result<List<String>, stream.Error | net.Error | Cancelled> {
+    let trapping = g.spawn(fn(t) { net.serve(t, take first, trap_unsplit) })
+    let server = g.spawn(fn(t) { net.serve(t, take second, handle) })
+    let a = listen_to(g.io.net, at)?
+    let b = ask(g.io.net, port, "split")?
+    let c = ask(g.io.net, port, "fine")?
+    trapping.cancel()
+    server.cancel()
+    return Ok([a, b, c])
+  })?
+  for r in replies {
+    io.console.print(r)?
+  }
+  return Ok(())
+}
+
+// The second listener, on the first free port from `port` on.
+fn then_free_port(io: Io, first: take net.Listener, at: net.Port; port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take first, at, second: take l, port: port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return then_free_port(io, take first, at, port: port + 1, tries: tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => {
+      let next = (port + 1).clamp(low: 0, high: 65535)
+      return then_free_port(io, take l, port, port: next, tries: 50)
+    },
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}
