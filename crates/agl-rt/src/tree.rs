@@ -706,6 +706,7 @@ mod tests {
 
     #[test]
     fn decoded_trees_are_sorted_balanced_and_name_the_later_duplicate() {
+        let _g = crate::count::serial();
         let d = int_map();
         let keys: Vec<(i64, i64)> = (0..100).map(|i| ((i * 37) % 100, i)).collect();
         let l = entries_list(&keys);
@@ -755,6 +756,7 @@ mod tests {
 
     #[test]
     fn trees_encode_in_key_order_in_each_form() {
+        let _g = crate::count::serial();
         use crate::json::agl_rt_jw_tree;
         use crate::json::tests::{encoded, int_of};
         let d = int_map();
