@@ -1,0 +1,156 @@
+module app
+
+import std.http
+import std.net
+import std.rand
+import std.stream
+import std.time
+
+// A deadline cuts short an `http.get` under the real `Io` whose server
+// never answers: the wait gives `Err(Cancelled)`, the connection is
+// aborted, and `within` yields `TimedOut` (DOC-SPEC 11; AR-44, AR-57;
+// design 849). `main` treats that as a failure: status 1.
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// The request's lines up to the blank one, without line ends.
+fn head_of(r: stream.Reader<net.Incoming>) -> List<String> {
+  var lines: List<String> = []
+  var more = true
+  while more {
+    match r.read_line() {
+      Ok(Some(line)) => {
+        let text = line.trim()
+        if text == "" {
+          more = false
+        } else {
+          lines.push(text)
+        }
+      },
+      Ok(None) => {
+        more = false
+      },
+      Err(_) => {
+        more = false
+      },
+    }
+  }
+  return lines
+}
+
+// The target of a request line `METHOD target VERSION`.
+fn target_of(lines: List<String>) -> String {
+  match lines.first() {
+    Some(line) => line.split(" ").get(1).or(""),
+    None => "",
+  }
+}
+
+// Reads and drops what the peer still sends, to its end, then closes.
+fn drain(r: take stream.Reader<net.Incoming>) {
+  match r.read_all(max: 1000000) {
+    Ok(_) => {},
+    Err(_) => {},
+  }
+  r.close()
+}
+
+// Writes `text`; a failed write shows in what the peer reads.
+fn put(w: stream.Writer<net.Outgoing>, text: String) {
+  match w.write_string(text) {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+// Ends the write side.
+fn done(w: take stream.Writer<net.Outgoing>) {
+  match w.finish() {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+// Answers one request with `reply(target)`, closing gracefully: read
+// the request head, write, `finish`, read to the end.
+fn answer_raw(c: take net.Conn, reply: fn(String) -> String) {
+  let (r, w) = c.split()
+  let target = target_of(head_of(r))
+  put(w, reply(target))
+  done(take w)
+  drain(take r)
+}
+
+// Reads the request to its end and never answers.
+fn silent(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  drain(take r)
+  done(take w)
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let url = f"http://127.0.0.1:{port}/slow"
+  let r = io.group(fn(g) -> Timed<String> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, silent) })
+    let r = g.io.within(time.ms(50), fn(inner) { answer(http.get(inner.net, url)) })
+    server.cancel()
+    return r
+  })
+  match r {
+    Finished(s) => io.console.print(f"finished: {s}")?,
+    TimedOut => {
+      io.console.print("timed out")?
+      return Err(Cancelled)
+    },
+  }
+  return Ok(())
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

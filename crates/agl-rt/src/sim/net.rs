@@ -43,6 +43,9 @@ pub(crate) const RESET: i32 = 5;
 /// A host a narrowed `Net` may not reach (NH-4), written to the call's
 /// `why` as the program wrote it.
 pub(crate) const DENIED: i32 = 6;
+/// `http.Error.Protocol(reason)`, the reason written to the call's `why`
+/// (design 849, AR-55).
+pub(crate) const PROTOCOL: i32 = 7;
 
 /// The host of an `http` or `https` URL as written and its port, the one
 /// written or else 80 for `http` and 443 for `https` (NS-6), or `None`
@@ -88,15 +91,7 @@ pub(crate) fn url_target(url: &str) -> Option<(&str, u16)> {
     Some((host, port))
 }
 
-/// Whether a header can be written in HTTP/1.1 (NH-9): its name is a
-/// token (RFC 9110, 5.6.2) and its value holds no CR or LF.
-pub(crate) fn header_ok(name: &[u8], value: &[u8]) -> bool {
-    !name.is_empty()
-        && name
-            .iter()
-            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(b))
-        && !value.iter().any(|b| *b == b'\r' || *b == b'\n')
-}
+pub(crate) use crate::http1::header_ok;
 
 /// A host as NH-1 allows it: ASCII letters, digits, `-` and `.`, or a
 /// bracketed IPv6 literal of hex digits, `:` and `.`.
@@ -1128,8 +1123,17 @@ mod tests {
     #[test]
     fn codes_keep_the_numbers_the_emitter_reads() {
         assert_eq!(
-            (OK, CANCELLED, REFUSED, UNREACHABLE, FAILED, RESET),
-            (0, 1, 2, 3, 4, 5)
+            (
+                OK,
+                CANCELLED,
+                REFUSED,
+                UNREACHABLE,
+                FAILED,
+                RESET,
+                DENIED,
+                PROTOCOL
+            ),
+            (0, 1, 2, 3, 4, 5, 6, 7)
         );
     }
 

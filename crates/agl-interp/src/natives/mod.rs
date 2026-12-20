@@ -10,6 +10,7 @@
 
 mod coll;
 mod fs;
+mod http_real;
 mod json;
 pub(crate) mod net;
 mod num;

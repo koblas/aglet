@@ -1,0 +1,124 @@
+module app
+
+import std.http
+import std.net
+import std.rand
+import std.stream
+import std.string
+import std.time
+
+// The request target the real `Io`'s client writes and the URL the
+// server's handler sees (AR-52, AR-56; design 849): an empty path is
+// `/`, an upper-case scheme reads back `http`, the fragment is not sent,
+// a byte outside printable ASCII is `%XX` in upper-case hex and stays so,
+// an escape already written stays as written. A space is not a valid URL
+// (NH-1): `BadUrl` before any connection. No port is printed.
+
+// Ends a listener's life here (RS-11).
+fn release(l: take net.Listener) {}
+
+// Headers as `name=value`, in order.
+fn pairs(headers: List<(String, String)>) -> String {
+  var parts: List<String> = []
+  for (k, v) in headers {
+    parts.push(f"{k}={v}")
+  }
+  let sep = ", "
+  return f"[{string.join(parts, separator: sep)}]"
+}
+
+// How a request ended; the port, which varies, reads `PORT`.
+fn answer(r: Result<http.Response, http.Error | Cancelled>, port: net.Port) -> String {
+  match r {
+    Ok(resp) => {
+      let at = f":{port}"
+      let masked = ":PORT"
+      let body = resp.body.to_string().or("?").replace(from: at, to: masked)
+      f"{resp.status} {pairs(resp.headers)} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// `http.get`, again every 10 ms while nothing listens yet, at most
+// `tries` times: `serve` binds inside its task (AR-59).
+fn get_when_up(io: Io, url: String, tries: Int) -> Result<http.Response, http.Error | Cancelled> {
+  let r = http.get(io.net, url)
+  match r {
+    Err(http.Connect(net.Refused)) => {
+      if tries > 1 {
+        io.clock.sleep(time.ms(10))?
+        return get_when_up(io, url, tries - 1)
+      }
+      return r
+    },
+    _ => return r,
+  }
+}
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  http.text(200, req.url)
+}
+
+fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
+  let at = f"127.0.0.1:{port}"
+  let seen = io.group(fn(g) -> Result<List<String>, Cancelled> {
+    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    let n = g.io.net
+    let got = [
+      answer(get_when_up(g.io, f"http://{at}?x=1", 100), port),
+      answer(http.get(n, f"HTTP://{at}/a#f"), port),
+      answer(http.get(n, f"http://{at}/é?q=ü"), port),
+      answer(http.get(n, f"http://{at}/a%20b"), port),
+      answer(http.get(n, f"http://{at}/é b"), port),
+    ]
+    server.cancel()
+    return Ok(got)
+  })?
+  for s in seen {
+    io.console.print(s)?
+  }
+  return Ok(())
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port); lets it go, for `serve` binds the port inside its task
+// (AR-59).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => {
+      release(take l)
+      return talk(io, port)
+    },
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

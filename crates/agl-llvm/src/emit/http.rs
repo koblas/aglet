@@ -1,14 +1,15 @@
-//! `std.http` (DOC-SPEC 9, 13 `std.http`; design 799): `http.text`,
-//! pure, in both builds; under the simulated `Io`, `http.get` and
-//! `http.send`, whose request `agl-rt`'s `net.rs` queues at an
-//! `http.serve` and waits on the reply of, and `http.serve`, the
-//! `net.serve` loop over a listener of requests. Under the real `Io`
-//! those three are refused at build time (BK-4, AR-6); `http.json` and
-//! the streaming members always (#217).
+//! `std.http` (DOC-SPEC 9, 13 `std.http`; designs 799 and 849):
+//! `http.text` and `http.json`, pure, in both builds; under the simulated
+//! `Io`, `http.get` and `http.send`, whose request `agl-rt`'s
+//! `sim/net.rs` queues at an `http.serve` and waits on the reply of, and
+//! `http.serve`, the `net.serve` loop over a listener of requests; under
+//! the real `Io` the same three over host sockets, through `agl-rt`'s
+//! `real_http.rs`. The streaming members are refused (#217).
 
-use super::net::{CANCELLED, FAILED, REFUSED, RESET, UNREACHABLE};
+use super::net::{CANCELLED, DENIED, FAILED, PROTOCOL, REFUSED, RESET, UNREACHABLE};
 use super::{Fn, R, SITE_KINDS, Site, V, no};
 use agl_ir::{Loc, Shape, ValTy};
+use std::fmt::Write as _;
 
 /// Where a failed call's `Result` goes: its slot and type, the type of
 /// its error, the trace entry it starts and the label after.
@@ -23,12 +24,8 @@ struct Out {
 impl Fn<'_, '_> {
     /// `http.name` on the evaluated arguments `vals`, which it only reads.
     pub(super) fn http_member(&mut self, name: &str, vals: &[V], loc: Loc) -> R<V> {
-        match (name, vals) {
-            ("text", [status, body]) => return self.http_text(status, body, loc),
-            ("serve" | "get" | "send", _) if self.m.opts.simulate.is_none() => {
-                return no(format!("`http.{name}` under the real `Io`"), Some(loc));
-            }
-            _ => {}
+        if let ("text", [status, body]) = (name, vals) {
+            return self.http_text(status, body, loc);
         }
         match (name, vals) {
             ("serve", [io, host, port, handler]) => self.http_serve(io, host, port, handler, loc),
@@ -268,6 +265,16 @@ impl Fn<'_, '_> {
         ));
         self.line(&format!("br i1 {ok}, label %{go}, label %{bad_hdr}"));
         self.start(&go);
+        if self.m.opts.simulate.is_none() {
+            return self.real_send(
+                net,
+                req,
+                out,
+                (url, &up),
+                [&cancel, &bad_url, &bad_hdr],
+                loc,
+            );
+        }
         // NH-2's narrowing step (NH-4): a host a narrowed `Net` may not
         // reach is `Connect(Denied(host))`, the host as the URL writes it.
         let sl = self.lty(&ValTy::Str)?;
@@ -373,22 +380,37 @@ impl Fn<'_, '_> {
         let why = self.lit(b"a response header is not valid HTTP/1.1");
         let e = self.http_err("Protocol", &[why], loc)?;
         self.http_fail(&out, e, loc)?;
-        self.start(&cancel);
+        let causes = [
+            (refused.as_str(), "Refused"),
+            (unreachable.as_str(), "Unreachable"),
+            (reset.as_str(), "Reset"),
+        ];
+        self.send_tail(out, url, [&cancel, &bad_url, &bad_hdr], &causes, loc)
+    }
+
+    /// The end of `http.send`: the blocks of a cancelled call, a bad URL,
+    /// a bad request header and each `Connect(cause)` at its label, then
+    /// the call's `Result`.
+    fn send_tail(
+        &mut self,
+        out: Out,
+        url: V,
+        [cancel, bad_url, bad_hdr]: [&str; 3],
+        causes: &[(&str, &str)],
+        loc: Loc,
+    ) -> R<V> {
+        self.start(cancel);
         let e = self.cancelled_value()?;
         self.http_fail(&out, e, loc)?;
-        self.start(&bad_url);
+        self.start(bad_url);
         self.retain(&url)?;
         let e = self.http_err("BadUrl", &[url], loc)?;
         self.http_fail(&out, e, loc)?;
-        self.start(&bad_hdr);
+        self.start(bad_hdr);
         let why = self.lit(b"a request header is not valid HTTP/1.1");
         let e = self.http_err("Protocol", &[why], loc)?;
         self.http_fail(&out, e, loc)?;
-        for (l, cause) in [
-            (&refused, "Refused"),
-            (&unreachable, "Unreachable"),
-            (&reset, "Reset"),
-        ] {
+        for (l, cause) in causes {
             self.start(l);
             let e = self.connect_err(cause, loc)?;
             self.http_fail(&out, e, loc)?;
@@ -411,20 +433,47 @@ impl Fn<'_, '_> {
         let sl = self.lty(&ValTy::Str)?;
         let why = self.alloca(&sl);
         let st = self.t();
-        self.line(&format!(
-            "{st} = call i32 @agl_rt_http_listen(ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why})",
-            io.op, port.op
-        ));
-        let [serve, cancel, failed] =
-            ["httpserve", "httpservecancel", "httpservefailed"].map(|l| self.label(l));
-        self.line(&format!(
-            "switch i32 {st}, label %{serve} [ i32 {CANCELLED}, label %{cancel} i32 {FAILED}, label %{failed} ]"
-        ));
+        let real = self.m.opts.simulate.is_none();
+        let [serve, cancel, failed, denied, refused, unreachable, reset] = [
+            "httpserve",
+            "httpservecancel",
+            "httpservefailed",
+            "httpservedenied",
+            "httpserverefused",
+            "httpserveunreachable",
+            "httpservereset",
+        ]
+        .map(|l| self.label(l));
+        if real {
+            // `Net.listen`'s checks and errors (design 848), each
+            // `Connect(cause)`.
+            let at = self.m.loc(loc);
+            self.line(&format!(
+                "{st} = call i32 @agl_rt_real_net_listen(ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why}, i32 {at})",
+                io.op, port.op
+            ));
+            self.line(&format!(
+                "switch i32 {st}, label %{serve} [ i32 {CANCELLED}, label %{cancel} i32 {FAILED}, label %{failed} i32 {DENIED}, label %{denied} i32 {REFUSED}, label %{refused} i32 {UNREACHABLE}, label %{unreachable} i32 {RESET}, label %{reset} ]"
+            ));
+        } else {
+            self.line(&format!(
+                "{st} = call i32 @agl_rt_http_listen(ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why})",
+                io.op, port.op
+            ));
+            self.line(&format!(
+                "switch i32 {st}, label %{serve} [ i32 {CANCELLED}, label %{cancel} i32 {FAILED}, label %{failed} ]"
+            ));
+        }
         self.start(&serve);
         let l = self.load(ValTy::Listener, &lp)?;
-        self.serve_loop(io, &l, handler, true, loc)?;
+        self.serve_loop(io, &l, handler, true, real.then_some((host, port)), loc)?;
+        let drop = if real {
+            "@agl_rt_real_listener_drop"
+        } else {
+            "@agl_rt_listener_drop"
+        };
         self.line(&format!(
-            "call void @agl_rt_release(ptr {}, ptr @agl_rt_listener_drop)",
+            "call void @agl_rt_release(ptr {}, ptr {drop})",
             l.op
         ));
         let cv = self.cancelled_value()?;
@@ -441,7 +490,176 @@ impl Fn<'_, '_> {
         let cause = self.net_err("Failed", &[w], loc)?;
         let e = self.http_err("Connect", &[cause], loc)?;
         self.http_fail(&out, e, loc)?;
+        if real {
+            self.start(&denied);
+            let w = self.load(ValTy::Str, &why)?;
+            let cause = self.net_err("Denied", &[w], loc)?;
+            let e = self.http_err("Connect", &[cause], loc)?;
+            self.http_fail(&out, e, loc)?;
+            for (l, cause) in [
+                (&refused, "Refused"),
+                (&unreachable, "Unreachable"),
+                (&reset, "Reset"),
+            ] {
+                self.start(l);
+                let e = self.connect_err(cause, loc)?;
+                self.http_fail(&out, e, loc)?;
+            }
+        }
         self.start(&out.done);
         self.load(out.res, &out.slot)
+    }
+    /// `http.send` under the real `Io` (design 849), after NH-2's switch
+    /// point and its URL and header checks: `agl-rt`'s
+    /// `agl_rt_real_http_send` makes the `https` check, the narrowing, the
+    /// connect and the exchange; its code picks the `Result`.
+    fn real_send(
+        &mut self,
+        net: &V,
+        req: &V,
+        out: Out,
+        (url, up): (V, &str),
+        labels: [&str; 3],
+        loc: Loc,
+    ) -> R<V> {
+        let rq = Self::decl_of(&req.ty, loc)?;
+        let rs_ty = self.http_ty("Response", loc)?;
+        let method = self.http_ty("Method", loc)?;
+        let pair = ValTy::Tuple(vec![ValTy::Str, ValTy::Str]);
+        let hl = ValTy::List(Box::new(pair.clone()));
+        let at = self.m.loc(loc);
+        let m = self.field_of(req, 0, &method, rq)?;
+        let ml = self.lty(&method)?;
+        let tag = self.t();
+        self.line(&format!("{tag} = extractvalue {ml} {}, 0", m.op));
+        let hs = self.field_of(req, 2, &hl, rq)?;
+        let es = self.esize(&pair)?;
+        let body = self.field_of(req, 3, &ValTy::Bytes, rq)?;
+        let bp = self.spill(&body)?;
+        let sl = self.lty(&ValTy::Str)?;
+        let (st, rh) = (self.alloca("i64"), self.alloca("ptr"));
+        let (rb, why) = (self.alloca(&sl), self.alloca(&sl));
+        let code = self.t();
+        self.line(&format!(
+            "{code} = call i32 @agl_rt_real_http_send(ptr {}, i32 {tag}, ptr {up}, ptr {}, i64 {es}, ptr {bp}, ptr {st}, ptr {rh}, ptr {rb}, ptr {why}, i32 {at})",
+            net.op, hs.op
+        ));
+        let [ok, failed, denied, protocol, refused, unreachable, reset] = [
+            "httprealok",
+            "httprealfailed",
+            "httprealdenied",
+            "httprealprotocol",
+            "httprealrefused",
+            "httprealunreachable",
+            "httprealreset",
+        ]
+        .map(|l| self.label(l));
+        let [cancel, ..] = labels;
+        self.line(&format!(
+            "switch i32 {code}, label %{ok} [ i32 {CANCELLED}, label %{cancel} i32 {REFUSED}, label %{refused} i32 {UNREACHABLE}, label %{unreachable} i32 {RESET}, label %{reset} i32 {FAILED}, label %{failed} i32 {DENIED}, label %{denied} i32 {PROTOCOL}, label %{protocol} ]"
+        ));
+        self.start(&ok);
+        let Some(status_ty) = self.m.fields(&rs_ty, None)?.first().cloned() else {
+            return no("an `http.Response` with no status", Some(loc));
+        };
+        let s = self.load(status_ty, &st)?;
+        let h = self.load(hl, &rh)?;
+        let b = self.load(ValTy::Bytes, &rb)?;
+        let r = self.build(&rs_ty, None, &[s, h, b])?;
+        self.http_ok(&out, r)?;
+        for (l, variant) in [(&failed, "Failed"), (&denied, "Denied")] {
+            self.start(l);
+            let w = self.load(ValTy::Str, &why)?;
+            let cause = self.net_err(variant, &[w], loc)?;
+            let e = self.http_err("Connect", &[cause], loc)?;
+            self.http_fail(&out, e, loc)?;
+        }
+        self.start(&protocol);
+        let w = self.load(ValTy::Str, &why)?;
+        let e = self.http_err("Protocol", &[w], loc)?;
+        self.http_fail(&out, e, loc)?;
+        let causes = [
+            (refused.as_str(), "Refused"),
+            (unreachable.as_str(), "Unreachable"),
+            (reset.as_str(), "Reset"),
+        ];
+        self.send_tail(out, url, labels, &causes, loc)
+    }
+
+    /// The task entry `@served<k>` of a real `http.serve` (design 849),
+    /// for a handler from `item` (`http.Request`) to `ret`
+    /// (`http.Response`): `agl-rt` reads the request, `@hrq<k>` builds
+    /// it, the handler runs behind the isolation boundary (as
+    /// `serve_loop`'s entry), `@hrs<k>` takes the response apart and
+    /// `agl-rt` writes it. A request not read, or a trap, leaves the
+    /// connection to the item's drop.
+    pub(super) fn real_http_served(
+        &mut self,
+        k: usize,
+        item: &ValTy,
+        ret: &ValTy,
+        at: usize,
+        loc: Loc,
+    ) -> R<()> {
+        let method = self.http_ty("Method", loc)?;
+        let pair = ValTy::Tuple(vec![ValTy::Str, ValTy::Str]);
+        let hl = ValTy::List(Box::new(pair.clone()));
+        let pl = self.lty(&pair)?;
+        let (il, rl) = (self.lty(item)?, self.lty(ret)?);
+        let (rel_q, rel_r) = (self.release_fn(item), self.release_fn(ret));
+        let rs = Self::decl_of(ret, loc)?;
+        let Some(status_ty) = self.m.fields(ret, None)?.first().cloned() else {
+            return no("an `http.Response` with no status", Some(loc));
+        };
+        let sl = self.lty(&status_ty)?;
+        let mut helpers = String::new();
+        {
+            let mut me = Fn::blank(&mut *self.m, self.id, self.f, Vec::new(), ValTy::Unit);
+            let m0 = me.build(&method, Some(0), &[])?;
+            let ml = me.lty(&method)?;
+            let mv = me.t();
+            me.line(&format!("{mv} = insertvalue {ml} {}, i32 %m, 0", m0.op));
+            let url = me.load(ValTy::Str, "%u")?;
+            let hs = V {
+                op: "%h".into(),
+                ty: hl.clone(),
+            };
+            let body = me.load(ValTy::Bytes, "%b")?;
+            let m = V { op: mv, ty: method };
+            let rq = me.build(item, None, &[m, url, hs, body])?;
+            me.line(&format!("ret {il} {}", rq.op));
+            let _ = write!(
+                helpers,
+                "define private {il} @hrq{k}(i32 %m, ptr %u, ptr %h, ptr %b) {} {{\nentry:\n{}{}}}\n\n",
+                me.attrs(),
+                me.allocas,
+                me.body
+            );
+        }
+        {
+            let mut me = Fn::blank(&mut *self.m, self.id, self.f, Vec::new(), ValTy::Unit);
+            let v = me.load(ret.clone(), "%v")?;
+            let s = me.field_of(&v, 0, &status_ty, rs)?;
+            me.line(&format!("store {sl} {}, ptr %st", s.op));
+            let h = me.field_of(&v, 1, &hl, rs)?;
+            me.line(&format!("store ptr {}, ptr %h", h.op));
+            let b = me.field_of(&v, 2, &ValTy::Bytes, rs)?;
+            let bl = me.lty(&ValTy::Bytes)?;
+            me.line(&format!("store {bl} {}, ptr %b", b.op));
+            me.line("ret void");
+            let _ = write!(
+                helpers,
+                "define private void @hrs{k}(ptr %v, ptr %st, ptr %h, ptr %b) {} {{\nentry:\n{}{}}}\n\n",
+                me.attrs(),
+                me.allocas,
+                me.body
+            );
+        }
+        let drop = "call void @agl_rt_release(ptr %c, ptr @agl_rt_real_http_item_drop)";
+        let _ = write!(
+            self.m.out,
+            "{helpers}define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %c = load ptr, ptr %slot\n  %m = alloca i32\n  %u = alloca %str\n  %h = alloca ptr\n  %b = alloca %str\n  %rqs = alloca {il}\n  %vs = alloca {rl}\n  %st = alloca {sl}\n  %rh = alloca ptr\n  %rb = alloca %str\n  %esp = getelementptr {pl}, ptr null, i32 1\n  %es = ptrtoint ptr %esp to i64\n  %got = call i1 @agl_rt_real_http_read(ptr %c, ptr %m, ptr %u, ptr %h, i64 %es, ptr %b, i32 {at})\n  br i1 %got, label %call, label %skip\nskip:\n  {drop}\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncall:\n  %mv = load i32, ptr %m\n  %hv = load ptr, ptr %h\n  %rq = call {il} @hrq{k}(i32 %mv, ptr %u, ptr %hv, ptr %b)\n  store {il} %rq, ptr %rqs\n  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {il} %rq) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n  call void {rel_q}(ptr %rqs)\n  store {rl} %v, ptr %vs\n  call void @hrs{k}(ptr %vs, ptr %st, ptr %rh, ptr %rb)\n  %sv = load {sl}, ptr %st\n  %rhv = load ptr, ptr %rh\n  call void @agl_rt_real_http_respond(ptr %c, i32 %mv, i64 %sv, ptr %rhv, i64 %es, ptr %rb, i32 {at})\n  call void {rel_r}(ptr %vs)\n  {drop}\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n  call void {rel_q}(ptr %rqs)\n  {drop}\n  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
+        );
+        Ok(())
     }
 }

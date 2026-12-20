@@ -34,7 +34,7 @@ hide:
 | Compiler | aglet, a spike |
 | Language | AGL, specification draft 0.1 |
 | Built | Lexer, parser, formatter, checker, interpreter; `agl check`, `agl fix`, `agl test`, `agl run` |
-| Not built yet | The Rust backend (`agl build`), the test cache, `http` requests and serving under `agl run` |
+| Not built yet | The Rust backend (`agl build`), the test cache, the streaming `http` calls |
 | Target | Gate G1: the Phase 1 suite passes |
 | Written in | Rust 1.100.1, pinned by devenv |
 
@@ -212,7 +212,7 @@ quiet for 200 ms, stopping
 | [`agl fmt`](toolchain/fmt.md) | Rewrites the layout into canonical form; the rewrites that change what code says (`while true`, a lone `return`) are `agl fix`'s | Built |
 | [`agl fix`](toolchain/fix.md) | Applies every `safe` fix, the `format` rewrites included; `--review` also applies `review` fixes | Built |
 | [`agl test`](toolchain/test.md) | Checks the package, then runs its tests, doc-comment examples and laws in a simulated world | Built without the test cache: every test runs each time |
-| [`agl run`](toolchain/run.md) | Checks the package, then runs `main` in the interpreter | Built for the console, the clock, `Rand`, `Fs`, `Net` and `Proc`. `http` requests and serving are not built yet under the real `Io` |
+| [`agl run`](toolchain/run.md) | Checks the package, then runs `main` in the interpreter | Built for the console, the clock, `Rand`, `Fs`, `Net`, `Proc` and `http` (plain HTTP/1.1; the streaming calls are not built yet) |
 | [`agl api`](toolchain/api.md), [`agl query`](toolchain/query.md), [`agl guide`](toolchain/guide.md) | Writes the interface files, answers questions about the checked code, prints a language reference sized for a model | Built |
 | [`agl build`](toolchain/build.md) | Compiles through the Rust backend | Not built yet (Phase 2); exits with status 2 |
 

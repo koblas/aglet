@@ -1,0 +1,13 @@
+200 [x-a=1] hello
+200 [x-b=2] hello
+200 [x-c=3] hello world
+200 [x-d=4] to the end
+200 [] old
+200 [] ok
+204 [x-e=5] 
+304 [x-f=6] 
+200 [x-g=7] 
+200 [] POST /echo HTTP/1.1 | host: 127.0.0.1:PORT | x-k: v | content-length: 3 | connection: close
+200 Post http://up.test/up [x-b=2] [wikipedia]
+200 Post http://up.test/len [] [abc]
+done

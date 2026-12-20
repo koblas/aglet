@@ -133,9 +133,11 @@ program traps with `StackOverflow` or `OutOfMemory`. A run has no step budget:
 ## Not built yet
 
 `agl run` is built for the console, the clock, `Fs`, `Net`, `Proc` and
-`Rand`, which reads the operating system's entropy. Under the real `Io`, the
-requests and serving of `http` are not built yet. A program that reaches one
-stops there with status 2:
+`Rand`, which reads the operating system's entropy. `http.send`, `http.get` and
+`http.serve` speak HTTP/1.1 over real sockets; `https` URLs are refused with
+`http.Error.Protocol`. The streaming `http` calls `fetch`, `upload` and
+`serve_streams` are not built yet. A program that reaches one stops there with
+status 2:
 
 ```rust title="AGL"
 module app
@@ -143,8 +145,17 @@ module app
 import std.http
 
 fn reach(n: Net) -> Int {
-  match http.get(n, "http://localhost:8080/") {
-    Ok(_) => 1,
+  let req = http.Request(
+    method: http.Get,
+    url: "http://localhost:8080/",
+    headers: [],
+    body: "".to_bytes(),
+  )
+  return match http.fetch(n, req) {
+    Ok((_, body)) => {
+      body.close()
+      1
+    },
     Err(_) => -1,
   }
 }
@@ -157,11 +168,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
 <!-- agl: exit 2 -->
 ```text title="agl run"
-src/main.agl:6:9: not built yet in the bootstrap interpreter: `http.get` under the real `Io` (decision AR-6)
+src/main.agl:12:16: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
 ```
 
-Under [`agl test`](test.md) the `Io` is `t.io`, the simulated world, where
-these capabilities are built.
+Under [`agl test`](test.md) the `Io` is `t.io`, the simulated world; the
+streaming calls are not built there either.
 
 ## See also
 

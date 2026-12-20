@@ -2073,12 +2073,6 @@ impl<'p> Interp<'p> {
         let Some(f) = self.natives.get(op as usize).copied().flatten() else {
             return internal("a std member with no native");
         };
-        if self.world.real.is_some() {
-            let name = prog.std.get(op as usize).map_or("", |r| r.name.as_str());
-            if let Some(what) = not_built_real(owner, name, values) {
-                return fail(Stop::Unsupported(what), loc);
-            }
-        }
         let site = Site {
             loc,
             what: SiteKind::Std(op),
@@ -2568,24 +2562,6 @@ const SPAWNS: &[(&str, &str)] = &[
     ("net", "serve"),
     ("http", "serve"),
 ];
-
-/// Under the real `Io` of `agl run`, the report of std member
-/// `owner.name` called with `values` when it is not built yet (design
-/// 586): every `http` member but `text` and `json` (decision AR-6; `Fs`
-/// is built, AR-27, `Net`, AR-48, and `Proc`, AR-35). Their simulated
-/// forms would be silent stand-ins (INV-11).
-fn not_built_real(owner: &str, name: &str, values: &[Value]) -> Option<String> {
-    let decision = match (owner, name, values.first()) {
-        // Only the pure members of `http` run under the real `Io`: its
-        // requests and serving wait for #849 (design 848).
-        ("http", "text" | "json", _) => return None,
-        ("http", _, _) => "AR-6",
-        _ => return None,
-    };
-    Some(format!(
-        "not built yet in the bootstrap interpreter: `{owner}.{name}` under the real `Io` (decision {decision})"
-    ))
-}
 
 /// The `mut` arguments of a call: each one's position and place.
 type MutPlaces<'a> = Vec<(usize, &'a Place)>;

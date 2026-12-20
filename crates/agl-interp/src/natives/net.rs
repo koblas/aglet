@@ -54,8 +54,8 @@ pub(crate) struct SimOut {
 /// A connection not yet split.
 #[derive(Debug)]
 pub(crate) struct Conn {
-    incoming: Incoming,
-    outgoing: Outgoing,
+    pub(super) incoming: Incoming,
+    pub(super) outgoing: Outgoing,
 }
 
 /// A listener: simulated, raw or an `http.serve`'s, or a host socket.
@@ -81,6 +81,10 @@ pub(crate) struct SimListener {
 pub(crate) struct Served {
     handler: Value,
     http: bool,
+    /// An `http.serve` under the real `Io`: its connections speak HTTP/1.1,
+    /// and this `<host>:<port>` stands for a request's missing `host`
+    /// (design 849, AR-56).
+    real: Option<String>,
 }
 
 pub(super) const ENTRIES: &[Entry] = &[
@@ -200,7 +204,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let io = scope(a, 0)?;
         let l = handle(a, 1)?;
         let handler = arg(a, 2)?.clone();
-        i.serve(io, l, handler, false, loc)
+        i.serve(io, l, handler, false, None, loc)
     }),
     Entry(&["http"], "serve", |i, _, a, loc| {
         let io = scope(a, 0)?;
@@ -210,9 +214,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         if i.io_point(io, loc)? {
             return Ok(i.cancelled());
         }
+        if i.world.real.is_some() {
+            return i.real_serve(io, &host, port, handler, loc);
+        }
         let refused = if host_name(&host) {
             match i.open_listener(&host, port, true)? {
-                Ok(l) => return i.serve(io, l, handler, true, loc),
+                Ok(l) => return i.serve(io, l, handler, true, None, loc),
                 Err(e) => e,
             }
         } else {
@@ -274,7 +281,7 @@ fn port(a: &[Value], at: usize, loc: Loc) -> Eval<u16> {
     }
 }
 
-fn not_a_host(i: &Interp<'_>, host: &str) -> Eval<Value> {
+pub(super) fn not_a_host(i: &Interp<'_>, host: &str) -> Eval<Value> {
     let why = format!("not a host name: {host}");
     i.std_value("net.Error", "Failed", vec![Value::string(&why)])
 }
@@ -511,7 +518,7 @@ fn host_drain(i: &mut Interp<'_>, h: &host_net::WriteHalf, data: &[u8], loc: Loc
 /// Parks the running task on `level` in direction `d`, through `scope`:
 /// true when its cancellation cut the park short. A poller that broke
 /// stops the run (design 844).
-fn park(i: &mut Interp<'_>, level: &Level, d: Dir, scope: u32, loc: Loc) -> Eval<bool> {
+pub(super) fn park(i: &mut Interp<'_>, level: &Level, d: Dir, scope: u32, loc: Loc) -> Eval<bool> {
     match i.world.host() {
         Ok(h) => h.poller.park_level(level.watch, d),
         Err(e) => return internal(&format!("the host poller: {e}")),
@@ -539,7 +546,7 @@ fn host_broken(i: &mut Interp<'_>) -> Eval<()> {
 }
 
 /// `f` as a `net.Error` value.
-fn fault_value(i: &Interp<'_>, f: &host_net::Fault) -> Eval<Value> {
+pub(super) fn fault_value(i: &Interp<'_>, f: &host_net::Fault) -> Eval<Value> {
     match f {
         host_net::Fault::Refused => i.std_value("net.Error", "Refused", Vec::new()),
         host_net::Fault::Unreachable => i.std_value("net.Error", "Unreachable", Vec::new()),
@@ -563,6 +570,9 @@ pub(crate) enum Accepted {
 /// line (NS-5); its connection, or its request's reply, is then dropped,
 /// so the peer sees a reset. Any other stop ends the test (SM-11).
 pub(crate) fn served(i: &mut Interp<'_>, s: &Served, args: Vec<Value>, loc: Loc) -> Eval<Value> {
+    if let Some(fallback) = &s.real {
+        return super::http_real::serve_conn(i, &s.handler, fallback, args, loc);
+    }
     let mut args = args.into_iter();
     let io = args.next().unwrap_or_default();
     let item = args.next().unwrap_or_default();
@@ -573,14 +583,25 @@ pub(crate) fn served(i: &mut Interp<'_>, s: &Served, args: Vec<Value>, loc: Loc)
         }
         _ => (item, None),
     };
-    match i.call_value(&s.handler, vec![io, item], loc) {
-        Ok(resp) => {
-            if let Some(Value::Sender(tx)) = &reply {
-                status_of(i, &resp, loc)?;
-                i.world.sched.chan(tx.chan)?.buf.push_back(resp);
-            }
-            Ok(Value::Unit)
-        }
+    if let Some(resp) = call_handler(i, &s.handler, vec![io, item], loc)?
+        && let Some(Value::Sender(tx)) = &reply
+    {
+        status_of(i, &resp, loc)?;
+        i.world.sched.chan(tx.chan)?.buf.push_back(resp);
+    }
+    Ok(Value::Unit)
+}
+
+/// `handler(args)` behind a serve's isolation boundary: its value, or
+/// `None` when it trapped, the trap logged (NS-5, AR-4).
+pub(super) fn call_handler(
+    i: &mut Interp<'_>,
+    handler: &Value,
+    args: Vec<Value>,
+    loc: Loc,
+) -> Eval<Option<Value>> {
+    match i.call_value(handler, args, loc) {
+        Ok(resp) => Ok(Some(resp)),
         Err(Flow::Fail(f)) if matches!(f.stop, Stop::Trap(..)) => {
             if let Stop::Trap(kind, message) = &f.stop {
                 let at = crate::position_text(i.prog(), f.loc.unwrap_or(loc));
@@ -598,7 +619,7 @@ pub(crate) fn served(i: &mut Interp<'_>, s: &Served, args: Vec<Value>, loc: Loc)
                     i.world.log.push(line);
                 }
             }
-            Ok(Value::Unit)
+            Ok(None)
         }
         Err(e) => Err(e),
     }
@@ -606,7 +627,7 @@ pub(crate) fn served(i: &mut Interp<'_>, s: &Served, args: Vec<Value>, loc: Loc)
 
 /// A response's status; one outside `100..=599` ends the test (decision
 /// RC-1).
-fn status_of(i: &Interp<'_>, resp: &Value, loc: Loc) -> Eval<()> {
+pub(super) fn status_of(i: &Interp<'_>, resp: &Value, loc: Loc) -> Eval<()> {
     match i.std_field(resp, "status")? {
         Value::Int(n, _) if (100..=599).contains(&n) => Ok(()),
         Value::Int(n, _) => super::unchecked("http.Status", n, loc),
@@ -615,7 +636,7 @@ fn status_of(i: &Interp<'_>, resp: &Value, loc: Loc) -> Eval<()> {
 }
 
 /// Whether `net` may reach lower-case host `key` (DOC-SPEC 8, NH-4).
-fn allows(net: &Cap, key: &str) -> bool {
+pub(super) fn allows(net: &Cap, key: &str) -> bool {
     net.hosts
         .as_ref()
         .is_none_or(|hs| hs.iter().any(|h| h == key))
@@ -640,7 +661,10 @@ impl Interp<'_> {
             return Ok(self.result(Err(e)));
         };
         if !headers_ok(&self.std_field(&req, "headers")?)? {
-            return self.protocol("a request header is not valid HTTP/1.1");
+            return self.protocol(crate::http1::REQUEST_HEADER);
+        }
+        if self.world.real.is_some() {
+            return self.real_send(net, &url, host, &req, loc);
         }
         let key = host.to_ascii_lowercase();
         let port = url_port(url.str());
@@ -849,16 +873,16 @@ impl Interp<'_> {
     }
 
     /// The addresses of `host` at `port`, looked up through `scope` unless
-    /// it is an address literal; else the call's result, an error or
-    /// `Err(Cancelled)`. A cancelled lookup's job runs on; what it hands
-    /// back is never taken.
+    /// it is an address literal; else a `net.Error`, or `None` when
+    /// cancelled. A cancelled lookup's job runs on; what it hands back is
+    /// never taken.
     fn host_addrs(
         &mut self,
         scope: u32,
         host: &str,
         port: u16,
         loc: Loc,
-    ) -> Eval<Result<Vec<std::net::SocketAddr>, Value>> {
+    ) -> Eval<Result<Vec<std::net::SocketAddr>, Option<Value>>> {
         if let Some(a) = host_net::literal(host, port) {
             return Ok(Ok(vec![a]));
         }
@@ -874,32 +898,48 @@ impl Interp<'_> {
             if let Some(done) = self.world.host().ok().and_then(|h| h.poller.take(j)) {
                 return match host_net::looked_up(done) {
                     Ok(v) => Ok(Ok(v)),
-                    Err(f) => {
-                        let e = fault_value(self, &f)?;
-                        Ok(Err(self.result(Err(e))))
-                    }
+                    Err(f) => Ok(Err(Some(fault_value(self, &f)?))),
                 };
             }
             self.switch(Wait::Host(HostWait::Job(j)), scope, loc)?;
             host_broken(self)?;
             self.world.sync();
             if self.world.blocked(scope) {
-                return Ok(Err(self.cancelled()));
+                return Ok(Err(None));
             }
         }
     }
 
     /// `Net.connect` under the real `Io`, after its switch point and the
-    /// host and `only` checks (design 848): port 0 is `Refused`; else each
-    /// address in order, the first made winning, or the last one's error.
+    /// host and `only` checks (design 848).
     fn host_connect(&mut self, scope: u32, host: &str, port: u16, loc: Loc) -> Eval<Value> {
+        match self.host_open(scope, host, port, loc)? {
+            Ok(c) => {
+                let v = self.host_conn(c);
+                Ok(self.result(Ok(v)))
+            }
+            Err(Some(e)) => Ok(self.result(Err(e))),
+            Err(None) => Ok(self.cancelled()),
+        }
+    }
+
+    /// A host connection to `host` at `port`, parking through `scope`:
+    /// port 0 is `Refused`; else each address in order, the first made
+    /// winning, or the last one's error, a `net.Error`; `None` when
+    /// cancelled.
+    pub(super) fn host_open(
+        &mut self,
+        scope: u32,
+        host: &str,
+        port: u16,
+        loc: Loc,
+    ) -> Eval<Result<host_net::Conn, Option<Value>>> {
         if port == 0 {
-            let e = fault_value(self, &host_net::Fault::Refused)?;
-            return Ok(self.result(Err(e)));
+            return Ok(Err(Some(fault_value(self, &host_net::Fault::Refused)?)));
         }
         let addrs = match self.host_addrs(scope, host, port, loc)? {
             Ok(a) => a,
-            Err(r) => return Ok(r),
+            Err(e) => return Ok(Err(e)),
         };
         let mut last = host_net::Fault::Unreachable;
         for a in addrs {
@@ -916,13 +956,10 @@ impl Interp<'_> {
             };
             loop {
                 match c.connected() {
-                    Ok(true) => {
-                        let v = self.host_conn(c);
-                        return Ok(self.result(Ok(v)));
-                    }
+                    Ok(true) => return Ok(Ok(c)),
                     Ok(false) => {
                         if park(self, c.level(), Dir::Write, scope, loc)? {
-                            return Ok(self.cancelled());
+                            return Ok(Err(None));
                         }
                     }
                     Err(e) => {
@@ -932,37 +969,62 @@ impl Interp<'_> {
                 }
             }
         }
-        let e = fault_value(self, &last)?;
-        Ok(self.result(Err(e)))
+        Ok(Err(Some(fault_value(self, &last)?)))
     }
 
     /// `Net.listen` under the real `Io`, after its switch point and the
-    /// host and `only` checks: the first address that binds (AR-41); the
-    /// address in use is `Failed` in the simulated words (NS-1).
+    /// host and `only` checks.
     fn host_listen(&mut self, scope: u32, host: &str, port: u16, loc: Loc) -> Eval<Value> {
+        match self.host_bind(scope, host, port, loc)? {
+            Ok(h) => Ok(self.result(Ok(Value::Res(h)))),
+            Err(Some(e)) => Ok(self.result(Err(e))),
+            Err(None) => Ok(self.cancelled()),
+        }
+    }
+
+    /// A host listener at `host` and `port`: the first address that binds
+    /// (AR-41); the address in use is `Failed` in the simulated words
+    /// (NS-1). Else a `net.Error`, or `None` when cancelled.
+    pub(super) fn host_bind(
+        &mut self,
+        scope: u32,
+        host: &str,
+        port: u16,
+        loc: Loc,
+    ) -> Eval<Result<Arc<ResId>, Option<Value>>> {
         let addrs = match self.host_addrs(scope, host, port, loc)? {
             Ok(a) => a,
-            Err(r) => return Ok(r),
+            Err(e) => return Ok(Err(e)),
         };
         let bound = self
             .world
             .host()
             .and_then(|h| host_net::Listener::bind(&mut h.poller, &addrs));
         match bound {
-            Ok(l) => {
-                let h = self.world.alloc(Res::Listener(Listener::Host(Arc::new(l))));
-                Ok(self.result(Ok(Value::Res(h))))
-            }
+            Ok(l) => Ok(Ok(self
+                .world
+                .alloc(Res::Listener(Listener::Host(Arc::new(l)))))),
             Err(e) => {
                 let f = if host_net::in_use(&e) {
                     host_net::Fault::Failed(format!("address in use: {host}:{port}"))
                 } else {
                     host_net::fault(&e)
                 };
-                let e = fault_value(self, &f)?;
-                Ok(self.result(Err(e)))
+                Ok(Err(Some(fault_value(self, &f)?)))
             }
         }
+    }
+
+    /// `serve`'s loop over host listener `l` (design 849).
+    pub(super) fn serve_host(
+        &mut self,
+        io: u32,
+        l: Arc<ResId>,
+        handler: Value,
+        fallback: String,
+        loc: Loc,
+    ) -> Eval<Value> {
+        self.serve(io, l, handler, true, Some(fallback), loc)
     }
 
     /// `net.serve` and `http.serve` (DOC-SPEC 13): a group in `io`'s scope,
@@ -976,10 +1038,16 @@ impl Interp<'_> {
         l: Arc<ResId>,
         handler: Value,
         http: bool,
+        real: Option<String>,
         loc: Loc,
     ) -> Eval<Value> {
         let g = self.open_group(io, loc)?;
-        let body = Value::Func(Callable::Served(Arc::new(Served { handler, http })));
+        let served = Served {
+            handler,
+            http,
+            real,
+        };
+        let body = Value::Func(Callable::Served(Arc::new(served)));
         let ran: Eval<()> = loop {
             match self.accept(l.0, io, loc) {
                 Ok(Accepted::Conn(item)) => {
@@ -1027,7 +1095,7 @@ impl Interp<'_> {
         }
     }
 
-    fn protocol(&self, reason: &str) -> Eval<Value> {
+    pub(super) fn protocol(&self, reason: &str) -> Eval<Value> {
         let e = self.std_value("http.Error", "Protocol", vec![Value::string(reason)])?;
         Ok(self.result(Err(e)))
     }
@@ -1046,7 +1114,7 @@ fn status(a: &[Value], at: usize, loc: Loc) -> Eval<()> {
 
 /// Whether every header can be written in HTTP/1.1 (NH-9): its name is a
 /// token (RFC 9110, 5.6.2) and its value holds no CR or LF.
-fn headers_ok(hs: &Value) -> Eval<bool> {
+pub(super) fn headers_ok(hs: &Value) -> Eval<bool> {
     let Value::List(hs) = hs else {
         return super::wrong();
     };
@@ -1057,11 +1125,7 @@ fn headers_ok(hs: &Value) -> Eval<bool> {
         let (Some(Value::Str(k)), Some(Value::Str(v))) = (kv.first(), kv.get(1)) else {
             return super::wrong();
         };
-        let token = !k.str().is_empty()
-            && k.bytes()
-                .iter()
-                .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(b));
-        if !token || v.bytes().iter().any(|b| *b == b'\r' || *b == b'\n') {
+        if !crate::http1::header_ok(k.bytes(), v.bytes()) {
             return Ok(false);
         }
     }
@@ -1072,7 +1136,7 @@ fn headers_ok(hs: &Value) -> Eval<bool> {
 
 /// The port of a URL `url_host` accepts: the one written, or 80 for
 /// `http` and 443 for `https` (NS-6).
-fn url_port(url: &str) -> u16 {
+pub(super) fn url_port(url: &str) -> u16 {
     let https = url
         .get(..5)
         .is_some_and(|s| s.eq_ignore_ascii_case("https"));

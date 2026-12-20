@@ -63,6 +63,7 @@ mod c {
     pub(super) const ECONNABORTED: i32 = 53;
     pub(super) const ECONNRESET: i32 = 54;
     pub(super) const ENOTCONN: i32 = 57;
+    pub(super) const EINVAL: i32 = 22;
     pub(super) const ETIMEDOUT: i32 = 60;
     pub(super) const ECONNREFUSED: i32 = 61;
     pub(super) const EHOSTUNREACH: i32 = 65;
@@ -91,6 +92,7 @@ mod c {
     pub(super) const ECONNABORTED: i32 = 103;
     pub(super) const ECONNRESET: i32 = 104;
     pub(super) const ENOTCONN: i32 = 107;
+    pub(super) const EINVAL: i32 = 22;
     pub(super) const ETIMEDOUT: i32 = 110;
     pub(super) const ECONNREFUSED: i32 = 111;
     pub(super) const EHOSTUNREACH: i32 = 113;
@@ -521,7 +523,10 @@ fn connected(fd: i32, reset: &mut bool) -> Result<bool, i32> {
         return Ok(true);
     }
     match crate::poll::errno() {
-        c::ENOTCONN => Ok(false),
+        // macOS gives `EINVAL` for a socket reset between the `SO_ERROR`
+        // read above and this look: not known yet, so the next look reads
+        // `SO_ERROR` again, which then holds the reset.
+        c::ENOTCONN | c::EINVAL => Ok(false),
         e => Err(e),
     }
 }
@@ -566,7 +571,7 @@ fn network_pending(_: i32) -> bool {
 }
 
 #[cfg(not(test))]
-mod run {
+pub(crate) mod run {
     use super::{
         Addr, Fault, Lookup, READ_MAX, SHUT_WR, close_fd, close_reset, connected, failed_words,
         fault, in_use, literal, lookup_fault, lookup_job, next_address, open, recv, send, setup,
@@ -596,7 +601,7 @@ mod run {
     const STOPPED_ERR: usize = 1;
 
     /// A connection's socket, which both halves of a split hold.
-    struct Sock {
+    pub(crate) struct Sock {
         fd: i32,
         level: Level,
         /// The halves (or the unsplit connection) holding it.
@@ -721,7 +726,7 @@ mod run {
 
     /// Aborts `s` at once: the peer reads the bytes it has, then `Reset`,
     /// and so does a reader still held here, parked on it or not.
-    fn abort(s: *mut Sock) {
+    pub(crate) fn abort(s: *mut Sock) {
         // SAFETY: a live socket record.
         unsafe {
             if core::mem::replace(&mut (*s).aborted, true) {
@@ -734,7 +739,7 @@ mod run {
 
     /// Drops a holder of `s`; the last closes it, as an abort when a
     /// reader went before its end, and frees the record.
-    fn release_sock(s: *mut Sock) {
+    pub(crate) fn release_sock(s: *mut Sock) {
         // SAFETY: a live socket record.
         unsafe {
             (*s).holders = (*s).holders.saturating_sub(1);
@@ -863,14 +868,32 @@ mod run {
         if let Some(code) = first_checks(scope, h, why) {
             return code;
         }
+        match connect_sock(scope, h, port, why, site) {
+            Ok(s) => {
+                // SAFETY: `out` is a slot.
+                unsafe { out.write(new_conn(s)) };
+                OK
+            }
+            Err(code) => code,
+        }
+    }
+
+    /// A connected socket to `h` at `port` through `scope` at `site`, the
+    /// first checks made: port 0 is `REFUSED`; else each address in
+    /// order, the first made winning, or the last one's fault, its code
+    /// with its reason at `why`.
+    pub(crate) fn connect_sock(
+        scope: *mut Scope,
+        h: &[u8],
+        port: i64,
+        why: *mut Str,
+        site: i32,
+    ) -> Result<*mut Sock, i32> {
         let port = match u16::try_from(port) {
             Ok(p) if p > 0 => p,
-            _ => return REFUSED,
+            _ => return Err(REFUSED),
         };
-        let mut list = match addrs(scope, h, port, (why, site)) {
-            Ok(a) => a,
-            Err(code) => return code,
-        };
+        let mut list = addrs(scope, h, port, (why, site))?;
         let mut last = Fault::Unreachable;
         let mut code = None;
         for a in list.as_slice() {
@@ -893,16 +916,14 @@ mod run {
                 let made = unsafe { connected(fd, &mut (*s).reset) };
                 match made {
                     Ok(true) => {
-                        // SAFETY: `out` is a slot.
-                        unsafe { out.write(new_conn(s)) };
-                        code = Some(OK);
+                        code = Some(Ok(s));
                         break;
                     }
                     Ok(false) => {
                         // SAFETY: as above.
                         if park(unsafe { &raw mut (*s).level }, Dir::Write, scope, site) {
                             release_sock(s);
-                            code = Some(CANCELLED);
+                            code = Some(Err(CANCELLED));
                             break;
                         }
                     }
@@ -918,7 +939,98 @@ mod run {
             }
         }
         list.free();
-        code.unwrap_or_else(|| give_fault(last, why))
+        code.unwrap_or_else(|| Err(give_fault(last, why)))
+    }
+
+    /// How a read or a write on a socket went (design 849).
+    pub(crate) enum Moved {
+        /// This many bytes read.
+        Read(usize),
+        /// The peer's end was read, or every byte written.
+        End,
+        /// The connection failed: `Reset` (AR-42).
+        Failed,
+        /// The scope parked in was cancelled or ran past its deadline.
+        Cancelled,
+    }
+
+    /// The socket of connection `c`, which keeps it.
+    pub(crate) fn conn_sock(c: *mut Conn) -> *mut Sock {
+        // SAFETY: a live connection.
+        let s = unsafe { (*c).sock };
+        if s.is_null() {
+            internal(b"a connection already taken");
+        }
+        s
+    }
+
+    /// Up to `buf.len()` bytes from `s` into `buf`, parking through
+    /// `scope` at `site` while there are none.
+    pub(crate) fn sock_read(s: *mut Sock, buf: &mut [u8], scope: *mut Scope, site: i32) -> Moved {
+        loop {
+            // SAFETY: a live socket record; no reference is held across a
+            // park.
+            let (fd, aborted, kept) = unsafe { ((*s).fd, (*s).aborted, (*s).reset) };
+            if aborted {
+                return Moved::Failed;
+            }
+            // SAFETY: `buf` holds `buf.len()` bytes.
+            let n = unsafe { recv(fd, buf.as_mut_ptr(), buf.len(), 0) };
+            if n > 0 {
+                return Moved::Read(n.unsigned_abs());
+            }
+            if n == 0 {
+                return if kept { Moved::Failed } else { Moved::End };
+            }
+            match poll::errno() {
+                super::EINTR => {}
+                e if e == super::c::EAGAIN && !kept => {
+                    // SAFETY: as above.
+                    if park(unsafe { &raw mut (*s).level }, Dir::Read, scope, site) {
+                        return Moved::Cancelled;
+                    }
+                }
+                _ => return Moved::Failed,
+            }
+        }
+    }
+
+    /// Sends all of `data` on `s`, parking through `scope` at `site` while
+    /// the host's buffers are full: `End` once sent.
+    pub(crate) fn sock_write(s: *mut Sock, data: &[u8], scope: *mut Scope, site: i32) -> Moved {
+        let mut at = 0;
+        while at < data.len() {
+            // SAFETY: a live socket record.
+            let (fd, aborted, kept) = unsafe { ((*s).fd, (*s).aborted, (*s).reset) };
+            if aborted || kept {
+                return Moved::Failed;
+            }
+            let rest = data.get(at..).unwrap_or_default();
+            // SAFETY: `rest` holds `rest.len()` bytes.
+            let n = unsafe { send(fd, rest.as_ptr(), rest.len(), super::c::MSG_NOSIGNAL) };
+            if n >= 0 {
+                at += n.unsigned_abs();
+                continue;
+            }
+            match poll::errno() {
+                super::EINTR => {}
+                e if e == super::c::EAGAIN => {
+                    // SAFETY: as above.
+                    if park(unsafe { &raw mut (*s).level }, Dir::Write, scope, site) {
+                        return Moved::Cancelled;
+                    }
+                }
+                _ => return Moved::Failed,
+            }
+        }
+        Moved::End
+    }
+
+    /// Shuts down `s`'s write side, so the peer reads every byte, then
+    /// the end: false when that failed.
+    pub(crate) fn sock_finish(s: *mut Sock) -> bool {
+        // SAFETY: a live socket record.
+        unsafe { !(*s).aborted && shutdown((*s).fd, SHUT_WR) == 0 }
     }
 
     /// `Net.listen(host, port)` under the real `Io` through `scope` at
@@ -1105,7 +1217,7 @@ mod run {
     }
 
     /// Takes the socket out of connection `c`, which `take self` ends.
-    fn take_sock(c: *mut Conn) -> *mut Sock {
+    pub(crate) fn take_sock(c: *mut Conn) -> *mut Sock {
         // SAFETY: a live connection.
         let s = unsafe { core::mem::replace(&mut (*c).sock, null_mut()) };
         if s.is_null() {

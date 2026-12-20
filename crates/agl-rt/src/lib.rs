@@ -32,6 +32,9 @@ mod count;
 mod float;
 mod grow;
 mod host_fs;
+// reason: some of it only `agl-interp` calls.
+#[allow(dead_code)]
+mod http1;
 mod json;
 mod list;
 mod net;
@@ -39,6 +42,7 @@ mod pattern;
 mod poll;
 mod proc;
 mod rand;
+mod real_http;
 mod sched;
 mod sim;
 mod stdin;

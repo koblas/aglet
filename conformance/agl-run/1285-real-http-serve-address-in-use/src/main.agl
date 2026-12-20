@@ -1,0 +1,70 @@
+module app
+
+import std.http
+import std.net
+import std.rand
+import std.stream
+
+// `http.serve` under the real `Io` on a host address a listener already
+// holds fails at once with `Connect(Failed(reason))`, the reason starting
+// `address in use`, as `listen` does (NS-1; AR-42; design 849). `main`
+// returns it, without the port: status 1.
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "never")
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match http.serve(io, host: "127.0.0.1", port: port, handler: show) {
+    Ok(()) => io.console.print("served")?,
+    Err(http.Connect(net.Failed(why))) => {
+      let lead = "address in use"
+      io.console.print(f"failed: {why.starts_with(lead)}")?
+    },
+    Err(_) => io.console.print("other")?,
+  }
+  // The reason holds the port, which varies from run to run: `main`
+  // returns it without.
+  match http.serve(io, host: "127.0.0.1", port: port, handler: show) {
+    Ok(()) => io.console.print("served")?,
+    Err(http.Connect(net.Failed(_))) => return Err(http.Connect(net.Failed("address in use"))),
+    Err(e) => {
+      let failed: Result<(), http.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+  return Ok(())
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => talk(io, take l, port),
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

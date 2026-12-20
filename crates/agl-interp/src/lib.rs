@@ -12,6 +12,12 @@ mod consts;
 mod eval;
 mod forall;
 mod host;
+// The HTTP/1.1 codec `agl-rt` compiles too, so both backends speak alike
+// (design 849).
+// reason: some of it only `agl-rt` calls.
+#[allow(dead_code)]
+#[path = "../../agl-rt/src/http1.rs"]
+mod http1;
 mod jsontext;
 mod limits;
 mod natives;

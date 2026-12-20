@@ -1,0 +1,192 @@
+module app
+
+import std.http
+import std.net
+import std.rand
+import std.stream
+import std.string
+import std.time
+
+// What `http.serve` under the real `Io` answers a request it will not
+// hand on, with no handler call: a line that does not parse, a bad
+// header line, an HTTP/1.1 request with no `host` or with two, an
+// asterisk-form target, a `content-length` that is not digits or two
+// that differ, a chunk size that is not hex and a body that ends early
+// are `400`; a method outside `http.Method`, or not in upper case, and a
+// transfer coding other than chunked are `501`; an HTTP version other
+// than 1.0 and 1.1 is `505`; a head over 64 KiB or over 100 headers is
+// `431`; a `content-length` over 16 MiB is `413`. An HTTP/1.0 request
+// with no `host` is served, its URL built from `serve`'s host and port
+// (AR-56; design 849). The handler logs each call. No port is printed.
+
+// Ends a listener's life here (RS-11).
+fn release(l: take net.Listener) {}
+
+// `count` KiB of `a`.
+fn kib(count: Int) -> String {
+  var one = "a"
+  for _ in 0..<10 {
+    one = f"{one}{one}"
+  }
+  var parts: List<String> = []
+  for _ in 0..<count {
+    parts.push(one)
+  }
+  return string.concat(parts)
+}
+
+// `connect`, again every 10 ms while nothing listens yet, at most
+// `tries` times: `serve` binds inside its task (AR-59).
+fn connect_when_up(io: Io, port: net.Port, tries: Int) -> Result<net.Conn, net.Error | Cancelled> {
+  match io.net.connect(host: "127.0.0.1", port: port) {
+    Ok(c) => return Ok(c),
+    Err(net.Refused) => {
+      if tries > 1 {
+        io.clock.sleep(time.ms(10))?
+        return connect_when_up(io, port, tries - 1)
+      }
+      return Err(net.Refused)
+    },
+    Err(e) => return Err(e),
+  }
+}
+
+// Writes `request` on a fresh connection, `finish`es, and reads the
+// reply to its end.
+fn exchange(io: Io, port: net.Port, request: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = connect_when_up(io, port, 100)?
+  let (r, w) = c.split()
+  w.write_string(request)?
+  w.finish()?
+  let got = match r.read_all(max: 1000000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return Ok(got)
+}
+
+// The status of a raw reply, `HTTP/1.1 <status> <reason>`.
+fn status_of(reply: String) -> String {
+  match reply.split(" ").get(1) {
+    Some(s) => s,
+    None => reply,
+  }
+}
+
+// The body of a raw reply: what follows its blank line.
+fn body_of(reply: String) -> String {
+  match reply.find("\r\n\r\n") {
+    Some(at) => reply.slice(from: at + 4, to: reply.len()),
+    None => "",
+  }
+}
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  io.log.info(f"handled {string.debug(req.method)}")
+  return http.text(200, f"saw {req.url}")
+}
+
+// A request head with `count` headers after `host`.
+fn many_headers(count: Int) -> String {
+  var parts: List<String> = ["GET / HTTP/1.1\r\nhost: h.test\r\n"]
+  for i in 0..<count {
+    parts.push(f"x-{i}: v\r\n")
+  }
+  parts.push("\r\n")
+  return string.concat(parts)
+}
+
+fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
+  let big = kib(65)
+  let requests = [
+    ("garbage", "garbage\r\n\r\n"),
+    ("TRACE", "TRACE / HTTP/1.1\r\nhost: h.test\r\n\r\n"),
+    ("lower-case get", "get / HTTP/1.1\r\nhost: h.test\r\n\r\n"),
+    ("no host", "GET / HTTP/1.1\r\n\r\n"),
+    ("bad header line", "GET / HTTP/1.1\r\nhost: h.test\r\nno colon here\r\n\r\n"),
+    ("65 KiB head", f"GET / HTTP/1.1\r\nhost: h.test\r\nx-big: {big}\r\n\r\n"),
+    ("101 headers", many_headers(100)),
+    (
+      "content-length 20000000",
+      "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 20000000\r\n\r\n",
+    ),
+    ("gzip", "POST / HTTP/1.1\r\nhost: h.test\r\ntransfer-encoding: gzip\r\n\r\n"),
+    (
+      "content-length 3x",
+      "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 3x\r\n\r\nabc",
+    ),
+    (
+      "two content-lengths",
+      "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 3\r\ncontent-length: 4\r\n\r\nabcd",
+    ),
+    (
+      "chunk size zz",
+      "POST / HTTP/1.1\r\nhost: h.test\r\ntransfer-encoding: chunked\r\n\r\nzz\r\nabc\r\n0\r\n\r\n",
+    ),
+    ("two hosts", "GET / HTTP/1.1\r\nhost: h.test\r\nhost: h.test\r\n\r\n"),
+    ("asterisk-form", "OPTIONS * HTTP/1.1\r\nhost: h.test\r\n\r\n"),
+    (
+      "body ends early",
+      "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 10\r\n\r\nabc",
+    ),
+    ("HTTP/2.0", "GET / HTTP/2.0\r\nhost: h.test\r\n\r\n"),
+  ]
+  let old = "GET /old HTTP/1.0\r\n\r\n"
+  let seen = io.group(fn(g) -> Result<List<String>, stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    var got: List<String> = []
+    for (label, request) in requests {
+      got.push(f"{label}: {status_of(exchange(g.io, port, request)?)}")
+    }
+    let reply = exchange(g.io, port, old)?
+    let at = f":{port}"
+    let masked = ":PORT"
+    let body = body_of(reply).replace(from: at, to: masked)
+    got.push(f"HTTP/1.0 without host: {status_of(reply)} {body}")
+    server.cancel()
+    return Ok(got)
+  })?
+  for s in seen {
+    io.console.print(s)?
+  }
+  return Ok(())
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port); lets it go, for `serve` binds the port inside its task
+// (AR-59).
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => {
+      release(take l)
+      return talk(io, port)
+    },
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}

@@ -22,6 +22,7 @@ pub(super) const UNREACHABLE: i32 = 3;
 pub(super) const FAILED: i32 = 4;
 pub(super) const RESET: i32 = 5;
 pub(super) const DENIED: i32 = 6;
+pub(super) const PROTOCOL: i32 = 7;
 
 impl Fn<'_, '_> {
     /// `owner.name` of `Net`, `Listener`, `Conn` or `net.serve` on the
@@ -63,7 +64,7 @@ impl Fn<'_, '_> {
                 })
             }
             ("net", "serve", [io, l, handler]) => {
-                self.serve_loop(io, l, handler, false, loc)?;
+                self.serve_loop(io, l, handler, false, None, loc)?;
                 let (res, err, cancelled) = self.net_result(ValTy::Unit, loc)?;
                 let cv = self.build(&cancelled, Some(0), &[])?;
                 let e = self.coerce(cv, &err, Some(loc))?;
@@ -343,7 +344,17 @@ impl Fn<'_, '_> {
     /// Cancelled, it ends the group, waiting for the handlers, and closes
     /// the listener; the caller makes `Err(Cancelled)`, which starts no
     /// return trace: it never reaches `main` (NS-7).
-    pub(super) fn serve_loop(&mut self, io: &V, l: &V, handler: &V, http: bool, loc: Loc) -> R<()> {
+    /// `real` holds an `http.serve`'s host and port under the real `Io`
+    /// (design 849): its items are `agl-rt` `real_http.rs`'s.
+    pub(super) fn serve_loop(
+        &mut self,
+        io: &V,
+        l: &V,
+        handler: &V,
+        http: bool,
+        real: Option<(&V, &V)>,
+        loc: Loc,
+    ) -> R<()> {
         let what = if http { "`http.serve`" } else { "`net.serve`" };
         let ValTy::Fn(ps, ret) = &handler.ty else {
             return no(format!("{what} of this handler"), Some(loc));
@@ -365,41 +376,48 @@ impl Fn<'_, '_> {
         // task ends: with its reply unsent after a trap, the client reads
         // `Reset` (NS-5).
         let conn_drop = self.net_sym("conn_drop");
-        let item_drop = if http {
-            "@agl_rt_http_item_drop"
-        } else {
-            conn_drop.as_str()
+        let item_drop = match (http, real) {
+            (true, Some(_)) => "@agl_rt_real_http_item_drop",
+            (true, None) => "@agl_rt_http_item_drop",
+            _ => conn_drop.as_str(),
         };
-        let (load_arg, arg, done, unsent) = if http {
+        if http && real.is_some() {
             if *mode == agl_ir::Mode::Take {
                 return no(format!("{what} of this handler"), Some(loc));
             }
-            let il = self.lty(item_ty)?;
-            let rel = self.release_fn(ret);
-            let (_, size) = self.m.layout(ret, 0)?;
-            let gone = format!("  call void @agl_rt_release(ptr %c, ptr {item_drop})\n");
-            (
-                format!(
-                    "  %rp = call ptr @agl_rt_http_item_request(ptr %c)\n  %rq = load {il}, ptr %rp\n"
-                ),
-                format!("{il} %rq"),
-                format!(
-                    "  %vs = alloca {rl}\n  store {rl} %v, ptr %vs\n  call void @agl_rt_mark_into(ptr %vs, ptr {rel})\n  %b = call ptr @agl_rt_box(ptr %vs, i64 {size}, ptr {rel})\n  call void @agl_rt_http_reply(ptr %c, ptr %b)\n{gone}"
-                ),
-                gone,
-            )
+            self.real_http_served(k, item_ty, ret, at, loc)?;
         } else {
-            (
-                String::new(),
-                String::from("ptr %c"),
-                String::new(),
-                String::new(),
-            )
-        };
-        let _ = write!(
-            self.m.out,
-            "define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %c = load ptr, ptr %slot\n{load_arg}  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {arg}) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n{done}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n{unsent}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
-        );
+            let (load_arg, arg, done, unsent) = if http {
+                if *mode == agl_ir::Mode::Take {
+                    return no(format!("{what} of this handler"), Some(loc));
+                }
+                let il = self.lty(item_ty)?;
+                let rel = self.release_fn(ret);
+                let (_, size) = self.m.layout(ret, 0)?;
+                let gone = format!("  call void @agl_rt_release(ptr %c, ptr {item_drop})\n");
+                (
+                    format!(
+                        "  %rp = call ptr @agl_rt_http_item_request(ptr %c)\n  %rq = load {il}, ptr %rp\n"
+                    ),
+                    format!("{il} %rq"),
+                    format!(
+                        "  %vs = alloca {rl}\n  store {rl} %v, ptr %vs\n  call void @agl_rt_mark_into(ptr %vs, ptr {rel})\n  %b = call ptr @agl_rt_box(ptr %vs, i64 {size}, ptr {rel})\n  call void @agl_rt_http_reply(ptr %c, ptr %b)\n{gone}"
+                    ),
+                    gone,
+                )
+            } else {
+                (
+                    String::new(),
+                    String::from("ptr %c"),
+                    String::new(),
+                    String::new(),
+                )
+            };
+            let _ = write!(
+                self.m.out,
+                "define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %c = load ptr, ptr %slot\n{load_arg}  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {arg}) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n{done}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n{unsent}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
+            );
+        }
         let g = self.t();
         self.line(&format!(
             "{g} = call ptr @agl_rt_group_open(ptr {}, i32 {at})",
@@ -420,15 +438,23 @@ impl Fn<'_, '_> {
         let st = self.t();
         // The host's accept waits out its other failures itself (NS-7),
         // so either gives `OK` or `CANCELLED`.
-        let accept = if !http && self.m.opts.simulate.is_none() {
-            "@agl_rt_real_net_serve_accept"
+        if let Some((host, port)) = real {
+            let hp = self.spill(host)?;
+            self.line(&format!(
+                "{st} = call i32 @agl_rt_real_http_accept(ptr {}, ptr {}, ptr {out}, ptr {hp}, i64 {}, i32 {at})",
+                l.op, io.op, port.op
+            ));
         } else {
-            "@agl_rt_net_accept"
-        };
-        self.line(&format!(
-            "{st} = call i32 {accept}(ptr {}, ptr {}, ptr {out}, i32 {at})",
-            l.op, io.op
-        ));
+            let accept = if !http && self.m.opts.simulate.is_none() {
+                "@agl_rt_real_net_serve_accept"
+            } else {
+                "@agl_rt_net_accept"
+            };
+            self.line(&format!(
+                "{st} = call i32 {accept}(ptr {}, ptr {}, ptr {out}, i32 {at})",
+                l.op, io.op
+            ));
+        }
         let got = self.t();
         self.line(&format!("{got} = icmp eq i32 {st}, {OK}"));
         self.line(&format!("br i1 {got}, label %{start}, label %{ended}"));
@@ -459,7 +485,9 @@ impl Fn<'_, '_> {
         self.line(&format!("call i1 @agl_rt_group_end(ptr {g}, i32 0)"));
         // The listener stayed open while the handlers ended, so a
         // connection queued meanwhile is reset with the backlog (NS-7).
-        let close = if http {
+        let close = if http && real.is_some() {
+            "@agl_rt_real_net_close".to_string()
+        } else if http {
             "@agl_rt_net_close".to_string()
         } else {
             self.net_sym("net_close")
