@@ -6,7 +6,8 @@ import std.time
 
 // In a cancelled task every net call gives `Err(Cancelled)` at its
 // blocking check: `listen`, `connect`, `accept`, a drain and `finish`
-// (NS-8), in both builds.
+// (NS-8), in both builds. `Listener.port` has no check and still
+// answers (AR-72).
 fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
@@ -64,7 +65,7 @@ fn after_cancel(t: Io, c: take net.Conn, l: net.Listener) {
     Err(Cancelled) => "listen cancelled",
     Err(_) => "listen other",
   }
-  t.log.info(f"{slept.is_err()} {wrote} {fin} {rd} {conn} {acc} {lis}")
+  t.log.info(f"{slept.is_err()} {wrote} {fin} {rd} {conn} {acc} {lis} port {l.port()}")
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {

@@ -1,0 +1,13 @@
+module app
+
+import std.net
+
+// `Listener.port` gives a `net.Port`, `Int in 0..=65535` (DOC-SPEC 13,
+// rev 858): 0 is a value it can give, so it does not fit a narrower range.
+type Bound = Int in 1..=65535
+
+fn run(io: Io) -> Result<Bound, net.Error | Cancelled> {
+  let listener = io.net.listen(host: "127.0.0.1", port: 0)?
+  let p: Bound = listener.port()
+  return Ok(p)
+}

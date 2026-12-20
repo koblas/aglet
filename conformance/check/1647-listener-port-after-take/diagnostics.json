@@ -1,0 +1,36 @@
+[
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`listener` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`listener` is given away here",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 14
+      }
+    }
+  }
+]

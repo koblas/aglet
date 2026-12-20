@@ -1,0 +1,54 @@
+module app
+
+import std.net
+import std.stream
+
+// Under the real `Io`, `listen` on port 0 binds a port the host picks and
+// `Listener.port` reports it (DOC-SPEC 13, rev 858; ruling #871; AR-71). A
+// client reaches the listener on that port. Released, the port can be
+// listened on again by number, and that listener reports the same port.
+// The case prints no port, which varies from run to run.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn echo(l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let c = l.accept()?
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  w.write_string(text.upper())?
+  w.finish()?
+  return Ok(())
+}
+
+fn ask(n: Net, port: net.Port, text: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = n.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  w.write_string(text)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  io.console.print(f"picked: {port > 0}")?
+  io.console.print(f"stable: {l.port() == port}")?
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { echo(take l) })
+    g.io.console.print(ask(g.io.net, port, "hello")?)?
+    server.join()?
+    return Ok(())
+  })?
+  let again = io.net.listen(host: "127.0.0.1", port: port)?
+  io.console.print(f"same: {again.port() == port}")?
+  io.console.print("done")?
+  return Ok(())
+}

@@ -378,12 +378,15 @@ pub(crate) struct Listener {
     /// Dropped first: unwatched before the socket closes.
     level: Level,
     socket: Socket,
+    /// The port it is bound to, read once after it listens (AR-71).
+    port: u16,
 }
 
 impl Listener {
     /// Binds (`SO_REUSEADDR`) and listens on the first of `addrs` that
     /// binds, moving on only when the family or the address is not
-    /// available here (AR-41); else the last error.
+    /// available here (AR-41); else the last error. The port bound is
+    /// read back, the host's pick for port 0; failing that fails the bind.
     pub(crate) fn bind(poller: &mut Poller, addrs: &[SocketAddr]) -> io::Result<Listener> {
         use std::os::fd::AsRawFd as _;
         let mut last = io::Error::from_raw_os_error(errno::EADDRNOTAVAIL);
@@ -397,8 +400,17 @@ impl Listener {
             });
             match made {
                 Ok(socket) => {
+                    let port = socket
+                        .local_addr()?
+                        .as_socket()
+                        .map(|a| a.port())
+                        .ok_or_else(|| io::Error::other("not an internet socket"))?;
                     let level = poller.watch_level(socket.as_raw_fd())?;
-                    return Ok(Listener { level, socket });
+                    return Ok(Listener {
+                        level,
+                        socket,
+                        port,
+                    });
                 }
                 Err(e)
                     if matches!(
@@ -416,6 +428,11 @@ impl Listener {
 
     pub(crate) fn level(&self) -> &Level {
         &self.level
+    }
+
+    /// The port it is bound to.
+    pub(crate) fn port(&self) -> u16 {
+        self.port
     }
 
     /// A connection waiting in the backlog, or `WouldBlock`. A client

@@ -22,11 +22,12 @@ fn greeting(n: Net) -> Result<Option<String>, net.Error | stream.Error | Cancell
   return Ok(line)
 }
 
-// `accept` takes no capability; `serve` takes the listener.
+// `accept` and `port` take no capability; `serve` takes the listener.
 fn take_one(io: Io) -> Result<(), net.Error | stream.Error | Cancelled> {
   let listener = io.net.listen(host: "0.0.0.0", port: 7000)?
   let conn = listener.accept()?
   echo_once(take conn)?
+  let _: net.Port = listener.port()
   return net.serve(io, take listener, handle)
 }
 

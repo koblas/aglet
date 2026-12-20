@@ -1,0 +1,9 @@
+module app
+
+import std.net
+
+// `Listener.port` takes no argument (DOC-SPEC 13, rev 858).
+fn run(io: Io) -> Result<net.Port, net.Error | Cancelled> {
+  let listener = io.net.listen(host: "127.0.0.1", port: 0)?
+  return Ok(listener.port(8080))
+}

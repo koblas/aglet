@@ -1,8 +1,12 @@
+port 7000
+port 0
+failed address in use: svc.test:0
 failed address in use: svc.test:7000
 0: HELLO
 1: AGAIN
-server read last
+server read last on 7000
 client read 
+svc.test ok
 svc.test unreachable
 nowhere.test unreachable
 bad host failed not a host name: bad host

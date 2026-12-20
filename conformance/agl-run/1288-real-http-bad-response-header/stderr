@@ -3,6 +3,6 @@
 {"level":"error","message":"the handler's response is not valid HTTP/1.1"}
 error: Connect(Reset)
   return trace:
-    src/main.agl:87:16   get
-    src/main.agl:90:20   ?
-    src/main.agl:126:56  ?
+    src/main.agl:86:16   get
+    src/main.agl:89:20   ?
+    src/main.agl:104:17  ?

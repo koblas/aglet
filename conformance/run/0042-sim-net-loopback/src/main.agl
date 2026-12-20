@@ -6,8 +6,8 @@ import std.stream
 // A seeded `main` opens its own listener and connects to it over the
 // simulated network's in-memory pipes (DOC-SPEC 8, 13; NS-3, NS-4). A
 // raw accept in a task of its own, both halves of each connection, and
-// the errors `Net` gives a host no listener serves. `Net.only` is
-// run/0044's.
+// the errors `Net` gives a host no listener serves, and the port a
+// listener reports. `Net.only` is run/0044's.
 fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
@@ -33,7 +33,10 @@ fn how(r: Result<net.Conn, net.Error | Cancelled>) -> String {
 }
 
 // The listener is released when this function returns (RS-11).
+// `port` runs while `main` is ready too: it is no switch point, so
+// `trace.json` records no choice for it (AR-72).
 fn serve_two(io: Io, l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let port = l.port()
   for i in 0..<2 {
     let c = l.accept()?
     let (r, w) = c.split()
@@ -43,7 +46,7 @@ fn serve_two(io: Io, l: take net.Listener) -> Result<(), stream.Error | net.Erro
   }
   let last = l.accept()?
   let r = last.reader()
-  io.console.print(f"server read {all_of(take r)}")?
+  io.console.print(f"server read {all_of(take r)} on {port}")?
   return Ok(())
 }
 
@@ -55,12 +58,25 @@ fn ask(n: Net, text: String) -> Result<String, stream.Error | net.Error | Cancel
   return Ok(all_of(take r))
 }
 
+// Releases `l` when it returns (RS-11).
+fn release(l: take net.Listener) {}
+
 fn dial(n: Net, host: String, port: net.Port) -> String {
   f"{host} {how(n.connect(host: host, port: port))}"
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
   let l = io.net.listen(host: "svc.test", port: 7000)?
+  io.console.print(f"port {l.port()}")?
+  // A simulated listener reports the port asked for: 0 for 0, which is
+  // an address like any other (AR-70).
+  let zero = io.net.listen(host: "svc.test", port: 0)?
+  io.console.print(f"port {zero.port()}")?
+  match io.net.listen(host: "svc.test", port: 0) {
+    Ok(_) => io.console.print("listened twice on 0")?,
+    Err(net.Failed(why)) => io.console.print(f"failed {why}")?,
+    Err(_) => io.console.print("other")?,
+  }
   match io.net.listen(host: "svc.test", port: 7000) {
     Ok(_) => io.console.print("listened twice")?,
     Err(Cancelled) => return Err(Cancelled),
@@ -79,6 +95,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
     server.join()?
     return Ok(())
   })?
+  io.console.print(dial(io.net, "svc.test", zero.port()))?
+  release(take zero)
   io.console.print(dial(io.net, "svc.test", 7000))?
   io.console.print(dial(io.net, "nowhere.test", 1))?
   io.console.print(dial(io.net, "bad host", 1))?

@@ -26,6 +26,7 @@ unsafe extern "C" {
     fn getsockopt(fd: i32, level: i32, name: i32, val: *mut u8, len: *mut u32) -> i32;
     fn setsockopt(fd: i32, level: i32, name: i32, val: *const u8, len: u32) -> i32;
     fn getpeername(fd: i32, addr: *mut u8, len: *mut u32) -> i32;
+    fn getsockname(fd: i32, addr: *mut u8, len: *mut u32) -> i32;
     fn recv(fd: i32, buf: *mut u8, n: usize, flags: i32) -> isize;
     fn send(fd: i32, buf: *const u8, n: usize, flags: i32) -> isize;
     fn shutdown(fd: i32, how: i32) -> i32;
@@ -489,6 +490,26 @@ fn bound(a: &Addr) -> Result<i32, i32> {
     Ok(fd)
 }
 
+/// The port socket `fd` is bound to, or the error number. The port sits
+/// at the same offset in a `sockaddr_in` and a `sockaddr_in6`, on each
+/// platform's layout.
+fn local_port(fd: i32) -> Result<i64, i32> {
+    const AT: usize = core::mem::offset_of!(SockaddrIn, port);
+    const _: () = assert!(AT == core::mem::offset_of!(SockaddrIn6, port));
+    let mut sa = [0u8; 128];
+    let mut len = 128u32;
+    // SAFETY: room for any socket address.
+    if unsafe { getsockname(fd, sa.as_mut_ptr(), &mut len) } != 0 {
+        return Err(crate::poll::errno());
+    }
+    match (sa.get(AT), sa.get(AT + 1)) {
+        (Some(&hi), Some(&lo)) if len as usize > AT + 1 => {
+            Ok(i64::from(u16::from_be_bytes([hi, lo])))
+        }
+        _ => Err(c::EAFNOSUPPORT),
+    }
+}
+
 /// Whether a connect in progress on `fd` is made: `Ok(false)` while it
 /// is not, the error number when it failed. A connection made and reset
 /// before this look is made, with `reset` set: the reset is kept for its
@@ -621,12 +642,14 @@ pub(crate) mod run {
         sock: *mut Sock,
     }
 
-    /// A listening socket; `fd` is -1 once closed.
+    /// A listening socket; `fd` is -1 once closed. `port` is the port it
+    /// is bound to, read once after it listens (AR-71).
     #[repr(C)]
     pub struct Listener {
         count: i64,
         fd: i32,
         level: Level,
+        port: i64,
     }
 
     /// A reader's source: the socket, whether it read its end, and a
@@ -1084,6 +1107,13 @@ pub(crate) mod run {
             }
             return give_fault(fault(last), why);
         };
+        let bound_port = match super::local_port(fd) {
+            Ok(p) => p,
+            Err(e) => {
+                close_fd(fd);
+                return give_fault(fault(e), why);
+            }
+        };
         let level = match poller().watch_level(fd) {
             Ok(l) => l,
             Err(e) => {
@@ -1097,9 +1127,19 @@ pub(crate) mod run {
         unsafe {
             (&raw mut (*l).fd).write(fd);
             (&raw mut (*l).level).write(level);
+            (&raw mut (*l).port).write(bound_port);
             out.write(l);
         }
         OK
+    }
+
+    /// `Listener.port()` under the real `Io`: the port captured at
+    /// `listen`, the host's pick for port 0; no host call, no switch
+    /// point and no check (AR-71, AR-72).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_real_listener_port(l: *const Listener) -> i64 {
+        // SAFETY: a live listener.
+        unsafe { (*l).port }
     }
 
     /// `Listener.accept()` under the real `Io` through `scope`, the
@@ -1469,6 +1509,25 @@ pub(crate) mod run {
 mod tests {
     use super::*;
     use core::mem::{offset_of, size_of};
+
+    #[test]
+    fn a_listener_on_port_0_reads_back_the_hosts_pick() {
+        for ip in ["127.0.0.1", "::1"] {
+            let a = encode(SocketAddr::new(ip.parse().unwrap(), 0));
+            let Ok(fd) = bound(&a) else {
+                continue; // no such family on this host
+            };
+            let picked = local_port(fd).unwrap();
+            // Asked again while still open: the same port, and a second
+            // bind to it is refused (no release window for another
+            // process to take the port).
+            assert_eq!(local_port(fd).unwrap(), picked, "{ip}");
+            let port = u16::try_from(picked).unwrap();
+            assert!(port > 0, "{ip}: {picked}");
+            assert!(bound(&encode(SocketAddr::new(ip.parse().unwrap(), port))).is_err());
+            close_fd(fd);
+        }
+    }
 
     #[test]
     fn socket_addresses_have_the_host_layout() {
