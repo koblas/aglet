@@ -1,5 +1,6 @@
 //! `std.net` (DOC-SPEC 8 "Simulation", 9, 13; designs 736, 848):
-//! `Net.listen` and `Net.connect`, `Listener.accept`, `Conn.split` and
+//! `Net.listen` and `Net.connect`, `Listener.accept` and `Listener.port`,
+//! `Conn.split` and
 //! `Conn.reader`, each a call into `agl-rt` that returns a code this
 //! module turns into the `Result`, and `net.serve`, emitted inline as
 //! `agl run` runs it. Under the simulated `Io` the calls are `sim/net.rs`'s
@@ -11,7 +12,7 @@
 use super::closure::FN_LTY;
 use super::stream::BUFFER;
 use super::{Fn, R, Site, V, no};
-use agl_ir::{Loc, Shape, ValTy};
+use agl_ir::{IntTy, Loc, Shape, ValTy};
 use std::fmt::Write as _;
 
 /// `agl-rt` `net.rs`'s codes.
@@ -49,6 +50,16 @@ impl Fn<'_, '_> {
                 self.net_open(name, io, host, port, loc)
             }
             ("Listener", "accept", [l]) => self.accept(l, None, loc),
+            // The port captured at `listen`; not a switch point (AR-72).
+            ("Listener", "port", [l]) => {
+                let v = self.t();
+                let f = self.net_sym("listener_port");
+                self.line(&format!("{v} = call i64 {f}(ptr {})", l.op));
+                Ok(V {
+                    op: v,
+                    ty: ValTy::Int(IntTy::Int),
+                })
+            }
             ("Conn", "split", [c]) => self.split(c, loc),
             ("Conn", "reader", [c]) => {
                 let (reset, stopped, eb, _, _) = self.pipe_errors(loc)?;

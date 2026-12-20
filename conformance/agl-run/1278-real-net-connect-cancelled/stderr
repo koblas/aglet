@@ -1,4 +1,4 @@
 error: cancelled
   return trace:
-    src/main.agl:43:14  Err(…)
-    src/main.agl:68:56  ?
+    src/main.agl:42:14  Err(…)
+    src/main.agl:53:25  ?

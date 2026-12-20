@@ -1,0 +1,88 @@
+[
+  {
+    "because": [
+      {
+        "message": "`listener.port` returns `net.Port`",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Bound.of(listener.port())",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "check it with `Bound.of`, which returns an `Option<Bound>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "listener.port().clamp(low: 1, high: 65535)",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Bound`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "listener.port()",
+        "range": "0..=65535"
+      }
+    ],
+    "message": "`listener.port()` may be less than 1",
+    "needed": {
+      "for": "`let p: Bound`",
+      "range": "1..=65535"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 11
+      }
+    }
+  }
+]

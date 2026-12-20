@@ -25,6 +25,7 @@ fn only(self; hosts: List<String>) -> Net
 
 impl Listener
 fn accept(self) -> Result<Conn, Error | Cancelled>
+fn port(self) -> Port
 
 impl Conn
 fn split(take self) -> (stream.Reader<Incoming>, stream.Writer<Outgoing>)

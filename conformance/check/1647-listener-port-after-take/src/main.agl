@@ -1,0 +1,15 @@
+module app
+
+import std.net
+
+// `Listener.port` borrows its listener (DOC-SPEC 13, rev 858): once
+// `net.serve` has taken it, asking its port is a use after `take`.
+fn handle(io: Io, conn: take net.Conn) {
+  conn.reader().close()
+}
+
+fn run(io: Io) -> Result<net.Port, net.Error | Cancelled> {
+  let listener = io.net.listen(host: "127.0.0.1", port: 0)?
+  net.serve(io, take listener, handle)?
+  return Ok(listener.port())
+}

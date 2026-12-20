@@ -1,7 +1,6 @@
 module app
 
 import std.net
-import std.rand
 import std.stream
 
 // A host connection released whole, unsplit and with nothing written,
@@ -60,54 +59,15 @@ fn backlog(io: Io, l: take net.Listener, port: net.Port)
 // Releases `l` when it returns (RS-11).
 fn close(l: take net.Listener) {}
 
-// Listens on the first free port from `port` on, at most `tries` of them,
-// moving on only when a port is in use (AR-46: a listener cannot report
-// its port).
-fn on_free_port(io: Io, port: net.Port, tries: Int)
-  -> Result<(), stream.Error | net.Error | Cancelled>
-{
-  match io.net.listen(host: "127.0.0.1", port: port) {
-    Ok(l) => talk(io, take l, port),
-    Err(net.Failed(why)) => {
-      let in_use = "address in use"
-      if why.starts_with(in_use) && tries > 1 && port < 65535 {
-        return on_free_port(io, port + 1, tries - 1)
-      }
-      return Err(net.Failed(why))
-    },
-    Err(e) => {
-      let failed: Result<(), net.Error | Cancelled> = Err(e)
-      return Ok(failed?)
-    },
-  }
-}
-
-// Listens on the first free port from `port` on, at most `tries` of them,
-// moving on only when a port is in use (AR-46: a listener cannot report
-// its port).
-fn backlog_port(io: Io, port: net.Port, tries: Int)
-  -> Result<(), stream.Error | net.Error | Cancelled>
-{
-  match io.net.listen(host: "127.0.0.1", port: port) {
-    Ok(l) => backlog(io, take l, port),
-    Err(net.Failed(why)) => {
-      let in_use = "address in use"
-      if why.starts_with(in_use) && tries > 1 && port < 65535 {
-        return backlog_port(io, port + 1, tries - 1)
-      }
-      return Err(net.Failed(why))
-    },
-    Err(e) => {
-      let failed: Result<(), net.Error | Cancelled> = Err(e)
-      return Ok(failed?)
-    },
-  }
-}
-
+// Each listener listens on port 0 and is asked the port the host picked
+// (AR-71).
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
-  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
-  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
-  backlog_port(io, base.clamp(low: 0, high: 65535), 50)?
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  talk(io, take l, port)?
+  let queued = io.net.listen(host: "127.0.0.1", port: 0)?
+  let at = queued.port()
+  backlog(io, take queued, at)?
   io.console.print("done")?
   return Ok(())
 }

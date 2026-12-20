@@ -177,6 +177,17 @@ pub(super) const ENTRIES: &[Entry] = &[
             Accepted::Failed(e) => Ok(i.result(Err(e))),
         }
     }),
+    // The port captured at `listen`: no switch point, no blocking check,
+    // no trace entry (AR-71, AR-72).
+    Entry(&["Listener"], "port", |i, _, a, _| {
+        let id = index(a, 0)?;
+        let port = match i.world.res.get(id as usize).map(|s| &s.res) {
+            Some(Some(Res::Listener(Listener::Sim(l)))) => l.key.1,
+            Some(Some(Res::Listener(Listener::Host(l)))) => l.port(),
+            _ => return super::wrong(),
+        };
+        Ok(Value::int(usize::from(port)))
+    }),
     Entry(&["Conn"], "split", |i, _, a, _| {
         let Res::Conn(c) = take(i, index(a, 0)?)? else {
             return super::wrong();

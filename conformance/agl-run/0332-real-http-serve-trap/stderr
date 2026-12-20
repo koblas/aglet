@@ -1,1 +1,1 @@
-{"level":"error","message":"the handler trapped","trap":"Overflow: the result does not fit `Int`","at":"src/main.agl:67:30"}
+{"level":"error","message":"the handler trapped","trap":"Overflow: the result does not fit `Int`","at":"src/main.agl:66:30"}

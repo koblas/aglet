@@ -2,7 +2,6 @@ module app
 
 import std.http
 import std.net
-import std.rand
 import std.stream
 import std.string
 import std.time
@@ -290,60 +289,18 @@ fn talk(io: Io, l: take net.Listener, at: net.Port; port: net.Port)
   return Ok(())
 }
 
-// The second port: the first free one from `port` on, let go for `serve`
-// to bind inside its task (AR-59).
-fn then_free_port(io: Io, first: take net.Listener, at: net.Port; port: net.Port, tries: Int)
-  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
-{
-  match io.net.listen(host: "127.0.0.1", port: port) {
-    Ok(second) => {
-      release(take second)
-      return talk(io, take first, at, port: port)
-    },
-    Err(net.Failed(why)) => {
-      let in_use = "address in use"
-      if why.starts_with(in_use) && tries > 1 && port < 65535 {
-        return then_free_port(io, take first, at, port: port + 1, tries: tries - 1)
-      }
-      return Err(net.Failed(why))
-    },
-    Err(e) => {
-      let failed: Result<(), net.Error | Cancelled> = Err(e)
-      return Ok(failed?)
-    },
-  }
-}
-
-// Listens on the first free port from `port` on, at most `tries` of them,
-// moving on only when a port is in use (AR-46: a listener cannot report
-// its port); then finds a second one for `serve`.
-fn on_free_port(io: Io, port: net.Port, tries: Int)
-  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
-{
-  match io.net.listen(host: "127.0.0.1", port: port) {
-    Ok(l) => {
-      let next = (port + 1).clamp(low: 0, high: 65535)
-      return then_free_port(io, take l, port, port: next, tries: 50)
-    },
-    Err(net.Failed(why)) => {
-      let in_use = "address in use"
-      if why.starts_with(in_use) && tries > 1 && port < 65535 {
-        return on_free_port(io, port + 1, tries - 1)
-      }
-      return Err(net.Failed(why))
-    },
-    Err(e) => {
-      let failed: Result<(), net.Error | Cancelled> = Err(e)
-      return Ok(failed?)
-    },
-  }
-}
-
+// Each listener listens on port 0 and is asked the port the host picked
+// (AR-71). The second is let go for `serve` to bind its port inside its
+// task (AR-59).
 pub fn main(io: Io, args: List<String>)
   -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
 {
-  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
-  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  let first = io.net.listen(host: "127.0.0.1", port: 0)?
+  let at = first.port()
+  let second = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = second.port()
+  release(take second)
+  talk(io, take first, at, port: port)?
   io.console.print("done")?
   return Ok(())
 }

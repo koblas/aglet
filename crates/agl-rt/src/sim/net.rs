@@ -148,11 +148,13 @@ pub(crate) mod run {
     const RESET: usize = 0;
     const STOPPED: usize = 1;
 
-    /// A listener: the receiving end of its backlog, null once closed.
+    /// A listener: the receiving end of its backlog, null once closed,
+    /// and the port it was asked for, which it reports (AR-70).
     #[repr(C)]
     pub struct Listener {
         count: i64,
         backlog: *mut End,
+        port: i64,
     }
 
     /// A connection not yet split: the receiving end of the pipe it reads
@@ -781,9 +783,18 @@ pub(crate) mod run {
         // SAFETY: a fresh block the size of a `Listener`; `out` is a slot.
         unsafe {
             (*l).backlog = rx;
+            (*l).port = port;
             out.write(l);
         }
         OK
+    }
+
+    /// `Listener.port()`: the port `listen` was asked for (AR-70). No
+    /// switch point and no check (AR-72).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_listener_port(l: *const Listener) -> i64 {
+        // SAFETY: a live listener.
+        unsafe { (*l).port }
     }
 
     /// `Net.connect(host, port)` through `scope` (NS-2): a switch point,
