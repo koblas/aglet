@@ -1,0 +1,59 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// A `finish` cut short (design 848; AR-44, AR-45): its scope's deadline
+// has passed, so its switch point gives `Err(Cancelled)` and `within`
+// gives `TimedOut`. The writer is abandoned unfinished, so the socket is
+// reset: the peer never reads the end, only `Reset`.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(_) => "read the end",
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// The server's own writer, on a connection the client reset.
+fn ended(w: take stream.Writer<net.Outgoing>) -> Result<(), stream.Error | Cancelled> {
+  return match w.finish() {
+    Err(stream.Net(net.Reset)) => Ok(()),
+    other => other,
+  }
+}
+
+fn reply(io: Io, l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let c = l.accept()?
+  let (r, w) = c.split()
+  io.console.print(f"server: {all_of(take r)}")?
+  ended(take w)?
+  return Ok(())
+}
+
+fn finished(w: take stream.Writer<net.Outgoing>) -> Result<(), stream.Error | Cancelled> {
+  return w.finish()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { reply(t, take l) })
+    let c = g.io.net.connect(host: "127.0.0.1", port: port)?
+    let (r, w) = c.split()
+    w.write_string("ping")?
+    match g.io.within(time.ms(0), fn(inner) { finished(take w) }) {
+      Finished(Ok(())) => g.io.console.print("finish: ok")?,
+      Finished(Err(_)) => g.io.console.print("finish: failed")?,
+      TimedOut => g.io.console.print("finish: timed out")?,
+    }
+    server.join()?
+    r.close()
+    return Ok(())
+  })?
+  return Ok(())
+}

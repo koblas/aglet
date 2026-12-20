@@ -885,8 +885,8 @@ impl Interp<'_> {
 
     /// The addresses of `host` at `port`, looked up through `scope` unless
     /// it is an address literal; else a `net.Error`, or `None` when
-    /// cancelled. A cancelled lookup's job runs on; what it hands back is
-    /// never taken.
+    /// cancelled. A cancelled lookup's job runs on and is given up: what
+    /// it hands back is dropped when it arrives.
     fn host_addrs(
         &mut self,
         scope: u32,
@@ -916,6 +916,9 @@ impl Interp<'_> {
             host_broken(self)?;
             self.world.sync();
             if self.world.blocked(scope) {
+                if let Ok(h) = self.world.host() {
+                    h.poller.abandon(j);
+                }
                 return Ok(Err(None));
             }
         }

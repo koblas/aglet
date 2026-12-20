@@ -1,0 +1,54 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// A `fill` cut short leaves its job for the next `fill` (design 846,
+// AR-31). Standard input is a pipe held open and empty until the program
+// prints `fill timed out` (AR-80). A deadline cuts the first `fill` short;
+// a shielded scope then fills again on the same reader. The bytes the
+// cut-short job read come back first, `max` at a time, the rest kept for
+// the fills after.
+fn shown(r: Result<Option<Positive>, stream.Error | Cancelled>, buf: Bytes) -> String {
+  return match r {
+    Ok(Some(_)) => buf.to_string().or("?"),
+    Ok(None) => "end",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "failed",
+  }
+}
+
+fn refill(io: Io, r: take stream.Reader<fs.File>) -> Result<(), Cancelled> {
+  io.console.print("fill timed out")?
+  let sizes: List<Positive> = [2, 2, 8]
+  for max in sizes {
+    var buf = Bytes.empty()
+    let got = r.fill(mut buf, max: max)
+    io.console.print(shown(got, buf))?
+  }
+  r.close()
+  return Ok(())
+}
+
+fn cut(io: Io, r: take stream.Reader<fs.File>) -> Result<(), Cancelled> {
+  var buf = Bytes.empty()
+  let first = r.fill(mut buf, max: 8)
+  if shown(first, buf) != "cancelled" {
+    io.console.print("fill not cut short")?
+    return Ok(())
+  }
+  return match io.shielded(time.ms(5000), fn(s) { refill(s, take r) }) {
+    Finished(p) => p,
+    TimedOut => Err(Cancelled),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = io.fs.open("/dev/stdin")?
+  match io.within(time.ms(50), fn(inner) { cut(inner, take r) }) {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

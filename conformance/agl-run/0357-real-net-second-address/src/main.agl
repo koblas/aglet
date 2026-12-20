@@ -1,0 +1,50 @@
+module app
+
+import std.net
+import std.stream
+
+// `connect` tries a name's addresses in lookup order and takes the first
+// that connects (design 848; AR-41). `localhost` names both `127.0.0.1`
+// and `::1`; a listener on one of them leaves the other refused. Whichever
+// the host gives first, one of the two connects below is refused on the
+// first address and made on the second. The case needs a usable `::1`
+// and `localhost` mapped to both families, as on macOS and on the Linux
+// hosts and containers the suites run on.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn reply(l: take net.Listener) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let c = l.accept()?
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  w.write_string(f"got {text}")?
+  w.finish()?
+  return Ok(())
+}
+
+fn over(io: Io, host: String) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: host, port: 0)?
+  let port = l.port()
+  return io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { reply(take l) })
+    let c = g.io.net.connect(host: "localhost", port: port)?
+    let (r, w) = c.split()
+    w.write_string("ping")?
+    w.finish()?
+    g.io.console.print(f"{host}: {all_of(take r)}")?
+    server.join()?
+    return Ok(())
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  over(io, "127.0.0.1")?
+  over(io, "[::1]")?
+  return Ok(())
+}

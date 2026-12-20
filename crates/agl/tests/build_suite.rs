@@ -32,7 +32,6 @@ mod common;
 
 use common::Scratch;
 use std::collections::HashMap;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -92,7 +91,8 @@ const DEADLINE: Duration = Duration::from_secs(30);
 /// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
 /// With `stdin`, the program gets that case's standard input as
 /// `run_suite` gives `agl run` (AR-21): the `stdin` file, a pipe holding
-/// `stdin-hold`'s bytes and kept open until it exits, or the case's own
+/// `stdin-hold`'s bytes (written once its stdout holds the `stdin-after`
+/// line, AR-80) and kept open until it exits, or the case's own
 /// directory with a `stdin-dir` file; else `/dev/null`.
 fn output_within(mut cmd: Command, stdin: Option<&Path>) -> Option<Output> {
     let hold = stdin.and_then(|c| std::fs::read(c.join("stdin-hold")).ok());
@@ -114,31 +114,13 @@ fn output_within(mut cmd: Command, stdin: Option<&Path>) -> Option<Output> {
         .spawn()
         .expect("spawn");
     // Held until the program exits: its reads never see the end.
-    let held = child.stdin.take().map(|mut w| {
-        let _ = w.write_all(hold.as_deref().unwrap_or_default());
-        w
-    });
-    let drain = |r: Option<Box<dyn Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut r) = r {
-                let _ = r.read_to_end(&mut buf);
-            }
-            buf
-        })
-    };
-    let out = drain(
-        child
-            .stdout
-            .take()
-            .map(|r| Box::new(r) as Box<dyn Read + Send>),
+    let (held, late) = common::hold_stdin(
+        stdin.unwrap_or(Path::new("")),
+        child.stdin.take(),
+        hold.as_deref().unwrap_or_default(),
     );
-    let err = drain(
-        child
-            .stderr
-            .take()
-            .map(|r| Box::new(r) as Box<dyn Read + Send>),
-    );
+    let out = common::drain(child.stdout.take().map(|r| Box::new(r) as _), late);
+    let err = common::drain(child.stderr.take().map(|r| Box::new(r) as _), None);
     let start = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().expect("wait") {

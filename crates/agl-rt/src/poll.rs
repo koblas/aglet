@@ -70,16 +70,22 @@ const O_NONBLOCK: i32 = 0x4;
 #[cfg(not(target_os = "macos"))]
 const O_NONBLOCK: i32 = 0x800;
 
-/// The calling thread's `errno`.
-pub(crate) fn errno() -> i32 {
+/// The calling thread's `errno` location.
+fn errno_at() -> *mut i32 {
     // SAFETY: libc's thread-local `errno` location.
     unsafe {
         #[cfg(target_os = "macos")]
         let p = __error();
         #[cfg(not(target_os = "macos"))]
         let p = __errno_location();
-        *p
+        p
     }
+}
+
+/// The calling thread's `errno`.
+pub(crate) fn errno() -> i32 {
+    // SAFETY: libc's thread-local `errno` location.
+    unsafe { *errno_at() }
 }
 
 #[cfg(target_os = "macos")]
@@ -177,7 +183,20 @@ mod os {
         let now = Timespec { sec: 0, nsec: 0 };
         // SAFETY: one change in and room for its receipt.
         let n = unsafe { kevent(q, &change, 1, &mut got, 1, &now) };
-        n == 1 && (got.flags & EV_ERROR == 0 || got.data == 0)
+        n == 1 && !refused(&got, 0)
+    }
+
+    /// Whether a change's `EV_RECEIPT` reports an error other than
+    /// `allowed`; if so, the error is also written to `errno`.
+    /// `EV_RECEIPT` puts it in `data`, not `errno`, so a caller that reads
+    /// `errno` after a refusal would otherwise read a stale one.
+    fn refused(e: &Event, allowed: isize) -> bool {
+        if e.flags & EV_ERROR == 0 || e.data == 0 || e.data == allowed {
+            return false;
+        }
+        // SAFETY: libc's thread-local `errno` location.
+        unsafe { *super::errno_at() = i32::try_from(e.data).unwrap_or(i32::MAX) };
+        true
     }
 
     /// Up to `evs.len()` events, waiting at most `timeout` nanoseconds
@@ -230,10 +249,8 @@ mod os {
         let now = Timespec { sec: 0, nsec: 0 };
         // SAFETY: two changes in and room for their receipts.
         let n = unsafe { kevent(q, changes.as_ptr(), 2, got.as_mut_ptr(), 2, &now) };
-        n == 2
-            && got
-                .iter()
-                .all(|e| e.flags & EV_ERROR == 0 || e.data == 0 || e.data == ENOENT)
+        // A delete of a filter never added gives `ENOENT`, which is fine.
+        n == 2 && !got.iter().any(|e| refused(e, ENOENT))
     }
 
     /// Deletes both of socket `fd`'s filters.
@@ -1086,6 +1103,17 @@ mod tests {
         p.abandon(k, drop_bump);
         assert_eq!(v.load(Ordering::SeqCst), 202);
         assert!(!p.finished(k));
+    }
+
+    #[test]
+    fn a_refused_level_watch_names_its_own_error() {
+        let mut p = Poller::new().unwrap();
+        // A descriptor no test can have open.
+        let fd = i32::MAX;
+        // A stale `errno` from earlier is not what the refusal reports.
+        // SAFETY: libc's thread-local `errno` location.
+        unsafe { *errno_at() = EMFILE };
+        assert_eq!(p.watch_level(fd).map(|_| ()), Err(9), "EBADF");
     }
 
     #[test]
