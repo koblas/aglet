@@ -1,0 +1,4 @@
+error: Protocol("a request header is not valid HTTP/1.1")
+  return trace:
+    src/main.agl:43:14  send
+    src/main.agl:43:31  ?

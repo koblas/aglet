@@ -1,0 +1,6 @@
+200 [content-type=text/plain; charset=utf-8] http://127.0.0.1:PORT/?x=1
+200 [content-type=text/plain; charset=utf-8] http://127.0.0.1:PORT/a
+200 [content-type=text/plain; charset=utf-8] http://127.0.0.1:PORT/%C3%A9?q=%C3%BC
+200 [content-type=text/plain; charset=utf-8] http://127.0.0.1:PORT/a%20b
+bad url
+done

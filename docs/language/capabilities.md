@@ -367,9 +367,10 @@ of plain data and functions that take the capability beside it.
 
 ## Not built yet
 
-- Under `agl run`, the requests and serving of `http` are not built yet:
-  the program stops with exit status 2 at the first call. They run under
-  `agl test`, on the simulated `Io`.
+- The streaming `http` calls `fetch`, `upload` and `serve_streams` are not
+  built yet, under the simulated `Io` or the real one: the program stops with
+  exit status 2 at the first call. Under the real `Io`, `https` URLs are
+  refused with `http.Error.Protocol`.
 
 - Calling a foreign function is not built yet. `agl check` checks the
   declaration and every call, and `agl run` stops with exit status 2 at the

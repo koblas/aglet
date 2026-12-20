@@ -1,0 +1,20 @@
+module app
+
+import std.http
+
+// `http.fetch` under the real `Io` stays not built: `agl run` stops with
+// a report (AR-6) and `agl build` refuses it before anything is written
+// (BK-4), while `send`, `get` and `serve` run over host sockets (AR-62).
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  io.console.print("before")?
+  let req = http.Request(
+    method: http.Get,
+    url: "http://localhost:8080/",
+    headers: [],
+    body: "".to_bytes(),
+  )
+  let (head, body) = http.fetch(io.net, req)?
+  body.close()
+  io.console.print(f"{head.status}")?
+  return Ok(())
+}

@@ -1,0 +1,40 @@
+module app
+
+import std.http
+import std.net
+
+// `http.get` under the real `Io` where no HTTP exchange happens: a
+// loopback port no one listens on is `Connect(Refused)`, a host a
+// narrowed `Net` does not name is `Connect(Denied(host))`, and a URL that
+// is not valid is `BadUrl`, before any connection (DOC-SPEC 13; NH-2;
+// design 849). `main` returns the refusal: status 1.
+
+// How a request ended.
+fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => {
+      let body = resp.body.to_string().or("?")
+      f"{resp.status} {resp.headers.len()} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  let n = io.net
+  io.console.print(answer(http.get(n, "http://127.0.0.1:1/")))?
+  io.console.print(answer(http.get(n, "http://127.0.0.1:0/")))?
+  io.console.print(answer(http.get(n.only(hosts: ["localhost"]), "http://127.0.0.1:1/")))?
+  io.console.print(answer(http.get(n, "http://127.0.0.1:1/a b")))?
+  io.console.print(answer(http.get(n, "ftp://127.0.0.1:1/")))?
+  let resp = http.get(n, "http://127.0.0.1:1/")?
+  io.console.print(f"{resp.status}")?
+  return Ok(())
+}

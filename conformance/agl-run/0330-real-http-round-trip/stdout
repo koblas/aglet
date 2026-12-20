@@ -1,0 +1,8 @@
+200 [content-type=text/plain; charset=utf-8] Get http://127.0.0.1:PORT/items?id=3 [] []
+201 [x-echo=yes, X-Second=two] Post http://127.0.0.1:PORT/items [x-token=abc, Content-Type=text/plain] [new item]
+200 [content-type=text/plain; charset=utf-8] Get http://example.test/named [x-a=1] []
+200 [content-type=text/plain; charset=utf-8] 
+200 [content-type=text/plain; charset=utf-8] Put http://127.0.0.1:PORT/empty [] []
+200 [content-type=application/json] [1,2]
+204 [content-type=text/plain; charset=utf-8] 
+done

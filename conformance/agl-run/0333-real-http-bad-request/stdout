@@ -1,0 +1,18 @@
+garbage: 400
+TRACE: 501
+lower-case get: 501
+no host: 400
+bad header line: 400
+65 KiB head: 431
+101 headers: 431
+content-length 20000000: 413
+gzip: 501
+content-length 3x: 400
+two content-lengths: 400
+chunk size zz: 400
+two hosts: 400
+asterisk-form: 400
+body ends early: 400
+HTTP/2.0: 505
+HTTP/1.0 without host: 200 saw http://127.0.0.1:PORT/old
+done

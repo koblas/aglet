@@ -35,6 +35,7 @@ mod errno {
     pub(super) const ECONNABORTED: i32 = 53;
     pub(super) const ECONNRESET: i32 = 54;
     pub(super) const ENOTCONN: i32 = 57;
+    pub(super) const EINVAL: i32 = 22;
     pub(super) const ETIMEDOUT: i32 = 60;
     pub(super) const ECONNREFUSED: i32 = 61;
     pub(super) const EHOSTUNREACH: i32 = 65;
@@ -56,6 +57,7 @@ mod errno {
     pub(super) const ECONNABORTED: i32 = 103;
     pub(super) const ECONNRESET: i32 = 104;
     pub(super) const ENOTCONN: i32 = 107;
+    pub(super) const EINVAL: i32 = 22;
     pub(super) const ETIMEDOUT: i32 = 110;
     pub(super) const ECONNREFUSED: i32 = 111;
     pub(super) const EHOSTUNREACH: i32 = 113;
@@ -232,7 +234,13 @@ impl Conn {
             }
             match s.peer_addr() {
                 Ok(_) => Ok(true),
-                Err(e) if e.raw_os_error() == Some(errno::ENOTCONN) => Ok(false),
+                // macOS gives `EINVAL` for a socket reset between the
+                // `take_error` above and this look: not known yet, so the
+                // next look takes the error again, which then holds the
+                // reset.
+                Err(e) if matches!(e.raw_os_error(), Some(errno::ENOTCONN | errno::EINVAL)) => {
+                    Ok(false)
+                }
                 Err(e) => Err(e),
             }
         })

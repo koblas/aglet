@@ -1,0 +1,10 @@
+protocol the response is not HTTP/1.1
+protocol a response header is not valid HTTP/1.1
+protocol the response ended early
+protocol the response body is not valid chunked encoding
+protocol the response body is not valid chunked encoding
+protocol the response status is out of range
+protocol the response status is out of range
+protocol the response uses a transfer coding other than chunked
+protocol the response content-length is not valid
+protocol the response content-length is not valid

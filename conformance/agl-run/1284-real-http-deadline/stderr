@@ -1,0 +1,4 @@
+error: cancelled
+  return trace:
+    src/main.agl:121:14  Err(…)
+    src/main.agl:153:56  ?

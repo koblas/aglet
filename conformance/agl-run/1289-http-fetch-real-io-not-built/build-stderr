@@ -1,0 +1,1 @@
+agl: src/main.agl:16:22: not built yet in the bootstrap interpreter: `http.fetch` (step 5) is not compiled yet

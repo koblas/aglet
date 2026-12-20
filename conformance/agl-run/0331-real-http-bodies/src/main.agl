@@ -1,0 +1,349 @@
+module app
+
+import std.http
+import std.net
+import std.rand
+import std.stream
+import std.string
+import std.time
+
+// How the real `Io`'s HTTP/1.1 client and server frame a body (AR-54;
+// design 849). A raw `net.serve` answers `get` with a `content-length`,
+// two equal ones, chunked with an extension and a trailer, a body read to
+// the end, HTTP/1.0, an interim `100` first, and `204`, `304` and a
+// `Head` answer that carry no body: for those the raw server keeps its
+// write side open until the client closes, so a client that waited for
+// a body would hang. Framing headers are not shown. The raw server echoes
+// one request head: a program's own `content-length`, `connection` and
+// `transfer-encoding` are not written (AR-52). A raw client posts a
+// chunked body and a sized one to `http.serve`. No port is printed.
+
+// Ends a listener's life here (RS-11).
+fn release(l: take net.Listener) {}
+
+// Headers as `name=value`, in order.
+fn pairs(headers: List<(String, String)>) -> String {
+  var parts: List<String> = []
+  for (k, v) in headers {
+    parts.push(f"{k}={v}")
+  }
+  let sep = ", "
+  return f"[{string.join(parts, separator: sep)}]"
+}
+
+// How a request ended; the port, which varies, reads `PORT`.
+fn answer(r: Result<http.Response, http.Error | Cancelled>, port: net.Port) -> String {
+  match r {
+    Ok(resp) => {
+      let at = f":{port}"
+      let masked = ":PORT"
+      let body = resp.body.to_string().or("?").replace(from: at, to: masked)
+      f"{resp.status} {pairs(resp.headers)} {body}"
+    },
+    Err(http.BadUrl(_)) => "bad url",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(net.Failed(_))) => "failed",
+    Err(http.Protocol(why)) => f"protocol {why}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// The request's lines up to the blank one, without line ends.
+fn head_of(r: stream.Reader<net.Incoming>) -> List<String> {
+  var lines: List<String> = []
+  var more = true
+  while more {
+    match r.read_line() {
+      Ok(Some(line)) => {
+        let text = line.trim()
+        if text == "" {
+          more = false
+        } else {
+          lines.push(text)
+        }
+      },
+      Ok(None) => {
+        more = false
+      },
+      Err(_) => {
+        more = false
+      },
+    }
+  }
+  return lines
+}
+
+// The target of a request line `METHOD target VERSION`.
+fn target_of(lines: List<String>) -> String {
+  match lines.first() {
+    Some(line) => line.split(" ").get(1).or(""),
+    None => "",
+  }
+}
+
+// Reads and drops what the peer still sends, to its end, then closes.
+fn drain(r: take stream.Reader<net.Incoming>) {
+  match r.read_all(max: 1000000) {
+    Ok(_) => {},
+    Err(_) => {},
+  }
+  r.close()
+}
+
+// Writes `text`; a failed write shows in what the peer reads.
+fn put(w: stream.Writer<net.Outgoing>, text: String) {
+  match w.write_string(text) {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+  match w.flush() {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+// Ends the write side.
+fn done(w: take stream.Writer<net.Outgoing>) {
+  match w.finish() {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+// Answers one request with `reply(target)`, closing gracefully: read
+// the request head, write, `finish`, read to the end.
+fn answer_raw(c: take net.Conn, reply: fn(String) -> String) {
+  let (r, w) = c.split()
+  let target = target_of(head_of(r))
+  put(w, reply(target))
+  done(take w)
+  drain(take r)
+}
+
+// `connect`, again every 10 ms while nothing listens yet, at most
+// `tries` times: `serve` binds inside its task (AR-59).
+fn connect_when_up(io: Io, port: net.Port, tries: Int) -> Result<net.Conn, net.Error | Cancelled> {
+  match io.net.connect(host: "127.0.0.1", port: port) {
+    Ok(c) => return Ok(c),
+    Err(net.Refused) => {
+      if tries > 1 {
+        io.clock.sleep(time.ms(10))?
+        return connect_when_up(io, port, tries - 1)
+      }
+      return Err(net.Refused)
+    },
+    Err(e) => return Err(e),
+  }
+}
+
+// Writes `request` on a fresh connection, `finish`es, and reads the
+// reply to its end.
+fn exchange(io: Io, port: net.Port, request: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = connect_when_up(io, port, 100)?
+  let (r, w) = c.split()
+  w.write_string(request)?
+  w.finish()?
+  let got = match r.read_all(max: 1000000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return Ok(got)
+}
+
+// The status of a raw reply, `HTTP/1.1 <status> <reason>`.
+fn status_of(reply: String) -> String {
+  match reply.split(" ").get(1) {
+    Some(s) => s,
+    None => reply,
+  }
+}
+
+// The body of a raw reply: what follows its blank line.
+fn body_of(reply: String) -> String {
+  match reply.find("\r\n\r\n") {
+    Some(at) => reply.slice(from: at + 4, to: reply.len()),
+    None => "",
+  }
+}
+
+// Answers with what it saw.
+fn show(io: Io, req: http.Request) -> http.Response {
+  let body = req.body.to_string().or("?")
+  return http.text(200, f"{string.debug(req.method)} {req.url} {pairs(req.headers)} [{body}]")
+}
+
+fn request(method: http.Method, url: String; headers: List<(String, String)>, body: String)
+  -> http.Request
+{
+  http.Request(method: method, url: url, headers: headers, body: body.to_bytes())
+}
+
+// The raw server's answer to `target`.
+fn reply(target: String) -> String {
+  let ok = "HTTP/1.1 200 OK\r\n"
+  if target == "/length" {
+    return f"{ok}content-length: 5\r\nx-a: 1\r\n\r\nhello"
+  }
+  if target == "/dup" {
+    return f"{ok}content-length: 5\r\nContent-Length: 5\r\nx-b: 2\r\n\r\nhello"
+  }
+  if target == "/chunked" {
+    let chunks = "5;ext=1\r\nhello\r\n6\r\n world\r\n0\r\nx-trailer: t\r\n\r\n"
+    return f"{ok}Transfer-Encoding: chunked\r\nx-c: 3\r\n\r\n{chunks}"
+  }
+  if target == "/to-end" {
+    return f"{ok}x-d: 4\r\n\r\nto the end"
+  }
+  if target == "/old" {
+    return "HTTP/1.0 200 OK\r\ncontent-length: 3\r\n\r\nold"
+  }
+  if target == "/interim" {
+    return f"HTTP/1.1 100 Continue\r\n\r\n{ok}content-length: 2\r\n\r\nok"
+  }
+  if target == "/no-content" {
+    return "HTTP/1.1 204 No Content\r\nx-e: 5\r\n\r\n"
+  }
+  if target == "/not-modified" {
+    return "HTTP/1.1 304 Not Modified\r\nx-f: 6\r\n\r\n"
+  }
+  if target == "/head" {
+    return f"{ok}content-length: 5\r\nx-g: 7\r\n\r\n"
+  }
+  return "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n"
+}
+
+// Answers one request. An answer with no body keeps the write side open
+// until the client has closed.
+fn raw(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let lines = head_of(r)
+  let target = target_of(lines)
+  if target == "/echo" {
+    // The request head as it came, read to the end.
+    let sep = " | "
+    put(w, f"HTTP/1.1 200 OK\r\n\r\n{string.join(lines, separator: sep)}")
+  } else {
+    put(w, reply(target))
+  }
+  if target == "/no-content" || target == "/not-modified" || target == "/head" {
+    drain(take r)
+    done(take w)
+  } else {
+    done(take w)
+    drain(take r)
+  }
+}
+
+// What a raw client read from `http.serve`: the status and the body.
+fn served(reply: String) -> String { f"{status_of(reply)} {body_of(reply)}" }
+
+fn talk(io: Io, l: take net.Listener, at: net.Port; port: net.Port)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let base = f"http://127.0.0.1:{at}"
+  let chunked = "POST /up HTTP/1.1\r\nhost: up.test\r\ntransfer-encoding: chunked\r\nx-b: 2\r\n\r\n4\r\nwiki\r\n5;e=x\r\npedia\r\n0\r\nt: 1\r\n\r\n"
+  let sized = "POST /len HTTP/1.1\r\nhost: up.test\r\ncontent-length: 3\r\n\r\nabc"
+  let seen = io.group(fn(g) -> Result<List<String>, stream.Error | net.Error | Cancelled> {
+    let raw_server = g.spawn(fn(t) { net.serve(t, take l, raw) })
+    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    let n = g.io.net
+    var got: List<String> = []
+    let targets = [
+      "/length",
+      "/dup",
+      "/chunked",
+      "/to-end",
+      "/old",
+      "/interim",
+      "/no-content",
+      "/not-modified",
+    ]
+    for target in targets {
+      got.push(answer(http.get(n, f"{base}{target}"), at))
+    }
+    let head = request(http.Head, f"{base}/head", headers: [], body: "")
+    got.push(answer(http.send(n, head), at))
+    let framed = [
+      ("Content-Length", "99"),
+      ("Connection", "keep-alive"),
+      ("Transfer-Encoding", "chunked"),
+      ("x-k", "v"),
+    ]
+    let echo = request(http.Post, f"{base}/echo", headers: framed, body: "abc")
+    got.push(answer(http.send(n, echo), at))
+    got.push(served(exchange(g.io, port, chunked)?))
+    got.push(served(exchange(g.io, port, sized)?))
+    raw_server.cancel()
+    server.cancel()
+    return Ok(got)
+  })?
+  for s in seen {
+    io.console.print(s)?
+  }
+  return Ok(())
+}
+
+// The second port: the first free one from `port` on, let go for `serve`
+// to bind inside its task (AR-59).
+fn then_free_port(io: Io, first: take net.Listener, at: net.Port; port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(second) => {
+      release(take second)
+      return talk(io, take first, at, port: port)
+    },
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return then_free_port(io, take first, at, port: port + 1, tries: tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+// Listens on the first free port from `port` on, at most `tries` of them,
+// moving on only when a port is in use (AR-46: a listener cannot report
+// its port); then finds a second one for `serve`.
+fn on_free_port(io: Io, port: net.Port, tries: Int)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  match io.net.listen(host: "127.0.0.1", port: port) {
+    Ok(l) => {
+      let next = (port + 1).clamp(low: 0, high: 65535)
+      return then_free_port(io, take l, port, port: next, tries: 50)
+    },
+    Err(net.Failed(why)) => {
+      let in_use = "address in use"
+      if why.starts_with(in_use) && tries > 1 && port < 65535 {
+        return on_free_port(io, port + 1, tries - 1)
+      }
+      return Err(net.Failed(why))
+    },
+    Err(e) => {
+      let failed: Result<(), net.Error | Cancelled> = Err(e)
+      return Ok(failed?)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>)
+  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+{
+  let base = rand.Secure.from(io.rand).int(low: 20000, high: 60000)
+  on_free_port(io, base.clamp(low: 0, high: 65535), 50)?
+  io.console.print("done")?
+  return Ok(())
+}
