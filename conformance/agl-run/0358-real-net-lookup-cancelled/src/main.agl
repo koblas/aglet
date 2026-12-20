@@ -1,0 +1,44 @@
+module app
+
+import std.net
+import std.task
+import std.time
+
+// A `connect` cancelled while its name lookup runs (design 848; AR-44).
+// The task tells the body it is about to connect, then parks on the
+// lookup's helper job; the body, woken by that message, runs next and
+// cancels it. The connect gives `Err(Cancelled)` with nothing made, though
+// a listener waits on the port, and the job's result is dropped when it
+// arrives (AR-81).
+fn dial(io: Io, ready: Sender<Int>, port: net.Port) -> Result<(), Cancelled> {
+  match ready.send(io, port) {
+    Ok(_) => {},
+    Err(_) => return Ok(()),
+  }
+  let said = match io.net.connect(host: "localhost", port: port) {
+    Ok(_) => "dial: connected",
+    Err(Cancelled) => "dial: cancelled",
+    Err(_) => "dial: failed",
+  }
+  return match io.shielded(time.ms(500), fn(s) { s.console.print(said) }) {
+    Finished(p) => p,
+    TimedOut => Err(Cancelled),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let d = g.spawn(fn(t) { dial(t, tx, port) })
+    match rx.recv(g.io)? {
+      Some(p) => g.io.console.print(f"dialing the listener: {p == port}")?,
+      None => g.io.console.print("never dialed")?,
+    }
+    d.cancel()
+    return Ok(())
+  })?
+  io.console.print(f"listening still: {l.port() == port}")?
+  return Ok(())
+}

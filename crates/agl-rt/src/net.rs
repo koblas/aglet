@@ -394,6 +394,20 @@ extern "C" fn lookup_job(p: *mut u8) {
     }
 }
 
+/// Frees lookup record `p` and all it holds: the host and the addresses.
+/// A lookup cut short gives this to [`crate::poll::Poller::abandon`], so
+/// its record goes when the job arrives (AR-44).
+extern "C" fn drop_lookup(p: *mut u8) {
+    let l: *mut Lookup = p.cast();
+    // SAFETY: a record `addrs` made, handed back by its job, whose blocks
+    // `raw_alloc` made or are null.
+    unsafe {
+        crate::poll::raw_free((*l).addrs.cast());
+        crate::poll::raw_free((*l).host);
+    }
+    crate::poll::raw_free(p);
+}
+
 /// Makes `fd` non-blocking, closed on exec and, on macOS, silent on a
 /// write to a peer gone: 0, or the error number.
 fn setup(fd: i32) -> i32 {
@@ -594,9 +608,9 @@ fn network_pending(_: i32) -> bool {
 #[cfg(not(test))]
 pub(crate) mod run {
     use super::{
-        Addr, Fault, Lookup, READ_MAX, SHUT_WR, close_fd, close_reset, connected, failed_words,
-        fault, in_use, literal, lookup_fault, lookup_job, next_address, open, recv, send, setup,
-        shutdown, skipped,
+        Addr, Fault, Lookup, READ_MAX, SHUT_WR, close_fd, close_reset, connected, drop_lookup,
+        failed_words, fault, in_use, literal, lookup_fault, lookup_job, next_address, open, recv,
+        send, setup, shutdown, skipped,
     };
     use crate::Str;
     use crate::chan::Wait;
@@ -791,7 +805,8 @@ pub(crate) mod run {
     /// The addresses of `host` at `port`, looked up through `scope` at
     /// `site` unless it is an address literal; else the call's code,
     /// `CANCELLED` or a fault's, with its reason at `why`. A cancelled
-    /// lookup's job runs on; what it hands back is never taken.
+    /// lookup's job runs on and is given up: its record is dropped when
+    /// it arrives (AR-81).
     fn addrs(
         scope: *mut Scope,
         host: &[u8],
@@ -829,7 +844,7 @@ pub(crate) mod run {
                 let l: *mut Lookup = done.cast();
                 // SAFETY: the record handed back, the worker's again.
                 let r = unsafe {
-                    let r = if (*l).code != 0 {
+                    if (*l).code != 0 {
                         Err(give_fault(lookup_fault((*l).code, (*l).err), why))
                     } else if (*l).n == 0 {
                         Err(UNREACHABLE)
@@ -838,12 +853,9 @@ pub(crate) mod run {
                             got.push((*l).addrs.add(i).read());
                         }
                         Ok(())
-                    };
-                    poll::raw_free((*l).addrs.cast());
-                    poll::raw_free((*l).host);
-                    r
+                    }
                 };
-                poll::raw_free(l.cast());
+                drop_lookup(l.cast());
                 return r.map(|()| got);
             }
             block(Wait::Host(HostWait::Job(j)), scope, site);
@@ -851,6 +863,8 @@ pub(crate) mod run {
                 internal(b"waiting on a lookup failed");
             }
             if blocked(scope) {
+                // The job runs on: its record goes when it arrives.
+                poller().abandon(j, drop_lookup);
                 return Err(CANCELLED);
             }
         }
@@ -1661,6 +1675,59 @@ mod tests {
         let fd = bound(&literal(b"127.0.0.1", 0).unwrap()).unwrap();
         close_fd(fd);
         assert!(!next_address(c::EADDRINUSE));
+    }
+
+    /// A fresh lookup record for `host`, as `run::addrs` makes one.
+    fn lookup_of(host: &[u8]) -> *mut u8 {
+        let h = crate::poll::raw_alloc(host.len() + 1);
+        let l: *mut Lookup = crate::poll::raw_alloc(size_of::<Lookup>()).cast();
+        // SAFETY: `h` has room for the name and its nul; `l` for a record.
+        unsafe {
+            core::ptr::copy_nonoverlapping(host.as_ptr(), h, host.len());
+            h.add(host.len()).write(0);
+            l.write(Lookup {
+                host: h,
+                port: 80,
+                code: 0,
+                err: 0,
+                n: 0,
+                addrs: core::ptr::null_mut(),
+            });
+        }
+        l.cast()
+    }
+
+    static DROPPED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+    extern "C" fn counted_drop(p: *mut u8) {
+        drop_lookup(p);
+        DROPPED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    #[test]
+    fn a_lookup_given_up_is_dropped_when_it_arrives_or_at_once() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let mut p = crate::poll::Poller::new().unwrap();
+        // Given up while it runs: its record goes when it arrives, and
+        // nothing is left to take.
+        let j = p.submit(lookup_job, lookup_of(b"localhost")).unwrap();
+        p.abandon(j, counted_drop);
+        while DROPPED.load(SeqCst) < 1 {
+            assert!(p.wait(Some(10_000_000_000)));
+        }
+        assert!(!p.finished(j) && p.take(j).is_none());
+        // Already arrived: dropped by the call, an empty name (not found,
+        // no addresses) too.
+        for host in [&b"localhost"[..], b""] {
+            let k = p.submit(lookup_job, lookup_of(host)).unwrap();
+            while !p.finished(k) {
+                assert!(p.wait(Some(10_000_000_000)));
+            }
+            let before = DROPPED.load(SeqCst);
+            p.abandon(k, counted_drop);
+            assert_eq!(DROPPED.load(SeqCst), before + 1);
+            assert!(!p.finished(k) && p.take(k).is_none());
+        }
     }
 
     #[test]

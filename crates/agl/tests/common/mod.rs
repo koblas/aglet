@@ -2,8 +2,65 @@
 
 pub mod tls;
 
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{ChildStdin, Command};
+use std::thread::JoinHandle;
+
+/// Held standard input that a case gives only once its program has
+/// printed a line (AR-80): the case's `stdin-after` line, the pipe and
+/// `stdin-hold`'s bytes.
+pub type Late = (Vec<u8>, ChildStdin, Vec<u8>);
+
+/// The held standard input `w` of `case` (AR-21), split by its
+/// `stdin-after` file (AR-80): written `hold` now and returned, or, with
+/// that file, handed back as a [`Late`] for [`drain`] to write.
+pub fn hold_stdin(
+    case: &Path,
+    w: Option<ChildStdin>,
+    hold: &[u8],
+) -> (Option<ChildStdin>, Option<Late>) {
+    let Some(mut w) = w else {
+        return (None, None);
+    };
+    match std::fs::read(case.join("stdin-after")) {
+        Ok(line) => (None, Some((line, w, hold.to_vec()))),
+        Err(_) => {
+            let _ = w.write_all(hold);
+            (Some(w), None)
+        }
+    }
+}
+
+/// Reads `r` to its end on a thread of its own. With `late`, writes its
+/// bytes to its pipe once what was read holds its line (AR-80), and keeps
+/// the pipe open until `r` ends.
+pub fn drain(r: Option<Box<dyn Read + Send>>, late: Option<Late>) -> JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let Some(mut r) = r else {
+            return buf;
+        };
+        let mut late = late;
+        let mut chunk = [0u8; 4096];
+        loop {
+            let n = match r.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => n,
+            };
+            buf.extend_from_slice(chunk.get(..n).unwrap_or_default());
+            if let Some((line, w, bytes)) = late.as_mut()
+                && !line.is_empty()
+                && buf.windows(line.len()).any(|x| x == line.as_slice())
+            {
+                let _ = w.write_all(bytes);
+                line.clear();
+            }
+        }
+        drop(late);
+        buf
+    })
+}
 
 /// Gives `cmd` the loopback TLS server's variables when `case` holds a
 /// `tls` file (AR-67): its ports, and the test root as `SSL_CERT_FILE`,

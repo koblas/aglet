@@ -13,7 +13,9 @@
 //! as `SSL_CERT_DIR` alone when it reads `cert-dir`. Standard input is
 //! the case's `stdin` file, given as a regular file; or a pipe that
 //! `stdin-hold`'s bytes are written to and that stays open until the
-//! process exits; or, with a `stdin-dir` file, the case's own directory,
+//! process exits, written once its stdout holds the `stdin-after` file's
+//! line when the case has one (AR-80); or, with a `stdin-dir` file, the
+//! case's own directory,
 //! whose every read fails; else `/dev/null` (decision AR-21). With a
 //! `stdin-closed` file the process starts with descriptor 0 closed, run
 //! through `sh` (AR-50). A run past 30 s is
@@ -28,7 +30,6 @@
 mod common;
 
 use common::Scratch;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -57,21 +58,13 @@ fn output_within(mut cmd: Command, case: &Path) -> Option<Output> {
         .spawn()
         .expect("spawn");
     // Held until the process exits: its reads never see the end.
-    let held = child.stdin.take().map(|mut w| {
-        let _ = w.write_all(hold.as_deref().unwrap_or_default());
-        w
-    });
-    let drain = |r: Option<Box<dyn Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut r) = r {
-                let _ = r.read_to_end(&mut buf);
-            }
-            buf
-        })
-    };
-    let out = drain(child.stdout.take().map(|r| Box::new(r) as _));
-    let err = drain(child.stderr.take().map(|r| Box::new(r) as _));
+    let (held, late) = common::hold_stdin(
+        case,
+        child.stdin.take(),
+        hold.as_deref().unwrap_or_default(),
+    );
+    let out = common::drain(child.stdout.take().map(|r| Box::new(r) as _), late);
+    let err = common::drain(child.stderr.take().map(|r| Box::new(r) as _), None);
     let start = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().expect("wait") {
