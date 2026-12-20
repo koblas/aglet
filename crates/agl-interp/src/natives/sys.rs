@@ -5,7 +5,7 @@
 use super::{Entry, arg, cap, list, scope, text};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, trap};
 use crate::value::{Cap, CapKind, Value};
-use crate::world::{self, World};
+use crate::world::{self, Scripted, World};
 use agl_ir::Loc;
 use std::sync::Arc;
 
@@ -46,7 +46,13 @@ pub(super) const ENTRIES: &[Entry] = &[
         if i.world.real.is_some() {
             return host_read_line(i, s, loc);
         }
-        let line = i.world.stdin.pop_front().map(|l| Value::string(&l));
+        // A cancelled read above consumed nothing (decision AR-19); this
+        // one takes the front entry, line or failure (decision AR-75).
+        let line = match i.world.stdin.pop_front() {
+            Some(Scripted::Failure(r)) => return read_line_failed(i, &r),
+            Some(Scripted::Line(l)) => Some(Value::string(&l)),
+            None => None,
+        };
         let v = i.option(line);
         Ok(i.result(Ok(v)))
     }),
@@ -169,10 +175,16 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["testing"], "stdin", |i, _, a, _| {
         for l in list(a, 1)?.iter() {
             match l {
-                Value::Str(t) => i.world.stdin.push_back(t.str().to_string()),
+                Value::Str(t) => i.world.stdin.push_back(Scripted::Line(t.str().to_string())),
                 _ => return super::wrong(),
             }
         }
+        Ok(Value::Unit)
+    }),
+    Entry(&["testing"], "stdin_failure", |i, _, a, _| {
+        // The reason verbatim, the empty string included (decision AR-76).
+        let reason = text(a, 1)?.str().to_string();
+        i.world.stdin.push_back(Scripted::Failure(reason));
         Ok(Value::Unit)
     }),
     Entry(&["testing"], "advance", |i, _, a, loc| {

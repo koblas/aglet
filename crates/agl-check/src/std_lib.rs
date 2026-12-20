@@ -208,6 +208,7 @@ pub(crate) const MODULES: &[StdModule] = &[
             "program",
             "env",
             "stdin",
+            "stdin_failure",
             "advance",
             "log_lines",
             "printed",

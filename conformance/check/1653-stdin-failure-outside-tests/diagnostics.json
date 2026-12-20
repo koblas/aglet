@@ -1,0 +1,21 @@
+[
+  {
+    "code": "test-simulation-forbidden",
+    "docs": "agl explain test-simulation-forbidden",
+    "fixes": [],
+    "message": "`testing.stdin_failure` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

@@ -185,6 +185,7 @@ called only in test files.
 | Function | Does |
 | --- | --- |
 | `testing.stdin(io, lines)` | Scripts the lines `read_line` returns |
+| `testing.stdin_failure(io, reason)` | Makes the next `read_line` after the lines queued so far give `Err(Failed(reason))` |
 | `testing.printed(io)` | The lines printed so far |
 | `testing.file(io, path, content: text)` | Puts a file in the in-memory file system |
 | `testing.advance(io, span)` | Moves the virtual clock forward |

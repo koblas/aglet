@@ -1,0 +1,7 @@
+FAIL  app.test_a_queued_failure_fails_the_test
+      returned Err(Failed("x"))
+        return trace:
+          src/main_test.agl:13:11  read_line
+          src/main_test.agl:13:35  ?
+
+1 test: 0 passed, 1 failed

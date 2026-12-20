@@ -1,0 +1,7 @@
+ok    app.test_lines_before_and_after_a_failure
+ok    app.test_two_failures_in_a_row_then_the_end
+ok    app.test_the_reason_is_verbatim
+ok    app.test_a_failure_queued_after_the_end
+ok    app.test_a_failure_queued_after_a_partial_read
+
+5 tests: 5 passed, 0 failed

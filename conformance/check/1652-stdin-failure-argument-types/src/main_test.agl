@@ -1,0 +1,13 @@
+module app
+
+import std.testing
+
+// `testing.stdin_failure(io: Io, reason: String)` (DOC-SPEC 13, ruling
+// #872): the reason is a `String`, and it is required.
+fn test_an_int_reason(t: Test) {
+  testing.stdin_failure(t.io, 3)
+}
+
+fn test_no_reason(t: Test) {
+  testing.stdin_failure(t.io)
+}

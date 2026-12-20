@@ -10,6 +10,7 @@ fn test_total_test(t: Test) {
   testing.file(io, "a.txt", content: "a")
   testing.host(io, "example.com", handler: fn(io2, req) { http.text(200, "ok") })
   testing.stdin(io, ["line"])
+  testing.stdin_failure(io, "x")
   testing.advance(io, time.ms(5))
   testing.stand_in(io, total, with: total)
   testing.platform(io, io.env.platform())

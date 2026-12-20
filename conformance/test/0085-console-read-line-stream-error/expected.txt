@@ -1,3 +1,4 @@
 ok    app.test_scripted_lines_then_the_end
+ok    app.test_a_queued_failure_is_the_error_branch
 
-1 test: 1 passed, 0 failed
+2 tests: 2 passed, 0 failed

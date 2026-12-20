@@ -189,6 +189,15 @@ pub(crate) struct Listening {
     pub(crate) http: bool,
 }
 
+/// One entry of the simulated standard input, queued in call order by
+/// `testing.stdin` and `testing.stdin_failure` (decision AR-75): a line
+/// one read gives, or a failure one read reports with this reason.
+#[derive(Debug)]
+pub(crate) enum Scripted {
+    Line(String),
+    Failure(String),
+}
+
 /// A node of the file system.
 #[derive(Clone, Debug)]
 pub(crate) enum Node {
@@ -206,7 +215,7 @@ pub(crate) struct Side {
     files: BTreeMap<String, Node>,
     env: BTreeMap<String, String>,
     platform: Option<Value>,
-    stdin: VecDeque<String>,
+    stdin: VecDeque<Scripted>,
     printed: Vec<String>,
     log: Vec<String>,
     programs: BTreeMap<String, Value>,
@@ -226,7 +235,7 @@ pub(crate) struct World {
     pub(crate) env: BTreeMap<String, String>,
     /// The `env.Platform` a test set; Linux on X64 when none.
     pub(crate) platform: Option<Value>,
-    pub(crate) stdin: VecDeque<String>,
+    pub(crate) stdin: VecDeque<Scripted>,
     pub(crate) printed: Vec<String>,
     pub(crate) log: Vec<String>,
     /// The programs `testing.program` scripted, by name, with their

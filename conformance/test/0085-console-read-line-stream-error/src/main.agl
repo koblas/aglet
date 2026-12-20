@@ -4,7 +4,9 @@ import std.stream
 
 // DOC-SPEC 13 `Console.read_line` returns
 // `Result<Option<String>, stream.Error | Cancelled>` (ruling #867); under
-// the simulated `Io` its lines are the scripted text, then `None`.
+// the simulated `Io` its lines are the scripted text, then `None`, and a
+// failure queued with `testing.stdin_failure` is `Err(Failed(reason))`
+// (ruling #872).
 pub fn count(console: Console) -> Result<Int, stream.Error | Cancelled> {
   var n = 0
   while let Some(_) = console.read_line()? {
