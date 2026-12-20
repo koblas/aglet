@@ -1,0 +1,10 @@
+module app
+
+import std.proc
+
+// `cat` copies its input: status 0 and the two bytes given (AR-35).
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let out = io.proc.run("cat", args: [], stdin: "hi".to_bytes())?
+  io.console.print(f"{out.status} {out.stdout.len()}")?
+  return Ok(())
+}

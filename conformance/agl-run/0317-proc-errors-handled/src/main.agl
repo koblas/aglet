@@ -1,0 +1,23 @@
+module app
+
+import std.proc
+
+fn show(io: Io, program: String) -> Result<(), Cancelled> {
+  match io.proc.run(program, args: [], stdin: Bytes.empty()) {
+    Ok(out) => io.console.print(f"ran {out.status}")?,
+    Err(proc.NotFound(p)) => io.console.print(f"not found: {p}")?,
+    Err(proc.Denied(p)) => io.console.print(f"denied: {p}")?,
+    Err(proc.Failed(r)) => io.console.print(f"failed: {r}")?,
+    Err(Cancelled) => return Err(Cancelled),
+  }
+  return Ok(())
+}
+
+// Each `proc.Error` variant, by errno (AR-36).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  show(io, "no-such-agl-prog")?
+  show(io, "/")?
+  show(io, "/etc/passwd/x")?
+  show(io, "a\u{0}")?
+  return Ok(())
+}

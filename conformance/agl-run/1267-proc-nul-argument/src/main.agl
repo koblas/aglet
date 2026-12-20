@@ -1,0 +1,10 @@
+module app
+
+import std.proc
+
+// An argument holding a NUL byte is refused before the spawn (AR-36).
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let out = io.proc.run("cat", args: ["a\u{0}b"], stdin: Bytes.empty())?
+  io.console.print(f"status {out.status}")?
+  return Ok(())
+}

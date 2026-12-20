@@ -37,6 +37,7 @@ mod list;
 mod net;
 mod pattern;
 mod poll;
+mod proc;
 mod rand;
 mod sched;
 mod sim;

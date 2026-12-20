@@ -1,0 +1,10 @@
+module app
+
+import std.proc
+
+// A program that cannot be run for want of permission is `Denied` (AR-36).
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let out = io.proc.run("/", args: [], stdin: Bytes.empty())?
+  io.console.print(f"status {out.status}")?
+  return Ok(())
+}

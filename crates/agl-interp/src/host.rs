@@ -7,6 +7,7 @@
 pub(crate) mod fs;
 pub(crate) mod net;
 pub(crate) mod poll;
+pub(crate) mod proc;
 pub(crate) mod stdin;
 
 use std::io::Write as _;
