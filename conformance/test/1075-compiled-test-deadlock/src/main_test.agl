@@ -1,0 +1,16 @@
+module app
+
+import std.task
+
+// A deadlock under `t.io` ends the test in both modes (BK-101): compiled,
+// status 101 with no `end` line, read as a trap.
+fn test_waiting_on_its_own_sender(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let _ = rx.recv(t.io)?
+  let _ = tx.send(t.io, 1).is_ok()
+  return Ok(())
+}
+
+fn test_passes_after_it(t: Test) {
+  t.equal(twice(3), want: 6)
+}

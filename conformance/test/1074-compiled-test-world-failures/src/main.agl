@@ -1,0 +1,5 @@
+module app
+
+pub fn twice(n: Int) -> Int {
+  n * 2
+}

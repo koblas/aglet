@@ -241,7 +241,9 @@ impl Fn<'_, '_> {
     }
 
     /// `Console.read_line(io)`: a switch point, then under the simulated
-    /// `Io`, whose standard input is empty (SIM-3), `Ok(None)`; under the
+    /// `Io` the front entry of the scripted standard input, empty unless a
+    /// test filled it (SIM-3, BK-105): a line, `Err(Failed(reason))` with
+    /// the scripted reason, or at its end `Ok(None)`; under the
     /// real one the runtime's line of standard input, its end,
     /// `Err(Cancelled)` when the wait was cut short (design 844), or
     /// `Err(Failed(reason))` for a line that is not UTF-8 or a failed read
@@ -262,32 +264,40 @@ impl Fn<'_, '_> {
         let done = self.label("lineread");
         let go = self.cancelled_or_go(io, &res, (&slot, &done), trace, loc)?;
         self.start(&go);
-        if self.m.opts.simulate.is_none() {
-            let sl = self.lty(&ValTy::Str)?;
-            let out = self.alloca(&sl);
-            let c = self.t();
+        let sl = self.lty(&ValTy::Str)?;
+        let out = self.alloca(&sl);
+        let c = self.t();
+        let (some, none, failed) = (
+            self.label("lineok"),
+            self.label("lineend"),
+            self.label("linefail"),
+        );
+        if self.m.opts.simulated() {
+            // The scripted standard input, empty unless `std.testing`
+            // filled it; a failure carries its reason (BK-105).
+            self.line(&format!("{c} = call i32 @agl_rt_sim_read_line(ptr {out})"));
+            self.line(&format!(
+                "switch i32 {c}, label %{none} [ i32 0, label %{some}  i32 5, label %{failed} ]"
+            ));
+            self.line_some(&some, (&opt, &res), (&out, &slot, &done))?;
+            self.start(&failed);
+            let why = self.load(ValTy::Str, &out)?;
+            let e = self.stream_err("Failed", &[why], &err, loc)?;
+            self.err_at(&res, e, &slot, trace)?;
+            self.br(&done);
+            self.start(&none);
+        } else {
             let site = self.m.loc(loc);
             self.line(&format!(
                 "{c} = call i32 @agl_rt_console_read_line(ptr {}, ptr {out}, i32 {site})",
                 io.op
             ));
-            let (some, none, cut, bad, failed) = (
-                self.label("lineok"),
-                self.label("lineend"),
-                self.label("linecut"),
-                self.label("linebad"),
-                self.label("linefail"),
-            );
+            let (cut, bad) = (self.label("linecut"), self.label("linebad"));
             self.line(&format!(
                 "switch i32 {c}, label %{none} [ i32 0, label %{some}  i32 1, label %{cut}  \
                  i32 4, label %{bad}  i32 5, label %{failed} ]"
             ));
-            self.start(&some);
-            let v = self.load(ValTy::Str, &out)?;
-            let o = self.build(&opt, Some(0), &[v])?;
-            let r = self.build(&res, Some(0), &[o])?;
-            self.line(&format!("store {rl} {}, ptr {slot}", r.op));
-            self.br(&done);
+            self.line_some(&some, (&opt, &res), (&out, &slot, &done))?;
             self.start(&cut);
             let cancelled = self.build(&self.cancelled_ty(), Some(0), &[])?;
             let cancelled = self.coerce(cancelled, &err, Some(loc))?;
@@ -310,6 +320,24 @@ impl Fn<'_, '_> {
         self.br(&done);
         self.start(&done);
         self.load(res, &slot)
+    }
+
+    /// `read_line`'s block `some`: the line the runtime wrote to `out` as
+    /// `Ok(Some(line))` into `slot`, then on to `done`.
+    fn line_some(
+        &mut self,
+        some: &str,
+        (opt, res): (&ValTy, &ValTy),
+        (out, slot, done): (&str, &str, &str),
+    ) -> R<()> {
+        self.start(some);
+        let rl = self.lty(res)?;
+        let v = self.load(ValTy::Str, out)?;
+        let o = self.build(opt, Some(0), &[v])?;
+        let r = self.build(res, Some(0), &[o])?;
+        self.line(&format!("store {rl} {}, ptr {slot}", r.op));
+        self.br(done);
+        Ok(())
     }
 
     /// The switch point of a member giving `res` into `slot`: when scope

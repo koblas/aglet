@@ -1,0 +1,6 @@
+FAIL  app.test_waiting_on_its_own_sender
+      src/main_test.agl:9:11: deadlock: no task can run
+        the test waits at src/main_test.agl:9:11 to receive on channel 0
+ok    app.test_passes_after_it
+
+2 tests: 1 passed, 1 failed

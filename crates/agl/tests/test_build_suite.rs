@@ -15,7 +15,10 @@
 //! `name #issue reason` a line, the roots the build refuses (BK-102): each
 //! must be refused with `is not compiled yet` in a line holding its
 //! reason's text, else the skip is stale, and one that builds fails the
-//! test. A root that builds and differs is a miscompile, never listed. A
+//! test. A root that builds and differs is a miscompile, never listed,
+//! but for one whose reason is `limit <what>` (BK-107): its test depends
+//! on a limit the build does not enforce, an interpreter `Steps` or a
+//! package's heap limit, and it is neither built nor run. A
 //! root that does not check fails too, but for the conformance roots
 //! [`NOT_CHECKING`] names; an unfiltered suite must compare some test.
 //! clang (`$AGL_CLANG`, else `clang`) must be present: without it the test
@@ -152,9 +155,24 @@ fn skip_list(path: &Path, failures: &mut Vec<String>) -> HashMap<String, String>
                 path.display()
             ));
         }
+        if limit(reason.trim()) == Some("") {
+            failures.push(format!(
+                "{}: `{l}` names no limit after `limit`",
+                path.display()
+            ));
+        }
         out.insert(name.to_string(), reason.trim().to_string());
     }
     out
+}
+
+/// The limit a skip `reason` of the form `limit <what>` names (BK-107),
+/// or `None` for a refusal's reason.
+fn limit(reason: &str) -> Option<&str> {
+    match reason.strip_prefix("limit") {
+        Some(rest) if rest.is_empty() || rest.starts_with(' ') => Some(rest.trim()),
+        _ => None,
+    }
 }
 
 /// The `conformance/test/` roots that do not check, so run no test in
@@ -222,6 +240,10 @@ fn check(
     unchecked: bool,
     ran: &AtomicUsize,
 ) -> Vec<String> {
+    if listed.and_then(limit).is_some() {
+        // A limit the build does not enforce: neither built nor run.
+        return Vec::new();
+    }
     let loaded = driver::load(dir);
     if let Some(wrong) = judge_load(name, loaded.is_ok(), unchecked) {
         return vec![wrong];
@@ -438,6 +460,25 @@ fn a_skip_line_must_name_the_refusal() {
         judge_build("r", Err("clang failed".into()), Some("clang")).is_err(),
         "not a refusal"
     );
+}
+
+/// Only a reason that starts with the word `limit` is the limit form
+/// (BK-107); a refusal's reason is not.
+#[test]
+fn a_limit_line_names_its_limit() {
+    assert_eq!(limit("limit the step budget"), Some("the step budget"));
+    assert_eq!(limit("limit"), Some(""));
+    assert_eq!(limit("`t.io`"), None);
+    assert_eq!(limit("limits of `Int`"), None);
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("test_build_limit");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("build-skip");
+    std::fs::write(&path, "a #1 limit steps\nb #2 limit\n").unwrap();
+    let mut failures = Vec::new();
+    let listed = skip_list(&path, &mut failures);
+    assert_eq!(listed.get("a").map(String::as_str), Some("limit steps"));
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(failures[0].contains("names no limit"), "{failures:?}");
 }
 
 /// A root that does not check fails unless listed, and a listed one that

@@ -840,8 +840,9 @@ impl<'p> Module<'p> {
         );
         if self.opts.tests && self.opts.simulate.is_none() {
             // A test runs in a simulated world under seed 0, as `agl
-            // test`'s default, and writes no trace (design 866).
-            head.push_str("@agl_simulated = constant i8 1\n@agl_seed = constant i64 0\n@agl_trace_path = constant ptr null\n\n");
+            // test`'s default, and writes no trace (design 866). `2` marks
+            // the test world, which keeps prints and log lines (BK-104).
+            head.push_str("@agl_simulated = constant i8 2\n@agl_seed = constant i64 0\n@agl_trace_path = constant ptr null\n\n");
         } else {
             head.push_str(&simulate_globals(self.opts.simulate.as_ref()));
         }
@@ -901,6 +902,15 @@ declare i32 @agl_rt_fs_write(ptr, ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_stat(ptr, ptr, ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_remove(ptr, ptr, ptr, i32)
+declare i32 @agl_rt_sim_read_line(ptr)
+declare void @agl_rt_testing_file(i32, ptr, ptr)
+declare void @agl_rt_testing_stdin(ptr)
+declare void @agl_rt_testing_stdin_failure(ptr)
+declare void @agl_rt_testing_env(ptr, ptr)
+declare void @agl_rt_testing_platform(i32, i32)
+declare i1 @agl_rt_testing_advance(i64)
+declare ptr @agl_rt_testing_printed()
+declare ptr @agl_rt_testing_log_lines()
 declare i32 @agl_rt_fs_make_dir(ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_rename(ptr, ptr, ptr, ptr, i32)
 declare ptr @agl_rt_fs_dir(ptr, ptr)
@@ -1100,6 +1110,7 @@ declare ptr @agl_rt_tree_union(ptr, ptr, ptr)
 declare ptr @agl_rt_tree_filter(ptr, ptr, ptr, i1)
 declare ptr @agl_rt_list_new(i64, i64)
 declare void @agl_rt_list_unique(ptr, i64, ptr)
+declare i64 @agl_rt_list_passed(ptr, i64, i64, ptr)
 declare void @agl_rt_box_unique(ptr, i64, ptr)
 declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
@@ -2925,7 +2936,17 @@ impl<'m, 'p> Fn<'m, 'p> {
             Expr::Field { base, name, loc } => {
                 let b = self.expr(base, None)?;
                 if b.ty == ValTy::Test {
-                    return no(format!("`t.{name}`"), Some(*loc));
+                    // `t.io`: the test's simulated world is the root scope,
+                    // as compiled `main` gets (design 866 part 2).
+                    if name != "io" {
+                        return no(format!("`t.{name}`"), Some(*loc));
+                    }
+                    let t = self.t();
+                    self.line(&format!("{t} = call ptr @agl_rt_root()"));
+                    return Ok(V {
+                        op: t,
+                        ty: ValTy::Io,
+                    });
                 }
                 // `io.console`, `g.io`: the same scope (DOC-SPEC 15
                 // Capability row; a group's record starts with its scope).
@@ -4798,6 +4819,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
             ("Proc", _) => self.proc_member(owner, name, vals, loc),
             ("json", _) => self.json_member(name, vals, proof.codec, loc),
+            ("testing", _) => self.testing_member(name, vals, loc),
             ("http", "json") => match vals {
                 [status, v] => self.http_json(status, v, proof.codec, loc),
                 _ => no("`http.json` with these arguments", Some(loc)),

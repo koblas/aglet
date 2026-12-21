@@ -59,10 +59,20 @@ pub extern "C" fn agl_rt_test_failed(site: i32, what: *const u8, reason: *const 
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_test_fail(site: i32, reason: *const crate::Str) -> ! {
-    use crate::sys::{bytes, err, loc};
-    for part in [loc(site), b": t.fail: ", bytes(reason), b"\n"] {
+    end_fail(site, &[b"t.fail: ", crate::sys::bytes(reason)])
+}
+
+/// Ends the test at `site` as `t.fail` does: the line of `parts` on
+/// stderr, `end fail`, status 1.
+#[cfg(not(test))]
+pub(crate) fn end_fail(site: i32, parts: &[&[u8]]) -> ! {
+    use crate::sys::{err, loc};
+    err(loc(site));
+    err(b": ");
+    for part in parts {
         err(part);
     }
+    err(b"\n");
     crate::sys::put(1, b"end fail\n");
     crate::sys::die(1)
 }

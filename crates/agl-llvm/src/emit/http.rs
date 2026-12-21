@@ -265,7 +265,7 @@ impl Fn<'_, '_> {
         ));
         self.line(&format!("br i1 {ok}, label %{go}, label %{bad_hdr}"));
         self.start(&go);
-        if self.m.opts.simulate.is_none() {
+        if !self.m.opts.simulated() {
             return self.real_send(
                 net,
                 req,
@@ -433,7 +433,7 @@ impl Fn<'_, '_> {
         let sl = self.lty(&ValTy::Str)?;
         let why = self.alloca(&sl);
         let st = self.t();
-        let real = self.m.opts.simulate.is_none();
+        let real = !self.m.opts.simulated();
         let [serve, cancel, failed, denied, refused, unreachable, reset] = [
             "httpserve",
             "httpservecancel",

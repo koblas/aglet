@@ -167,6 +167,50 @@ impl Module<'_> {
         }
         false
     }
+
+    /// Whether releasing a value of type `t` can be seen by the program:
+    /// it is or holds a channel end, a `Locked`, a stream or network
+    /// handle, or a function or sequence, which may capture one. Dropping
+    /// anything else only frees memory, so a `for` need not release its
+    /// elements early (SH-12): `agl_rt_list_passed` moves the rest of the
+    /// list on each pass, which over a long list costs quadratic time.
+    pub(super) fn release_observable(&self, t: &ValTy) -> bool {
+        let mut seen: Vec<ValTy> = Vec::new();
+        let mut todo = vec![t.clone()];
+        while let Some(t) = todo.pop() {
+            match &t {
+                ValTy::Fn(..)
+                | ValTy::Seq(_)
+                | ValTy::Sender(_)
+                | ValTy::Receiver(_)
+                | ValTy::Locked(_)
+                | ValTy::Reader
+                | ValTy::Writer
+                | ValTy::Memory
+                | ValTy::Listener
+                | ValTy::Conn => return true,
+                ValTy::List(e) | ValTy::Set(e) => todo.push((**e).clone()),
+                ValTy::Map(k, v) => todo.extend([(**k).clone(), (**v).clone()]),
+                ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
+                ValTy::Named { ty, .. } => {
+                    if seen.contains(&t) || seen.len() > super::MAX_DEPTH {
+                        continue;
+                    }
+                    seen.push(t.clone());
+                    let Some(info) = self.prog.types.get(*ty as usize) else {
+                        continue;
+                    };
+                    for v in 0..info.field_tys.len() {
+                        if let Ok(fs) = self.fields(&t, Some(v)) {
+                            todo.extend(fs);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
 }
 
 impl Fn<'_, '_> {

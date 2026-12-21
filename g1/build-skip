@@ -8,12 +8,3 @@
 13-vending-machine #891 a string pattern
 14-rpn-calculator #891 a string pattern
 15-unit-quantities #890 `Int.parse`
-17-line-numbers #866 `t.io`
-18-config-file #866 `t.io`
-19-retry-backoff #866 `t.io`
-20-backup-dir #866 `t.io`
-21-parallel-map #866 `t.io`
-22-pipeline #866 `t.io`
-23-worker-pool #866 `t.io`
-24-rate-limiter #866 `t.io`
-32-receipt #866 `t.io`
