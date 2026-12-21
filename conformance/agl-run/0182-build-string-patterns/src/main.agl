@@ -1,0 +1,94 @@
+module app
+
+type Token =
+  | Word(w: String)
+  | Num(n: Int)
+
+type Chain =
+  | Cons(s: String, rest: Chain)
+  | Nil
+
+fn chain(c: Chain) -> String {
+  match c {
+    Cons(s: "a", rest: Cons(s: "b", rest: Nil)) => "a then b",
+    Cons(s: "a", rest: _) => "a then more",
+    Cons(s: "\u{e9}\n\"", rest: _) => "escaped",
+    Cons(s: other, rest: _) => f"starts {other}",
+    Nil => "empty",
+  }
+}
+
+fn outcome(r: Result<String, String>) -> String {
+  match r {
+    Ok("fine") => "fine",
+    Ok(o) => f"ok {o}",
+    Err("bad") => "bad",
+    Err(e) => f"err {e}",
+  }
+}
+
+fn roman(s: String) -> Int {
+  match s {
+    "I" => 1,
+    "V" => 5,
+    "X" => 10,
+    "" => -1,
+    _ => 0,
+  }
+}
+
+fn pair(p: (String, Int)) -> String {
+  match p {
+    ("add", n) => f"plus {n}",
+    ("sub", 0) => "nothing",
+    ("sub", n) => f"minus {n}",
+    (op, _) => f"unknown {op}",
+  }
+}
+
+fn token(t: Token) -> String {
+  match t {
+    Word("(") => "open",
+    Word(")") => "close",
+    Word(w) => f"word {w}",
+    Num(n) => f"num {n}",
+  }
+}
+
+fn maybe(o: Option<String>) -> String {
+  match o {
+    Some("yes") => "Y",
+    Some(other) => f"other {other}",
+    None => "none",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for s in ["I", "V", "X", "", "IV", "i"] {
+    io.console.print(f"{s}={roman(s)}")?
+  }
+  io.console.print(pair(("add", 2)))?
+  io.console.print(pair(("sub", 0)))?
+  io.console.print(pair(("sub", 3)))?
+  io.console.print(pair(("mul", 4)))?
+  io.console.print(token(Word("(")))?
+  io.console.print(token(Word(")")))?
+  io.console.print(token(Word("x")))?
+  io.console.print(token(Num(7)))?
+  io.console.print(maybe(Some("yes")))?
+  io.console.print(maybe(Some("no")))?
+  io.console.print(maybe(None))?
+  io.console.print(chain(Cons(s: "a", rest: Cons(s: "b", rest: Nil))))?
+  io.console.print(chain(Cons(s: "a", rest: Cons(s: "c", rest: Nil))))?
+  io.console.print(chain(Cons(s: "\u{e9}\n\"", rest: Nil)))?
+  io.console.print(chain(Cons(s: "\u{e9}\n", rest: Nil)))?
+  io.console.print(chain(Nil))?
+  io.console.print(outcome(Ok("fine")))?
+  io.console.print(outcome(Ok("other")))?
+  io.console.print(outcome(Err("bad")))?
+  io.console.print(outcome(Err("worse")))?
+  let one = "I"
+  let built = f"{one}"
+  io.console.print(f"built={roman(built)}")?
+  return Ok(())
+}

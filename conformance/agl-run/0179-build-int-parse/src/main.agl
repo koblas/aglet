@@ -1,0 +1,20 @@
+module app
+
+import std.string
+
+fn show(s: String) -> String {
+  match Int.parse(s) {
+    Some(n) => f"{n}",
+    None => "none",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let texts = ["42", "-17", "0", "007", "", "-", "+5", " 1", "1 ", "12a", "9223372036854775807", "-9223372036854775808", "9223372036854775808", "-9223372036854775809", "99999999999999999999999"]
+  for t in texts {
+    io.console.print(f"{string.debug(t)} {show(t)}")?
+  }
+  io.console.print(string.debug(Int.parse("42")))?
+  io.console.print(string.debug(Int.parse("x")))?
+  return Ok(())
+}
