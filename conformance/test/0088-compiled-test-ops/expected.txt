@@ -1,0 +1,8 @@
+ok    app.test_equal_on_records_and_lists
+ok    app.test_equal_on_enums_and_options
+ok    app.test_equal_on_maps
+ok    app.test_not_equal_and_check
+ok    app.test_own_ensures_holds
+ok    app.test_returns_ok
+
+6 tests: 6 passed, 0 failed

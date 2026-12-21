@@ -102,6 +102,15 @@ fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
     (d.cmp)(d.ctx, a, b)
 }
 
+/// Where `key` goes against `stored`, below 0 before it: `cmp(stored,
+/// key)` reversed, the stored entry first as `agl-interp`'s search calls
+/// it. Only that argument order matches: the tree visits other stored
+/// entries than the interpreter's binary search, so a `cmp` that is not a
+/// total order can still act differently in the two modes (#897, BK-103).
+fn seek(d: &Desc, key: *const u8, stored: *const u8) -> i32 {
+    0 - order(d, stored, key).signum()
+}
+
 /// An in-order walk over a tree's entries.
 struct Walk {
     stack: [*mut u8; MAX_HEIGHT],
@@ -234,7 +243,7 @@ fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool, marked: bool) ->
         *added = true;
         return fresh(d, e, marked);
     }
-    let c = order(d, e, entry(n));
+    let c = seek(d, e, entry(n));
     let n = writable(n, d, marked);
     if c < 0 {
         node(n).left = insert(node(n).left, d, e, added, marked);
@@ -281,7 +290,7 @@ fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8, marked: bool) -> *
     if n.is_null() {
         return n;
     }
-    let c = order(d, key, entry(n));
+    let c = seek(d, key, entry(n));
     let n = writable(n, d, marked);
     if c < 0 {
         node(n).left = remove(node(n).left, d, key, out, marked);
@@ -304,7 +313,7 @@ fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8, marked: bool) -> *
 fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
     let mut at = head(h).root;
     while !at.is_null() {
-        let c = order(d, key, entry(at));
+        let c = seek(d, key, entry(at));
         if c == 0 {
             return entry(at);
         }

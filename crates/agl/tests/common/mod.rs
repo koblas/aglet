@@ -2,10 +2,13 @@
 
 pub mod tls;
 
+use std::io::ErrorKind;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Child, Output, Stdio};
 use std::process::{ChildStdin, Command};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 /// Held standard input that a case gives only once its program has
 /// printed a line (AR-80): the case's `stdin-after` line, the pipe and
@@ -130,4 +133,75 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+/// `cmd` started. An executable another thread has just linked can still
+/// be open for writing in a child that thread forked meanwhile, and
+/// Linux then refuses to run it with `ETXTBSY` (rust-lang/rust#114554):
+/// that refusal is retried a few times, after a short sleep.
+pub fn spawn(cmd: &mut Command) -> Child {
+    let mut wait = Duration::from_millis(10);
+    for _ in 0..6 {
+        match cmd.spawn() {
+            Err(e) if e.kind() == ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            started => return started.expect("spawn"),
+        }
+    }
+    cmd.spawn().expect("spawn")
+}
+
+/// How long a build or a built program may run before it is killed and
+/// the case fails, so a miscompiled loop cannot hang the suite.
+pub const DEADLINE: Duration = Duration::from_secs(30);
+
+/// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
+/// With `stdin`, the program gets that case's standard input as
+/// `run_suite` gives `agl run` (AR-21): the `stdin` file, a pipe holding
+/// `stdin-hold`'s bytes (written once its stdout holds the `stdin-after`
+/// line, AR-80) and kept open until it exits, or the case's own
+/// directory with a `stdin-dir` file; else `/dev/null`.
+pub fn output_within(mut cmd: Command, stdin: Option<&Path>) -> Option<Output> {
+    let hold = stdin.and_then(|c| std::fs::read(c.join("stdin-hold")).ok());
+    if hold.is_some() {
+        cmd.stdin(Stdio::piped());
+    } else if let Some(f) = stdin.and_then(|c| std::fs::File::open(c.join("stdin")).ok()) {
+        cmd.stdin(Stdio::from(f));
+    } else if let Some(c) = stdin.filter(|c| c.join("stdin-dir").exists()) {
+        cmd.stdin(Stdio::from(
+            std::fs::File::open(c).expect("open the case's directory"),
+        ));
+    } else {
+        // Never the test process's own: a read would wait on a terminal.
+        cmd.stdin(Stdio::null());
+    }
+    let mut child = spawn(cmd.stdout(Stdio::piped()).stderr(Stdio::piped()));
+    // Held until the program exits: its reads never see the end.
+    let (held, late) = hold_stdin(
+        stdin.unwrap_or(Path::new("")),
+        child.stdin.take(),
+        hold.as_deref().unwrap_or_default(),
+    );
+    let out = drain(child.stdout.take().map(|r| Box::new(r) as _), late);
+    let err = drain(child.stderr.take().map(|r| Box::new(r) as _), None);
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("wait") {
+            break status;
+        }
+        if start.elapsed() > DEADLINE {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    drop(held);
+    Some(Output {
+        status,
+        stdout: out.join().expect("stdout reader"),
+        stderr: err.join().expect("stderr reader"),
+    })
 }

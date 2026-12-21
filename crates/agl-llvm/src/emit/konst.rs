@@ -49,8 +49,7 @@ impl Module<'_> {
         };
         let ty = self.const_ty(id)?;
         let rl = self.lty(&ty)?;
-        let main = self.prog.main.map_or(0, |m| m.func);
-        let mut me = Fn::new(self, main, f)?;
+        let mut me = Fn::new(self, self.anchor, f)?;
         me.konst = Some(id);
         // Its lambdas are not looked up under any function's.
         me.owner = u32::MAX;

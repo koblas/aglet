@@ -819,11 +819,9 @@ impl Fn<'_, '_> {
         if has_param(&t) {
             return no("a helper of a generic type", None);
         }
-        let Some(main) = m.prog.main else {
-            return no("a program with no `main`", None);
-        };
-        let f = m.func(main.func)?;
-        let mut me = Fn::blank(m, main.func, f, Vec::new(), ValTy::Unit);
+        let anchor = m.anchor;
+        let f = m.func(anchor)?;
+        let mut me = Fn::blank(m, anchor, f, Vec::new(), ValTy::Unit);
         let maker_sig;
         let value_rl;
         let (sig, slot, ret) = match kind {

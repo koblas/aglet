@@ -283,7 +283,25 @@ pub fn options(limits: agl_interp::Limits) -> agl_llvm::Options {
         stack_bytes: limits.stack,
         naive_counts: false,
         simulate: None,
+        tests: false,
     }
+}
+
+/// Links `prog`'s test executable into `out` (design 866, BK-101): its
+/// non-integration tests as roots, one run a process, picked by index in
+/// `prog.tests`' order without the integration tests. No `main` needed;
+/// no command calls it, only the compiled test suite. `Err` as [`link`].
+pub fn link_tests(
+    prog: &agl_ir::Program,
+    out: &Path,
+    opts: agl_llvm::Options,
+) -> Result<(), String> {
+    let opts = agl_llvm::Options {
+        tests: true,
+        ..opts
+    };
+    let ll = agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))?;
+    crate::build::link(&ll, out).map_err(|why| format!("agl: internal error: {why}"))
 }
 
 /// Emits `prog` under `opts` and links it into the executable `out`

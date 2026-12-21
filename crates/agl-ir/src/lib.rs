@@ -93,6 +93,13 @@ impl Program {
             .find(|(n, _)| n == name)
             .map(|&(_, id)| id)
     }
+
+    /// The tests `agl test` runs without `--integration`, in order: every
+    /// test of [`Program::tests`] but an integration file's. A compiled
+    /// test build numbers its tests in this order (design 866).
+    pub fn unit_tests(&self) -> impl Iterator<Item = &TestFn> {
+        self.tests.iter().filter(|t| !t.integration)
+    }
 }
 
 /// Which set of type arguments a package value was built with: an index
@@ -376,6 +383,8 @@ pub enum ValTy {
     Fn(Vec<(Mode, ValTy)>, Box<ValTy>),
     /// The `Io` capability.
     Io,
+    /// A test's `Test` handle (DOC-SPEC 12): a token, never counted.
+    Test,
     /// A task group's `Group` (DOC-SPEC 11).
     Group,
     /// `Task<T>`, the handle of a spawned task giving `T`.
