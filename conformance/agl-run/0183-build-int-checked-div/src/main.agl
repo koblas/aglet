@@ -1,0 +1,21 @@
+module app
+
+import std.string
+
+fn show(o: Option<Int>) -> String {
+  match o {
+    Some(n) => f"{n}",
+    None => "none",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let min = -9223372036854775807 - 1
+  let pairs = [(7, 2), (-7, 2), (7, -2), (-7, -2), (7, 0), (0, 0), (0, 5), (min, -1), (min, 1), (min, 2), (9223372036854775807, -1), (-5, -1), (min, min), (1, min), (9223372036854775807, 9223372036854775807)]
+  for (x, y) in pairs {
+    io.console.print(f"{x} {y} div={show(x.checked_div(y))} rem={show(x.checked_rem(y))}")?
+  }
+  io.console.print(string.debug(7.checked_div(2)))?
+  io.console.print(string.debug(7.checked_rem(0)))?
+  return Ok(())
+}

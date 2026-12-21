@@ -5206,6 +5206,44 @@ impl<'m, 'p> Fn<'m, 'p> {
                 };
                 self.option(ValTy::Int(to), &ok, &v)
             }
+            "checked_div" | "checked_rem" if it == IntTy::Int => {
+                // `None` for a zero divisor; `MIN / -1` is `None` too, and
+                // `MIN % -1` is 0 (SR-9). A divisor LLVM would trap on is
+                // swapped for 1, which gives `MIN % 1 == 0`.
+                let Some(y) = &y else { return refuse() };
+                if x.ty != ty || y.ty != ty {
+                    return refuse();
+                }
+                let zero = self.t();
+                self.line(&format!("{zero} = icmp eq i64 {}, 0", y.op));
+                let neg1 = self.t();
+                self.line(&format!("{neg1} = icmp eq i64 {}, -1", y.op));
+                let min = self.t();
+                self.line(&format!("{min} = icmp eq i64 {}, {}", x.op, it.range().0));
+                let over = self.t();
+                self.line(&format!("{over} = and i1 {neg1}, {min}"));
+                let trap = self.t();
+                self.line(&format!("{trap} = or i1 {zero}, {over}"));
+                let safe = self.t();
+                self.line(&format!("{safe} = select i1 {trap}, i64 1, i64 {}", y.op));
+                let (ins, bad) = if name == "checked_div" {
+                    ("sdiv", &trap)
+                } else {
+                    ("srem", &zero)
+                };
+                let r = self.t();
+                self.line(&format!("{r} = {ins} i64 {}, {safe}", x.op));
+                let ok = self.t();
+                self.line(&format!("{ok} = xor i1 {bad}, true"));
+                self.option(
+                    ty.clone(),
+                    &ok,
+                    &V {
+                        op: r,
+                        ty: ty.clone(),
+                    },
+                )
+            }
             "checked_add" | "checked_sub" | "checked_mul" => {
                 let Some(y) = &y else { return refuse() };
                 let op = name.trim_start_matches("checked_");
