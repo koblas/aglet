@@ -2,7 +2,7 @@
 # Each names the first refusal the build reports.
 0001-core-language #896 `guard let`
 0003-more-forms #896 `guard let`
-0004-std-numbers #892 `Int.checked_div`
+0004-std-numbers #896 `Ordering.reverse`
 0005-std-text #896 an empty list whose type is not known here
 0008-std-option-result #896 a `Result` whose type arguments are not known here
 0009-std-math #896 `math.gcd`
