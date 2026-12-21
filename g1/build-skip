@@ -3,7 +3,6 @@
 03-roman-numerals #891 a string pattern
 05-balanced-brackets #891 a string pattern
 10-expression-eval #892 `Int.checked_div`
-11-inventory #893 a `for` over this value
 12-csv-records #890 `Int.parse`
 13-vending-machine #891 a string pattern
 14-rpn-calculator #891 a string pattern

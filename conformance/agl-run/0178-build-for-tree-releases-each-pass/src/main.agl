@@ -1,0 +1,41 @@
+module app
+
+// A `for` that alone owns a `Map` of senders lets each pass's entry go
+// after the pass, so its listener sees the channel close before the next
+// pass, built as under `agl run` (SH-12; #893).
+
+import std.task
+
+fn open(g: Group, name: String) -> Sender<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let listener = g.spawn(fn(t) -> Result<(), Cancelled> {
+    while let Some(m) = rx.recv(t)? {
+      t.console.print(f"{name} got {m}")?
+    }
+    t.console.print(f"{name} closed")?
+    return Ok(())
+  })
+  if name == "zzz" {
+    listener.cancel()
+  }
+  return tx
+}
+
+fn mk(g: Group) -> Map<Int, Sender<Int>> {
+  return Map.from([(1, open(g, "a")), (2, open(g, "b"))])
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    for (k, tx) in mk(g) {
+      match tx.send(g.io, k) {
+        Ok(_) => {},
+        Err(_) => g.io.console.print("send failed")?,
+      }
+      g.io.checkpoint()?
+      g.io.checkpoint()?
+      g.io.console.print(f"pass {k}")?
+    }
+    return Ok(())
+  })
+}

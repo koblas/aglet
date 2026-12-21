@@ -1,0 +1,129 @@
+module app
+
+// Exits from a `for` over a `Map` or `Set` built as `agl run` runs them:
+// `return`, `?`, `break` and `continue`, nested loops, a loop over a
+// record's field and over a call's result, an empty map, and a body that
+// removes and inserts while the loop walks the value it began with (#893,
+// #909).
+
+type E = { code: Int }
+
+fn chk(k: String, v: Int) -> Result<Int, E> {
+  if v > 2 {
+    return Err(E(v))
+  }
+  return Ok(v)
+}
+
+fn walk(m: Map<String, Int>) -> Result<Int, E> {
+  var t = 0
+  for (k, v) in m {
+    t = t + chk(k, v)?
+  }
+  return Ok(t)
+}
+
+type Rec = { m: Map<String, List<String>>, s: Set<String> }
+
+fn first_big(m: Map<String, List<String>>) -> Option<String> {
+  for (k, v) in m {
+    if v.len() > 1 {
+      return Some(k)
+    }
+  }
+  return None
+}
+
+fn mk() -> Map<String, List<String>> {
+  return Map.from([("a", ["x"]), ("b", ["y", "z"]), ("c", ["w", "q"])])
+}
+
+fn sum(m: Map<Int, Int>) -> Result<Int, Cancelled> {
+  var t = 0
+  for (k, v) in m {
+    t = t + k * v
+  }
+  return Ok(t)
+}
+
+fn find(s: Set<String>, want: String) -> Bool {
+  for x in s {
+    if x == want {
+      return true
+    }
+  }
+  return false
+}
+
+fn first_p(m: Set<String>) -> Int {
+  for x in m {
+    if x == "p" {
+      return 1
+    }
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = walk(Map.from([("a", 1), ("b", 2)]))
+  let b = walk(Map.from([("a", 1), ("b", 3), ("c", 9)]))
+  match a {
+    Ok(n) => io.console.print(f"ok {n}")?,
+    Err(e) => io.console.print(f"err {e.code}")?,
+  }
+  match b {
+    Ok(n) => io.console.print(f"ok {n}")?,
+    Err(e) => io.console.print(f"err {e.code}")?,
+  }
+  let big = Set.from(["a", "b", "c"])
+  for x in big {
+    for y in big {
+      if y == "b" {
+        break
+      }
+      io.console.print(f"{x}{y}")?
+    }
+  }
+  var live = Map.from([(1, "a"), (2, "b"), (3, "c"), (4, "d")])
+  for (k, v) in live {
+    let _ = live.remove(k + 1)
+    live.insert(k * 10, v)
+    io.console.print(f"{k}{v} {live.len()}")?
+  }
+  for (k, v) in live {
+    io.console.print(f"{k}={v}")?
+  }
+  let fb = first_big(mk())
+  io.console.print(fb.or("-"))?
+  let r = Rec(m: mk(), s: Set.from(["p", "q"]))
+  for (k, v) in r.m {
+    for x in r.s {
+      io.console.print(f"{k}{x}{v.len()}")?
+    }
+  }
+  for (k, v) in mk() {
+    if k == "b" {
+      break
+    }
+    io.console.print(f"{k} {v.len()}")?
+  }
+  let fq = find(r.s, "q")
+  let fz = find(r.s, "z")
+  io.console.print(f"{fq} {fz}")?
+  let e: Map<Int, Int> = Map.from([])
+  for (_, _) in e {
+    io.console.print("never")?
+  }
+  let t = sum(Map.from([(1, 2), (3, 4)]))?
+  io.console.print(f"{t}")?
+  for (k, _) in mk() {
+    for (k2, _) in mk() {
+      if k2 == "b" {
+        continue
+      }
+      io.console.print(f"{k}{k2}")?
+    }
+  }
+  io.console.print(f"{first_p(r.s)}")?
+  return Ok(())
+}

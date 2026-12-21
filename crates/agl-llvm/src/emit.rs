@@ -936,6 +936,8 @@ declare i32 @agl_rt_send(ptr, ptr, ptr, i32)
 declare i32 @agl_rt_recv(ptr, ptr, ptr, i32)
 declare i1 @agl_rt_from_hex(ptr, ptr)
 declare void @agl_rt_to_hex(ptr, ptr)
+declare i1 @agl_rt_from_base64(ptr, ptr)
+declare void @agl_rt_to_base64(ptr, ptr)
 declare ptr @agl_rt_memory(ptr)
 declare void @agl_rt_memory_drop(ptr)
 declare i32 @agl_rt_net_listen(ptr, ptr, i64, ptr, ptr)
@@ -1100,6 +1102,7 @@ declare void @agl_rt_str_join(ptr, ptr, ptr)
 declare void @agl_rt_bytes_debug(ptr, ptr)
 declare ptr @agl_rt_tree_new()
 declare i64 @agl_rt_tree_len(ptr)
+declare ptr @agl_rt_tree_nth(ptr, i64)
 declare ptr @agl_rt_tree_get(ptr, ptr, ptr)
 declare void @agl_rt_tree_insert(ptr, ptr, ptr)
 declare i1 @agl_rt_tree_remove(ptr, ptr, ptr, ptr)
@@ -2777,6 +2780,56 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 self.option(v.ty.clone(), &ok, &v)
             }
+            Expr::RefineOf {
+                check: agl_ir::Refine::Len { low, high },
+                value,
+            } => {
+                let v = self.expr(value, None)?;
+                if matches!(v.ty, ValTy::Never) {
+                    return Ok(V::never());
+                }
+                let v = self.own(value, v)?;
+                // The length `len` counts: scalars of a `String`, bytes
+                // of `Bytes`, items of a `List`, `Map` or `Set` (DOC-SPEC
+                // 12).
+                let n = match &v.ty {
+                    ValTy::Str => {
+                        let p = self.spill(&v)?;
+                        let n = self.t();
+                        self.line(&format!("{n} = call i64 @agl_rt_str_len(ptr {p})"));
+                        n
+                    }
+                    ValTy::Bytes => {
+                        let n = self.t();
+                        self.line(&format!("{n} = extractvalue %str {}, 2", v.op));
+                        n
+                    }
+                    ValTy::List(_) => self.list_len(&v.op),
+                    ValTy::Map(..) | ValTy::Set(_) => {
+                        let n = self.t();
+                        self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {})", v.op));
+                        n
+                    }
+                    _ => return no("a refinement's `of` of no length", None),
+                };
+                let mut ok = "true".to_string();
+                for (bound, c) in [(low, "sge"), (high, "sle")] {
+                    let Some(b) = bound else { continue };
+                    let t = self.t();
+                    self.line(&format!("{t} = icmp {c} i64 {n}, {b}"));
+                    let a = self.t();
+                    self.line(&format!("{a} = and i1 {ok}, {t}"));
+                    ok = a;
+                }
+                // `Some` takes the value; `None` lets it go.
+                let (drop, keep) = (self.label("lennot"), self.label("lenok"));
+                self.line(&format!("br i1 {ok}, label %{keep}, label %{drop}"));
+                self.start(&drop);
+                self.release(&v)?;
+                self.br(&keep);
+                self.start(&keep);
+                self.option(v.ty.clone(), &ok, &v)
+            }
             Expr::Closure(id) => self.closure(*id),
             Expr::Func(id) => self.func_value(*id),
             Expr::StdFunc {
@@ -3630,6 +3683,26 @@ impl<'m, 'p> Fn<'m, 'p> {
                     };
                     self.for_seq(pat, &v, body, *loc)?;
                     self.unhold(h, true)?;
+                } else if matches!(v.ty, ValTy::Map(..) | ValTy::Set(_)) {
+                    let observable = match &v.ty {
+                        ValTy::Map(k, x) => {
+                            self.m.release_observable(k) || self.m.release_observable(x)
+                        }
+                        ValTy::Set(x) => self.m.release_observable(x),
+                        _ => false,
+                    };
+                    if count == list::Traversal::Made && observable {
+                        // A tree the loop alone owns lets each pass's
+                        // entry go after it, where that can be seen
+                        // (SH-12): the loop walks a list of the entries,
+                        // which `for_list` releases pass by pass.
+                        if let Some(l) = self.tree_entries(&v)? {
+                            self.release(&v)?;
+                            self.for_list(pat, &l, list::Traversal::Made, body)?;
+                        }
+                    } else {
+                        self.for_tree(pat, &v, count, body)?;
+                    }
                 } else {
                     self.for_list(pat, &v, count, body)?;
                 }
@@ -4871,7 +4944,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let v = arg(0)?;
                 self.printed(&v)
             }
-            ("String" | "Bytes" | "string", _) | ("bytes", "from_hex" | "to_hex") => {
+            ("String" | "Bytes" | "string", _)
+            | ("bytes", "from_hex" | "to_hex" | "from_base64" | "to_base64" | "concat" | "join") => {
                 self.text_member(owner, name, vals, loc)
             }
             ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),

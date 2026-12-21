@@ -1,0 +1,36 @@
+module app
+
+// `bytes.concat`, `bytes.join` and base64 build as `agl run` runs them:
+// empty, one and several parts, NUL and non-UTF-8 bytes kept, and every
+// text `from_base64` refuses (#907).
+
+import std.bytes
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let none: List<Bytes> = []
+  let e = bytes.concat(none)
+  io.console.print(f"{e.len()} {bytes.to_hex(e)}")?
+  let one = bytes.concat(["ab".to_bytes()])
+  io.console.print(f"{one.len()} {bytes.to_hex(one)}")?
+  let bin = bytes.from_hex("00ff").or(Bytes.empty())
+  let many = bytes.concat(["ab".to_bytes(), bin, Bytes.empty(), bin, "c".to_bytes()])
+  io.console.print(f"{many.len()} {bytes.to_hex(many)}")?
+  let parts = [bin, bin]
+  let twice = bytes.concat(parts)
+  io.console.print(f"{twice.len()} {bytes.to_hex(twice)} {parts.len()}")?
+  let joined = bytes.join(["a".to_bytes(), bin, "b".to_bytes()], separator: bin)
+  io.console.print(f"{joined.len()} {bytes.to_hex(joined)}")?
+  let lone = bytes.join([bin], separator: "--".to_bytes())
+  io.console.print(f"{lone.len()} {bytes.to_hex(lone)}")?
+  for k in [0, 1, 2, 3, 4] {
+    let part = bytes.concat([bin, "xyz".to_bytes(), bin]).slice(from: 0, to: k + 2)
+    let text = bytes.to_base64(part)
+    let back = bytes.from_base64(text).map(fn(b) { bytes.to_hex(b) }).or("none")
+    io.console.print(f"{text} {back}")?
+  }
+  for t in ["", "AA==", "AAA=", "AB==", "AA=A", "A===", "AAA", "AA-_", "AAAA=AAA", "QUJD"] {
+    let r = bytes.from_base64(t).map(fn(b) { bytes.to_hex(b) }).or("none")
+    io.console.print(f"[{t}] {r}")?
+  }
+  return Ok(())
+}

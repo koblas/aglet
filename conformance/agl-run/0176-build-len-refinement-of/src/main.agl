@@ -1,0 +1,44 @@
+module app
+
+// `.of` of a `len` refinement builds for a `List`, a `String` (scalars),
+// `Bytes` (bytes), a `Set` and a `Map`, inside and outside the bound
+// (#908).
+
+type Keys = List<Bytes> len 1..
+type Short = String len ..=3
+type Pair = Bytes len 2..=2
+type Few = Set<String> len ..=2
+type Some2 = Map<Int, String> len 1..
+
+fn count(o: Option<Keys>) -> Int {
+  return o.map(fn(k) { k.len() }).or(0)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let words = ["a".to_bytes()]
+  io.console.print(f"{count(Keys.of(words))} {words.len()}")?
+  let none: List<Bytes> = []
+  io.console.print(f"{count(Keys.of(none))}")?
+  let two = count(Keys.of(["x".to_bytes(), "y".to_bytes()]))
+  io.console.print(f"{two}")?
+  for s in ["abc", "héé", "abcd", ""] {
+    match Short.of(s) {
+      Some(t) => io.console.print(f"short {t}")?,
+      None => io.console.print(f"long {s}")?,
+    }
+  }
+  for b in ["ab".to_bytes(), "é".to_bytes(), "a".to_bytes()] {
+    io.console.print(f"{Pair.of(b).is_some()}")?
+  }
+  let sets: List<Set<String>> = [Set.from([]), Set.from(["a", "b"]), Set.from(["a", "b", "c"])]
+  for s in sets {
+    let few = Few.of(s).map(fn(f) { f.len() }).or(9)
+    io.console.print(f"{few}")?
+  }
+  let maps: List<Map<Int, String>> = [Map.from([]), Map.from([(1, "x"), (2, "y")])]
+  for m in maps {
+    let some = Some2.of(m).map(fn(f) { f.len() }).or(9)
+    io.console.print(f"{some}")?
+  }
+  return Ok(())
+}

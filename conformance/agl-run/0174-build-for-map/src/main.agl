@@ -1,0 +1,31 @@
+module app
+
+// A `for` over a `Map` builds: entries in key order, `break` and
+// `continue`, and a body that inserts into the map walks the map as it
+// was when the loop began (#893).
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let m = Map.from([("c", 3), ("a", 1), ("d", 4), ("b", 2), ("e", 5)])
+  for (k, v) in m {
+    if k == "b" {
+      continue
+    }
+    if v > 3 {
+      break
+    }
+    io.console.print(f"{k}={v}")?
+  }
+  var w = Map.from([(2, "two"), (1, "one")])
+  for (k, v) in w {
+    w.insert(k + 10, f"{v}!")
+  }
+  for (k, v) in w {
+    io.console.print(f"{k}:{v}")?
+  }
+  var total = 0
+  for (_, v) in Map.from([("x", 7), ("y", 8)]) {
+    total = total + v
+  }
+  io.console.print(f"{total}")?
+  return Ok(())
+}
