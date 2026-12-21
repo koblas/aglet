@@ -3368,10 +3368,14 @@ impl<'m, 'p> Fn<'m, 'p> {
         let sl = self.m.strukt(&fs, Some(decl), 0)?.0;
         let pay = self.t();
         self.line(&format!("{pay} = getelementptr {l}, ptr {p}, i32 0, i32 1"));
-        let fp = self.t();
+        let mut fp = self.t();
         self.line(&format!(
             "{fp} = getelementptr {sl}, ptr {pay}, i32 0, i32 0"
         ));
+        // A payload whose type reaches `Option` sits in a box (#905).
+        if self.m.boxed(decl, &ft) {
+            fp = self.unbox(&fp);
+        }
         let (fail, bound) = (self.label("guardfail"), self.label("guarded"));
         self.pat(pat, &fp, &ft, &fail)?;
         self.br(&bound);
@@ -4661,12 +4665,38 @@ impl<'m, 'p> Fn<'m, 'p> {
         })
     }
 
-    /// An `Option` of `t`: `Some(v)` when `ok`, else `None`.
+    /// An `Option` of `t`: `Some(v)` when `ok`, else `None`. A boxed
+    /// payload is built only when `ok`, so a `None` allocates no box
+    /// (#905).
     fn option(&mut self, t: ValTy, ok: &str, v: &V) -> R<V> {
+        let decl = self.m.prog.prelude.option;
+        let boxed = self.m.boxed(decl, &t);
         let ot = ValTy::Named {
-            ty: self.m.prog.prelude.option,
+            ty: decl,
             args: vec![t],
         };
+        if boxed {
+            let l = self.lty(&ot)?;
+            let slot = self.alloca(&l);
+            let (yes, not, end) = (
+                self.label("optsome"),
+                self.label("optnone"),
+                self.label("optend"),
+            );
+            self.line(&format!("br i1 {ok}, label %{yes}, label %{not}"));
+            self.start(&yes);
+            let some = self.build(&ot, Some(0), std::slice::from_ref(v))?;
+            self.line(&format!("store {l} {}, ptr {slot}", some.op));
+            self.br(&end);
+            self.start(&not);
+            let none = self.build(&ot, Some(1), &[])?;
+            self.line(&format!("store {l} {}, ptr {slot}", none.op));
+            self.br(&end);
+            self.start(&end);
+            let r = self.t();
+            self.line(&format!("{r} = load {l}, ptr {slot}"));
+            return Ok(V { op: r, ty: ot });
+        }
         let some = self.build(&ot, Some(0), std::slice::from_ref(v))?;
         let none = self.build(&ot, Some(1), &[])?;
         let l = self.lty(&ot)?;

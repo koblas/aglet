@@ -1,0 +1,39 @@
+module app
+
+// A boxed `Some` payload taken from `Map.get` by `guard let` and put back
+// with `Map.insert` keeps its counts and its `Option` field; a miss
+// allocates no box for the `None` it gives (#905).
+type Entry = { value: Bytes, deadline: Option<Int> }
+
+fn touch(m: mut Map<String, Entry>, key: String, at: Int) {
+  guard let Some(e) = m.get(key) else {
+    return
+  }
+  m.insert(key, Entry(value: e.value, deadline: Some(at)))
+}
+
+fn show(m: Map<String, Entry>, key: String) -> String {
+  guard let Some(e) = m.get(key) else {
+    return "missing"
+  }
+  return match e.deadline {
+    Some(d) => f"{e.value.len()} at {d}",
+    None => f"{e.value.len()} never",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: Map<String, Entry> = Map.from([])
+  m.insert("k", Entry(value: "abc".to_bytes(), deadline: None))
+  let before = show(m, "k")
+  touch(mut m, "k", 7)
+  touch(mut m, "nope", 9)
+  let k = show(m, "k")
+  let nope = show(m, "nope")
+  io.console.print(f"{before}; {k} {nope}")?
+  var xs: List<Entry> = []
+  let popped = xs.pop()
+  let removed = m.remove("absent")
+  io.console.print(f"{popped.is_none()} {removed.is_none()}")?
+  return Ok(())
+}
