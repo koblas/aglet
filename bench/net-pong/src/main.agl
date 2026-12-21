@@ -1,0 +1,41 @@
+// The #911 server: it answers `+PONG` once per RESP array (`*`) it reads,
+// so pipelined requests each get a reply. Run as `pong PORT`.
+module pong
+
+import std.net
+import std.stream
+
+fn session(io: Io, conn: take net.Conn) {
+  let (reader, writer) = conn.split()
+  let done = io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let input = g.chunks(take reader, max: 4096)
+    for {
+      match input.recv(g.io)? {
+        None => return Ok(()),
+        Some(Err(e)) => return Err(e),
+        Some(Ok(chunk)) => {
+          for i in 0..<chunk.len() {
+            if chunk.get(i) == Some(42) {
+              writer.write("+PONG\r\n".to_bytes())?
+            }
+          }
+          writer.flush()?
+        },
+      }
+    }
+  })
+  match (done, writer.finish()) {
+    _ => {},
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let port = match args.first() {
+    Some(p) => Int.parse(p)
+      .and_then(fn(n) { net.Port.of(n) })
+      .or(6392),
+    None => 6392,
+  }
+  let listener = io.net.listen(host: "127.0.0.1", port: port)?
+  return net.serve(io, take listener, fn(cio, take conn) { session(cio, take conn) })
+}
