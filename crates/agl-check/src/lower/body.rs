@@ -1768,6 +1768,7 @@ impl<'c, 'a> Body<'c, 'a> {
         match r {
             RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).cloned(),
             RefineOf::Prelude(name) => codec::prelude_refine(name),
+            RefineOf::Std(m, name) => self.cx.env.std.refinement_check(m, name),
         }
     }
 

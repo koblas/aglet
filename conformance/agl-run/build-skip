@@ -6,3 +6,4 @@
 0237-build-ctor-type-args-unknown-not-built a `Result` constructor whose type arguments neither its payload nor lowering gives (BK-4, design 783); its refusal is pinned in `build-stderr`
 0239-build-ctor-diverging-payload-not-built an `==` whose constructor operand has a payload that leaves, so no value (BK-4, design 783); its refusal is pinned in `build-stderr`
 1289-http-fetch-real-io-not-built `http.fetch` under the real `Io` keeps its stop and refusal (AR-62, #217); its refusal is pinned in `build-stderr`
+0169-std-refinement-of a refinement's `.of` taken as a value, package or std (#903)

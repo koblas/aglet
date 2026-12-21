@@ -1105,6 +1105,8 @@ pub(crate) enum RefineOf {
     Pkg { unit: usize, decl: u32 },
     /// `Natural`, `Positive` or `Byte`.
     Prelude(&'static str),
+    /// A std module's refinement, `net.Port`: module, then type.
+    Std(&'static str, &'static str),
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -4277,18 +4279,7 @@ impl Walk<'_, '_> {
                 // `Natural.of(value: Int) -> Option<Natural>`, as a
                 // package refinement's `.of` (DOC-SPEC 12).
                 let t = Ty::prelude(r, Vec::new());
-                let sig = Sig {
-                    params: vec![Param {
-                        node: 0,
-                        name: "value".to_string(),
-                        labeled: false,
-                        mode: Mode::Read,
-                        ty: self.env.root(&t),
-                    }],
-                    result: Ty::prelude("Option", vec![t]),
-                    tparams: Vec::new(),
-                    receiver: None,
-                };
+                let sig = member::of_sig(self.env.root(&t), t);
                 return self.sig_value(n, format!("{r}.of"), &sig, None);
             } else {
                 self.refinement_path_member(n, &Ty::prelude(r, Vec::new()), &member, span);
