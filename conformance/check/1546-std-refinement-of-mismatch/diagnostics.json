@@ -1,0 +1,40 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Option<net.Port>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Option<http.Status>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  }
+]

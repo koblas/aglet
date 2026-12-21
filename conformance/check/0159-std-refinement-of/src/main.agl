@@ -1,0 +1,26 @@
+module app
+
+import std.http
+import std.net
+
+// `.of` of a std module's refinement takes its base and gives
+// `Option<R>`, so the refinement reaches where the result flows
+// (DOC-SPEC 12, #903).
+fn port_of(n: Int) -> Option<net.Port> {
+  net.Port.of(n)
+}
+
+fn port_var(n: Option<Int>) -> Option<net.Port> {
+  var p: net.Port = 1
+  p = n.and_then(fn(x) { net.Port.of(x) })?
+  return Some(p)
+}
+
+fn port_let(n: Option<Int>) -> Option<net.Port> {
+  let p = n.and_then(fn(x) { net.Port.of(x) })?
+  return Some(p)
+}
+
+fn status_of(n: Int) -> Option<http.Status> {
+  http.Status.of(n)
+}

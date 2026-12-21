@@ -1563,18 +1563,7 @@ impl Walk<'_, '_> {
             .refine_of
             .insert(n, super::RefineOf::Pkg { unit, decl });
         self.of_sites.push((n, unit, decl));
-        let sig = Sig {
-            params: vec![Param {
-                node: 0,
-                name: "value".to_string(),
-                labeled: false,
-                mode: Mode::Read,
-                ty: base,
-            }],
-            result: Ty::prelude("Option", vec![t.clone()]),
-            tparams: Vec::new(),
-            receiver: None,
-        };
+        let sig = of_sig(base, t.clone());
         Some(self.sig_value(n, format!("{ty}.of"), &sig, None))
     }
 
@@ -2467,6 +2456,19 @@ impl Walk<'_, '_> {
 
     pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
         let t = owner.ty();
+        // `R.of(value: Base) -> Option<R>` of a std module's refinement,
+        // as a package refinement's `.of` (DOC-SPEC 12). A std refinement's
+        // base is a primitive, so its own base is the chain's root.
+        if member == "of"
+            && let Owner::Std(m, name) = owner
+            && let Some(base) = self.env.std.refinement_base(m, name).cloned()
+        {
+            self.facts
+                .refine_of
+                .insert(n, super::RefineOf::Std(m, name));
+            let sig = of_sig(base, t);
+            return self.sig_value(n, format!("{m}.{name}.of"), &sig, None);
+        }
         // `T.min_value` and `T.max_value` of an integer type (DOC-SPEC 4).
         if let Owner::Prim(p) = owner
             && let Some((low, high)) = p.int_range()
@@ -3874,6 +3876,23 @@ fn mentions_id(t: &Ty, id: &ParamId, depth: usize) -> bool {
             ps.iter().any(|(_, a)| mentions_id(a, id, depth + 1)) || mentions_id(r, id, depth + 1)
         }
         _ => false,
+    }
+}
+
+/// `R.of(value: Base) -> Option<R>`, the signature of refinement `r`'s
+/// `.of` (DOC-SPEC 12).
+pub(super) fn of_sig(base: Ty, r: Ty) -> Sig {
+    Sig {
+        params: vec![Param {
+            node: 0,
+            name: "value".to_string(),
+            labeled: false,
+            mode: Mode::Read,
+            ty: base,
+        }],
+        result: Ty::prelude("Option", vec![r]),
+        tparams: Vec::new(),
+        receiver: None,
     }
 }
 

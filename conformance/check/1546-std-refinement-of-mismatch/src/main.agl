@@ -1,0 +1,14 @@
+module app
+
+import std.http
+import std.net
+
+// `.of` of a std module's refinement gives `Option<R>`, as a package
+// refinement's does (DOC-SPEC 12, #903).
+fn wrong_port() -> String {
+  net.Port.of(80)
+}
+
+fn wrong_status() -> String {
+  http.Status.of(200)
+}

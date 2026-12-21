@@ -1,0 +1,32 @@
+module app
+
+import std.http
+import std.net
+
+// `.of` of a std module's refinement runs its check: in range gives
+// `Some`, out of range `None`, called or taken as a value (DOC-SPEC 12,
+// #903).
+fn port(p: Option<net.Port>) -> String {
+  match p {
+    Some(v) => f"Some({v})",
+    None => "None",
+  }
+}
+
+fn status(s: Option<http.Status>) -> String {
+  match s {
+    Some(v) => f"Some({v})",
+    None => "None",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  io.console.print(port(net.Port.of(80 + n)))?
+  io.console.print(port(net.Port.of(70000 + n)))?
+  io.console.print(status(http.Status.of(200 + n)))?
+  io.console.print(status(http.Status.of(99 + n)))?
+  io.console.print(port(Some(443 + n).and_then(net.Port.of)))?
+  io.console.print(status(Some(600 + n).and_then(http.Status.of)))?
+  return Ok(())
+}
