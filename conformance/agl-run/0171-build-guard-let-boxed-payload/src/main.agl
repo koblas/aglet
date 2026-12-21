@@ -1,0 +1,32 @@
+module app
+
+// `Entry` holds an `Option`, so `Option<Entry>` keeps its `Some` payload
+// in a box. `guard let Some(e)` reads the payload through that box, as
+// `match` does (#905).
+type Entry = { value: Bytes, deadline: Option<Int> }
+
+type Pair = { name: String, next: Option<Int> }
+
+fn label(p: Option<Pair>) -> String {
+  guard let Some(Pair(name: n, next: d)) = p else {
+    return "none"
+  }
+  return match d {
+    Some(k) => f"{n}{k}",
+    None => f"{n}-",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let first = Entry(value: "1".to_bytes(), deadline: None)
+  guard let Some(e) = Some(first) else {
+    return Ok(())
+  }
+  let second = Entry(value: e.value, deadline: None)
+  io.console.print(f"{second.value.len()}")?
+  let a = label(Some(Pair(name: "p", next: Some(2))))
+  let b = label(Some(Pair(name: "q", next: None)))
+  let c = label(None)
+  io.console.print(f"{a} {b} {c}")?
+  return Ok(())
+}
