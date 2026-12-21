@@ -1082,6 +1082,7 @@ declare i32 @agl_rt_test_end(i32)
 declare void @agl_rt_show_float(ptr, double, i32)
 declare void @agl_rt_debug_float(ptr, double, i32)
 declare i1 @agl_rt_parse_float(ptr, ptr)
+declare i1 @agl_rt_parse_int(ptr, ptr)
 declare void @agl_rt_str_upper(ptr, ptr)
 declare void @agl_rt_str_lower(ptr, ptr)
 declare ptr @agl_rt_args()
@@ -4043,7 +4044,15 @@ impl<'m, 'p> Fn<'m, 'p> {
                     _ => no(format!("the pattern `{name}`"), None),
                 }
             }
-            Pat::Str(_) => no("a string pattern", None),
+            Pat::Str(want) => {
+                if !matches!(ty, ValTy::Str) {
+                    return no("this string pattern", None);
+                }
+                let lit = self.lit(want.as_bytes());
+                let w = self.spill(&lit)?;
+                self.test(&format!("call i1 @agl_rt_str_eq(ptr {p}, ptr {w})"), fail);
+                Ok(())
+            }
             Pat::Unsupported { what, loc } => no(what.clone(), Some(*loc)),
         }
     }
@@ -4949,6 +4958,20 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.text_member(owner, name, vals, loc)
             }
             ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),
+            ("Int", "parse") => {
+                let s = arg(0)?;
+                if s.ty != ValTy::Str {
+                    return no("`Int.parse` with these arguments", Some(loc));
+                }
+                let p = self.spill(&s)?;
+                let out = self.alloca("i64");
+                let ok = self.t();
+                self.line(&format!(
+                    "{ok} = call i1 @agl_rt_parse_int(ptr {p}, ptr {out})"
+                ));
+                let v = self.load(ValTy::Int(IntTy::Int), &out)?;
+                self.option(ValTy::Int(IntTy::Int), &ok, &v)
+            }
             (_, "to_float") if int_named(owner).is_some() => {
                 let x = arg(0)?;
                 let ValTy::Int(it) = x.ty else {

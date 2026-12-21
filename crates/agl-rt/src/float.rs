@@ -1,7 +1,7 @@
 //! `Float` and `Float32` text (DOC-SPEC 4, DOC-SPEC 13 "Text formats";
 //! design 713): ports of `agl-interp`'s `float_text`, `float_debug` and
 //! `Float.parse` onto `core::fmt`, so a compiled program writes the same
-//! bytes `agl run` does. Also `String.upper` and `lower`.
+//! bytes `agl run` does. Also `Int.parse`, `String.upper` and `lower`.
 
 use core::fmt::Write;
 
@@ -124,6 +124,16 @@ pub(crate) fn float_parse(s: &[u8]) -> Option<f64> {
     core::str::from_utf8(s).ok()?.parse::<f64>().ok()
 }
 
+/// `Int.parse` (SR-1): an optional `-`, then one or more ASCII digits,
+/// and the value in `Int`'s range; as `agl-interp`'s `int_parse`.
+pub(crate) fn int_parse(s: &[u8]) -> Option<i64> {
+    let digits = s.strip_prefix(b"-").unwrap_or(s);
+    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    core::str::from_utf8(s).ok()?.parse::<i64>().ok()
+}
+
 fn float_syntax(b: &[u8]) -> bool {
     let mut i = usize::from(b.first() == Some(&b'-'));
     let digits = |i: &mut usize| {
@@ -201,5 +211,17 @@ mod tests {
         assert_eq!(float_parse(b"abc"), None);
         assert_eq!(float_parse(b"1."), None);
         assert_eq!(float_parse(b"+1"), None);
+    }
+
+    #[test]
+    fn int_parse_takes_a_sign_and_digits_in_range() {
+        assert_eq!(int_parse(b"-17"), Some(-17));
+        assert_eq!(int_parse(b"007"), Some(7));
+        assert_eq!(int_parse(b"-9223372036854775808"), Some(i64::MIN));
+        assert_eq!(int_parse(b"9223372036854775808"), None);
+        assert_eq!(int_parse(b"+5"), None);
+        assert_eq!(int_parse(b"-"), None);
+        assert_eq!(int_parse(b""), None);
+        assert_eq!(int_parse(b" 1"), None);
     }
 }

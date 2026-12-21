@@ -1,9 +1,3 @@
 # G1 roots the compiled test build refuses, one `name #issue reason` a line (design 866, BK-102).
-02-run-length #890 `Int.parse`
-03-roman-numerals #891 a string pattern
-05-balanced-brackets #891 a string pattern
 10-expression-eval #892 `Int.checked_div`
-12-csv-records #890 `Int.parse`
-13-vending-machine #891 a string pattern
-14-rpn-calculator #891 a string pattern
-15-unit-quantities #890 `Int.parse`
+14-rpn-calculator #892 `Int.checked_div`

@@ -612,6 +612,18 @@ pub extern "C" fn agl_rt_parse_float(s: *const Str, out: *mut f64) -> bool {
     true
 }
 
+/// `Int.parse(s)`: true with the value at `out`, or false.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_parse_int(s: *const Str, out: *mut i64) -> bool {
+    let Some(v) = float::int_parse(bytes(s)) else {
+        return false;
+    };
+    // SAFETY: the emitted code passes a slot for an `i64`.
+    unsafe { out.write(v) };
+    true
+}
+
 /// `s` with each scalar recased by `case`.
 #[cfg(not(test))]
 fn recased<I: Iterator<Item = char>>(out: *mut Str, s: *const Str, case: fn(char) -> I) {

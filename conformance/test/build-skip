@@ -1,20 +1,18 @@
 # Roots the compiled test build refuses, one `name #issue reason` a line (design 866, BK-102).
 # Each names the first refusal the build reports.
 0001-core-language #896 `guard let`
-0003-more-forms #891 a string pattern
+0003-more-forms #896 `guard let`
 0004-std-numbers #892 `Int.checked_div`
 0005-std-text #896 an empty list whose type is not known here
 0008-std-option-result #896 a `Result` whose type arguments are not known here
 0009-std-math #896 `math.gcd`
-0010-closures #890 `Int.parse`
+0010-closures #896 a lambda lowering does not type
 0011-seq #896 `Seq.empty`
 0012-seq-laziness #896 `todo()`
 0013-dispatch #896 `find_cause<StockError> in Wrapped`, which lowering does not type
 0014-dispatch-instances #896 a lambda lowering does not type
 0017-sim-scope #896 `Show` of `Trap`
-0022-json #890 `Int.parse`
 0024-streams #896 `find_cause<fs.Error> in stream.Error`, which lowering does not type
-0045-return-traces #890 `Int.parse`
 0052-stand-ins #896 a value of type `a value lowering does not type`
 0055-second-world #895 `t.simulated`
 0056-hand-built-trap #896 `Show` of `Trap`
@@ -38,7 +36,7 @@
 1015-past-instances-per-package #896 this operator on `Never`
 1017-past-type-argument-size #896 the pattern `Ok`
 1019-task-failures #896 not built yet in the bootstrap interpreter: `http.fetch`
-1025-return-traces #890 `Int.parse`
+1025-return-traces #896 `guard let`
 1034-stand-in-failures #896 a value of type `a value lowering does not type`
 1037-second-world-failures #895 `t.simulated`
 1041-doc-example-fails #896 `todo()`
