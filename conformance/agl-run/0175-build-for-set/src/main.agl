@@ -1,0 +1,29 @@
+module app
+
+// A `for` over a `Set` builds: items in order, `break` and `continue`,
+// and a body that inserts into the set walks the set as it was when the
+// loop began (#909).
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s: Set<Int> = Set.from([5, 1, 4, 2, 3, 2])
+  var n = 0
+  for v in s {
+    if v == 2 {
+      continue
+    }
+    if v == 5 {
+      break
+    }
+    n = n + v
+    io.console.print(f"{v}")?
+  }
+  io.console.print(f"{n}")?
+  var names: Set<String> = Set.from(["pear", "apple"])
+  for x in names {
+    names.insert(f"{x}s")
+  }
+  for x in names {
+    io.console.print(x)?
+  }
+  return Ok(())
+}

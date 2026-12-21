@@ -1503,6 +1503,31 @@ pub extern "C" fn agl_rt_jd_float(
     true
 }
 
+/// `bytes.to_base64(b)`: standard padded base64, a new string to `out`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_to_base64(out: *mut Str, b: *const Str) {
+    let mut g = Grow::new();
+    write_base64(crate::sys::bytes(b), &mut g);
+    new_str(out, g.as_slice());
+    g.free();
+}
+
+/// `bytes.from_base64(s)`: true with the bytes in `out`; false with `out`
+/// empty, for text other than padded standard base64 (SR-11).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_from_base64(out: *mut Str, s: *const Str) -> bool {
+    let mut g = Grow::new();
+    let ok = from_base64(crate::sys::bytes(s), &mut g);
+    if ok {
+        new_str(out, g.as_slice());
+    } else {
+        // `None` holds no buffer, so nothing is made to release.
+        crate::sys::put_str(out, core::ptr::null(), 0);
+    }
+    g.free();
+    ok
+}
+
 /// String `n` into `out` as a new `String` (`mode` 0) or, read as
 /// base64, `Bytes` (1); else `false` with the failure in `e`.
 #[unsafe(no_mangle)]

@@ -17,6 +17,11 @@ use super::{Fn, Module, R, V, closure::FN_LTY, has_param, no, record_names};
 use agl_ir::{OrdBy, Shape, ValTy};
 use std::fmt::Write as _;
 
+/// Where a `Map` or `Set` node's entry starts: `agl-rt`'s `tree.rs` lays
+/// a node out as `{ count, left, right, height, size, entry }`, and its
+/// test `the_entry_starts_where_the_emitted_node_drop_reads_it` pins it.
+const NODE_ENTRY: u64 = 40;
+
 /// The fields of a value, each a pointer and its type, per variant; and
 /// where the tag is, for a sum or union.
 pub(super) type Parts = (Option<String>, Vec<Vec<(String, ValTy)>>);
@@ -455,7 +460,8 @@ impl Fn<'_, '_> {
     }
 
     /// The body of `NodeDrop` for tree type `t`: the node at `%p` is
-    /// `{ count, left, right, height, entry }`.
+    /// `{ count, left, right, height, size, entry }`, as `agl-rt`'s
+    /// `tree.rs` lays it out.
     fn node_drop_body(&mut self, t: &ValTy, k: usize) -> R<()> {
         let e = match t {
             ValTy::Map(key, v) => ValTy::Tuple(vec![(**key).clone(), (**v).clone()]),
@@ -463,7 +469,9 @@ impl Fn<'_, '_> {
             _ => return no("a node drop of a value that is no tree", None),
         };
         let ep = self.t();
-        self.line(&format!("{ep} = getelementptr i8, ptr %p, i64 32"));
+        self.line(&format!(
+            "{ep} = getelementptr i8, ptr %p, i64 {NODE_ENTRY}"
+        ));
         self.release_at(&ep, &e)?;
         for off in [8, 16] {
             let cp = self.t();

@@ -7,6 +7,7 @@
 //! stored are owned; one handed out is retained (BK-15).
 
 use super::helper::Helper;
+use super::list::Traversal;
 use super::{Fn, R, V, no};
 use agl_ir::{Arg, IntTy, Loc, OrdBy, ValTy};
 
@@ -30,6 +31,104 @@ fn parts(t: &ValTy) -> Option<(ValTy, ValTy, Option<ValTy>)> {
 }
 
 impl Fn<'_, '_> {
+    /// The entries of `Map` or `Set` value `t` as a new list, in key
+    /// order, each retained. `None` for other types.
+    pub(super) fn tree_entries(&mut self, t: &V) -> R<Option<V>> {
+        let Some((e, ..)) = parts(&t.ty) else {
+            return Ok(None);
+        };
+        let size = self.esize(&e)?;
+        let r = self.retain_fn(&e);
+        let out = self.t();
+        self.line(&format!(
+            "{out} = call ptr @agl_rt_tree_list(ptr {}, i64 0, i64 {size}, ptr {r})",
+            t.op
+        ));
+        Ok(Some(V {
+            op: out,
+            ty: ValTy::List(Box::new(e)),
+        }))
+    }
+
+    /// `for pat in items { body }` over a `Map` or `Set`, which the loop
+    /// holds as `count` says: each entry in key order, read by its rank
+    /// from that tree, so nothing is copied up front, and a body that
+    /// changes the map or set copies it and leaves the walk on the value
+    /// the loop began with (design 714).
+    pub(super) fn for_tree(
+        &mut self,
+        pat: &agl_ir::Pat,
+        items: &V,
+        count: Traversal,
+        body: &agl_ir::Expr,
+    ) -> R<()> {
+        let Some((e, ..)) = parts(&items.ty) else {
+            return no("a `for` over this value", None);
+        };
+        if count == Traversal::Retain {
+            self.retain(items)?;
+        }
+        let owned = (count != Traversal::None).then(|| items.clone());
+        let h = items.op.clone();
+        let n = self.t();
+        self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {h})"));
+        let strip = self.strip_open(body, false);
+        let k = self.alloca("i64");
+        self.line(&format!("store i64 0, ptr {k}"));
+        let (head, inner, step, end) = (
+            self.label("tree"),
+            self.label("tbody"),
+            self.label("tstep"),
+            self.label("tend"),
+        );
+        self.br(&head);
+        self.start(&head);
+        let i = self.t();
+        self.line(&format!("{i} = load i64, ptr {k}"));
+        let more = self.t();
+        self.line(&format!("{more} = icmp slt i64 {i}, {n}"));
+        self.line(&format!("br i1 {more}, label %{inner}, label %{end}"));
+        self.start(&inner);
+        let at = self.t();
+        self.line(&format!(
+            "{at} = call ptr @agl_rt_tree_nth(ptr {h}, i64 {i})"
+        ));
+        // The entry is borrowed from the tree the loop holds, as a list
+        // loop's element is from its list.
+        let x = self.load(e.clone(), &at)?;
+        self.loops.push(super::Loop {
+            cont: step.clone(),
+            end: end.clone(),
+            depth: self.scopes.len(),
+            defers: self.defers.len(),
+            count: owned,
+        });
+        let r = (|| {
+            self.strip(strip.as_deref());
+            let p = self.spill(&x)?;
+            let (fail, ok) = (self.label("forpat"), self.label("forok"));
+            self.pat(pat, &p, &e, &fail)?;
+            self.br(&ok);
+            self.start(&fail);
+            self.line("unreachable");
+            self.start(&ok);
+            self.expr(body, None).map(|_| ())
+        })();
+        self.loops.pop();
+        r?;
+        self.br(&step);
+        self.start(&step);
+        let nx = self.t();
+        self.line(&format!("{nx} = add i64 {i}, 1"));
+        self.line(&format!("store i64 {nx}, ptr {k}"));
+        self.br(&head);
+        self.start(&end);
+        if count == Traversal::None {
+            return Ok(());
+        }
+        self.release(items)
+    }
+
     /// Where the value starts in an entry of type `e` of a `Map`; its
     /// size for a `Set`.
     fn voff(&mut self, e: &ValTy, map: bool) -> R<String> {

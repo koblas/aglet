@@ -1,16 +1,25 @@
 //! `Map` and `Set` (DOC-SPEC 15 lowering table, "Map, Set"; BK-14): an
 //! AVL tree, path-copied. A `Map` or `Set` value points to a header
 //! `{ i64 count, ptr root, i64 len }`; a node is `{ i64 count, ptr left,
-//! ptr right, i64 height, entry }`. An entry is a `Map`'s `(key, value)`
-//! or a `Set`'s item, `esize` bytes with the key first; the value starts
-//! at `voff` (`esize` for a `Set`).
+//! ptr right, i64 height, i64 size, entry }`, `size` the entries of its
+//! subtree. An entry is a `Map`'s `(key, value)` or a `Set`'s item,
+//! `esize` bytes with the key first; the value starts at `voff` (`esize`
+//! for a `Set`).
 //!
 //! The calls are type-erased behind a descriptor the emitted code builds.
 //! Every node a change writes, rotation partners included, is written in
 //! place when its count is one and copied first otherwise; a copy adds an
 //! owner to both children and to its entry, and replaces the caller's
 //! reference to the original (design 714). A removed node is freed.
-//! Only this file knows the tree's shape.
+//! Only this file knows the tree's shape, but for the node drop the
+//! compiler emits (`agl-llvm`'s `helper.rs`), which reads the children
+//! and the entry at their offsets.
+//!
+//! A search is `agl-interp`'s flat binary search over the entries' ranks,
+//! midpoint first, each step `cmp(stored, key)` (design 377): it finds a
+//! rank, which `insert`, `get` and `remove` then reach by subtree sizes,
+//! so a `cmp` that breaks the `Ord` laws meets the same stored entries in
+//! both modes (#897).
 
 use crate::count;
 use crate::grow::Grow;
@@ -50,9 +59,11 @@ struct Node {
     left: *mut u8,
     right: *mut u8,
     height: i64,
+    size: i64,
 }
 
-/// A node's size before its entry.
+/// A node's size before its entry: 40, which the emitted node drop
+/// assumes.
 const NODE: usize = core::mem::size_of::<Node>();
 
 /// The deepest an AVL tree of `i64::MAX` entries gets.
@@ -81,6 +92,11 @@ fn height(n: *mut u8) -> i64 {
     if n.is_null() { 0 } else { node(n).height }
 }
 
+/// The entries of subtree `n`.
+fn size(n: *mut u8) -> i64 {
+    if n.is_null() { 0 } else { node(n).size }
+}
+
 fn inc(n: *mut u8) {
     count::retain(n);
 }
@@ -102,13 +118,41 @@ fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
     (d.cmp)(d.ctx, a, b)
 }
 
-/// Where `key` goes against `stored`, below 0 before it: `cmp(stored,
-/// key)` reversed, the stored entry first as `agl-interp`'s search calls
-/// it. Only that argument order matches: the tree visits other stored
-/// entries than the interpreter's binary search, so a `cmp` that is not a
-/// total order can still act differently in the two modes (#897, BK-103).
-fn seek(d: &Desc, key: *const u8, stored: *const u8) -> i32 {
-    0 - order(d, stored, key).signum()
+/// The node of rank `i` in subtree `n`, or null past its end.
+fn select(mut n: *mut u8, mut i: i64) -> *mut u8 {
+    while !n.is_null() {
+        let l = size(node(n).left);
+        if i < l {
+            n = node(n).left;
+        } else if i == l {
+            return n;
+        } else {
+            i -= l + 1;
+            n = node(n).right;
+        }
+    }
+    n
+}
+
+/// `agl-interp`'s search of tree `h` for `key` (`Ordered::find`): the
+/// midpoint of the ranks left, each step `cmp(stored, key)`. `Ok(i)`, the
+/// rank of an equal key, has `i < len`; `Err(i)`, where the key goes, has
+/// `i <= len`.
+fn search(h: *mut u8, d: &Desc, key: *const u8) -> Result<i64, i64> {
+    let (mut lo, mut hi) = (0, head(h).len);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let at = select(head(h).root, mid);
+        if at.is_null() {
+            break;
+        }
+        match order(d, entry(at), key).signum() {
+            -1 => lo = mid + 1,
+            1 => hi = mid,
+            _ => return Ok(mid),
+        }
+    }
+    Err(lo)
 }
 
 /// An in-order walk over a tree's entries.
@@ -187,12 +231,14 @@ fn fresh(d: &Desc, e: *const u8, marked: bool) -> *mut u8 {
     nn.left = core::ptr::null_mut();
     nn.right = core::ptr::null_mut();
     nn.height = 1;
+    nn.size = 1;
     n
 }
 
 fn fix(n: *mut u8) {
     let nn = node(n);
     nn.height = 1 + height(nn.left).max(height(nn.right));
+    nn.size = 1 + size(nn.left) + size(nn.right);
 }
 
 /// `n`, writable, turned right: its left child, made writable, on top.
@@ -236,19 +282,32 @@ fn balance(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     n
 }
 
-/// Subtree `n` with entry `e`: a new node, or the value of the entry
-/// with an equal key replaced. `added` is set for a new node.
-fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool, marked: bool) -> *mut u8 {
+/// Subtree `n` with entry `e` a new node at rank `i`.
+fn insert_at(n: *mut u8, d: &Desc, i: i64, e: *const u8, marked: bool) -> *mut u8 {
     if n.is_null() {
-        *added = true;
         return fresh(d, e, marked);
     }
-    let c = seek(d, e, entry(n));
     let n = writable(n, d, marked);
-    if c < 0 {
-        node(n).left = insert(node(n).left, d, e, added, marked);
-    } else if c > 0 {
-        node(n).right = insert(node(n).right, d, e, added, marked);
+    let l = size(node(n).left);
+    if i <= l {
+        node(n).left = insert_at(node(n).left, d, i, e, marked);
+    } else {
+        node(n).right = insert_at(node(n).right, d, i - l - 1, e, marked);
+    }
+    balance(n, d, marked)
+}
+
+/// Subtree `n` with the value of its entry of rank `i` replaced by `e`'s.
+fn replace_at(n: *mut u8, d: &Desc, i: i64, e: *const u8, marked: bool) -> *mut u8 {
+    if n.is_null() {
+        return n;
+    }
+    let n = writable(n, d, marked);
+    let l = size(node(n).left);
+    if i < l {
+        node(n).left = replace_at(node(n).left, d, i, e, marked);
+    } else if i > l {
+        node(n).right = replace_at(node(n).right, d, i - l - 1, e, marked);
     } else {
         let off = d.voff.clamp(0, d.esize.max(0)) as usize;
         // The stored key stays, so the new one goes; the new value
@@ -264,9 +323,8 @@ fn insert(n: *mut u8, d: &Desc, e: *const u8, added: &mut bool, marked: bool) ->
         unsafe {
             core::ptr::copy_nonoverlapping(e.add(off), entry(n).add(off), esize(d) - off);
         }
-        return n;
     }
-    balance(n, d, marked)
+    n
 }
 
 /// Subtree `n` without its least entry, which is moved to `dst`.
@@ -284,18 +342,17 @@ fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8, marked: bool) -> *mut u8 {
     balance(n, d, marked)
 }
 
-/// Subtree `n` without the entry whose key is `key`, which it holds;
-/// that entry is copied to `out`.
-fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8, marked: bool) -> *mut u8 {
+/// Subtree `n` without its entry of rank `i`, which is copied to `out`.
+fn remove_at(n: *mut u8, d: &Desc, i: i64, out: *mut u8, marked: bool) -> *mut u8 {
     if n.is_null() {
         return n;
     }
-    let c = seek(d, key, entry(n));
     let n = writable(n, d, marked);
-    if c < 0 {
-        node(n).left = remove(node(n).left, d, key, out, marked);
-    } else if c > 0 {
-        node(n).right = remove(node(n).right, d, key, out, marked);
+    let l = size(node(n).left);
+    if i < l {
+        node(n).left = remove_at(node(n).left, d, i, out, marked);
+    } else if i > l {
+        node(n).right = remove_at(node(n).right, d, i - l - 1, out, marked);
     } else {
         // SAFETY: both entries hold `esize` bytes.
         unsafe { core::ptr::copy_nonoverlapping(entry(n), out, esize(d)) };
@@ -310,16 +367,15 @@ fn remove(n: *mut u8, d: &Desc, key: *const u8, out: *mut u8, marked: bool) -> *
     balance(n, d, marked)
 }
 
+/// The stored entry whose key equals the key at `key`, or null.
 fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
-    let mut at = head(h).root;
-    while !at.is_null() {
-        let c = seek(d, key, entry(at));
-        if c == 0 {
-            return entry(at);
+    match search(h, d, key) {
+        Ok(i) => {
+            let n = select(head(h).root, i);
+            if n.is_null() { n } else { entry(n) }
         }
-        at = if c < 0 { node(at).left } else { node(at).right };
+        Err(_) => core::ptr::null_mut(),
     }
-    core::ptr::null_mut()
 }
 
 fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
@@ -365,8 +421,11 @@ fn put(h: *mut u8, d: &Desc, e: *const u8) {
             }
         });
     }
-    let mut added = false;
-    let root = insert(head(h).root, d, e, &mut added, marked);
+    let root = head(h).root;
+    let (root, added) = match search(h, d, e) {
+        Ok(i) => (replace_at(root, d, i, e, marked), false),
+        Err(i) => (insert_at(root, d, i, e, marked), true),
+    };
     let hh = head(h);
     hh.root = root;
     if added {
@@ -393,6 +452,14 @@ pub extern "C" fn agl_rt_tree_new() -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_tree_len(h: *mut u8) -> i64 {
     head(h).len
+}
+
+/// The entry of rank `i` in tree `h`, or null past its end: a `for`
+/// over a `Map` or `Set` reads one a pass.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_nth(h: *mut u8, i: i64) -> *mut u8 {
+    let n = select(head(h).root, i);
+    if n.is_null() { n } else { entry(n) }
 }
 
 /// The stored entry whose key equals the key at `key`, or null.
@@ -423,11 +490,11 @@ pub extern "C" fn agl_rt_tree_remove(
 ) -> bool {
     // SAFETY: the emitted code passes a live descriptor and slot.
     let (d, h) = (unsafe { &*d }, unsafe { *slot });
-    if find(h, d, key).is_null() {
+    let Ok(i) = search(h, d, key) else {
         return false;
-    }
+    };
     let h = unique(slot);
-    let root = remove(head(h).root, d, key, out, count::marked(h));
+    let root = remove_at(head(h).root, d, i, out, count::marked(h));
     let hh = head(h);
     hh.root = root;
     hh.len -= 1;
@@ -607,6 +674,11 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_entry_starts_where_the_emitted_node_drop_reads_it() {
+        assert_eq!(NODE, 40);
+    }
+
+    #[test]
     fn the_walk_has_room_for_the_deepest_tree() {
         // An AVL tree of height h holds at least fib(h + 2) - 1 entries.
         let (mut a, mut b) = (1u128, 1u128);
@@ -644,8 +716,8 @@ mod tests {
         }
     }
 
-    /// Checks subtree `n` against the AVL and search-tree rules, pushing
-    /// its entries in order; returns its height.
+    /// Checks subtree `n` against the AVL and search-tree rules and its
+    /// stored size, pushing its entries in order; returns its height.
     fn check_node(n: *mut u8, lo: Option<i64>, hi: Option<i64>, out: &mut Vec<(i64, i64)>) -> i64 {
         if n.is_null() {
             return 0;
@@ -659,12 +731,15 @@ mod tests {
             lo.is_none_or(|lo| lo < k) && hi.is_none_or(|hi| k < hi),
             "order at {k}"
         );
+        let before = out.len();
         let lh = check_node(node(n).left, lo, Some(k), out);
         out.push((k, v));
         let rh = check_node(node(n).right, Some(k), hi, out);
         assert!((lh - rh).abs() <= 1, "balance at {k}: {lh} vs {rh}");
         let h = 1 + lh.max(rh);
         assert_eq!(node(n).height, h, "stored height at {k}");
+        let size = i64::try_from(out.len() - before).unwrap_or(-1);
+        assert_eq!(node(n).size, size, "stored size at {k}");
         h
     }
 

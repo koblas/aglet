@@ -148,14 +148,15 @@ impl Fn<'_, '_> {
             ("Bytes", "zeroed", ..) => {
                 self.text_call("agl_rt_bytes_zeroed", &format!("i64 {a}"), ValTy::Bytes)
             }
-            ("bytes", "to_hex", ..) => {
-                self.text_call("agl_rt_to_hex", &format!("ptr {a}"), ValTy::Str)
+            ("bytes", "to_hex" | "to_base64", ..) => {
+                let f = format!("agl_rt_{name}");
+                self.text_call(&f, &format!("ptr {a}"), ValTy::Str)
             }
-            ("bytes", "from_hex", ..) => {
+            ("bytes", "from_hex" | "from_base64", ..) => {
                 let out = self.alloca("%str");
                 let ok = self.t();
                 self.line(&format!(
-                    "{ok} = call i1 @agl_rt_from_hex(ptr {out}, ptr {a})"
+                    "{ok} = call i1 @agl_rt_{name}(ptr {out}, ptr {a})"
                 ));
                 let b = self.load(ValTy::Bytes, &out)?;
                 self.option(ValTy::Bytes, &ok, &b)
@@ -179,10 +180,21 @@ impl Fn<'_, '_> {
             ("string", "concat", ..) => {
                 self.text_call("agl_rt_str_join", &format!("ptr {a}, ptr null"), ValTy::Str)
             }
-            ("string", "join", Some(sep), _) => self.text_call(
+            // `Bytes` shares `String`'s layout, and the join copies by
+            // byte length, so NUL and non-UTF-8 bytes pass through.
+            ("bytes", "concat", ..) => self.text_call(
+                "agl_rt_str_join",
+                &format!("ptr {a}, ptr null"),
+                ValTy::Bytes,
+            ),
+            ("string" | "bytes", "join", Some(sep), _) => self.text_call(
                 "agl_rt_str_join",
                 &format!("ptr {a}, ptr {sep}"),
-                ValTy::Str,
+                if owner == "bytes" {
+                    ValTy::Bytes
+                } else {
+                    ValTy::Str
+                },
             ),
             _ => refuse(),
         }
