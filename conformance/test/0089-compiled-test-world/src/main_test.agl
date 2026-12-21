@@ -1,0 +1,169 @@
+module app
+
+import std.env
+import std.fs
+import std.net
+import std.proc
+import std.stream
+import std.testing
+import std.time
+
+// A compiled test runs on the simulated world `agl test` gives it (design
+// 866 part 2): `t.io`, the scripted calls of `std.testing`, and prints and
+// log lines kept in the world, never on the process's streams (BK-104).
+
+fn test_a_scripted_file_is_read(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "dir/a.txt", content: "alpha")
+  t.equal(t.io.fs.read_string("dir/a.txt")?, want: "alpha")
+  testing.file(t.io, "dir/a.txt", content: "beta")
+  t.equal(t.io.fs.read_string("./dir/../dir/a.txt")?, want: "beta")
+  return Ok(())
+}
+
+fn test_stdin_lines_then_end_of_input(t: Test) {
+  testing.stdin(t.io, ["one", "two"])
+  testing.stdin(t.io, ["three"])
+  t.equal(t.io.console.read_line(), want: Ok(Some("one")))
+  t.equal(t.io.console.read_line(), want: Ok(Some("two")))
+  t.equal(t.io.console.read_line(), want: Ok(Some("three")))
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}
+
+fn test_a_scripted_failure_is_read_in_its_place(t: Test) {
+  testing.stdin(t.io, ["a"])
+  testing.stdin_failure(t.io, "disk gone")
+  testing.stdin(t.io, ["b"])
+  t.equal(t.io.console.read_line(), want: Ok(Some("a")))
+  t.equal(t.io.console.read_line(), want: Err(stream.Failed("disk gone")))
+  t.equal(t.io.console.read_line(), want: Ok(Some("b")))
+}
+
+// Lines that look like the harness's protocol are only printed text.
+fn test_prints_stay_in_the_world(t: Test) {
+  t.io.console.print("end ok").or(())
+  t.io.console.print("check").or(())
+  t.io.console.print("end fail").or(())
+  t.equal(testing.printed(t.io), want: ["end ok", "check", "end fail"])
+}
+
+fn test_log_lines_stay_in_the_world(t: Test) {
+  t.io.log.info("i")
+  t.io.log.warn_with("w", fields: [("k", "v")])
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "{\"level\":\"info\",\"message\":\"i\"}",
+      "{\"level\":\"warn\",\"message\":\"w\",\"k\":\"v\"}",
+    ],
+  )
+}
+
+// One call is one line, however long (decision SM-7).
+fn test_a_long_log_message_is_one_line(t: Test) {
+  var m = ""
+  for _ in 0..<60 {
+    m = f"{m}0123456789"
+  }
+  t.io.log.info(m)
+  let lines = testing.log_lines(t.io)
+  t.equal(lines.len(), want: 1)
+  t.equal(lines, want: [f"\{\"level\":\"info\",\"message\":\"{m}\"\}"])
+}
+
+fn test_advance_moves_the_clock(t: Test) {
+  let start = t.io.now()
+  testing.advance(t.io, time.seconds(3))
+  t.equal(t.io.elapsed(), want: time.seconds(3))
+  t.equal(t.io.now(), want: start.plus(time.seconds(3)))
+  testing.advance(t.io, time.ns(0))
+  t.equal(t.io.elapsed(), want: time.seconds(3))
+}
+
+// `advance` is not a switch point: once the sleeper is asleep, the test
+// advances past its wake and logs, and the sleeper's line comes after, at
+// the join.
+fn test_advance_wakes_a_sleeper_at_the_next_decision(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) {
+        io.clock.sleep(time.seconds(1)).or(())
+        io.log.info("woke")
+      })
+      g.io.clock.sleep(time.ns(0)).or(())
+      testing.advance(g.io, time.seconds(2))
+      g.io.log.info("advanced")
+      job.join()
+    })
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "{\"level\":\"info\",\"message\":\"advanced\"}",
+      "{\"level\":\"info\",\"message\":\"woke\"}",
+    ],
+  )
+}
+
+fn test_env_is_scripted(t: Test) {
+  t.equal(t.io.env.get("HOME"), want: None)
+  testing.env(t.io, "HOME", value: "/home/a")
+  t.equal(t.io.env.get("HOME"), want: Some("/home/a"))
+  testing.env(t.io, "", value: "x")
+  t.equal(t.io.env.get(""), want: Some("x"))
+}
+
+fn test_the_platform_is_scripted(t: Test) {
+  t.equal(t.io.env.platform(), want: env.Platform(os: env.Linux, arch: env.X64))
+  testing.platform(t.io, env.Platform(os: env.MacOs, arch: env.Arm64))
+  t.equal(t.io.env.platform(), want: env.Platform(os: env.MacOs, arch: env.Arm64))
+  testing.platform(t.io, env.Platform(os: env.Windows, arch: env.X64))
+  t.equal(t.io.env.platform(), want: env.Platform(os: env.Windows, arch: env.X64))
+}
+
+// A test build is a simulated build: no host program runs.
+fn test_an_unscripted_program_is_not_found(t: Test) {
+  match t.io.proc.run("ls", args: [], stdin: Bytes.empty()) {
+    Err(proc.NotFound(p)) => t.equal(p, want: "ls"),
+    _ => t.fail("a host program ran"),
+  }
+}
+
+// A test build is a simulated build: the listener is on the simulated net.
+fn test_a_listener_is_simulated(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  t.equal(l.port(), want: 7000)
+  return Ok(())
+}
+
+fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+// The line a trapped `net.serve` handler logs stays in the world too
+// (BK-104): `net.serve` runs each connection in a task of its own; a trap
+// in one is logged and that connection reset, and the next is served
+// (DOC-SPEC 9, NS-5). Cancelled, serve waits for its tasks, returns
+// `Err(Cancelled)`, and releases its listener (NS-7).
+fn test_net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let replies = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let server = g.spawn(fn(io) { io.log.info(f"serve {served(net.serve(io, take l, echo))}") })
+      let first = ask(g.io.net, "ping")
+      let second = ask(g.io.net, "boom")
+      let third = ask(g.io.net, "again")
+      server.cancel()
+      return Ok([first, second, third])
+    })?
+  t.equal(replies, want: ["echo ping", "reset", "echo again"])
+  let log = testing.log_lines(t.io)
+  t.equal(log.len(), want: 4)
+  t.equal(log.get(3), want: Some(info("serve cancelled")))
+  t.equal(log.get(0), want: Some(info("echoed ping: true true")))
+  t.equal(
+    log.get(1),
+    want: Some(
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:27:20\"\}",
+    ),
+  )
+  t.equal(log.get(2), want: Some(info("echoed again: true true")))
+  t.equal(ask(t.io.net, "late"), want: "unreachable")
+  return Ok(())
+}

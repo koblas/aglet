@@ -1,0 +1,15 @@
+ok    app.test_a_scripted_file_is_read
+ok    app.test_stdin_lines_then_end_of_input
+ok    app.test_a_scripted_failure_is_read_in_its_place
+ok    app.test_prints_stay_in_the_world
+ok    app.test_log_lines_stay_in_the_world
+ok    app.test_a_long_log_message_is_one_line
+ok    app.test_advance_moves_the_clock
+ok    app.test_advance_wakes_a_sleeper_at_the_next_decision
+ok    app.test_env_is_scripted
+ok    app.test_the_platform_is_scripted
+ok    app.test_an_unscripted_program_is_not_found
+ok    app.test_a_listener_is_simulated
+ok    app.test_net_serve_isolates_each_connection
+
+13 tests: 13 passed, 0 failed

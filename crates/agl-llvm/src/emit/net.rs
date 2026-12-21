@@ -89,7 +89,7 @@ impl Fn<'_, '_> {
     /// simulated network's `@agl_rt_<base>`, or the host's
     /// `@agl_rt_real_<base>` (design 848).
     pub(super) fn net_sym(&self, base: &str) -> String {
-        if self.m.opts.simulate.is_none() {
+        if !self.m.opts.simulated() {
             format!("@agl_rt_real_{base}")
         } else {
             format!("@agl_rt_{base}")
@@ -219,7 +219,7 @@ impl Fn<'_, '_> {
     /// `n.listen(host, port)` or `n.connect(host, port)` (`name`) through
     /// the capability's scope.
     fn net_open(&mut self, name: &str, io: &V, host: &V, port: &V, loc: Loc) -> R<V> {
-        if self.m.opts.simulate.is_none() {
+        if !self.m.opts.simulated() {
             return self.real_net_open(name, io, host, port, loc);
         }
         let (ok, site, codes): (_, _, &[i32]) = if name == "listen" {
@@ -275,7 +275,7 @@ impl Fn<'_, '_> {
         let out = self.alloca("ptr");
         let at = self.m.loc(loc);
         let s = scope.map_or("null".to_string(), |s| s.op.clone());
-        if self.m.opts.simulate.is_none() {
+        if !self.m.opts.simulated() {
             let sl = self.lty(&ValTy::Str)?;
             let why = self.alloca(&sl);
             let st = self.t();
@@ -456,7 +456,7 @@ impl Fn<'_, '_> {
                 l.op, io.op, port.op
             ));
         } else {
-            let accept = if !http && self.m.opts.simulate.is_none() {
+            let accept = if !http && !self.m.opts.simulated() {
                 "@agl_rt_real_net_serve_accept"
             } else {
                 "@agl_rt_net_accept"

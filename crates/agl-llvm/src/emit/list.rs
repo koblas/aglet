@@ -109,7 +109,11 @@ impl Fn<'_, '_> {
     /// Emits a loop over the elements of `l`, calling `body` with each
     /// element, its index and the label that leaves the loop. With
     /// `loop_`, `break` and `continue` inside reach this loop, and an
-    /// exit past it releases the count it holds, if any.
+    /// exit past it releases the count it holds, if any; while it holds
+    /// one and the release of an element can be seen
+    /// (`Module::release_observable`), each pass ends through
+    /// `agl_rt_list_passed`, which drops the passed elements once no other
+    /// owner shares `l`.
     pub(super) fn each(
         &mut self,
         l: &str,
@@ -152,7 +156,19 @@ impl Fn<'_, '_> {
         self.br(&step);
         self.start(&step);
         let nx = self.t();
-        self.line(&format!("{nx} = add i64 {i}, 1"));
+        if matches!(loop_, Some(Some(_))) && self.m.release_observable(e) {
+            // A loop that holds a count on the list releases each pass's
+            // element after it while it holds the list alone (SH-12),
+            // when that release can be seen; otherwise the list's own
+            // release frees them, and no pass moves the rest.
+            let es = self.esize(e)?;
+            let r = self.release_fn(e);
+            self.line(&format!(
+                "{nx} = call i64 @agl_rt_list_passed(ptr {l}, i64 {i}, i64 {es}, ptr {r})"
+            ));
+        } else {
+            self.line(&format!("{nx} = add i64 {i}, 1"));
+        }
         self.line(&format!("store i64 {nx}, ptr {k}"));
         self.br(&head);
         self.start(&end);

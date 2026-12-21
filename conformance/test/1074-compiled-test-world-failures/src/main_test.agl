@@ -1,0 +1,82 @@
+module app
+
+import std.env
+import std.fs
+import std.testing
+import std.time
+
+// Each failure the compiled test world reports as `agl test` does (design
+// 866 part 2): the outcome per test matches.
+
+fn test_a_scripted_file_above_the_root(t: Test) {
+  testing.file(t.io, "../a", content: "x")
+}
+
+fn test_a_scripted_file_under_a_file(t: Test) {
+  testing.file(t.io, "a", content: "x")
+  testing.file(t.io, "a/b", content: "y")
+}
+
+fn test_a_scripted_file_over_a_directory(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.io.fs.make_dir("d")?
+  testing.file(t.io, "d", content: "y")
+  return Ok(())
+}
+
+fn test_a_scripted_file_at_the_root(t: Test) {
+  testing.file(t.io, "/", content: "y")
+}
+
+// Forward only: a negative span traps `Contract` (SM-12).
+fn test_a_negative_advance(t: Test) {
+  testing.advance(t.io, time.seconds(-5))
+}
+
+fn test_an_advance_past_the_last_instant(t: Test) {
+  testing.advance(t.io, time.ns(9223372036854775807))
+  t.equal(t.io.elapsed().to_ms(), want: 0)
+}
+
+// A trap inside `isolate` is caught, so the test goes on to its check.
+fn test_an_isolated_negative_advance(t: Test) {
+  let r = t.io.isolate(fn(inner) { testing.advance(inner, time.ns(-1)) })
+  t.equal(r.map_err(fn(e) { e.kind }), want: Err(Contract))
+  t.equal(r.is_ok(), want: true)
+}
+
+fn test_a_wrong_print(t: Test) {
+  t.io.console.print("hello").or(())
+  t.equal(testing.printed(t.io), want: ["goodbye"])
+}
+
+fn test_a_wrong_log(t: Test) {
+  t.io.log.info("x")
+  t.equal(testing.log_lines(t.io), want: [])
+}
+
+fn test_a_wrong_env(t: Test) {
+  testing.env(t.io, "K", value: "v")
+  t.equal(t.io.env.get("K"), want: Some("w"))
+}
+
+fn test_a_wrong_platform(t: Test) {
+  testing.platform(t.io, env.Platform(os: env.MacOs, arch: env.Arm64))
+  t.equal(t.io.env.platform(), want: env.Platform(os: env.Linux, arch: env.X64))
+}
+
+// The reason is carried verbatim, the empty one included (AR-76).
+fn test_an_empty_stdin_failure(t: Test) {
+  testing.stdin_failure(t.io, "")
+  let r = t.io.console.read_line()
+  t.equal(r.is_err(), want: true)
+  t.equal(r, want: Ok(None))
+}
+
+fn test_a_wrong_line(t: Test) {
+  testing.stdin(t.io, ["a"])
+  t.equal(t.io.console.read_line(), want: Ok(Some("b")))
+}
+
+fn test_passes_after_them(t: Test) {
+  t.equal(twice(2), want: 4)
+}

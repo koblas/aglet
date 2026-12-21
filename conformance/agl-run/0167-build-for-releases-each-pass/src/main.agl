@@ -1,0 +1,82 @@
+module app
+
+import std.string
+import std.task
+
+// SH-12: a `for` over a list only the loop holds releases each pass's
+// element after that pass, under `agl run` and `agl build` alike. Each
+// pass sends on its own `Sender`, then drains the channel of the pass
+// before it, which ends only because that pass released its `Sender`.
+fn drain(io: Io, rx: Receiver<Int>) -> Result<List<Int>, Cancelled> {
+  var out: List<Int> = []
+  while let Some(m) = rx.recv(io)? {
+    out.push(m)
+  }
+  return Ok(out)
+}
+
+fn senders(io: Io, inboxes: mut List<Receiver<Int>>) -> List<Sender<Int>> {
+  var out: List<Sender<Int>> = []
+  for _ in 0..<3 {
+    let (tx, rx) = task.channel<Int>(io, capacity: 1)
+    inboxes.push(rx)
+    out.push(tx)
+  }
+  return out
+}
+
+fn drain_before(io: Io, label: String, inboxes: List<Receiver<Int>>, n: Int) -> Result<(), Cancelled> {
+  match inboxes.get(n - 1) {
+    Some(rx) => io.console.print(f"{label}: pass {n}'s channel drained {string.debug(drain(io, rx)?)}")?,
+    None => io.console.print(f"{label}: no pass before pass {n + 1}")?,
+  }
+  return Ok(())
+}
+
+fn send(io: Io, s: Sender<Int>, x: Int) -> Result<(), Cancelled> {
+  match s.send(io, x) {
+    Ok(_) => {},
+    Err(_) => io.console.print("send failed")?,
+  }
+  return Ok(())
+}
+
+// The loop holds the list its header made, alone from the start.
+fn made(io: Io) -> Result<(), Cancelled> {
+  var inboxes: List<Receiver<Int>> = []
+  var n = 0
+  for s in senders(io, mut inboxes) {
+    send(io, s, n + 1)?
+    drain_before(io, "made", inboxes, n)?
+    n = n + 1
+  }
+  return drain_before(io, "made", inboxes, n)
+}
+
+// The loop holds the list alone once the body drops the variable that
+// shared it (pass 2): the passes run before then are released at that
+// pass's end, so pass 3 drains both their channels.
+fn shared(io: Io) -> Result<(), Cancelled> {
+  var inboxes: List<Receiver<Int>> = []
+  var all = senders(io, mut inboxes)
+  var n = 0
+  for s in all {
+    if n == 1 {
+      all = []
+    }
+    send(io, s, n + 1)?
+    if n == 2 {
+      drain_before(io, "shared", inboxes, 1)?
+      drain_before(io, "shared", inboxes, 2)?
+    }
+    n = n + 1
+  }
+  return drain_before(io, "shared", inboxes, n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  made(io)?
+  shared(io)?
+  io.console.print(f"done with {args.len()} arguments")?
+  return Ok(())
+}

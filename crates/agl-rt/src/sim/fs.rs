@@ -420,6 +420,36 @@ impl Table {
         });
     }
 
+    /// `testing.file`: puts a file holding `data` at canonical path `at`,
+    /// making the directories above it, all modified `now` (`agl-interp`
+    /// `put_file`); else why not: the root or a directory is there, or a
+    /// file is in the way.
+    fn put_file(&mut self, at: &[u8], data: &[u8], now: i64) -> Result<(), &'static [u8]> {
+        if at.is_empty() || self.is_dir(at) {
+            return Err(b"is a directory");
+        }
+        let mut dir = parent(at);
+        while !dir.is_empty() {
+            if self.get(dir).is_some_and(|n| !n.dir) {
+                return Err(b"is under a file");
+            }
+            dir = parent(dir);
+        }
+        for (i, _) in at.iter().enumerate().filter(|(_, b)| **b == b'/') {
+            let d = at.get(..i).unwrap_or_default();
+            if self.get(d).is_none() {
+                self.put(Node {
+                    key: Buf::of(&[d]),
+                    data: Buf::EMPTY,
+                    dir: true,
+                    modified: now,
+                });
+            }
+        }
+        self.publish(at, Buf::of(&[data]), now);
+        Ok(())
+    }
+
     /// The canonical path a writer for `p` would publish to, checked at
     /// `create` as a write is (decision ST-2; `creatable`).
     fn creatable<'a>(&self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, Path> {
@@ -876,6 +906,15 @@ pub(crate) mod entry {
 
     fn now() -> i64 {
         crate::cap::agl_rt_clock_now()
+    }
+
+    /// `testing.file`: puts `data` at `path` resolved against the world's
+    /// root (SM-9), making its parents, timestamped now; else why not.
+    pub(crate) fn put_file(path: &[u8], data: &[u8]) -> Result<(), &'static [u8]> {
+        let Some(at) = resolve(b"", path) else {
+            return Err(b"climbs above the root");
+        };
+        files().put_file(at.get(), data, now())
     }
 
     /// `Fs.read_string` (`text` set) or `Fs.read_bytes`: the bytes to `out`.
@@ -1357,6 +1396,22 @@ mod tests {
         assert_eq!(canon_in("a/b", "c/..").as_deref(), Some("a/b"));
         assert_eq!(canon_in("a/b", "../b/c"), None);
         assert_eq!(canon_in("a", "x/../.."), None);
+    }
+
+    #[test]
+    fn a_scripted_file_makes_its_parents_or_says_why_not() {
+        let mut t = Table::new(0);
+        t.put_file(b"a/b/c", b"x", 5).unwrap();
+        assert!(t.is_dir(b"a") && t.is_dir(b"a/b"));
+        assert_eq!(t.read(W, b"a/b/c", true).unwrap().get(), b"x");
+        t.put_file(b"a/b/c", b"y", 6).unwrap();
+        assert_eq!(t.read(W, b"a/b/c", true).unwrap().get(), b"y");
+        assert_eq!(
+            t.put_file(b"a/b/c/d", b"z", 7),
+            Err(&b"is under a file"[..])
+        );
+        assert_eq!(t.put_file(b"a/b", b"z", 7), Err(&b"is a directory"[..]));
+        assert_eq!(t.put_file(b"", b"z", 7), Err(&b"is a directory"[..]));
     }
 
     /// A view's root is a directory whatever node is there (design 812):

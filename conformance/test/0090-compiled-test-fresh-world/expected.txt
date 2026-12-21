@@ -1,0 +1,4 @@
+ok    app.test_first_fills_its_world
+ok    app.test_second_sees_none_of_it
+
+2 tests: 2 passed, 0 failed

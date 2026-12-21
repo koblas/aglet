@@ -1,0 +1,43 @@
+FAIL  app.test_a_scripted_file_above_the_root
+      src/main_test.agl:12:3: t.fail: testing.file: `../a` climbs above the root
+FAIL  app.test_a_scripted_file_under_a_file
+      src/main_test.agl:17:3: t.fail: testing.file: `a/b` is under a file
+FAIL  app.test_a_scripted_file_over_a_directory
+      src/main_test.agl:22:3: t.fail: testing.file: `d` is a directory
+FAIL  app.test_a_scripted_file_at_the_root
+      src/main_test.agl:27:3: t.fail: testing.file: `/` is a directory
+FAIL  app.test_a_negative_advance
+      src/main_test.agl:32:3: trap Contract: `span >= time.ns(0)` is false; span = -5s
+FAIL  app.test_an_advance_past_the_last_instant
+      src/main_test.agl:36:3: trap Overflow: the clock would pass the last `Instant`
+FAIL  app.test_an_isolated_negative_advance
+      src/main_test.agl:44:3: t.equal: the values differ
+          got:  false
+          want: true
+FAIL  app.test_a_wrong_print
+      src/main_test.agl:49:3: t.equal: the values differ
+          got:  ["hello"]
+          want: ["goodbye"]
+FAIL  app.test_a_wrong_log
+      src/main_test.agl:54:3: t.equal: the values differ
+          got:  ["\{\"level\":\"info\",\"message\":\"x\"\}"]
+          want: []
+FAIL  app.test_a_wrong_env
+      src/main_test.agl:59:3: t.equal: the values differ
+          got:  Some("v")
+          want: Some("w")
+FAIL  app.test_a_wrong_platform
+      src/main_test.agl:64:3: t.equal: the values differ
+          got:  Platform(os: MacOs, arch: Arm64)
+          want: Platform(os: Linux, arch: X64)
+FAIL  app.test_an_empty_stdin_failure
+      src/main_test.agl:72:3: t.equal: the values differ
+          got:  Err(Failed(""))
+          want: Ok(None)
+FAIL  app.test_a_wrong_line
+      src/main_test.agl:77:3: t.equal: the values differ
+          got:  Ok(Some("a"))
+          want: Ok(Some("b"))
+ok    app.test_passes_after_them
+
+14 tests: 1 passed, 13 failed

@@ -89,6 +89,20 @@ pub extern "C" fn agl_rt_clock_now() -> i64 {
     read(CLOCK_MONOTONIC).saturating_add(ORIGIN.load(Ordering::Relaxed))
 }
 
+/// `testing.advance`: the simulated clock moves `span` nanoseconds, not
+/// negative, forward and nothing else happens (`World::advance`); false,
+/// leaving it, past `Instant`'s range.
+#[cfg(not(test))]
+pub(crate) fn advance(span: i64) -> bool {
+    match NOW.load(Ordering::Relaxed).checked_add(span.max(0)) {
+        Some(to) => {
+            NOW.fetch_max(to, Ordering::Relaxed);
+            true
+        }
+        None => false,
+    }
+}
+
 /// The time `span` nanoseconds after `now`, a negative span counting as
 /// none; `None` past `Instant`'s range.
 pub(crate) fn wake_time(now: i64, span: i64) -> Option<i64> {
@@ -127,14 +141,17 @@ fn bad_name(name: &[u8]) -> bool {
 /// `Env.get`: environment variable `name` written to `out` as a new
 /// string, true; false, with an empty `out`, when it is not set or no
 /// variable can have that name. A value that is not UTF-8 stops the
-/// program as `agl run` does (decision AR-9).
+/// program as `agl run` does (decision AR-9). The simulated environment
+/// holds what `testing.env` set, any name included, as `agl test`'s does.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_env_get(out: *mut Str, name: *const Str) -> bool {
     put_str(out, core::ptr::null(), 0);
     let name = bytes(name);
-    // The simulated environment is empty.
-    if bad_name(name) || crate::simulated() {
+    if crate::simulated() {
+        return crate::sim::script::entry::env(name, out);
+    }
+    if bad_name(name) {
         return false;
     }
     let n = name.len();
@@ -188,9 +205,10 @@ fn platform_codes() -> Option<(i32, i32)> {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_platform(os: *mut i32, arch: *mut i32) {
-    // The simulated `Io` reports Linux on X64 (DOC-SPEC 13 "Platform.").
+    // The simulated `Io` reports Linux on X64 (DOC-SPEC 13 "Platform."),
+    // or what `testing.platform` set.
     let codes = if crate::simulated() {
-        Some((0, 0))
+        Some(crate::sim::script::entry::platform().unwrap_or((0, 0)))
     } else {
         platform_codes()
     };
@@ -285,11 +303,27 @@ impl Line {
 /// order, as [`agl_rt_log`] writes it.
 #[cfg(not(test))]
 pub(crate) fn log_pairs(level: &[u8], message: &[u8], pairs: &[(&[u8], &[u8])]) {
+    write_log(|out| log_line(level, message, pairs.iter().copied(), &mut |b| out(b)));
+}
+
+/// Writes the log line `each` gives, piece by piece, to standard error;
+/// in a test build keeps it whole, without its newline, in the world's
+/// log lines instead (BK-104).
+#[cfg(not(test))]
+fn write_log(each: impl FnOnce(&mut dyn FnMut(&[u8]))) {
+    if crate::testing() {
+        let mut g = crate::grow::Grow::new();
+        each(&mut |b| g.extend(b));
+        let s = g.as_slice();
+        crate::sim::script::entry::keep_log(s.strip_suffix(b"\n").unwrap_or(s));
+        g.free();
+        return;
+    }
     let mut line = Line {
         buf: [0; 512],
         len: 0,
     };
-    log_line(level, message, pairs.iter().copied(), &mut |b| line.push(b));
+    each(&mut |b| line.push(b));
     line.flush();
 }
 
@@ -312,12 +346,7 @@ pub extern "C" fn agl_rt_log(level: *const u8, message: *const Str, fields: *mut
         let v = unsafe { k.add(1) };
         (bytes(k), bytes(v))
     });
-    let mut line = Line {
-        buf: [0; 512],
-        len: 0,
-    };
-    log_line(cstr(level), bytes(message), pairs, &mut |b| line.push(b));
-    line.flush();
+    write_log(|out| log_line(cstr(level), bytes(message), pairs, &mut |b| out(b)));
 }
 
 #[cfg(test)]

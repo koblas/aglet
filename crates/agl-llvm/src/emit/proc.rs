@@ -19,7 +19,7 @@ impl Fn<'_, '_> {
         let ("Proc", "run", [io, program, args, stdin]) = (owner, name, vals) else {
             return no(format!("`{owner}.{name}`"), Some(loc));
         };
-        if self.m.opts.simulate.is_none() {
+        if !self.m.opts.simulated() {
             return self.proc_run_real(io, [program, args, stdin], loc);
         }
         let (output, error) = (

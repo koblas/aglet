@@ -1,0 +1,60 @@
+module app
+
+import std.net
+import std.stream
+
+pub fn twice(n: Int) -> Int {
+  n * 2
+}
+
+// Everything `r` gives, as text, or "reset".
+pub fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// Echoes what it reads back; traps on "boom" while it holds the writer.
+pub fn echo(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  if text == "boom" {
+    let n: Int = 9223372036854775807
+    io.log.info(f"{n + 1}")
+  }
+  let sent = w.write_string(f"echo {text}")
+  let done = w.finish()
+  io.log.info(f"echoed {text}: {sent.is_ok()} {done.is_ok()}")
+}
+
+// Sends `text`, finishes, and reads the reply.
+pub fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(_) => "other",
+  }
+}
+
+pub fn served(r: Result<(), net.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "error",
+  }
+}

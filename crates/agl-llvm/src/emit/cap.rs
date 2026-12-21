@@ -13,6 +13,15 @@ const INT: ValTy = ValTy::Int(IntTy::Int);
 const NS_PER_MS: i64 = 1_000_000;
 const NS_PER_SEC: i64 = 1_000_000_000;
 
+/// `env.Os`'s variants by runtime code: a variant's index here is the
+/// `i32` that `agl_rt_platform` gives and `testing.platform` passes. The
+/// runtime writes the same numbering separately (`agl-rt`'s
+/// `cap.rs`, `platform_codes`); the two must agree.
+pub(super) const OS_CODES: [&str; 3] = ["Linux", "MacOs", "Windows"];
+
+/// `env.Arch`'s variants by runtime code, as [`OS_CODES`].
+pub(super) const ARCH_CODES: [&str; 2] = ["X64", "Arm64"];
+
 impl Fn<'_, '_> {
     /// `owner.name` of `Env`, `Clock`, `Log`, `time`, `Instant` or
     /// `Duration` on the evaluated arguments `vals`, receiver first.
@@ -268,9 +277,8 @@ impl Fn<'_, '_> {
         let arch = self.load(ValTy::Int(IntTy::Int32), &pa)?;
         self.give("i32".into(), po);
         self.give("i32".into(), pa);
-        // The runtime's codes, in the order of `cap.rs`'s `platform_codes`.
-        let os = self.variant_of(&os_ty, &os.op, &["Linux", "MacOs", "Windows"], loc)?;
-        let arch = self.variant_of(&arch_ty, &arch.op, &["X64", "Arm64"], loc)?;
+        let os = self.variant_of(&os_ty, &os.op, &OS_CODES, loc)?;
+        let arch = self.variant_of(&arch_ty, &arch.op, &ARCH_CODES, loc)?;
         let ValTy::Named { ty, .. } = &plat else {
             return no("`env.Platform`", Some(loc));
         };

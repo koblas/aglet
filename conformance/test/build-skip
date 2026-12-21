@@ -13,38 +13,12 @@
 0012-seq-laziness #896 `todo()`
 0013-dispatch #896 `find_cause<StockError> in Wrapped`, which lowering does not type
 0014-dispatch-instances #896 a lambda lowering does not type
-0016-sim-time #866 `t.io`
-0017-sim-scope #866 `t.io`
-0018-sim-fs #866 `t.io`
-0019-sim-console-env-log #866 `t.io`
-0020-sim-rand #866 `t.io`
-0021-sim-cancelled #866 `t.io`
-0022-json #866 `t.io`
-0023-std-rand #866 `t.io`
+0017-sim-scope #896 `Show` of `Trap`
+0022-json #890 `Int.parse`
 0024-streams #896 `find_cause<fs.Error> in stream.Error`, which lowering does not type
-0025-defer #866 `t.io`
-0026-own-streams #866 `t.io`
-0027-tasks #866 `t.io`
-0028-channels #866 `t.io`
-0029-locked-each #866 `t.io`
-0030-shielded #866 `t.io`
-0031-select #866 `t.io`
-0032-group-lines #866 `t.io`
-0033-sim-http #866 `t.io`
-0034-sim-net #866 `t.io`
-0035-sim-serve #866 `t.io`
-0036-loop-labels #866 `t.io`
-0037-foreign-handles #866 `t.io`
 0041-refinement-checks #896 a refinement's `of`
 0045-return-traces #890 `Int.parse`
-0046-explore #866 `t.io`
-0047-seed #866 `t.io`
-0049-pipe-drained #866 `t.io`
-0050-many-connections #866 `t.io`
-0051-part-read-chunk #866 `t.io`
-0052-stand-ins #866 `t.io`
-0053-step-budget #866 `t.io`
-0054-sim-fs-edges #866 `t.io`
+0052-stand-ins #896 a value of type `a value lowering does not type`
 0055-refinement-of-refinement #896 a refinement's `of`
 0055-second-world #895 `t.simulated`
 0056-hand-built-trap #896 `Show` of `Trap`
@@ -61,48 +35,41 @@
 0067-chained-refinement-members #895 `t.forall`
 0068-written-type-arguments-run #896 `Seq.empty`
 0070-join-containers-run #896 this `is` pattern
-0072-mut-in-place #866 `t.io`
 0072-refinement-chain-128-levels-forall #895 `t.forall`
 0074-refinement-chain-128-levels-forall-int #895 `t.forall`
-0077-dependency-foreign-stand-in #866 `t.io`
-0079-dependency-resource-stand-in #866 `t.io`
-0085-console-read-line-stream-error #866 `t.io`
-0086-stdin-failure-interleaved #866 `t.io`
-0087-stdin-failure-cancelled-read #866 `t.io`
+0079-dependency-resource-stand-in #896 a value of type `a value lowering does not type`
 1002-faults #896 `todo()`
 1003-not-built-yet #896 not built yet in the bootstrap interpreter: `http.fetch`
 1005-std-failures #896 `math.gcd`
-1008-sim-failures #866 `t.io`
-1009-json-failures #866 `t.io`
-1010-std-rand-failures #866 `t.io`
-1011-foreign-handle-failures #866 `t.io`
 1014-past-instances-per-declaration #896 a value of type `Int` where `Never` is expected
 1015-past-instances-per-package #896 this operator on `Never`
 1017-past-type-argument-size #896 the pattern `Ok`
-1018-stream-failures #866 `t.io`
-1019-task-failures #866 `t.io`
-1020-select-failures #866 `t.io`
-1021-http-failures #866 `t.io`
-1022-net-failures #866 `t.io`
+1019-task-failures #896 not built yet in the bootstrap interpreter: `http.fetch`
 1025-return-traces #890 `Int.parse`
-1026-explore #866 `t.io`
-1027-seed-replay #866 `t.io`
-1028-seed-and-explore #866 `t.io`
-1029-seed-wrap #866 `t.io`
-1030-pipe-heap #866 `t.io`
-1031-seed-replay-select #866 `t.io`
-1033-unread-chunk-heap #866 `t.io`
 1034-stand-in-failures #896 a value of type `a value lowering does not type`
-1035-step-budget #866 `t.io`
-1036-sim-got-lines #866 `t.io`
 1037-second-world-failures #895 `t.simulated`
 1041-doc-example-fails #896 `todo()`
 1042-forall-shrinks #895 `t.forall`
 1043-forall-seed-replay #895 `t.forall`
 1044-forall-explore-seed #895 `t.forall`
 1047-forall-more-shrinks #895 `t.forall`
-1061-mut-held-in-the-call #866 `t.io`
 1062-refinement-chain-128-levels-forall-shrink #895 `t.forall`
 1065-dependency-private-foreign-no-stand-in #435 foreign code
-1066-dependency-resource-root-binding-not-used #866 `t.io`
-1073-stdin-failure-question #866 `t.io`
+1066-dependency-resource-root-binding-not-used #896 a value of type `a value lowering does not type`
+
+# #899: `testing.host` and `testing.program`, AGL handlers the runtime would call.
+0019-sim-console-env-log #899 `testing.program`
+0033-sim-http #899 `testing.host`
+0034-sim-net #899 `testing.host`
+0035-sim-serve #899 `testing.host`
+1008-sim-failures #899 `testing.program`
+1021-http-failures #899 `testing.host`
+1022-net-failures #899 `testing.host`
+
+# #900: `testing.stand_in`, `testing.handle` and foreign resource types.
+0037-foreign-handles #900 the type `A`
+0077-dependency-foreign-stand-in #900 `testing.stand_in`
+1011-foreign-handle-failures #900 `testing.handle`
+
+# #901: limits the compiled build does not enforce (BK-107).
+1035-step-budget #901 limit the step budget (TL-13): a `for {}` the interpreter stops as `Steps`

@@ -1,0 +1,25 @@
+module app
+
+// SH-12 releases a `for`'s passed elements early only where that release
+// can be seen (a channel end, a handle, a function). Over a temporary
+// `List<String>` that only the loop holds, a pass moves nothing, so a
+// million passes take linear time: moving the rest of the list on each
+// pass would run the built program past the suite's deadline.
+fn make(n: Int) -> List<String> {
+  var out: List<String> = []
+  var i = 0
+  while i < n {
+    out.push(f"line {i}")
+    i = i + 1
+  }
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var total = 0
+  for s in make(1000000) {
+    total = total + s.len()
+  }
+  io.console.print(f"{total}")?
+  return Ok(())
+}

@@ -1,0 +1,8 @@
+made: no pass before pass 1
+made: pass 1's channel drained [1]
+made: pass 2's channel drained [2]
+made: pass 3's channel drained [3]
+shared: pass 1's channel drained [1]
+shared: pass 2's channel drained [2]
+shared: pass 3's channel drained [3]
+done with 0 arguments

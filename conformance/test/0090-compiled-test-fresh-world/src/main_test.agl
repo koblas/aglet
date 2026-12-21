@@ -1,0 +1,31 @@
+module app
+
+import std.fs
+import std.testing
+import std.time
+
+// Each test starts from a fresh simulated world: nothing one test scripts,
+// writes, prints or logs is seen by the next (DOC-SPEC 12; design 866).
+
+fn test_first_fills_its_world(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.equal(t.io.fs.read_string("f.txt").is_err(), want: true)
+  t.io.fs.write_string("f.txt", content: "one")?
+  testing.stdin(t.io, ["left over"])
+  testing.env(t.io, "K", value: "v")
+  testing.advance(t.io, time.seconds(5))
+  t.io.console.print("first")?
+  t.io.log.info("first")
+  t.equal(testing.printed(t.io), want: ["first"])
+  t.equal(testing.log_lines(t.io).len(), want: 1)
+  return Ok(())
+}
+
+fn test_second_sees_none_of_it(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.equal(t.io.fs.read_string("f.txt").is_err(), want: true)
+  t.equal(t.io.console.read_line(), want: Ok(None))
+  t.equal(t.io.env.get("K"), want: None)
+  t.equal(t.io.elapsed(), want: time.ns(0))
+  t.equal(testing.printed(t.io), want: [])
+  t.equal(testing.log_lines(t.io), want: [])
+  return Ok(())
+}

@@ -37,6 +37,15 @@ pub struct Options {
     pub tests: bool,
 }
 
+impl Options {
+    /// Whether the build runs on the simulated `Io`: a simulated program
+    /// build, or a test build (design 866 part 2, BK-104). Every emit-time
+    /// choice between the host and the simulated world reads this.
+    pub fn simulated(&self) -> bool {
+        self.simulate.is_some() || self.tests
+    }
+}
+
 /// The simulated `Io` a build gives `main` (design 715): its seed, and
 /// the file the run writes its trace to.
 #[derive(Clone, Debug)]

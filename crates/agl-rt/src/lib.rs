@@ -68,6 +68,19 @@ pub(crate) fn simulated() -> bool {
     false
 }
 
+/// Whether `main` is a compiled test's (design 866 part 2): a simulated
+/// world that keeps its prints and log lines for `std.testing` (BK-104).
+#[cfg(not(test))]
+pub(crate) fn testing() -> bool {
+    // SAFETY: an emitted constant.
+    unsafe { agl_simulated == 2 }
+}
+
+#[cfg(test)]
+pub(crate) fn testing() -> bool {
+    false
+}
+
 /// The scheduler's seed: the simulated `Io`'s, 0 for the real one (AR-11).
 #[cfg(not(test))]
 pub(crate) fn seed() -> u64 {
@@ -472,6 +485,11 @@ use sys::*;
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_print(s: *const Str) {
+    // A test's world keeps its prints (BK-104).
+    if testing() {
+        sim::script::entry::keep_printed(bytes(s));
+        return;
+    }
     if !put(1, bytes(s)) || !put(1, b"\n") {
         err(b"agl: standard output closed\n");
         die(2);
