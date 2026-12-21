@@ -1,0 +1,55 @@
+module app
+
+// The same tests fail compiled as under `agl test` (BK-101); a trap ends
+// only its own test, and a test after it still runs.
+
+fn test_equal_fails_then_goes_on(t: Test) {
+  t.equal(find(["a", "b"], "b"), want: Ok(0))
+  t.equal(find(["a", "b"], "a"), want: Ok(0))
+  t.equal(find([], "a"), want: Ok(0))
+}
+
+fn test_not_equal_fails(t: Test) {
+  t.not_equal(find(["a"], "a"), unwanted: Ok(0))
+}
+
+fn test_check_fails_then_fail_stops(t: Test) {
+  t.check(that: find(["a"], "a").is_err(), reason: "a is there")
+  t.fail("stopped after a check")
+}
+
+fn test_check_fails(t: Test) {
+  t.check(that: find([], "x").is_ok(), reason: "nothing to find")
+}
+
+fn test_fail_stops(t: Test) {
+  t.fail("stopped here")
+}
+
+fn test_err_fails(t: Test) -> Result<(), Missing> {
+  let i = find(["a"], "z")?
+  t.equal(i, want: 0)
+  return Ok(())
+}
+
+fn test_trap_ends_only_this_test(t: Test) {
+  let names: List<String> = []
+  assert !names.is_empty(), "no names"
+  t.equal(names.len(), want: 1)
+}
+
+fn test_check_fails_then_traps(t: Test) {
+  t.equal(1, want: 2)
+  assert false, "x"
+}
+
+// The test's own `requires` is checked when it is called, and fails.
+fn test_own_requires_fails(t: Test)
+  requires find(["a"], "a").is_err()
+{
+  t.equal(1, want: 1)
+}
+
+fn test_passes_after_the_failures(t: Test) {
+  t.equal(find(["a", "b", "c"], "c"), want: Ok(2))
+}

@@ -372,9 +372,13 @@ pub fn run_tests_in(
     interp.requires_checked = 0;
     interp.overflow_checked = 0;
     let mut run = TestRun::default();
-    for t in &prog.tests {
-        if opts.filter.is_some_and(|f| !t.name.contains(f)) || (t.integration && !opts.integration)
-        {
+    let tests: Vec<&agl_ir::TestFn> = if opts.integration {
+        prog.tests.iter().collect()
+    } else {
+        prog.unit_tests().collect()
+    };
+    for t in tests {
+        if opts.filter.is_some_and(|f| !t.name.contains(f)) {
             continue;
         }
         let mut seed = opts.seed;

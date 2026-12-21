@@ -47,6 +47,7 @@ mod sched;
 mod sim;
 mod stdin;
 mod stream;
+mod testing;
 mod text;
 mod time;
 mod trace;

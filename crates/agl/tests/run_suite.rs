@@ -27,6 +27,8 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+// reason: `output_within` and `spawn` are for the compiled suites.
+#[allow(dead_code)]
 mod common;
 
 use common::Scratch;

@@ -1,0 +1,41 @@
+module app
+
+// Every Test method the compiled mode builds, each passing (BK-101).
+
+fn test_equal_on_records_and_lists(t: Test) {
+  let c = Cart(items: [1, 2, 3], owner: "ann")
+  t.equal(c, want: Cart(items: [1, 2, 3], owner: "ann"))
+  t.equal(c.items, want: [1, 2, 3])
+  t.equal(total(c), want: 6)
+}
+
+fn test_equal_on_enums_and_options(t: Test) {
+  t.equal(quote(Cart(items: [], owner: "bo")), want: Unavailable)
+  t.equal(quote(Cart(items: [4], owner: "bo")), want: Priced(total: 4, note: "bo"))
+  t.equal([1, 2].first(), want: Some(1))
+}
+
+fn test_equal_on_maps(t: Test) {
+  let m = Map.from([("a", 1), ("b", 2)])
+  t.equal(m, want: Map.from([("b", 2), ("a", 1)]))
+  t.equal(m.get("a"), want: Some(1))
+}
+
+fn test_not_equal_and_check(t: Test) {
+  t.not_equal(total(Cart(items: [1], owner: "c")), unwanted: 2)
+  t.check(that: total(Cart(items: [], owner: "c")) == 0, reason: "empty cart is zero")
+}
+
+// The test's own `ensures` is checked when it returns, and holds.
+fn test_own_ensures_holds(t: Test) -> Result<(), Quote>
+  ensures result.is_ok()
+{
+  t.equal(total(Cart(items: [2, 3], owner: "e")), want: 5)
+  return Ok(())
+}
+
+fn test_returns_ok(t: Test) -> Result<(), Quote> {
+  let q = quote(Cart(items: [5], owner: "d"))
+  t.equal(q, want: Priced(total: 5, note: "d"))
+  return Ok(())
+}

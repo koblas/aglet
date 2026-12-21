@@ -27,6 +27,7 @@ mod seq;
 mod stream;
 mod sum;
 mod task;
+mod testing;
 mod text;
 mod tree;
 
@@ -337,19 +338,39 @@ struct Module<'p> {
     /// while its body was emitted (BK-63); set anywhere else, the module
     /// is refused, so the sentinel never fails open as site 0.
     dynamic_baked: bool,
+    /// The function a constant's initializer and a helper are emitted
+    /// as part of: `main`, or in a test build the first test.
+    anchor: FuncId,
 }
 
 pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
-    let Some(main) = prog.main else {
-        return no("a program with no `main`", None);
-    };
     let lams = closure::lams(prog);
     let consts = konst::funcs(prog);
+    let tests = opts.tests;
     let mut m = Module::new(prog, opts, &lams, &consts);
-    m.queue = vec![main.func, main.show_err];
-    m.seen = HashSet::from([main.func, main.show_err]);
-    m.drain()?;
-    m.driver(main.func, main.show_err)?;
+    if tests {
+        // Every unit test and doc example, in order (design 866).
+        let roots: Vec<FuncId> = prog.unit_tests().map(|t| t.func).collect();
+        m.anchor = prog
+            .main
+            .map(|x| x.func)
+            .or(roots.first().copied())
+            .unwrap_or(0);
+        // Popped last first: the first test's refusal is the one reported.
+        m.queue = roots.iter().rev().copied().collect();
+        m.seen = roots.iter().copied().collect();
+        m.drain()?;
+        m.test_driver(&roots)?;
+    } else {
+        let Some(main) = prog.main else {
+            return no("a program with no `main`", None);
+        };
+        m.anchor = main.func;
+        m.queue = vec![main.func, main.show_err];
+        m.seen = HashSet::from([main.func, main.show_err]);
+        m.drain()?;
+        m.driver(main.func, main.show_err)?;
+    }
     m.drain()?;
     m.globals = m.release_globals()?;
     m.drain()?;
@@ -394,6 +415,7 @@ impl<'p> Module<'p> {
             globals: String::new(),
             spawns: 0,
             dynamic_baked: false,
+            anchor: 0,
         }
     }
 
@@ -499,6 +521,7 @@ impl<'p> Module<'p> {
                 format!("fn({}) -> {}", ps.join(", "), self.show_ty(r))
             }
             ValTy::Io => "Io".into(),
+            ValTy::Test => "Test".into(),
             ValTy::Group => "Group".into(),
             ValTy::Task(t) => format!("Task<{}>", self.show_ty(t)),
             ValTy::Sender(t) => format!("Sender<{}>", self.show_ty(t)),
@@ -632,6 +655,7 @@ impl<'p> Module<'p> {
             | ValTy::Map(..)
             | ValTy::Set(_)
             | ValTy::Io
+            | ValTy::Test
             | ValTy::Group
             | ValTy::Task(_)
             | ValTy::Sender(_)
@@ -814,7 +838,13 @@ impl<'p> Module<'p> {
             i64_of(self.opts.calls),
             i64_of(self.opts.stack_bytes)
         );
-        head.push_str(&simulate_globals(self.opts.simulate.as_ref()));
+        if self.opts.tests && self.opts.simulate.is_none() {
+            // A test runs in a simulated world under seed 0, as `agl
+            // test`'s default, and writes no trace (design 866).
+            head.push_str("@agl_simulated = constant i8 1\n@agl_seed = constant i64 0\n@agl_trace_path = constant ptr null\n\n");
+        } else {
+            head.push_str(&simulate_globals(self.opts.simulate.as_ref()));
+        }
         head.push_str(RUNTIME_DECLS);
         for name in &self.intrinsics {
             head.push_str(name);
@@ -1033,6 +1063,10 @@ declare void @agl_rt_trap_c(ptr, ptr, i32)
 declare void @agl_rt_stop(ptr, i32)
 declare i64 @agl_rt_pow(i64, i64, ptr)
 declare void @agl_rt_report_err(ptr, ptr, i32)
+declare i64 @agl_rt_test_index(i64)
+declare void @agl_rt_test_failed(i32, ptr, ptr)
+declare void @agl_rt_test_fail(i32, ptr) noreturn
+declare i32 @agl_rt_test_end(i32)
 declare void @agl_rt_show_float(ptr, double, i32)
 declare void @agl_rt_debug_float(ptr, double, i32)
 declare i1 @agl_rt_parse_float(ptr, ptr)
@@ -2019,6 +2053,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 Ok(out)
             }
             ValTy::Int(_) | ValTy::Bool | ValTy::Unit => self.show(v, None),
+            // A test's own contract shows its `Test` parameter (design 866).
+            ValTy::Test => Ok(self.lit(b"Test")),
             ValTy::Duration => {
                 let a = format!("i64 {}, i32 1", v.op);
                 self.text_call("agl_rt_show_duration", &a, ValTy::Str)
@@ -2865,7 +2901,15 @@ impl<'m, 'p> Fn<'m, 'p> {
                     });
                 }
                 let t = self.t();
-                let how = if signed(*from) { "sext" } else { "zext" };
+                // A refinement's range can fit a narrower type than its
+                // base's (`Int32(b)` of a `Byte`): every value survives.
+                let how = if fb > tb {
+                    "trunc"
+                } else if signed(*from) {
+                    "sext"
+                } else {
+                    "zext"
+                };
                 self.line(&format!("{t} = {how} i{fb} {} to i{tb}", v.op));
                 Ok(V {
                     op: t,
@@ -2880,6 +2924,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             } => self.construct(*ty, *targs, *variant, args, want),
             Expr::Field { base, name, loc } => {
                 let b = self.expr(base, None)?;
+                if b.ty == ValTy::Test {
+                    return no(format!("`t.{name}`"), Some(*loc));
+                }
                 // `io.console`, `g.io`: the same scope (DOC-SPEC 15
                 // Capability row; a group's record starts with its scope).
                 if b.ty == ValTy::Io || (b.ty == ValTy::Group && name == "io") {
@@ -3242,6 +3289,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Unsupported { what, loc } => no(what.clone(), Some(*loc)),
             Expr::Todo(loc) => no("`todo()`", Some(*loc)),
+            Expr::Test {
+                op,
+                test,
+                args,
+                loc,
+            } => self.test_op(*op, test, args, *loc),
             Expr::Move(p) if p.fields.is_empty() => {
                 let t = self.slot_ty(p.root);
                 let v = self.load_slot(p.root, &t)?;
@@ -5238,6 +5291,7 @@ mod tests {
         stack_bytes: 1 << 20,
         naive_counts: false,
         simulate: None,
+        tests: false,
     };
 
     /// `body` (after `module app`) lowered and emitted, on a large

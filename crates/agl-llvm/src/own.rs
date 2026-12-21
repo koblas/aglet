@@ -134,6 +134,7 @@ fn is_handle(t: &ValTy) -> bool {
     matches!(
         t,
         ValTy::Io
+            | ValTy::Test
             | ValTy::Group
             | ValTy::Task(_)
             | ValTy::Sender(_)
@@ -220,6 +221,7 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
             // A task is released at its group's end; what a handle holds
             // is the handle's.
             ValTy::Io
+            | ValTy::Test
             | ValTy::Group
             | ValTy::Task(_)
             | ValTy::Sender(_)

@@ -31,6 +31,10 @@ pub struct Options {
     /// Runs `main` under the simulated `Io` instead of the real one
     /// (design 715); no command sets it, only the `run/` suite.
     pub simulate: Option<Simulate>,
+    /// Builds the test executable instead (design 866, BK-101): every
+    /// non-integration test is a root, and `main` runs the one `argv[1]`
+    /// names under a simulated `Io` with seed 0. No command sets it.
+    pub tests: bool,
 }
 
 /// The simulated `Io` a build gives `main` (design 715): its seed, and

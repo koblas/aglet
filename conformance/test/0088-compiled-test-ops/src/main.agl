@@ -1,0 +1,22 @@
+module app
+
+pub type Cart = { items: List<Int>, owner: String }
+
+pub type Quote =
+  | Priced(total: Int, note: String)
+  | Unavailable
+
+pub fn total(c: Cart) -> Int {
+  var sum = 0
+  for n in c.items {
+    sum = sum + n
+  }
+  return sum
+}
+
+pub fn quote(c: Cart) -> Quote {
+  if c.items.is_empty() {
+    return Unavailable
+  }
+  return Priced(total: total(c), note: c.owner)
+}

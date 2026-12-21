@@ -49,6 +49,7 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         // A `rand.Secure` is the `Rand` it was built from (design 736).
         Ty::Named(Def::Std("rand", "Secure"), _) => ValTy::Io,
         Ty::Named(Def::Prelude("Group"), _) => ValTy::Group,
+        Ty::Named(Def::Prelude("Test"), _) => ValTy::Test,
         Ty::Named(
             d @ (Def::Prelude("Task" | "Sender" | "Receiver") | Def::Std("task", "Locked")),
             args,

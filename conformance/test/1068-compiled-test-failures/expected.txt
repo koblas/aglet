@@ -1,0 +1,34 @@
+FAIL  app.test_equal_fails_then_goes_on
+      src/main_test.agl:7:3: t.equal: the values differ
+          got:  Ok(1)
+          want: Ok(0)
+      src/main_test.agl:9:3: t.equal: the values differ
+          got:  Err(Missing("a"))
+          want: Ok(0)
+FAIL  app.test_not_equal_fails
+      src/main_test.agl:13:3: t.not_equal: the values are equal
+          got:  Ok(0)
+FAIL  app.test_check_fails_then_fail_stops
+      src/main_test.agl:17:3: t.check: a is there
+      src/main_test.agl:18:3: t.fail: stopped after a check
+FAIL  app.test_check_fails
+      src/main_test.agl:22:3: t.check: nothing to find
+FAIL  app.test_fail_stops
+      src/main_test.agl:26:3: t.fail: stopped here
+FAIL  app.test_err_fails
+      returned Err(Missing("z"))
+        return trace:
+          src/main.agl:13:10       Err(…)
+          src/main_test.agl:30:27  ?
+FAIL  app.test_trap_ends_only_this_test
+      src/main_test.agl:37:3: trap Assertion: no names
+FAIL  app.test_check_fails_then_traps
+      src/main_test.agl:42:3: t.equal: the values differ
+          got:  1
+          want: 2
+      src/main_test.agl:43:3: trap Assertion: x
+FAIL  app.test_own_requires_fails
+      src/main_test.agl:47:1: trap Contract: `requires find(["a"], "a").is_err()` is false; t = Test
+ok    app.test_passes_after_the_failures
+
+10 tests: 1 passed, 9 failed
