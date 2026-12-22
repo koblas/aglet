@@ -15,8 +15,10 @@ doctest = false
 
 # The workspace forbids `unsafe`; the runtime is the C boundary, so it
 # allows it and keeps every other workspace lint.
+# `agl_audit` is set by that build script in a debug build.
 [lints.rust]
 unsafe_code = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(agl_audit)'] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

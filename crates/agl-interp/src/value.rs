@@ -5,6 +5,7 @@
 
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
+use crate::world::WorldRef;
 use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
@@ -52,10 +53,10 @@ pub(crate) enum Value {
     /// so the last copy's release is exact (design 045, IMP-20).
     Sender(Arc<crate::sched::End>),
     Receiver(Arc<crate::sched::End>),
-    /// A `Task<T>`, by its id in the scheduler.
-    Task(u32),
-    /// A `task.Locked<T>`, by its cell's index.
-    Locked(u32),
+    /// A `Task<T>`: a counted handle of its record in the scheduler.
+    Task(Arc<crate::sched::TaskId>),
+    /// A `task.Locked<T>`: a counted handle of its cell.
+    Locked(Arc<crate::sched::CellId>),
 }
 
 /// Which capability a [`Value::Cap`] is (DOC-SPEC 8).
@@ -91,18 +92,18 @@ pub(crate) struct Cap {
     /// The hosts a `Net` may reach, lower case; `None` for every host
     /// (decision NH-4).
     pub(crate) hosts: Option<Arc<[String]>>,
-    /// The world it acts on: 0 for the test's, `k` for the `k`th that
-    /// `t.simulated` made (DOC-SPEC 11; decision TS-R1).
-    pub(crate) world: u32,
+    /// The world it acts on: the test's, or one that `t.simulated` made
+    /// (DOC-SPEC 11; decision TS-R1).
+    pub(crate) world: WorldRef,
 }
 
 impl Cap {
     pub(crate) fn of(kind: CapKind, scope: u32) -> Value {
-        Cap::of_in(kind, scope, 0)
+        Cap::of_in(kind, scope, WorldRef::default())
     }
 
     /// A capability of world `world`.
-    pub(crate) fn of_in(kind: CapKind, scope: u32, world: u32) -> Value {
+    pub(crate) fn of_in(kind: CapKind, scope: u32, world: WorldRef) -> Value {
         Value::Cap(Arc::new(Cap {
             kind,
             scope,
@@ -798,11 +799,11 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             Value::Receiver(e) => {
                 let _ = write!(out, "<Receiver {}>", e.chan);
             }
-            Value::Task(id) => {
-                let _ = write!(out, "<Task {id}>");
+            Value::Task(t) => {
+                let _ = write!(out, "<Task {}>", t.0);
             }
-            Value::Locked(id) => {
-                let _ = write!(out, "<Locked {id}>");
+            Value::Locked(c) => {
+                let _ = write!(out, "<Locked {}>", c.0);
             }
             Value::Test => out.push_str("Test"),
             Value::Duration(ns) => out.push_str(&crate::world::debug_duration(*ns)),

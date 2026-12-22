@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["30000000"], "what": "sieve of Eratosthenes over a List of Bool: indexed reads and writes"}

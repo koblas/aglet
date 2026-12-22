@@ -1,0 +1,98 @@
+# The benchmark suite
+
+Standard programs that measure how fast code built with `agl build` runs, each beside a Go
+program that does the same work, so a number reads as a ratio to Go. The suite also times the
+compiler itself: `agl check` and `agl build` of every program. None of this is a conformance case.
+
+| Benchmark | What it exercises |
+| --- | --- |
+| `binary-trees` | Building and walking complete binary trees: allocation and reference counting |
+| `fib` | Naive recursive Fibonacci: function calls and integer adds |
+| `file-io` | Writing 3M generated lines to a file, reading them back line by line |
+| `nbody` | The n-body simulation: `Float` arithmetic and square roots over a list |
+| `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined and 400 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926) |
+| `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
+| `sort` | Sorting generated integers with the standard library sort |
+| `strings` | Building, splitting, upper-casing and joining 2M generated words |
+| `tasks` | A ring of 100 tasks passing a token through channels, then a fan-out and fan-in |
+| `word-count` | Counting generated words in a `Map<String, Int>` |
+
+## Running it
+
+Run from the repository root. It needs Go, and `redis-benchmark` for `net-pong` (`brew install
+redis`, or `apt install redis-tools`; or pass `--no-server`).
+
+```
+cargo build --release -p agl
+bench/run.py --agl target/release/agl --out results.json
+```
+
+`run.py` builds every benchmark with the `agl` given and with Go, runs each program once per round
+(`--runs`, default 5) and prints a table of medians: AGL time, AGL build time, Go time and the ratio.
+`--out` writes every metric as JSON: wall and CPU seconds, peak memory, `agl check` and `agl build`
+seconds, the checksum line, and for `net-pong` requests per second and host calls per request at
+each load. `--only fib,sort` runs a few. It exits 1 when a program fails, or when the AGL and Go
+lines of a benchmark differ.
+
+To measure a change, build `agl` before and after, copy each binary out of `target/`, and pass both:
+
+```
+bench/run.py --agl OLD --agl-b NEW --out ab.json
+bench/compare.py ab.json
+```
+
+The programs of both run in turn, round by round, so load on the machine hits them alike. The
+runtime is linked into `agl` itself (`agl-llvm`'s `RUNTIME`), so the binary decides which runtime a
+program gets. `compare.py` prints what moved and exits 1 when a metric passed its bound (the table
+is in its docstring): CPU time 15% higher, peak memory 20% higher, build or check 25% higher,
+requests per second 30% lower, or host calls per request 10% higher. `compare.py NEW.json --base
+OLD.json` compares two separate runs, for example two CI artifacts, though less sharply.
+
+On macOS and Linux, `net-pong` loads `syscalls.c` or `syscalls_linux.c` into the AGL server to
+count its poller polls, blocking waits, filter changes, `recv` and `send`. Those counts barely move
+with load, so they are the sharpest signal for runtime I/O changes. At `93599723` a request at 50
+clients took 5.5 zero-timeout polls of about 11 µs each, and that was the whole of the #911 cap.
+
+Two loads ask what a connection costs while it does nothing: `c400` (400 clients) and `c50idle400`
+(50 clients while `run.py` holds 400 more connections open, each answered once and then silent).
+Host calls per request miss that cost: at `626ac44f` they stayed flat while 400 idle connections took
+50 clients from about 60,000 requests a second to 7,000, all of it scheduler time (#926). Read the
+requests per second of both against `c50` of the same run. `run.py` raises its soft limit on open files to 2,048 for them.
+
+## In CI
+
+`.github/workflows/bench.yml` runs the suite on a Linux runner and keeps `results.json`, the table
+and any comparison as an artifact named `bench-<commit>-<event>` for 90 days. The job summary shows
+the tables.
+
+- **Push to `main`** that touches `crates/` or `bench/`: records `main`.
+- **Pull requests** that touch `agl-rt`, `agl-llvm`, `agl-ir` or `bench/`: the merge base against the
+  head, and `compare.py` fails the check on a regression. Not a required check.
+- **Weekly** (Monday) and **by hand** from the Actions tab: `main` a week ago, or a `base` commit you
+  give, against `main` now. A regression opens an issue labelled `perf`, or comments on the open one.
+
+## Adding a benchmark
+
+One directory per benchmark, `bench/suite/<name>/`:
+
+| File | Holds |
+| --- | --- |
+| `agl.toml`, `src/main.agl` | The AGL program; the package name and the `module` line match the directory (`-` becomes `_`) |
+| `go/go.mod`, `go/main.go` | The Go program, module `bench`, standard library only |
+| `bench.json` | How to run it: `{"kind": "cpu", "args": ["<size>"], "what": "<one line>"}` |
+
+The rules every benchmark keeps:
+
+- **One size argument.** Both programs read the size from their first argument. `bench.json` gives
+  the size the suite runs, chosen so the built AGL program takes 0.3 to 2 seconds on a laptop.
+- **One checksum line.** Both programs print exactly one line, the same for AGL and Go: a value that
+  depends on all the work, so no compiler can skip it.
+- **No clock, no randomness from the host.** Inputs come from a fixed generator in the program (a
+  linear congruential one: `x = (x * 1103515245 + 12345) % 2147483648`), so every run does the
+  same work.
+- **The same algorithm.** The Go program is a plain translation: the same data structures as far
+  as Go has them, no tricks AGL cannot do. The point is the ratio, not Go's best.
+- **Standard library only**, in both.
+
+`kind` is `cpu` for a program that runs and exits. `server` is a program that listens on the port
+given as its argument and answers RESP PING; `run.py` drives it with `redis-benchmark`.

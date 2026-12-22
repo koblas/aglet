@@ -17,6 +17,7 @@ use crate::eval::{Eval, Interp, internal};
 use crate::host::fs::{Staged, fault, read_some};
 use crate::host::poll::JobId;
 use crate::value::{ResId, Text, Value};
+use crate::world::WorldRef;
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
 use rustix::fd::OwnedFd;
 use rustix::io::Errno;
@@ -99,7 +100,7 @@ enum Snk {
         shown: String,
         staged: Vec<u8>,
         /// The world whose file system it publishes to (TS-R1).
-        world: u32,
+        world: WorldRef,
     },
     /// Another writer, which this one owns.
     Writer(Arc<ResId>),
@@ -194,7 +195,7 @@ pub(crate) fn file_writer(i: &mut Interp<'_>, at: String, shown: String) -> Valu
         at,
         shown,
         staged: Vec::new(),
-        world: i.world.current,
+        world: i.world.current.clone(),
     };
     alloc(i, Res::Writer(Writer::over(sink, BUFFER)))
 }
@@ -1015,11 +1016,10 @@ mod tests {
         let inner = w.alloc(reader(Src::Memory(Memory { data, pos: 0 })));
         let outer = w.alloc(reader(Src::Reader(inner)));
         w.sweep();
-        assert!(w.res.iter().all(|s| s.res.is_some()));
+        assert!(w.res.iter().all(|(_, s)| s.res.is_some()));
         drop(outer);
         w.sweep();
-        assert!(w.res.iter().all(|s| s.res.is_none()));
-        // Both slots are empty and unheld: the walk visits neither again.
+        assert_eq!(w.res.held(), 0);
         assert!(w.live_res.is_empty());
     }
 
@@ -1045,7 +1045,7 @@ mod tests {
         assert_eq!(w.live_res, vec![0, 1]);
         w.sweep();
         assert_eq!(w.live_res, vec![0]);
-        assert!(w.res.get(1).is_some_and(|s| s.res.is_none()));
+        assert!(w.res.get(1).is_none());
         drop(held);
         w.sweep();
         assert!(w.live_res.is_empty());

@@ -1784,3 +1784,184 @@ fn check_a_file_under_a_hidden_directory_alone() {
         "{out}"
     );
 }
+
+/// A package past the size `agl` keeps results from: one function in
+/// `src/main.agl`, its test, and the rest beside it.
+fn large_package(name: &str) -> PathBuf {
+    use std::fmt::Write as _;
+    let mut many = String::from("module app\n");
+    for i in 0..1300 {
+        let _ = write!(
+            many,
+            "\nfn f{i}(n: Int) -> Int {{\n  let r = n + {i}\n  return r\n}}\n"
+        );
+    }
+    assert!(many.len() > 64 * 1024);
+    let test = "module app\n\nfn test_one(t: Test) {\n  t.equal(one(), want: 1)\n}\n";
+    let files = [
+        ("src/main.agl", MAIN),
+        ("src/main_test.agl", test),
+        ("src/many.agl", &many),
+    ];
+    package(name, &files)
+}
+
+const MAIN: &str = "module app\n\nfn one() -> Int {\n  let r = f1(0)\n  return r\n}\n";
+
+/// `agl <args>` in the package `at` with the cache directory `cache`.
+fn agl_keeping(args: &[&str], at: &Path, cache: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(args)
+        .current_dir(at)
+        .env("AGL_CACHE_DIR", cache)
+        .output()
+        .expect("run agl")
+}
+
+#[test]
+fn check_keeps_results_of_a_large_package_only() {
+    let d = large_package("cache-large");
+    let cache = dir("cache-large-kept").join("made/on/demand");
+    let clean = agl_keeping(&["check"], &d, &cache);
+    assert_eq!(code(&clean), 0, "{clean:?}");
+    let kept = names(&cache);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert!(kept[0].starts_with("check-"), "{kept:?}");
+    let whole = std::fs::read(cache.join(&kept[0])).expect("read");
+
+    // Reused, by the commands that lower too: nothing changed to write.
+    for args in [&["check"][..], &["test"], &["check", "src/main.agl"]] {
+        let o = agl_keeping(args, &d, &cache);
+        assert_eq!(code(&o), 0, "{o:?}");
+        assert_eq!(names(&cache), kept);
+        assert!(std::fs::read(cache.join(&kept[0])).expect("read") == whole);
+    }
+
+    std::fs::write(d.join("src/main.agl"), MAIN.replace("f1(0)", "f1(\"0\")")).expect("write");
+    let warm = agl_keeping(&["check"], &d, &cache);
+    assert_eq!(code(&warm), 1);
+    let scratch = agl_keeping(&["check"], &d, Path::new(""));
+    assert_eq!(warm.stdout, scratch.stdout);
+
+    // A file that is no cache of this build is written anew.
+    std::fs::write(cache.join(&kept[0]), "not a cache").expect("write");
+    std::fs::write(d.join("src/main.agl"), MAIN).expect("write");
+    assert_eq!(code(&agl_keeping(&["check"], &d, &cache)), 0);
+    assert_eq!(names(&cache), kept);
+
+    // A run of the tests keeps results as a check does.
+    std::fs::remove_file(cache.join(&kept[0])).expect("remove");
+    assert_eq!(code(&agl_keeping(&["test"], &d, &cache)), 0);
+    assert_eq!(names(&cache), kept);
+
+    let small = package("cache-small", &[("src/main.agl", CANONICAL_APP)]);
+    let cache = dir("cache-small-kept").join("cache");
+    assert_eq!(code(&agl_keeping(&["check"], &small, &cache)), 0);
+    assert!(!cache.exists());
+}
+
+const CANONICAL_APP: &str = "module app\n\nfn f(a: Int) -> Int {\n  a + 1\n}\n";
+
+#[test]
+fn check_works_with_no_place_to_keep_results() {
+    let d = large_package("cache-nowhere");
+    let file = dir("cache-nowhere-kept").join("file");
+    std::fs::write(&file, "").expect("write");
+    for cache in [&file, &file.join("below"), Path::new("")] {
+        let o = agl_keeping(&["check"], &d, cache);
+        assert_eq!(code(&o), 0, "{o:?}");
+        assert!(o.stdout.is_empty() && o.stderr.is_empty(), "{o:?}");
+    }
+    assert_eq!(read(&file), "");
+    assert_eq!(names(&d), ["agl.toml", "src"]);
+}
+
+#[test]
+fn a_write_removes_what_no_run_wrote_for_30_days() {
+    let d = large_package("cache-old");
+    let cache = dir("cache-old-kept");
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    let old = ["check-0123456789abcdef", "check-0123456789abcdef.12.tmp"];
+    // Too young, or not a name `agl` gives a file.
+    let stay = [
+        "check-0123456789abcde",
+        "check-0123456789abcdef.12",
+        "check-0123456789abcdef.12.tmp.bak",
+        "check-0123456789abcdef.tmp",
+        "check-0123456789abcdef.x.tmp",
+        "check-0123456789abcdefg",
+        "check-fedcba9876543210",
+        "check-links.sh",
+        "other",
+    ];
+    for name in old.iter().chain(&stay) {
+        let days = if *name == "check-fedcba9876543210" {
+            29
+        } else {
+            31
+        };
+        let f = std::fs::File::create(cache.join(name)).expect("create");
+        f.set_modified(std::time::SystemTime::now() - days * day)
+            .expect("set the time");
+    }
+    assert_eq!(code(&agl_keeping(&["check"], &d, &cache)), 0);
+    let left = names(&cache);
+    assert_eq!(left.len(), stay.len() + 1, "{left:?}");
+    for name in stay {
+        assert!(left.iter().any(|l| l == name), "{name}: {left:?}");
+    }
+}
+
+/// The name `agl` gives the results it keeps of the package `d`, learnt
+/// from a check that keeps them in `cache`, where the file is removed.
+fn kept_at(d: &Path, cache: &Path) -> PathBuf {
+    assert_eq!(code(&agl_keeping(&["check"], d, cache)), 0);
+    let kept = names(cache);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    let at = cache.join(kept.first().expect("a name"));
+    std::fs::remove_file(&at).expect("remove");
+    at
+}
+
+#[test]
+fn a_write_that_fails_leaves_no_temporary_file() {
+    let d = large_package("cache-blocked");
+    let cache = dir("cache-blocked-kept");
+    let at = kept_at(&d, &cache);
+    std::fs::create_dir(&at).expect("mkdir");
+    let o = agl_keeping(&["check"], &d, &cache);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(o.stdout.is_empty() && o.stderr.is_empty(), "{o:?}");
+    assert_eq!(names(&cache).len(), 1, "{:?}", names(&cache));
+    assert!(at.is_dir());
+}
+
+/// Opening a pipe that nothing writes to waits for ever.
+#[cfg(unix)]
+#[test]
+fn a_pipe_in_place_of_the_kept_results_is_not_read() {
+    let d = large_package("cache-pipe");
+    let cache = dir("cache-pipe-kept");
+    let at = kept_at(&d, &cache);
+    let made = Command::new("mkfifo").arg(&at).status().expect("mkfifo");
+    assert!(made.success());
+    let mut child = Command::new(env!("CARGO_BIN_EXE_agl"))
+        .arg("check")
+        .current_dir(&d)
+        .env("AGL_CACHE_DIR", &cache)
+        .spawn()
+        .expect("run agl");
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("wait") {
+            break status;
+        }
+        if std::time::Instant::now() > end {
+            child.kill().expect("kill");
+            panic!("agl still waits on the pipe");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    assert!(status.success());
+    assert!(at.is_file(), "written in its place");
+}

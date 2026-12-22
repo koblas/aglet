@@ -8,14 +8,17 @@
 //!
 //! A channel is a [`Chan`] record; `Sender` and `Receiver` are each a
 //! pointer to a counted [`End`] whose copies share it. The record has its
-//! own count of references: an end, an entry of the pending-timer list.
+//! own count of references: an end, an entry of the pending-timer heap.
 //! A message is `size` bytes copied in and out; the record releases what
 //! is left in its buffer when it goes.
 
 use crate::count::{self, Drop};
 use crate::sys;
+use crate::wake::{Heap, NOWHERE, Timed, Waiters};
 
-/// A channel (`agl-interp` `sched.rs` `Chan`).
+/// A channel (`agl-interp` `sched.rs` `Chan`). What may end a wait on it
+/// changes only here, where each change wakes the tasks it may let go on
+/// (design 926).
 #[repr(C)]
 pub(crate) struct Chan {
     /// In creation order from 0, never reused: what a deadlock report
@@ -30,13 +33,20 @@ pub(crate) struct Chan {
     /// The ring buffer, `room` messages, grown on demand up to `cap`.
     buf: *mut u8,
     room: usize,
-    pub(crate) closed: bool,
+    closed: bool,
     /// Live `Sender` ends and `Receiver` ends.
-    pub(crate) senders: usize,
-    pub(crate) receivers: usize,
+    senders: usize,
+    receivers: usize,
     /// `Clock.after`'s pending timer: a live sender until it fires (TK-11).
-    pub(crate) timer: Option<i64>,
-    /// The ends and timer-list entries that reach the record.
+    timer: Option<i64>,
+    /// The heap its pending timer is in, which holds the record, and its
+    /// place there.
+    timers: *mut Heap<Chan>,
+    timer_at: usize,
+    /// The tasks parked to receive, and to send.
+    to_recv: Waiters,
+    to_send: Waiters,
+    /// The ends and the timer-heap entry that reach the record.
     refs: usize,
     /// Releases one buffered message, given a pointer to it.
     release: Drop,
@@ -113,6 +123,10 @@ impl Chan {
                 senders: 0,
                 receivers: 0,
                 timer: None,
+                timers: core::ptr::null_mut(),
+                timer_at: NOWHERE,
+                to_recv: Waiters::new(),
+                to_send: Waiters::new(),
                 refs: 0,
                 release,
             });
@@ -120,8 +134,34 @@ impl Chan {
         c
     }
 
+    /// Whether nothing more can come: no `Sender` and no pending timer.
     pub(crate) fn no_sender(&self) -> bool {
         self.senders == 0 && self.timer.is_none()
+    }
+
+    /// Whether no `Receiver` is left.
+    pub(crate) fn no_receiver(&self) -> bool {
+        self.receivers == 0
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    /// When its pending timer fires, if it has one that can still be
+    /// seen: a debug build's check of the heap.
+    // reason: the one caller is in a debug build's runtime.
+    #[cfg_attr(not(agl_audit), allow(dead_code))]
+    pub(crate) fn seen_timer(&self) -> Option<i64> {
+        self.timer.filter(|_| self.receivers > 0)
+    }
+
+    /// `Sender.close`: every `send` gives `Err(Closed)`, and every `recv`
+    /// `None` once the queue is empty.
+    pub(crate) fn close(&mut self) {
+        self.closed = true;
+        self.to_recv.wake();
+        self.to_send.wake();
     }
 
     /// Whether a `recv` can complete now.
@@ -180,6 +220,7 @@ impl Chan {
         // SAFETY: a free slot of `size` bytes; `m` holds a message.
         unsafe { core::ptr::copy_nonoverlapping(m, to, self.size) };
         self.len += 1;
+        self.to_recv.wake();
     }
 
     /// How many messages are queued.
@@ -197,6 +238,7 @@ impl Chan {
         unsafe { core::ptr::copy_nonoverlapping(from, out, self.size) };
         self.head = (self.head + 1) % self.room;
         self.len -= 1;
+        self.to_send.wake();
         true
     }
 
@@ -206,6 +248,7 @@ impl Chan {
             let m = self.at(self.head);
             self.head = (self.head + 1) % self.room;
             self.len -= 1;
+            self.to_send.wake();
             if let Some(r) = self.release {
                 r(m);
             }
@@ -222,8 +265,25 @@ impl Chan {
     }
 }
 
+/// The pending timers by instant, then in the order made. Which of two due
+/// together fires first shows nowhere: each queues into a channel of its
+/// own (TK-4).
+impl Timed for Chan {
+    type Key = (i64, u64);
+
+    unsafe fn key(c: *mut Chan) -> (i64, u64) {
+        // SAFETY: the caller's; a listed channel has a timer.
+        unsafe { ((*c).timer.unwrap_or(i64::MAX), (*c).id) }
+    }
+
+    unsafe fn place(c: *mut Chan) -> *mut usize {
+        // SAFETY: the caller's.
+        unsafe { &raw mut (*c).timer_at }
+    }
+}
+
 /// One more reference to channel `c`.
-fn hold(c: *mut Chan) {
+pub(crate) fn hold(c: *mut Chan) {
     // SAFETY: a live record.
     unsafe { (*c).refs += 1 };
 }
@@ -279,45 +339,86 @@ pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
     unsafe {
         if (*e).sender {
             (*c).senders = (*c).senders.saturating_sub(1);
+            if (*c).no_sender() {
+                (*c).to_recv.wake();
+            }
         } else {
             (*c).receivers = (*c).receivers.saturating_sub(1);
-            #[cfg(not(test))]
-            if (*c).receivers == 0 && (*c).timer.is_some() {
-                crate::sched::run::timer_gone();
+            if (*c).no_receiver() {
+                (*c).to_send.wake();
+                stop_timer(c);
             }
         }
     }
     unhold(c);
 }
 
-/// A pending timer's turn at a decision at `now` (`World::fire_timers`):
-/// one whose `Receiver` is gone is dropped (TK-18); a due one queues its
-/// `Instant`. False when the entry leaves the list, which the caller then
-/// drops its reference for.
-pub(crate) fn fire(c: *mut Chan, now: i64) -> bool {
-    // SAFETY: a listed timer's record is live: the list holds it.
-    let ch = unsafe { &mut *c };
-    if ch.receivers == 0 {
-        ch.timer = None;
-        return false;
-    }
-    match ch.timer {
-        Some(t) if t <= now => {
-            ch.push((&raw const t).cast());
-            ch.timer = None;
-            false
-        }
-        Some(_) => true,
-        None => false,
+/// Gives live channel `c` a timer that fires at `at`, pending in `timers`,
+/// which stays at its address and holds the record until the timer fires
+/// or stops.
+pub(crate) fn start_timer(c: *mut Chan, timers: *mut Heap<Chan>, at: i64) {
+    hold(c);
+    // SAFETY: the caller's; the record is now held.
+    unsafe {
+        (*c).timer = Some(at);
+        (*c).timers = timers;
+        (*timers).insert(c);
     }
 }
 
-/// When pending timer `c` fires, if after `now` and it can still be
-/// seen.
-pub(crate) fn timer_after(c: *const Chan, now: i64) -> Option<i64> {
-    // SAFETY: as in [`fire`].
-    let ch = unsafe { &*c };
-    ch.timer.filter(|t| *t > now && ch.receivers > 0)
+/// Channel `c`'s pending timer, if it has one, never fires: its last
+/// `Receiver` went (TK-18), or the program ends.
+fn stop_timer(c: *mut Chan) {
+    // SAFETY: a live record, and the heap its timer is in; the reference
+    // dropped is the heap's.
+    unsafe {
+        if (*c).timer.take().is_some() && (*(*c).timers).remove(c) {
+            unhold(c);
+        }
+    }
+}
+
+/// Takes each timer due at `now` out of `timers`, its `Instant` queued in
+/// its channel (`World::fire_timers`; TK-4).
+pub(crate) fn fire_due(timers: &mut Heap<Chan>, now: i64) {
+    while let Some((c, (at, _))) = timers.first()
+        && at <= now
+    {
+        timers.remove(c);
+        // SAFETY: the heap's reference, dropped last, holds the record.
+        unsafe {
+            (*c).timer = None;
+            // The push wakes the receivers, for the timer's going too.
+            (*c).push((&raw const at).cast());
+        }
+        unhold(c);
+    }
+}
+
+/// Stops every timer in `timers` and frees the heap.
+pub(crate) fn stop_timers(timers: &mut Heap<Chan>) {
+    while let Some((c, _)) = timers.first() {
+        stop_timer(c);
+    }
+    timers.free();
+}
+
+/// The list of the tasks parked to send on channel `c`, else to receive.
+pub(crate) fn waiters(c: *mut Chan, send: bool) -> *mut Waiters {
+    // SAFETY: a live record; the list stays at its address in it.
+    unsafe {
+        if send {
+            &raw mut (*c).to_send
+        } else {
+            &raw mut (*c).to_recv
+        }
+    }
+}
+
+/// The list arm `a` of a `select` waits in.
+pub(crate) fn arm_waiters(a: *const Arm) -> *mut Waiters {
+    // SAFETY: an arm of a waiting select, whose frame holds its end.
+    unsafe { waiters(chan_of((*a).end), (*a).send != 0) }
 }
 
 /// The scope arm `a` waits through.
@@ -490,7 +591,7 @@ pub extern "C" fn agl_rt_cell_drop(c: *mut u8) {
 
 #[cfg(not(test))]
 mod run {
-    use super::{Arm, CANCELLED, CLOSED, Cell, Chan, End, NONE, OK, Wait, chan_of, end, hold};
+    use super::{Arm, CANCELLED, CLOSED, Cell, Chan, End, NONE, OK, Wait, chan_of, end};
     use crate::count::Drop;
     use crate::sched::run::{Scope, block, blocked, draw, new_chan_id, yield_now};
     use crate::sched::run::{add_timer, now};
@@ -519,11 +620,8 @@ mod run {
             return core::ptr::null_mut();
         };
         let c = Chan::make(new_chan_id(), 1, 8, None);
-        // SAFETY: a fresh record.
-        unsafe { (*c).timer = Some(at) };
         let rx = end(c, false);
-        hold(c);
-        add_timer(c);
+        add_timer(c, at);
         rx
     }
 
@@ -531,7 +629,7 @@ mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_close(e: *mut End) {
         // SAFETY: a live end's channel.
-        unsafe { (*chan_of(e)).closed = true };
+        unsafe { (*chan_of(e)).close() };
     }
 
     /// `Sender.send` through `scope` of the message at `m`, at `site`
@@ -655,38 +753,95 @@ mod tests {
 
     extern "C" fn release_none(_: *mut u8) {}
 
-    #[test]
-    fn a_timer_whose_receiver_is_gone_is_dropped_unfired() {
-        let _g = crate::count::serial();
-        let c = Chan::make(0, 1, 8, None);
+    /// A channel with a timer at `at` in `timers`, and its `Receiver`.
+    fn timer(timers: &mut Heap<Chan>, id: u64, at: i64) -> (*mut Chan, *mut End) {
+        let c = Chan::make(id, 1, 8, None);
         let rx = end(c, false);
-        // SAFETY: a fresh record.
-        unsafe { (*c).timer = Some(10) };
-        hold(c);
-        assert!(fire(c, 5), "not due yet: kept");
-        assert_eq!(timer_after(c, 5), Some(10));
+        start_timer(c, timers, at);
+        (c, rx)
+    }
+
+    #[test]
+    fn a_timer_whose_last_receiver_goes_leaves_at_once_unfired() {
+        let _g = crate::count::serial();
+        let mut timers = Heap::new();
+        let live = crate::count::stats()[0];
+        let made: Vec<_> = (0..4).map(|i| timer(&mut timers, i, 10)).collect();
+        let (c, rx) = made[1];
+        let copy = end(c, false);
         agl_rt_end_drop(rx.cast());
-        // SAFETY: the timer list's reference keeps the record.
-        assert_eq!(unsafe { (*c).receivers }, 0);
-        assert_eq!(timer_after(c, 5), None, "no wait for a timer nobody sees");
-        assert!(!fire(c, 20), "dropped");
-        // SAFETY: as above.
+        fire_due(&mut timers, 9);
+        // SAFETY: an end is left.
         unsafe {
-            assert_eq!((*c).len, 0, "nothing queued");
-            assert_eq!((*c).timer, None);
+            assert_eq!((*c).timer, Some(10), "a `Receiver` is left; not due");
+            // Held here, to look at it after.
+            hold(c);
+            agl_rt_end_drop(copy.cast());
+            assert_eq!(((*c).timer, (*c).refs), (None, 1));
         }
+        // The first, whose record goes with its timer.
+        agl_rt_end_drop(made[0].1.cast());
+        assert_eq!(timers.first().map(|f| f.1), Some((10, 2)));
+        fire_due(&mut timers, 10);
+        assert!(timers.first().is_none());
+        // SAFETY: still held.
+        assert_eq!(unsafe { (*c).len }, 0, "nothing queued");
+        unhold(c);
+        for i in [2, 3] {
+            // SAFETY: its `Receiver` holds it; an `Instant` was queued.
+            assert_eq!(unsafe { ((*made[i].0).len, (*made[i].0).refs) }, (1, 1));
+            agl_rt_end_drop(made[i].1.cast());
+        }
+        // The ends' own blocks, which the count module frees after.
+        assert_eq!(crate::count::stats()[0] - live, 5, "every record went");
+    }
+
+    #[test]
+    fn stopping_every_timer_leaves_each_receiver_an_end_and_drops_once() {
+        let _g = crate::count::serial();
+        let mut timers = Heap::new();
+        let made = [5, 3, 4].map(|at| timer(&mut timers, 0, at));
+        stop_timers(&mut timers);
+        for (c, rx) in made {
+            // SAFETY: its `Receiver` holds it.
+            unsafe {
+                assert_eq!(((*c).refs, (*c).timer), (1, None));
+                assert!((*c).recv_ready(), "`None`");
+            }
+            agl_rt_end_drop(rx.cast());
+        }
+    }
+
+    #[test]
+    fn timers_fire_by_instant_then_id_the_last_instant_included() {
+        let _g = crate::count::serial();
+        let mut timers = Heap::new();
+        for (id, at) in [(1, i64::MAX), (2, 7), (3, 5), (4, 5)] {
+            timer(&mut timers, id, at);
+        }
+        let mut seen = Vec::new();
+        while let Some((_, (at, id))) = timers.first() {
+            seen.push((at, id));
+            // One at a time: those due together leave together.
+            if seen.len() == 1 {
+                fire_due(&mut timers, 5);
+                assert_eq!(timers.first().map(|f| f.1), Some((7, 2)));
+            } else {
+                fire_due(&mut timers, at);
+            }
+        }
+        assert_eq!(seen, [(5, 3), (7, 2), (i64::MAX, 1)]);
     }
 
     #[test]
     fn a_due_timer_queues_its_instant_and_counts_as_a_sender_until_then() {
         let _g = crate::count::serial();
-        let c = Chan::make(0, 1, 8, None);
-        let _rx = end(c, false);
-        // SAFETY: a fresh record.
+        let mut timers = Heap::new();
+        let (c, _rx) = timer(&mut timers, 0, 10);
+        // SAFETY: its `Receiver` holds it.
         let ch = unsafe { &mut *c };
-        ch.timer = Some(10);
         assert!(!ch.recv_ready(), "a pending timer is a live sender");
-        assert!(!fire(c, 10));
+        fire_due(&mut timers, 10);
         let mut at = 0i64;
         assert!(ch.pop((&raw mut at).cast()));
         assert_eq!(at, 10);
@@ -814,6 +969,62 @@ mod tests {
             "no `Receiver`: `Err(Closed)`"
         );
         let _ = tx;
+    }
+
+    #[test]
+    fn each_change_that_can_end_a_wait_queues_the_tasks_parked_for_it() {
+        use crate::wake::{Board, Node};
+        let _g = crate::count::serial();
+        let mut b = Box::new(Board::new());
+        // Task 0 waits to receive and task 1 to send.
+        let c = Chan::make(0, 2, 8, None);
+        for (id, send) in [(0, false), (1, true)] {
+            let n = Box::into_raw(Box::new(Node::new(id)));
+            b.add(n);
+            // SAFETY: a fresh node, and a record kept to the end.
+            unsafe { Node::wait_on(n, waiters(c, send)) };
+        }
+        let mut woken = || {
+            let mut ids: Vec<u64> = std::iter::from_fn(|| b.candidate())
+                // SAFETY: the test never frees a node.
+                .map(|n| unsafe { (*n).id })
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        hold(c);
+        let ends = [end(c, true), end(c, true), end(c, false), end(c, false)];
+        let drop_end = |i: usize| agl_rt_end_drop(ends[i].cast());
+        // SAFETY: the record is held to the end.
+        let ch = || unsafe { &mut *c };
+        let mut m = 1i64;
+        let p: *mut u8 = (&raw mut m).cast();
+        assert_eq!(woken(), [], "a new end lets nobody go on");
+        ch().push(p);
+        ch().push(p);
+        assert_eq!(woken(), [0]);
+        assert!(ch().pop(p));
+        assert_eq!(woken(), [1]);
+        ch().drop_queued();
+        assert_eq!(woken(), [1]);
+        assert!(!ch().pop(p));
+        assert_eq!(woken(), [], "nothing to take");
+        let mut timers = Heap::new();
+        start_timer(c, &raw mut timers, 5);
+        drop_end(0);
+        drop_end(1);
+        assert_eq!(woken(), [], "a pending timer is a sender");
+        fire_due(&mut timers, 5);
+        assert_eq!(woken(), [0]);
+        drop_end(2);
+        assert_eq!(woken(), [], "a `Receiver` is left");
+        drop_end(3);
+        assert_eq!(woken(), [1]);
+        ch().close();
+        assert_eq!(woken(), [0, 1]);
+        let tx = end(c, true);
+        agl_rt_end_drop(tx.cast());
+        assert_eq!(woken(), [0], "the last `Sender` went");
     }
 
     /// Each test that counts releases has its own counter: tests run on

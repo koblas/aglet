@@ -15,7 +15,14 @@ fn main() {
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("libagl_rt.a");
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
     let target = std::env::var("TARGET").unwrap();
+    // A debug build's runtime checks its scheduler's lists at each
+    // decision (design 926), so every conformance case does too.
+    let audit: &[&str] = match std::env::var("PROFILE").as_deref() {
+        Ok("debug") => &["--cfg", "agl_audit"],
+        _ => &[],
+    };
     let status = Command::new(rustc)
+        .args(audit)
         .args([
             "--crate-type",
             "staticlib",

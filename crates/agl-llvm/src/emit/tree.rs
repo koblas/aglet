@@ -72,7 +72,7 @@ impl Fn<'_, '_> {
         let h = items.op.clone();
         let n = self.t();
         self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {h})"));
-        let strip = self.strip_open(body, false);
+        let pass = self.loop_open(None, body, false);
         let k = self.alloca("i64");
         self.line(&format!("store i64 0, ptr {k}"));
         let (head, inner, step, end) = (
@@ -104,7 +104,7 @@ impl Fn<'_, '_> {
             count: owned,
         });
         let r = (|| {
-            self.strip(strip.as_deref());
+            self.pass(&pass);
             let p = self.spill(&x)?;
             let (fail, ok) = (self.label("forpat"), self.label("forok"));
             self.pat(pat, &p, &e, &fail)?;

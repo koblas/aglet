@@ -21,9 +21,10 @@ pub(crate) mod run {
         conn_sock, connect_sock, release_sock, sock_finish, sock_read, sock_write, take_sock,
     };
     use crate::sched::run::{Scope, agl_rt_scope_child, internal, running_scope};
-    use crate::sim::net::run::{allows, empty, marked_obj, text};
+    use crate::sim::net::run::{empty, marked_obj, text};
     use crate::sim::net::{CANCELLED, DENIED, OK, PROTOCOL, RESET, decimal, url_target};
     use crate::sys;
+    use crate::view::allows;
     use core::mem::MaybeUninit;
     use core::ptr::null_mut;
 

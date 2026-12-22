@@ -30,6 +30,7 @@ mod task;
 mod testing;
 mod text;
 mod tree;
+mod view;
 
 use crate::{BuildError, Options};
 use agl_ir::{
@@ -921,10 +922,15 @@ declare i32 @agl_rt_fs_create(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr, ptr, ptr, 
 declare ptr @agl_rt_group_open(ptr, i32)
 declare i1 @agl_rt_group_end(ptr, i32)
 declare ptr @agl_rt_spawn(ptr, ptr, ptr, ptr, i64, ptr, i32)
+declare ptr @agl_rt_spawn_detached(ptr, ptr, ptr, ptr, i64, i32)
 declare i32 @agl_rt_join(ptr, ptr, i32)
 declare i32 @agl_rt_each(ptr, ptr, i64, i64, ptr, ptr, ptr, i64, ptr, ptr, i64, i32)
 declare void @agl_rt_cancel(ptr)
+declare void @agl_rt_task_retain(ptr)
+declare void @agl_rt_task_release(ptr)
 declare ptr @agl_rt_enter(ptr)
+declare i64 @agl_rt_views()
+declare void @agl_rt_views_free(i64)
 declare void @agl_rt_leave(ptr)
 declare void @agl_rt_scope_child(ptr, ptr, i64, i1)
 declare void @agl_rt_scope_shielded(ptr, ptr, i64)
@@ -1259,6 +1265,9 @@ struct Fn<'m, 'p> {
     /// a false `ensures` (BK-88): the place holding a copy, and whether
     /// it holds the value's report text instead, owned by the frame.
     entry: HashMap<u32, (String, bool)>,
+    /// The views the frame found, where it can make one and frees its own
+    /// ([`Fn::mark_views`]).
+    views: Option<String>,
 }
 
 impl<'m, 'p> Fn<'m, 'p> {
@@ -1326,6 +1335,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             defers: Vec::new(),
             skips: Vec::new(),
             entry: HashMap::new(),
+            views: None,
             dynamic: None,
         }
     }
@@ -1468,6 +1478,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             if p.mode == agl_ir::Mode::Mut && self.lam.is_none() {
                 self.owned.insert(p.slot);
             }
+        }
+        if self.ret != ValTy::Io && self.frame_makes_views() {
+            self.views = Some(self.mark_views());
         }
         let f = self.f;
         if let Some(c) = &f.contract {
@@ -1661,6 +1674,10 @@ impl<'m, 'p> Fn<'m, 'p> {
         let counts: Vec<V> = self.loops.iter().filter_map(|l| l.count.clone()).collect();
         for c in &counts {
             self.release(c)?;
+        }
+        if want != ValTy::Io {
+            let mark = self.views.clone();
+            self.free_views(mark.as_deref());
         }
         let l = self.lty(&want)?;
         self.line(&format!("ret {l} {}", v.op));
@@ -3712,13 +3729,13 @@ impl<'m, 'p> Fn<'m, 'p> {
             Stmt::While { cond, body } => {
                 let (head, inner, end) =
                     (self.label("while"), self.label("body"), self.label("wend"));
-                let strip = self.strip_open(body, false);
+                let pass = self.loop_open(Some(cond), body, false);
                 self.br(&head);
                 self.start(&head);
                 let c = self.eval(cond, Some(&ValTy::Bool))?;
                 self.line(&format!("br i1 {}, label %{inner}, label %{end}", c.op));
                 self.start(&inner);
-                self.strip(strip.as_deref());
+                self.pass(&pass);
                 self.loops.push(Loop {
                     cont: head.clone(),
                     end: end.clone(),
@@ -3740,10 +3757,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.label("wlbody"),
                     self.label("wlend"),
                 );
-                let strip = self.strip_open(body, self.switches(value));
+                let pass = self.loop_open(Some(value), body, self.switches(value));
                 self.br(&head);
                 self.start(&head);
-                self.strip(strip.as_deref());
+                self.pass(&pass);
                 let depth = self.scopes.len();
                 self.scopes.push(Vec::new());
                 let v = self.eval(value, None)?;
@@ -3824,7 +3841,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     _ => false,
                 };
-                let strip = self.strip_open(body, small);
+                let pass = self.loop_open(None, body, small);
                 let (head, inner, step, end) = (
                     self.label("for"),
                     self.label("fbody"),
@@ -3835,7 +3852,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("{first} = icmp {cmp} i{w} {}, {}", lo.op, hi.op));
                 self.line(&format!("br i1 {first}, label %{inner}, label %{end}"));
                 self.start(&inner);
-                self.strip(strip.as_deref());
+                self.pass(&pass);
                 let kv = self.load(lo.ty.clone(), &k)?;
                 let kp = self.spill(&kv)?;
                 let fail = self.label("forpat");

@@ -12,7 +12,7 @@ use crate::trace::{self, Site, SiteKind};
 use crate::value::{
     self, Callable, Cap, CapKind, Closure, Value, compare, data_name, equal, field_index,
 };
-use crate::world::World;
+use crate::world::{World, WorldRef};
 use agl_ir::{
     Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, Num, OrdBy, Overflow,
     Pat, Place, Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
@@ -671,11 +671,11 @@ impl<'p> Interp<'p> {
             .iter()
             .find_map(
                 |p| match self.frames.last().and_then(|fr| fr.get(p.slot as usize)) {
-                    Some(Value::Cap(c)) => Some(c.world),
+                    Some(Value::Cap(c)) => Some(c.world.clone()),
                     _ => None,
                 },
             )
-            .unwrap_or(0);
+            .unwrap_or_default();
         let was = self.world.switch(world);
         let found = self.world.stand_ins.get(&func).cloned();
         self.world.switch(was);
@@ -718,7 +718,7 @@ impl<'p> Interp<'p> {
         }
         // The test's `Io` acts on the test's world, whichever world the
         // caller's code runs in.
-        let was = stand_in.io.then(|| self.world.switch(0));
+        let was = stand_in.io.then(|| self.world.switch(WorldRef::default()));
         let out = if mut_at.is_empty() {
             self.call_value(&stand_in.with, args, at)
                 .map(|v| (v, Vec::new()))
@@ -736,7 +736,7 @@ impl<'p> Interp<'p> {
             }
         }
         // A foreign resource C gives back is the program's again.
-        if self.world.given > 0 {
+        if !self.world.given.is_empty() {
             let mut back = Vec::new();
             self.foreign_in(&v, false, &mut back);
             for id in back {
@@ -855,7 +855,7 @@ impl<'p> Interp<'p> {
         let Shape::Foreign { symbol, destructor } = &info.shape else {
             return internal("a foreign resource of a type that is not foreign");
         };
-        let was = self.world.switch(0);
+        let was = self.world.switch(WorldRef::default());
         let found = destructor.and_then(|d| self.world.stand_ins.get(&d).cloned());
         self.world.switch(was);
         let at = self.here;
@@ -880,7 +880,7 @@ impl<'p> Interp<'p> {
         // A name for the released slot: not a handle, so its drop does
         // not count as one.
         args.push(Value::Res(Arc::new(value::ResId(id, value::Kind::Std))));
-        let was = self.world.switch(0);
+        let was = self.world.switch(WorldRef::default());
         let out = self.call_value(&stand_in.with, args, at).map(drop);
         self.world.switch(was);
         out
@@ -985,7 +985,7 @@ impl<'p> Interp<'p> {
                     "io" => CapKind::Io,
                     _ => return internal("an unknown capability accessor"),
                 };
-                Ok(Cap::of_in(kind, c.scope, c.world))
+                Ok(Cap::of_in(kind, c.scope, c.world.clone()))
             }
             Value::Data(d)
                 if field_index(self.prog, d, name).is_some()
@@ -2087,7 +2087,7 @@ impl<'p> Interp<'p> {
         // A native acts on the world of its first capability (TS-R1); one
         // that would start a task is refused there.
         let world = values.iter().find_map(|v| match v {
-            Value::Cap(c) if c.world != 0 => Some(c.world),
+            Value::Cap(c) if !c.world.is_test() => Some(c.world.clone()),
             _ => None,
         });
         self.std_ref = prog.std.get(op as usize);

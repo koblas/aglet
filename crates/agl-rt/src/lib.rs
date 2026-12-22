@@ -54,6 +54,9 @@ mod time;
 mod trace;
 mod tree;
 mod unwind;
+#[cfg(not(test))]
+mod view;
+mod wake;
 
 /// Whether `main` runs under the simulated `Io` (design 715): the virtual
 /// clock, no environment, Linux on X64, the stream seeded with
@@ -674,10 +677,29 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 /// Opens a frame called from location `site`; past the `calls` limit it
 /// reports a `StackOverflow` trap at `site`, as `agl run` does, opens no
 /// frame and returns true: the caller raises.
+///
+/// Every AGL call runs this, so it holds only the common path, which needs
+/// no stack of its own. One test finds both rare cases: `CAP` is never
+/// past the `calls` limit ([`stack_cap`]).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_push(site: i32) -> bool {
     let depth = DEPTH.load(Ordering::Relaxed);
+    if depth >= CAP.load(Ordering::Relaxed) {
+        return push_full(depth, site);
+    }
+    // SAFETY: the stack holds `CAP > depth` entries.
+    unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
+    DEPTH.store(depth + 1, Ordering::Relaxed);
+    false
+}
+
+/// [`agl_rt_push`] with no room at `depth`: the trap at the `calls`
+/// limit, else a larger stack and the frame.
+#[cfg(not(test))]
+#[cold]
+#[inline(never)]
+fn push_full(depth: usize, site: i32) -> bool {
     // SAFETY: a constant the emitted module defines.
     let limit = unsafe { agl_calls_limit }.max(1) as usize;
     if depth >= limit {
@@ -701,10 +723,8 @@ pub extern "C" fn agl_rt_push(site: i32) -> bool {
         trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
         return true;
     }
-    if depth >= CAP.load(Ordering::Relaxed) {
-        grow(depth, limit);
-    }
-    // SAFETY: the stack holds `CAP > depth` entries.
+    grow(depth, limit);
+    // SAFETY: `grow` left room for more than `depth` entries.
     unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
     DEPTH.store(depth + 1, Ordering::Relaxed);
     false
@@ -1331,6 +1351,8 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
         let status = agl_program_main();
         agl_release_globals();
         sched::run::drop_timers();
+        // Those a trap left; `main` itself has none left on return.
+        view::agl_rt_views_free(0);
         status
     };
     write_report();
@@ -1423,7 +1445,18 @@ fn stats_from_env() {
     }
 }
 
-/// Writes `live N`, `copies N` and `allocs N` to the `AGL_RT_STATS` file,
+/// The names of the counters [`count::stats`] gives, in its order.
+#[cfg(not(test))]
+const STAT_NAMES: [&[u8]; 6] = [
+    b"live",
+    b"copies",
+    b"allocs",
+    b"tasks",
+    b"tasks-peak",
+    b"views-peak",
+];
+
+/// Writes the counters to the `AGL_RT_STATS` file, a `name N` line each,
 /// never to stdout or stderr (BK-20).
 #[cfg(not(test))]
 fn write_stats() {
@@ -1436,13 +1469,11 @@ fn write_stats() {
     if fd < 0 {
         return;
     }
-    for (name, v) in [&b"live "[..], b"copies ", b"allocs "]
-        .into_iter()
-        .zip(count::stats())
-    {
+    for (name, v) in STAT_NAMES.into_iter().zip(count::stats()) {
         let mut buf = [0u8; 24];
         let at = decimal(v.unsigned_abs(), v < 0, &mut buf);
         put(fd, name);
+        put(fd, b" ");
         put(fd, buf.get(at..).unwrap_or_default());
         put(fd, b"\n");
     }

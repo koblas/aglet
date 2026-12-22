@@ -5,10 +5,12 @@
 //! `sockaddr_in`, `sockaddr_in6` and `addrinfo` per platform (BK-2).
 //!
 //! Every socket is non-blocking: a call that would block parks its task on
-//! the socket's level watch ([`crate::poll::Level`]) and tries again. A
-//! name is looked up by a job on a helper thread. A connection's socket
-//! lives in one shared record that both halves of a split hold, closed
-//! when the last goes. What a peer sees (NS-4, AR-45): a writer that goes
+//! the socket's watch ([`crate::poll::Watch`]) and tries again. The host is
+//! always asked before a park, never skipped on what an earlier call or
+//! event said: a socket reports a change once (design 926). A name is
+//! looked up by a job on a helper thread. A connection's socket lives in
+//! one shared record that both halves of a split hold, closed when the
+//! last goes. What a peer sees (NS-4, AR-45): a writer that goes
 //! unfinished aborts the connection at once (`SO_LINGER` 0, close); a
 //! reader that goes before its end makes the last half's close an abort.
 
@@ -416,8 +418,12 @@ fn setup(fd: i32) -> i32 {
         let fl = fcntl(fd, F_GETFL);
         fl >= 0 && fcntl(fd, F_SETFL, fl | c::O_NONBLOCK) == 0
     } && crate::poll::cloexec(fd);
+    // macOS refuses the option with `EINVAL` on a socket the peer reset
+    // before it was accepted. That socket is still handed on: its first
+    // read gives `Reset`, and `SIGPIPE` is ignored for the whole run, so
+    // a write to it raises nothing either.
     #[cfg(target_os = "macos")]
-    let ok = ok && set_int(fd, c::SO_NOSIGPIPE, 1);
+    let ok = ok && (set_int(fd, c::SO_NOSIGPIPE, 1) || crate::poll::errno() == c::EINVAL);
     if ok { 0 } else { crate::poll::errno() }
 }
 
@@ -481,6 +487,10 @@ fn open(a: &Addr) -> Result<i32, i32> {
     Ok(fd)
 }
 
+/// The connections a listener asks the host to queue before they are
+/// accepted (AR-83); the host clamps it to its own limit.
+const BACKLOG: i32 = 4096;
+
 /// A socket bound (`SO_REUSEADDR`) to `a` and listening, or the error
 /// number.
 fn bound(a: &Addr) -> Result<i32, i32> {
@@ -494,7 +504,7 @@ fn bound(a: &Addr) -> Result<i32, i32> {
         e = crate::poll::errno();
     }
     // SAFETY: `bytes` holds `len` bytes of a socket address.
-    if e == 0 && unsafe { bind(fd, a.bytes.as_ptr(), a.len) != 0 || listen(fd, 128) != 0 } {
+    if e == 0 && unsafe { bind(fd, a.bytes.as_ptr(), a.len) != 0 || listen(fd, BACKLOG) != 0 } {
         e = crate::poll::errno();
     }
     if e != 0 {
@@ -616,11 +626,11 @@ pub(crate) mod run {
     use crate::chan::Wait;
     use crate::count::{self, Drop};
     use crate::grow::Grow;
-    use crate::poll::{self, Dir, HostWait, Level, Poller};
+    use crate::poll::{self, Dir, HostWait, Poller, Watch, free_watch};
     use crate::sched::run::{
         Scope, agl_rt_io_point, agl_rt_sleep, block, blocked, internal, running_scope,
     };
-    use crate::sim::net::run::{allows, boxed, empty, give, marked_obj, text};
+    use crate::sim::net::run::{boxed, empty, give, marked_obj, text};
     use crate::sim::net::{
         CANCELLED, DENIED, FAILED, OK, REFUSED, RESET, UNREACHABLE, decimal, host_name,
     };
@@ -629,6 +639,7 @@ pub(crate) mod run {
         agl_rt_writer_package,
     };
     use crate::sys;
+    use crate::view::allows;
     use core::ptr::null_mut;
 
     /// The errors a stream gives, in the order the emitter passes them.
@@ -638,7 +649,8 @@ pub(crate) mod run {
     /// A connection's socket, which both halves of a split hold.
     pub(crate) struct Sock {
         fd: i32,
-        level: Level,
+        /// Freed with the record, by the last holder.
+        watch: *mut Watch,
         /// The halves (or the unsplit connection) holding it.
         holders: u32,
         /// A reader went before its end: the last half aborts.
@@ -662,7 +674,8 @@ pub(crate) mod run {
     pub struct Listener {
         count: i64,
         fd: i32,
-        level: Level,
+        /// Freed with the object, not at the close.
+        watch: *mut Watch,
         port: i64,
     }
 
@@ -693,24 +706,16 @@ pub(crate) mod run {
         }
     }
 
-    /// Parks the running task on `level` in direction `d` through `scope`
-    /// at `site`: true when its cancellation cut the park short. A poller
-    /// that broke stops the run (design 844).
-    fn park(level: *mut Level, d: Dir, scope: *mut Scope, site: i32) -> bool {
-        let p = poller();
-        // SAFETY: the level of a socket the parked call's owner holds; no
-        // reference is held across the switch.
-        let w = unsafe {
-            p.park_level((*level).w, d);
-            if !(*level).arm(p, d) {
-                (*level).unpark(d);
-                internal(b"watching a socket failed");
-            }
-            (*level).w
-        };
-        block(Wait::Host(HostWait::Sock(w, d)), scope, site);
-        // SAFETY: as above.
-        unsafe { (*level).unpark(d) };
+    /// Parks the running task, whose call on the socket of `watch` would
+    /// block, in direction `d` through `scope` at `site`: true when its
+    /// cancellation cut the park short. A poller that broke stops the run
+    /// (design 844).
+    fn park(watch: *mut Watch, d: Dir, scope: *mut Scope, site: i32) -> bool {
+        // SAFETY: the watch of an open socket the parked call holds.
+        if !unsafe { Watch::park(watch, poller(), d) } {
+            internal(b"watching a socket failed");
+        }
+        block(Wait::Host(HostWait::Sock(watch, d)), scope, site);
         if poller().broken {
             internal(b"waiting on a socket failed");
         }
@@ -739,8 +744,8 @@ pub(crate) mod run {
     /// A shared socket record over connected `fd`, watched, one holder;
     /// else `fd` closed and the error number, as the interpreter gives it.
     fn new_sock(fd: i32, reset: bool) -> Result<*mut Sock, i32> {
-        let level = match poller().watch_level(fd) {
-            Ok(l) => l,
+        let watch = match poller().watch_sock(fd) {
+            Ok(w) => w,
             Err(e) => {
                 close_fd(fd);
                 return Err(e);
@@ -751,7 +756,7 @@ pub(crate) mod run {
         unsafe {
             s.write(Sock {
                 fd,
-                level,
+                watch,
                 holders: 1,
                 reader_left: false,
                 reset,
@@ -769,7 +774,7 @@ pub(crate) mod run {
             if core::mem::replace(&mut (*s).aborted, true) {
                 return;
             }
-            (*s).level.abort(poller());
+            (*(*s).watch).abort(poller());
             close_reset((*s).fd);
         }
     }
@@ -784,13 +789,14 @@ pub(crate) mod run {
                 return;
             }
             if !(*s).aborted {
-                (*s).level.unwatch(poller());
+                (*(*s).watch).unwatch(poller());
                 if (*s).reader_left {
                     close_reset((*s).fd);
                 } else {
                     close_fd((*s).fd);
                 }
             }
+            free_watch((*s).watch);
         }
         sys::free_raw(s.cast());
     }
@@ -958,7 +964,7 @@ pub(crate) mod run {
                     }
                     Ok(false) => {
                         // SAFETY: as above.
-                        if park(unsafe { &raw mut (*s).level }, Dir::Write, scope, site) {
+                        if park(unsafe { (*s).watch }, Dir::Write, scope, site) {
                             release_sock(s);
                             code = Some(Err(CANCELLED));
                             break;
@@ -1023,7 +1029,7 @@ pub(crate) mod run {
                 super::EINTR => {}
                 e if e == super::c::EAGAIN && !kept => {
                     // SAFETY: as above.
-                    if park(unsafe { &raw mut (*s).level }, Dir::Read, scope, site) {
+                    if park(unsafe { (*s).watch }, Dir::Read, scope, site) {
                         return Moved::Cancelled;
                     }
                 }
@@ -1053,7 +1059,7 @@ pub(crate) mod run {
                 super::EINTR => {}
                 e if e == super::c::EAGAIN => {
                     // SAFETY: as above.
-                    if park(unsafe { &raw mut (*s).level }, Dir::Write, scope, site) {
+                    if park(unsafe { (*s).watch }, Dir::Write, scope, site) {
                         return Moved::Cancelled;
                     }
                 }
@@ -1128,8 +1134,8 @@ pub(crate) mod run {
                 return give_fault(fault(e), why);
             }
         };
-        let level = match poller().watch_level(fd) {
-            Ok(l) => l,
+        let watch = match poller().watch_sock(fd) {
+            Ok(w) => w,
             Err(e) => {
                 close_fd(fd);
                 return give_fault(fault(e), why);
@@ -1140,7 +1146,7 @@ pub(crate) mod run {
         // written; `out` is a slot.
         unsafe {
             (&raw mut (*l).fd).write(fd);
-            (&raw mut (*l).level).write(level);
+            (&raw mut (*l).watch).write(watch);
             (&raw mut (*l).port).write(bound_port);
             out.write(l);
         }
@@ -1203,7 +1209,7 @@ pub(crate) mod run {
             match poll::errno() {
                 super::c::EAGAIN => {
                     // SAFETY: a live listener.
-                    if park(unsafe { &raw mut (*l).level }, Dir::Read, s, site) {
+                    if park(unsafe { (*l).watch }, Dir::Read, s, site) {
                         return CANCELLED;
                     }
                 }
@@ -1245,16 +1251,20 @@ pub(crate) mod run {
         unsafe {
             let fd = core::mem::replace(&mut (*l).fd, -1);
             if fd >= 0 {
-                (*l).level.unwatch(poller());
+                (*(*l).watch).unwatch(poller());
                 close_fd(fd);
             }
         }
     }
 
-    /// The last owner of listener `l` went: it closes.
+    /// The last owner of listener `l` went: it closes, and no task is
+    /// parked on it.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_real_listener_drop(l: *mut u8) {
-        agl_rt_real_net_close(l.cast());
+        let l: *mut Listener = l.cast();
+        agl_rt_real_net_close(l);
+        // SAFETY: a listener whose last owner went.
+        free_watch(unsafe { (*l).watch });
     }
 
     /// The last owner of connection `c` went whole: its writer went
@@ -1381,7 +1391,7 @@ pub(crate) mod run {
                         return ended_with(inc, eb, true, err);
                     }
                     // SAFETY: the socket the reader holds.
-                    if park(unsafe { &raw mut (*s).level }, Dir::Read, scope, site) {
+                    if park(unsafe { (*s).watch }, Dir::Read, scope, site) {
                         return give(inc, eb, STOPPED_ERR, err);
                     }
                 }
@@ -1432,7 +1442,7 @@ pub(crate) mod run {
                 super::EINTR => {}
                 e if e == super::c::EAGAIN => {
                     // SAFETY: as above.
-                    if park(unsafe { &raw mut (*s).level }, Dir::Write, scope, site) {
+                    if park(unsafe { (*s).watch }, Dir::Write, scope, site) {
                         return give(o, eb, STOPPED_ERR, err);
                     }
                 }
@@ -1644,6 +1654,26 @@ mod tests {
         // SAFETY: room for 8 bytes.
         let n = unsafe { recv(fd, buf.as_mut_ptr(), buf.len(), 0) };
         assert!(n <= 0, "no bytes came");
+        close_fd(fd);
+    }
+
+    #[test]
+    fn a_connection_reset_before_its_accept_is_set_up() {
+        use std::os::fd::{AsRawFd, IntoRawFd};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let peer = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        // The client aborts before the server accepts.
+        close_reset(peer.into_raw_fd());
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        // SAFETY: libc `accept` on a listening socket, no address wanted.
+        let fd =
+            unsafe { super::accept(l.as_raw_fd(), core::ptr::null_mut(), core::ptr::null_mut()) };
+        assert!(fd >= 0, "accepted");
+        // The case the fix is for: the host refuses the option here.
+        #[cfg(target_os = "macos")]
+        assert!(!set_int(fd, c::SO_NOSIGPIPE, 1), "the reset has landed");
+        assert_eq!(setup(fd), 0, "a reset socket is still set up");
         close_fd(fd);
     }
 

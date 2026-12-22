@@ -305,7 +305,7 @@ impl Index {
 /// 632). Files that do not decode or parse are left out; diagnostics of
 /// the rest do not stop it. `None` when the manifest does not load.
 pub fn query_index(b: Build) -> (Report, Option<Index>) {
-    let ran = crate::build::run_build(b, Want::Query);
+    let ran = crate::build::run_build(b, Want::Query, None);
     (ran.report, ran.index)
 }
 
@@ -322,7 +322,7 @@ pub fn query_find(mut b: Build, shape: &str) -> Result<(Report, Option<Index>), 
     let root = b.root_mut();
     let file = find::shape_file(&mut shape, root)?;
     root.files.push((QUERY_FILE.to_string(), file.into_bytes()));
-    let mut ran = crate::build::run_build(b, Want::Query);
+    let mut ran = crate::build::run_build(b, Want::Query, None);
     ran.report.files.retain(|f| f.file.name() != QUERY_FILE);
     Ok((ran.report, ran.index))
 }
@@ -1336,6 +1336,7 @@ mod tests {
             Want::Query,
             crate::Ask::default(),
             Some(Vec::new()),
+            None,
         );
         ran.index.expect("the manifest loads")
     }
@@ -1380,6 +1381,7 @@ mod tests {
                     want,
                     crate::Ask::default(),
                     Some(Vec::new()),
+                    None,
                 );
                 start.elapsed()
             })
@@ -1430,6 +1432,7 @@ mod tests {
             Want::Query,
             crate::Ask::default(),
             Some(Vec::new()),
+            None,
         );
         let idx = ran.index.expect("the manifest loads");
         assert_eq!(names(&idx, &idx.lookup("one")), ["app.one"]);

@@ -852,6 +852,7 @@ mod tests {
             crate::Want::Query,
             crate::Ask::default(),
             Some(Vec::new()),
+            None,
         );
         let idx = ran.index.expect("the manifest loads");
         let hits = idx.found.clone().expect("a shape").expect("it lowers");

@@ -1,0 +1,23 @@
+module sort
+
+// Sort: fill a list with n values from the generator and sort it with the
+// standard library. The checksum weighs each value by its place.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(s) => Int.parse(s).or(1000000),
+    None => 1000000,
+  }
+  var x = 42
+  var xs: List<Int> = []
+  for _ in 0..<n {
+    x = (x * 1103515245 + 12345) % 2147483648
+    xs.push(x)
+  }
+  let sorted = xs.sort()
+  var sum = 0
+  for (i, v) in sorted.enumerate() {
+    sum = (sum + v % 1000003 * (i % 1000003)) % 1000003
+  }
+  io.console.print(f"{sum}")?
+  return Ok(())
+}

@@ -14,7 +14,7 @@
 //! `Exists`, `Failed`), whose field it writes to `out` as a new string.
 //! Under the real `Io` each entry hands its call to `host_fs` instead
 //! (design 846), which adds `5`, a call cut short while it waited; a real
-//! view is interned here too, its root holding its encoded place.
+//! view's root holds its encoded place.
 
 use crate::sys::{alloc, free_raw, grow_raw};
 use core::cmp::Ordering;
@@ -590,151 +590,9 @@ impl Shape {
     }
 }
 
-/// FNV-1a over the parts, one after another.
-fn fnv(parts: &[&[u8]]) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325_u64;
-    for &b in parts.iter().flat_map(|p| p.iter()) {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    h
-}
-
-/// A slot of an [`Index`]: a block and the hash it was added under; a
-/// null block is a free slot.
-#[derive(Clone, Copy)]
-struct Slot {
-    hash: u64,
-    ptr: *mut u8,
-}
-
-/// Blocks found by hash: open addressing over `cap` slots, a power of two
-/// or none, at most half of them used. Nothing is removed.
-struct Index {
-    ptr: *mut Slot,
-    len: usize,
-    cap: usize,
-}
-
-impl Index {
-    const EMPTY: Index = Index {
-        ptr: null_mut(),
-        len: 0,
-        cap: 0,
-    };
-
-    fn slots(&self) -> &[Slot] {
-        if self.ptr.is_null() {
-            return &[];
-        }
-        // SAFETY: all `cap` slots of the block are written.
-        unsafe { core::slice::from_raw_parts(self.ptr, self.cap) }
-    }
-
-    /// The block added under `hash` that `is` accepts.
-    fn get(&self, hash: u64, is: impl Fn(*mut u8) -> bool) -> Option<*mut u8> {
-        let slots = self.slots();
-        let mask = slots.len().wrapping_sub(1);
-        let mut i = hash as usize & mask;
-        // Some slot is free, so the probe ends.
-        loop {
-            let s = slots.get(i)?;
-            if s.ptr.is_null() {
-                return None;
-            }
-            if s.hash == hash && is(s.ptr) {
-                return Some(s.ptr);
-            }
-            i = (i + 1) & mask;
-        }
-    }
-
-    /// Adds block `ptr` under `hash`.
-    fn add(&mut self, hash: u64, ptr: *mut u8) {
-        if (self.len + 1).saturating_mul(2) > self.cap {
-            self.grow();
-        }
-        Self::place(self.ptr, self.cap, Slot { hash, ptr });
-        self.len += 1;
-    }
-
-    /// Writes `s` to the first free slot from its hash in the `cap` slots
-    /// at `slots`, of which one is free.
-    fn place(slots: *mut Slot, cap: usize, s: Slot) {
-        let mask = cap.wrapping_sub(1);
-        let mut i = s.hash as usize & mask;
-        // SAFETY: `i <= mask < cap`, and every slot is written.
-        unsafe {
-            while !(*slots.add(i)).ptr.is_null() {
-                i = (i + 1) & mask;
-            }
-            slots.add(i).write(s);
-        }
-    }
-
-    fn grow(&mut self) {
-        let cap = self.cap.saturating_mul(2).max(16);
-        let slots: *mut Slot = alloc(cap.saturating_mul(core::mem::size_of::<Slot>())).cast();
-        for i in 0..cap {
-            // SAFETY: a fresh block of `cap` slots.
-            unsafe {
-                slots.add(i).write(Slot {
-                    hash: 0,
-                    ptr: null_mut(),
-                })
-            };
-        }
-        for &s in self.slots() {
-            if !s.ptr.is_null() {
-                Self::place(slots, cap, s);
-            }
-        }
-        if !self.ptr.is_null() {
-            free_raw(self.ptr.cast());
-        }
-        self.ptr = slots;
-        self.cap = cap;
-    }
-}
-
-/// Blocks made once per key and never freed, found by address or by key
-/// in constant time either way: `Fs.dir` in a loop of distinct paths
-/// makes a view each time.
-struct Interned {
-    by_addr: Index,
-    by_key: Index,
-}
-
-impl Interned {
-    const EMPTY: Interned = Interned {
-        by_addr: Index::EMPTY,
-        by_key: Index::EMPTY,
-    };
-
-    /// `p` if it was made here.
-    fn find(&self, p: *mut u8) -> Option<*mut u8> {
-        let a = (p as usize).to_le_bytes();
-        self.by_addr.get(fnv(&[&a]), |q| q == p)
-    }
-
-    /// The block added under key hash `hash` that `same` accepts.
-    fn get(&self, hash: u64, same: impl Fn(*mut u8) -> bool) -> Option<*mut u8> {
-        self.by_key.get(hash, same)
-    }
-
-    /// Adds block `p` under key hash `hash`; `get` finds no equal one.
-    fn add(&mut self, hash: u64, p: *mut u8) {
-        let a = (p as usize).to_le_bytes();
-        self.by_addr.add(fnv(&[&a]), p);
-        self.by_key.add(hash, p);
-    }
-}
-
 #[cfg(not(test))]
 pub(crate) mod entry {
-    use super::{
-        Buf, Done, Fault, Interned, Lens, NOT_FOUND, Node, Path, Shape, Table, base_name, fnv,
-        resolve,
-    };
+    use super::{Buf, Done, Fault, Lens, NOT_FOUND, Node, Path, Shape, Table, base_name, resolve};
     use crate::Str;
     use crate::cap::EPOCH;
     use crate::count::{self, Drop, text_buf};
@@ -746,92 +604,18 @@ pub(crate) mod entry {
         agl_rt_writer_package,
     };
     use crate::sys::{alloc, bytes, grow_raw, put_str};
+    use crate::view;
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, Ordering};
 
     static FILES: AtomicPtr<Table> = AtomicPtr::new(null_mut());
-    static VIEWS: AtomicPtr<Interned> = AtomicPtr::new(null_mut());
 
-    /// A view made by `Fs.dir` or `Fs.read_only` (design 782): its own
-    /// scope token, a plain child of the receiver's with no deadline, so
-    /// cancellation walks through it to the receiver and never writes
-    /// into it. The token points at `scope`. Never freed.
-    #[repr(C)]
-    struct View {
-        scope: Scope,
-        /// The receiver's token: with `root` and `read_only`, its key.
-        from: *mut Scope,
-        root: Option<Path>,
-        read_only: bool,
-    }
-
-    /// The hash of a view's key: `from`, `read_only`, and whether it has
-    /// a root, then the root's bytes, so no root and the empty one differ.
-    fn view_hash(from: *mut Scope, root: Option<&[u8]>, read_only: bool) -> u64 {
-        let f = (from as usize).to_le_bytes();
-        let tags = [u8::from(read_only), u8::from(root.is_some())];
-        fnv(&[&f, &tags, root.unwrap_or_default()])
-    }
-
-    /// The view whose token is exactly `tok`, never an ancestor's.
-    fn find<'a>(tok: *mut Scope) -> Option<&'a View> {
-        let v = views().find(tok.cast())?;
-        // SAFETY: views live as long as the program.
-        Some(unsafe { &*v.cast::<View>() })
-    }
-
-    /// The view of `from` with `root` and `read_only`, made once.
-    fn intern(from: *mut Scope, root: Option<Path>, read_only: bool) -> *mut Scope {
-        let key = root.as_ref().map(Path::get);
-        let hash = view_hash(from, key, read_only);
-        let same = |v: *mut u8| {
-            // SAFETY: views live as long as the program.
-            let w = unsafe { &*v.cast::<View>() };
-            w.from == from && w.read_only == read_only && w.root.as_ref().map(Path::get) == key
-        };
-        if let Some(v) = views().get(hash, same) {
-            return v.cast();
-        }
-        let v: *mut View = alloc(core::mem::size_of::<View>()).cast();
-        // SAFETY: a fresh block the size of a `View`.
-        unsafe {
-            v.write(View {
-                scope: Scope::child(from),
-                from,
-                root,
-                read_only,
-            });
-        }
-        views().add(hash, v.cast());
-        v.cast()
-    }
-
-    fn views<'a>() -> &'a mut Interned {
-        let mut t = VIEWS.load(Ordering::Relaxed);
-        if t.is_null() {
-            t = alloc(core::mem::size_of::<Interned>()).cast();
-            // SAFETY: a fresh block the size of an `Interned`.
-            unsafe { t.write(Interned::EMPTY) };
-            VIEWS.store(t, Ordering::Relaxed);
-        }
-        // SAFETY: made above or before, and never freed.
-        unsafe { &mut *t }
-    }
-
-    /// What token `tok` sees: its view's, or the whole file system.
-    ///
-    /// A token that is no view is taken for an `Io`'s, which sees the
-    /// whole writable world. That is sound because only `Io` tokens and
-    /// views reach an `Fs` operation, and lookup is by exact pointer,
-    /// never through ancestors: a group's or a task's `Io` made inside a
-    /// view's scope gets no view, as `agl run`'s `Cap::of_in` gives it
-    /// none.
+    /// What token `tok` sees: its view's, or the whole file system. A
+    /// token that is no view is an `Io`'s, which sees the whole writable
+    /// world.
     fn lens<'a>(tok: *mut Scope) -> Lens<'a> {
-        match find(tok) {
-            Some(v) => Lens {
-                root: v.root.as_ref().map(Path::get),
-                read_only: v.read_only,
-            },
+        match view::fs_at(tok) {
+            Some((root, read_only)) => Lens { root, read_only },
             None => Lens::WORLD,
         }
     }
@@ -1064,18 +848,16 @@ pub(crate) mod entry {
         let v = lens(tok);
         if !crate::simulated() {
             let place = crate::host_fs::place_under(host(tok).place, bytes(path));
-            let root = Path(Buf::of(&[place.as_slice()]));
-            return intern(tok, Some(root), v.read_only);
+            return view::fs(tok, Some(place.as_slice()), v.read_only);
         }
         let root = v.root.and_then(|r| resolve(r, bytes(path)));
-        intern(tok, root, v.read_only)
+        view::fs(tok, root.as_ref().map(Path::get), v.read_only)
     }
 
     /// `Fs.read_only()`: `tok`'s view, read-only.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_fs_read_only(tok: *mut Scope) -> *mut Scope {
-        let root = lens(tok).root.map(|r| Path(Buf::of(&[r])));
-        intern(tok, root, true)
+        view::fs(tok, lens(tok).root, true)
     }
 
     // ---- file streams (design 782, decision ST-2) ----
@@ -1642,72 +1424,5 @@ mod tests {
         t.publish(b"f", data, 1);
         assert_eq!(t.get(b"f").unwrap().data.ptr, data.ptr);
         assert_eq!(t.read(W, b"f", true).unwrap().get(), b"staged");
-    }
-
-    /// Block `i` of a test: never read, only compared.
-    fn block(i: usize) -> *mut u8 {
-        null_mut::<u8>().wrapping_add(16 * (i + 1))
-    }
-
-    /// Interns keys `u0` to `u{n - 1}`, then each again, as `Fs.dir` in
-    /// a loop does; gives what each made.
-    fn intern_all(n: usize) -> (Interned, Vec<*mut u8>) {
-        let mut v = Interned::EMPTY;
-        let mut made = Vec::with_capacity(n);
-        for round in 0..2 {
-            for i in 0..n {
-                let key = format!("u{i}");
-                let hash = fnv(&[key.as_bytes()]);
-                let p = match v.get(hash, |q| q == block(i)) {
-                    Some(p) => p,
-                    None => {
-                        v.add(hash, block(i));
-                        block(i)
-                    }
-                };
-                if round == 0 {
-                    made.push(p);
-                } else {
-                    assert_eq!(made.get(i), Some(&p));
-                }
-            }
-        }
-        (v, made)
-    }
-
-    #[test]
-    fn interned_blocks_are_found_by_address_and_by_key_once_each() {
-        let (v, made) = intern_all(1_000);
-        assert!(made.iter().enumerate().all(|(i, &p)| p == block(i)));
-        assert_eq!(v.by_key.len, 1_000);
-        assert!((0..1_000).all(|i| v.find(block(i)) == Some(block(i))));
-        assert_eq!(v.find(block(1_000)), None);
-        assert_eq!(Interned::EMPTY.find(block(0)), None);
-    }
-
-    /// The fastest of five internings of `n` distinct keys.
-    fn fastest(n: usize) -> std::time::Duration {
-        (0..5)
-            .map(|_| {
-                let start = std::time::Instant::now();
-                let _ = intern_all(n);
-                start.elapsed()
-            })
-            .min()
-            .unwrap_or_default()
-    }
-
-    /// `Fs.dir` over distinct paths in a loop is linear, not a scan of
-    /// every view made so far.
-    #[test]
-    fn interning_distinct_views_takes_linear_time() {
-        let small = fastest(5_000);
-        let large = fastest(40_000);
-        // Linear is a ratio near 8, quadratic near 64.
-        let ratio = large.as_secs_f64() / small.as_secs_f64().max(1e-6);
-        assert!(
-            ratio < 24.0,
-            "8x the views took {ratio:.1}x as long ({small:?} -> {large:?})"
-        );
     }
 }

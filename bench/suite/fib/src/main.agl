@@ -1,0 +1,19 @@
+module fib
+
+// Naive recursive Fibonacci: the cost of a function call.
+fn fib(n: Int) -> Int {
+  if n < 2 {
+    n
+  } else {
+    fib(n - 1) + fib(n - 2)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(text) => Int.parse(text).or(30),
+    None => 30,
+  }
+  io.console.print(f"{fib(n)}")?
+  return Ok(())
+}

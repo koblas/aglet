@@ -1,0 +1,40 @@
+module fileio
+
+import std.fs
+import std.stream
+
+// Writes `n` lines, each a number from the suite's generator, to a file in
+// the working directory through a buffered writer, reads it back line by
+// line, then removes it. Prints the line count, the bytes read and a
+// rolling hash of the numbers read.
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let n = match args.first() {
+    Some(a) => Int.parse(a).or(1000),
+    None => 1000,
+  }
+  let path = "bench-file-io.tmp"
+  let w = io.fs.create(path)?
+  var x = 42
+  for _ in 0..<n {
+    x = next(x)
+    w.write_string(f"{x}\n")?
+  }
+  w.finish()?
+  let r = io.fs.open(path)?
+  var lines = 0
+  var bytes = 0
+  var h = 0
+  while let Some(line) = r.read_line()? {
+    lines = lines + 1
+    bytes = bytes + line.len() + 1
+    h = (h * 31 + Int.parse(line).or(0)) % 1000000007
+  }
+  r.close()
+  io.fs.remove(path)?
+  io.console.print(f"{lines} {bytes} {h}")?
+  return Ok(())
+}

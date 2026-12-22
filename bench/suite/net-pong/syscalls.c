@@ -1,4 +1,4 @@
-// Counts the host calls a server makes, for bench/net-pong/run.sh (macOS).
+// Counts the host calls a server makes, for bench/run.py (macOS).
 // Loaded with DYLD_INSERT_LIBRARIES; SIGUSR1 prints one line to stderr:
 //   polls=N poll_ns=N blocks=N changes=N recvs=N sends=N
 // A poll is a kevent with no changes and a zero timeout, a block one with

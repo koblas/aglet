@@ -1,7 +1,9 @@
 //! Task groups, tasks and the switch points (DOC-SPEC 11; DOC-SPEC 15
 //! rows Task group and Trap; design 711), each a call into `agl-rt`'s
 //! scheduler. A capability is a pointer to its scope; a `Group` and a
-//! `Task<T>` are pointers to their runtime records.
+//! `Task<T>` are pointers to their runtime records. A `Task` is counted:
+//! once no binding or environment holds it, what the task leaves goes as
+//! it ends (design 926, Part E).
 //!
 //! `io.group(body)` is a catch point (GT-13): the body is `invoke`d, and
 //! normal or caught, `agl_rt_group_end` ends the group (rules 4 and 5);
@@ -24,24 +26,39 @@ pub(super) const STRIP: i128 = 4096;
 /// a `within`, `shielded` or `isolate` call holds it: 24 bytes, 8-aligned.
 const SCOPE_LTY: &str = "{ ptr, i64, i64 }";
 
+/// What a loop does as each pass starts ([`Fn::loop_open`]).
+pub(super) struct Pass {
+    /// The preemption check's pass counter, where it needs one.
+    strip: Option<String>,
+    /// The views the loop found, where a pass can make one.
+    views: Option<String>,
+}
+
 impl Fn<'_, '_> {
-    /// Opens the preemption check of a loop whose body is `body` (GT-3,
-    /// DOC-SPEC 15 row Loop): a pass counter, zeroed here, before the loop.
-    /// `None`, no check, where the body has a switch point or `small`
-    /// says the range proves at most [`STRIP`] passes.
-    pub(super) fn strip_open(&mut self, body: &Expr, small: bool) -> Option<String> {
-        if small || self.switches(body) {
-            return None;
-        }
-        let k = self.alloca("i32");
-        self.line(&format!("store i32 0, ptr {k}"));
-        Some(k)
+    /// Opens a loop whose body is `body`, and whose every pass evaluates
+    /// `head` first, just before it.
+    ///
+    /// The preemption check (GT-3, DOC-SPEC 15 row Loop) counts passes
+    /// from zero; there is none where the body has a switch point or
+    /// `small` says the range proves at most [`STRIP`] passes.
+    pub(super) fn loop_open(&mut self, head: Option<&Expr>, body: &Expr, small: bool) -> Pass {
+        let views = self
+            .makes_views(head.into_iter().chain([body]))
+            .then(|| self.mark_views());
+        let strip = (!small && !self.switches(body)).then(|| {
+            let k = self.alloca("i32");
+            self.line(&format!("store i32 0, ptr {k}"));
+            k
+        });
+        Pass { strip, views }
     }
 
-    /// One pass of a loop [`Fn::strip_open`] opened: every [`STRIP`]th
-    /// loads the running task's flag and yields when it is set.
-    pub(super) fn strip(&mut self, k: Option<&str>) {
-        let Some(k) = k else {
+    /// The start of one pass: the views of the one before go, and every
+    /// [`STRIP`]th pass loads the running task's flag and yields when it
+    /// is set.
+    pub(super) fn pass(&mut self, p: &Pass) {
+        self.free_views(p.views.as_deref());
+        let Some(k) = &p.strip else {
             return;
         };
         let (c, n, full, r) = (self.t(), self.t(), self.t(), self.t());
@@ -392,6 +409,7 @@ impl Fn<'_, '_> {
         let at = self.m.loc(loc).to_string();
         self.push(&at)?;
         let depth = self.save_depth();
+        let views = self.may_have_views().then(|| self.mark_views());
         let runs = self.enter_scope(&s);
         let (fp, env) = (self.t(), self.t());
         self.line(&format!("{fp} = extractvalue {FN_LTY} {}, 0", body.op));
@@ -412,6 +430,7 @@ impl Fn<'_, '_> {
         self.restore_depth(&depth);
         self.leave_scope(&runs);
         self.line("call void @agl_rt_pop()");
+        self.free_views(views.as_deref());
         let t = self.caught_trap(&trap, loc)?;
         let e = self.build(&res, Some(1), &[t])?;
         self.line(&format!("store {resl} {}, ptr {slot}", e.op));
