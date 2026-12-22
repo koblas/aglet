@@ -1,0 +1,148 @@
+name: bench
+
+# Throughput of a built server (bench/net-pong, #911), base against change on
+# the same runner, round by round, so the runner's load hits both alike.
+# compare.py fails the run when host calls per request rise by more than 10%
+# (a count that barely moves with load) or requests per second fall by more
+# than 30% (shared runners are noisy, so only a large loss counts).
+#
+# - Pull requests that touch the runtime, the code generator or the bench:
+#   the PR's merge base against its head. Not a required check, so the path
+#   filter cannot block a PR.
+# - Weekly on main, and by hand: main a week ago (or the `base` input)
+#   against main now. A regression opens an issue labelled perf, or comments
+#   on the one already open.
+
+on:
+  pull_request:
+    paths:
+      - "crates/agl-rt/**"
+      - "crates/agl-llvm/**"
+      - "crates/agl-ir/**"
+      - "bench/**"
+      - "Cargo.lock"
+      - ".github/workflows/bench.yml"
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Commit to compare main against (default: main a week ago)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  net-pong:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: pin
+        run: echo "version=$(grep -oE 'version = "[0-9.]+"' devenv.nix | head -1 | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools
+      - id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          INPUT_BASE: ${{ inputs.base }}
+        run: |
+          case "$EVENT" in
+            pull_request) base=$(git merge-base "$PR_BASE" HEAD) ;;
+            *) base=${INPUT_BASE:-$(git rev-list -1 --before="7 days ago" HEAD)} ;;
+          esac
+          [ -n "$base" ] || { echo "no base commit" >&2; exit 1; }
+          echo "sha=$(git rev-parse "$base")" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: build both
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cargo build --release --locked -p agl
+          cp target/release/agl "$RUNNER_TEMP/bin/agl-head"
+          git worktree add -q "$RUNNER_TEMP/base" "$BASE"
+          cargo build --release --locked -p agl --manifest-path "$RUNNER_TEMP/base/Cargo.toml" --target-dir target/base
+          cp target/base/release/agl "$RUNNER_TEMP/bin/agl-base"
+      - name: run
+        env:
+          RUNS: "5"
+          COUNT: "1"
+          TSV: ${{ runner.temp }}/net-pong.tsv
+        run: bench/net-pong/run.sh "$RUNNER_TEMP/bin/agl-base" "$RUNNER_TEMP/bin/agl-head"
+      - id: judge
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+          HEAD: ${{ steps.base.outputs.head }}
+        run: |
+          set +e
+          python3 -I bench/net-pong/compare.py "$RUNNER_TEMP/net-pong.tsv" > "$RUNNER_TEMP/table.md"
+          rc=$?
+          set -e
+          {
+            echo "### net-pong: ${BASE:0:8} (base) against ${HEAD:0:8}"
+            echo
+            cat "$RUNNER_TEMP/table.md"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          [ "$rc" -le 1 ] || exit "$rc"
+      - name: open or update the regression issue
+        if: steps.judge.outputs.rc == '1' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.base.outputs.sha }}
+          HEAD: ${{ steps.base.outputs.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Built server throughput regressed on main (net-pong benchmark)"
+          {
+            echo "## Summary"
+            echo
+            echo "The weekly net-pong benchmark found main slower than a week ago, or making more host calls per request."
+            echo
+            echo "## Example"
+            echo
+            cat "$RUNNER_TEMP/table.md"
+            echo
+            echo "Actual: a regression between ${BASE:0:8} and ${HEAD:0:8}."
+            echo "Expected: no load slower by more than 30%, no rise of more than 10% in calls per request."
+            echo
+            echo "## Why now"
+            echo
+            echo "Found by the scheduled bench workflow."
+            echo
+            echo "## Done when"
+            echo
+            echo "- [ ] The commit that regressed is found and fixed, or the change is accepted and noted here."
+            echo
+            echo "## Pointers"
+            echo
+            echo "- Run: $RUN_URL"
+            echo "- Bench: \`bench/net-pong/README.md\`; reproduce with \`bench/net-pong/run.sh OLD NEW\`."
+          } > "$RUNNER_TEMP/issue.md"
+          open=$(gh issue list --state open --label perf --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$title" --label perf --label deferred --body-file "$RUNNER_TEMP/issue.md"
+          fi
+      - if: steps.judge.outputs.rc == '1'
+        run: |
+          echo "::error::net-pong regressed; see the job summary"
+          exit 1
