@@ -2,11 +2,9 @@ module app
 
 import std.task
 
-// After a body that cannot start, `task.each` cancels its group and waits
-// once for every running body, as a group's end does (BK-42): each started
-// body then runs cancelled. Bodies 0 to 5 log one line each, the same line,
-// so the output does not depend on how many bodies started before the heap
-// limit (TK-13a, #916). The order of distinct lines is #917.
+// After a body that cannot start, `task.each` waits once for every running
+// body, as a group's end does (BK-42): the bodies' log lines keep
+// `agl run`'s order.
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var xs: List<Int> = []
@@ -14,8 +12,16 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     xs.push(i)
   }
   let r = task.each(io, xs, fn(t, i) -> Int {
-    if i < 6 {
-      t.log.info(f"ran {t.checkpoint().is_ok()}")
+    var k = 0
+    while k < i % 4 {
+      if t.checkpoint().is_err() {
+        k = k + 0
+      }
+      k = k + 1
+    }
+    if i < 6 || i > 1018 {
+      t.log.info(f"{i} {t.checkpoint().is_ok()}")
+      t.log.info(f"{i} again {t.checkpoint().is_ok()}")
     }
     return i
   }, limit: 1030)

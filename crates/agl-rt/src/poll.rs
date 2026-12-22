@@ -668,15 +668,29 @@ impl Poller {
 
     /// Blocks until a watched descriptor is ready, a job finishes, or
     /// `timeout` nanoseconds pass (`None`: no bound; `Some(0)` only
-    /// looks). False when the wait failed.
+    /// looks), then takes every event the host has queued: a full batch
+    /// is followed by another look without waiting, so one call sees all
+    /// that is ready, however many (AR-82). False when a wait failed.
     pub(crate) fn wait(&mut self, timeout: Option<i64>) -> bool {
         let mut evs = [os::EMPTY; 16];
-        let n = os::wait(self.q, &mut evs, timeout.map(|t| t.max(0)));
-        if n < 0 {
-            return errno() == EINTR;
+        let mut timeout = timeout.map(|t| t.max(0));
+        loop {
+            let n = os::wait(self.q, &mut evs, timeout);
+            if n < 0 {
+                return errno() == EINTR;
+            }
+            let n = usize::try_from(n).unwrap_or(0);
+            self.record(evs.get(..n).unwrap_or(&evs));
+            if n < evs.len() {
+                return true;
+            }
+            timeout = Some(0);
         }
-        let n = usize::try_from(n).unwrap_or(0);
-        for e in evs.iter().take(n) {
+    }
+
+    /// Records what each of `evs` reports.
+    fn record(&mut self, evs: &[os::Event]) {
+        for e in evs {
             let t = os::token(e);
             if t == WAKE {
                 self.drain();
@@ -691,7 +705,6 @@ impl Poller {
                 self.ready.push(t);
             }
         }
-        true
     }
 
     /// Takes every finished job's record off the wake pipe.

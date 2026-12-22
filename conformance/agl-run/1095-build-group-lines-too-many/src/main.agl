@@ -2,8 +2,8 @@ module app
 
 import std.stream
 
-// Decision TK-13a (#916): the reading tasks of `g.lines` are charged
-// against the heap limit like any spawned task; past it, `OutOfMemory`.
+// Decision TK-13: at most 1,024 spawned tasks alive at once, the reading
+// tasks of `g.lines` included; one more traps `OutOfMemory`.
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
     var inboxes: List<Receiver<Result<String, stream.Error>>> = []

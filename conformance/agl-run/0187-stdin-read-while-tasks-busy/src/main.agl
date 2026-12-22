@@ -1,0 +1,33 @@
+module app
+
+import std.stream
+import std.time
+
+fn spin(io: Io) -> Result<(), Cancelled> {
+  for {
+    io.clock.sleep(time.ms(0))?
+  }
+  return Ok(())
+}
+
+// Two tasks that never wait for long keep a task ready at every switch,
+// yet a read of standard input in a third still completes: the
+// scheduler looks at the host now and then even while tasks are ready
+// (AR-82). Were it to look only when none is ready, the read would never
+// end and the case would be killed.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let a = g.spawn(fn(t) { spin(t) })
+    let b = g.spawn(fn(t) { spin(t) })
+    for _ in 1..=2 {
+      match g.io.console.read_line()? {
+        Some(line) => g.io.console.print(f"[{line}]")?,
+        None => g.io.console.print("end")?,
+      }
+    }
+    a.cancel()
+    b.cancel()
+    return Ok(())
+  })?
+  return Ok(())
+}

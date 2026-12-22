@@ -139,6 +139,18 @@ fn test_a_shielded_deadline_fails_a_check(t: Test) {
   t.equal(r, want: Finished(Ok(())))
 }
 
+// At most 1,024 spawned tasks are alive at once; the next spawn traps
+// `OutOfMemory` (TK-13). The test's own task is not counted.
+fn test_more_than_1024_tasks(t: Test) {
+  t.io
+    .group(fn(g) {
+      for _ in 0..<1025 {
+        g.spawn(fn(io) { nap(io, time.seconds(5)) })
+          .cancel()
+      }
+    })
+}
+
 // A spawned task's host stack counts with the heap: many deep tasks trap
 // `OutOfMemory` rather than exhaust the host (TK-13).
 fn test_deep_tasks_count_with_the_heap(t: Test) {

@@ -24,9 +24,6 @@ pub struct Options {
     pub calls: usize,
     /// Bytes of stack for the thread `main` runs on (BK-6).
     pub stack_bytes: usize,
-    /// The heap limit in bytes, which only spawned tasks are charged
-    /// against (TK-13a; values are not counted, BK-24).
-    pub heap_bytes: usize,
     /// Turns the ownership pass off: every place read is retained and
     /// released after its statement. Only for measuring the pass (design
     /// 714, `AGL_BUILD_NAIVE_COUNTS`).

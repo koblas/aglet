@@ -12,19 +12,8 @@
 //! stack, pending flag and trap report are `lib.rs`'s statics, swapped
 //! with the task's record ([`crate::Regs`]) at each switch.
 
-/// What each live spawned task is charged against the heap limit: a 4 KiB
-/// allowance for its record and a 16 KiB stack floor, `agl run`'s figure
-/// (decision TK-13a). `main` is not charged.
-const TASK_CHARGE: usize = 20 << 10;
-
-/// Why a task cannot start.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Refused {
-    /// Its charge, and one more after it, would pass the heap limit.
-    Heap,
-    /// The host would not map its stack.
-    Map,
-}
+/// Spawned tasks alive at once; `main` is not counted (TK-13).
+const MAX_TASKS: usize = 1024;
 
 /// SplitMix64 (DOC-SPEC 12), `agl-interp`'s `world::SplitMix64`.
 pub(crate) struct SplitMix64(u64);
@@ -288,42 +277,13 @@ pub(crate) fn unmap_stack(p: *mut u8, len: usize) -> bool {
 }
 
 /// The stack of `len` bytes a new task runs on, with `live` tasks alive
-/// counting `main`, under a heap limit of `heap` bytes; else why it cannot
-/// start, which traps `OutOfMemory` (TK-13a, D-75). Only task charges
-/// count against `heap` (BK-24): with `k` spawned tasks counting the new
-/// one, it starts only if `(k + 1) × TASK_CHARGE` fits. `k` is `live`:
-/// less `main`, plus the new task.
-pub(crate) fn admit(live: usize, len: usize, heap: usize) -> Result<*mut u8, Refused> {
-    if live.saturating_add(1).saturating_mul(TASK_CHARGE) > heap {
-        return Err(Refused::Heap);
+/// counting `main`; else why it cannot start, the text of its
+/// `OutOfMemory` report (TK-13, D-75).
+pub(crate) fn admit(live: usize, len: usize) -> Result<*mut u8, &'static [u8]> {
+    if live > MAX_TASKS {
+        return Err(b"more than 1024 tasks at once");
     }
-    map_stack(len).ok_or(Refused::Map)
-}
-
-/// The text of the `OutOfMemory` a spawn past a heap limit of `heap`
-/// bytes traps with, written into `out`: `agl run`'s, its limit shown in
-/// MiB when it is whole ones (`show_bytes`).
-pub(crate) fn heap_passed(heap: usize, out: &mut [u8; 64]) -> &[u8] {
-    let (n, unit): (usize, &[u8]) = if heap >= 1 << 20 && heap.is_multiple_of(1 << 20) {
-        (heap >> 20, b" MiB")
-    } else {
-        (heap, b" bytes")
-    };
-    let mut digits = [0u8; 24];
-    let at = crate::decimal(n as u64, false, &mut digits);
-    let mut len = 0;
-    let parts: [&[u8]; 3] = [
-        b"the heap passed its limit of ",
-        digits.get(at..).unwrap_or_default(),
-        unit,
-    ];
-    for b in parts.into_iter().flatten() {
-        if let Some(slot) = out.get_mut(len) {
-            *slot = *b;
-            len += 1;
-        }
-    }
-    out.get(..len).unwrap_or_default()
+    map_stack(len).ok_or(b"could not start a task")
 }
 
 #[cfg(not(test))]
@@ -333,9 +293,7 @@ pub(crate) mod run {
     use crate::count::Drop;
     use crate::sim::net::NetWait;
     use crate::sys::{alloc, die, err};
-    use crate::{
-        Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, free, realloc, stack_size, trap_with,
-    };
+    use crate::{Regs, agl_stack_bytes, arch, cap, free, realloc, stack_size, trap_with};
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
@@ -532,6 +490,10 @@ pub(crate) mod run {
         timer_due: i64,
         /// A listed timer's last `Receiver` went since the last walk.
         timer_gone: bool,
+        /// Decisions since the poller was last looked at, and the clock
+        /// then (design 844, AR-82).
+        since_poll: u32,
+        last_poll: i64,
     }
 
     static WORLD: AtomicPtr<World> = AtomicPtr::new(null_mut());
@@ -555,6 +517,8 @@ pub(crate) mod run {
                     timers: List::new(),
                     timer_due: i64::MAX,
                     timer_gone: false,
+                    since_poll: 0,
+                    last_poll: 0,
                 });
                 (*w).running = &raw mut (*w).main;
                 (*w).main.state = State::Running;
@@ -823,18 +787,43 @@ pub(crate) mod run {
         }
     }
 
+    /// While a task waits on the host and others are ready, the poller is
+    /// looked at once this many decisions or this many nanoseconds have
+    /// passed since the last look, whichever comes first, so a host wait
+    /// that became ready is seen within 32 switches or about 1 ms, the
+    /// switch running then included (AR-82).
+    const POLL_EVERY: u32 = 32;
+    const POLL_GAP: i64 = 1_000_000;
+
+    /// Looks at the poller without waiting.
+    fn poll_now(now: i64) {
+        let w = world();
+        w.since_poll = 0;
+        w.last_poll = now;
+        wait_host(Some(0));
+    }
+
     /// One scheduling decision (`World::decide`): the next task to run.
     /// With none ready it sleeps to the earliest wake; with none pending
     /// every task waits for another, which no program this backend
-    /// compiles can reach. While a task waits on the host, each round
-    /// first looks at the poller, and the idle step waits on it, bounded
-    /// by the next wake, instead (design 844).
+    /// compiles can reach. While a task waits on the host, the idle step
+    /// waits on the poller, bounded by the next wake, instead (design
+    /// 844); while tasks are ready the poller is looked at without
+    /// waiting once [`POLL_EVERY`] decisions or [`POLL_GAP`] have passed,
+    /// not at each decision, since each look is a system call and every
+    /// I/O call is a decision (AR-82).
     fn decide() -> *mut Task {
         loop {
-            if host_waits() {
-                wait_host(Some(0));
+            let mut now = cap::agl_rt_clock_now();
+            let due = {
+                let w = world();
+                w.since_poll = w.since_poll.saturating_add(1);
+                w.since_poll >= POLL_EVERY || now.saturating_sub(w.last_poll) >= POLL_GAP
+            };
+            if due && host_waits() {
+                poll_now(now);
+                now = cap::agl_rt_clock_now();
             }
-            let now = cap::agl_rt_clock_now();
             fire_timers(now);
             let w = world();
             // A decision leaves the timers alone: the earliest is looked
@@ -853,10 +842,16 @@ pub(crate) mod run {
                 // the round began may have left none, and then a stuck
                 // round is a deadlock.
                 Next::Wait(t) if host_waits() => {
-                    wait_host(Some(next_timer(now).map_or(t, |x| x.min(t))))
+                    world().since_poll = 0;
+                    world().last_poll = now;
+                    wait_host(Some(next_timer(now).map_or(t, |x| x.min(t))));
                 }
                 Next::Wait(t) => cap::sleep_until(next_timer(now).map_or(t, |x| x.min(t))),
-                Next::Stuck if host_waits() => wait_host(next_timer(now)),
+                Next::Stuck if host_waits() => {
+                    world().since_poll = 0;
+                    world().last_poll = now;
+                    wait_host(next_timer(now));
+                }
                 Next::Stuck => match next_timer(now) {
                     Some(t) => cap::sleep_until(t),
                     None => deadlock(),
@@ -1276,17 +1271,10 @@ pub(crate) mod run {
         let w = world();
         // SAFETY: a constant the emitted module defines.
         let len = stack_size(unsafe { agl_stack_bytes });
-        // SAFETY: a constant the emitted module defines.
-        let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
-        let stack = match super::admit(w.live.len, len, heap) {
+        let stack = match super::admit(w.live.len, len) {
             Ok(p) => p,
             Err(why) => {
-                let mut text = [0u8; 64];
-                let msg: &[u8] = match why {
-                    super::Refused::Heap => super::heap_passed(heap, &mut text),
-                    super::Refused::Map => b"could not start a task",
-                };
-                trap_with(b"OutOfMemory", msg, site);
+                trap_with(b"OutOfMemory", why, site);
                 return null_mut();
             }
         };
@@ -1816,28 +1804,16 @@ mod tests {
     }
 
     #[test]
-    fn a_heap_limit_reads_as_agl_run_shows_it() {
-        let mut out = [0u8; 64];
-        assert_eq!(
-            heap_passed(512 << 20, &mut out),
-            b"the heap passed its limit of 512 MiB"
-        );
-        assert_eq!(
-            heap_passed(20_480, &mut out),
-            b"the heap passed its limit of 20480 bytes"
-        );
-    }
-
-    #[test]
     fn a_task_whose_stack_cannot_be_mapped_cannot_start() {
         let refused = usize::MAX & !0xFFFF;
-        let heap = 4 << 20;
-        assert_eq!(admit(1, refused, heap), Err(Refused::Map));
+        assert_eq!(admit(1, refused), Err(&b"could not start a task"[..]));
         assert_eq!(map_stack(4096), None, "smaller than its guard");
-        // 4 MiB holds 204 charges: 203 tasks start, each leaving one free.
-        assert_eq!(admit(204, 1 << 20, heap), Err(Refused::Heap));
+        assert_eq!(
+            admit(MAX_TASKS + 1, 1 << 20),
+            Err(&b"more than 1024 tasks at once"[..])
+        );
         let len = 1 << 20;
-        let p = admit(203, len, heap).expect("a stack");
+        let p = admit(MAX_TASKS, len).expect("a stack");
         // SAFETY: the top page is writable; the guard is the bottom 64 KiB.
         unsafe { p.add(len - 8).write(1) };
         assert!(unmap_stack(p, len));

@@ -276,13 +276,11 @@ pub fn lone_place(segments: &[String], name: &str) -> Option<(String, String)> {
 }
 
 /// The backend options for a program checked under `limits`: its `calls`
-/// limit, stack and the heap limit tasks are charged against (BK-6,
-/// BK-11, TK-13a), a real `Io` build.
+/// limit and stack (BK-6, BK-11), a real `Io` build.
 pub fn options(limits: agl_interp::Limits) -> agl_llvm::Options {
     agl_llvm::Options {
         calls: limits.calls,
         stack_bytes: limits.stack,
-        heap_bytes: limits.heap,
         naive_counts: false,
         simulate: None,
         tests: false,
