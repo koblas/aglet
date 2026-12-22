@@ -8,7 +8,9 @@ AGL builds every benchmark with `agl build`; AGL_B, when given, builds a
 second copy, so one run compares two compilers (a base and a change). The Go
 program of each benchmark is built once. Every round runs each benchmark once
 per program, in turn, so load on the machine hits them alike; a result is
-the median over the rounds.
+the median over the rounds. Its `rounds` hold what each round measured, in
+order, so round i of one program ran beside round i of the others; the table
+shows half their range as a percentage of the median.
 
 Per benchmark and program it records:
 
@@ -207,14 +209,19 @@ def run_server(binary, work, counter):
 
 
 def median_of(rounds):
-    """The median of each metric over the rounds; the first error, if any."""
+    """The median of each metric and, under `rounds`, its value in every round;
+    only the first error, if any."""
     errors = [r["error"] for r in rounds if "error" in r]
     if errors:
         return {"error": errors[0]}
-    out = {}
+    out = {"rounds": {}}
     for k in rounds[0]:
         vals = [r[k] for r in rounds if k in r]
-        out[k] = vals[0] if isinstance(vals[0], str) else statistics.median(vals)
+        if isinstance(vals[0], str):
+            out[k] = vals[0]
+        else:
+            out[k] = statistics.median(vals)
+            out["rounds"][k] = vals
     return out
 
 
@@ -335,14 +342,22 @@ def main():
     return 1 if failed else 0
 
 
+def spread(r, metric):
+    """Half the range of `metric` over the rounds, as " ±3%" of its median."""
+    vals = r.get("rounds", {}).get(metric, [])
+    if len(vals) < 2 or not r[metric]:
+        return ""
+    return f" ±{(max(vals) - min(vals)) / 2 / r[metric]:.0%}"
+
+
 def headline(r):
     """The number a row shows for one program: (comparable cost, text)."""
     if "error" in r:
         return None, "error"
     if "wall_s" in r:
-        return r["wall_s"], f"{r['wall_s']:.3f} s"
+        return r["wall_s"], f"{r['wall_s']:.3f} s{spread(r, 'wall_s')}"
     if "rps_c50" in r:
-        return 1 / r["rps_c50"], f"{r['rps_c50']:,.0f} rps"
+        return 1 / r["rps_c50"], f"{r['rps_c50']:,.0f} rps{spread(r, 'rps_c50')}"
     return None, "-"
 
 

@@ -16,6 +16,12 @@ exits 1 when any regressed past its bound:
 | host calls per request (server) | over 10% and 0.1 higher |
 | any benchmark | failing where the base passed |
 
+The medians are judged. The `rounds` columns give the lowest and highest
+round behind each: in an A/B run, ranges that do not meet are a steady
+difference, and ranges that overlap may be noise. They are empty for a
+metric measured once (`agl build`, `agl check`) and for results saved
+without their rounds.
+
 CPU time, not wall time, is judged: it moves less with a shared runner's
 load. Two results from separate runs (--base) are judged the same way but
 are noisier than an A/B run on one machine. A metric only one side has, such
@@ -47,19 +53,28 @@ RULES = {
 SHOWN = {"wall_s": "{:.3f} s"}
 
 
+def extent(r, metric, fmt):
+    """The lowest and highest round of `metric`, or "" when there are none to compare."""
+    vals = r.get("rounds", {}).get(metric, [])
+    if len(vals) < 2:
+        return ""
+    return f"{fmt.format(min(vals)).split()[0]} to {fmt.format(max(vals)).split()[0]}"
+
+
 def judge(base, head):
-    """Rows (benchmark, metric, base, head, change, verdict) and whether any regressed."""
+    """Rows (benchmark, metric, base, head, change, base rounds, head rounds,
+    verdict) and whether any regressed."""
     rows, bad = [], False
     for name in sorted(set(base) | set(head)):
         b, h = base.get(name), head.get(name)
         if h is None or "error" in h:
             if b is not None and "error" not in b:
                 why = h["error"][:120] if h else "missing"
-                rows.append((name, "-", "ok", "error", "", f"REGRESSION: {why}"))
+                rows.append((name, "-", "ok", "error", "", "", "", f"REGRESSION: {why}"))
                 bad = True
             continue
         if b is None or "error" in b:
-            rows.append((name, "-", "error" if b else "new", "ok", "", "ok"))
+            rows.append((name, "-", "error" if b else "new", "ok", "", "", "", "ok"))
             continue
         for metric in [*RULES, *SHOWN]:
             if metric not in b or metric not in h:
@@ -76,7 +91,8 @@ def judge(base, head):
             else:
                 fmt = SHOWN[metric]
             bad |= verdict != "ok"
-            rows.append((name, metric, fmt.format(bv), fmt.format(hv), f"{change:+.0%}", verdict))
+            rows.append((name, metric, fmt.format(bv), fmt.format(hv), f"{change:+.0%}",
+                         extent(b, metric, fmt), extent(h, metric, fmt), verdict))
     return rows, bad
 
 
@@ -99,13 +115,13 @@ def main():
         base, head = res["a"], res["b"]
 
     rows, bad = judge(base, head)
-    shown = [r for r in rows if args.all or r[5] != "ok" or abs(float(r[4].rstrip("%") or 0)) >= 5]
-    print("| benchmark | metric | base | change | diff | verdict |")
-    print("| --- | --- | ---: | ---: | ---: | --- |")
+    shown = [r for r in rows if args.all or r[-1] != "ok" or abs(float(r[4].rstrip("%") or 0)) >= 5]
+    print("| benchmark | metric | base | change | diff | base rounds | change rounds | verdict |")
+    print("| --- | --- | ---: | ---: | ---: | --- | --- | --- |")
     for r in shown:
         print("| " + " | ".join(r) + " |")
     if not shown:
-        print("| (all) | | | | | nothing moved by 5% or more |")
+        print("| (all) | | | | | | | nothing moved by 5% or more |")
     return 1 if bad else 0
 
 
