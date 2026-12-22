@@ -1,7 +1,5 @@
 module app
 
-import std.task
-
 fn test_frames(t: Test) {
   t.equal(wide(10), want: 25)
   t.equal(nested(3), want: 26)
@@ -10,7 +8,7 @@ fn test_frames(t: Test) {
   t.equal(checked([5, 200]), want: [Some(5), None])
 }
 
-fn test_mut_parameter(t: Test) -> Result<(), Cancelled | task.Poisoned> {
+fn test_mut_parameter(t: Test) -> Result<(), Cancelled> {
   t.equal(bumped(t.io)?, want: 5)
   return Ok(())
 }

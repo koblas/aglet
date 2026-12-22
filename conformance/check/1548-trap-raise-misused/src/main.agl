@@ -1,0 +1,17 @@
+module app
+
+// `raise` takes nothing but its receiver (DOC-SPEC 9).
+fn with_a_reason(trap: Trap) -> Int {
+  trap.raise("again")
+}
+
+// A method is not a value.
+fn as_a_value(trap: Trap) -> Int {
+  let _ = trap.raise
+  return 1
+}
+
+// Its type is `Never`, so nothing follows it.
+fn no_such_member(trap: Trap) -> Int {
+  trap.rethrow()
+}

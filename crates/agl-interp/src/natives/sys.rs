@@ -28,6 +28,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         let child = i.world.child(parent, None);
         i.isolate(&body, child, loc)
     }),
+    Entry(&["Trap"], "raise", |i, _, a, loc| {
+        i.raise_again(arg(a, 0)?, loc)
+    }),
     Entry(&["Console"], "print", |i, _, a, loc| {
         let line = text(a, 1)?.str().to_string();
         let live = !i.io_point(scope(a, 0)?, loc)?;
@@ -480,12 +483,11 @@ impl Interp<'_> {
         match ran {
             Ok(v) => Ok(self.result(Ok(v))),
             Err(Flow::Fail(f)) => {
-                let Stop::Trap(kind, message) = f.stop else {
+                let Stop::Trap(kind, message) = &f.stop else {
                     return Err(Flow::Fail(f));
                 };
-                let at = f.loc.unwrap_or(loc);
-                let stack = f.stack.as_deref().unwrap_or(&[]);
-                let t = self.trap_value(kind, &message, at, stack)?;
+                let place = f.place(self.prog(), loc);
+                let t = self.trap_value(kind, message, &place)?;
                 Ok(self.result(Err(t)))
             }
             Err(other) => Err(other),

@@ -1887,6 +1887,20 @@ Spike choices for the compiled backend, from the second G2 spike. No conformance
 | RU-6 | How the base counts for `call-arguments-overlapping` | As the last argument, passed by read | `check/1554-update-base-checks` |
 | RU-7 | Which mistake is reported when an update has several | One per call, the first of: no update form, a resource type, fields that do not fit, every field written, a base of another type | `check/1557-update-one-report` |
 | RU-8 | Whether std and prelude records have the form | Yes, where their constructor can be called: section 7 says "record types", with no exception | `check/0164-record-update`, `agl-run/0194-record-update` |
+## No poisoned `Locked`, and `Trap.raise` (design 935; #935, DOC-SPEC 9 and 11, rev 858)
+
+DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name it no longer hold:
+"A trap inside `Locked.with` poisons the cell" in NS-5, and `task.Poisoned` in STB-2 and SM-6. The test NS-5 names is now
+`a_trap_inside_with_leaves_the_shared_cell_usable`.
+
+| ID | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| TK-28 | What a `Locked` cell holds after a trap, at each place a `with` body can stop | The value at the last completed change. A `Map` or `Set` `insert` or `remove` whose key's `cmp` trapped changed nothing, and a body the call limit kept from starting changed nothing | `agl-run/0193-build-locked-after-trap`, `0194-build-locked-cmp-trap`, `0195-build-locked-call-limit`, `test/0029-locked-each` (`a_trap_leaves_the_value`) |
+| TR-11 | May a `Trap` built by hand be raised (#932, open) | Any `Trap` may, as the listed signature says, until #932 is ruled | `agl-run/1133-build-trap-raise-by-hand`, `test/0093-trap-raise` (`a_trap_built_by_hand`) |
+| TR-12 | What a report shows for a raised trap whose `location` is no `path:line:col`, or whose `trace` is empty | The text as it is, and no trace line for an empty `trace`. `agl test --json` gives a span only for a `location` written `path:line:col`; any other goes in front of the message | `agl-run/1133-build-trap-raise-by-hand`, `agl-run/0197-real-net-serve-raise`, `test/1070-trap-raise-fails` |
+| TR-13 | Whether `raise` adds a kind to the API `traps` line | No. DOC-SPEC 14 lists what `assert`, `todo` and contracts not proved can raise. DOC-SPEC 2 says the line is there "when the function can trap", which does not settle it for `raise` (#942, open) | `api/0039-trap-raise` |
+| TR-14 | Where a constant whose evaluation raises a trap is charged | At the `raise` call, a place in the package; the trap's own `location` is only text | `check/1549-trap-raise-in-a-constant` |
+| EL-3a | What a call of type `Never` decides where a type is still open (`Err(trap) => trap.raise()` before `Ok(v) => v`) | Nothing at the call: a later arm decides. Before, the call fixed the closure's result at `Never` and rejected the later arm. A closure whose whole body is `Never` through such a call keeps the result `Never`, not EL-3's `()`, so joining a task that only traps still fits any type | `test/0095-never-call-decides-no-type`, `agl-run/1080-build-never-task-traps-join`, `check/1610-closure-try-generic-result-checked` |
 
 ## Memory safety checks (design 940; #940, DOC-SPEC 15 "Memory safety is a property of the runtime", rev 858)
 

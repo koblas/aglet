@@ -11,7 +11,7 @@ fn bump(v: mut Int) -> Int
   return v
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, 41 + args.len())
   io.console.print(f"got {cell.with(io, bump)?}")?
   io.console.print(f"again {cell.with(io, bump)?}")?

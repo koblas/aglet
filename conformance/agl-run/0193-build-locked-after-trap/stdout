@@ -1,0 +1,11 @@
+pushed: Overflow
+  ["a1", "b1"]
+assigned last: Overflow
+  ["a1", "b1"]
+ensures: Contract
+  ["a1", "b1", "checked 1"]
+nested: Overflow
+nested: Overflow
+never: other
+renamed 2, 2 visits, 6 books, ["z1"]
+["y1", "under 1", "under 2", "lost 1", "task 1", "task 2"]

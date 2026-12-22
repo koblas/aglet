@@ -1,0 +1,160 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11, "A trap inside `with`": the lock is released and the cell
+// keeps the value as the body left it, so later calls succeed.
+// `Shelf` and `Case` hold each other, so each field between them is boxed.
+type Shelf = { name: String, box: Case }
+
+type Case = { books: List<String>, next: Option<Shelf> }
+
+type Room = { shelf: Shelf, visits: Int }
+
+fn over(n: Int) -> Int {
+  9223372036854775807 + n
+}
+
+// Changes a list below a boxed field, then traps in the callee.
+fn stack(books: mut List<String>, title: String, n: Int) {
+  books.push(title)
+  books.push(f"{over(n)}")
+}
+
+fn rename(shelf: mut Shelf, n: Int) {
+  shelf.name = f"renamed {n}"
+  stack(mut shelf.box.books, f"under {n}", n)
+}
+
+// Traps from a function that never returns, after its change.
+fn lose(books: mut List<String>, n: Int) -> Never {
+  books.push(f"lost {n}")
+  assert false, "nothing left"
+}
+
+fn checked(books: mut List<String>, n: Int) -> Int
+  ensures result > n
+{
+  books.push(f"checked {n}")
+  return n
+}
+
+fn show(io: Io, what: String, r: Result<Result<Int, Cancelled>, Trap>) -> Result<(), Cancelled> {
+  match r {
+    Ok(Ok(n)) => io.console.print(f"{what}: ok {n}"),
+    Ok(Err(_)) => io.console.print(f"{what}: cancelled"),
+    Err(trap) => io.console.print(f"{what}: {string_of(trap.kind)}"),
+  }
+}
+
+fn string_of(k: TrapKind) -> String {
+  match k {
+    Overflow => "Overflow",
+    Contract => "Contract",
+    _ => "other",
+  }
+}
+
+fn list_of(io: Io, cell: task.Locked<List<String>>) -> Result<(), Cancelled> {
+  let items = string.debug(cell.read(io)?)
+  return io.console.print(f"  {items}")
+}
+
+fn add(io: Io, room: task.Locked<Room>, n: Int) -> Result<(), Cancelled> {
+  room.with(io, fn(mut r) { r.shelf.box.books.push(f"task {n}") })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+
+  // A change made before the trap stays.
+  let list = task.locked(io, [f"a{one}"])
+  show(
+    io,
+    "pushed",
+    io.isolate(fn(inner) {
+      list.with(inner, fn(mut items) {
+        items.push(f"b{one}")
+        return over(one)
+      })
+    }),
+  )?
+  list_of(io, list)?
+
+  // The value built first and assigned last: a trap leaves the cell alone.
+  show(
+    io,
+    "assigned last",
+    io.isolate(fn(inner) {
+      list.with(inner, fn(mut items) {
+        var next = items
+        next.push(f"c{one}")
+        next.push(f"{over(one)}")
+        items = next
+        return next.len()
+      })
+    }),
+  )?
+  list_of(io, list)?
+
+  // The value is whole when a clause of the callee is false at its end.
+  show(
+    io,
+    "ensures",
+    io.isolate(fn(inner) {
+      list.with(inner, fn(mut items) { checked(mut items, one) })
+    }),
+  )?
+  list_of(io, list)?
+
+  // A place below boxed fields, changed two calls down.
+  let last = Shelf(name: "last", box: Case(books: [f"z{one}"], next: None))
+  let room = task.locked(
+    io,
+    Room(shelf: Shelf(name: "first", box: Case(books: [f"y{one}"], next: Some(last))), visits: 0),
+  )
+  for i in 0..<2 {
+    show(
+      io,
+      "nested",
+      io.isolate(fn(inner) {
+        room.with(inner, fn(mut r) {
+          r.visits = r.visits + 1
+          rename(mut r.shelf, one + i)
+          return 0
+        })
+      }),
+    )?
+  }
+
+  show(
+    io,
+    "never",
+    io.isolate(fn(inner) {
+      room.with(inner, fn(mut r) {
+        if one > 0 {
+          lose(mut r.shelf.box.books, one)
+        }
+        return 0
+      })
+    }),
+  )?
+
+  // Tasks read and change it after.
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { add(t, room, 1) })
+    let b = g.spawn(fn(t) { add(t, room, 2) })
+    a.join()?
+    b.join()?
+    return Ok(())
+  })?
+  let r = room.read(io)?
+  let deep = match r.shelf.box.next {
+    Some(s) => string.debug(s.box.books),
+    None => "none",
+  }
+  io.console.print(f"{r.shelf.name}, {r.visits} visits, {r.shelf.box.books.len()} books, {deep}")?
+  io.console.print(string.debug(r.shelf.box.books.slice(from: 0, to: 6)))?
+  return Ok(())
+}

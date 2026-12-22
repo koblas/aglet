@@ -6,7 +6,7 @@ import std.task
 import std.time
 
 // `net.serve` (DOC-SPEC 9): a handler that traps inside `Locked.with`
-// poisons the cell for the next handler, and the trap is still isolated
+// leaves the cell usable by the next handler, and the trap is still isolated
 // (NS-5). Cancelled, serve waits for a running handler: its shielded sleep
 // ends, but its `finish` sees the cancel, so its client reads `Reset`; a
 // connection made meanwhile is queued, then reset with the listener (NS-7).
@@ -33,7 +33,6 @@ fn counted(io: Io, c: take net.Conn, count: task.Locked<Int>) {
   })
   let shown = match seen {
     Ok(n) => f"{n}",
-    Err(task.Poisoned) => "poisoned",
     Err(Cancelled) => "cancelled",
   }
   let sent = w.write_string(f"count {shown}")

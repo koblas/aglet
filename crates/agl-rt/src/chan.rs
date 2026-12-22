@@ -488,7 +488,6 @@ pub struct Cell {
     count: i64,
     size: usize,
     release: Drop,
-    poisoned: bool,
     full: bool,
 }
 
@@ -520,7 +519,6 @@ pub extern "C" fn agl_rt_locked(v: *const u8, size: i64, release: Drop) -> *mut 
             count: 1 | count::SHARED,
             size,
             release,
-            poisoned: false,
             full: false,
         });
     }
@@ -528,25 +526,15 @@ pub extern "C" fn agl_rt_locked(v: *const u8, size: i64, release: Drop) -> *mut 
     c
 }
 
-/// The checks `read` and `with` make first: `Err(Cancelled)` (1) when
-/// `cancelled`, then `Err(Poisoned)` (2) (TK-5).
-fn cell_check(c: *mut Cell, cancelled: bool) -> i32 {
+/// `Locked.read`: 0 when the value was copied to `out` (the caller adds
+/// its owner), 1 (`Err(Cancelled)`) when `cancelled` (TK-5).
+pub(crate) fn read(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
     if cancelled {
         return CANCELLED;
     }
-    // SAFETY: a live cell.
-    if unsafe { (*c).poisoned } { 2 } else { OK }
-}
-
-/// `Locked.read` after the cancellation check: 0 when the value was
-/// copied to `out` (the caller adds its owner), else the error.
-pub(crate) fn read(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
-    let st = cell_check(c, cancelled);
-    if st == OK {
-        // SAFETY: a full slot of `size` bytes; `out` holds as many.
-        unsafe { core::ptr::copy_nonoverlapping(value_of(c), out, (*c).size) };
-    }
-    st
+    // SAFETY: a full slot of `size` bytes; `out` holds as many.
+    unsafe { core::ptr::copy_nonoverlapping(value_of(c), out, (*c).size) };
+    OK
 }
 
 /// `Locked.with` takes the value out to `out`, leaving the slot empty.
@@ -559,18 +547,11 @@ pub(crate) fn take(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
     st
 }
 
-/// `Locked.with`'s body returned: its value goes back into the cell.
+/// `Locked.with`'s body returned or trapped: its value goes back into the
+/// cell (DOC-SPEC 11, "A trap inside `with`").
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_with_put(c: *mut Cell, v: *const u8) {
     put_value(c, v);
-}
-
-/// `Locked.with`'s body trapped: the cell is poisoned, its slot stays
-/// empty; the unwind releases the value.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_poison(c: *mut Cell) {
-    // SAFETY: a live cell.
-    unsafe { (*c).poisoned = true };
 }
 
 /// The last owner of cell `c` went: its value, unless the slot is empty,
@@ -733,7 +714,7 @@ mod run {
     }
 
     /// `Locked.read` through `scope`: 0 with the value copied to `out`,
-    /// 1 `Err(Cancelled)`, 2 `Err(Poisoned)`. Not a switch point.
+    /// 1 `Err(Cancelled)`. Not a switch point.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_read(c: *mut Cell, scope: *mut Scope, out: *mut u8) -> i32 {
         super::read(c, blocked(scope), out)
@@ -1051,18 +1032,18 @@ mod tests {
         let mut out = 0i64;
         assert_eq!(take(c, false, (&raw mut out).cast()), OK);
         assert_eq!(out, 5);
-        agl_rt_poison(c);
         agl_rt_cell_drop(c.cast());
         assert_eq!(
             RELEASED_EMPTY.load(core::sync::atomic::Ordering::Relaxed),
             before
         );
-        assert_eq!(read(c, false, (&raw mut out).cast()), 2, "poisoned");
-        assert_eq!(
-            read(c, true, (&raw mut out).cast()),
-            CANCELLED,
-            "cancelled first"
-        );
+        out = 6;
+        agl_rt_with_put(c, (&raw const out).cast());
+        out = 0;
+        assert_eq!(read(c, true, (&raw mut out).cast()), CANCELLED);
+        assert_eq!(out, 0, "a cancelled read copies nothing");
+        assert_eq!(read(c, false, (&raw mut out).cast()), OK);
+        assert_eq!(out, 6, "the value put back");
     }
 
     #[test]

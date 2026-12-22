@@ -1,0 +1,13 @@
+module app
+
+// A `Trap` built by hand may be raised (#932, decision TR-11). Its text is
+// printed as it is (TR-12).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("before")?
+  Trap(
+    kind: Contract,
+    message: f"made with {args.len()}",
+    location: "the ledger",
+    trace: ["row 7", "page 2"],
+  ).raise()
+}

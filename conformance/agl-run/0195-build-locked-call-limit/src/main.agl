@@ -1,0 +1,29 @@
+module app
+
+import std.string
+import std.task
+
+// The call limit passed at the call of a `with` body, after the value left
+// the cell: the value is back in the cell (DOC-SPEC 9 rule 2, 11).
+fn down(io: Io, cell: task.Locked<List<String>>, n: Int) -> Int {
+  let seen = match cell.with(io, fn(mut items) { items.len() }) {
+    Ok(len) => len,
+    Err(_) => 0,
+  }
+  return down(io, cell, n + 1) + seen
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, [f"seed{args.len()}"])
+  let r = io.isolate(fn(inner) { down(inner, cell, 0) })
+  let kind = match r {
+    Err(Trap(kind: StackOverflow, ..)) => "StackOverflow",
+    Err(_) => "another trap",
+    Ok(_) => "no trap",
+  }
+  let kept = string.debug(cell.read(io)?)
+  io.console.print(f"{kind} {kept}")?
+  cell.with(io, fn(mut items) { items.push("after") })?
+  io.console.print(string.debug(cell.read(io)?))?
+  return Ok(())
+}

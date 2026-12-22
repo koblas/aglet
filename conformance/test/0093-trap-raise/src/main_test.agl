@@ -1,0 +1,49 @@
+module app
+
+fn first(t: Test) -> Trap {
+  match t.io.isolate(fn(inner) { grow(4611686018427387904) }) {
+    Ok(_) => t.fail("no trap"),
+    Err(trap) => trap,
+  }
+}
+
+fn test_raise_keeps_every_field(t: Test) {
+  let trap = first(t)
+  t.equal(t.io.isolate(fn(inner) { again(trap) }), want: Err(trap))
+  t.equal(trap.location, want: "src/main.agl:4:3")
+  t.equal(trap.trace.first(), want: Some(trap.location))
+}
+
+fn test_raise_ends_an_arm_and_a_guard(t: Test) {
+  let trap = first(t)
+  t.equal(t.io.isolate(fn(inner) { value_of(Err(trap)) }), want: Err(trap))
+  t.equal(value_of(Ok(3)), want: 3)
+  t.equal(t.io.isolate(fn(inner) { present(None, trap) }), want: Err(trap))
+  t.equal(present(Some(3), trap), want: 4)
+}
+
+fn test_a_trap_built_by_hand(t: Test) {
+  let trap = Trap(kind: Todo, message: "by hand", location: "nowhere", trace: [])
+  t.equal(t.io.isolate(fn(inner) { again(trap) }), want: Err(trap))
+  t.equal(trap.brief(), want: "7 at nowhere")
+}
+
+fn test_raise_in_a_task(t: Test) {
+  let trap = first(t)
+  let r = t.io
+    .isolate(fn(inner) {
+      inner.group(fn(g) {
+        let job = g.spawn(fn(io) { again(trap) })
+        return job.join()
+      })
+    })
+  t.equal(r, want: Err(trap))
+}
+
+// Each kind of `TrapKind` (DOC-SPEC 9) comes back as it was raised.
+fn test_raise_keeps_every_kind(t: Test) {
+  for kind in [Assertion, Contract, Todo, OutOfMemory, StackOverflow, Overflow] {
+    let trap = Trap(kind: kind, message: "m", location: "here", trace: ["here"])
+    t.equal(t.io.isolate(fn(inner) { again(trap) }), want: Err(trap))
+  }
+}

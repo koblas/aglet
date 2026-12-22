@@ -56,7 +56,7 @@ pub fn per_round(xs: List<Int>) -> Int {
 }
 
 // A `mut` lambda parameter: the caller reads its final value back.
-pub fn bumped(io: Io) -> Result<Int, Cancelled | task.Poisoned> {
+pub fn bumped(io: Io) -> Result<Int, Cancelled> {
   let cell = task.locked(io, 1)
   let step = 4
   cell.with(io, fn(mut n) { n = n + step })?

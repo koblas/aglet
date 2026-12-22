@@ -160,6 +160,11 @@ fn map<U>(self, f: fn(T) -> U) -> Result<U, E>
 fn map_err<F>(self, f: fn(E) -> F) -> Result<T, F>
 fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>
 
+// DOC-SPEC 9, "Raising a trap again". The fields are `trap_fields`.
+
+impl Trap
+fn raise(self) -> Never
+
 impl<T> Seq<T>
 Seq.empty() -> Seq<T>
 Seq.range(; from: Int, to: Int) -> Seq<Int>

@@ -1,0 +1,59 @@
+[
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `raise()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "name-method-value-forbidden",
+    "docs": "agl explain name-method-value-forbidden",
+    "fixes": [],
+    "message": "`raise` is a method of `Trap`, and a method is not a value: call it, `….raise(…)`, or wrap the call in `fn(…) { … }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Trap` has no field or method `rethrow`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 16
+      }
+    }
+  }
+]

@@ -1,0 +1,23 @@
+module app
+
+// The report names where the trap began, not the `raise` (DOC-SPEC 9).
+fn test_a_caught_trap_raised_again(t: Test) {
+  match t.io.isolate(fn(inner) { grow(4611686018427387904) }) {
+    Ok(_) => {},
+    Err(trap) => trap.raise(),
+  }
+}
+
+// A location that is no position is printed as it is (decision TR-12).
+fn test_a_trap_built_by_hand(t: Test) {
+  Trap(kind: Assertion, message: "by hand", location: "the ledger", trace: []).raise()
+}
+
+fn test_a_built_position(t: Test) {
+  Trap(
+    kind: Todo,
+    message: "elsewhere",
+    location: "src/x.agl:7:3",
+    trace: ["src/x.agl:7:3"],
+  ).raise()
+}

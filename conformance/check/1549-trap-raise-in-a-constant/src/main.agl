@@ -1,0 +1,11 @@
+module app
+
+// A constant whose evaluation raises a trap is charged at the `raise`
+// (DOC-SPEC 9; decision TR-14).
+fn again(trap: Trap) -> Int {
+  trap.raise()
+}
+
+pub let broken: Int = again(
+  Trap(kind: Overflow, message: "m", location: "src/x.agl:1:1", trace: []),
+)

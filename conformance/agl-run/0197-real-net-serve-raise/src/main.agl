@@ -1,0 +1,82 @@
+module app
+
+import std.net
+import std.stream
+
+// A `net.serve` handler that catches its own trap and raises it again logs
+// where the trap began, not the `raise` (DOC-SPEC 9; NS-5), and one that
+// raises a trap built by hand logs its text as it is (TR-12).
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+fn handle(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  if text == "hand" {
+    Trap(kind: Assertion, message: f"by {text}", location: "the ledger", trace: []).raise()
+  }
+  let sent = io.isolate(fn(inner) {
+    if text == "split" {
+      let n: Int = 9223372036854775807
+      inner.log.info(f"{n + 2}")
+    }
+    return f"echo {text}"
+  })
+  let reply = match sent {
+    Ok(s) => s,
+    Err(trap) => {
+      io.log.info(f"caught {trap.message}")
+      trap.raise()
+    },
+  }
+  match w.write_string(reply) {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+  match w.finish() {
+    Ok(()) => {},
+    Err(_) => {},
+  }
+}
+
+fn ask(n: Net, port: net.Port, text: String)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = n.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  w.write_string(text)?
+  w.finish()?
+  return Ok(all_of(take r))
+}
+
+fn talk(io: Io, l: take net.Listener, port: net.Port)
+  -> Result<(), stream.Error | net.Error | Cancelled>
+{
+  let replies = io.group(fn(g) -> Result<List<String>, stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, handle) })
+    let a = ask(g.io.net, port, "split")?
+    let b = ask(g.io.net, port, "hand")?
+    let c = ask(g.io.net, port, "fine")?
+    server.cancel()
+    return Ok([a, b, c])
+  })?
+  for r in replies {
+    io.console.print(r)?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  talk(io, take l, port)?
+  io.console.print("done")?
+  return Ok(())
+}

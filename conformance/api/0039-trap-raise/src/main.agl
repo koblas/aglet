@@ -1,0 +1,12 @@
+module app
+
+// `raise` adds nothing to the `traps` line, which lists `assert`, `todo` and
+// contracts (DOC-SPEC 14; decision TR-13).
+pub fn again(trap: Trap) -> Int {
+  trap.raise()
+}
+
+pub fn checked(n: Int, trap: Trap) -> Int {
+  assert n > 0, "positive"
+  return trap.raise()
+}
