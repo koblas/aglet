@@ -1,0 +1,30 @@
+module app
+
+// Decision TK-13a (#916): a burst of spawns past the heap limit traps at
+// the spawn, inside an isolation boundary; the tasks it started give their
+// charge back, so the bursts after it trap at the same place and a burst
+// that fits still runs.
+fn burst(io: Io, n: Int) -> Int {
+  io.group(fn(g) -> Int {
+    var k = 0
+    for _ in 0..<n {
+      g.spawn(fn(x) { 1 })
+        .cancel()
+      k = k + 1
+    }
+    return k
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for _ in 0..<5 {
+    match io.isolate(fn(inner) { burst(inner, 1000) }) {
+      Ok(_) => io.console.print("ran")?,
+      Err(_) => io.console.print("trapped")?,
+    }
+  }
+  if burst(io, 150) == 150 {
+    io.console.print("a burst that fits ran")?
+  }
+  return Ok(())
+}

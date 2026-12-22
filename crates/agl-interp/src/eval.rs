@@ -149,7 +149,8 @@ pub(crate) struct Interp<'p> {
     /// The running task and its scheduler, while a test runs (design
     /// 045).
     pub(crate) task: Option<crate::sched::TaskCtx<'p>>,
-    /// The deepest host stack this spawned task has touched (TK-13).
+    /// The deepest host stack this spawned task has touched, at least the
+    /// floor its fixed charge covers (TK-13, TK-13a).
     pub(crate) stack_peak: usize,
     /// How many constant initializers are being evaluated: a constant is a
     /// compile-time value, so it never sees a test's stand-ins.
@@ -254,7 +255,8 @@ impl<'p> Interp<'p> {
             stream: None,
             scope: start.scope,
             task: Some(start.ctx.clone()),
-            stack_peak: 0,
+            // The floor is in the task's fixed charge (TK-13a).
+            stack_peak: crate::sched::STACK_FLOOR,
             in_const: 0,
             std_ref: None,
             requires_checked: 0,
@@ -338,7 +340,7 @@ impl<'p> Interp<'p> {
                 return self.out_of_steps(loc);
             }
         }
-        self.budget.stacks = self.world.sched.stacks;
+        self.budget.stacks = self.world.sched.charged();
         match self.budget.step() {
             None => Ok(()),
             Some(Exceeded::Steps) => fail(Stop::Unfinished, loc),
@@ -435,7 +437,7 @@ impl<'p> Interp<'p> {
                     .stacks
                     .saturating_add(depth - self.stack_peak);
                 self.stack_peak = depth;
-                self.budget.stacks = self.world.sched.stacks;
+                self.budget.stacks = self.world.sched.charged();
                 if self.budget.check() == Some(Exceeded::Heap) {
                     return self.out_of_memory(loc);
                 }

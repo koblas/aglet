@@ -38,31 +38,29 @@ FAIL  app.test_a_shielded_deadline_fails_a_check
       src/main_test.agl:139:3: t.equal: the values differ
           got:  TimedOut
           want: Finished(Ok(()))
-FAIL  app.test_more_than_1024_tasks
-      src/main_test.agl:148:9: trap OutOfMemory: more than 1024 tasks at once
 FAIL  app.test_deep_tasks_count_with_the_heap
       src/main.agl:20:14: trap OutOfMemory: the heap passed its limit of 512 MiB
 FAIL  app.test_the_body_trap_wins
-      src/main_test.agl:173:7: trap Assertion: the body's own
+      src/main_test.agl:161:7: trap Assertion: the body's own
 FAIL  app.test_a_group_value_check
-      src/main_test.agl:183:3: t.equal: the values differ
+      src/main_test.agl:171:3: t.equal: the values differ
           got:  "done"
           want: "other"
 FAIL  app.test_join_inside_a_deadline
-      src/main_test.agl:197:3: t.equal: the values differ
+      src/main_test.agl:185:3: t.equal: the values differ
           got:  TimedOut
           want: Finished(1)
 FAIL  app.test_closed_on_the_last_release
-      src/main_test.agl:202:3: t.equal: the values differ
+      src/main_test.agl:190:3: t.equal: the values differ
           got:  None
           want: Some(1)
 FAIL  app.test_after_gives_one_value
-      src/main_test.agl:218:3: t.equal: the values differ
+      src/main_test.agl:206:3: t.equal: the values differ
           got:  "none"
           want: "some"
 FAIL  app.test_each_order_check
-      src/main_test.agl:223:3: t.equal: the values differ
+      src/main_test.agl:211:3: t.equal: the values differ
           got:  [2, 4, 6]
           want: [6, 4, 2]
 
-20 tests: 0 passed, 20 failed
+19 tests: 0 passed, 19 failed

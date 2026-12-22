@@ -1,0 +1,39 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// Decision TK-13a (#916): a task's charge is given back when it ends, and
+// a task that was blocked while others ended sees that when it resumes.
+// The 150 cancelled tasks end while the read waits for the server's
+// write; held after it, their charge would push the read past the heap.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, w) = io.net.connect(host: "svc.test", port: 7000)?.split()
+  w.finish()?
+  var s = "0123456789012345678901234567890123456789"
+  for _ in 0..<13 {
+    s = f"{s}{s}"
+  }
+  let data = s.to_bytes()
+  io.group(fn(g) -> Result<(), net.Error | stream.Error | Cancelled> {
+    for _ in 0..<150 {
+      g.spawn(fn(t) { 1 })
+        .cancel()
+    }
+    let srv = g.spawn(fn(t) -> Result<(), net.Error | stream.Error | Cancelled> {
+      t.clock.sleep(time.seconds(1))?
+      let (sr, sw) = l.accept()?.split()
+      sw.write(data)?
+      sw.finish()?
+      sr.close()
+      return Ok(())
+    })
+    let got = cr.read_all(max: 1000000)?
+    g.io.console.print(f"read {got.len()} bytes")?
+    return srv.join()
+  })?
+  cr.close()
+  return Ok(())
+}

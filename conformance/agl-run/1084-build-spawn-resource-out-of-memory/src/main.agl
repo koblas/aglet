@@ -1,8 +1,9 @@
 module app
 
-// Decision TK-13, DOC-SPEC 15 Task group row: the 1,025th live task cannot
-// start, so its spawn raises `OutOfMemory` in the spawning task. Its
-// literal took a resource and never ran: the resource is abandoned there.
+// Decision TK-13a (#916), DOC-SPEC 15 Task group row: a spawn past the
+// heap limit cannot start, so it raises `OutOfMemory` in the spawning
+// task. Every spawn's literal takes a fresh resource; the one that never
+// runs abandons it there (BK-46).
 resource type Upload requires finish = { name: String, parts: List<String> }
 
 impl Upload {
@@ -11,19 +12,17 @@ impl Upload {
   }
 }
 
-fn many(g: Group, n: Int, u: take Upload) -> Int {
-  if n == 0 {
-    let last = g.spawn(fn(t) { u.finish() })
-    return last.join()
-  }
-  let t = g.spawn(fn(io) { 1 })
-  let rest = many(g, n - 1, take u)
-  return rest + t.join()
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let u = Upload(name: f"late {args.len()}", parts: ["a"])
-  let total = io.group(fn(g) { many(g, 1024, take u) })
+  let total = io.group(fn(g) -> Int {
+    var n = 0
+    for i in 0..<1000 {
+      let u = Upload(name: f"late {i}", parts: ["a"])
+      g.spawn(fn(t) { u.finish() })
+        .cancel()
+      n = n + 1
+    }
+    return n
+  })
   io.console.print(f"spawned {total}")?
   return Ok(())
 }

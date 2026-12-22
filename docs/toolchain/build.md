@@ -164,15 +164,18 @@ scope, or after its last use. A change to a value with one owner is made in
 place, so `xs.push(x)` in a loop takes amortized constant time. A shared value
 is copied once, on its next change.
 
-The `heap_mib` limit applies to `agl run`, `agl test` and the constants of
-`agl check`, not to a compiled program. A compiled program has no heap limit:
-when an allocation fails, it prints `agl: out of memory` and exits 101.
+The `heap_mib` limit applies in full to `agl run`, `agl test` and the
+constants of `agl check`. A compiled program counts only its tasks against it:
+each live spawned task is charged 20 KiB, and a spawn past the limit raises
+`OutOfMemory` in the spawning task, so the default 512 MiB holds about 26,000
+tasks. Its values have no limit: when an allocation fails, it prints
+`agl: out of memory` and exits 101.
 
 ## Not built yet
 
 - `--release`, and its check that no `todo` is left.
 - Tasks (and `par_map`), capabilities other than the console, and resources.
-- A heap limit for compiled programs.
+- A heap limit on a compiled program's values (tasks are counted).
 - A program is not yet one static file: on Linux it links against the C library.
 
 ## See also
