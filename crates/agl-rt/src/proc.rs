@@ -500,6 +500,7 @@ mod entry {
     use crate::chan::Wait;
     use crate::poll;
     use crate::sched::run::{Scope, agl_rt_sleep, block, blocked, internal};
+    use crate::sys::bytes as view;
 
     /// What `agl_rt_proc_run` writes: on 0, the status, stdout and
     /// stderr; on 2, the `proc.Error` variant (0 `NotFound`, 1 `Denied`,
@@ -509,21 +510,6 @@ mod entry {
         code: i64,
         a: Str,
         b: Str,
-    }
-
-    /// The bytes of string or bytes value `s`.
-    fn view<'a>(s: *const Str) -> &'a [u8] {
-        // SAFETY: the emitted code passes a live value; its bytes stay
-        // alive for the call, which holds it.
-        unsafe {
-            let s = &*s;
-            match usize::try_from(s.len) {
-                Ok(n) if n > 0 && !s.ptr.is_null() => {
-                    core::slice::from_raw_parts(s.ptr.add(s.off as usize), n)
-                }
-                _ => &[],
-            }
-        }
     }
 
     /// `Proc.run(program, args:, stdin:)` under the real `Io` through

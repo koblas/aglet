@@ -70,3 +70,33 @@ jobs:
       # UPDATE_EXPECT must stay unset: it rewrites expected files instead of
       # comparing against them.
       - run: cargo nextest run --workspace --locked --no-fail-fast
+
+  # The runtime's unit tests and the compiled conformance programs under the
+  # address sanitizer (design 940). A front-end change can alter the retains and
+  # releases a program has, so it runs on every change. Not in verify.sh, which
+  # it would make minutes longer.
+  sanitize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - id: pin
+        run: echo "version=$(grep -oE 'version = "[0-9.]+"' devenv.nix | head -1 | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - run: clang --version
+      # Shorter than the job's limit, which would cancel the upload too.
+      - run: .claude/scripts/sanitize.sh address
+        timeout-minutes: 45
+      # The logs, the reports and the controls' output, not the binaries.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: sanitize-logs
+          path: |
+            target/sanitize/run.*/*.log
+            target/sanitize/run.*/log/
+            target/sanitize/run.*/control/
+          if-no-files-found: ignore

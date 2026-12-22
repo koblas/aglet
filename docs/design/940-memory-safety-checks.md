@@ -1,7 +1,7 @@
 # 940: the four memory safety checks for compiled programs
 
 **Implements:** DOC-SPEC 15, "Memory safety is a property of the runtime", requirements 1 to 4 (rev 858).
-**Pitfalls:** IMP-20, IMP-27, IMP-28. **Status:** PR 1 built
+**Pitfalls:** IMP-20, IMP-27, IMP-28. **Status:** PRs 1 (#944) and 2 built
 
 ## Scope
 The whole of #940, as five pull requests, each based on `main` and opened after the one before it merged:
@@ -15,8 +15,8 @@ The whole of #940, as five pull requests, each based on `main` and opened after 
 | 5 | Requirement 3, the generator, on every change to the backend or the runtime | 1, 2, 3 |
 
 Requirement 2 goes first: it touches only `agl-interp` and a new test, needs no change to the
-emitter, the runtime or CI, and gives the generator its reference. Only PR 1 is designed in full
-here; PRs 2 to 5 fix the approach and each may amend this note.
+emitter, the runtime or CI, and gives the generator its reference. PRs 1 and 2 are designed in full
+here; the rest fix the approach and each may amend this note.
 
 ## Design: PR 1
 **The mode.** `agl_interp::always_copy()` sets a process-wide flag, never cleared (as `probe.rs`
@@ -78,28 +78,95 @@ names the task. `main` is a task: its end checks its own ledger and the program'
 #636 has no release build yet, so until it does every `agl build` is a debug build; the ledger's
 cost is measured in PR 4 before it is on by default.
 
-## Requirement 1: the sanitizers with the pinned toolchain
-Tried at `26f80883` on macOS 27, arm64, with rustc 1.100.1 (LLVM 23.1.5) and the devenv's clang 21.1.8:
-- Stable rustc refuses `-Zsanitizer`; `RUSTC_BOOTSTRAP=1` on that one command allows it, so the pin
-  stays and no nightly is needed. `agl-rt` is `no_std`, a static library of its own, so no standard
-  library is rebuilt. The thread sanitizer also needs `-Cunsafe-allow-abi-mismatch=sanitizer`, as
-  `core` is not instrumented.
-- clang 21's sanitizer runtimes fail here on a C hello-world (address hangs, thread crashes). Those
-  rustc ships (`librustc-stable_rt.{asan,tsan}.dylib`) work. The build therefore compiles the
-  module with `clang -fsanitize=…` and links rustc's runtime.
-- LLVM instruments only a function that carries `sanitize_address` or `sanitize_thread`: a seeded
-  use after free in IR is reported with the attribute and missed without it. The emitter must write
-  it, behind an option.
-- 9 `agl-run` cases and then 22 more, traps and tasks among them, gave their expected stdout and
-  status under each sanitizer, with no report. That is not yet evidence about the runtime:
-  - With `AGL_RT_STATS` set, freed objects are quarantined and stay readable, so the sanitizer runs
-    must leave it off, apart from the leak check.
-  - All tasks run on one worker thread. The thread sanitizer sees one thread and can find no race
-    between tasks until `arch::switch` tells it of each fiber (`__tsan_switch_to_fiber`, without
-    its synchronising default) and the runtime's own hand-overs are annotated. The address
-    sanitizer's fiber calls go in at the same place.
-  - PRs 2 and 3 each keep a seeded bug in the runtime that the build must report.
-- Linux, which CI runs, is not tried yet: rustc ships the same runtimes there as static archives.
+## Design: PR 2, the address sanitizer
+**What runs.** `.claude/scripts/sanitize.sh address` checks its controls, builds the runtime with the sanitizer
+once, then runs three parts side by side: the unit tests of `agl-rt`, `sim_suite` (`conformance/run`) and
+`build_suite` (`conformance/agl-run`). A CI job runs it on every change, as a front-end change can alter the
+retains and releases emitted. It is not in `verify.sh`, which it would make minutes longer.
+
+**The toolchain.** Stable rustc refuses `-Zsanitizer`; `RUSTC_BOOTSTRAP=1` on those commands allows it, so the
+pin stays and no nightly is needed. `agl-rt` is a `no_std` static library of its own, so no standard library is
+rebuilt. Clang only compiles the module; the link takes the sanitizer runtime that comes with the pinned rustc
+(`librustc-stable_rt.asan`), one rule for both systems. Clang 21's own hangs on macOS on a C hello-world.
+
+**No production code path.** The suites already take the compiler from `AGL_CLANG`. The script writes a wrapper
+that adds `sanitize_address` to the module's one attribute set, `#0`, compiles it with `-fsanitize=address` and swaps
+the runtime archive. `agl build` gains no flag, the emitter no option. LLVM instruments only functions with
+the attribute, so the wrapper fails when a `define` lacks `#0` (`@agl_release_globals`, the only one today, gets it)
+and when the object it compiled calls no `__asan_` load check. It also fails unless it swapped the runtime archive
+and that archive calls the checks.
+
+**The runtime, under `--cfg agl_sanitize` only:**
+- **`fiber.rs`** tells the sanitizer of each stack switch, a new task's first instruction included. Without it a
+  task's stack is taken for the thread's: `run/0046` gave a false report and every task a warning. In
+  any other build its functions are empty and inlined.
+- **A freed object is really freed.** The suites set `AGL_RT_STATS`, whose checked mode keeps freed objects
+  readable and so would hide a use after free. Under this cfg `free_obj` frees at once and the sanitizer's own
+  quarantine takes over, so one run checks the counts and the memory.
+- **The unit tests' allocator really frees**, in `free_raw` and for the old block in `grow_raw`. Today it never does, so those tests could not show a use after
+  free. With real frees one fails: `a_stepped_reader_reads_as_a_boxed_one` calls the reader's last-owner callback
+  while an outer reader holds it. The test is wrong, not the runtime, and is fixed.
+- **`__asan_default_options`**, since the suites clear the environment. Reports go to files under a directory
+  compiled in through `AGL_SANITIZE_OPTIONS`, so stderr still compares exactly. `abort_on_error=0` and an exit
+  status no case expects. `use_sigaltstack=0`: the runtime has its own signal stack, which the sanitizer
+  otherwise unmaps on Linux. `detect_stack_use_after_return=0`: it moves frames to a side stack that ending a
+  task frees under the running frame.
+- **Raw blocks at exit, on Linux.** `leak` counts AGL objects, not the runtime's own blocks. `main` asks the
+  leak sanitizer (macOS has none) just before it exits. The runtime's direct exits, a deadlock say, skip it, as they skip
+  `leak`. The signal stack, never freed on purpose, is marked so.
+- **A fault that is not a stack overflow is reported.** The runtime's handler calls every fault a stack overflow,
+  so a wild access would read as one. Under the cfg it looks at the address, and outside the running stack's
+  guard it makes a sanitizer report instead.
+- **`sys::bytes` checks its whole range.** rustc's prebuilt `core` has no checks, so `str::from_utf8` or a character
+  count over a freed buffer goes unseen. Every read of a `Str` passes through this one function.
+- **A dead task's stack is held back.** The next task's stack can land on the same address, which hides a stale
+  pointer into it. Under the cfg the last 16 stay mapped with no access.
+
+**It must be able to fail.** These controls run first, and the script stops unless each does what it should. `AGL_SANITIZE_BUG`
+names the fault that a runtime built with `--cfg agl_sanitize_bug` holds:
+1. A module of a few lines that loads from a freed block, through the wrapper: reported. Without the
+   attribute it must *not* be, so this tests the attribute.
+2. The runtime's own load of a freed object, a retain after the last release: reported. A runtime built without the
+   sanitizer misses it, where a dropped string retain is still reported, through `memcpy`.
+3. A dropped retain of a string's buffer in `run/0059`: reported, the kind of bug the job is for.
+4. A unit test that reads a freed block, there only under the bug cfg: reported, so the flags and the freeing allocator
+   reach the unit tests.
+5. A load from address 16: reported, not printed as a stack overflow.
+6. On Linux, one raw block never freed: reported by the leak check.
+7. A freed string checked for UTF-8, and one whose length runs past its buffer: reported, though the prebuilt `core` does the
+   reading. The unit tests' `bytes` has the same.
+8. A double free: reported.
+9. A channel slot read after its message was taken, or dropped with the channel's queue: reported.
+
+A report file left by any part fails the script, which prints it with symbols.
+
+**Tried first**, as a prototype at `c7dc1544`. macOS arm64: `sim_suite` and `build_suite` pass with no report.
+Linux arm64 with clang 21, in a container: both suites pass with no report, and `sim_suite` leaves no raw block but
+the signal stack. Unit tests with real frees: every test but the one above is clean on both.
+CI's own clang and x86-64 are first tried by the PR.
+
+**Not covered:**
+- Leaks in the unit tests: 167 sites, those read being tests that build process-long objects (a poller, the file
+  table) and leave them. The allocator's own count checks the tests that are about freeing.
+- A use of a stack frame after its return, while its task still runs.
+- Reuse inside a live block: list slots between `len` and `cap`, and the tails of `Grow` and `Stack`. Emitted
+  code sets list lengths itself, so marking those is no small edit. A channel slot already taken is marked.
+- A read inside rustc's prebuilt `core` of bytes that did not come through `sys::bytes`: `from_utf8` on a `Grow`
+  in `host_fs.rs` and `stdin.rs`.
+- A read past a literal that stays in its alignment padding, at most 7 bytes.
+- Cases `build-skip` lists: there is no program to run.
+
+## Requirement 1: the thread sanitizer (PR 3)
+- It needs `-Cunsafe-allow-abi-mismatch=sanitizer`, as `core` is not instrumented.
+- All tasks run on one worker thread, so it can find no race between tasks until `fiber.rs` also tells it of
+  each task (`__tsan_switch_to_fiber`, without its synchronising default). 31 `agl-run` cases pass without
+  that, which is therefore no evidence. A switch by itself must not count as a hand-over, or every task is ordered after the
+  last and no race can show: only a channel transfer, a join, a spawn and a lock do.
+- It cannot see a missing shared mark as the counts stand: an unmarked count is an atomic load then an atomic store, and
+  atomics never race. Under the thread cfg the unmarked path uses plain accesses. The seeded race is a dropped
+  shared mark, the bug DOC-SPEC 15 names.
+- It does not model `fence(Acquire)`, which `release` uses: expect false reports there and replace it with an
+  acquiring load under the cfg.
 
 ## Requirement 3
 A seeded generator in the test crate emits well-typed AGL source from the shapes the spec names
@@ -109,7 +176,7 @@ interpreter, the always-copy interpreter and both sanitizer builds. CI runs a fi
 within a time budget when `agl-llvm`, `agl-rt` or `agl-interp` changes; a failing seed becomes a case.
 
 ## Errors and recovery
-PR 1 emits no diagnostic and changes no output.
+PRs 1 and 2 emit no diagnostic and change no output.
 
 ## Spec gaps
 | Id | Question | Choice |
@@ -118,6 +185,7 @@ PR 1 emits no diagnostic and changes no output.
 | MS-2 | What "never shares storage" covers | Storage a program can write or view. Handles keep their identity; closures and `Seq` nodes, never written, stay shared |
 | MS-3 | "Every value it allocated", when a value outlives its task, or two tasks own its storage at once (`0059`'s `sent`) | Storage that crosses leaves the task's ledger for the program's, which `main`'s end checks in the program itself. So no task traps for what another still holds, and a leak by either is still a trap, though it names no task. PR 4 may refine it to owners per task |
 | MS-4 | A rejecting case for the loop and view rules | None: both are legal, with no code. Their `run` cases pin what the program sees |
+| MS-6 | Whether a case the compiler refuses counts for requirement 1 | No: a case `build-skip` lists has no program to run, and joins once it builds |
 | MS-5 | The heap limit in the always-copy mode | Lifted. The limit counts bytes this mode spends by design, and no `run` case expects `OutOfMemory`; one that did would have to be judged by the other two modes alone |
 
 ## Conformance plan
@@ -145,6 +213,18 @@ the others of their binary under `cargo test`.
 - The mode exists only with `debug_assertions`, so a release `agl` leaves the flag out: with the flag in,
   `fib` took 1.6% more instructions, and with it out the bench programs are within about 1% of before.
 
+## Departures (PR 2)
+- A wild access goes on to the sanitizer's own handler; a report made from the runtime's had no usable stack.
+- `Poller::out` lists, under the cfg, the job records helper threads or the wake pipe hold. In `agl-run/0358` a cancelled
+  lookup's record was still in the pipe at exit, where the leak check cannot look: owned, not leaked. A record
+  back and not freed is still reported. One whose helper could never write to the pipe is not.
+- `Locked.with`'s landing pad now loads the address of the value it stores back. The sanitizer computes a
+  frame slot's address, and clang `-O0` hands a pad such a value unreloaded (`save_depth` in `emit/task.rs`), so the
+  trap cases of #943 read null. A plain build takes the address from the stack pointer and was right.
+- The pad for a `main` error whose own `show` traps had the same fault and kept the error alive in a sanitizer build only
+  (`agl-run/1134-build-main-error-show-traps`). Its release moved to a block after the pad.
+- The script builds one options string for every program; the runtime's has it compiled in, the symbolizer's path included.
+
 ## Seen, not filed
 None yet.
 
@@ -155,3 +235,7 @@ None yet.
 - spec-reviewer (review, 272f9929): fix-then-ship. 1 MAJOR fixed (no test held the write sites to `write`:
   the suite now counts each site's copies), 1 MINOR fixed (MS-2 names the `for` loop's own copy).
 - rust-reviewer (review, 272f9929): ship. 1 MINOR fixed (the mode is left out of release builds).
+- spec-reviewer (design, PR 2, 54ccd875): fix-then-ship — 3 MAJOR and 3 MINOR, all taken into the note; channel slots listed as not covered until #943 merges
+- spec-reviewer (review, PR 2, 0b726ce2): fix-then-ship. 1 MAJOR (reads in the prebuilt `core`) and 2 MINOR, all fixed.
+- rust-reviewer (review, PR 2, 0b726ce2): fix-then-ship. 1 MAJOR (CI kept no logs) and 3 MINOR, all fixed.
+- spec-reviewer (review, PR 2, round 2, 67f2a0a5): ship. One more pad misread in a sanitizer build only, fixed.
