@@ -681,7 +681,9 @@ These diagnostics state what was known, what was needed and because of what (a t
 guard, the assignment that ended it).
 `Natural` (0 and up) and `Positive` (1 and up) are built in. A comparison or a `match` arm
 narrows a name: after `if n < 0 { return 0 }`, `n` fits a `Natural`, and in
-`while y != 0 { x % y }` the body knows `y` is not 0. A guard narrows a `var` only
+`while y != 0 { x % y }` the body knows `y` is not 0. `assert n >= 0, "set by the
+caller"` narrows the rest of its block the same way and traps when it is false: use it for a
+fact the checker cannot work out, not for input that may be wrong. A guard narrows a `var` only
 until the next assignment or call that passes it `mut`, so declare a counter at its type:
 `var i: Natural = 0`, and `i = i + 1` stays a `Natural`.
 

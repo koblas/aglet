@@ -1,0 +1,4 @@
+src/main.agl:6:3: trap Assertion: a bit number
+  src/main.agl:6:3
+  src/main.agl:11:23
+  src/main.agl:10:1

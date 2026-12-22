@@ -1,0 +1,31 @@
+module app
+
+// DOC-SPEC 12, 14: an `assert` that proves a callee's `requires` leaves
+// `Assertion` on the `traps` line and takes `Contract` off it.
+
+fn half(n: Int) -> Int
+  requires n > 0
+{
+  n / 2
+}
+
+fn takes(n: Natural) -> Int { n }
+
+pub fn proved(n: Int) -> Int {
+  assert n > 0, "positive"
+  return half(n)
+}
+
+pub fn not_proved(n: Int) -> Int {
+  assert n >= 0, "not negative"
+  return half(n)
+}
+
+pub fn no_assert(n: Int) -> Int {
+  half(n)
+}
+
+pub fn refined(start: Int) -> Int {
+  assert start >= 0, "set by the caller"
+  return takes(start)
+}

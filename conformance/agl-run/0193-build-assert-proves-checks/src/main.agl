@@ -1,0 +1,33 @@
+module app
+
+// DOC-SPEC 12: what an `assert` proves drops the checks after it, and the
+// result is the same.
+fn shifted(k: Int) -> Int {
+  assert k >= 0 && k < 64, "a bit number"
+  return 5.shift_left(k)
+}
+
+fn divided(x: Int; d: Int) -> Int {
+  assert d > 0, "a count"
+  return x / d + x % d
+}
+
+fn next(n: Int) -> Int {
+  assert n < 100, "small"
+  return n + 1
+}
+
+// The assignment ends the fact: the count is past the width, so the shift
+// keeps its guard and gives 0.
+fn past_width(k: Int) -> Int {
+  var c = k
+  assert c >= 0 && c < 8, "a bit number"
+  c = c.abs() + 64
+  return 5.shift_left(c.min(1000).max(0))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  io.console.print(f"{shifted(n + 3)} {divided(-17, d: n + 5)} {next(n + 99)} {past_width(n + 2)}")?
+  return Ok(())
+}

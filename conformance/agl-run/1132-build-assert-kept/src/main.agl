@@ -1,0 +1,13 @@
+module app
+
+// DOC-SPEC 12: the assertion proves the shift count below the width, and is
+// itself still checked at run time.
+fn shifted(k: Int) -> Int {
+  assert k >= 0 && k < 64, "a bit number"
+  return 5.shift_left(k)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{shifted(args.len() + 64)}")?
+  return Ok(())
+}

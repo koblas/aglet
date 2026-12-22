@@ -333,12 +333,23 @@ struct VarChanges {
     flowing: Vec<u32>,
 }
 
-/// A block's statements by position, and the condition of each of them
-/// that is a [`Prover::never_guard`], in order with its position (#489).
+/// A block's statements by position, and those of them that teach the
+/// statements after them something, in order (#489).
 #[derive(Default)]
 struct Guards {
     pos: HashMap<u32, usize>,
-    conds: Vec<(usize, u32)>,
+    conds: Vec<Taught>,
+}
+
+/// What the statement at position `at` of a block teaches the statements
+/// after it: that `cond` was `truth` there. A diagnostic cites it as
+/// `what`.
+#[derive(Clone, Copy)]
+struct Taught {
+    at: usize,
+    cond: u32,
+    truth: bool,
+    what: &'static str,
 }
 
 /// The memos that depend on [`Prover::widen`] or [`Prover::assume`];
@@ -1270,15 +1281,15 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     let reach = at.min(MAX_LOOK.saturating_sub(look));
                     let conds = g
                         .conds
-                        .get(..g.conds.partition_point(|&(i, _)| i < reach))
+                        .get(..g.conds.partition_point(|c| c.at < reach))
                         .unwrap_or_default();
                     // Facts are read in source order; a trace cites
                     // nearest first, so it walks the same guards back.
                     let mut read = Vec::new();
-                    for &(_, cond) in conds {
+                    for &Taught { cond, truth, .. } in conds {
                         if live(cond) {
                             let from = facts.len();
-                            self.cond(cond, false, id, &mut facts, &mut taint);
+                            self.cond(cond, truth, id, &mut facts, &mut taint);
                             if trace.is_some() {
                                 read.push((from, facts.len()));
                             }
@@ -1286,15 +1297,18 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     }
                     if let Some(t) = trace.as_deref_mut() {
                         let mut read = read.into_iter().rev();
-                        for &(_, cond) in conds.iter().rev() {
+                        for &Taught {
+                            cond, truth, what, ..
+                        } in conds.iter().rev()
+                        {
                             if live(cond) {
                                 let Some((from, to)) = read.next() else { break };
                                 let got = facts.get(from..to).unwrap_or_default();
-                                self.trace_guard(t, cond, "the guard", got, true);
+                                self.trace_guard(t, cond, what, got, true);
                             } else if t.wants_dead() {
                                 let (mut dead, mut dead_taint) = (Vec::new(), false);
-                                self.cond(cond, false, id, &mut dead, &mut dead_taint);
-                                self.trace_guard(t, cond, "the guard", &dead, false);
+                                self.cond(cond, truth, id, &mut dead, &mut dead_taint);
+                                self.trace_guard(t, cond, what, &dead, false);
                             } else {
                                 break;
                             }
@@ -1381,8 +1395,26 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         let mut g = Guards::default();
         for (i, s) in self.w.ast.nodes(b).enumerate() {
             g.pos.insert(s, i);
-            if let Some((cond, _)) = self.never_guard(s) {
-                g.conds.push((i, cond));
+            // The statements after an `if` that never falls through run
+            // only when its condition was false, and those after an
+            // `assert` only when its condition was true.
+            let taught = if self.kind(s) == Some(SyntaxKind::AssertStmt) {
+                self.w
+                    .ast
+                    .nodes(s)
+                    .next()
+                    .map(|cond| (cond, true, "the assertion"))
+            } else {
+                self.never_guard(s)
+                    .map(|(cond, _)| (cond, false, "the guard"))
+            };
+            if let Some((cond, truth, what)) = taught {
+                g.conds.push(Taught {
+                    at: i,
+                    cond,
+                    truth,
+                    what,
+                });
             }
         }
         let g = Rc::new(g);
