@@ -1,0 +1,8 @@
+FAIL  app.test_a_caught_trap_raised_again
+      src/main.agl:4:3: trap Overflow: the result does not fit `Int`
+FAIL  app.test_a_trap_built_by_hand
+      the ledger: trap Assertion: by hand
+FAIL  app.test_a_built_position
+      src/x.agl:7:3: trap Todo: elsewhere
+
+3 tests: 0 passed, 3 failed

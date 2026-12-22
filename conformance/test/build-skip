@@ -29,6 +29,7 @@
 0072-refinement-chain-128-levels-forall #895 `t.forall`
 0074-refinement-chain-128-levels-forall-int #895 `t.forall`
 0079-dependency-resource-stand-in #896 a value of type `a value lowering does not type`
+0094-stand-in-trap-keeps-place #896 a value of type `a value lowering does not type`
 1002-faults #896 `todo()`
 1003-not-built-yet #896 not built yet in the bootstrap interpreter: `http.fetch`
 1005-std-failures #896 `math.gcd`

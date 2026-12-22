@@ -8,9 +8,7 @@ import std.task
 // a switch point; `read` returns a copy that later writes do not change;
 // values stored into and read out of the cell, and `par_map`'s inputs and
 // results, cross tasks. `par_map`'s result equals `map`'s.
-fn add(io: Io, cell: task.Locked<List<String>>, who: String, n: Int)
-  -> Result<Int, task.Poisoned | Cancelled>
-{
+fn add(io: Io, cell: task.Locked<List<String>>, who: String, n: Int) -> Result<Int, Cancelled> {
   var size = 0
   for i in 0..<n {
     size = cell.with(io, fn(mut items) {
@@ -22,10 +20,10 @@ fn add(io: Io, cell: task.Locked<List<String>>, who: String, n: Int)
   return Ok(size)
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, [f"start{args.len()}"])
   let before = cell.read(io)?
-  io.group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
     let a = g.spawn(fn(t) { add(t, cell, "a", 3) })
     let b = g.spawn(fn(t) { add(t, cell, "b", 2) })
     g.io.console.print(f"a saw {a.join()?}, b saw {b.join()?}")?

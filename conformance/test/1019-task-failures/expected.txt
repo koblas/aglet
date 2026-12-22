@@ -12,11 +12,10 @@ FAIL  app.test_a_pending_timer_is_no_deadlock
           want: time.seconds(4)
 FAIL  app.test_a_trap_in_a_task_ends_the_test
       src/main.agl:6:3: trap Overflow: the result does not fit `Int`
-FAIL  app.test_a_poisoned_cell
-      returned Err(Poisoned)
-        return trace:
-          src/main_test.agl:70:11  read
-          src/main_test.agl:70:26  ?
+FAIL  app.test_a_cell_after_a_trap
+      src/main_test.agl:71:3: t.equal: the values differ
+          got:  4611686018427387904
+          want: 0
 FAIL  app.test_a_send_on_a_closed_channel
       returned Err(Closed)
         return trace:

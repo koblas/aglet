@@ -1,0 +1,27 @@
+module app
+
+// A call of type `Never` leaves an open type to a later arm (DOC-SPEC 4: a
+// subtype of every type; decision EL-3a).
+
+pub fn err_first(io: Io, n: Int) -> Int {
+  let r = io.isolate(fn(inner) {
+    match inner.isolate(fn(deep) { n * 4 }) {
+      Err(trap) => trap.raise(),
+      Ok(v) => v,
+    }
+  })
+  return match r {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+pub fn stopped_at_three(xs: List<Int>, trap: Trap) -> List<Int> {
+  xs.map(fn(x) {
+    if x == 3 {
+      trap.raise()
+    } else {
+      x
+    }
+  })
+}

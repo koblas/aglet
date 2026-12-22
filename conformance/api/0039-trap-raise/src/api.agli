@@ -1,0 +1,6 @@
+module app
+
+pub fn again(trap: Trap) -> Int
+
+pub fn checked(n: Int, trap: Trap) -> Int
+  traps Assertion

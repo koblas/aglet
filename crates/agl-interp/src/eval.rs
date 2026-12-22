@@ -20,6 +20,16 @@ use agl_ir::{
 use std::cmp::Ordering;
 use std::sync::Arc;
 
+/// The kinds a [`Stop::Trap`] names: `TrapKind`'s variants (DOC-SPEC 9).
+const TRAP_KINDS: [&str; 6] = [
+    "Assertion",
+    "Contract",
+    "Todo",
+    "OutOfMemory",
+    "StackOverflow",
+    "Overflow",
+];
+
 /// Why a test stopped early.
 #[derive(Clone, Debug)]
 pub(crate) enum Stop {
@@ -75,6 +85,32 @@ pub(crate) struct Failure {
     /// For a trap: the call sites open when it was raised, outermost
     /// first, which `io.isolate` puts in `Trap.trace` (decision TR-6).
     pub(crate) stack: Option<Box<[Loc]>>,
+    /// For a trap `Trap.raise` raised again: the place it holds, which a
+    /// report gives in place of `loc` and `stack` (DOC-SPEC 9).
+    pub(crate) raised: Option<Box<TrapPlace>>,
+}
+
+/// Where a trap was raised, as `Trap` holds it: `location`, and `trace`,
+/// innermost first.
+#[derive(Clone, Debug)]
+pub(crate) struct TrapPlace {
+    pub(crate) location: String,
+    pub(crate) trace: Vec<String>,
+}
+
+impl Failure {
+    /// The place of this trap, raised at `at` when it holds none.
+    pub(crate) fn place(&self, prog: &Program, at: Loc) -> TrapPlace {
+        if let Some(p) = &self.raised {
+            return (**p).clone();
+        }
+        let loc = self.loc.unwrap_or(at);
+        let stack = self.stack.as_deref().unwrap_or_default();
+        TrapPlace {
+            location: crate::position_text(prog, loc),
+            trace: crate::trap_trace(prog, loc, stack),
+        }
+    }
 }
 
 pub(crate) enum Flow {
@@ -171,6 +207,7 @@ pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
         stop,
         loc: Some(loc),
         stack: None,
+        raised: None,
     }))
 }
 
@@ -180,6 +217,7 @@ fn quiet_failure(stop: Stop) -> Failure {
         stop,
         loc: None,
         stack: None,
+        raised: None,
     }
 }
 
@@ -197,6 +235,7 @@ pub(crate) fn internal<T>(what: &str) -> Eval<T> {
         stop: Stop::Unsupported(format!("internal error: {what}")),
         loc: None,
         stack: None,
+        raised: None,
     }))
 }
 
@@ -490,6 +529,7 @@ impl<'p> Interp<'p> {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
                 stack: None,
+                raised: None,
             }),
         }
     }
@@ -548,6 +588,7 @@ impl<'p> Interp<'p> {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
                 stack: None,
+                raised: None,
             }),
         }
     }
@@ -574,6 +615,7 @@ impl<'p> Interp<'p> {
                 stop: Stop::Unsupported("internal error: a contract test left by a jump".into()),
                 loc: Some(ct.loc),
                 stack: None,
+                raised: None,
             }),
         }
     }
@@ -719,22 +761,22 @@ impl<'p> Interp<'p> {
         // The test's `Io` acts on the test's world, whichever world the
         // caller's code runs in.
         let was = stand_in.io.then(|| self.world.switch(WorldRef::default()));
-        let out = if mut_at.is_empty() {
-            self.call_value(&stand_in.with, args, at)
-                .map(|v| (v, Vec::new()))
+        let (out, mut finals) = if mut_at.is_empty() {
+            (self.call_value(&stand_in.with, args, at), Vec::new())
         } else {
-            self.call_value_out(&stand_in.with, args, &mut_at, at)
+            self.call_value_kept(&stand_in.with, args, &mut_at, at)
         };
         if let Some(was) = was {
             self.world.switch(was);
         }
-        let (v, mut finals) = out?;
+        // After a stop too: the caller's places get these values back.
         for &k in &mut_at {
             let out = finals.get_mut(k).and_then(Option::take);
             if let (Some(p), Some(out)) = (f.params.get(k - shift), out) {
                 self.set_slot(p.slot, out)?;
             }
         }
+        let v = out?;
         // A foreign resource C gives back is the program's again.
         if !self.world.given.is_empty() {
             let mut back = Vec::new();
@@ -2188,47 +2230,35 @@ impl<'p> Interp<'p> {
             return self.call_value(&f, values, loc);
         }
         let mut_at: Vec<usize> = back.iter().map(|&(i, _)| i).collect();
-        let (v, finals) = self.call_value_kept(&f, values, &mut_at, loc, true);
+        let (v, finals) = self.call_value_kept(&f, values, &mut_at, loc);
         self.copy_out(v, &back, finals)
     }
 
     /// Calls function value `f`, whose one parameter is `mut`, with
-    /// `arg`: its result and the parameter's final value (`Locked.with`).
-    pub(crate) fn call_mut(&mut self, f: &Value, arg: Value, loc: Loc) -> Eval<(Value, Value)> {
-        let (v, mut finals) = self.call_value_out(f, vec![arg], &[0], loc)?;
+    /// `arg`: how it ended, and the parameter's final value, after a stop
+    /// too (`Locked.with`).
+    pub(crate) fn call_mut(&mut self, f: &Value, arg: Value, loc: Loc) -> (Eval<Value>, Value) {
+        let (v, mut finals) = self.call_value_kept(f, vec![arg], &[0], loc);
         let last = finals
             .first_mut()
             .and_then(Option::take)
             .unwrap_or_default();
-        Ok((v, last))
+        (v, last)
     }
 
     /// Calls function value `f` with `args`, of which those at `mut_at`
-    /// are `mut`: its result, and the final value of each `mut` parameter
-    /// by position (`None` for the others).
-    pub(crate) fn call_value_out(
-        &mut self,
-        f: &Value,
-        args: Vec<Value>,
-        mut_at: &[usize],
-        loc: Loc,
-    ) -> Eval<(Value, Vec<Option<Value>>)> {
-        let (v, finals) = self.call_value_kept(f, args, mut_at, loc, false);
-        v.map(|v| (v, finals))
-    }
-
-    /// As [`Interp::call_value_out`], with `keep` as for
-    /// [`Interp::call_kept`].
+    /// are `mut`: how it ended, and the final value of each `mut` parameter
+    /// by position (`None` for the others), after a stop too, as
+    /// [`Interp::call_kept`] with `keep`.
     fn call_value_kept(
         &mut self,
         f: &Value,
         mut args: Vec<Value>,
         mut_at: &[usize],
         loc: Loc,
-        keep: bool,
     ) -> (Eval<Value>, Vec<Option<Value>>) {
         let c = match f {
-            Value::Func(Callable::Named(id)) => return self.call_kept(*id, args, loc, &[], keep),
+            Value::Func(Callable::Named(id)) => return self.call_kept(*id, args, loc, &[], true),
             Value::Func(Callable::Closure(c)) => c,
             _ => {
                 return (
@@ -2251,22 +2281,18 @@ impl<'p> Interp<'p> {
         let frame = match self.check_calls(loc).and_then(|()| closure_frame(c, l)) {
             Ok(frame) => frame,
             Err(e) => {
-                if keep {
-                    for &(i, _) in &slots {
-                        if let (Some(out), Some(a)) = (finals.get_mut(i), args.get_mut(i)) {
-                            *out = Some(std::mem::take(a));
-                        }
+                for &(i, _) in &slots {
+                    if let (Some(out), Some(a)) = (finals.get_mut(i), args.get_mut(i)) {
+                        *out = Some(std::mem::take(a));
                     }
                 }
                 return (Err(e), finals);
             }
         };
         let (result, mut frame) = self.framed(frame, loc, |i| i.closure_body(l, args));
-        if keep || result.is_ok() {
-            for (i, slot) in slots {
-                if let Some(out) = finals.get_mut(i) {
-                    *out = frame.get_mut(slot as usize).map(std::mem::take);
-                }
+        for (i, slot) in slots {
+            if let Some(out) = finals.get_mut(i) {
+                *out = frame.get_mut(slot as usize).map(std::mem::take);
             }
         }
         drop(frame);
@@ -2449,16 +2475,46 @@ impl<'p> Interp<'p> {
         Ok(Value::data(id, v, fields))
     }
 
-    /// The prelude `Trap` value of a trap of `kind` at `loc`, raised with
-    /// the call sites `stack` open, outermost first (DOC-SPEC 9; decisions
-    /// SM-11 and TR-6).
-    pub(crate) fn trap_value(
-        &self,
-        kind: &str,
-        message: &str,
-        loc: Loc,
-        stack: &[Loc],
-    ) -> Eval<Value> {
+    /// `trap.raise()` at `loc` (DOC-SPEC 9): stops as `trap` did, with its
+    /// kind, message, location and trace.
+    pub(crate) fn raise_again(&self, trap: &Value, loc: Loc) -> Eval<Value> {
+        let Value::Data(d) = trap else {
+            return internal("a `raise` of a value that is no trap");
+        };
+        let [
+            kind,
+            Value::Str(message),
+            Value::Str(location),
+            Value::List(trace),
+        ] = d.fields.as_slice()
+        else {
+            return internal("a trap with other fields");
+        };
+        let kind = value::debug(self.prog, kind);
+        let Some(kind) = TRAP_KINDS.into_iter().find(|k| *k == kind) else {
+            return internal("a trap of an unknown kind");
+        };
+        let mut lines = Vec::with_capacity(trace.len());
+        for t in trace.iter() {
+            let Value::Str(t) = t else {
+                return internal("a trap's trace that is no text");
+            };
+            lines.push(t.str().to_string());
+        }
+        Err(Flow::Fail(Failure {
+            stop: Stop::Trap(kind, message.str().to_string()),
+            loc: Some(loc),
+            stack: None,
+            raised: Some(Box::new(TrapPlace {
+                location: location.str().to_string(),
+                trace: lines,
+            })),
+        }))
+    }
+
+    /// The prelude `Trap` value of a trap of `kind` raised at `place`
+    /// (DOC-SPEC 9; decisions SM-11 and TR-6).
+    pub(crate) fn trap_value(&self, kind: &str, message: &str, place: &TrapPlace) -> Eval<Value> {
         let pre = &self.prog.prelude;
         let names = match self
             .prog
@@ -2472,16 +2528,13 @@ impl<'p> Interp<'p> {
         let Some(k) = names.iter().position(|v| v.name == kind) else {
             return internal("a trap of an unknown kind");
         };
-        let trace = crate::trap_trace(self.prog, loc, stack)
-            .iter()
-            .map(|p| Value::string(p))
-            .collect();
+        let trace = place.trace.iter().map(|p| Value::string(p)).collect();
         // DOC-SPEC 9's order, which lowering's `Trap` shape also follows
         // (agl-check `trap_fields`; pinned by `test/0056-hand-built-trap`).
         let fields = vec![
             Value::data(pre.trap_kind, u32::try_from(k).ok(), Vec::new()),
             Value::string(message),
-            Value::string(&crate::position_text(self.prog, loc)),
+            Value::string(&place.location),
             Value::list(trace),
         ];
         Ok(Value::data(pre.trap, None, fields))

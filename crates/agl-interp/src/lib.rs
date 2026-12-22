@@ -130,6 +130,24 @@ pub struct Position {
     pub col: u32,
 }
 
+impl Position {
+    /// The position `text` is, when it reads as `path:line:col` exactly as
+    /// one is written: a raised trap's location may be any text.
+    fn read(text: &str) -> Option<Position> {
+        let mut parts = text.rsplitn(3, ':');
+        let (col, line, file) = (parts.next()?, parts.next()?, parts.next()?);
+        let number = |s: &str| {
+            let n: u32 = s.parse().ok()?;
+            (n > 0 && n.to_string() == s).then_some(n)
+        };
+        Some(Position {
+            file: (!file.is_empty()).then(|| file.to_string())?,
+            line: number(line)?,
+            col: number(col)?,
+        })
+    }
+}
+
 /// One failure of a test.
 #[derive(Clone, Debug)]
 pub struct Failure {
@@ -458,7 +476,7 @@ fn run_contract_once(
     match interp.run_contract(ct, seed) {
         Ok(forall::Contracted::Passed) => Vec::new(),
         Ok(forall::Contracted::Failed(f, text)) => f
-            .map(|f| stopped(prog, f.stop, f.loc))
+            .map(|f| stopped(prog, f))
             .into_iter()
             .chain(std::iter::once(line(FailureKind::Check, text, Vec::new())))
             .collect(),
@@ -471,9 +489,7 @@ fn run_contract_once(
         Err(f) => {
             // A trap while generating names what it interrupted after it.
             let (_, trailing) = reported(interp, prog);
-            std::iter::once(stopped(prog, f.stop, f.loc))
-                .chain(trailing)
-                .collect()
+            std::iter::once(stopped(prog, f)).chain(trailing).collect()
         }
     }
 }
@@ -495,7 +511,7 @@ fn run_once(
                 failures.push(f);
             }
         }
-        Err(f) => failures.push(stopped(prog, f.stop, f.loc)),
+        Err(f) => failures.push(stopped(prog, f)),
     }
     failures.extend(trailing);
     (failures, generated)
@@ -696,18 +712,17 @@ fn run_main_in(
 
 /// The report and exit status of a `main` that stopped with `f`: 101 for
 /// a trap or a deadlock, else 2.
-fn main_stopped(prog: &Program, f: eval::Failure) -> (Failure, u8) {
-    let stack = match (&f.stop, f.loc) {
-        (Stop::Trap(..), Some(at)) => trap_trace(prog, at, f.stack.as_deref().unwrap_or_default()),
+fn main_stopped(prog: &Program, mut f: eval::Failure) -> (Failure, u8) {
+    let trace = match (&f.stop, f.loc) {
+        (Stop::Trap(..), Some(at)) => f.place(prog, at).trace,
         _ => Vec::new(),
     };
     // The process's own I/O failed: no place in the program.
-    let loc = match f.stop {
-        Stop::Host(_) => None,
-        _ => f.loc,
-    };
-    let mut failure = stopped(prog, f.stop, loc);
-    failure.lines.extend(stack);
+    if matches!(f.stop, Stop::Host(_)) {
+        f.loc = None;
+    }
+    let mut failure = stopped(prog, f);
+    failure.lines.extend(trace);
     let status = match failure.kind {
         FailureKind::Trap | FailureKind::Deadlock => 101,
         _ => 2,
@@ -715,9 +730,12 @@ fn main_stopped(prog: &Program, f: eval::Failure) -> (Failure, u8) {
     (failure, status)
 }
 
-fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
+/// What a test, or `main`, that stopped with `f` failed with. A trap
+/// raised again is at its own place: a location that is no position goes
+/// before the message as it is (decision TR-12).
+fn stopped(prog: &Program, f: eval::Failure) -> Failure {
     let mut lines = Vec::new();
-    let (kind, trap, message) = match stop {
+    let (kind, trap, message) = match f.stop {
         Stop::Fail(reason) => (FailureKind::Fail, None, format!("t.fail: {reason}")),
         Stop::Trap(kind, what) => (
             FailureKind::Trap,
@@ -759,12 +777,19 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
             "internal error: a stop of the constant evaluator in a test".into(),
         ),
     };
+    let (at, message) = match f.raised {
+        Some(place) => match Position::read(&place.location) {
+            Some(p) => (Some(p), message),
+            None => (None, format!("{}: {message}", place.location)),
+        },
+        None => (f.loc.map(|l| position(prog, l)), message),
+    };
     Failure {
         kind,
         trap,
         message,
         lines,
-        at: loc.map(|l| position(prog, l)),
+        at,
         return_trace: Vec::new(),
         trace_dropped: 0,
     }
@@ -796,5 +821,30 @@ fn position(prog: &Program, loc: Loc) -> Position {
         file: file.to_string(),
         line: loc.line,
         col: loc.col,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_location_is_a_position_only_as_one_is_written() {
+        let read = |t: &str| Position::read(t).map(|p| (p.file, p.line, p.col));
+        assert_eq!(read("src/a.agl:7:3"), Some(("src/a.agl".into(), 7, 3)));
+        assert_eq!(read("a:b:7:3"), Some(("a:b".into(), 7, 3)));
+        for t in [
+            "",
+            "the ledger",
+            "a.agl:7",
+            ":7:3",
+            "a.agl:0:3",
+            "a.agl:07:3",
+            "a.agl:+7:3",
+            "a.agl:7:3 ",
+            "a.agl:7:4294967296",
+        ] {
+            assert_eq!(read(t), None, "{t}");
+        }
     }
 }

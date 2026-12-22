@@ -1,0 +1,13 @@
+module app
+
+import std.task
+
+// `Err(task.Poisoned)` names no constructor (DOC-SPEC 11), and the arm adds
+// nothing to what the `match` covers.
+fn shown(io: Io, cell: task.Locked<Int>) -> String {
+  match cell.read(io) {
+    Ok(n) => f"{n}",
+    Err(task.Poisoned) => "poisoned",
+    Err(Cancelled) => "cancelled",
+  }
+}

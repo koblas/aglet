@@ -1,6 +1,6 @@
 ok    app.test_with_and_read
 ok    app.test_tasks_share_a_cell
-ok    app.test_a_trap_poisons_the_cell
+ok    app.test_a_trap_leaves_the_value
 ok    app.test_with_in_a_cancelled_scope
 ok    app.test_each_keeps_input_order
 ok    app.test_each_respects_its_limit

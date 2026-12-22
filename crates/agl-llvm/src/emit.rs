@@ -32,6 +32,7 @@ mod text;
 mod tree;
 mod view;
 
+use self::list::Written;
 use crate::{BuildError, Options};
 use agl_ir::{
     Arg, BinOp, Expr, FieldKey, Func, FuncId, IntTy, Known, Loc, Num, Overflow, Pat, Program,
@@ -1013,7 +1014,6 @@ declare ptr @agl_rt_locked(ptr, i64, ptr)
 declare i32 @agl_rt_read(ptr, ptr, ptr)
 declare i32 @agl_rt_with_take(ptr, ptr, ptr)
 declare void @agl_rt_with_put(ptr, ptr)
-declare void @agl_rt_poison(ptr)
 declare void @agl_rt_cell_drop(ptr)
 @agl_rt_preempt_flag = external global i8
 declare void @agl_rt_mark_into(ptr, ptr)
@@ -1079,6 +1079,7 @@ declare i1 @agl_rt_push(i32)
 declare void @agl_rt_pop()
 declare void @agl_rt_trap(ptr, ptr, i32)
 declare void @agl_rt_trap_c(ptr, ptr, i32)
+declare void @agl_rt_trap_again(ptr, ptr, ptr, ptr)
 declare void @agl_rt_stop(ptr, i32)
 declare i64 @agl_rt_pow(i64, i64, ptr)
 declare void @agl_rt_report_err(ptr, ptr, i32)
@@ -2403,11 +2404,19 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// Opens the frame of a call at `at` (an `i32` operand); past the call
     /// limit the runtime reports the trap and this frame raises it.
     fn push(&mut self, at: &str) -> R<()> {
+        self.push_or(at, None)
+    }
+
+    /// As [`Fn::push`], with the line `undo` emitted before the raise.
+    fn push_or(&mut self, at: &str, undo: Option<&str>) -> R<()> {
         let deep = self.t();
         self.line(&format!("{deep} = call i1 @agl_rt_push(i32 {at})"));
         let (raise, go) = (self.label("deep"), self.label("pushed"));
         self.line(&format!("br i1 {deep}, label %{raise}, label %{go}"));
         self.start(&raise);
+        if let Some(l) = undo {
+            self.line(l);
+        }
         self.raise()?;
         self.start(&go);
         Ok(())
@@ -2438,6 +2447,20 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// `invoke` whose cleanup pad releases what a `?` exit from here would,
     /// less the places in `given`, whose values the callee took.
     fn call_eh(&mut self, lhs: Option<&str>, call: &str, given: &[String]) -> R<()> {
+        self.call_marking(lhs, call, given, &[])
+    }
+
+    /// As [`Fn::call_eh`], for a call that writes the places `written`: a
+    /// trap through it marks those under a marked box before the frame's
+    /// releases, as [`Fn::mark_places`] does after a return (GT-7), since a
+    /// `Locked` cell may hold them. Its pad is this call's alone.
+    fn call_marking(
+        &mut self,
+        lhs: Option<&str>,
+        call: &str,
+        given: &[String],
+        written: &[Written],
+    ) -> R<()> {
         let places: Vec<(String, ValTy)> = self
             .scopes
             .iter()
@@ -2448,7 +2471,18 @@ impl<'m, 'p> Fn<'m, 'p> {
             .collect();
         let counts: Vec<V> = self.loops.iter().filter_map(|l| l.count.clone()).collect();
         let assign = lhs.map(|r| format!("{r} = ")).unwrap_or_default();
-        if places.is_empty() && counts.is_empty() {
+        // Each place a trap marks, by its last box, both in memory for the
+        // pad, as `save_depth`'s value is.
+        let mut marks = Vec::new();
+        for w in written {
+            if let Some((b, at, t)) = w.marked(self.m) {
+                let (bs, ats) = (self.take("ptr"), self.take("ptr"));
+                self.line(&format!("store volatile ptr {b}, ptr {bs}"));
+                self.line(&format!("store volatile ptr {at}, ptr {ats}"));
+                marks.push((format!("mark {at}"), bs, ats, t.clone()));
+            }
+        }
+        if places.is_empty() && counts.is_empty() && marks.is_empty() {
             self.line(&format!("{assign}call {call}"));
             return Ok(());
         }
@@ -2458,6 +2492,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             .iter()
             .map(|(p, t)| format!("{p}:{t:?}"))
             .chain(counts.iter().map(|c| c.op.clone()))
+            .chain(marks.iter().map(|(k, ..)| k.clone()))
             .collect::<Vec<_>>()
             .join(",");
         let (pad, new) = match self.pads.get(&key) {
@@ -2474,6 +2509,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.start(&pad);
             let lp = self.t();
             self.line(&format!("{lp} = landingpad {{ ptr, i32 }} cleanup"));
+            for (_, bs, ats, t) in &marks {
+                let (b, at) = (self.t(), self.t());
+                self.line(&format!("{b} = load volatile ptr, ptr {bs}"));
+                self.line(&format!("{at} = load volatile ptr, ptr {ats}"));
+                self.mark_into(&b, &at, t);
+            }
             for (p, t) in places.iter().rev() {
                 self.release_at(p, t)?;
             }
@@ -2481,6 +2522,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.release(c)?;
             }
             self.line(&format!("resume {{ ptr, i32 }} {lp}"));
+        }
+        for (_, bs, ats, _) in marks {
+            self.give("ptr".into(), bs);
+            self.give("ptr".into(), ats);
         }
         self.start(&ok);
         Ok(())
@@ -4355,7 +4400,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             .collect();
         let r = self.t();
         let call = format!("{rl} @f{func}({})", ops.join(", "));
-        self.call_eh(Some(&r), &call, &given)?;
+        self.call_marking(Some(&r), &call, &given, &written)?;
         self.line("call void @agl_rt_pop()");
         self.mark_places(&written, types.ret != ValTy::Never);
         for (h, release) in held.into_iter().rev() {
@@ -4947,6 +4992,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             ("Fs", _) => self.fs_member(name, vals, loc),
             ("Io" | "Group" | "Task", _) => self.task_member(owner, name, vals, loc, proof.stream),
+            ("Trap", "raise") => {
+                let t = arg(0)?;
+                self.raise_again(&t, loc)
+            }
             ("Proc", _) => self.proc_member(owner, name, vals, loc),
             ("json", _) => self.json_member(name, vals, proof.codec, loc),
             ("testing", _) => self.testing_member(name, vals, loc),
@@ -5597,7 +5646,8 @@ mod tests {
     #[test]
     fn a_mutating_call_through_a_box_marks_the_place_after_the_write() {
         // `Int` elements and a callee writing a root mark nothing
-        // themselves: each count is the place's own mark.
+        // themselves: each count is the place's own marks, a call's one
+        // after it returns and one as a trap unwinds it.
         const MARK: &str = "call void @agl_rt_mark_into(";
         // The count of marks, and whether `write` (the member's runtime
         // call or the callee's) comes after the last box is made unique
@@ -5624,7 +5674,7 @@ mod tests {
         };
         let list = "@agl_rt_list_";
         assert_eq!(marks("x.b.items.push(n)", list), (1, true));
-        assert_eq!(marks("add(mut x.b.items, n)", " @f"), (1, true));
+        assert_eq!(marks("add(mut x.b.items, n)", " @f"), (2, true));
         assert_eq!(
             marks("x.b.m.insert(n, n)", "@agl_rt_tree_insert("),
             (1, true)
@@ -5640,7 +5690,7 @@ mod tests {
                 "let f = fn(mut l: List<Int>, k: Int) -> () { l.push(k) }\n  f(mut x.b.items, n)",
                 "= extractvalue"
             ),
-            (1, true)
+            (2, true)
         );
         assert_eq!(
             marks(
@@ -5651,6 +5701,58 @@ mod tests {
         );
         assert_eq!(marks("x.items.push(n)", list).0, 0);
         assert_eq!(marks("add(mut x.items, n)", " @f").0, 0);
+    }
+
+    #[test]
+    fn a_trap_through_a_call_marks_the_place_under_a_box_it_wrote() {
+        // The cleanup pads of `change`, whose body is `stmts`: each is whether
+        // it marks a place, before any release.
+        let pads = |stmts: &str| -> Vec<bool> {
+            let text = func_ir(
+                &format!(
+                    "type A = {{ b: B, items: List<Int> }}\n\ntype B = {{ a: Option<A>, items: List<Int>, more: List<Int> }}\n\nfn add(l: mut List<Int>, n: Int) {{\n  l.push(n)\n}}\n\nfn lose(l: mut List<Int>, n: Int) -> Never {{\n  l.push(n)\n  assert false, \"lost\"\n}}\n\nfn one(n: Int) -> Int {{\n  return n + 1\n}}\n\nfn change(x: mut A, n: Int) {{\n  {stmts}\n}}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, items: [], more: []), items: [])\n  change(mut x, n)\n  return x.b.items.len()\n}}\n\n{MAIN}"
+                ),
+                "change",
+            );
+            text.split("landingpad { ptr, i32 } cleanup")
+                .skip(1)
+                .map(|p| {
+                    let pad = p.split("resume {").next().unwrap_or("");
+                    let mark = pad.find("@agl_rt_mark_into(");
+                    let release = pad.find("call void @h").or(pad.find("_release"));
+                    assert!(
+                        mark.is_none() || release.is_none() || mark < release,
+                        "marks first: {pad}"
+                    );
+                    mark.is_some()
+                })
+                .collect()
+        };
+        // `change` holds nothing: only a call that marks has a pad.
+        assert_eq!(pads("let _ = one(n)\n  add(mut x.items, n)"), [false; 0]);
+        assert_eq!(pads("add(mut x.b.items, n)"), [true]);
+        // Two places, and one place twice: a pad each.
+        assert_eq!(
+            pads("add(mut x.b.items, n)\n  add(mut x.b.more, n)\n  add(mut x.b.items, n)"),
+            [true; 3]
+        );
+        assert_eq!(
+            pads(
+                "let f = fn(mut l: List<Int>, k: Int) -> () { l.push(k + n) }\n  f(mut x.b.items, n)"
+            )
+            .into_iter()
+            .filter(|m| *m)
+            .count(),
+            1
+        );
+        assert_eq!(pads("if n > 0 {\n    lose(mut x.b.items, n)\n  }"), [true]);
+        // Holding a list, a call that marks shares no pad with one that
+        // does not.
+        let held = pads(
+            "let ys = [n]\n  let _ = one(ys.len())\n  add(mut x.b.items, n)\n  let _ = one(ys.len())",
+        );
+        assert_eq!(held.iter().filter(|m| **m).count(), 1);
+        assert_eq!(held.iter().filter(|m| !**m).count(), 1);
     }
 
     #[test]

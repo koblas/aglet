@@ -1,0 +1,3 @@
+{"level":"info","message":"caught the result does not fit `Int`"}
+{"level":"error","message":"the handler trapped","trap":"Overflow: the result does not fit `Int`","at":"src/main.agl:28:25"}
+{"level":"error","message":"the handler trapped","trap":"Assertion: by hand","at":"the ledger"}

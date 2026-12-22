@@ -612,7 +612,7 @@ pub(super) fn call_handler(
         Ok(resp) => Ok(Some(resp)),
         Err(Flow::Fail(f)) if matches!(f.stop, Stop::Trap(..)) => {
             if let Stop::Trap(kind, message) = &f.stop {
-                let at = crate::position_text(i.prog(), f.loc.unwrap_or(loc));
+                let at = f.place(i.prog(), loc).location;
                 let mut line = String::from(
                     "{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":",
                 );

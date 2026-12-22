@@ -453,9 +453,37 @@ impl Fn<'_, '_> {
         self.load(res, &slot)
     }
 
-    /// The `Trap` the running task's trap data describes, its report then
-    /// dropped (`agl-rt` `agl_rt_caught`).
-    fn caught_trap(&mut self, trap: &ValTy, loc: Loc) -> R<V> {
+    /// `trap.raise()` (DOC-SPEC 9, "Raising a trap again"): the runtime
+    /// copies the parts of `trap`, which stays its owner's, and this frame
+    /// raises.
+    pub(super) fn raise_again(&mut self, trap: &V, loc: Loc) -> R<V> {
+        let decl = self.m.prog.prelude.trap;
+        let (table, n, kind_ty) = self.kind_names(loc)?;
+        let kind = self.field_of(trap, 0, &kind_ty, decl)?;
+        let tag = self.tag(&kind)?;
+        let (np, name) = (self.t(), self.t());
+        self.line(&format!(
+            "{np} = getelementptr [{n} x ptr], ptr {table}, i32 0, i32 {tag}"
+        ));
+        self.line(&format!("{name} = load ptr, ptr {np}"));
+        let msg = self.field_of(trap, 1, &ValTy::Str, decl)?;
+        let msg = self.spill(&msg)?;
+        let at = self.field_of(trap, 2, &ValTy::Str, decl)?;
+        let at = self.spill(&at)?;
+        let lines = ValTy::List(Box::new(ValTy::Str));
+        let trace = self.field_of(trap, 3, &lines, decl)?;
+        self.line(&format!(
+            "call void @agl_rt_trap_again(ptr {name}, ptr {msg}, ptr {at}, ptr {})",
+            trace.op
+        ));
+        self.raise()?;
+        self.dead();
+        Ok(V::never())
+    }
+
+    /// A table of the names of `TrapKind`'s variants in order, each a C
+    /// string: its address, its length and the type.
+    fn kind_names(&mut self, loc: Loc) -> R<(String, usize, ValTy)> {
         let kind_id = self.m.prog.prelude.trap_kind;
         let agl_ir::Shape::Sum(vs) = &self.m.type_info(kind_id)?.shape else {
             return no("the prelude `TrapKind`", Some(loc));
@@ -475,6 +503,13 @@ impl Fn<'_, '_> {
             ty: kind_id,
             args: Vec::new(),
         };
+        Ok((table, n, kind_ty))
+    }
+
+    /// The `Trap` the running task's trap data describes, its report then
+    /// dropped (`agl-rt` `agl_rt_caught`).
+    fn caught_trap(&mut self, trap: &ValTy, loc: Loc) -> R<V> {
+        let (table, n, kind_ty) = self.kind_names(loc)?;
         let kl = self.lty(&kind_ty)?;
         let ks = self.alloca(&kl);
         let k0 = self.build(&kind_ty, Some(0), &[])?;

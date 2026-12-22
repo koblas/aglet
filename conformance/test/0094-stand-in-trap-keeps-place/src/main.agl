@@ -1,0 +1,10 @@
+module app
+
+import std.task
+
+foreign fn compress_into(out: mut Bytes; input: Bytes, level: Int32) -> Int = "compress_into"
+
+// The binding is given a place inside the cell's value.
+pub fn pack(io: Io, cell: task.Locked<Bytes>, input: Bytes) -> Result<Int, Cancelled> {
+  cell.with(io, fn(mut out) { compress_into(mut out, input: input, level: 3) })
+}

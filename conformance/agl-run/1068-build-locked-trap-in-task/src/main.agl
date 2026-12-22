@@ -3,15 +3,13 @@ module app
 import std.string
 import std.task
 
-// DOC-SPEC 11 Shared state and IMP-21: a trap inside `with` poisons the
-// cell, so a later `read` from a scope the trap has not cancelled gets
-// `Err(Poisoned)`, and once that scope is cancelled too, `Err(Cancelled)`
-// (TK-5: cancellation is checked first). The value the body held is released by the unwind; the
+// DOC-SPEC 11, "A trap inside `with`": the cell keeps the value as the body
+// left it, so a later `read` from a scope the trap has not cancelled sees the
+// item pushed before the trap, and once that scope is cancelled too, it gives
+// `Err(Cancelled)` (TK-5: cancellation is checked first). The
 // inner group raises the trap in its task, and the outer group in `main`.
-fn grow(io: Io, cell: task.Locked<List<String>>, n: Int)
-  -> Result<String, task.Poisoned | Cancelled>
-{
-  return cell.with(io, fn(mut items) {
+fn grow(io: Io, cell: task.Locked<List<String>>, n: Int) -> Result<String, Cancelled> {
+  cell.with(io, fn(mut items) {
     items.push(f"item{n}")
     let big = 4611686018427387904 + n
     return f"{big * 4}"
@@ -41,18 +39,18 @@ fn watch(io: Io, cell: task.Locked<List<String>>) -> Result<(), Cancelled> {
 }
 
 fn look(io: Io, cell: task.Locked<List<String>>) -> String {
-  return match cell.read(io) {
+  match cell.read(io) {
     Ok(items) => string.debug(items),
     Err(e) => string.debug(e),
   }
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, [f"seed{args.len()}"])
-  return io.group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
     let watcher = g.spawn(fn(t) { watch(t, cell) })
-    let nest = g.spawn(fn(t) -> Result<String, task.Poisoned | Cancelled> {
-      return t.group(fn(h) -> Result<String, task.Poisoned | Cancelled> {
+    let nest = g.spawn(fn(t) -> Result<String, Cancelled> {
+      t.group(fn(h) -> Result<String, Cancelled> {
         let bad = h.spawn(fn(u) { grow(u, cell, args.len()) })
         let s1 = h.spawn(fn(u) { sum(1000) })
         let s2 = h.spawn(fn(u) { sum(2000) })

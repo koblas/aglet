@@ -123,7 +123,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.world.sched.cells.push(CellRec {
             handle: Arc::downgrade(&handle),
             value: arg(a, 1)?.clone(),
-            poisoned: false,
         });
         Ok(Value::Locked(handle))
     }),
@@ -135,9 +134,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         let Some(rec) = i.world.sched.cells.get(c as usize) else {
             return internal("an unknown cell");
         };
-        if rec.poisoned {
-            return poisoned(i);
-        }
         let v = rec.value.clone();
         Ok(i.result(Ok(v)))
     }),
@@ -238,11 +234,6 @@ fn positive(a: &[Value], i: usize, loc: Loc) -> Eval<usize> {
         return super::unchecked("Positive", n, loc);
     }
     Ok(usize::try_from(n).unwrap_or(usize::MAX))
-}
-
-fn poisoned(i: &Interp<'_>) -> Eval<Value> {
-    let e = i.std_value("task.Poisoned", "Poisoned", Vec::new())?;
-    Ok(i.result(Err(e)))
 }
 
 impl Interp<'_> {
@@ -479,29 +470,17 @@ impl Interp<'_> {
     }
 
     /// `Locked.with`: the body gets the value as its `mut` parameter, and
-    /// its final value is kept. A trap in the body poisons the cell.
+    /// its final value is kept, after a trap in the body too (DOC-SPEC 11).
     fn with_cell(&mut self, c: u32, body: &Value, loc: Loc) -> Eval<Value> {
         let Some(rec) = self.world.sched.cells.get_mut(c as usize) else {
             return internal("an unknown cell");
         };
-        if rec.poisoned {
-            return poisoned(self);
-        }
         let value = std::mem::take(&mut rec.value);
-        match self.call_mut(body, value, loc) {
-            Ok((out, value)) => {
-                if let Some(rec) = self.world.sched.cells.get_mut(c as usize) {
-                    rec.value = value;
-                }
-                Ok(self.result(Ok(out)))
-            }
-            Err(e) => {
-                if let Some(rec) = self.world.sched.cells.get_mut(c as usize) {
-                    rec.poisoned = true;
-                }
-                Err(e)
-            }
+        let (out, value) = self.call_mut(body, value, loc);
+        if let Some(rec) = self.world.sched.cells.get_mut(c as usize) {
+            rec.value = value;
         }
+        out.map(|v| self.result(Ok(v)))
     }
 
     /// `task.each`: a group of its own, with at most `limit` bodies in

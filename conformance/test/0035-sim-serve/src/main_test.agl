@@ -39,10 +39,12 @@ fn test_net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Ca
   return Ok(())
 }
 
-// A handler that traps inside `Locked.with` poisons the cell for every
-// later handler that shares it; the trap is still isolated, logged and
+// A handler that traps inside `Locked.with` leaves the shared cell usable
+// by every later handler; the trap is still isolated, logged and
 // its connection reset, and the next connection is served (NS-5, #222).
-fn test_a_trap_inside_with_poisons_the_shared_cell(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_a_trap_inside_with_leaves_the_shared_cell_usable(t: Test)
+  -> Result<(), net.Error | Cancelled>
+{
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
   let count = task.locked(t.io, 1)
   let replies = t.io
@@ -56,16 +58,44 @@ fn test_a_trap_inside_with_poisons_the_shared_cell(t: Test) -> Result<(), net.Er
       server.cancel()
       return Ok([first, second])
     })?
-  t.equal(replies, want: ["reset", "count poisoned"])
+  t.equal(replies, want: ["reset", "count 2"])
   t.equal(
     testing.log_lines(t.io),
     want: [
       "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:175:11\"\}",
-      info("counted ping: poisoned true true"),
+      info("counted ping: 2 true true"),
       info("serve cancelled"),
     ],
   )
-  t.equal(count.read(t.io), want: Err(task.Poisoned))
+  t.equal(count.read(t.io), want: Ok(2))
+  return Ok(())
+}
+
+// A handler that catches its trap, repairs the cell and raises again: the log
+// names where the trap began, not the `raise` (DOC-SPEC 9).
+fn test_a_handler_raises_its_trap_again(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let count = task.locked(t.io, 1)
+  let reply = t.io
+    .group(fn(g) -> Result<String, Cancelled> {
+      let server = g.spawn(fn(io) {
+        let r = net.serve(io, take l, fn(hio, take c) { repaired(hio, take c, count) })
+        io.log.info(f"serve {served(r)}")
+      })
+      let got = ask(g.io.net, "ping")
+      server.cancel()
+      return Ok(got)
+    })?
+  t.equal(reply, want: "reset")
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      info("repaired ping true"),
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:196:11\"\}",
+      info("serve cancelled"),
+    ],
+  )
+  t.equal(count.read(t.io), want: Ok(7))
   return Ok(())
 }
 

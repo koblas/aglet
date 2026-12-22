@@ -305,6 +305,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// each still open defaults to `()` where a `let` without annotation
     /// needs it, or when the enclosing function ends (decision EL-3).
     never_results: Vec<u32>,
+    /// Open type variables a call of type `Never` was expected at: a
+    /// closure whose result is one, and whose body is `Never`, has result
+    /// `Never` (decision EL-3a).
+    never_calls: Vec<u32>,
     /// What the linearity pass reads (design 025, part C).
     lin: linear::Facts,
     /// Every package function a body reaches, by the node that reaches it
@@ -770,6 +774,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             ctor_gives: HashMap::new(),
             reported_roots: HashMap::new(),
             name_sites: Default::default(),
+            never_calls: Vec::new(),
             closures: Vec::new(),
             sc_vars: HashSet::new(),
             closure_vars: HashSet::new(),
@@ -1474,6 +1479,7 @@ impl Walk<'_, '_> {
             && !matches!(cx, FnCx::Closure { .. })
         {
             self.default_never_results(None);
+            self.never_calls.clear();
         }
     }
 
@@ -4403,6 +4409,9 @@ impl Walk<'_, '_> {
             // variable bounded by `Add`, `Sub` or `Mul` (IV-14).
             let r = self.tab.resolve(&callee.result);
             match self.tab.shallow(&e) {
+                // A call that does not return leaves an open type to a later
+                // arm; a closure that only ends so settles it (EL-3a).
+                Ty::Var(w) if r == Ty::Never => self.never_calls.push(w),
                 Ty::Var(w)
                     if (self.tab.is_literal(w) || self.arith_vars.contains(&w))
                         && self.env.refinement_base(&r).is_some() =>
@@ -6477,12 +6486,21 @@ impl Walk<'_, '_> {
         let (inferred, has_try) = (*inferred, *has_try);
         let result = result.clone();
         let sites = sites.clone();
+        let never = body.is_some_and(|b| matches!(self.tab.shallow(b), Ty::Never));
+        if never
+            && let open @ Ty::Var(_) = self.tab.shallow(&result)
+            && self
+                .never_calls
+                .iter()
+                .any(|v| self.tab.shallow(&Ty::Var(*v)) == open)
+        {
+            self.try_unify(&Ty::Never, &result);
+        }
         if sites.is_empty() {
             // The result is open whether inferred or expected from a
             // generic call (`g.spawn(fn(t) { for {} })`); an argument after
             // the closure may still decide it (`pick(fn() { for {} }, 5)`).
             // A `?` could return an error through `()`: no default then.
-            let never = body.is_some_and(|b| matches!(self.tab.shallow(b), Ty::Never));
             if let (true, false, Ty::Var(v)) = (never, has_try, self.tab.shallow(&result)) {
                 self.never_results.push(v);
             }

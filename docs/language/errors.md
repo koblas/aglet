@@ -303,6 +303,39 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 trapped: n is even
 ```
 
+`trap.raise()` continues a caught trap once the caller has cleaned up. Its type
+is `Never`. The trap goes on to the next boundary with its own kind, message,
+location and trace, so the report names where it began and not the `raise`:
+
+```rust title="AGL"
+module app
+
+fn half(n: Int) -> Int {
+  assert n % 2 == 0, "n is even"
+  return n / 2
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { half(7) }) {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(trap) => {
+      io.console.print("closing the report")?
+      trap.raise()
+    },
+  }
+  return Ok(())
+}
+```
+
+```text title="agl run"
+closing the report
+src/main.agl:4:3: trap Assertion: n is even
+  src/main.agl:4:3
+  src/main.agl:9:32
+  src/main.agl:9:9
+  src/main.agl:8:1
+```
+
 The choice between the two is who is at fault. Input that does not parse, a
 file that is missing and a peer that hangs up are errors: the caller can do
 something. An index the code computed wrongly and a state the code said was

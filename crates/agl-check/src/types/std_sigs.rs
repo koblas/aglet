@@ -162,10 +162,10 @@ pub(crate) enum Owner {
 
 /// The prelude types whose members sections 11 and 13 list, besides the
 /// primitives `Int`, `Float`, `String` and `Bytes`: the containers, and
-/// `Ordering`, the capabilities and `Task`.
+/// `Ordering`, `Trap`, the capabilities and `Task`.
 const PRELUDE_OWNERS: &[&str] = &[
     "List", "Map", "Set", "Option", "Result", "Seq", "Ordering", "Io", "Group", "Task", "Sender",
-    "Receiver", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
+    "Receiver", "Trap", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
 ];
 
 impl Owner {
@@ -1160,6 +1160,9 @@ impl Lower<'_, '_> {
                 if let Some(p) = Prim::from_name(name) {
                     return Ty::Prim(p);
                 }
+                if name == "Never" {
+                    return Ty::Never;
+                }
                 if let Some(x) = std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
                     return Ty::prelude(x, args);
                 }
@@ -1181,11 +1184,10 @@ impl Lower<'_, '_> {
 }
 
 /// Whether std type `module.name` is an error type: each module's `Error`,
-/// and `task.Closed` and `task.Poisoned` (decision SM-6). Each implements
+/// and `task.Closed` (decision SM-6). Each implements
 /// `Show` (DOC-SPEC 3) without an `impl` line.
 pub(crate) fn std_error(module: &str, name: &str) -> bool {
-    std_type(module, name).is_some()
-        && (name == "Error" || (module == "task" && matches!(name, "Closed" | "Poisoned")))
+    std_type(module, name).is_some() && (name == "Error" || (module == "task" && name == "Closed"))
 }
 
 /// Type `name` of std module `module`, as `std_lib::MODULES` lists it.
@@ -1518,14 +1520,13 @@ mod tests {
         }
     }
 
-    /// Each std module's `Error` is an error type, as are `task.Closed`
-    /// and `task.Poisoned`, and nothing else is (decision SM-6).
+    /// Each std module's `Error` is an error type, as is `task.Closed`,
+    /// and nothing else is (decision SM-6).
     #[test]
     fn error_types_are_each_modules_error() {
         for sm in std_lib::MODULES {
             for (t, _) in sm.types {
-                let want =
-                    *t == "Error" || (sm.name == "task" && matches!(*t, "Closed" | "Poisoned"));
+                let want = *t == "Error" || (sm.name == "task" && *t == "Closed");
                 assert_eq!(std_error(sm.name, t), want, "{}.{t}", sm.name);
             }
         }

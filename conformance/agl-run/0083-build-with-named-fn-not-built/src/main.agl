@@ -10,7 +10,7 @@ fn bump(v: mut Int) -> Int {
   return v
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, 1 + args.len())
   io.console.print(f"{cell.with(io, bump)?}")?
   return Ok(())

@@ -1,0 +1,7 @@
+ok    app.test_raise_keeps_every_field
+ok    app.test_raise_ends_an_arm_and_a_guard
+ok    app.test_a_trap_built_by_hand
+ok    app.test_raise_in_a_task
+ok    app.test_raise_keeps_every_kind
+
+5 tests: 5 passed, 0 failed

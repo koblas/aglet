@@ -1,0 +1,121 @@
+module app
+
+import std.string
+import std.task
+
+// `trap.raise()` continues a caught trap with its kind, message, location
+// and trace, "as if the boundary had not been there" (DOC-SPEC 9).
+fn grow(n: Int) -> Int {
+  n * 4
+}
+
+fn caught(r: Result<Int, Trap>) -> Trap {
+  match r {
+    Ok(_) => Trap(kind: Todo, message: "no trap", location: "", trace: []),
+    Err(trap) => trap,
+  }
+}
+
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+fn same(a: Trap; b: Trap) -> Bool {
+  a.kind == b.kind && a.message == b.message && a.location == b.location && a.trace == b.trace
+}
+
+// Repairs the cell, then lets the failure go on (DOC-SPEC 11).
+fn change(io: Io, cell: task.Locked<List<Int>>, n: Int) -> Result<Int, Cancelled> {
+  match io.isolate(fn(inner) {
+    cell.with(inner, fn(mut xs) {
+      xs.push(n)
+      return grow(4611686018427387904 + n)
+    })
+  }) {
+    Ok(done) => done,
+    Err(trap) => {
+      cell.with(io, fn(mut xs) { let _ = xs.pop() })?
+      trap.raise()
+    },
+  }
+}
+
+// A body of `with` that only traps.
+fn drained(io: Io, cell: task.Locked<List<Int>>, trap: Trap) -> Result<Int, Cancelled> {
+  cell.with(io, fn(mut xs) -> Int {
+    xs.push(9)
+    return trap.raise()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  let first = caught(io.isolate(fn(inner) { grow(4611686018427387904 + n) }))
+  let second = caught(io.isolate(fn(inner) { first.raise() }))
+  io.console.print(f"again: {same(first, b: second)} {second.trace.len()}")?
+  let third = caught(
+    io.isolate(fn(inner) {
+      match inner.isolate(fn(deep) -> Int { second.raise() }) {
+        Ok(v) => v,
+        Err(trap) => trap.raise(),
+      }
+    }),
+  )
+  io.console.print(f"twice: {same(first, b: third)} {third.location}")?
+
+  // Out of a task, whose group passes it on.
+  let task_trap = caught(
+    io.isolate(fn(inner) {
+      inner.group(fn(g) {
+        let job = g.spawn(fn(t) -> Int { first.raise() })
+        return job.join()
+      })
+    }),
+  )
+  io.console.print(f"task: {same(first, b: task_trap)}")?
+
+  // A contract's message has several lines.
+  let broken = caught(io.isolate(fn(inner) { positive(n - 1) }))
+  let again = caught(io.isolate(fn(inner) { broken.raise() }))
+  io.console.print(f"contract: {same(broken, b: again)}")?
+  io.console.print(again.message)?
+
+  // A trap made for the call is released by the unwind.
+  for i in 0..<3 {
+    let made = caught(
+      io.isolate(fn(inner) {
+        Trap(kind: Assertion, message: f"made {i}", location: f"here {i}", trace: [f"t{i}"]).raise()
+      }),
+    )
+    let trace = string.debug(made.trace)
+    io.console.print(f"{made.message}, {made.location}, {trace}")?
+  }
+
+  // The handle works after the trap it caught went on.
+  let cell = task.locked(io, [1, 2])
+  let r = io.isolate(fn(inner) { change(inner, cell, n) })
+  let kind = match r {
+    Err(Trap(kind: Overflow, ..)) => "Overflow",
+    _ => "other",
+  }
+  io.console.print(f"repaired: {kind} {cell.read(io)?.len()}")?
+  let gone = caught_with(io.isolate(fn(inner) { drained(inner, cell, first) }))
+  io.console.print(f"drained: {gone} {cell.read(io)?.len()}")?
+  let never = io.isolate(fn(inner) {
+    match cell.with(inner, fn(mut xs) -> Never {
+      xs.push(10)
+      first.raise()
+    }) {
+      Err(Cancelled) => 0,
+    }
+  })
+  io.console.print(f"never: {same(first, b: caught(never))} {cell.read(io)?.len()}")?
+  return Ok(())
+}
+
+fn caught_with(r: Result<Result<Int, Cancelled>, Trap>) -> String {
+  match r {
+    Ok(_) => "no trap",
+    Err(trap) => trap.location,
+  }
+}

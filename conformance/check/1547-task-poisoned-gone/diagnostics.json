@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "module `std.task` has no type `Poisoned`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 70,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 57,
+        "line": 6
+      }
+    }
+  }
+]

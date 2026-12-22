@@ -1,0 +1,72 @@
+module app
+
+import std.task
+import std.time
+
+// A trap raised again passes each kind of group and scope as any trap does
+// (DOC-SPEC 9 rules 3 and 4), its fields unchanged.
+fn grow(n: Int) -> Int {
+  n * 4
+}
+
+fn place(r: Result<Int, Trap>) -> String {
+  match r {
+    Ok(n) => f"no trap {n}",
+    Err(trap) => f"{trap.message} at {trap.location}, {trap.trace.len()} frames",
+  }
+}
+
+fn first(io: Io, n: Int) -> Trap {
+  match io.isolate(fn(inner) { grow(4611686018427387904 + n) }) {
+    Err(trap) => trap,
+    Ok(_) => Trap(kind: Todo, message: "no trap", location: "", trace: []),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let trap = first(io, args.len())
+  let each = io.isolate(fn(inner) -> Int {
+    task.each(
+        inner,
+        [1, 2, 3],
+        fn(t, n) {
+          if n == 2 {
+            trap.raise()
+          }
+          return n
+        },
+        limit: 2,
+      )
+      .len()
+  })
+  io.console.print(f"each: {place(each)}")?
+
+  let within = io.isolate(fn(inner) {
+    match inner.within(time.seconds(5), fn(t) -> Int { trap.raise() }) {
+      Finished(n) => n,
+      TimedOut => 0,
+    }
+  })
+  io.console.print(f"within: {place(within)}")?
+
+  let shielded = io.isolate(fn(inner) {
+    match inner.shielded(time.seconds(5), fn(t) -> Int { trap.raise() }) {
+      Finished(n) => n,
+      TimedOut => 0,
+    }
+  })
+  io.console.print(f"shielded: {place(shielded)}")?
+
+  // The body's trap wins over its task's (TK-7).
+  let body = io.isolate(fn(inner) {
+    inner.group(fn(g) -> Int {
+      let job = g.spawn(fn(t) -> Int { grow(4611686018427387905) })
+      if args.len() > 100 {
+        return job.join()
+      }
+      trap.raise()
+    })
+  })
+  io.console.print(f"body: {place(body)}")?
+  return Ok(())
+}

@@ -405,24 +405,37 @@ fn unique(slot: *mut *mut u8) -> *mut u8 {
     c
 }
 
-/// Entry `e` put in writable tree `h`.
-fn put(h: *mut u8, d: &Desc, e: *const u8) {
+/// Releases the key and the value of entry `e`, or marks them within
+/// [`count::cross`].
+fn visit(d: &Desc, e: *const u8) {
+    let off = d.voff.clamp(0, d.esize.max(0)) as usize;
+    if let Some(r) = d.release_key {
+        r(e.cast_mut());
+    }
+    if let Some(r) = d.release_val {
+        // SAFETY: the value sits at `off` in the entry.
+        r(unsafe { e.cast_mut().add(off) });
+    }
+}
+
+/// Entry `e`, owned, put in the tree in `slot`. The search comes first:
+/// when its `cmp` trapped, the tree is left as it was and `e` is released
+/// (decision TK-28).
+fn put(slot: *mut *mut u8, d: &Desc, e: *const u8) {
+    // SAFETY: `slot` is the owner's live slot.
+    let found = search(unsafe { *slot }, d, e);
+    if crate::unwind::pending() {
+        visit(d, e);
+        return;
+    }
+    let h = unique(slot);
     let marked = count::marked(h);
     if marked {
         // Stored into marked storage, the entry is marked (GT-7).
-        let off = d.voff.clamp(0, d.esize.max(0)) as usize;
-        count::cross(true, || {
-            if let Some(r) = d.release_key {
-                r(e.cast_mut());
-            }
-            if let Some(r) = d.release_val {
-                // SAFETY: the value sits at `off` in the entry.
-                r(unsafe { e.cast_mut().add(off) });
-            }
-        });
+        count::cross(true, || visit(d, e));
     }
     let root = head(h).root;
-    let (root, added) = match search(h, d, e) {
+    let (root, added) = match found {
         Ok(i) => (replace_at(root, d, i, e, marked), false),
         Err(i) => (insert_at(root, d, i, e, marked), true),
     };
@@ -433,13 +446,12 @@ fn put(h: *mut u8, d: &Desc, e: *const u8) {
     }
 }
 
-/// Entry `e`, held elsewhere too, put in writable tree `h`, which lacks
-/// its key.
-fn put_shared(h: *mut u8, d: &Desc, e: *mut u8) {
+/// Entry `e`, held elsewhere too, put in the tree in `slot`.
+fn put_shared(slot: *mut *mut u8, d: &Desc, e: *mut u8) {
     if let Some(r) = d.retain {
         r(e);
     }
-    put(h, d, e);
+    put(slot, d, e);
 }
 
 /// An empty tree.
@@ -470,17 +482,17 @@ pub extern "C" fn agl_rt_tree_get(h: *mut u8, d: *const Desc, key: *const u8) ->
 }
 
 /// `Map.insert` and `Set.insert` on the tree in `slot`: entry `e`, owned,
-/// added, or the value of the entry with its key replaced.
+/// added, or the value of the entry with its key replaced; no change when
+/// `cmp` trapped.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_tree_insert(slot: *mut *mut u8, d: *const Desc, e: *const u8) {
     // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
-    put(unique(slot), d, e);
+    put(slot, unsafe { &*d }, e);
 }
 
 /// `Map.remove` and `Set.remove` on the tree in `slot`: false and no
-/// change when no key equals the key at `key`; else the entry is moved
-/// to `out`.
+/// change when no key equals the key at `key`, or `cmp` trapped; else the
+/// entry is moved to `out`.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_tree_remove(
     slot: *mut *mut u8,
@@ -493,6 +505,10 @@ pub extern "C" fn agl_rt_tree_remove(
     let Ok(i) = search(h, d, key) else {
         return false;
     };
+    // The search answers a trap with an equal key.
+    if crate::unwind::pending() {
+        return false;
+    }
     let h = unique(slot);
     let root = remove_at(head(h).root, d, i, out, count::marked(h));
     let hh = head(h);
@@ -507,9 +523,9 @@ pub extern "C" fn agl_rt_tree_remove(
 pub extern "C" fn agl_rt_tree_from(l: *mut u8, d: *const Desc) -> *mut u8 {
     // SAFETY: the emitted code passes a live descriptor.
     let d = unsafe { &*d };
-    let h = agl_rt_tree_new();
+    let mut h = agl_rt_tree_new();
     for i in 0..list::len(l) {
-        put_shared(h, d, list::at(l, esize(d), i));
+        put_shared(&raw mut h, d, list::at(l, esize(d), i));
     }
     h
 }
@@ -641,10 +657,10 @@ pub extern "C" fn agl_rt_tree_union(a: *mut u8, b: *mut u8, d: *const Desc) -> *
     let d = unsafe { &*d };
     let root = head(a).root;
     inc(root);
-    let h = new_tree(root, head(a).len);
+    let mut h = new_tree(root, head(a).len);
     for e in Walk::new(head(b).root) {
         if find(h, d, e).is_null() {
-            put_shared(h, d, e);
+            put_shared(&raw mut h, d, e);
         }
     }
     h
@@ -660,10 +676,10 @@ pub extern "C" fn agl_rt_tree_filter(
 ) -> *mut u8 {
     // SAFETY: the emitted code passes a live descriptor.
     let d = unsafe { &*d };
-    let h = agl_rt_tree_new();
+    let mut h = agl_rt_tree_new();
     for e in Walk::new(head(a).root) {
         if find(b, d, e).is_null() != keep {
-            put_shared(h, d, e);
+            put_shared(&raw mut h, d, e);
         }
     }
     h
@@ -1032,5 +1048,64 @@ mod tests {
         assert_eq!(nodes(h).len(), 3);
         assert!(nodes(h).iter().all(|n| count::marked(*n)));
         assert!(nodes(other).iter().all(|n| !count::marked(*n)));
+    }
+
+    /// `by_key`, trapping as it compares the stored key 5 with 99: the last
+    /// step of a search for 99 among 1 to 5, after one that did not trap.
+    extern "C" fn by_key_trapping(ctx: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        // SAFETY: the entries are `[i64; 2]`, the key first.
+        if unsafe { (*a.cast::<i64>(), *b.cast::<i64>()) } == (5, 99) {
+            crate::unwind::put_pending(true);
+            return 0;
+        }
+        by_key(ctx, a, b)
+    }
+
+    #[test]
+    fn a_trapping_compare_leaves_the_tree_as_it_was() {
+        let _g = count::serial();
+        let d = Desc {
+            cmp: by_key_trapping,
+            ..box_map()
+        };
+        // Alone, shared with a snapshot, and marked.
+        for (owners, marked) in [(1, false), (2, false), (1, true), (2, true)] {
+            let mut slot = agl_rt_tree_new();
+            if marked {
+                head(slot).count |= count::SHARED;
+            }
+            for k in 1..=5i64 {
+                agl_rt_tree_insert(&mut slot, &d, [k, boxed() as i64].as_ptr().cast());
+            }
+            if owners == 2 {
+                inc(slot);
+            }
+            let state = |h: *mut u8| {
+                let entries: Vec<(i64, i64)> = entries(h)
+                    // SAFETY: the entries are `[i64; 2]`.
+                    .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
+                    .collect();
+                let counts: Vec<i64> = nodes(h).into_iter().map(count::owners).collect();
+                (h, head(h).len, nodes(h), entries, counts, count::owners(h))
+            };
+            let before = state(slot);
+            let live = crate::sys::counts().1;
+
+            agl_rt_tree_insert(&mut slot, &d, [99, boxed() as i64].as_ptr().cast());
+            assert!(crate::unwind::pending());
+            crate::unwind::put_pending(false);
+            assert_eq!(state(slot), before, "insert, {owners} owners, {marked}");
+            assert_eq!(crate::sys::counts().1, live, "the entry given is released");
+
+            let mut out = [0i64; 2];
+            let key = [99i64, 0];
+            let gone =
+                agl_rt_tree_remove(&mut slot, &d, key.as_ptr().cast(), out.as_mut_ptr().cast());
+            assert!(crate::unwind::pending());
+            crate::unwind::put_pending(false);
+            assert!(!gone);
+            assert_eq!(out, [0, 0]);
+            assert_eq!(state(slot), before, "remove, {owners} owners, {marked}");
+        }
     }
 }

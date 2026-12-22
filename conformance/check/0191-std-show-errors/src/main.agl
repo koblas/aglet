@@ -19,8 +19,6 @@ fn parsed(e: json.Error) -> String { f"{e}" }
 
 fn closed(e: task.Closed) -> String { f"{e}" }
 
-fn poisoned(e: task.Poisoned) -> String { f"{e}" }
-
 fn took(d: time.Duration) -> String { f"{d}" }
 
 fn nets(e: net.Error) -> String { f"{e}" }

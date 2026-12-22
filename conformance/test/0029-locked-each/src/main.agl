@@ -15,9 +15,7 @@ pub fn slow_double(io: Io, n: Int) -> Int {
 
 // Counts how many bodies are in flight at once, keeping the most seen in
 // `peak`.
-pub fn tracked(io: Io, live: task.Locked<(Int, Int)>, n: Int)
-  -> Result<Int, task.Poisoned | Cancelled>
-{
+pub fn tracked(io: Io, live: task.Locked<(Int, Int)>, n: Int) -> Result<Int, Cancelled> {
   live.with(io, fn(mut state) {
     let (now, peak) = state
     let more = now + 1
