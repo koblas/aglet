@@ -5,6 +5,7 @@
 //! [`Failure`] that ends the running test; nothing here panics on a
 //! program, however it is written.
 
+use crate::counted::Counted;
 use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
 use crate::ordered::{Ordered, Pos};
@@ -815,10 +816,13 @@ impl<'p> Interp<'p> {
                 {
                     out.push(h.0);
                 }
-                Value::Data(d) if !sole || Arc::strong_count(d) == 1 => {
+                Value::Data(d) if !sole || d.sole() => {
                     stack.extend(d.fields.iter().rev());
                 }
-                Value::Tuple(xs) | Value::List(xs) if !sole || Arc::strong_count(xs) == 1 => {
+                Value::Tuple(xs) if !sole || Arc::strong_count(xs) == 1 => {
+                    stack.extend(xs.iter().rev());
+                }
+                Value::List(xs) if !sole || xs.sole() => {
                     stack.extend(xs.iter().rev());
                 }
                 _ => {}
@@ -972,7 +976,7 @@ impl<'p> Interp<'p> {
             let Some(i) = field_index(prog, d, name) else {
                 return internal("an unknown field");
             };
-            let Some(next) = Arc::make_mut(d).fields.get_mut(i) else {
+            let Some(next) = d.write().fields.get_mut(i) else {
                 return internal("an unknown field");
             };
             cur = next;
@@ -1064,7 +1068,7 @@ impl<'p> Interp<'p> {
     /// write made by an argument reaches the callee (DOC-SPEC 5). A `mut`
     /// argument is moved out of its place, which holds `()` until the
     /// copy-out: the callee changes the caller's value in place, with no
-    /// second reference to make `Arc::make_mut` copy it (DOC-SPEC 10 rule
+    /// second reference to make `Counted::write` copy it (DOC-SPEC 10 rule
     /// 3), and a value it replaces is released then. E0410 keeps a call
     /// from naming a place twice, so no later argument reads a taken one.
     #[inline(never)]
@@ -1501,7 +1505,7 @@ impl<'p> Interp<'p> {
                 self.member(&v, name, *loc)
             }
             Expr::Tuple(items) => Ok(Value::Tuple(Arc::new(self.eval_all(items)?))),
-            Expr::List(items) => Ok(Value::List(Arc::new(self.eval_all(items)?))),
+            Expr::List(items) => Ok(Value::list(self.eval_all(items)?)),
             Expr::Unary {
                 op,
                 expr,
@@ -1797,17 +1801,17 @@ impl<'p> Interp<'p> {
         let collection = self.eval(items)?;
         match &collection {
             Value::List(xs) => {
-                let xs = Arc::clone(xs);
+                let xs = xs.clone();
                 drop(collection);
                 self.for_items(pat, body, xs, |x| x, || Value::Unit)
             }
             Value::Set(xs) => {
-                let xs = Arc::clone(xs);
+                let xs = xs.clone();
                 drop(collection);
                 self.for_items(pat, body, xs, |x| x, || Value::Unit)
             }
             Value::Map(es) => {
-                let es = Arc::clone(es);
+                let es = es.clone();
                 drop(collection);
                 self.for_items(
                     pat,
@@ -1847,13 +1851,13 @@ impl<'p> Interp<'p> {
         &mut self,
         pat: &Pat,
         body: &Expr,
-        mut buf: Arc<B>,
+        mut buf: Counted<B>,
         item: impl Fn(B::Item) -> Value,
         blank: impl Fn() -> B::Item,
     ) -> Eval<()> {
         let (mut next, mut cleared) = (B::START, B::START);
         loop {
-            let taken = match Arc::get_mut(&mut buf) {
+            let taken = match buf.get_mut() {
                 Some(xs) => {
                     while cleared != next {
                         let Some(x) = xs.slot_mut(cleared) else {
@@ -2175,7 +2179,7 @@ impl<'p> Interp<'p> {
             let Some(i) = field_index(prog, d, name) else {
                 return internal("an unknown field");
             };
-            let Some(next) = Arc::make_mut(d).fields.get_mut(i) else {
+            let Some(next) = d.write().fields.get_mut(i) else {
                 return internal("an unknown field");
             };
             cur = next;

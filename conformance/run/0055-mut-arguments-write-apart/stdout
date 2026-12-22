@@ -1,0 +1,5 @@
+[1, 2, 2] [1, 2, 3, 3] [1, 2, 3]
+Shelf(name: "one", items: [1, 2, 3, 100], tags: Map.from([("k", [1, 2, 3]), ("s", [1, 2, 3, 100])]))
+Shelf(name: "one and one", items: [1, 2, 3, 200, 4], tags: Map.from([("k", [1, 2, 3])]))
+Shelf(name: "one", items: [1, 2, 3], tags: Map.from([("k", [1, 2, 3])]))
+[1, 2, 3]

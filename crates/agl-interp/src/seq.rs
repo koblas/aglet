@@ -10,6 +10,7 @@
 //! evaluator's depth, so a very long chain of adapters ends its test
 //! rather than the host stack.
 
+use crate::counted::Counted;
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::ordered::{Ordered, Pos};
 use crate::value::Value;
@@ -127,7 +128,7 @@ impl SeqNode {
 /// popped or every sharer drops it.
 #[derive(Clone, Debug)]
 pub(crate) struct Queue {
-    segments: Vec<(Arc<Vec<Value>>, usize)>,
+    segments: Vec<(Counted<Vec<Value>>, usize)>,
 }
 
 impl Queue {
@@ -138,11 +139,11 @@ impl Queue {
         let mut q = Queue {
             segments: Vec::new(),
         };
-        q.push_segment(Arc::new(items), 0);
+        q.push_segment(Counted::new(items), 0);
         q
     }
 
-    fn push_segment(&mut self, items: Arc<Vec<Value>>, next: usize) {
+    fn push_segment(&mut self, items: Counted<Vec<Value>>, next: usize) {
         if next < items.len() {
             self.segments.push((items, next));
         }
@@ -182,15 +183,15 @@ pub(crate) enum Cursor {
         step: Value,
     },
     Items {
-        items: Arc<Vec<Value>>,
+        items: Counted<Vec<Value>>,
         at: usize,
     },
     SetItems {
-        items: Arc<Ordered<Value>>,
+        items: Counted<Ordered<Value>>,
         at: Pos,
     },
     Entries {
-        entries: Arc<Ordered<(Value, Value)>>,
+        entries: Counted<Ordered<(Value, Value)>>,
         at: Pos,
     },
     Map {
@@ -325,15 +326,15 @@ impl Interp<'_> {
             },
             SeqNode::Items(v) => match v {
                 Value::List(xs) => Cursor::Items {
-                    items: Arc::clone(xs),
+                    items: xs.clone(),
                     at: 0,
                 },
                 Value::Set(xs) => Cursor::SetItems {
-                    items: Arc::clone(xs),
+                    items: xs.clone(),
                     at: Pos::START,
                 },
                 Value::Map(es) => Cursor::Entries {
-                    entries: Arc::clone(es),
+                    entries: es.clone(),
                     at: Pos::START,
                 },
                 _ => return internal("`seq()` of a value that is no collection"),

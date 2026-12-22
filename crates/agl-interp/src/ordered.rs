@@ -68,6 +68,20 @@ impl<T> Ordered<T> {
         out
     }
 
+    /// `items`, as many as this has and in its order, cut into chunks as
+    /// this is: a [`Pos`] of this one is the same item's in the result.
+    pub(crate) fn with_items(&self, mut items: impl Iterator<Item = T>) -> Self {
+        Ordered {
+            chunks: self
+                .chunks
+                .iter()
+                .map(|c| items.by_ref().take(c.len()).collect())
+                .collect(),
+            starts: self.starts.clone(),
+            len: self.len,
+        }
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.len
     }
@@ -458,6 +472,27 @@ mod tests {
             })
             .unwrap();
         (r, seen)
+    }
+
+    /// A cursor copied in the middle of a walk goes on from its position in
+    /// the copy, so the copy's chunks must be the original's.
+    #[test]
+    fn with_items_keeps_every_position() {
+        let mut o = Ordered::default();
+        // Front inserts leave chunks `from_sorted` would not cut.
+        for x in (0..500).rev() {
+            o.insert_at(0, x);
+        }
+        let c = o.with_items((1000..1500).collect::<Vec<_>>().into_iter());
+        check(&c, &(1000..1500).collect::<Vec<_>>());
+        assert_ne!(o.chunks[0].len(), B, "a layout of its own");
+        let mut p = Pos::START;
+        while let Some(x) = o.at(p) {
+            assert_eq!(c.at(p), Some(&(x + 1000)));
+            assert_eq!(c.next_pos(p), o.next_pos(p));
+            p = o.next_pos(p);
+        }
+        assert_eq!(c.at(p), None);
     }
 
     #[test]

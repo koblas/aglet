@@ -9,6 +9,7 @@
 //! ends its own test or constant; nothing here panics on a program.
 
 mod consts;
+mod counted;
 mod eval;
 mod forall;
 mod host;
@@ -119,6 +120,26 @@ pub fn queue_probe() -> usize {
 #[doc(hidden)]
 pub fn shift_probe() -> usize {
     probe::shifts()
+}
+
+/// Makes every run in this process copy a value's storage wherever it
+/// would share it or update it in place, from now on: there is no way
+/// back. For the test that checks a program cannot tell the two apart
+/// (DOC-SPEC 15, "Memory safety is a property of the runtime"; design 940;
+/// `crates/agl/tests/copy_suite.rs`), alone in its test binary, not for
+/// callers. The copies count against [`Limits::heap`]. It does nothing in
+/// a release build, which leaves the mode out.
+#[doc(hidden)]
+pub fn always_copy() {
+    counted::always_copy();
+}
+
+/// What [`always_copy`] did so far in this process: the copies it made,
+/// and the clones and writes it met of storage that already had a second
+/// owner, which must be none.
+#[doc(hidden)]
+pub fn copy_probe() -> (usize, usize) {
+    counted::counts()
 }
 
 /// A source position: a package-relative path, and a line and column

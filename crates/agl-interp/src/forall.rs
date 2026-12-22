@@ -14,6 +14,7 @@
 //! an accepted one is called, and a trap fails the test and is shrunk as
 //! a `t.forall` value is. Over 90% discarded is E0830.
 
+use crate::counted::Counted;
 use crate::eval::{self, Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
 use crate::ordered::Ordered;
 use crate::value::{self, Text, Value};
@@ -326,7 +327,7 @@ impl Gen<'_, '_> {
                 let xs = self.distinct(n, *ord, edge, |g, e, more| {
                     g.value(item, half + more, e, Bounds::default(), depth + 1)
                 })?;
-                Value::Set(Arc::new(Ordered::from_sorted(xs)))
+                Value::Set(Counted::new(Ordered::from_sorted(xs)))
             }
             Codec::Map {
                 key, value, ord, ..
@@ -347,7 +348,7 @@ impl Gen<'_, '_> {
                         self.value(*value, half, edge, Bounds::default(), depth + 1)?,
                     ));
                 }
-                Value::Map(Arc::new(Ordered::from_sorted(es)))
+                Value::Map(Counted::new(Ordered::from_sorted(es)))
             }
             Codec::Value => self.json_value(c, s, edge, deep, depth)?,
             Codec::Union(cs) => {
@@ -599,7 +600,7 @@ impl Gen<'_, '_> {
                 }
                 (
                     "Object",
-                    vec![Value::Map(Arc::new(Ordered::from_sorted(es)))],
+                    vec![Value::Map(Counted::new(Ordered::from_sorted(es)))],
                 )
             }
         };
@@ -924,7 +925,7 @@ fn shrink_each(
         (Codec::Set { item, ord }, Value::Set(xs)) => {
             let (item, ord) = (*item, *ord);
             let items: Vec<Value> = xs.iter().cloned().collect();
-            let make = |v: Vec<Value>| Value::Set(Arc::new(Ordered::from_sorted(v)));
+            let make = |v: Vec<Value>| Value::Set(Counted::new(Ordered::from_sorted(v)));
             // A shrunk item may break the order; a package `cmp` cannot
             // be asked here, so only the built-in order shrinks items.
             let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
@@ -941,7 +942,7 @@ fn shrink_each(
         (Codec::Map { value, .. }, Value::Map(es)) => {
             let value = *value;
             let entries: Vec<(Value, Value)> = es.iter().cloned().collect();
-            let make = |v: Vec<(Value, Value)>| Value::Map(Arc::new(Ordered::from_sorted(v)));
+            let make = |v: Vec<(Value, Value)>| Value::Map(Counted::new(Ordered::from_sorted(v)));
             let smaller =
                 |(k, x): &(Value, Value), g: &mut dyn FnMut((Value, Value)) -> Eval<bool>| {
                     shrink_each(prog, value, x, Bounds::default(), depth + 1, &mut |y| {
@@ -975,7 +976,7 @@ fn shrink_each(
                         Value::data(
                             ty,
                             variant,
-                            vec![Value::Map(Arc::new(Ordered::from_sorted(v)))],
+                            vec![Value::Map(Counted::new(Ordered::from_sorted(v)))],
                         )
                     };
                     let smaller =
@@ -2015,7 +2016,7 @@ mod tests {
             ],
             ..Program::default()
         };
-        let set = Value::Set(Arc::new(Ordered::from_sorted(vec![int(0), int(4)])));
+        let set = Value::Set(Counted::new(Ordered::from_sorted(vec![int(0), int(4)])));
         for c in all(&prog, 0, &set) {
             let Value::Set(ref s) = c else {
                 panic!("no set")
@@ -2024,7 +2025,7 @@ mod tests {
         }
         // `{0, 4}`: each half, each drop, then 4 toward 0 but not onto it.
         assert_eq!(all(&prog, 0, &set).len(), 2 + 2 + 2);
-        let map = Value::Map(Arc::new(Ordered::from_sorted(vec![(int(3), int(2))])));
+        let map = Value::Map(Counted::new(Ordered::from_sorted(vec![(int(3), int(2))])));
         let got = debug_all(&prog, 1, &map);
         assert_eq!(got.first().map(String::as_str), Some("Map.from([])"));
         assert!(got.iter().skip(1).all(|m| m.starts_with("Map.from([(3, ")));

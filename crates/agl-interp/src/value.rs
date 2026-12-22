@@ -1,8 +1,9 @@
 //! Run-time values (design notes 028 and 031): acyclic trees (INV-6) whose
-//! shared parts are reference counted. A write goes through `Arc::make_mut`,
-//! so a copy never sees a change made through another, and a value with
-//! one owner is updated in place (DOC-SPEC 15).
+//! shared parts are reference counted. A write goes through
+//! [`Counted::write`], so a copy never sees a change made through another,
+//! and a value with one owner is updated in place (DOC-SPEC 15).
 
+use crate::counted::{self, Counted};
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
 use crate::world::WorldRef;
@@ -11,7 +12,7 @@ use std::cmp::Ordering;
 use std::fmt::Write;
 use std::sync::{Arc, OnceLock};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub(crate) enum Value {
     #[default]
     Unit,
@@ -21,13 +22,14 @@ pub(crate) enum Value {
     /// Text: a view of a buffer that holds valid UTF-8.
     Str(Text),
     Bytes(Text),
+    /// Never written once made; only a clone of the `Value` shares it.
     Tuple(Arc<Vec<Value>>),
-    List(Arc<Vec<Value>>),
+    List(Counted<Vec<Value>>),
     /// Entries sorted by key, no key twice.
-    Map(Arc<Ordered<(Value, Value)>>),
+    Map(Counted<Ordered<(Value, Value)>>),
     /// Items sorted, none twice.
-    Set(Arc<Ordered<Value>>),
-    Data(Arc<Data>),
+    Set(Counted<Ordered<Value>>),
+    Data(Counted<Data>),
     Func(Callable),
     /// A lazy sequence: a node of the tree its adapters build (DOC-SPEC
     /// 15, "Sequences"), never changed once built.
@@ -57,6 +59,42 @@ pub(crate) enum Value {
     Task(Arc<crate::sched::TaskId>),
     /// A `task.Locked<T>`: a counted handle of its cell.
     Locked(Arc<crate::sched::CellId>),
+}
+
+/// A clone shares the storage of a collection, `Data`, tuple, `String` or
+/// `Bytes`, or copies it when always copying ([`counted`]). It always
+/// shares a handle, which names a thing with an identity, and a closure
+/// and a sequence node, which are never written once made.
+impl Clone for Value {
+    #[inline]
+    fn clone(&self) -> Value {
+        match self {
+            Value::Unit => Value::Unit,
+            Value::Bool(b) => Value::Bool(*b),
+            Value::Int(n, ty) => Value::Int(*n, *ty),
+            Value::Float(f, ty) => Value::Float(*f, *ty),
+            Value::Str(t) => Value::Str(t.clone()),
+            Value::Bytes(t) => Value::Bytes(t.clone()),
+            Value::Tuple(items) if counted::copying() => Value::Tuple(counted::copy_of(items)),
+            Value::Tuple(items) => Value::Tuple(Arc::clone(items)),
+            Value::List(items) => Value::List(items.clone()),
+            Value::Map(entries) => Value::Map(entries.clone()),
+            Value::Set(items) => Value::Set(items.clone()),
+            Value::Data(d) => Value::Data(d.clone()),
+            Value::Func(f) => Value::Func(f.clone()),
+            Value::Seq(node) => Value::Seq(Arc::clone(node)),
+            Value::Test => Value::Test,
+            Value::Duration(ns) => Value::Duration(*ns),
+            Value::Instant(ns) => Value::Instant(*ns),
+            Value::Cap(c) => Value::Cap(Arc::clone(c)),
+            Value::Seeded(state) => Value::Seeded(*state),
+            Value::Res(h) => Value::Res(Arc::clone(h)),
+            Value::Sender(h) => Value::Sender(Arc::clone(h)),
+            Value::Receiver(h) => Value::Receiver(Arc::clone(h)),
+            Value::Task(h) => Value::Task(Arc::clone(h)),
+            Value::Locked(h) => Value::Locked(Arc::clone(h)),
+        }
+    }
 }
 
 /// Which capability a [`Value::Cap`] is (DOC-SPEC 8).
@@ -179,8 +217,10 @@ pub(crate) struct Closure {
 
 /// The storage of a `String` or `Bytes` value: a counted buffer and the
 /// range of it the value is (DOC-SPEC 15, "Copies"). A slice is a view of
-/// the same buffer; [`Text::compact`] copies.
-#[derive(Clone, Debug)]
+/// the same buffer; [`Text::compact`] copies. When always copying
+/// ([`counted`]) no value shares a buffer: a clone, a slice and a buffer
+/// that comes from or goes to another owner are copies.
+#[derive(Debug)]
 pub(crate) struct Text {
     buf: Arc<[u8]>,
     start: usize,
@@ -258,17 +298,52 @@ impl Marks {
     }
 }
 
+impl Clone for Text {
+    #[inline]
+    fn clone(&self) -> Text {
+        if counted::copying() {
+            return self.copy(self.start, self.end);
+        }
+        Text {
+            buf: Arc::clone(&self.buf),
+            start: self.start,
+            end: self.end,
+            marks: self.marks.clone(),
+        }
+    }
+}
+
 impl Text {
     pub(crate) fn new(bytes: Vec<u8>) -> Text {
-        Text::of(Arc::from(bytes))
+        Text::whole(Arc::from(bytes))
     }
 
     pub(crate) fn from_str(s: &str) -> Text {
-        Text::of(Arc::from(s.as_bytes()))
+        Text::whole(Arc::from(s.as_bytes()))
     }
 
-    /// A value over all of `buf`, sharing it.
+    /// A value over all of `buf`, sharing it with whoever else holds it.
     pub(crate) fn of(buf: Arc<[u8]>) -> Text {
+        if counted::copying() {
+            counted::copied();
+            return Text::whole(Arc::from(&*buf));
+        }
+        Text::whole(buf)
+    }
+
+    /// Bytes `from..to` of the buffer in one of their own: what always
+    /// copying gives where a view would share it.
+    #[cold]
+    #[inline(never)]
+    fn copy(&self, from: usize, to: usize) -> Text {
+        if Arc::strong_count(&self.buf) > 1 {
+            counted::missed();
+        }
+        counted::copied();
+        Text::whole(Arc::from(self.buf.get(from..to).unwrap_or_default()))
+    }
+
+    fn whole(buf: Arc<[u8]>) -> Text {
         Text {
             marks: (buf.len() > BLOCK && !buf.is_ascii()).then(|| Arc::new(OnceLock::new())),
             start: 0,
@@ -334,7 +409,9 @@ impl Text {
     /// Its bytes as a buffer of their own: the value's buffer, shared,
     /// when the value is all of it; else a copy of its range.
     pub(crate) fn to_shared(&self) -> Arc<[u8]> {
-        if self.start == 0 && self.end == self.buf.len() {
+        if counted::copying() {
+            self.copy(self.start, self.end).buf
+        } else if self.start == 0 && self.end == self.buf.len() {
             Arc::clone(&self.buf)
         } else {
             Arc::from(self.bytes())
@@ -353,6 +430,9 @@ impl Text {
         let len = self.end - self.start;
         let from = from.min(len);
         let to = to.clamp(from, len);
+        if counted::copying() {
+            return self.copy(self.start + from, self.start + to);
+        }
         Text {
             buf: Arc::clone(&self.buf),
             start: self.start + from,
@@ -389,7 +469,7 @@ pub(crate) struct Data {
     pub(crate) fields: Vec<Value>,
     /// The return trace, on a `Result`'s `Err` only (design 054). Not a
     /// field: nothing that compares, prints or encodes a value reads it.
-    pub(crate) trace: Option<Arc<crate::trace::Trace>>,
+    pub(crate) trace: Option<Counted<crate::trace::Trace>>,
 }
 
 /// Dropping a value walks it with a worklist: a value nested a million
@@ -434,18 +514,23 @@ fn drop_nested(v: &mut Value) {
 /// reference to them; a shared child is left for its last owner.
 fn take_children(v: &mut Value, work: &mut Vec<Value>) {
     match v {
-        Value::Tuple(items) | Value::List(items) => {
+        Value::Tuple(items) => {
             if let Some(items) = Arc::get_mut(items) {
                 work.append(items);
             }
         }
+        Value::List(items) => {
+            if let Some(items) = items.get_mut() {
+                work.append(items);
+            }
+        }
         Value::Set(items) => {
-            if let Some(items) = Arc::get_mut(items) {
+            if let Some(items) = items.get_mut() {
                 work.extend(std::mem::take(items).into_items());
             }
         }
         Value::Map(entries) => {
-            if let Some(entries) = Arc::get_mut(entries) {
+            if let Some(entries) = entries.get_mut() {
                 for (k, v) in std::mem::take(entries).into_items() {
                     work.push(k);
                     work.push(v);
@@ -453,7 +538,7 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
             }
         }
         Value::Data(d) => {
-            if let Some(d) = Arc::get_mut(d) {
+            if let Some(d) = d.get_mut() {
                 work.append(&mut d.fields);
             }
         }
@@ -487,7 +572,7 @@ impl Value {
         variant: Option<u32>,
         fields: Vec<Value>,
     ) -> Value {
-        Value::Data(Arc::new(Data {
+        Value::Data(Counted::new(Data {
             ty,
             targs,
             variant,
@@ -501,7 +586,7 @@ impl Value {
     }
 
     pub(crate) fn list(items: Vec<Value>) -> Value {
-        Value::List(Arc::new(items))
+        Value::List(Counted::new(items))
     }
 
     /// A `Natural` or other `Int` result.
@@ -565,8 +650,18 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
                 x.bytes() == y.bytes()
             }
-            (Value::Tuple(x), Value::Tuple(y)) | (Value::List(x), Value::List(y)) => {
+            (Value::Tuple(x), Value::Tuple(y)) => {
                 if Arc::ptr_eq(x, y) {
+                    true
+                } else if x.len() == y.len() {
+                    work.extend(x.iter().zip(y.iter()));
+                    true
+                } else {
+                    false
+                }
+            }
+            (Value::List(x), Value::List(y)) => {
+                if x.ptr_eq(y) {
                     true
                 } else if x.len() == y.len() {
                     work.extend(x.iter().zip(y.iter()));
@@ -578,7 +673,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             // By the items in order: two sets built in different orders
             // are cut into different chunks.
             (Value::Set(x), Value::Set(y)) => {
-                if Arc::ptr_eq(x, y) {
+                if x.ptr_eq(y) {
                     true
                 } else if x.len() == y.len() {
                     work.extend(x.iter().zip(y.iter()));
@@ -588,7 +683,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                 }
             }
             (Value::Map(x), Value::Map(y)) => {
-                if Arc::ptr_eq(x, y) {
+                if x.ptr_eq(y) {
                     true
                 } else if x.len() == y.len() {
                     for ((k1, v1), (k2, v2)) in x.iter().zip(y.iter()) {
@@ -601,7 +696,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                 }
             }
             (Value::Data(x), Value::Data(y)) => {
-                if Arc::ptr_eq(x, y) {
+                if x.ptr_eq(y) {
                     true
                 } else if x.ty == y.ty
                     && same_args(x.targs, y.targs)
@@ -1045,11 +1140,11 @@ mod tests {
     fn deep_maps_and_sets_drop() {
         let mut v = Value::Unit;
         for _ in 0..1_000_000 {
-            v = Value::Map(Arc::new(Ordered::from_sorted(vec![(
+            v = Value::Map(Counted::new(Ordered::from_sorted(vec![(
                 Value::Int(1, IntTy::Int),
                 v,
             )])));
-            v = Value::Set(Arc::new(Ordered::from_sorted(vec![v])));
+            v = Value::Set(Counted::new(Ordered::from_sorted(vec![v])));
         }
         drop(v);
     }
@@ -1060,7 +1155,7 @@ mod tests {
     fn deep_lists_and_data_drop() {
         let mut v = Value::Unit;
         for _ in 0..1_000_000 {
-            v = Value::List(Arc::new(vec![v]));
+            v = Value::List(Counted::new(vec![v]));
             v = Value::data(0, None, vec![v]);
         }
         assert!(holds_values(&v));
@@ -1083,5 +1178,42 @@ mod tests {
         let c = v.compact();
         assert!(!c.shares(&t) && !c.is_view());
         assert_eq!(t.view(9, 2).str(), "");
+        assert!(t.clone().shares(&t) && Arc::ptr_eq(&t.to_shared(), &t.buf));
+    }
+
+    #[test]
+    fn always_copying_no_text_shares_a_buffer() {
+        // Shared before the mode is on, so that it is a miss after.
+        let old = Text::from_str("old");
+        let shared = old.clone();
+        crate::counted::tests::always_copying(move || {
+            // Long and not ASCII, so its scalar index is its own too.
+            let t = Text::from_str(&"añb".repeat(BLOCK));
+            let (c, v) = (t.clone(), t.view(1, 9));
+            assert!(!c.shares(&t) && !v.shares(&t) && !v.is_view());
+            assert_eq!((c.str(), v.str()), (t.str(), "ñbañba"));
+            assert_eq!(v.scalar_len(), 6);
+            assert_eq!(c.scalar_len(), 3 * BLOCK);
+            assert!(!Arc::ptr_eq(&t.to_shared(), &t.buf));
+            assert_eq!(&*v.to_shared(), v.bytes());
+            // A buffer from another owner, such as a file.
+            let file: Arc<[u8]> = Arc::from(&b"file"[..]);
+            let read = Text::of(Arc::clone(&file));
+            assert!(!Arc::ptr_eq(&read.buf, &file) && read.str() == "file");
+            assert_eq!(counted::counts(), (5, 0));
+
+            for (n, made) in [
+                shared.clone(),
+                shared.view(0, 1),
+                Text::of(shared.to_shared()),
+            ]
+            .iter()
+            .enumerate()
+            {
+                assert!(!made.shares(&shared), "{n}");
+            }
+            assert_eq!(counted::counts().1, 3);
+        });
+        assert_eq!(old.str(), "old");
     }
 }

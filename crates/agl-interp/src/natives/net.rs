@@ -738,7 +738,7 @@ impl Interp<'_> {
         // NH-6: a response to `Head` carries no body (RFC 9110, 9.3.2).
         if head && let Value::Data(d) = &mut resp {
             let body = field_index(self.prog(), d, "body");
-            if let Some(f) = body.and_then(|f| Arc::make_mut(d).fields.get_mut(f)) {
+            if let Some(f) = body.and_then(|f| d.write().fields.get_mut(f)) {
                 *f = Value::Bytes(Text::new(Vec::new()));
             }
         }
