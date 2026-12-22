@@ -5,8 +5,14 @@ usage: bench.py packages|g1|long RESULTS.jsonl    (after `. ./env.sh`)
 
 Appends one JSON object a run. A cell already in the file is skipped, so an
 interrupted run resumes. Nothing runs in parallel.
+
+Each path keeps its own check cache (#928), filled by its last run, and no two
+runs see the same edit, so a warm run always has one changed file. `scratch`
+is a warm tool with the check cache off; `cold` is a fresh copy of the tool
+with an empty check cache.
 """
 
+import itertools
 import json
 import os
 import random
@@ -25,6 +31,7 @@ TOOL = {True: HERE / "target/interp/release/one-or-two", False: HERE / "target/r
 PATHS = ["interp", "aot", "aot-incr", "jit", "jit-incr"]
 RUNS = 10
 random.seed(921)
+EDIT = itertools.count(1)
 
 
 def run(path, pkg, cache, args, temp="warm"):
@@ -33,9 +40,12 @@ def run(path, pkg, cache, args, temp="warm"):
         fresh = WORK / f"tool-{time.time_ns()}"
         shutil.copy(tool, fresh)
         tool = fresh
+    kept = {"warm": f"{cache}-check-{path}", "scratch": "", "cold": str(WORK / "check-empty")}[temp]
+    if temp == "cold":
+        shutil.rmtree(kept, ignore_errors=True)
     t0 = time.time_ns()
     r = subprocess.run([tool, path, "--cache", cache, *args], cwd=pkg, capture_output=True, text=True,
-                       env={**os.environ, "OOT_T0": str(t0)})
+                       env={**os.environ, "OOT_T0": str(t0), "AGL_CACHE_DIR": kept})
     if temp == "cold":
         tool.unlink()
     if r.returncode:
@@ -44,14 +54,18 @@ def run(path, pkg, cache, args, temp="warm"):
     return json.loads(lines[-1][1:]), [l for l in lines[:-1]]
 
 
-def cells(out, done, key, pkg, cache, args, edited, paths=PATHS, temps=("warm", "cold")):
+def cells(out, done, key, pkg, cache, args, edited, paths=PATHS, temps=("warm",)):
     """Ten interleaved runs of every path at every temperature."""
+    if any((*key, p, "warm", n) not in done for p in paths for n in range(RUNS)):
+        for p in paths:
+            edited(next(EDIT))
+            run(p, pkg, cache, args)
     todo = [(p, t, n) for n in range(RUNS) for t in temps for p in paths
             if (*key, p, t, n) not in done]
     random.shuffle(todo)
     want = {}
     for path, temp, n in todo:
-        edited(n)
+        edited(next(EDIT))
         ms, tests = run(path, pkg, cache, args, temp)
         if want.setdefault("tests", tests) != tests:
             sys.exit(f"{key} {path}: outcomes differ")
@@ -71,12 +85,14 @@ def packages(out, done):
             text = f.read_text()
             for sel, only in (("affected", ["--only", f".m{mid}."]), ("all", [])):
                 cache = WORK / f"cache-{shape}-{lines}-{sel}"
-                shutil.rmtree(cache, ignore_errors=True)
+                for c in WORK.glob(f"{cache.name}*"):
+                    shutil.rmtree(c)
                 f.write_text(text)
                 run("base", pkg, cache, only)
                 args = [*only, "--first"]
                 cells(out, done, ("packages", f"{shape}-{lines}", sel), pkg, cache, args,
-                      lambda n: f.write_text(text.replace("1000001", str(1000002 + n))))
+                      lambda n: f.write_text(text.replace("1000001", str(1000002 + n))),
+                      temps=("warm", "scratch", "cold") if sel == "affected" else ("warm",))
                 cells(out, done, ("line-edit", f"{shape}-{lines}", sel), pkg, cache, args,
                       lambda n: f.write_text(text.replace(
                           "  let b = a % 1000001\n",
@@ -127,6 +143,7 @@ def long(out, done):
 
 def main():
     WORK.mkdir(exist_ok=True)
+    os.environ["AGL_CACHE_DIR"] = ""
     results = Path(sys.argv[2]).resolve()
     done = set()
     if results.exists():

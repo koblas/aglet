@@ -1,5 +1,5 @@
 //! Experiment 2 (#921): the edit loop through the interpreter and through
-//! four compiled paths, timed by phase. A throwaway: see README.md.
+//! four compiled paths, timed by phase. A throwaway: see finding.md.
 //!
 //! usage: one-or-two PATH [--only TEXT] [--first] [--cache DIR] [--jobs N] [--loops N]
 //!

@@ -50,8 +50,10 @@ def packages(sel):
     body = []
     for lines in (1000, 10000, 100000):
         for s in SHAPES:
-            for t in ("warm", "cold"):
+            for t in ("warm", "scratch", "cold"):
                 cells = [by["packages", f"{s}-{lines}", sel, p, t] for p in PATHS]
+                if not all(cells):
+                    continue
                 body.append([f"{lines:,}", s, t] + [f"{med(c):.0f} / {worst(c):.0f}" for c in cells])
     table(["Lines", "Shape", "", *PATHS], body)
 
@@ -134,13 +136,13 @@ def long():
     table(["Steps", *(f"{p}: run / edit to result" for p in PATHS)], body)
 
 
-def rule(ratios):
-    print("### The rule\n")
+def rule(ratios, temp="warm"):
+    print(f"### The rule, {temp}\n")
     body = []
     for p in PATHS:
         ok = {}
         for lines, b in BUDGET.items():
-            ms = [med(by["packages", f"{s}-{lines}", "affected", p, "warm"]) for s in SHAPES]
+            ms = [med(by["packages", f"{s}-{lines}", "affected", p, temp]) for s in SHAPES]
             ok[lines] = (max(ms) <= b, max(ms))
         r = 1.0 if p == "interp" else ratios["01 to 24", "edit to first result", p]
         both = all(o for o, _ in ok.values())
@@ -159,3 +161,5 @@ line_edit()
 ratios = g1()
 long()
 rule(ratios)
+if any(r["temp"] == "scratch" for r in rows):
+    rule(ratios, "scratch")

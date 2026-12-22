@@ -53,3 +53,19 @@ at 100,000 lines, so definition 4 was not chosen blind.
    is not dropped, which needs root; so cold is a lower bound.
 7. **Best compiled path**: one path, the same for every clause.
 8. Ten runs a cell, paths interleaved in random order, wall time, with CPU time and load recorded.
+
+## The second run, after #928
+
+The first run's deciding miss came from checking, and #928 made checking incremental. The second run repeats
+everything on `main` at 8d1c1594 with the same rule and the same definitions. These points were written before
+it, but not blind: the first run's numbers and #928's own timings were known, and "undecided" was expected.
+
+- **Warm** now includes the kept check results of that path's own last run. The tool keeps them by default, so
+  the rule is applied to these figures.
+- **Scratch** is new: a warm tool with the check cache off. It is the reading closest to the first run, and shows
+  what the module-path fix does alone.
+- **Cold** is a fresh copy of the tool and an empty check cache.
+- Every run gets an edit no other run had, and every path has its own check cache, so no run finds its edit
+  already checked. The first run reused edits, which did not matter without a cache.
+- Dropped to save time, since no finding used them: cold runs of the G1 tasks and of every test in a package.
+- G1 tasks are under the 64 KiB of source at which the cache starts, so it does not touch their ratio.

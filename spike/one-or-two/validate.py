@@ -59,6 +59,7 @@ def one(root):
 
 
 def main():
+    os.environ["AGL_CACHE_DIR"] = ""
     skip = {l.split()[0] for l in (REPO / "conformance/test/build-skip").read_text().splitlines() if l and l[0] != "#"}
     roots = sorted(REPO.glob("g1/tasks/*/agl"))
     roots += [r for r in sorted((REPO / "conformance/test").iterdir()) if (r / "agl.toml").exists() and r.name not in skip]
