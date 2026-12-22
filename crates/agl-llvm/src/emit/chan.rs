@@ -13,7 +13,6 @@ use agl_ir::{Expr, Loc, SelectArm, ValTy};
 /// Runtime status codes (`agl-rt` `chan.rs`).
 const CANCELLED: i32 = 1;
 const CLOSED: i32 = 2;
-const POISONED: i32 = 2;
 
 impl Fn<'_, '_> {
     /// `owner.name` of `task`, `Sender`, `Receiver`, `Locked` or `Clock.after`
@@ -46,7 +45,7 @@ impl Fn<'_, '_> {
         }
     }
 
-    /// `Cancelled`, `task.Closed` or `task.Poisoned` as a type.
+    /// `Cancelled` or `task.Closed` as a type.
     fn error_ty(&self, name: &str, loc: Loc) -> R<ValTy> {
         let ty = if name == "Cancelled" {
             Some(self.m.prog.prelude.cancelled)
@@ -118,9 +117,13 @@ impl Fn<'_, '_> {
         ));
         self.start(&okl);
         let v = ok(self)?;
-        let r = self.build(&res, Some(0), &[v])?;
-        self.line(&format!("store {rl} {}, ptr {slot}", r.op));
-        self.br(&done);
+        if matches!(v.ty, ValTy::Never) {
+            self.line("unreachable");
+        } else {
+            let r = self.build(&res, Some(0), &[v])?;
+            self.line(&format!("store {rl} {}, ptr {slot}", r.op));
+            self.br(&done);
+        }
         let at = self.m.loc(site.1) * super::SITE_KINDS + site.0 as usize;
         for ((_, e), l) in errs.iter().zip(&labels) {
             self.start(l);
@@ -314,7 +317,7 @@ impl Fn<'_, '_> {
             "{st} = call i32 @agl_rt_read(ptr {}, ptr {}, ptr {out})",
             cell.op, io.op
         ));
-        let errs = self.cell_errors(loc)?;
+        let errs = [(CANCELLED, self.error_ty("Cancelled", loc)?)];
         self.op_result(&st, t.clone(), &errs, (Site::Read, loc), &mut |f| {
             let v = f.load(t.clone(), &out)?;
             f.retain(&v)?;
@@ -566,39 +569,40 @@ impl Fn<'_, '_> {
 
     /// `cell.with(io, f)`: the value is taken out of the cell, `f` runs on
     /// it through a pointer (its `mut` parameter), and it is stored back.
-    /// A trap in `f` poisons the cell and releases the taken value as it
-    /// unwinds; the cell's slot stays empty (DOC-SPEC 15 row `Locked`,
-    /// IMP-21).
+    /// A trap stores it back too, as `f` left it (DOC-SPEC 11, "A trap
+    /// inside `with`").
     fn with(&mut self, cell: &V, io: &V, f: &V, loc: Loc) -> R<V> {
         let (ValTy::Locked(t), ValTy::Fn(_, ret)) = (&cell.ty, &f.ty) else {
             return no("`Locked.with` of this value", Some(loc));
         };
         let (t, ret) = ((**t).clone(), (**ret).clone());
-        if matches!(ret, ValTy::Never) {
-            return no("`Locked.with` of a function that never returns", Some(loc));
-        }
         let out = self.alloca(&self.lty(&t)?);
         let st = self.t();
         self.line(&format!(
             "{st} = call i32 @agl_rt_with_take(ptr {}, ptr {}, ptr {out})",
             cell.op, io.op
         ));
-        let errs = self.cell_errors(loc)?;
+        let errs = [(CANCELLED, self.error_ty("Cancelled", loc)?)];
         let (c, fv) = (cell.op.clone(), f.op.clone());
         self.op_result(&st, ret.clone(), &errs, (Site::With, loc), &mut |me| {
-            me.with_call(&c, &fv, &out, &t, &ret, loc)
+            me.with_call(&c, &fv, &out, &ret, loc)
         })
     }
 
     /// The call of `with`'s function `f` on the value taken from cell `c`
-    /// into `out`, then the store back.
-    fn with_call(&mut self, c: &str, f: &str, out: &str, t: &ValTy, ret: &ValTy, loc: Loc) -> R<V> {
+    /// into `out`, then the store back: also when the call passes the call
+    /// limit, or `f` traps.
+    fn with_call(&mut self, c: &str, f: &str, out: &str, ret: &ValTy, loc: Loc) -> R<V> {
         let at = self.m.loc(loc).to_string();
         let (fp, env) = (self.t(), self.t());
         self.line(&format!("{fp} = extractvalue {FN_LTY} {f}, 0"));
         self.line(&format!("{env} = extractvalue {FN_LTY} {f}, 1"));
         let rl = self.lty(ret)?;
-        self.push(&at)?;
+        // In memory for the pad, as `save_depth`'s value is.
+        let cell = self.take("ptr");
+        self.line(&format!("store volatile ptr {c}, ptr {cell}"));
+        let put = format!("call void @agl_rt_with_put(ptr {c}, ptr {out})");
+        self.push_or(&at, Some(&put))?;
         let (r, ok, pad) = (self.t(), self.label("withok"), self.label("withpad"));
         self.line(&format!(
             "{r} = invoke {rl} {fp}(ptr {env}, i32 {at}, ptr {out}) to label %{ok} unwind label %{pad}"
@@ -607,25 +611,24 @@ impl Fn<'_, '_> {
         self.start(&pad);
         let lp = self.t();
         self.line(&format!("{lp} = landingpad {{ ptr, i32 }} cleanup"));
-        self.line(&format!("call void @agl_rt_poison(ptr {c})"));
-        self.release_at(out, t)?;
+        let back = self.t();
+        self.line(&format!("{back} = load volatile ptr, ptr {cell}"));
+        self.line(&format!(
+            "call void @agl_rt_with_put(ptr {back}, ptr {out})"
+        ));
         self.release_frame()?;
         self.line(&format!("resume {{ ptr, i32 }} {lp}"));
+        self.give("ptr".into(), cell);
         self.start(&ok);
+        if matches!(ret, ValTy::Never) {
+            return Ok(V::never());
+        }
         self.line("call void @agl_rt_pop()");
-        self.line(&format!("call void @agl_rt_with_put(ptr {c}, ptr {out})"));
+        self.line(&put);
         Ok(V {
             op: r,
             ty: ret.clone(),
         })
-    }
-
-    /// The errors of `read` and `with`, in the checker's order.
-    pub(super) fn cell_errors(&self, loc: Loc) -> R<[(i32, ValTy); 2]> {
-        Ok([
-            (CANCELLED, self.error_ty("Cancelled", loc)?),
-            (POISONED, self.error_ty("task.Poisoned", loc)?),
-        ])
     }
 }
 
@@ -634,9 +637,9 @@ mod tests {
     use super::*;
 
     /// `agl-rt` `chan.rs` returns these: `OK` 0, `CANCELLED` 1, `CLOSED`
-    /// 2 (a cell's poisoned read too), `NONE` 3.
+    /// 2, `NONE` 3.
     #[test]
     fn status_codes_keep_the_numbers_the_runtime_returns() {
-        assert_eq!((CANCELLED, CLOSED, POISONED), (1, 2, 2));
+        assert_eq!((CANCELLED, CLOSED), (1, 2));
     }
 }

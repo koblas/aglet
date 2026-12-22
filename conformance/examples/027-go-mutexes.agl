@@ -4,7 +4,8 @@
 //   a mutex, incremented concurrently by three goroutines.
 // Adaptation: Shared mutable state is a `Locked<T>` cell (DOC-SPEC 11). `with` runs a
 //   body with exclusive access; the body gets no capability, so it cannot block or
-//   take a second lock. A trap inside it poisons the cell.
+//   take a second lock. A trap inside it releases the cell, which keeps
+//   the value as the body left it.
 
 module mutexes
 
@@ -12,7 +13,7 @@ import std.string
 import std.task
 
 fn bump(io: Io, counters: task.Locked<Map<String, Int>>; name: String, times: Natural)
-  -> Result<(), task.Poisoned | Cancelled>
+  -> Result<(), Cancelled>
 {
   for _ in 0..<times {
     counters.with(io, fn(mut state) {
@@ -23,7 +24,7 @@ fn bump(io: Io, counters: task.Locked<Map<String, Int>>; name: String, times: Na
   return Ok(())
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let counters = task.locked(io, Map.from([("a", 0), ("b", 0)]))
   io.group(fn(g) {
     let first = g.spawn(fn(t) { bump(t, counters, name: "a", times: 10000) })

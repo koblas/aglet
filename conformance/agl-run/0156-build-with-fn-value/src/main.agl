@@ -6,7 +6,7 @@ import std.task
 // named function, a local holding a lambda, and a parameter. Each writes the
 // cell's value through its `mut` parameter, and both builds print the same
 // (decision BK-56; #758).
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, [1, 2])
   let f: fn(mut List<Int>) -> () = replace
   cell.with(io, f)?
@@ -21,9 +21,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled>
   return Ok(())
 }
 
-fn via(io: Io, cell: task.Locked<List<Int>>, h: fn(mut List<Int>) -> ())
-  -> Result<Int, task.Poisoned | Cancelled>
-{
+fn via(io: Io, cell: task.Locked<List<Int>>, h: fn(mut List<Int>) -> ()) -> Result<Int, Cancelled> {
   cell.with(io, h)?
   return cell.with(io, fn(mut v) { v.len() })
 }

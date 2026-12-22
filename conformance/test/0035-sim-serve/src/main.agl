@@ -179,10 +179,29 @@ pub fn counted(io: Io, c: take net.Conn, count: task.Locked<Int>) {
   })
   let shown = match seen {
     Ok(n) => f"{n}",
-    Err(task.Poisoned) => "poisoned",
     Err(Cancelled) => "cancelled",
   }
   let sent = w.write_string(f"count {shown}")
   let done = w.finish()
   io.log.info(f"counted {text}: {shown} {sent.is_ok()} {done.is_ok()}")
+}
+
+// Catches its own trap, repairs the shared cell and raises the trap again.
+pub fn repaired(io: Io, c: take net.Conn, count: task.Locked<Int>) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  let tried = io.isolate(fn(inner) {
+    count.with(inner, fn(mut n) {
+      n = 50
+      n = n + 9223372036854775807
+    })
+  })
+  match tried {
+    Ok(_) => io.log.info(f"closed {w.finish().is_ok()}"),
+    Err(trap) => {
+      let fixed = count.with(io, fn(mut n) { n = 7 })
+      io.log.info(f"repaired {text} {fixed.is_ok()}")
+      trap.raise()
+    },
+  }
 }

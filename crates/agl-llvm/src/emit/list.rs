@@ -7,7 +7,7 @@
 //! elements retains each.
 
 use super::helper::Helper;
-use super::{Fn, Loop, R, V, no, record_names};
+use super::{Fn, Loop, Module, R, V, no, record_names};
 use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Place, TypeId, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
@@ -1288,6 +1288,15 @@ pub(super) struct Written {
     at: String,
     last: Option<String>,
     ty: ValTy,
+}
+
+impl Written {
+    /// The last box, address and type of a place that a write may leave
+    /// to mark ([`Fn::mark_place`]): one under a box, of a counted type.
+    pub(super) fn marked(&self, m: &Module<'_>) -> Option<(&str, &str, &ValTy)> {
+        let b = self.last.as_deref()?;
+        m.counted(&self.ty).then_some((b, &self.at, &self.ty))
+    }
 }
 
 /// The count a `for` takes on what it walks ([`Fn::traversal`]).

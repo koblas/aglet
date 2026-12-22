@@ -1,0 +1,16 @@
+module app
+
+import std.task
+
+// `Locked` has no poisoned state and no error for it (DOC-SPEC 11).
+fn count(io: Io, cell: task.Locked<Int>) -> Result<Int, task.Poisoned | Cancelled> {
+  cell.read(io)
+}
+
+fn shown(io: Io, cell: task.Locked<Int>) -> String {
+  match cell.read(io) {
+    Ok(n) => f"{n}",
+    Err(task.Poisoned) => "poisoned",
+    Err(Cancelled) => "cancelled",
+  }
+}

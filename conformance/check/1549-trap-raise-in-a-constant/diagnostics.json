@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
+    "fixes": [],
+    "message": "the initializer of `broken` traps with Overflow: m, at src/main.agl:6:3",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 9
+      }
+    }
+  }
+]

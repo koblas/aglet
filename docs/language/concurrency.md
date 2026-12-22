@@ -393,9 +393,9 @@ module app
 
 import std.task
 
-fn count_up(io: Io) -> Result<Int, task.Poisoned | Cancelled> {
+fn count_up(io: Io) -> Result<Int, Cancelled> {
   let hits = task.locked(io, 0)
-  io.group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
     let a = g.spawn(fn(t) {
       hits.with(t, fn(mut n) { n = n + 1 })
     })
@@ -409,7 +409,7 @@ fn count_up(io: Io) -> Result<Int, task.Poisoned | Cancelled> {
   return hits.read(io)
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"{count_up(io)?}")?
   return Ok(())
 }
@@ -420,8 +420,54 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled>
 ```
 
 The body of `with` receives no capability, so it cannot block and cannot
-take a second lock: a deadlock from lock order cannot be written. If the body
-traps, the cell is poisoned and later calls return `Err(Poisoned)`.
+take a second lock: a deadlock from lock order cannot be written.
+
+A trap in the body releases the lock and leaves the value as the body left it:
+later calls succeed, and a change made before the trap stays. A caller that
+must not leave a half-made change catches the trap with `io.isolate`, repairs
+the value and calls `trap.raise()`, which continues the trap with the kind,
+message, location and trace it had:
+
+```rust title="AGL"
+module app
+
+import std.task
+
+fn append(io: Io, log: task.Locked<List<Int>>, entry: Int) -> Result<(), Cancelled> {
+  let outcome = io.isolate(fn(inner) {
+    log.with(inner, fn(mut entries) {
+      entries.push(entry)
+      assert entry > 0, "an entry is positive"
+    })
+  })
+  return match outcome {
+    Ok(done) => done,
+    Err(trap) => {
+      log.with(io, fn(mut entries) { let _ = entries.pop() })?
+      trap.raise()
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let log = task.locked(io, [7])
+  append(io, log, 8)?
+  match io.isolate(fn(inner) { append(inner, log, -1) }) {
+    Ok(done) => done?,
+    Err(trap) => io.console.print(f"{trap.location}: {trap.message}")?,
+  }
+  io.console.print(f"{log.read(io)?.len()} entries")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+src/main.agl:9:7: an entry is positive
+2 entries
+```
+
+A body that builds the new value first and assigns it last needs no repair:
+a trap before the assignment leaves the old value.
 
 ## The seeded scheduler in tests
 

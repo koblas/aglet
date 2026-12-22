@@ -248,7 +248,6 @@ impl Chan {
 pub(crate) struct CellRec {
     pub(crate) handle: Weak<CellId>,
     pub(crate) value: Value,
-    pub(crate) poisoned: bool,
 }
 
 /// The scheduler's part of the world.
@@ -1189,6 +1188,7 @@ impl<'p> Interp<'p> {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
                 stack: None,
+                raised: None,
             }),
         };
         self.frames.clear();
@@ -1886,7 +1886,6 @@ mod tests {
             w.sched.cells.push(CellRec {
                 handle: Arc::downgrade(&handle),
                 value: Value::Unit,
-                poisoned: false,
             });
         }
         assert!(w.sched.cells.peak() <= ROOM, "{}", w.sched.cells.peak());

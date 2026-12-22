@@ -55,8 +55,8 @@ fn test_a_trap_in_a_task_ends_the_test(t: Test) {
   t.equal(n, want: 0)
 }
 
-// A poisoned cell's error, returned by the test.
-fn test_a_poisoned_cell(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+// The value a cell holds after a trap in `with`, compared with another.
+fn test_a_cell_after_a_trap(t: Test) -> Result<(), Cancelled> {
   let cell = task.locked(t.io, 4611686018427387904)
   let r = t.io
     .isolate(fn(inner) {
@@ -96,7 +96,7 @@ fn test_a_trap_in_each_ends_the_test(t: Test) {
 }
 
 // A trap in a `with` body with no `isolate` ends the test.
-fn test_a_trap_in_with_ends_the_test(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+fn test_a_trap_in_with_ends_the_test(t: Test) -> Result<(), Cancelled> {
   let cell = task.locked(t.io, 4611686018427387904)
   cell.with(t.io, fn(mut n) { n = grow(n) })?
   return Ok(())

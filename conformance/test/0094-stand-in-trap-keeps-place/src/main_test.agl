@@ -1,0 +1,23 @@
+module app
+
+import std.bytes
+import std.task
+import std.testing
+
+fn append(out: mut Bytes; input: Bytes, level: Int32) -> Int {
+  out = bytes.concat([out, input])
+  assert input.len() < 3, "too long"
+  return input.len()
+}
+
+// A stand-in that traps leaves its `mut` argument as it was then, as any
+// call does (DOC-SPEC 11, "A trap inside `with`").
+fn test_a_trapping_stand_in_keeps_the_place(t: Test) -> Result<(), Cancelled> {
+  testing.stand_in(t.io, compress_into, with: append)
+  let cell = task.locked(t.io, "a".to_bytes())
+  t.equal(pack(t.io, cell, "b".to_bytes())?, want: 1)
+  let r = t.io.isolate(fn(inner) { pack(inner, cell, "cde".to_bytes()) })
+  t.equal(r.is_err(), want: true)
+  t.equal(cell.read(t.io)?, want: "abcde".to_bytes())
+  return Ok(())
+}

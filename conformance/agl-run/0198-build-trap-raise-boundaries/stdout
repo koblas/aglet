@@ -1,0 +1,4 @@
+each: the result does not fit `Int` at src/main.agl:9:3, 5 frames
+within: the result does not fit `Int` at src/main.agl:9:3, 5 frames
+shielded: the result does not fit `Int` at src/main.agl:9:3, 5 frames
+body: the result does not fit `Int` at src/main.agl:9:3, 5 frames

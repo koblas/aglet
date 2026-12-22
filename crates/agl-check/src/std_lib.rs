@@ -101,8 +101,8 @@ pub(crate) const MODULES: &[StdModule] = &[
         values: &["channel", "locked", "each"],
         // `Sender` and `Receiver` are prelude types (DOC-SPEC 3, decision
         // SL-31); `Locked` lives here.
-        types: &[("Closed", false), ("Poisoned", false), ("Locked", true)],
-        ctors: &[("Closed", 0), ("Poisoned", 0)],
+        types: &[("Closed", false), ("Locked", true)],
+        ctors: &[("Closed", 0)],
     },
     StdModule {
         name: "stream",

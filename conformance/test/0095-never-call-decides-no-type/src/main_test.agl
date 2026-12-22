@@ -1,0 +1,8 @@
+module app
+
+fn test_a_call_that_does_not_return(t: Test) {
+  let trap = Trap(kind: Todo, message: "m", location: "here", trace: [])
+  t.equal(err_first(t.io, 5), want: 20)
+  t.equal(err_first(t.io, 4611686018427387904), want: 0)
+  t.equal(stopped_at_three([1, 2], trap), want: [1, 2])
+}

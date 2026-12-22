@@ -877,16 +877,112 @@ impl Regs {
     }
 }
 
-/// A trap held as data (design 734): its kind, message and site, and the
-/// shadow stack under it, never parsed back from the printed report. One
-/// block: this header, `depth` sites, then the kind's and the message's
-/// bytes.
+/// A trap held as data (design 734), never parsed back from the printed
+/// report, in one block: this header, `depth` entries, then text. A trap
+/// raised here has the shadow stack's `depth` sites, then its kind's and
+/// its message's bytes. One `Trap.raise` raised again (`again`) has the
+/// lengths, each a `usize`, of its `depth` trace lines, then the bytes of
+/// its kind, message, location and trace lines.
 #[repr(C)]
 pub(crate) struct TrapData {
     site: i32,
+    again: bool,
     depth: usize,
     kind_len: usize,
     msg_len: usize,
+    location_len: usize,
+}
+
+/// The running task's trap, read from its [`TrapData`] in either form. Its
+/// text lasts until the report is dropped.
+#[cfg(not(test))]
+struct Held<'a> {
+    kind: &'a [u8],
+    msg: &'a [u8],
+    place: HeldPlace<'a>,
+}
+
+#[cfg(not(test))]
+enum HeldPlace<'a> {
+    /// Its site, and the sites of the frames open, outermost first.
+    Sites(i32, &'a [i32]),
+    /// Its location, the lengths of its trace lines and their bytes.
+    Text(&'a [u8], &'a [usize], *const u8),
+}
+
+#[cfg(not(test))]
+impl<'a> Held<'a> {
+    fn read() -> Held<'a> {
+        let t = TRAP.load(Ordering::Relaxed);
+        if t.is_null() {
+            sched::run::internal(b"a caught trap with no report");
+        }
+        // SAFETY: a block `hold_trap` or `agl_rt_trap_again` wrote, whose
+        // entries and text follow the header in the form `again` names.
+        unsafe {
+            let d = &*t;
+            let entries = t.cast::<u8>().add(core::mem::size_of::<TrapData>());
+            let each = if d.again {
+                core::mem::size_of::<usize>()
+            } else {
+                core::mem::size_of::<i32>()
+            };
+            let kind = entries.add(d.depth * each);
+            let msg = kind.add(d.kind_len);
+            let place = if d.again {
+                let location = msg.add(d.msg_len);
+                HeldPlace::Text(
+                    core::slice::from_raw_parts(location, d.location_len),
+                    core::slice::from_raw_parts(entries.cast::<usize>(), d.depth),
+                    location.add(d.location_len),
+                )
+            } else {
+                HeldPlace::Sites(
+                    d.site,
+                    core::slice::from_raw_parts(entries.cast::<i32>(), d.depth),
+                )
+            };
+            Held {
+                kind: core::slice::from_raw_parts(kind, d.kind_len),
+                msg: core::slice::from_raw_parts(msg, d.msg_len),
+                place,
+            }
+        }
+    }
+
+    /// Its location's text.
+    fn location(&self) -> &'a [u8] {
+        match &self.place {
+            HeldPlace::Sites(site, _) => loc(*site),
+            HeldPlace::Text(location, ..) => location,
+        }
+    }
+
+    /// How many lines its trace has.
+    fn trace_len(&self) -> usize {
+        match &self.place {
+            HeldPlace::Sites(_, stack) => stack.len() + 1,
+            HeldPlace::Text(_, lens, _) => lens.len(),
+        }
+    }
+
+    /// Calls `f` with each line of its trace, innermost first.
+    fn trace(&self, mut f: impl FnMut(&[u8])) {
+        match &self.place {
+            HeldPlace::Sites(site, stack) => {
+                f(loc(*site));
+                stack.iter().rev().for_each(|s| f(loc(*s)));
+            }
+            HeldPlace::Text(_, lens, text) => {
+                let mut at = 0;
+                for &n in *lens {
+                    // SAFETY: the lines' bytes follow one another.
+                    f(unsafe { core::slice::from_raw_parts(text.add(at), n) });
+                    at += n;
+                }
+            }
+        }
+    }
 }
 
 /// Keeps the running task's trap as data, replacing any held.
@@ -906,9 +1002,11 @@ fn hold_trap(kind: &[u8], msg: &[u8], site: i32) {
     unsafe {
         p.cast::<TrapData>().write(TrapData {
             site,
+            again: false,
             depth,
             kind_len: kind.len(),
             msg_len: msg.len(),
+            location_len: 0,
         });
         if depth > 0 {
             core::ptr::copy_nonoverlapping(stack.cast::<u8>(), p.add(head), sites);
@@ -920,11 +1018,61 @@ fn hold_trap(kind: &[u8], msg: &[u8], site: i32) {
     }
 }
 
+/// `trap.raise()` (DOC-SPEC 9, "Raising a trap again"): reports the trap of
+/// `kind` (NUL-terminated) with message `msg` at `location`, with the lines
+/// of the `List<String>` `trace`, and keeps it as data. Everything is
+/// borrowed and copied; the compiled caller then raises.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_trap_again(
+    kind: *const u8,
+    msg: *const Str,
+    location: *const Str,
+    trace: *mut u8,
+) {
+    let head = core::mem::size_of::<TrapData>();
+    let word = core::mem::size_of::<usize>();
+    let texts = [cstr(kind), bytes(msg), bytes(location)];
+    let depth = list::len(trace);
+    let line = |i| bytes(list::at(trace, core::mem::size_of::<Str>(), i).cast::<Str>());
+    let size = texts
+        .into_iter()
+        .chain((0..depth).map(line))
+        .fold(head.saturating_add(depth.saturating_mul(word)), |n, t| {
+            n.saturating_add(t.len())
+        });
+    let p = alloc(size);
+    // SAFETY: a fresh block of the header, `depth` lengths and the texts,
+    // which hold none of the block it replaces.
+    unsafe {
+        p.cast::<TrapData>().write(TrapData {
+            site: -1,
+            again: true,
+            depth,
+            kind_len: texts[0].len(),
+            msg_len: texts[1].len(),
+            location_len: texts[2].len(),
+        });
+        let lens = p.add(head).cast::<usize>();
+        for i in 0..depth {
+            lens.add(i).write(line(i).len());
+        }
+        let mut at = p.add(head + depth * word);
+        for t in texts.into_iter().chain((0..depth).map(line)) {
+            core::ptr::copy_nonoverlapping(t.as_ptr(), at, t.len());
+            at = at.add(t.len());
+        }
+        free(TRAP.swap(p.cast(), Ordering::Relaxed).cast());
+    }
+    write_trap();
+}
+
 /// `isolate` caught a trap (DOC-SPEC 9; design 734): writes the `Trap`'s
 /// fields from the running task's trap data, `kind` as the index of its
 /// name among the `n` NUL-terminated `names` (`TrapKind`'s variants in
 /// order), the trace as the trap's site then the shadow stack from the
-/// top; then drops the report, so a later trap prints only its own.
+/// top, or as a raised trap held it; then drops the report, so a later
+/// trap prints only its own.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_caught(
@@ -935,33 +1083,25 @@ pub extern "C" fn agl_rt_caught(
     location: *mut Str,
     trace: *mut *mut u8,
 ) {
-    let t = TRAP.load(Ordering::Relaxed);
-    if t.is_null() {
-        sched::run::internal(b"a caught trap with no report");
-    }
-    let head = core::mem::size_of::<TrapData>();
-    // SAFETY: a block `hold_trap` wrote; `names` holds `n` pointers; the
-    // out pointers are the emitted frame's.
+    let t = Held::read();
+    // SAFETY: `names` holds `n` pointers; the out pointers are the emitted
+    // frame's.
     unsafe {
-        let d = &*t;
-        let sites = core::slice::from_raw_parts(t.cast::<u8>().add(head).cast::<i32>(), d.depth);
-        let k = t.cast::<u8>().add(head + d.depth * 4);
-        let kname = core::slice::from_raw_parts(k, d.kind_len);
-        let text = core::slice::from_raw_parts(k.add(d.kind_len), d.msg_len);
         let n = usize::try_from(n).unwrap_or(0);
-        let Some(ix) = (0..n).find(|i| cstr(*names.add(*i)) == kname) else {
+        let Some(ix) = (0..n).find(|i| cstr(*names.add(*i)) == t.kind) else {
             sched::run::internal(b"a trap of an unknown kind");
         };
         kind.write(ix as i64);
-        str_of(msg, text);
-        str_of(location, loc(d.site));
-        let es = core::mem::size_of::<Str>();
-        let l = list::new(d.depth + 1, es);
-        let all = core::iter::once(d.site).chain(sites.iter().rev().copied());
-        for (i, s) in all.enumerate() {
-            str_of(list::at(l, es, i).cast::<Str>(), loc(s));
-        }
-        list::set_len(l, d.depth + 1);
+        str_of(msg, t.msg);
+        str_of(location, t.location());
+        let (es, len) = (core::mem::size_of::<Str>(), t.trace_len());
+        let l = list::new(len, es);
+        let mut i = 0;
+        t.trace(|s| {
+            str_of(list::at(l, es, i).cast::<Str>(), s);
+            i += 1;
+        });
+        list::set_len(l, len);
         trace.write(l);
     }
     let mut r = Regs::save();
@@ -976,25 +1116,21 @@ pub extern "C" fn agl_rt_caught(
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_handler_trapped() {
-    let t = TRAP.load(Ordering::Relaxed);
-    if t.is_null() {
-        sched::run::internal(b"a caught trap with no report");
-    }
-    let head = core::mem::size_of::<TrapData>();
-    // SAFETY: a block `hold_trap` wrote; `buf` holds `n` bytes.
+    let t = Held::read();
+    let n = t.kind.len() + 2 + t.msg.len();
+    let buf = sys::alloc(n);
+    // SAFETY: `buf` holds `n` bytes.
     unsafe {
-        let d = &*t;
-        let k = t.cast::<u8>().add(head + d.depth * 4);
-        let n = d.kind_len + 2 + d.msg_len;
-        let buf = sys::alloc(n);
-        core::ptr::copy_nonoverlapping(k, buf, d.kind_len);
-        core::ptr::copy_nonoverlapping(b": ".as_ptr(), buf.add(d.kind_len), 2);
-        core::ptr::copy_nonoverlapping(k.add(d.kind_len), buf.add(d.kind_len + 2), d.msg_len);
+        let mut at = buf;
+        for part in [t.kind, b": ", t.msg] {
+            core::ptr::copy_nonoverlapping(part.as_ptr(), at, part.len());
+            at = at.add(part.len());
+        }
         let trap = core::slice::from_raw_parts(buf, n);
         cap::log_pairs(
             b"error",
             b"the handler trapped",
-            &[(b"trap", trap), (b"at", loc(d.site))],
+            &[(b"trap", trap), (b"at", t.location())],
         );
         sys::free_raw(buf);
     }
@@ -1043,25 +1179,27 @@ fn write_report() {
     }
 }
 
-/// Formats the trap report (AR-17) from the shadow stack, which is intact
-/// here, into the running task's report; the compiled caller then raises
-/// (design 712).
+/// A trap raised here: keeps it as data and formats its report; the
+/// compiled caller then raises (design 712).
 #[cfg(not(test))]
 fn trap_with(kind: &[u8], msg: &[u8], site: i32) {
     hold_trap(kind, msg, site);
-    let at = loc(site);
-    for part in [at, b": trap ", kind, b": ", msg, b"\n  ", at, b"\n"] {
+    write_trap();
+}
+
+/// Formats the report (AR-17) of the trap held as data into the running
+/// task's report.
+#[cfg(not(test))]
+fn write_trap() {
+    let t = Held::read();
+    for part in [t.location(), b": trap ", t.kind, b": ", t.msg, b"\n"] {
         report(part);
     }
-    let depth = DEPTH.load(Ordering::Relaxed);
-    let stack = STACK.load(Ordering::Relaxed);
-    for i in (0..depth).rev() {
-        // SAFETY: entries below `depth` were written by `agl_rt_push`.
-        let s = unsafe { *stack.add(i) };
-        for part in [b"  " as &[u8], loc(s), b"\n"] {
+    t.trace(|line| {
+        for part in [b"  " as &[u8], line, b"\n"] {
             report(part);
         }
-    }
+    });
 }
 
 /// Reports a trap of `kind` (NUL-terminated) with message `msg` at `site`.

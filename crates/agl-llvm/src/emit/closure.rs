@@ -16,6 +16,7 @@
 //! for a std or constructor value (BK-54).
 
 use super::helper::Helper;
+use super::list::Written;
 use super::{Fn, Module, R, V, no};
 use agl_ir::{Arg, Expr, Func, FuncId, LambdaId, Loc, Mode, Pat, Place, Program, ValTy};
 use std::fmt::Write as _;
@@ -619,7 +620,7 @@ impl Fn<'_, '_> {
             .filter_map(|(h, _)| h.as_ref().map(|(p, _, _)| p.clone()))
             .collect();
         let at = self.site(loc);
-        let r = self.apply_given(&f, &vals, &given, &at, Some(loc))?;
+        let r = self.apply_given(&f, &vals, &given, &written, &at, Some(loc))?;
         let live = !matches!(r.ty, ValTy::Never);
         self.mark_places(&written, live);
         for (h, release) in held.into_iter().rev() {
@@ -638,13 +639,14 @@ impl Fn<'_, '_> {
     /// As [`Fn::apply`], with the site an `i32` operand: a `Seq` thunk
     /// pushes the site its consumer was called at, known at run time.
     pub(super) fn apply_at(&mut self, f: &V, args: &[V], at: &str, loc: Option<Loc>) -> R<V> {
-        self.apply_given(f, args, &[], at, loc)
+        self.apply_given(f, args, &[], &[], at, loc)
     }
 
     /// As [`Fn::apply_at`], each argument passed in its parameter's mode
     /// (a `mut` one's operand is the address of the caller's place).
     /// `given` holds the `take` arguments, the callee's once it is called:
-    /// a trap in it does not release them here. A std function value
+    /// a trap in it does not release them here, and marks the places
+    /// `written` ([`Fn::call_marking`]). A std function value
     /// (its environment [`STD_ENV`]) pushes no frame, as `agl run` counts
     /// none for it (BK-54, BK-63).
     fn apply_given(
@@ -652,6 +654,7 @@ impl Fn<'_, '_> {
         f: &V,
         args: &[V],
         given: &[String],
+        written: &[Written],
         at: &str,
         loc: Option<Loc>,
     ) -> R<V> {
@@ -686,7 +689,8 @@ impl Fn<'_, '_> {
         self.br(&skip);
         self.start(&skip);
         let r = self.t();
-        self.call_eh(Some(&r), &format!("{rl} {fp}({})", ops.join(", ")), given)?;
+        let call = format!("{rl} {fp}({})", ops.join(", "));
+        self.call_marking(Some(&r), &call, given, written)?;
         let (pop, popped) = (self.label("pop"), self.label("popped"));
         self.line(&format!("br i1 {s}, label %{popped}, label %{pop}"));
         self.start(&pop);

@@ -1,5 +1,6 @@
 ok    app.test_net_serve_isolates_each_connection
-ok    app.test_a_trap_inside_with_poisons_the_shared_cell
+ok    app.test_a_trap_inside_with_leaves_the_shared_cell_usable
+ok    app.test_a_handler_raises_its_trap_again
 ok    app.test_http_serve_answers
 ok    app.test_http_lookup_order
 ok    app.test_http_serve_isolates_a_trap
@@ -8,4 +9,4 @@ ok    app.test_serve_frees_its_listener_as_it_returns
 ok    app.test_cancel_finishes_in_flight_and_drops_queued
 ok    app.test_raw_and_http_share_addresses
 
-9 tests: 9 passed, 0 failed
+10 tests: 10 passed, 0 failed

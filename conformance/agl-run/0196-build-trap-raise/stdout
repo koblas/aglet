@@ -1,0 +1,11 @@
+again: true 4
+twice: true src/main.agl:9:3
+task: true
+contract: true
+`requires n > 0` is false; n = -1
+made 0, here 0, ["t0"]
+made 1, here 1, ["t1"]
+made 2, here 2, ["t2"]
+repaired: Overflow 2
+drained: src/main.agl:9:3 3
+never: true 4

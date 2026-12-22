@@ -1,0 +1,22 @@
+module app
+
+// A trap raised again out of `main` prints the report it would have printed
+// with no `isolate` there, and exits with 101 (DOC-SPEC 9).
+fn grow(n: Int) -> Int {
+  n * 4
+}
+
+fn work(n: Int) -> Int {
+  grow(4611686018427387904 + n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { work(args.len()) }) {
+    Ok(v) => io.console.print(f"ok {v}")?,
+    Err(trap) => {
+      io.console.print(f"failed: {trap.message}")?
+      trap.raise()
+    },
+  }
+  return Ok(())
+}
