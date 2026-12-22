@@ -251,9 +251,9 @@ impl Fn<'_, '_> {
             self.inc(&l);
         }
         let owned = (count != Traversal::None).then(|| items.clone());
-        let strip = self.strip_open(body, false);
+        let pass = self.loop_open(None, body, false);
         self.each(&l, &e, Some(owned), |me, x, _, _| {
-            me.strip(strip.as_deref());
+            me.pass(&pass);
             let p = me.spill(&x)?;
             let fail = me.label("forpat");
             let ok = me.label("forok");

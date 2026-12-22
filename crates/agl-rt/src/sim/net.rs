@@ -141,6 +141,7 @@ pub(crate) mod run {
         agl_rt_writer_package,
     };
     use crate::sys;
+    use crate::view::allows;
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, Ordering};
 
@@ -274,125 +275,6 @@ pub(crate) mod run {
             });
         }
         LISTENERS.store(e, Ordering::Relaxed);
-    }
-
-    /// A narrowed `Net` (`Net.only`; design 791): a plain child of the
-    /// receiver's scope, first so a pointer to the view is a pointer to a
-    /// scope that `blocked` and `deadline` walk through, and the hosts it
-    /// may reach, lower case, `n` of them. Made once per receiver and host
-    /// list, and kept for the run.
-    #[repr(C)]
-    struct View {
-        scope: Scope,
-        next: *mut View,
-        hosts: *mut Str,
-        n: usize,
-    }
-
-    /// The views made so far, newest first.
-    static VIEWS: AtomicPtr<View> = AtomicPtr::new(null_mut());
-
-    /// The hosts of view `v`.
-    fn hosts_of<'a>(v: &View) -> &'a [Str] {
-        if v.n == 0 {
-            return &[];
-        }
-        // SAFETY: the view's own array, `n` strings.
-        unsafe { core::slice::from_raw_parts(v.hosts, v.n) }
-    }
-
-    /// The view whose scope is `scope` itself; ancestors are not looked
-    /// at, so a scope opened under a narrowed `Net` is not narrowed, as
-    /// the interpreter's `Cap::of_in` gives one with no host list.
-    fn view_at<'a>(scope: *mut Scope) -> Option<&'a View> {
-        let mut v = VIEWS.load(Ordering::Relaxed);
-        // SAFETY: views live for the run.
-        while let Some(x) = unsafe { v.as_ref() } {
-            if (&raw const x.scope).cast_mut() == scope {
-                return Some(x);
-            }
-            v = x.next;
-        }
-        None
-    }
-
-    /// Whether a call through `scope` may reach `host`, any case
-    /// (`agl-interp` `allows`, NH-4): every host unless `scope` is a view.
-    pub(crate) fn allows(scope: *mut Scope, host: &[u8]) -> bool {
-        view_at(scope).is_none_or(|v| {
-            hosts_of(v)
-                .iter()
-                .any(|h| sys::bytes(h).eq_ignore_ascii_case(host))
-        })
-    }
-
-    /// `net.only(hosts)` (`agl-interp` `Net.only`): the view of `scope`
-    /// limited to `hosts`, a `List<String>` of `esize`-byte elements,
-    /// lower-cased, without repeats, and only those `scope` allows, so a
-    /// nested `only` intersects (NH-4). Not a switch point.
-    #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_net_only(scope: *mut Scope, hosts: *mut u8, esize: i64) -> *mut Scope {
-        let esize = usize::try_from(esize).unwrap_or(0);
-        let total = if hosts.is_null() {
-            0
-        } else {
-            crate::list::len(hosts)
-        };
-        let keep: *mut Str = sys::alloc(total.max(1) * core::mem::size_of::<Str>()).cast();
-        let mut n = 0;
-        for i in 0..total {
-            let h = sys::bytes(crate::list::at(hosts, esize, i).cast::<Str>());
-            // SAFETY: `keep` holds `total` strings, `n` of them written.
-            let kept = unsafe { core::slice::from_raw_parts(keep, n) };
-            if !allows(scope, h) || kept.iter().any(|k| sys::bytes(k).eq_ignore_ascii_case(h)) {
-                continue;
-            }
-            let copy = sys::alloc(h.len());
-            // SAFETY: a fresh block of `h.len()` bytes; slot `n` of `keep`.
-            unsafe {
-                for (j, b) in h.iter().enumerate() {
-                    copy.add(j).write(b.to_ascii_lowercase());
-                }
-                keep.add(n).write(Str {
-                    ptr: copy,
-                    off: 0,
-                    len: h.len() as i64,
-                });
-            }
-            n += 1;
-        }
-        // SAFETY: `n` strings written.
-        let kept = unsafe { core::slice::from_raw_parts(keep, n) };
-        let mut v = VIEWS.load(Ordering::Relaxed);
-        // SAFETY: views live for the run.
-        while let Some(x) = unsafe { v.as_mut() } {
-            let same = hosts_of(x).len() == n
-                && hosts_of(x)
-                    .iter()
-                    .zip(kept)
-                    .all(|(a, b)| sys::bytes(a) == sys::bytes(b));
-            if x.scope.parent() == scope && same {
-                for k in kept {
-                    sys::free_raw(k.ptr.cast_mut());
-                }
-                sys::free_raw(keep.cast());
-                return &raw mut x.scope;
-            }
-            v = x.next;
-        }
-        let view: *mut View = sys::alloc(core::mem::size_of::<View>()).cast();
-        // SAFETY: a fresh block the size of a `View`.
-        unsafe {
-            view.write(View {
-                scope: Scope::child(scope),
-                next: VIEWS.load(Ordering::Relaxed),
-                hosts: keep,
-                n,
-            });
-        }
-        VIEWS.store(view, Ordering::Relaxed);
-        // SAFETY: the view just written.
-        unsafe { &raw mut (*view).scope }
     }
 
     /// Whether `http.send` through `scope` may reach `url`'s host, which
@@ -1004,7 +886,7 @@ pub(crate) mod run {
                     (*inc).at = 0;
                     continue;
                 }
-                if (*c).closed {
+                if (*c).is_closed() {
                     return FILL_NONE;
                 }
                 if (*c).no_sender() {
@@ -1031,7 +913,7 @@ pub(crate) mod run {
         let c = chan::chan_of(tx);
         // SAFETY: the sink's end holds the record; `data` is a live `Str`.
         unsafe {
-            if (*c).receivers == 0 {
+            if (*c).no_receiver() {
                 return give(o, eb, RESET, err);
             }
             let d = &*data;
@@ -1058,11 +940,11 @@ pub(crate) mod run {
         let code = if agl_rt_io_point(running_scope()) {
             give(o, eb, STOPPED, err)
         // SAFETY: the end holds the record.
-        } else if unsafe { (*c).receivers == 0 } {
+        } else if unsafe { (*c).no_receiver() } {
             give(o, eb, RESET, err)
         } else {
             // SAFETY: as above.
-            unsafe { (*c).closed = true };
+            unsafe { (*c).close() };
             0
         };
         release_end(tx);
@@ -1120,7 +1002,7 @@ pub(crate) mod run {
     ) -> *mut Reader {
         let tx = take_half(c, false);
         // SAFETY: the end holds the record.
-        unsafe { (*chan::chan_of(tx)).closed = true };
+        unsafe { (*chan::chan_of(tx)).close() };
         release_end(tx);
         reader(take_half(c, true), reset, stopped, eb, size)
     }

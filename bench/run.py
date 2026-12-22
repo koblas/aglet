@@ -16,8 +16,9 @@ Per benchmark and program it records:
   memory in MiB, and the checksum line. The run fails when the programs'
   lines differ.
 - the server benchmark (net-pong): requests per second at 1 client, 50
-  clients and 50 clients pipelining 16, from `redis-benchmark`, and the AGL
-  server's host calls per request (syscalls*.c, loaded into it).
+  clients, 50 clients pipelining 16, 400 clients, and 50 clients beside 400
+  idle connections, from `redis-benchmark`, and the AGL server's host calls
+  per request (syscalls*.c, loaded into it).
 - for AGL: seconds for `agl check` and for `agl build`, the compiler's own
   speed. For Go: seconds for `go build`.
 
@@ -29,6 +30,7 @@ import argparse
 import json
 import os
 import platform
+import resource
 import shutil
 import signal
 import socket
@@ -41,8 +43,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SUITE = HERE / "suite"
-# redis-benchmark loads for a server benchmark: (name, clients, requests, pipeline).
-LOADS = [("c1", 1, 20000, 1), ("c50", 50, 100000, 1), ("c50p16", 50, 400000, 16)]
+# redis-benchmark loads for a server benchmark: (name, clients, requests,
+# pipeline, connections run.py holds open and idle beside them).
+LOADS = [
+    ("c1", 1, 20000, 1, 0),
+    ("c50", 50, 100000, 1, 0),
+    ("c50p16", 50, 400000, 16, 0),
+    ("c400", 400, 40000, 1, 0),
+    ("c50idle400", 50, 40000, 1, 400),
+]
+# Descriptors one process needs: the server holds a socket per connection.
+OPEN_FILES = 2048
 
 
 def die(msg):
@@ -127,13 +138,37 @@ def call_counter(bench_dir, work):
     return lib if subprocess.run(cmd, capture_output=True).returncode == 0 else None
 
 
+def raise_open_files():
+    """Raises the soft limit on open files, which every child inherits, to OPEN_FILES."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft == resource.RLIM_INFINITY or soft >= OPEN_FILES:
+        return
+    want = OPEN_FILES if hard == resource.RLIM_INFINITY else min(OPEN_FILES, hard)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+
+
+def hold_idle(port, n, held):
+    """Opens n connections and adds each to held once the server answered a PING on it."""
+    for _ in range(n):
+        s = socket.create_connection(("127.0.0.1", port), timeout=10)
+        held.append(s)
+        s.sendall(b"*1\r\n$4\r\nPING\r\n")
+        got = b""
+        while not got.endswith(b"\r\n"):
+            part = s.recv(16)
+            if not part:
+                raise OSError("the server closed an idle connection")
+            got += part
+
+
 def run_server(binary, work, counter):
     """One pass of every load against `binary <port>`: rps (and calls) per load."""
     res = {}
     env = dict(os.environ)
     if counter:
         env["DYLD_INSERT_LIBRARIES" if sys.platform == "darwin" else "LD_PRELOAD"] = str(counter)
-    for name, clients, n, pipe in LOADS:
+    for name, clients, n, pipe, idle in LOADS:
+        held = []
         port = free_port()
         errpath = work / "server.err"
         with open(errpath, "w") as errf:
@@ -142,6 +177,10 @@ def run_server(binary, work, counter):
         try:
             if not listening(port, proc):
                 return {"error": f"server did not listen on {port}: {errpath.read_text()[:200]}"}
+            try:
+                hold_idle(port, idle, held)
+            except OSError as e:
+                return {"error": f"idle connection {len(held)} of {idle} failed: {e}"}
             p = subprocess.run(
                 ["redis-benchmark", "-p", str(port), "-t", "ping_mbulk", "-c", str(clients),
                  "-n", str(n), "-P", str(pipe), "--csv"],
@@ -160,6 +199,8 @@ def run_server(binary, work, counter):
                     total = sum(int(v[k]) for k in ("polls", "blocks", "changes", "recvs", "sends"))
                     res[f"calls_{name}"] = total / n
         finally:
+            for s in held:
+                s.close()
             proc.kill()
             proc.wait()
     return res
@@ -226,6 +267,7 @@ def main():
         suite = [b for b in suite if kind(b[2]) != "server"]
     if any(kind(s) == "server" for _, _, s in suite) and not shutil.which("redis-benchmark"):
         die("redis-benchmark not found (brew install redis, or apt install redis-tools); or pass --no-server")
+    raise_open_files()
     use_go = not args.no_go
     if use_go and not shutil.which("go"):
         die("go not found; or pass --no-go")

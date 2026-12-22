@@ -1,0 +1,26 @@
+// A `Sender` left in the buffer of a channel whose own handles are gone
+// goes with that channel (TK-10, AR-84): it was the last one, so the
+// `Receiver` it feeds sees the end instead of waiting for ever.
+module app
+
+import std.string
+import std.task
+
+fn left_behind(io: Io) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  let (otx, orx) = task.channel<Sender<Int>>(io, capacity: 2)
+  for _ in 0..<2 {
+    match otx.send(io, tx) {
+      _ => {},
+    }
+  }
+  match orx.recv(io) {
+    _ => {},
+  }
+  return rx
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(string.debug(left_behind(io).recv(io)?))?
+  return Ok(())
+}

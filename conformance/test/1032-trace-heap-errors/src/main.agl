@@ -1,9 +1,10 @@
 module app
 
-// Each level passes the error up with `?`, so its trace is full.
+// Each level passes the error up with `?`, so its trace is full. The text
+// is built here, so each error has its own.
 pub fn deep(n: Int) -> Result<Int, String> {
   if n == 0 {
-    return Err("no")
+    return Err(f"there is no value for {n}, and so none for those above it")
   }
   let v = deep(n - 1)?
   return Ok(v + 1)

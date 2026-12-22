@@ -16,11 +16,12 @@
 use crate::eval::{ConstState, Eval, Failure, Flow, Interp, Report, Stop, fail, internal, quiet};
 use crate::limits::Budget;
 use crate::natives::Native;
+use crate::slots::Slots;
 use crate::value::{Cap, CapKind, Value};
-use crate::world::{Draw as _, SplitMix64, World};
+use crate::world::{Draw as _, SplitMix64, World, WorldRef};
 use agl_ir::{Loc, Program};
-use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 
 /// The host stack of a spawned task. The test's own task runs on the
@@ -40,6 +41,42 @@ pub(crate) const TASK_CHARGE: usize = (4 << 10) + STACK_FLOOR;
 #[derive(Debug)]
 pub(crate) struct End {
     pub(crate) chan: u32,
+}
+
+/// The handle of a `task.Locked` cell, by its id: a value holds an `Arc`
+/// of it, as of an [`End`].
+#[derive(Debug)]
+pub(crate) struct CellId(pub(crate) u32);
+
+/// The handle of a task, by its id: a value holds an `Arc` of it, as of
+/// an [`End`].
+#[derive(Debug)]
+pub(crate) struct TaskId(pub(crate) u32);
+
+/// The fewest records [`World::make_room`] sweeps at.
+const ROOM: usize = 64;
+
+/// How many [`End`]s, [`CellId`]s and [`TaskId`]s have been dropped in the
+/// process: a hint, so [`World::sweep`] looks for what no handle reaches
+/// only after one may have died. Runs elsewhere only make it look in vain.
+pub(crate) static HANDLE_DROPS: AtomicUsize = AtomicUsize::new(0);
+
+impl Drop for End {
+    fn drop(&mut self) {
+        HANDLE_DROPS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+impl Drop for CellId {
+    fn drop(&mut self) {
+        HANDLE_DROPS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+impl Drop for TaskId {
+    fn drop(&mut self) {
+        HANDLE_DROPS.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 /// What a blocked task waits for.
@@ -122,8 +159,15 @@ pub(crate) struct TaskRec {
     pub(crate) spawned: Option<Loc>,
     /// The task that killed it, which gets the baton back when it ends.
     pub(crate) return_to: Option<u32>,
-    /// Joined or cancelled: the group's end need not cancel it (rule 4).
+    /// Cancelled, after which nothing can take its value: the group's end
+    /// need not cancel it (rule 4).
     pub(crate) settled: bool,
+    /// No handle names it: started with none (a reader of `Group.lines` or
+    /// `chunks`, what a serve loop starts), or its last one went. False
+    /// for a task of `each`, which the call holds.
+    pub(crate) detached: bool,
+    /// The handle `Group.spawn` gave, while a value holds it.
+    pub(crate) handle: Option<Weak<TaskId>>,
     /// The arms of the `select` it waits in, in written order.
     pub(crate) select: Vec<SelWait>,
 }
@@ -131,6 +175,7 @@ pub(crate) struct TaskRec {
 #[derive(Debug)]
 pub(crate) struct GroupRec {
     pub(crate) scope: u32,
+    /// Its tasks, in id order, but those [`World::forget_task`] let go of.
     pub(crate) tasks: Vec<u32>,
     /// The first failure of a task (DOC-SPEC 9; decision TK-7).
     pub(crate) failure: Option<Failure>,
@@ -201,6 +246,7 @@ impl Chan {
 
 #[derive(Debug)]
 pub(crate) struct CellRec {
+    pub(crate) handle: Weak<CellId>,
     pub(crate) value: Value,
     pub(crate) poisoned: bool,
 }
@@ -208,10 +254,17 @@ pub(crate) struct CellRec {
 /// The scheduler's part of the world.
 #[derive(Debug)]
 pub(crate) struct Sched {
-    pub(crate) tasks: Vec<TaskRec>,
-    pub(crate) groups: Vec<GroupRec>,
-    pub(crate) chans: Vec<Chan>,
-    pub(crate) cells: Vec<CellRec>,
+    pub(crate) tasks: Slots<TaskRec>,
+    pub(crate) groups: Slots<GroupRec>,
+    /// Those a handle, or a side of a connection, reaches, and the ones
+    /// [`World::sweep`] has yet to let go of.
+    pub(crate) chans: Slots<Chan>,
+    pub(crate) cells: Slots<CellRec>,
+    /// [`HANDLE_DROPS`] when the sweep last looked.
+    drops_seen: usize,
+    /// How many channels, cells and resources there are before a new one
+    /// first sweeps ([`World::make_room`]).
+    room: usize,
     /// The tasks not yet ended, in id order: what a decision scans.
     pub(crate) live: Vec<u32>,
     /// The channels with an `after` timer pending, in the order made.
@@ -234,10 +287,12 @@ pub(crate) struct Sched {
 impl Sched {
     pub(crate) fn new(seed: u64) -> Self {
         Sched {
-            tasks: Vec::new(),
-            groups: Vec::new(),
-            chans: Vec::new(),
-            cells: Vec::new(),
+            tasks: Slots::new(),
+            groups: Slots::new(),
+            chans: Slots::new(),
+            cells: Slots::new(),
+            drops_seen: 0,
+            room: ROOM,
             live: Vec::new(),
             timers: Vec::new(),
             ready: Vec::new(),
@@ -246,6 +301,24 @@ impl Sched {
             rng: SplitMix64::new(seed),
             trace: Vec::new(),
         }
+    }
+
+    /// Whether a channel's or a cell's handle may have been dropped since
+    /// the last call that said so.
+    pub(crate) fn handle_dropped(&mut self) -> bool {
+        let now = HANDLE_DROPS.load(Ordering::Relaxed);
+        std::mem::replace(&mut self.drops_seen, now) != now
+    }
+
+    /// Frees each channel and cell no handle reaches, with what it holds,
+    /// as a built program does at the last handle's drop. Whether there
+    /// was one: what it held may have reached another.
+    pub(crate) fn free_unheld(&mut self) -> bool {
+        let chans = self
+            .chans
+            .take_where(|c| c.senders.strong_count() + c.receivers.strong_count() == 0);
+        let cells = self.cells.take_where(|c| c.handle.strong_count() == 0);
+        !chans.is_empty() || !cells.is_empty()
     }
 
     pub(crate) fn task(&mut self, id: u32) -> Eval<&mut TaskRec> {
@@ -311,10 +384,21 @@ impl Sched {
         format!("[\n{}\n]\n", records.join(",\n"))
     }
 
+    /// Whether task `id` ended; one whose record went did.
     pub(crate) fn done(&self, id: u32) -> bool {
         self.tasks
             .get(id as usize)
-            .is_some_and(|t| matches!(t.state, TState::Done(_)))
+            .is_none_or(|t| matches!(t.state, TState::Done(_)))
+    }
+
+    /// Whether ended task `id`'s record can go before its group ends
+    /// (design 926, Part E): it was cancelled or no handle names it, so
+    /// nothing can take what it left. The group keeps its own copy of the
+    /// first failure (TK-7).
+    fn done_with(&self, id: u32) -> bool {
+        self.tasks
+            .get(id as usize)
+            .is_some_and(|t| (t.detached || t.settled) && matches!(t.state, TState::Done(_)))
     }
 
     fn ended_in(&self, group: u32) -> usize {
@@ -376,14 +460,14 @@ pub(crate) struct Turns {
     /// hand-off wakes only its receiver, so thousands of waiting threads
     /// do not all wake at every switch. Locked only under the baton's
     /// lock, or alone.
-    by_id: Mutex<Vec<Option<Arc<Condvar>>>>,
+    by_id: Mutex<BTreeMap<u32, Arc<Condvar>>>,
 }
 
 impl Turns {
     /// The condition variable task `id` waits on.
     fn of(&self, id: u32) -> Eval<Option<Arc<Condvar>>> {
         match self.by_id.lock() {
-            Ok(v) => Ok(v.get(id as usize).cloned().flatten()),
+            Ok(v) => Ok(v.get(&id).cloned()),
             Err(_) => internal("the scheduler's baton broke"),
         }
     }
@@ -394,9 +478,7 @@ impl Turns {
         let Ok(mut v) = self.by_id.lock() else {
             return internal("the scheduler's baton broke");
         };
-        if let Some(slot) = v.get_mut(id as usize) {
-            *slot = None;
-        }
+        v.remove(&id);
         Ok(())
     }
 
@@ -405,13 +487,7 @@ impl Turns {
         let Ok(mut v) = self.by_id.lock() else {
             return internal("the scheduler's baton broke");
         };
-        let at = id as usize;
-        if v.len() <= at {
-            v.resize(at + 1, None);
-        }
-        if let Some(slot) = v.get_mut(at) {
-            *slot = Some(Arc::new(Condvar::new()));
-        }
+        v.insert(id, Arc::new(Condvar::new()));
         Ok(())
     }
 }
@@ -704,6 +780,84 @@ impl World {
             .is_none_or(|ch| ch.ready(send))
     }
 
+    /// Before a new channel, cell or std resource: sweeps when there are
+    /// twice as many as the last such sweep left, so a run of them with no
+    /// decision between does not grow without bound.
+    pub(crate) fn make_room(&mut self) {
+        let held = |w: &World| w.sched.chans.held() + w.sched.cells.held() + w.res.held();
+        if held(self) >= self.sched.room {
+            self.sweep();
+            let Sched { chans, timers, .. } = &mut self.sched;
+            timers.retain(|t| chans.get(*t as usize).is_some());
+            self.sched.room = ROOM.max(2 * held(self));
+        }
+    }
+
+    /// The id of the channel to be pushed next.
+    pub(crate) fn new_chan(&mut self) -> Eval<u32> {
+        self.make_room();
+        match self.sched.chans.next_id() {
+            Some(id) => Ok(id),
+            None => internal("too many channels"),
+        }
+    }
+
+    /// Lets go of ended task `id`, its scope and what it left: it was
+    /// joined, or [`Sched::done_with`] says so. Its group no longer counts
+    /// it.
+    pub(crate) fn forget_task(&mut self, id: u32) {
+        let Some(t) = self.sched.tasks.remove(id) else {
+            return;
+        };
+        self.scopes.remove(t.scope);
+        if let Some(g) = t.group.and_then(|g| self.sched.groups.get_mut(g as usize))
+            && let Ok(at) = g.tasks.binary_search(&id)
+        {
+            g.tasks.remove(at);
+        }
+    }
+
+    /// [`World::forget_task`], if task `id` ended and nothing can want its
+    /// record.
+    pub(crate) fn forget_done(&mut self, id: u32) {
+        if self.sched.done_with(id) {
+            self.forget_task(id);
+        }
+    }
+
+    /// Lets go of each task whose last handle went: it still runs to its
+    /// end, and its record goes then, or now if it ended (design 926, Part
+    /// E). Whether there was one: what it left may have held a handle.
+    pub(crate) fn free_unheld_tasks(&mut self) -> bool {
+        let gone: Vec<u32> = self
+            .sched
+            .tasks
+            .iter()
+            .filter(|(_, t)| t.handle.as_ref().is_some_and(|h| h.strong_count() == 0))
+            .map(|(id, _)| id)
+            .collect();
+        for id in &gone {
+            if let Some(t) = self.sched.tasks.get_mut(*id as usize) {
+                t.handle = None;
+                t.detached = true;
+            }
+            self.forget_done(*id);
+        }
+        !gone.is_empty()
+    }
+
+    /// Lets go of group `g`, every task of which ended, with their
+    /// records.
+    pub(crate) fn close_group(&mut self, g: u32) {
+        let Some(rec) = self.sched.groups.remove(g) else {
+            return;
+        };
+        for t in rec.tasks {
+            self.forget_task(t);
+        }
+        self.scopes.remove(rec.scope);
+    }
+
     /// Cancels task `id`'s scope: `Task.cancel`, a cancelled `join`, the
     /// end of its group's body, and a `join` whose waiting scope is
     /// cancelled (DOC-SPEC 11, Groups rule 3; decision BK-48). Whether the
@@ -854,7 +1008,7 @@ impl<'p> Interp<'p> {
         // The baton always carries the test's world in place: a second
         // world's state goes back to its side first, and returns after
         // (decision TS-R1).
-        let was = self.world.switch(0);
+        let was = self.world.switch(WorldRef::default());
         let r = self.pause_in(wait, scope, loc);
         self.world.switch(was);
         r
@@ -944,12 +1098,8 @@ impl<'p> Interp<'p> {
     /// The safety net at a test's end: every task still alive is killed,
     /// so each host thread ends before the test's scope joins them.
     pub(crate) fn kill_all(&mut self) {
-        let n = self.world.sched.tasks.len();
-        for id in 1..n {
-            let Ok(id) = u32::try_from(id) else {
-                break;
-            };
-            if self.kill(id).is_err() {
+        for id in self.world.sched.live.clone() {
+            if id != 0 && self.kill(id).is_err() {
                 break;
             }
         }
@@ -973,15 +1123,15 @@ impl<'p> Interp<'p> {
         let turns = Arc::clone(task.turns.get_or_insert_with(|| {
             Arc::new(Turns {
                 parked: AtomicU32::new(0),
-                by_id: Mutex::new(Vec::new()),
+                by_id: Mutex::new(BTreeMap::new()),
             })
         }));
         let ctx = task.clone();
         let group_scope = self.world.sched.group(g)?.scope;
-        let scope = self.world.child(group_scope, None);
-        let Ok(id) = u32::try_from(self.world.sched.tasks.len()) else {
+        let Some(id) = self.world.sched.tasks.next_id() else {
             return internal("too many tasks");
         };
+        let scope = self.world.child(group_scope, None);
         self.world.sched.tasks.push(TaskRec {
             scope,
             waits_in: scope,
@@ -991,6 +1141,8 @@ impl<'p> Interp<'p> {
             spawned: Some(loc),
             return_to: None,
             settled: false,
+            detached: false,
+            handle: None,
             select: Vec::new(),
         });
         self.world.sched.group(g)?.tasks.push(id);
@@ -1067,6 +1219,7 @@ impl<'p> Interp<'p> {
         if let Some(back) = self.world.sched.task(me)?.return_to.take() {
             return self.hand(back, Woke::Go);
         }
+        self.world.forget_done(me);
         match self.world.decide() {
             Decision::Run(next) => self.hand(next, Woke::Go),
             Decision::Deadlock => {
@@ -1194,6 +1347,8 @@ pub(crate) fn run_as_test<'p, R>(
             spawned: None,
             return_to: None,
             settled: false,
+            detached: false,
+            handle: None,
             select: Vec::new(),
         });
         t.world.sched.live.push(0);
@@ -1216,7 +1371,7 @@ mod tests {
     use super::*;
 
     fn blocked(world: &mut World, wait: Wait) -> u32 {
-        let id = u32::try_from(world.sched.tasks.len()).unwrap_or(u32::MAX);
+        let id = world.sched.tasks.next_id().unwrap_or(u32::MAX);
         world.sched.tasks.push(TaskRec {
             scope: 0,
             waits_in: 0,
@@ -1226,6 +1381,8 @@ mod tests {
             spawned: None,
             return_to: None,
             settled: false,
+            detached: false,
+            handle: None,
             select: Vec::new(),
         });
         world.sched.live.push(id);
@@ -1277,7 +1434,7 @@ mod tests {
         });
         // A live receiver: a timer nobody can receive is dropped (TK-18).
         let rx = Arc::new(End { chan: 0 });
-        if let Some(c) = w.sched.chans.first_mut() {
+        if let Some(c) = w.sched.chans.get_mut(0) {
             c.receivers = Arc::downgrade(&rx);
         }
         w.sched.timers.push(0);
@@ -1297,7 +1454,7 @@ mod tests {
     }
 
     fn chan(w: &mut World, timer: Option<i128>) -> u32 {
-        let id = u32::try_from(w.sched.chans.len()).unwrap_or(u32::MAX);
+        let id = w.sched.chans.next_id().unwrap_or(u32::MAX);
         w.sched.chans.push(Chan {
             cap: 1,
             buf: VecDeque::new(),
@@ -1318,8 +1475,10 @@ mod tests {
         let tx = Arc::new(End { chan: 0 });
         let a = chan(&mut w, None);
         let b = chan(&mut w, None);
-        for c in &mut w.sched.chans {
-            c.senders = Arc::downgrade(&tx);
+        for c in [a, b] {
+            if let Some(c) = w.sched.chans.get_mut(c as usize) {
+                c.senders = Arc::downgrade(&tx);
+            }
         }
         let t = blocked(&mut w, Wait::Select);
         if let Some(rec) = w.sched.tasks.get_mut(t as usize) {
@@ -1418,7 +1577,7 @@ mod tests {
         // A channel with no sender left is closed to its receiver, so the
         // waiter wakes; give it a sender to keep it waiting.
         let tx = Arc::new(End { chan: 0 });
-        if let Some(c) = w.sched.chans.first_mut() {
+        if let Some(c) = w.sched.chans.get_mut(0) {
             c.senders = Arc::downgrade(&tx);
         }
         assert!(matches!(w.decide(), Decision::Deadlock));
@@ -1602,6 +1761,143 @@ mod tests {
             let got = spawn_trap(&mut i, g);
             assert!(got.starts_with(want), "{live} live: {got}");
         }
+    }
+
+    /// `w` with one group of `n` ended tasks, each of which gave `v`.
+    fn ended_group(n: usize, v: &Value) -> World {
+        let mut w = World::new(1);
+        let scope = w.child(0, None);
+        for _ in 0..n {
+            let id = blocked(&mut w, Wait::Sleep(5));
+            assert!(w.sched.end(id, Ended::Value(v.clone())).is_ok());
+            if let Some(t) = w.sched.tasks.get_mut(id as usize) {
+                t.group = Some(0);
+            }
+        }
+        w.sched.groups.push(GroupRec {
+            scope,
+            tasks: w.sched.tasks.iter().map(|(id, _)| id).collect(),
+            failure: None,
+            opened: Loc::default(),
+        });
+        w
+    }
+
+    fn members(w: &World) -> &[u32] {
+        w.sched.groups.get(0).map_or(&[], |g| &g.tasks)
+    }
+
+    // A task's record goes once it ended and nothing can take its value;
+    // the group's end lets go of the rest (design 926, Parts D and E).
+    #[test]
+    fn an_ended_task_goes_once_nothing_can_want_it() {
+        let mut w = ended_group(3, &Value::string("x"));
+        w.forget_done(1);
+        assert_eq!(members(&w), [0, 1, 2], "its handle may be joined");
+        for id in [1, 2] {
+            if let Some(t) = w.sched.tasks.get_mut(id) {
+                t.detached = id == 1;
+                t.settled = id == 2;
+            }
+        }
+        for id in [1, 2] {
+            w.forget_done(id);
+        }
+        assert_eq!(members(&w), [0]);
+        assert!(w.sched.done(1), "a task whose record went has ended");
+        w.close_group(0);
+        assert_eq!((w.sched.tasks.held(), w.sched.groups.held()), (0, 0));
+    }
+
+    // The sweep after a task's last handle went: an ended one goes, and
+    // with it the channel its value held the last end of; a running one
+    // stays, uncancelled, to go as it ends.
+    #[test]
+    fn the_sweep_lets_go_of_a_task_no_handle_names() {
+        let mut w = World::new(1);
+        let c = chan(&mut w, None);
+        let end = Arc::new(End { chan: c });
+        if let Some(ch) = w.sched.chans.get_mut(c as usize) {
+            ch.senders = Arc::downgrade(&end);
+        }
+        let scope = w.child(0, None);
+        let ended = blocked(&mut w, Wait::Sleep(5));
+        let running = blocked(&mut w, Wait::Sleep(5));
+        assert!(w.sched.end(ended, Ended::Value(Value::Sender(end))).is_ok());
+        w.sched.groups.push(GroupRec {
+            scope,
+            tasks: vec![ended, running],
+            failure: None,
+            opened: Loc::default(),
+        });
+        let mut handles = Vec::new();
+        for id in [ended, running] {
+            let h = Arc::new(TaskId(id));
+            if let Some(t) = w.sched.tasks.get_mut(id as usize) {
+                t.group = Some(0);
+                t.handle = Some(Arc::downgrade(&h));
+            }
+            handles.push(h);
+        }
+        w.sweep();
+        assert_eq!((members(&w).len(), w.sched.chans.held()), (2, 1));
+        drop(handles);
+        w.sweep();
+        assert_eq!((members(&w), w.sched.chans.held()), (&[running][..], 0));
+        assert!(!w.sched.done(running));
+        assert!(w.sched.end(running, Ended::Value(Value::Unit)).is_ok());
+        w.forget_done(running);
+        assert!(members(&w).is_empty());
+    }
+
+    // The sweep frees a channel at its last end's drop, and what its
+    // buffer held with it.
+    #[test]
+    fn the_sweep_frees_a_channel_no_end_reaches() {
+        let mut w = World::new(1);
+        let mut ends = Vec::new();
+        for _ in 0..2 {
+            let id = chan(&mut w, None);
+            let tx = Arc::new(End { chan: id });
+            if let Some(c) = w.sched.chans.get_mut(id as usize) {
+                c.senders = Arc::downgrade(&tx);
+            }
+            ends.push(tx);
+        }
+        let inner = ends.pop().map(Value::Sender);
+        if let Some(c) = w.sched.chans.get_mut(0) {
+            c.buf.extend(inner);
+        }
+        w.sweep();
+        assert_eq!(w.sched.chans.held(), 2);
+        drop(ends);
+        w.sweep();
+        assert_eq!(w.sched.chans.held(), 0);
+    }
+
+    // With no decision between them, a run of short-lived cells is swept
+    // as it grows.
+    #[test]
+    fn making_cells_with_no_decision_between_stays_bounded() {
+        let mut w = World::new(1);
+        for _ in 0..1_000 {
+            w.make_room();
+            let handle = Arc::new(CellId(w.sched.cells.next_id().unwrap_or(0)));
+            w.sched.cells.push(CellRec {
+                handle: Arc::downgrade(&handle),
+                value: Value::Unit,
+                poisoned: false,
+            });
+        }
+        assert!(w.sched.cells.peak() <= ROOM, "{}", w.sched.cells.peak());
+        // An `after` channel dropped unread takes its timer with it.
+        for _ in 0..1_000 {
+            w.make_room();
+            let c = chan(&mut w, Some(i128::MAX));
+            w.sched.timers.push(c);
+            drop(End { chan: c });
+        }
+        assert!(w.sched.timers.len() <= ROOM, "{}", w.sched.timers.len());
     }
 
     // A spawn whose thread the host refuses traps, and its record leaves

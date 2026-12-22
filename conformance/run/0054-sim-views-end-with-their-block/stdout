@@ -1,0 +1,17 @@
+loops: 576
+pick 0: in a
+pick 1: in b
+pick 2: top
+pick 3: deep
+found
+in b
+in a
+written
+both: NotFound("f.txt")
+1: from a deferred call
+in a
+in b
+tasks: 9
+connected, then denied SVC.test
+connected, then denied SVC.test
+connected, then denied SVC.test

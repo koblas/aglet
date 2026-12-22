@@ -284,13 +284,19 @@ fn close_gracefully(i: &mut Interp<'_>, c: &host_net::Conn, scope: u32, loc: Loc
     }
     let waiting = i.world.child(scope, Some(i128::from(http1::DRAIN_NS)));
     let mut left = http1::MAX_DRAIN;
+    let mut drained = Ok(());
     while left > 0 {
-        match read_some(i, c, waiting, loc)? {
-            Moved::Bytes(b) => left = left.saturating_sub(b.len()),
-            _ => break,
+        match read_some(i, c, waiting, loc) {
+            Ok(Moved::Bytes(b)) => left = left.saturating_sub(b.len()),
+            Ok(_) => break,
+            Err(e) => {
+                drained = Err(e);
+                break;
+            }
         }
     }
-    Ok(())
+    i.world.scopes.remove(waiting);
+    drained
 }
 
 /// The headers of an `http` record as name and value bytes.

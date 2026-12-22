@@ -1,0 +1,80 @@
+module app
+
+import std.net
+import std.stream
+import std.task
+import std.time
+
+// Connections that wait cost the others nothing they can see, and none
+// is forgotten (design 926): 40 clients connect and say nothing while
+// one more is answered 200 times, one byte at a time; then each of the
+// 40 speaks and is answered too.
+fn answer(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let done = io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let input = g.chunks(take r, max: 64)
+    for {
+      match input.recv(g.io)? {
+        None => return Ok(()),
+        Some(Err(e)) => return Err(e),
+        Some(Ok(b)) => {
+          w.write(b)?
+          w.flush()?
+        },
+      }
+    }
+  })
+  match (done, w.finish()) {
+    _ => {},
+  }
+}
+
+// Sends `n` bytes, each after the last one came back; how many did.
+fn ask(io: Io, port: net.Port, n: Int, wait: time.Duration)
+  -> Result<Int, stream.Error | net.Error | Cancelled>
+{
+  let c = io.net.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  io.clock.sleep(wait)?
+  let back = io.group(fn(g) -> Result<Int, stream.Error | Cancelled> {
+    let input = g.chunks(take r, max: 64)
+    var back = 0
+    for _ in 0..<n {
+      w.write_string("x")?
+      w.flush()?
+      match input.recv(g.io)? {
+        Some(Ok(b)) => {
+          back = back + b.len()
+        },
+        _ => {},
+      }
+    }
+    w.finish()?
+    return Ok(back)
+  })?
+  return Ok(back)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  var clients: List<Int> = []
+  for i in 0..<40 {
+    clients.push(i)
+  }
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, answer) })
+    let waiting = g.spawn(fn(t) {
+      task.each(t, clients, fn(u, i) { ask(u, port, 1, time.ms(300)).or(0) }, limit: 40)
+    })
+    let busy = ask(g.io, port, 200, time.ms(20))?
+    var idle = 0
+    for n in waiting.join() {
+      idle = idle + n
+    }
+    g.io.console.print(f"busy {busy}, idle {idle}")?
+    server.cancel()
+    return Ok(())
+  })?
+  return Ok(())
+}

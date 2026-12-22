@@ -61,21 +61,21 @@ const WAKE: Token = Token(usize::MAX);
 
 /// What a poller shares with its level watches: one handle of its
 /// registry, and each level watch's readiness, by watch: the directions
-/// ([`Dir::bit`]) a wait reported since a task last parked there. Each
-/// watch keeps one byte for the run's life.
+/// ([`Dir::bit`]) a wait reported since a task last parked there. A
+/// watch's entry goes with its [`Level`].
 struct Shared {
     registry: Registry,
-    levels: Mutex<Vec<u8>>,
+    levels: Mutex<BTreeMap<usize, u8>>,
 }
 
 impl Shared {
-    fn levels(&self) -> MutexGuard<'_, Vec<u8>> {
+    fn levels(&self) -> MutexGuard<'_, BTreeMap<usize, u8>> {
         self.levels.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Sets level watch `w`'s readiness to `f` of what it was.
     fn update(&self, w: Watch, f: impl FnOnce(u8) -> u8) {
-        if let Some(b) = self.levels().get_mut(w.0) {
+        if let Some(b) = self.levels().get_mut(&w.0) {
             *b = f(*b);
         }
     }
@@ -118,7 +118,7 @@ impl Poller {
         let (send, recv) = mpsc::channel();
         let shared = Arc::new(Shared {
             registry: poll.registry().try_clone()?,
-            levels: Mutex::new(Vec::new()),
+            levels: Mutex::new(BTreeMap::new()),
         });
         Ok(Poller {
             poll,
@@ -204,11 +204,7 @@ impl Poller {
             .registry
             .register(&mut SourceFd(&fd), Token(w), Interest::READABLE)?;
         self.next_watch += 1;
-        let mut levels = self.shared.levels();
-        if levels.len() <= w {
-            levels.resize(w + 1, 0);
-        }
-        drop(levels);
+        self.shared.levels().insert(w, 0);
         Ok(Level {
             watch: Watch(w),
             fd,
@@ -223,7 +219,7 @@ impl Poller {
     pub(crate) fn level_ready(&self, w: Watch, d: Dir) -> bool {
         self.shared
             .levels()
-            .get(w.0)
+            .get(&w.0)
             .is_some_and(|b| b & d.bit() != 0)
     }
 
@@ -384,6 +380,7 @@ impl Level {
 impl Drop for Level {
     fn drop(&mut self) {
         self.unwatch();
+        self.shared.levels().remove(&self.watch.0);
     }
 }
 
@@ -551,6 +548,9 @@ mod tests {
             .collect();
         // The poller's handle and each watch's are one allocation.
         assert_eq!(Arc::strong_count(&p.shared), 1 + levels.len());
+        assert_eq!(p.shared.levels().len(), levels.len());
+        drop(levels);
+        assert_eq!(p.shared.levels().len(), 0, "a dropped watch leaves nothing");
     }
 
     #[test]

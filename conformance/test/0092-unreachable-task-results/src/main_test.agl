@@ -1,0 +1,49 @@
+module app
+
+// What the `Receiver` that `start` gives reads, in the group `start`
+// spawned in.
+fn read(io: Io, start: fn(Group) -> Receiver<Int>) -> Result<Option<Int>, Cancelled> {
+  io.group(fn(g) { start(g).recv(g.io) })
+}
+
+fn test_an_abandoned_task_s_value_goes_as_it_ends(t: Test) {
+  t.equal(read(t.io, abandoned), want: Ok(None))
+}
+
+fn test_an_abandoned_task_that_ended_goes_with_its_handle(t: Test) {
+  t.equal(read(t.io, abandoned_ended), want: Ok(None))
+}
+
+fn test_a_cancelled_task_s_value_goes_as_it_ends(t: Test) {
+  t.equal(read(t.io, cancelled), want: Ok(None))
+}
+
+fn test_a_cancel_after_the_end_releases_at_once(t: Test) {
+  t.equal(t.io.group(cancelled_ended), want: Ok(None))
+}
+
+fn test_a_handle_given_away_unused(t: Test) {
+  t.equal(read(t.io, given_away), want: Ok(None))
+}
+
+fn test_a_handle_joined_on_one_path(t: Test) {
+  t.equal(read(t.io, fn(g) { joined_if(g, now: true) }), want: Ok(None))
+  t.equal(read(t.io, fn(g) { joined_if(g, now: false) }), want: Ok(None))
+}
+
+fn test_a_handle_a_within_literal_took(t: Test) {
+  t.equal(read(t.io, fn(g) { captured(g, now: true) }), want: Ok(None))
+  t.equal(read(t.io, fn(g) { captured(g, now: false) }), want: Ok(None))
+}
+
+fn test_every_way_out_of_the_handle_s_block(t: Test) {
+  t.equal(read(t.io, fn(g) { left(g, Next) }), want: Ok(None))
+  t.equal(read(t.io, fn(g) { left(g, Stop) }), want: Ok(None))
+  t.equal(read(t.io, fn(g) { left(g, Leave) }), want: Ok(None))
+  t.equal(read(t.io, fn(g) { left(g, Fail) }), want: Ok(None))
+}
+
+// Abandoned, not cancelled.
+fn test_an_abandoned_task_runs_to_its_end(t: Test) {
+  t.equal(read(t.io, runs_on), want: Ok(Some(7)))
+}

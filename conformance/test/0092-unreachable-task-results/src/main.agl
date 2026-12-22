@@ -1,0 +1,144 @@
+// What a task leaves once no handle can reach it (TK-10, AR-84). Each
+// function starts a task whose value is the only `Sender` left and
+// gives the `Receiver`, so its `recv` ends as soon as that value is
+// released, and would wait for ever if only the group's end released it.
+module app
+
+import std.task
+import std.time
+
+fn sends(g: Group, tx: Sender<Int>) -> Task<Sender<Int>> {
+  g.spawn(fn(s) { tx })
+}
+
+fn look(t: Task<Sender<Int>>) {}
+
+// The handle's block ends while the task has yet to run.
+pub fn abandoned(g: Group) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = g.spawn(fn(s) { tx })
+  look(t)
+  return rx
+}
+
+// The task ended before its handle's block does.
+pub fn abandoned_ended(g: Group) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = sends(g, tx)
+  match g.io.clock.sleep(time.ms(1)) {
+    _ => {},
+  }
+  look(t)
+  return rx
+}
+
+pub fn cancelled(g: Group) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = sends(g, tx)
+  t.cancel()
+  return rx
+}
+
+// Cancelled once it ended, and read while its handle is in scope.
+pub fn cancelled_ended(g: Group) -> Result<Option<Int>, Cancelled> {
+  let (hand, taken) = task.channel<Sender<Int>>(g.io, capacity: 1)
+  let t = g.spawn(fn(s) { taken.recv(s) })
+  let rx = handed(g, hand)
+  g.io.clock.sleep(time.ms(1))?
+  t.cancel()
+  return rx.recv(g.io)
+}
+
+fn handed(g: Group, hand: Sender<Sender<Int>>) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  match hand.send(g.io, tx) {
+    _ => {},
+  }
+  return rx
+}
+
+fn ignore(t: take Task<Sender<Int>>) {
+  look(t)
+}
+
+// A function took the handle and only looked at it.
+pub fn given_away(g: Group) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = sends(g, tx)
+  ignore(take t)
+  return rx
+}
+
+// Joined on one path only: `join` gives the `Sender` back, which goes at
+// once.
+pub fn joined_if(g: Group; now: Bool) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = sends(g, tx)
+  if now {
+    let _ = t.join()
+  }
+  return rx
+}
+
+// A `within` literal took the handle, and joins it on one path only.
+pub fn captured(g: Group; now: Bool) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = sends(g, tx)
+  let _ = g.io
+    .within(time.seconds(1), fn(w) {
+      if now {
+        let _ = t.join()
+      }
+    })
+  return rx
+}
+
+// How a pass of the loop in `pass` leaves its body.
+pub type Exit = | Next | Stop | Leave | Fail
+
+fn failing(e: Exit) -> Result<(), String> {
+  match e {
+    Fail => Err("failed"),
+    _ => Ok(()),
+  }
+}
+
+fn pass(g: Group, tx: Sender<Int>, e: Exit) -> Result<(), String> {
+  run: for _ in 0..<2 {
+    let t = sends(g, tx)
+    look(t)
+    match e {
+      Next => continue run,
+      Stop => break run,
+      Leave => return Ok(()),
+      Fail => {},
+    }
+    failing(e)?
+  }
+  return Ok(())
+}
+
+// The handle's block is left by `continue`, `break`, `return` or `?`.
+pub fn left(g: Group, e: Exit) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  match pass(g, tx, e) {
+    _ => {},
+  }
+  return rx
+}
+
+fn peek(t: Task<Bool>) {}
+
+// Still running when its handle goes: it is not cancelled, so what it
+// sends arrives.
+pub fn runs_on(g: Group) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+  let t = g.spawn(fn(s) {
+    match s.clock.sleep(time.ms(5)) {
+      Ok(_) => tx.send(s, 7).is_ok(),
+      Err(_) => false,
+    }
+  })
+  peek(t)
+  return rx
+}

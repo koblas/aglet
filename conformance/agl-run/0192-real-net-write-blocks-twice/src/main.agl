@@ -1,0 +1,46 @@
+module app
+
+import std.net
+import std.stream
+
+// A write longer than the host's buffers waits for the peer to read,
+// and so does the next one on the same connection (design 926): each
+// time the peer makes room, the waiting writer goes on.
+fn count(r: take stream.Reader<net.Incoming>) -> Int {
+  let n = match r.read_all(max: 100000000) {
+    Ok(b) => b.len(),
+    Err(_) => -1,
+  }
+  r.close()
+  return n
+}
+
+fn drain(l: take net.Listener) -> Result<Int, stream.Error | net.Error | Cancelled> {
+  let c = l.accept()?
+  let r = c.reader()
+  return Ok(count(take r))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  var chunk = "x"
+  for _ in 0..<23 {
+    chunk = f"{chunk}{chunk}"
+  }
+  io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let peer = g.spawn(fn(t) { drain(take l) })
+    let c = g.io.net.connect(host: "127.0.0.1", port: port)?
+    let (r, w) = c.split()
+    for i in 0..<2 {
+      w.write_string(chunk)?
+      w.flush()?
+      g.io.console.print(f"wrote {i}")?
+    }
+    w.finish()?
+    g.io.console.print(f"read {peer.join()?}")?
+    r.close()
+    return Ok(())
+  })?
+  return Ok(())
+}

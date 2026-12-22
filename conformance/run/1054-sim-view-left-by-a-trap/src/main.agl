@@ -1,0 +1,38 @@
+module app
+
+// A trap that ends the program leaves the narrowed capabilities of the
+// frames it crosses, in a task and in `main`; a build frees them all the
+// same (design 926, Part E).
+fn say(io: Io, f: Fs) {
+  let there = f.stat("f.txt").is_ok()
+  match io.console.print(f"exists: {there}") {
+    _ => {},
+  }
+}
+
+fn boom(io: Io, i: Int) -> Int {
+  let d = io.fs.dir("a")
+  return if d.stat("f.txt").is_ok() { 9223372036854775807 + i } else { i }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.fs.make_dir("a") {
+    _ => {},
+  }
+  match io.fs.write_string("a/f.txt", content: "x") {
+    _ => {},
+  }
+  let top = io.fs.dir("a").read_only()
+  let n = io.net.only(hosts: ["a.test"])
+  match n.connect(host: "a.test", port: 1) {
+    _ => {},
+  }
+  io.group(fn(g) {
+    let t = g.spawn(fn(t) { boom(t, 1) })
+    match t.join() {
+      _ => {},
+    }
+  })
+  say(io, top)
+  return Ok(())
+}

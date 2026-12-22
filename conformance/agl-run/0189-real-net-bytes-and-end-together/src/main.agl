@@ -1,0 +1,57 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// A few bytes and the peer's end that reach the host together are both
+// read (design 926): the read that takes the bytes gets fewer than it
+// asked for, and the end that came with them is still seen, though the
+// host reports the two once. The first round's reader is already
+// waiting when they come; the second's starts after both are there.
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => {
+      let text = b.to_string().or("?")
+      f"{text}, then the end"
+    },
+    Err(_) => "failed",
+  }
+  r.close()
+  return got
+}
+
+fn serve_one(io: Io, l: net.Listener, wait: Int)
+  -> Result<String, stream.Error | net.Error | Cancelled>
+{
+  let c = l.accept()?
+  io.clock.sleep(time.ms(wait))?
+  let (r, w) = c.split()
+  let got = all_of(take r)
+  w.finish()?
+  return Ok(got)
+}
+
+fn say(io: Io, port: net.Port, wait: Int) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let c = io.net.connect(host: "127.0.0.1", port: port)?
+  let (r, w) = c.split()
+  io.clock.sleep(time.ms(wait))?
+  w.write_string("hi")?
+  w.finish()?
+  let _ = all_of(take r)
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = l.port()
+  for (server, client) in [(0, 30), (30, 0)] {
+    io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+      let peer = g.spawn(fn(t) { say(t, port, client) })
+      g.io.console.print(serve_one(g.io, l, server)?)?
+      peer.join()?
+      return Ok(())
+    })?
+  }
+  return Ok(())
+}
