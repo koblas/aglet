@@ -195,7 +195,7 @@ fn text_of(data: &[u8]) -> Result<Value, Fault> {
 /// simulated world's never is (TS-R1).
 fn real(i: &Interp<'_>, args: &[Value]) -> Eval<Option<Lens>> {
     let c = cap(args, 0)?;
-    Ok((i.world.real.is_some() && c.world == 0).then(|| Lens {
+    Ok((i.world.real.is_some() && c.world.is_test()).then(|| Lens {
         place: c.place.clone(),
         read_only: c.read_only,
     }))

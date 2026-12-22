@@ -1,0 +1,11 @@
+ok    app.test_an_abandoned_task_s_value_goes_as_it_ends
+ok    app.test_an_abandoned_task_that_ended_goes_with_its_handle
+ok    app.test_a_cancelled_task_s_value_goes_as_it_ends
+ok    app.test_a_cancel_after_the_end_releases_at_once
+ok    app.test_a_handle_given_away_unused
+ok    app.test_a_handle_joined_on_one_path
+ok    app.test_a_handle_a_within_literal_took
+ok    app.test_every_way_out_of_the_handle_s_block
+ok    app.test_an_abandoned_task_runs_to_its_end
+
+9 tests: 9 passed, 0 failed

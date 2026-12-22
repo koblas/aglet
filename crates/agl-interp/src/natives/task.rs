@@ -4,8 +4,9 @@
 
 use super::{Entry, arg, int_arg, list, scope};
 use crate::eval::{Eval, Flow, Interp, Stop, internal};
-use crate::sched::{CellRec, Chan, End, Ended, GroupRec, TState, Wait};
+use crate::sched::{CellId, CellRec, Chan, End, Ended, GroupRec, TState, TaskId, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Value};
+use crate::world::WorldRef;
 use agl_ir::Loc;
 use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
@@ -38,7 +39,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         let g = i.group_of(scope(a, 0)?)?;
         let body = arg(a, 1)?.clone();
         let id = i.start_task(g, body, Vec::new(), loc)?;
-        Ok(Value::Task(id))
+        let handle = Arc::new(TaskId(id));
+        i.world.sched.task(id)?.handle = Some(Arc::downgrade(&handle));
+        Ok(Value::Task(handle))
     }),
     Entry(&["Task"], "join", |i, _, a, loc| {
         let id = task(a, 0)?;
@@ -48,11 +51,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         let id = task(a, 0)?;
         i.world.cancel_task(id);
         i.world.sched.task(id)?.settled = true;
+        i.world.forget_done(id);
         Ok(Value::Unit)
     }),
     Entry(&["task"], "channel", |i, _, a, loc| {
         let cap = positive(a, 1, loc)?;
-        let id = next_id(i.world.sched.chans.len())?;
+        let id = i.world.new_chan()?;
         let tx = Arc::new(End { chan: id });
         let rx = Arc::new(End { chan: id });
         i.world.sched.chans.push(Chan {
@@ -80,7 +84,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         else {
             return super::time::clock_overflow(loc);
         };
-        let id = next_id(i.world.sched.chans.len())?;
+        let id = i.world.new_chan()?;
         let rx = Arc::new(End { chan: id });
         i.world.sched.chans.push(Chan {
             cap: 1,
@@ -111,12 +115,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.recv(c, s, loc)
     }),
     Entry(&["task"], "locked", |i, _, a, _| {
-        let id = next_id(i.world.sched.cells.len())?;
+        i.world.make_room();
+        let Some(id) = i.world.sched.cells.next_id() else {
+            return internal("too many cells");
+        };
+        let handle = Arc::new(CellId(id));
         i.world.sched.cells.push(CellRec {
+            handle: Arc::downgrade(&handle),
             value: arg(a, 1)?.clone(),
             poisoned: false,
         });
-        Ok(Value::Locked(id))
+        Ok(Value::Locked(handle))
     }),
     Entry(&["Locked"], "read", |i, _, a, _| {
         let c = cell(a, 0)?;
@@ -201,23 +210,16 @@ pub(crate) fn pump(i: &mut Interp<'_>, p: &Pump, loc: Loc) -> Eval<Value> {
     Ok(Value::Unit)
 }
 
-fn next_id(len: usize) -> Eval<u32> {
-    match u32::try_from(len) {
-        Ok(n) => Ok(n),
-        Err(_) => internal("too many channels or cells"),
-    }
-}
-
 fn task(a: &[Value], i: usize) -> Eval<u32> {
     match arg(a, i)? {
-        Value::Task(id) => Ok(*id),
+        Value::Task(t) => Ok(t.0),
         _ => super::wrong(),
     }
 }
 
 fn cell(a: &[Value], i: usize) -> Eval<u32> {
     match arg(a, i)? {
-        Value::Locked(id) => Ok(*id),
+        Value::Locked(c) => Ok(c.0),
         _ => super::wrong(),
     }
 }
@@ -246,8 +248,8 @@ fn poisoned(i: &Interp<'_>) -> Eval<Value> {
 impl Interp<'_> {
     /// The group whose scope `s` is: a `Group` capability's.
     fn group_of(&self, s: u32) -> Eval<u32> {
-        match self.world.sched.groups.iter().position(|g| g.scope == s) {
-            Some(g) => u32::try_from(g).or_else(|_| internal("too many groups")),
+        match self.world.sched.groups.iter().find(|(_, g)| g.scope == s) {
+            Some((id, _)) => Ok(id),
             None => internal("a group capability with no group"),
         }
     }
@@ -262,7 +264,7 @@ impl Interp<'_> {
         max: Option<usize>,
         loc: Loc,
     ) -> Eval<Value> {
-        let id = next_id(self.world.sched.chans.len())?;
+        let id = self.world.new_chan()?;
         let tx = Arc::new(End { chan: id });
         let rx = Arc::new(End { chan: id });
         self.world.sched.chans.push(Chan {
@@ -276,12 +278,26 @@ impl Interp<'_> {
         });
         let id = reader.0;
         let body = Value::Func(Callable::Pump(Arc::new(Pump { reader, tx, max })));
-        if let Err(e) = self.start_task(g, body, Vec::new(), loc) {
+        if let Err(e) = self.start_detached(g, body, Vec::new(), loc) {
             // No task took the reader: it is closed here.
             super::stream::close_reader(self, id)?;
             return Err(e);
         }
         Ok(Value::Receiver(rx))
+    }
+
+    /// [`Interp::start_task`] with no handle given out: the task's record
+    /// goes as it ends, unless it failed.
+    pub(super) fn start_detached(
+        &mut self,
+        g: u32,
+        body: Value,
+        args: Vec<Value>,
+        loc: Loc,
+    ) -> Eval<()> {
+        let id = self.start_task(g, body, args, loc)?;
+        self.world.sched.task(id)?.detached = true;
+        Ok(())
     }
 
     /// Whether `v` is the prelude's `Cancelled`.
@@ -295,8 +311,10 @@ impl Interp<'_> {
     }
 
     pub(super) fn open_group(&mut self, parent: u32, loc: Loc) -> Eval<u32> {
+        let Some(id) = self.world.sched.groups.next_id() else {
+            return internal("too many groups");
+        };
         let scope = self.world.child(parent, None);
-        let id = next_id(self.world.sched.groups.len())?;
         self.world.sched.groups.push(GroupRec {
             scope,
             tasks: Vec::new(),
@@ -317,7 +335,7 @@ impl Interp<'_> {
             place: None,
             read_only: false,
             hosts: None,
-            world: 0,
+            world: WorldRef::default(),
         }));
         let outer = std::mem::replace(&mut self.scope, gs);
         let r = self.call_value(&body, vec![cap], loc);
@@ -327,8 +345,15 @@ impl Interp<'_> {
     }
 
     /// The end of group `g`, whose body or loop gave `r` (DOC-SPEC 11,
-    /// rules 4 and 5; 9).
+    /// rules 4 and 5; 9). Every task of it has ended after, and its record
+    /// is gone.
     pub(super) fn end_group(&mut self, g: u32, r: Eval<Value>, loc: Loc) -> Eval<Value> {
+        let r = self.settle_group(g, r, loc);
+        self.world.close_group(g);
+        r
+    }
+
+    fn settle_group(&mut self, g: u32, r: Eval<Value>, loc: Loc) -> Eval<Value> {
         let gs = self.world.sched.group(g)?.scope;
         match r {
             Ok(v) => {
@@ -397,8 +422,10 @@ impl Interp<'_> {
         loop {
             let t = self.world.sched.task(id)?;
             if let TState::Done(ended) = &mut t.state {
-                t.settled = true;
-                return match std::mem::replace(ended, Ended::Taken) {
+                let ended = std::mem::replace(ended, Ended::Taken);
+                // The join took the handle, so nothing names the task.
+                self.world.forget_task(id);
+                return match ended {
                     Ended::Value(v) => Ok(v),
                     Ended::Failed(f) => Err(Flow::Fail(f)),
                     Ended::Taken => internal("a task joined twice"),
@@ -488,6 +515,20 @@ impl Interp<'_> {
         loc: Loc,
     ) -> Eval<Value> {
         let g = self.open_group(parent, loc)?;
+        let r = self.each_in(g, items, body, limit, loc);
+        self.world.close_group(g);
+        r
+    }
+
+    /// [`Interp::each`] in group `g`, whose tasks have all ended after.
+    fn each_in(
+        &mut self,
+        g: u32,
+        items: &[Value],
+        body: &Value,
+        limit: usize,
+        loc: Loc,
+    ) -> Eval<Value> {
         let mut results: Vec<Option<Value>> = vec![None; items.len()];
         let mut started: Vec<(u32, usize)> = Vec::new();
         let mut next = 0;

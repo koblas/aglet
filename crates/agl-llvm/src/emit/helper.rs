@@ -143,7 +143,8 @@ impl Module<'_> {
                 | ValTy::Writer
                 | ValTy::Memory
                 | ValTy::Listener
-                | ValTy::Conn => {
+                | ValTy::Conn
+                | ValTy::Task(_) => {
                     return true;
                 }
                 ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
@@ -305,6 +306,12 @@ impl Fn<'_, '_> {
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 self.line(&format!("call void @agl_rt_str_retain(ptr {b})"));
             }
+            // Its record counts its handles, not at its start.
+            ValTy::Task(_) => {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {p}"));
+                self.line(&format!("call void @agl_rt_task_retain(ptr {b})"));
+            }
             ValTy::Fn(..) | ValTy::Seq(_) => {
                 let env = self.t();
                 self.line(&format!(
@@ -385,6 +392,11 @@ impl Fn<'_, '_> {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 self.line(&format!("call void @agl_rt_str_release(ptr {b})"));
+            }
+            ValTy::Task(_) => {
+                let b = self.t();
+                self.line(&format!("{b} = load ptr, ptr {p}"));
+                self.line(&format!("call void @agl_rt_task_release(ptr {b})"));
             }
             ValTy::Fn(..) | ValTy::Seq(_) => {
                 let env = self.t();
@@ -524,6 +536,7 @@ fn direct(t: &ValTy) -> bool {
             | ValTy::Memory
             | ValTy::Listener
             | ValTy::Conn
+            | ValTy::Task(_)
     )
 }
 

@@ -54,6 +54,9 @@ mod time;
 mod trace;
 mod tree;
 mod unwind;
+#[cfg(not(test))]
+mod view;
+mod wake;
 
 /// Whether `main` runs under the simulated `Io` (design 715): the virtual
 /// clock, no environment, Linux on X64, the stream seeded with
@@ -1331,6 +1334,8 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
         let status = agl_program_main();
         agl_release_globals();
         sched::run::drop_timers();
+        // Those a trap left; `main` itself has none left on return.
+        view::agl_rt_views_free(0);
         status
     };
     write_report();
@@ -1423,7 +1428,18 @@ fn stats_from_env() {
     }
 }
 
-/// Writes `live N`, `copies N` and `allocs N` to the `AGL_RT_STATS` file,
+/// The names of the counters [`count::stats`] gives, in its order.
+#[cfg(not(test))]
+const STAT_NAMES: [&[u8]; 6] = [
+    b"live",
+    b"copies",
+    b"allocs",
+    b"tasks",
+    b"tasks-peak",
+    b"views-peak",
+];
+
+/// Writes the counters to the `AGL_RT_STATS` file, a `name N` line each,
 /// never to stdout or stderr (BK-20).
 #[cfg(not(test))]
 fn write_stats() {
@@ -1436,13 +1452,11 @@ fn write_stats() {
     if fd < 0 {
         return;
     }
-    for (name, v) in [&b"live "[..], b"copies ", b"allocs "]
-        .into_iter()
-        .zip(count::stats())
-    {
+    for (name, v) in STAT_NAMES.into_iter().zip(count::stats()) {
         let mut buf = [0u8; 24];
         let at = decimal(v.unsigned_abs(), v < 0, &mut buf);
         put(fd, name);
+        put(fd, b" ");
         put(fd, buf.get(at..).unwrap_or_default());
         put(fd, b"\n");
     }

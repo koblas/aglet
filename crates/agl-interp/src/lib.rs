@@ -26,6 +26,7 @@ mod probe;
 mod sched;
 mod select;
 mod seq;
+mod slots;
 mod trace;
 mod value;
 mod world;
@@ -598,6 +599,20 @@ pub struct SimEnd {
     pub stdout: String,
     pub stderr: String,
     pub trace: String,
+    pub peaks: Peaks,
+}
+
+/// The most records of each kind a run held at once: what is live, not
+/// how long the program ran, sets them (design 926, Part D).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Peaks {
+    pub tasks: usize,
+    pub groups: usize,
+    pub scopes: usize,
+    pub channels: usize,
+    pub cells: usize,
+    /// Streams, connections, listeners and foreign resources.
+    pub resources: usize,
 }
 
 /// Calls `prog`'s `main` as [`run_main`] does, ending by the same rules,
@@ -612,6 +627,14 @@ pub fn run_main_simulated(prog: &Program, args: &[String], limits: Limits, seed:
         stdout: lines(&mut world.printed.iter()),
         stderr: lines(&mut world.log.iter().chain(&end.lines)),
         trace: sched::Sched::trace_file(&world.sched.trace),
+        peaks: Peaks {
+            tasks: world.sched.tasks.peak(),
+            groups: world.sched.groups.peak(),
+            scopes: world.scopes.peak(),
+            channels: world.sched.chans.peak(),
+            cells: world.sched.cells.peak(),
+            resources: world.res.peak(),
+        },
     }
 }
 

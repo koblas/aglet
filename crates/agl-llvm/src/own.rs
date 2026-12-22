@@ -218,8 +218,7 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
                 todo.extend(ps.iter().map(|(_, p)| p));
                 todo.push(r);
             }
-            // A task is released at its group's end; what a handle holds
-            // is the handle's.
+            // What a handle or a task holds is its own.
             ValTy::Io
             | ValTy::Test
             | ValTy::Group

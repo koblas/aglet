@@ -10,7 +10,7 @@ compiler itself: `agl check` and `agl build` of every program. None of this is a
 | `fib` | Naive recursive Fibonacci: function calls and integer adds |
 | `file-io` | Writing 3M generated lines to a file, reading them back line by line |
 | `nbody` | The n-body simulation: `Float` arithmetic and square roots over a list |
-| `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50 and 50 pipelined clients: the scheduler, the poller and socket I/O (#911) |
+| `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined and 400 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926) |
 | `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
 | `sort` | Sorting generated integers with the standard library sort |
 | `strings` | Building, splitting, upper-casing and joining 2M generated words |
@@ -52,6 +52,12 @@ On macOS and Linux, `net-pong` loads `syscalls.c` or `syscalls_linux.c` into the
 count its poller polls, blocking waits, filter changes, `recv` and `send`. Those counts barely move
 with load, so they are the sharpest signal for runtime I/O changes. At `93599723` a request at 50
 clients took 5.5 zero-timeout polls of about 11 µs each, and that was the whole of the #911 cap.
+
+Two loads ask what a connection costs while it does nothing: `c400` (400 clients) and `c50idle400`
+(50 clients while `run.py` holds 400 more connections open, each answered once and then silent).
+Host calls per request miss that cost: at `626ac44f` they stayed flat while 400 idle connections took
+50 clients from about 60,000 requests a second to 7,000, all of it scheduler time (#926). Read the
+requests per second of both against `c50` of the same run. `run.py` raises its soft limit on open files to 2,048 for them.
 
 ## In CI
 

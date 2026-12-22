@@ -924,7 +924,7 @@ impl Fn<'_, '_> {
             .helper(Helper::Pump(chunks, source_fill(stream)), &msg);
         let t = self.t();
         self.line(&format!(
-            "{t} = call ptr @agl_rt_spawn(ptr {}, ptr {entry}, ptr null, ptr {env}, i64 0, ptr null, i32 {at})",
+            "{t} = call ptr @agl_rt_spawn_detached(ptr {}, ptr {entry}, ptr null, ptr {env}, i64 0, i32 {at})",
             g.op
         ));
         let bad = self.t();

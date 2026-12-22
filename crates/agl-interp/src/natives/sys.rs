@@ -428,23 +428,22 @@ impl Interp<'_> {
         let v = self.in_scope(child, |i| {
             i.call_value(
                 body,
-                vec![Cap::of_in(CapKind::Io, child, i.world.current)],
+                vec![Cap::of_in(CapKind::Io, child, i.world.current.clone())],
                 loc,
             )
-        })?;
+        });
         let timed = self.prog().prelude.timed;
         // A busy body under the real `Io` may outlast its deadline with
         // no I/O point after it (IMP-18).
         self.world.sync();
-        let out = self
+        let passed = self
             .world
             .deadline(child)
-            .is_some_and(|d| d <= self.world.now)
-            || self
-                .world
-                .scopes
-                .get(child as usize)
-                .is_some_and(|s| s.cancelled);
+            .is_some_and(|d| d <= self.world.now);
+        // No capability of the scope outlives the body.
+        let scope = self.world.scopes.remove(child);
+        let out = passed || scope.is_some_and(|s| s.cancelled);
+        let v = v?;
         Ok(if out {
             drop(v);
             Value::data(timed, Some(1), Vec::new())
@@ -473,10 +472,11 @@ impl Interp<'_> {
         let ran = self.in_scope(child, |i| {
             i.call_value(
                 body,
-                vec![Cap::of_in(CapKind::Io, child, i.world.current)],
+                vec![Cap::of_in(CapKind::Io, child, i.world.current.clone())],
                 loc,
             )
         });
+        self.world.scopes.remove(child);
         match ran {
             Ok(v) => Ok(self.result(Ok(v))),
             Err(Flow::Fail(f)) => {

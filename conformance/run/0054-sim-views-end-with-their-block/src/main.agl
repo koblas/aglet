@@ -1,0 +1,207 @@
+module app
+
+import std.fs
+import std.net
+import std.stream
+import std.time
+
+// A narrowed `Fs` or `Net` lives as long as something can use it (design
+// 926, Part E): made in a loop, returned from a function, chosen by a
+// branch, nested, used by a deferred call, and left by `break`,
+// `continue`, `return`, `?` and a caught trap. What was opened through one
+// outlives it. A build frees each, so it may have no view left at its end
+// and may use none too late.
+// The caller's, whichever it is.
+fn pick(f: Fs, n: Int) -> Fs {
+  if n == 0 {
+    return f.dir("a")
+  }
+  return match n {
+    1 => f.dir("b").read_only(),
+    2 => f,
+    _ => f.dir("a").dir("deep"),
+  }
+}
+
+// Leaves two loops with a view in hand; those of the passes before go.
+fn first_with(f: Fs, name: String) -> Fs {
+  for d in ["a", "b", "a/deep"] {
+    var k = 0
+    while f.dir(d).stat(name).is_ok() && k < 2 {
+      let found = f.dir(d)
+      if k == 1 {
+        return found
+      }
+      k = k + 1
+    }
+  }
+  return f
+}
+
+fn down(f: Fs, n: Int) -> Fs {
+  if n == 0 {
+    f
+  } else {
+    down(f.dir("."), n - 1)
+  }
+}
+
+// A reader opened through a view of this frame.
+fn reader(f: Fs) -> Result<stream.Reader<fs.File>, fs.Error | Cancelled> {
+  let d = f.dir("a").read_only()
+  return d.open("f.txt")
+}
+
+fn writer(f: Fs) -> Result<stream.Writer<fs.File>, fs.Error | Cancelled> {
+  f.dir("b").create("made.txt")
+}
+
+// `?` leaves with the error of the second read.
+fn both(f: Fs) -> Result<String, fs.Error | stream.Error | Cancelled> {
+  let a = f.dir("a").read_string("f.txt")?
+  let b = f.dir("none").read_string("f.txt")?
+  return Ok(f"{a}{b}")
+}
+
+fn note(f: Fs, text: String) {
+  match f.write_string("note.txt", content: text) {
+    _ => {},
+  }
+}
+
+// The deferred call uses the view as the function ends.
+fn deferred(f: Fs) -> Int {
+  let d = f.dir("b")
+  defer note(d, "from a deferred call")
+  return 1
+}
+
+fn through(f: Fs, g: fn(Fs) -> Fs) -> Result<String, fs.Error | Cancelled> {
+  g(f).read_string("f.txt")
+}
+
+fn sub(f: Fs) -> Fs {
+  f.dir("a")
+}
+
+fn boom(io: Io, i: Int) -> Int {
+  let d = io.fs.dir("a")
+  let r = match d.read_string("f.txt") {
+    Ok(s) => s.len(),
+    Err(_) => 0,
+  }
+  return 9223372036854775807 + r + i
+}
+
+fn loops(io: Io) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  var read = 0
+  for i in 0..<200 {
+    let d = io.fs.dir(if i % 2 == 0 { "a" } else { "b" })
+    if i % 3 == 0 {
+      continue
+    }
+    if i == 190 {
+      break
+    }
+    read = read + d.read_string("f.txt")?.len()
+  }
+  for (k, _) in Map.from([("a", 1), ("b", 2)]) {
+    read = read + io.fs.dir(k).read_string("f.txt")?.len()
+  }
+  io.console.print(f"loops: {read}")?
+  return Ok(())
+}
+
+fn port(n: Net) -> String {
+  match n.only(hosts: ["Svc.test", "svc.test"]).connect(host: "SVC.test", port: 7000) {
+    Ok(_) => "connected",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(_) => "not connected",
+  }
+}
+
+fn nets(io: Io) -> Result<(), Cancelled> {
+  // The listener outlives the view it was opened through.
+  match io.net.only(hosts: ["svc.test"]).listen(host: "svc.test", port: 7000) {
+    Err(_) => io.console.print("no listener")?,
+    Ok(l) => {
+      for i in 0..<3 {
+        let n = io.net.only(hosts: ["svc.test", f"h{i}.test"])
+        let nested = port(n.only(hosts: ["other.test"]))
+        io.console.print(f"{port(n)}, then {nested}")?
+        match l.accept() {
+          Ok(_) => {},
+          Err(_) => io.console.print("not accepted")?,
+        }
+      }
+    },
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  io.fs.make_dir("a")?
+  io.fs.make_dir("a/deep")?
+  io.fs.make_dir("b")?
+  io.fs.write_string("f.txt", content: "top")?
+  io.fs.write_string("a/f.txt", content: "in a\n")?
+  io.fs.write_string("a/deep/f.txt", content: "deep")?
+  io.fs.write_string("b/f.txt", content: "in b")?
+  io.fs.write_string("b/only.txt", content: "found")?
+  loops(io)?
+  for i in 0..<4 {
+    let f = pick(io.fs, i)
+    let s = f.read_string("f.txt")?.trim()
+    io.console.print(f"pick {i}: {s}")?
+  }
+  let f = first_with(io.fs, "only.txt")
+  io.console.print(f.read_string("only.txt")?)?
+  io.console.print(down(io.fs.dir("b"), 5).read_string("f.txt")?)?
+  let r = reader(io.fs)?
+  let w = writer(io.fs)?
+  for i in 0..<50 {
+    let d = io.fs.dir(f"x{i}")
+    if d.stat("f.txt").is_ok() {
+      io.console.print("no such file")?
+    }
+  }
+  io.console.print(r.read_line()?.or("nothing"))?
+  r.close()
+  w.write_string("written")?
+  w.finish()?
+  io.console.print(io.fs.dir("b").read_string("made.txt")?)?
+  match both(io.fs) {
+    Ok(s) => io.console.print(s)?,
+    Err(e) => io.console.print(f"both: {e}")?,
+  }
+  let n = deferred(io.fs)
+  let noted = io.fs.dir("b").read_string("note.txt")?
+  io.console.print(f"{n}: {noted}")?
+  io.console.print(through(io.fs, sub)?.trim())?
+  for i in 0..<20 {
+    let d = io.fs.dir("b")
+    match io.isolate(fn(w) { boom(w, i) }) {
+      Ok(_) => io.console.print("no trap")?,
+      Err(_) => {},
+    }
+    if i == 19 {
+      io.console.print(d.read_string("f.txt")?)?
+    }
+  }
+  let lens = io.group(fn(g) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+    let t = g.spawn(fn(t) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+      let d = t.fs.dir("a")
+      t.clock.sleep(time.ms(5))?
+      return Ok(d.read_string("f.txt")?.len())
+    })
+    let u = g.spawn(fn(t) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+      let d = t.fs.dir("b").read_only()
+      t.clock.sleep(time.ms(5))?
+      return Ok(d.read_string("f.txt")?.len())
+    })
+    return Ok(t.join()? + u.join()?)
+  })?
+  io.console.print(f"tasks: {lens}")?
+  nets(io)?
+  return Ok(())
+}

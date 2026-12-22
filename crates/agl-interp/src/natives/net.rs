@@ -16,7 +16,7 @@ use crate::host::net as host_net;
 use crate::host::poll::{Dir, Level};
 use crate::sched::{Chan, End, HostWait, NetWait, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Text, Value, field_index};
-use crate::world::{Listening, World};
+use crate::world::{Listening, World, WorldRef};
 use agl_ir::Loc;
 use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
@@ -72,7 +72,7 @@ pub(crate) struct SimListener {
     rx: Arc<End>,
     key: (String, u16),
     /// The world it listens in (TS-R1).
-    world: u32,
+    world: WorldRef,
 }
 
 /// The body of a task a serve loop starts for one connection or request:
@@ -304,11 +304,9 @@ fn reset(i: &Interp<'_>) -> Eval<Value> {
     error(i, "Net", vec![cause])
 }
 
-/// A channel of no bound with the two ends given, as weak references.
-fn chan(world: &mut World, tx: Weak<End>, rx: Weak<End>) -> Eval<u32> {
-    let Ok(id) = u32::try_from(world.sched.chans.len()) else {
-        return internal("too many channels");
-    };
+/// Makes the channel [`World::new_chan`] numbered, of no bound, with the
+/// two ends given as weak references.
+fn chan(world: &mut World, tx: Weak<End>, rx: Weak<End>) {
     world.sched.chans.push(Chan {
         cap: usize::MAX,
         buf: VecDeque::new(),
@@ -318,15 +316,14 @@ fn chan(world: &mut World, tx: Weak<End>, rx: Weak<End>) -> Eval<u32> {
         receivers: rx,
         timer: None,
     });
-    Ok(id)
 }
 
 /// One direction of a connection: its write and read sides.
 fn pipe(world: &mut World) -> Eval<(SimOut, SimIn)> {
-    let id = u32::try_from(world.sched.chans.len()).unwrap_or(u32::MAX);
+    let id = world.new_chan()?;
     let tx = Arc::new(End { chan: id });
     let rx = Arc::new(End { chan: id });
-    chan(world, Arc::downgrade(&tx), Arc::downgrade(&rx))?;
+    chan(world, Arc::downgrade(&tx), Arc::downgrade(&rx));
     Ok((
         SimOut { tx },
         SimIn {
@@ -344,7 +341,7 @@ pub(crate) fn close_listener(world: &mut World, l: &Listener) {
     let Listener::Sim(l) = l else {
         return;
     };
-    let was = world.switch(l.world);
+    let was = world.switch(l.world.clone());
     if world
         .listeners
         .get(&l.key)
@@ -720,10 +717,12 @@ impl Interp<'_> {
         let resp = self.in_scope(child, |i| {
             i.call_value(
                 &handler,
-                vec![Cap::of_in(CapKind::Io, child, i.world.current), req],
+                vec![Cap::of_in(CapKind::Io, child, i.world.current.clone()), req],
                 loc,
             )
-        })?;
+        });
+        self.world.scopes.remove(child);
+        let resp = resp?;
         if self.world.blocked(net.scope) {
             return Ok(self.cancelled());
         }
@@ -751,10 +750,10 @@ impl Interp<'_> {
     /// `Err` holds an `http.Error` or `Cancelled`: the handler trapped,
     /// or the serve ended first, gives `Connect(Reset)` (NS-5).
     fn request(&mut self, backlog: u32, scope: u32, req: Value, loc: Loc) -> Got<Value> {
-        let id = u32::try_from(self.world.sched.chans.len()).unwrap_or(u32::MAX);
-        let tx = Arc::new(End { chan: id });
-        let rx = Arc::new(End { chan: id });
-        let reply = chan(&mut self.world, Arc::downgrade(&tx), Arc::downgrade(&rx))?;
+        let reply = self.world.new_chan()?;
+        let tx = Arc::new(End { chan: reply });
+        let rx = Arc::new(End { chan: reply });
+        chan(&mut self.world, Arc::downgrade(&tx), Arc::downgrade(&rx));
         let item = Value::Tuple(Arc::new(vec![req, Value::Sender(tx)]));
         self.world.sched.chan(backlog)?.buf.push_back(item);
         loop {
@@ -809,17 +808,17 @@ impl Interp<'_> {
                 vec![Value::string(&why)],
             )?));
         }
-        let id = u32::try_from(self.world.sched.chans.len()).unwrap_or(u32::MAX);
+        let id = self.world.new_chan()?;
         let rx = Arc::new(End { chan: id });
-        let chan = chan(&mut self.world, Weak::new(), Arc::downgrade(&rx))?;
+        chan(&mut self.world, Weak::new(), Arc::downgrade(&rx));
         self.world
             .listeners
-            .insert(key.clone(), Listening { chan, http });
+            .insert(key.clone(), Listening { chan: id, http });
         Ok(Ok(self.world.alloc(Res::Listener(Listener::Sim(
             SimListener {
                 rx,
                 key,
-                world: self.world.current,
+                world: self.world.current.clone(),
             },
         )))))
     }
@@ -1065,7 +1064,7 @@ impl Interp<'_> {
         let ran: Eval<()> = loop {
             match self.accept(l.0, io, loc) {
                 Ok(Accepted::Conn(item)) => {
-                    if let Err(e) = self.start_task(g, body.clone(), vec![item], loc) {
+                    if let Err(e) = self.start_detached(g, body.clone(), vec![item], loc) {
                         break Err(e);
                     }
                 }
@@ -1273,7 +1272,8 @@ mod tests {
         let mut w = World::new(0);
         let key = ("svc.test".to_string(), 7000);
         let rx = Arc::new(End { chan: 0 });
-        let id = chan(&mut w, Weak::new(), Arc::downgrade(&rx)).map_err(|_| "chan")?;
+        let id = w.new_chan().map_err(|_| "chan")?;
+        chan(&mut w, Weak::new(), Arc::downgrade(&rx));
         w.listeners.insert(
             key.clone(),
             Listening {
@@ -1289,14 +1289,14 @@ mod tests {
         let l = w.alloc(Res::Listener(Listener::Sim(SimListener {
             rx,
             key,
-            world: 0,
+            world: WorldRef::default(),
         })));
         w.sweep();
         assert_eq!(w.listeners.len(), 1);
         drop(l);
         w.sweep();
         assert!(w.listeners.is_empty());
-        assert!(w.sched.chan(id).map_err(|_| "chan")?.buf.is_empty());
+        assert_eq!(w.sched.chans.held(), 0, "its channel went with it");
         Ok(())
     }
 

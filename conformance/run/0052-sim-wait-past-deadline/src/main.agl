@@ -1,0 +1,55 @@
+module app
+
+import std.task
+import std.time
+
+// A `join`, a group's end and a `task.each` go on waiting for their tasks
+// after the deadline over them has passed (DOC-SPEC 11 Groups; design
+// 926): the passed deadline is no longer something the clock can stop at,
+// so it goes on to the end of each task's shielded sleep.
+fn slow(io: Io) -> Bool {
+  return match io.shielded(time.seconds(1), fn(s) { s.clock.sleep(time.ms(300)) }) {
+    Finished(r) => r.is_ok(),
+    TimedOut => false,
+  }
+}
+
+fn joined(io: Io) -> Bool {
+  return io.group(fn(g) {
+    let t = g.spawn(fn(x) { slow(x) })
+    return t.join()
+  })
+}
+
+fn ended(io: Io) -> Int {
+  return io.group(fn(g) {
+    let t = g.spawn(fn(x) { slow(x) })
+    t.cancel()
+    return 1
+  })
+}
+
+fn each(io: Io) -> Int {
+  let items = [1, 2]
+  return task.each(io, items, fn(x, i) { slow(x) }, limit: 1).len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = io.clock.now()
+  let a = match io.within(time.ms(10), joined) {
+    Finished(_) => "finished",
+    TimedOut => "timed out",
+  }
+  io.console.print(f"join: {a} after {io.clock.now().since(start).to_ms()} ms")?
+  let b = match io.within(time.ms(10), ended) {
+    Finished(_) => "finished",
+    TimedOut => "timed out",
+  }
+  io.console.print(f"group: {b} after {io.clock.now().since(start).to_ms()} ms")?
+  let c = match io.within(time.ms(10), each) {
+    Finished(_) => "finished",
+    TimedOut => "timed out",
+  }
+  io.console.print(f"each: {c} after {io.clock.now().since(start).to_ms()} ms")?
+  return Ok(())
+}

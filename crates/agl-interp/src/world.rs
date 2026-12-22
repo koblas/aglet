@@ -8,15 +8,19 @@
 //! state with [`World::real`] set, whose clock follows the host's and
 //! whose `Rand` reads the operating system's entropy.
 
+use crate::slots::Slots;
 use crate::value::{Kind, ResId, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Weak};
 
 /// How many foreign resource handles have been dropped in the process: a
 /// hint, so the eager walk looks for a dead one only after one may have
 /// died (design 275). Runs elsewhere only make it look in vain.
 pub(crate) static FOREIGN_DROPS: AtomicUsize = AtomicUsize::new(0);
+
+/// The least [`World::given`] holds before it is looked through.
+const GIVEN_ROOM: usize = 64;
 
 /// Nanoseconds from 1970-01-01T00:00:00Z to the virtual clock's start,
 /// 2000-01-01T00:00:00Z (decision SM-3).
@@ -223,6 +227,34 @@ pub(crate) struct Side {
     stand_ins: BTreeMap<u32, StandIn>,
     rand: Option<Rand>,
     listeners: BTreeMap<(String, u16), Listening>,
+    handle: Weak<SideId>,
+}
+
+/// The number of a second world: its place in [`World::others`].
+#[derive(Debug)]
+struct SideId(u32);
+
+impl Drop for SideId {
+    fn drop(&mut self) {
+        crate::sched::HANDLE_DROPS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Which world a capability, a file writer or a listener acts on: the
+/// test's (the default), or a second one, which lives as long as one of
+/// these names it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct WorldRef(Option<Arc<SideId>>);
+
+impl WorldRef {
+    fn id(&self) -> Option<u32> {
+        self.0.as_ref().map(|s| s.0)
+    }
+
+    /// Whether it is the test's own world.
+    pub(crate) fn is_test(&self) -> bool {
+        self.0.is_none()
+    }
 }
 
 #[derive(Debug)]
@@ -230,7 +262,9 @@ pub(crate) struct World {
     /// Virtual nanoseconds since 1970 (the instant's representation).
     pub(crate) now: i128,
     pub(crate) start: i128,
-    pub(crate) scopes: Vec<Scope>,
+    /// The scopes something still runs in: each goes with the body or the
+    /// record it was made for.
+    pub(crate) scopes: Slots<Scope>,
     pub(crate) files: BTreeMap<String, Node>,
     pub(crate) env: BTreeMap<String, String>,
     /// The `env.Platform` a test set; Linux on X64 when none.
@@ -247,13 +281,12 @@ pub(crate) struct World {
     /// The stand-in `testing.stand_in` registered for each foreign
     /// function, by its id (decisions SI-1 to SI-3).
     pub(crate) stand_ins: BTreeMap<u32, StandIn>,
-    /// The second worlds `t.simulated` made, world `k` at `k - 1`; while
-    /// world `k` is [`World::current`], its state and the test's have
+    /// The second worlds `t.simulated` made that something still names;
+    /// while one is [`World::current`], its state and the test's have
     /// traded places (DOC-SPEC 11; decision TS-R1).
-    pub(crate) others: Vec<Side>,
-    /// The world whose state the per-world fields hold now: 0 for the
-    /// test's.
-    pub(crate) current: u32,
+    pub(crate) others: Slots<Side>,
+    /// The world whose state the per-world fields hold now.
+    pub(crate) current: WorldRef,
     /// Whether the running test is an integration test, whose foreign
     /// calls run compiled and so are not built here (decision SI-5).
     pub(crate) integration: bool,
@@ -261,21 +294,22 @@ pub(crate) struct World {
     /// The stream readers, writers and memory sources, connections and
     /// listeners made so far, by the index a `Value::Res` holds (designs
     /// 044 and 048).
-    pub(crate) res: Vec<ResSlot>,
+    pub(crate) res: Slots<ResSlot>,
     /// The indexes of the slots of `res` that may still need the release
     /// walk, in allocation order: each slot that holds a resource or whose
-    /// handle is held. A slot leaves it once both are gone, so the walk
-    /// costs what is live, not what was ever made (#223). Ids are never
-    /// reused.
+    /// handle is held. Once both are gone the slot goes, so the walk
+    /// costs what is live, not what was ever made (#223).
     pub(crate) live_res: Vec<u32>,
     /// The foreign slots of `res` neither released nor given away to a
     /// stand-in (design 275). Only the eager walk frees them, never
     /// [`World::sweep`]; while it is empty, each point of that walk costs
     /// one compare.
     pub(crate) live_foreign: BTreeSet<u32>,
-    /// How many foreign slots were given away and not given back: while
-    /// none is, a stand-in's result is not searched for one.
-    pub(crate) given: usize,
+    /// The foreign slots given away and not given back: while there is
+    /// none, a stand-in's result is not searched for one.
+    pub(crate) given: BTreeSet<u32>,
+    /// How many `given` holds before those no handle reaches are let go.
+    given_room: usize,
     /// [`FOREIGN_DROPS`] when the eager walk last looked.
     foreign_seen: usize,
     /// The open listeners and `http.serve` endpoints, by lower-case host
@@ -313,15 +347,17 @@ impl World {
     pub(crate) fn new(seed: u64) -> Self {
         let mut files = BTreeMap::new();
         files.insert(String::new(), Node::Dir { modified: EPOCH });
+        let mut scopes = Slots::new();
+        scopes.push(Scope {
+            parent: None,
+            deadline: None,
+            cancelled: false,
+            shield: false,
+        });
         World {
             now: EPOCH,
             start: EPOCH,
-            scopes: vec![Scope {
-                parent: None,
-                deadline: None,
-                cancelled: false,
-                shield: false,
-            }],
+            scopes,
             files,
             env: BTreeMap::new(),
             platform: None,
@@ -331,14 +367,15 @@ impl World {
             programs: BTreeMap::new(),
             hosts: BTreeMap::new(),
             stand_ins: BTreeMap::new(),
-            others: Vec::new(),
-            current: 0,
+            others: Slots::new(),
+            current: WorldRef::default(),
             integration: false,
             rand: Rand::Sim(SplitMix64::new(seed)),
-            res: Vec::new(),
+            res: Slots::new(),
             live_res: Vec::new(),
             live_foreign: BTreeSet::new(),
-            given: 0,
+            given: BTreeSet::new(),
+            given_room: GIVEN_ROOM,
             foreign_seen: 0,
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(seed),
@@ -480,7 +517,7 @@ impl World {
         World {
             now: 0,
             start: 0,
-            scopes: Vec::new(),
+            scopes: Slots::new(),
             files: BTreeMap::new(),
             env: BTreeMap::new(),
             platform: None,
@@ -490,14 +527,15 @@ impl World {
             programs: BTreeMap::new(),
             hosts: BTreeMap::new(),
             stand_ins: BTreeMap::new(),
-            others: Vec::new(),
-            current: 0,
+            others: Slots::new(),
+            current: WorldRef::default(),
             integration: false,
             rand: Rand::Sim(SplitMix64::new(0)),
-            res: Vec::new(),
+            res: Slots::new(),
             live_res: Vec::new(),
             live_foreign: BTreeSet::new(),
-            given: 0,
+            given: BTreeSet::new(),
+            given_room: GIVEN_ROOM,
             foreign_seen: 0,
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(0),
@@ -509,37 +547,38 @@ impl World {
         }
     }
 
-    /// A new second world seeded with `seed` (`t.simulated`): its number.
-    pub(crate) fn add_world(&mut self, seed: u64) -> u32 {
+    /// A new second world seeded with `seed` (`t.simulated`). Those nothing
+    /// names any more go first, so a loop that makes one a pass holds one.
+    pub(crate) fn add_world(&mut self, seed: u64) -> WorldRef {
+        self.sweep();
+        let id = self.others.next_id().unwrap_or(u32::MAX);
+        let side = Arc::new(SideId(id));
         let mut files = BTreeMap::new();
         files.insert(String::new(), Node::Dir { modified: self.now });
         self.others.push(Side {
             files,
             rand: Some(Rand::Sim(SplitMix64::new(seed))),
+            handle: Arc::downgrade(&side),
             ..Side::default()
         });
-        u32::try_from(self.others.len()).unwrap_or(u32::MAX)
+        WorldRef(Some(side))
     }
 
-    /// Makes world `k`'s state the one the per-world fields hold, and
+    /// Makes world `to`'s state the one the per-world fields hold, and
     /// returns the world that held them, for the caller to switch back.
-    pub(crate) fn switch(&mut self, k: u32) -> u32 {
-        let was = self.current;
-        if was != k {
+    pub(crate) fn switch(&mut self, to: WorldRef) -> WorldRef {
+        let (was, now) = (self.current.id(), to.id());
+        if was != now {
             self.trade(was);
-            self.trade(k);
-            self.current = k;
+            self.trade(now);
         }
-        was
+        std::mem::replace(&mut self.current, to)
     }
 
-    /// Swaps the per-world fields with world `k`'s side; the test's world
-    /// has none.
-    fn trade(&mut self, k: u32) {
-        let Some(side) = (k as usize)
-            .checked_sub(1)
-            .and_then(|i| self.others.get_mut(i))
-        else {
+    /// Swaps the per-world fields with side `k`; the test's world has
+    /// none.
+    fn trade(&mut self, k: Option<u32>) {
+        let Some(side) = k.and_then(|k| self.others.get_mut(k as usize)) else {
             return;
         };
         std::mem::swap(&mut self.files, &mut side.files);
@@ -567,26 +606,28 @@ impl World {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
+        let id = self.scopes.next_id().unwrap_or(u32::MAX);
         self.scopes.push(Scope {
             parent: Some(parent),
             deadline,
             cancelled: false,
             shield: false,
         });
-        u32::try_from(self.scopes.len() - 1).unwrap_or(0)
+        id
     }
 
     /// A shielded child of `parent` (DOC-SPEC 11): its deadline is `limit`
     /// from now, its own, and nothing above it reaches it.
     pub(crate) fn shielded(&mut self, parent: u32, limit: i128) -> u32 {
         self.sync();
+        let id = self.scopes.next_id().unwrap_or(u32::MAX);
         self.scopes.push(Scope {
             parent: Some(parent),
             deadline: Some(self.now.saturating_add(limit.max(0))),
             cancelled: false,
             shield: true,
         });
-        u32::try_from(self.scopes.len() - 1).unwrap_or(0)
+        id
     }
 
     /// Cancels `scope`, and so its descendants up to a shield. Whether it
@@ -836,7 +877,8 @@ pub(crate) fn debug_duration(ns: i128) -> String {
 impl World {
     /// A new slot holding `r`, and the program's handle of it.
     pub(crate) fn alloc(&mut self, r: crate::natives::stream::Res) -> Arc<ResId> {
-        let id = u32::try_from(self.res.len()).unwrap_or(u32::MAX);
+        self.make_room();
+        let id = self.res.next_id().unwrap_or(u32::MAX);
         let h = Arc::new(ResId(id, Kind::Std));
         self.res.push(ResSlot {
             res: Some(r),
@@ -847,19 +889,27 @@ impl World {
     }
 
     /// Puts resource `r` back in slot `id` after a call held it. Should
-    /// its handle have gone meanwhile, the slot rejoins the walk, so the
-    /// resource is still released.
+    /// its handle have gone meanwhile, the slot rejoins the walk, made
+    /// again if the walk let it go, so the resource is still released.
     pub(crate) fn put_back(&mut self, id: u32, r: crate::natives::stream::Res) {
         if let Some(slot) = self.res.get_mut(id as usize) {
             slot.res = Some(r);
             if slot.handle.strong_count() == 0 {
                 self.live_res.push(id);
             }
+        } else {
+            let slot = ResSlot {
+                res: Some(r),
+                handle: Weak::new(),
+            };
+            self.res.restore(id, slot);
+            self.live_res.push(id);
         }
     }
 
     /// The release walk (design 048, #204): frees each slot whose handle
-    /// no copy holds and runs its abandon action, until none is left. A
+    /// no copy holds and runs its abandon action, and each channel and
+    /// cell no handle reaches with what it holds, until none is left. A
     /// resource held by another (a reader over a reader) is freed in the
     /// round after its owner. Runs at every scheduling decision and before
     /// a lookup that a released resource could change, so no switch point
@@ -867,22 +917,28 @@ impl World {
     /// abandon action here runs program code, so their order cannot be
     /// seen. It visits only the slots of `live_res` (#223).
     pub(crate) fn sweep(&mut self) {
+        let mut look = self.sched.handle_dropped();
         loop {
+            // A task first: what it left may be a channel's last handle.
+            let tasks = look && self.free_unheld_tasks();
+            // So may a second world's stand-in.
+            let unnamed = |s: &Side| s.handle.strong_count() == 0;
+            let sides = look && !self.others.take_where(unnamed).is_empty();
+            let unheld = (look && self.sched.free_unheld()) || tasks || sides;
+            look = true;
             let mut freed = Vec::new();
             let res = &mut self.res;
             self.live_res.retain(|id| {
-                let Some(slot) = res.get_mut(*id as usize) else {
-                    return false;
-                };
-                if slot.handle.strong_count() > 0 {
+                if res
+                    .get(*id as usize)
+                    .is_some_and(|s| s.handle.strong_count() > 0)
+                {
                     return true;
                 }
-                if let Some(r) = slot.res.take() {
-                    freed.push(r);
-                }
+                freed.extend(res.remove(*id).and_then(|s| s.res));
                 false
             });
-            if freed.is_empty() {
+            if freed.is_empty() && !unheld {
                 return;
             }
             for r in freed {
@@ -909,7 +965,7 @@ impl World {
     /// the program's handle of it (design 275), made at `made`. It never
     /// joins `live_res`.
     pub(crate) fn alloc_foreign(&mut self, ty: agl_ir::TypeId, made: agl_ir::Loc) -> Arc<ResId> {
-        let id = u32::try_from(self.res.len()).unwrap_or(u32::MAX);
+        let id = self.res.next_id().unwrap_or(u32::MAX);
         let h = Arc::new(ResId(id, Kind::Foreign));
         self.res.push(ResSlot {
             res: Some(crate::natives::stream::Res::Foreign { ty, made }),
@@ -935,9 +991,24 @@ impl World {
     /// Foreign slot `id` given to a stand-in, which is C (decision SH-4):
     /// no abandon action runs for it until a stand-in gives it back.
     pub(crate) fn give_away(&mut self, id: u32) {
-        if self.live_foreign.remove(&id) {
-            self.given += 1;
+        if !self.live_foreign.remove(&id) {
+            return;
         }
+        if self.given.len() >= self.given_room {
+            // One no handle reaches cannot come back.
+            let res = &mut self.res;
+            self.given.retain(|g| {
+                let held = res
+                    .get(*g as usize)
+                    .is_some_and(|s| s.handle.strong_count() > 0);
+                if !held {
+                    res.remove(*g);
+                }
+                held
+            });
+            self.given_room = GIVEN_ROOM.max(2 * self.given.len());
+        }
+        self.given.insert(id);
     }
 
     /// Foreign slot `id`, given away, returned by a stand-in: live again.
@@ -945,7 +1016,7 @@ impl World {
         if self.foreign_ty(id).is_none() || !self.live_foreign.insert(id) {
             return;
         }
-        self.given = self.given.saturating_sub(1);
+        self.given.remove(&id);
     }
 
     /// Releases live foreign slot `id` for its abandon action: its type
@@ -954,8 +1025,7 @@ impl World {
         if !self.live_foreign.remove(&id) {
             return None;
         }
-        let slot = self.res.get_mut(id as usize)?;
-        match slot.res.take() {
+        match self.res.remove(id)?.res {
             Some(crate::natives::stream::Res::Foreign { ty, made }) => Some((ty, made)),
             _ => None,
         }
@@ -1011,6 +1081,34 @@ mod tests {
             Some(7_070_836_379_803_831_727)
         );
         assert_eq!(r.int(3, 2), None);
+    }
+
+    // A second world goes once no capability, writer or listener names it
+    // (design 926, Part E), and never while its state is swapped in.
+    #[test]
+    fn a_second_world_goes_with_its_last_name() {
+        let mut w = World::new(1);
+        for seed in 0..100 {
+            drop(w.add_world(seed));
+        }
+        assert_eq!((w.others.held(), w.others.peak()), (1, 1));
+
+        let k = w.add_world(7);
+        let fs = k.clone();
+        let was = w.switch(k);
+        w.env.insert("K".into(), "v".into());
+        w.sweep();
+        assert_eq!(w.others.held(), 1);
+        let k = w.switch(was);
+        assert!(w.env.is_empty(), "the test's world is back");
+        drop(k);
+        w.sweep();
+        assert_eq!(w.others.held(), 1, "a view of it still names it");
+        let was = w.switch(fs);
+        assert_eq!(w.env.len(), 1);
+        drop(w.switch(was));
+        w.sweep();
+        assert_eq!(w.others.held(), 0);
     }
 
     #[test]
@@ -1097,14 +1195,14 @@ mod tests {
         let (ia, ib) = (a.0, b.0);
         w.foreign_dropped();
         w.give_away(ia);
-        assert_eq!(w.given, 1);
+        assert_eq!(w.given.len(), 1);
         drop(a);
         assert!(w.foreign_dropped(), "a handle's drop is seen");
         assert_eq!(w.dead_foreign(), None, "a given-away slot is C's");
         w.revive(ia);
-        assert_eq!(w.given, 0);
+        assert!(w.given.is_empty());
         w.revive(ia);
-        assert_eq!(w.given, 0, "a live slot is not revived twice");
+        assert!(w.given.is_empty(), "a live slot is not revived twice");
         assert_eq!(w.dead_foreign(), Some(ia));
         drop(b);
         assert_eq!(w.dead_foreign(), Some(ib), "the newest slot first");

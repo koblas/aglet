@@ -7,8 +7,9 @@
 //! and its drop function go on a worklist that the outermost release
 //! drains, drop then free, so a long chain frees in constant stack
 //! (BK-21). The counters behind `AGL_RT_STATS` live here (BK-20): `live`
-//! objects, `copies` made because a buffer or node was shared, and every
-//! `alloc`. With the stats on, a freed object is quarantined, its count
+//! objects, `copies` made because a buffer or node was shared, every
+//! `alloc`, and the `tasks` whose records are held, with their peak
+//! (design 926). With the stats on, a freed object is quarantined, its count
 //! poisoned and its memory never reused, so a retain or release of it is
 //! a count error rather than a write into reused memory.
 
@@ -38,6 +39,10 @@ pub(crate) type Drop = Option<extern "C" fn(*mut u8)>;
 static LIVE: AtomicI64 = AtomicI64::new(0);
 static COPIES: AtomicI64 = AtomicI64::new(0);
 static ALLOCS: AtomicI64 = AtomicI64::new(0);
+static TASKS: AtomicI64 = AtomicI64::new(0);
+static TASKS_PEAK: AtomicI64 = AtomicI64::new(0);
+static VIEWS: AtomicI64 = AtomicI64::new(0);
+static VIEWS_PEAK: AtomicI64 = AtomicI64::new(0);
 static CHECKED: AtomicBool = AtomicBool::new(false);
 
 /// The worklist of objects whose last owner went.
@@ -56,13 +61,51 @@ pub(crate) fn check() {
     CHECKED.store(true, Ordering::Relaxed);
 }
 
-/// `live`, `copies` and `allocs`.
-pub(crate) fn stats() -> [i64; 3] {
-    [
-        LIVE.load(Ordering::Relaxed),
-        COPIES.load(Ordering::Relaxed),
-        ALLOCS.load(Ordering::Relaxed),
-    ]
+/// The counters `AGL_RT_STATS` writes, each beside its name's place in
+/// `lib.rs`'s `STAT_NAMES`: `live`, `copies`, `allocs`, `tasks`,
+/// `tasks-peak` and `views-peak`.
+pub(crate) fn stats() -> [i64; 6] {
+    [&LIVE, &COPIES, &ALLOCS, &TASKS, &TASKS_PEAK, &VIEWS_PEAK].map(|n| n.load(Ordering::Relaxed))
+}
+
+/// One more in `now`, whose most yet is `peak`. One worker makes and frees
+/// what they count, so no other write comes between.
+// reason: the unit tests build without the scheduler's entry points.
+#[cfg_attr(test, allow(dead_code))]
+fn one_more(now: &AtomicI64, peak: &AtomicI64) {
+    let n = now.load(Ordering::Relaxed) + 1;
+    now.store(n, Ordering::Relaxed);
+    if n > peak.load(Ordering::Relaxed) {
+        peak.store(n, Ordering::Relaxed);
+    }
+}
+
+/// A narrowed capability was made (`view`).
+// reason: as for [`one_more`].
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn view_made() {
+    one_more(&VIEWS, &VIEWS_PEAK);
+}
+
+/// A narrowed capability was freed.
+// reason: as for [`one_more`].
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn view_gone() {
+    VIEWS.store(VIEWS.load(Ordering::Relaxed) - 1, Ordering::Relaxed);
+}
+
+/// A spawned task's record was made.
+// reason: as for [`one_more`].
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn task_made() {
+    one_more(&TASKS, &TASKS_PEAK);
+}
+
+/// A spawned task's record was freed.
+// reason: as for [`one_more`].
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn task_gone() {
+    TASKS.store(TASKS.load(Ordering::Relaxed) - 1, Ordering::Relaxed);
 }
 
 /// A new counted object of `n` bytes; the caller writes its count.

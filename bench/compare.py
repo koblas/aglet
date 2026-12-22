@@ -18,7 +18,8 @@ exits 1 when any regressed past its bound:
 
 CPU time, not wall time, is judged: it moves less with a shared runner's
 load. Two results from separate runs (--base) are judged the same way but
-are noisier than an A/B run on one machine.
+are noisier than an A/B run on one machine. A metric only one side has, such
+as a load added since the base ran, is not judged.
 """
 
 import argparse
@@ -34,9 +35,13 @@ RULES = {
     "rps_c1": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c50": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c50p16": (False, 0.30, 0.0, "{:,.0f}"),
+    "rps_c400": (False, 0.30, 0.0, "{:,.0f}"),
+    "rps_c50idle400": (False, 0.30, 0.0, "{:,.0f}"),
     "calls_c1": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c50": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c50p16": (True, 0.10, 0.1, "{:.2f}"),
+    "calls_c400": (True, 0.10, 0.1, "{:.2f}"),
+    "calls_c50idle400": (True, 0.10, 0.1, "{:.2f}"),
 }
 # Shown for context, never judged.
 SHOWN = {"wall_s": "{:.3f} s"}

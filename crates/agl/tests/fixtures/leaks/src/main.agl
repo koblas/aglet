@@ -1,0 +1,402 @@
+// What `tests/leaks.rs` runs (design 926, Part D): `LOAD ROUNDS` does one
+// thing ROUNDS times and keeps nothing from one round to the next, so
+// what the program holds must not grow with ROUNDS.
+module app
+
+import std.http
+import std.net
+import std.stream
+import std.task
+import std.time
+
+fn echo(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let got = r.read(max: 16)
+  r.close()
+  let sent = match got {
+    Ok(Some(b)) => w.write(b).is_ok(),
+    _ => false,
+  }
+  if sent {
+    match w.finish() {
+      _ => {},
+    }
+  } else {
+    match w.finish() {
+      _ => {},
+    }
+  }
+}
+
+// Traps on every connection.
+fn boom(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  match r.read(max: 16) {
+    Ok(Some(b)) => io.log.info(f"{9223372036854775807 + b.len()}"),
+    _ => {},
+  }
+  r.close()
+  match w.finish() {
+    _ => {},
+  }
+}
+
+// One connection: a byte out, what comes back read, and the reader
+// closed before the end, so the host's port is free again at once.
+fn ask(n: Net, port: net.Port) {
+  match n.connect(host: "127.0.0.1", port: port) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string("*").is_ok() && w.flush().is_ok()
+      if sent {
+        match r.read(max: 16) {
+          _ => {},
+        }
+      }
+      r.close()
+      match w.finish() {
+        _ => {},
+      }
+    },
+    Err(_) => {},
+  }
+}
+
+fn serve(io: Io, rounds: Int, handler: fn(Io, take net.Conn) -> ()) {
+  match io.net.listen(host: "127.0.0.1", port: 0) {
+    Err(_) => {},
+    Ok(l) => {
+      let port = l.port()
+      io.group(fn(g) {
+        let server = g.spawn(fn(t) { net.serve(t, take l, handler).is_ok() })
+        for _ in 0..<rounds {
+          ask(g.io.net, port)
+        }
+        server.cancel()
+      })
+    },
+  }
+}
+
+fn http_get(io: Io, rounds: Int) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let server = g.spawn(fn(t) {
+      http.serve(t, host: "127.0.0.1", port: 17001, handler: fn(hio, q) { http.text(200, "x") })
+        .is_ok()
+    })
+    g.io.clock.sleep(time.ms(50))?
+    for i in 0..<rounds {
+      match http.get(g.io.net, f"http://127.0.0.1:17001/{i}") {
+        _ => {},
+      }
+    }
+    server.cancel()
+    return Ok(())
+  })
+}
+
+fn readers(io: Io, rounds: Int; lines: Bool) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    for _ in 0..<rounds {
+      let r = stream.Reader.over(take stream.memory("a\nb\n".to_bytes()))
+      if lines {
+        let rx = g.lines(take r)
+        while let Some(_) = rx.recv(g.io)? {}
+      } else {
+        let rx = g.chunks(take r, max: 2)
+        while let Some(_) = rx.recv(g.io)? {}
+      }
+    }
+    return Ok(())
+  })
+}
+
+fn tasks(io: Io, rounds: Int, load: String) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    for i in 0..<rounds {
+      match load {
+        "join" => {
+          let t = g.spawn(fn(tio) { f"{i}" })
+          match t.join() {
+            _ => {},
+          }
+        },
+        // Cancelled while it sleeps.
+        "cancel" => {
+          let t = g.spawn(fn(tio) { tio.clock.sleep(time.ms(5)).is_ok() })
+          g.io.checkpoint()?
+          t.cancel()
+          g.io.checkpoint()?
+        },
+        // Cancelled once it ended, its value one that holds storage.
+        "cancel-late" => {
+          let t = g.spawn(fn(tio) { [f"{i}"] })
+          g.io.clock.sleep(time.us(1))?
+          t.cancel()
+        },
+        // Its value holds a handle, whose release a program can see.
+        "cancel-handle" => {
+          let t = g.spawn(fn(tio) { task.locked(tio, i) })
+          t.cancel()
+          g.io.checkpoint()?
+        },
+        // Neither joined nor cancelled before its block ends.
+        "abandon" => {
+          let t = g.spawn(fn(tio) { tio.checkpoint().is_ok() })
+          g.io.checkpoint()?
+          if i < 0 {
+            t.cancel()
+          }
+        },
+        // The same once it ended, its value one that holds a handle.
+        _ => {
+          let t = g.spawn(fn(tio) { task.locked(tio, i) })
+          g.io.clock.sleep(time.us(1))?
+          if i < 0 {
+            t.cancel()
+          }
+        },
+      }
+    }
+    return Ok(())
+  })
+}
+
+fn over(n: Int) -> Int {
+  9223372036854775807 + n
+}
+
+// A body that goes on starting tasks after one trapped, each of which
+// traps too: only the first is reported.
+fn traps(io: Io, rounds: Int) {
+  let r = io.isolate(fn(w) {
+    w.group(fn(g) {
+      for i in 0..<rounds {
+        let t = g.spawn(fn(tio) { over(i + 1) })
+        match g.io.checkpoint() {
+          _ => {},
+        }
+        if i < 0 {
+          t.cancel()
+        }
+      }
+    })
+  })
+  match r {
+    _ => {},
+  }
+}
+
+fn waits(io: Io, rounds: Int, load: String) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  for i in 0..<rounds {
+    match load {
+      "after" => {
+        match tx.send(io, i) {
+          _ => {},
+        }
+        select {
+          _ = rx.recv(io) => {},
+          _ = io.clock.after(time.hours(1)).recv(io) => {},
+        }?
+      },
+      "within" => {
+        match io.within(time.hours(1), fn(w) { w.checkpoint().is_ok() }) {
+          _ => {},
+        }
+        match io.shielded(time.hours(1), fn(w) { w.checkpoint().is_ok() }) {
+          _ => {},
+        }
+      },
+      "group" => {
+        let n = io.group(fn(g) {
+          g.spawn(fn(t) { i })
+            .join()
+        })
+        if n != i {
+          return Ok(())
+        }
+      },
+      "each" => {
+        let ys = task.each(io, [1, 2, 3], fn(t, x) { f"{x}" }, limit: 2)
+        if ys.len() != 3 {
+          return Ok(())
+        }
+      },
+      "isolate" => {
+        match io.isolate(fn(w) { over(rounds) }) {
+          _ => {},
+        }
+      },
+      "channel" => {
+        let (a, b) = task.channel<String>(io, capacity: 1)
+        match a.send(io, "x") {
+          _ => {},
+        }
+        match b.recv(io)? {
+          _ => {},
+        }
+      },
+      "locked" => {
+        let c = task.locked(io, [i])
+        match c.read(io) {
+          _ => {},
+        }
+      },
+      "stream" => {
+        let r = stream.Reader.over(take stream.memory("a\nb\n".to_bytes()))
+        match r.read_line() {
+          _ => {},
+        }
+        r.close()
+      },
+      "only" => {
+        match io.net.only(hosts: [f"h{i % 3}"]).connect(host: "x", port: 1) {
+          _ => {},
+        }
+      },
+      "dir" => {
+        match io.fs.dir(f"d{i}").read_string("f") {
+          _ => {},
+        }
+      },
+      "fs" => {
+        match io.fs.write_string("leaks.txt", content: "text") {
+          _ => {},
+        }
+        match io.fs.read_string("leaks.txt") {
+          _ => {},
+        }
+      },
+      "proc" => {
+        match io.proc.run("true", args: [], stdin: Bytes.empty()) {
+          _ => {},
+        }
+      },
+      _ => return Ok(()),
+    }
+  }
+  return Ok(())
+}
+
+fn there(f: Fs) -> Bool {
+  f.stat("f").is_ok()
+}
+
+// Two views a call, one of them the caller's.
+fn narrowed(f: Fs, i: Int) -> Fs {
+  if there(f.dir("a")) {
+    return f
+  }
+  return f.dir(f"d{i}").read_only()
+}
+
+fn narrowed_trap(io: Io, i: Int) -> Int {
+  let d = narrowed(io.fs, i)
+  return if there(d) { 0 } else { over(i + 1) }
+}
+
+// Keeps its view to itself.
+fn looked(f: Fs, i: Int) -> Int {
+  let d = f.dir(f"d{i}")
+  return if there(d) { 1 } else { 0 }
+}
+
+fn next(f: Fs, i: Int; rounds: Int) -> Option<Int> {
+  if i < rounds && !there(f) {
+    Some(i)
+  } else {
+    None
+  }
+}
+
+// Makes a view or more a pass of each form of loop, in its head, its body
+// and what it calls.
+fn views(io: Io, rounds: Int, load: String) {
+  var i = 0
+  match load {
+    "view-while" => {
+      while i < rounds && !there(io.fs.dir("w")) {
+        i = i + 1
+      }
+    },
+    "view-while-let" => {
+      while let Some(n) = next(io.fs.dir("w"), i, rounds: rounds) {
+        i = n + 1
+      }
+    },
+    "view-list" => {
+      for k in Seq.range(from: 0, to: rounds).to_list() {
+        if there(narrowed(io.fs, k)) {
+          break
+        }
+      }
+    },
+    "view-map" => {
+      for (k, _) in Map.from(Seq.range(from: 0, to: rounds).to_list().enumerate()) {
+        if there(io.fs.dir(f"d{k}")) {
+          break
+        }
+      }
+    },
+    "view-seq" => {
+      for k in Seq.range(from: 0, to: rounds) {
+        if there(io.fs.dir(f"d{k}")) {
+          continue
+        }
+      }
+    },
+    "view-call" => {
+      for k in 0..<rounds {
+        if looked(io.fs, k) > 0 {
+          break
+        }
+      }
+    },
+    "view-value" => {
+      let f = narrowed
+      for k in 0..<rounds {
+        if there(f(io.fs, k)) {
+          break
+        }
+      }
+    },
+    _ => {
+      for k in 0..<rounds {
+        match io.isolate(fn(w) { narrowed_trap(w, k) }) {
+          _ => {},
+        }
+      }
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let load = args.get(0).or("")
+  let rounds = Int.parse(args.get(1).or("")).or(0)
+  match load {
+    "serve" => serve(io, rounds, echo),
+    "trap" => serve(io, rounds, boom),
+    "http" => http_get(io, rounds)?,
+    "lines" => readers(io, rounds, lines: true)?,
+    "chunks" => readers(io, rounds, lines: false)?,
+    "join" => tasks(io, rounds, load)?,
+    "cancel" => tasks(io, rounds, load)?,
+    "cancel-late" => tasks(io, rounds, load)?,
+    "cancel-handle" => tasks(io, rounds, load)?,
+    "abandon" => tasks(io, rounds, load)?,
+    "abandon-late" => tasks(io, rounds, load)?,
+    "abandon-trap" => traps(io, rounds),
+    "view-while" => views(io, rounds, load),
+    "view-while-let" => views(io, rounds, load),
+    "view-list" => views(io, rounds, load),
+    "view-map" => views(io, rounds, load),
+    "view-seq" => views(io, rounds, load),
+    "view-call" => views(io, rounds, load),
+    "view-value" => views(io, rounds, load),
+    "view-trap" => views(io, rounds, load),
+    _ => waits(io, rounds, load)?,
+  }
+  io.console.print("done")?
+  return Ok(())
+}
