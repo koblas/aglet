@@ -1,0 +1,36 @@
+module sieve
+
+import std.list
+
+// The sieve of Eratosthenes over a List of Bool: indexed reads and writes
+// into one large list. Prints the count of primes up to n and their sum
+// modulo 1000000007.
+fn sieve(n: Int) -> (Int, Int) {
+  var composite = list.repeat(false, count: (n + 1).max(0))
+  var count = 0
+  var sum = 0
+  var p = 2
+  while p <= n {
+    if composite.get(p) == Some(false) {
+      count = count + 1
+      sum = (sum + p) % 1000000007
+      var m = p * p
+      while m <= n {
+        let _ = composite.replace(m, true)
+        m = m + p
+      }
+    }
+    p = p + 1
+  }
+  return (count, sum)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(text) => Int.parse(text).or(1000000),
+    None => 1000000,
+  }
+  let (count, sum) = sieve(n)
+  io.console.print(f"{count} {sum}")?
+  return Ok(())
+}

@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["2000000"], "what": "build, split, upper-case and join text of 2M generated words"}

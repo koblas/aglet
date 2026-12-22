@@ -1,0 +1,103 @@
+module tasks
+
+import std.task
+
+// A ring of 100 tasks passes a token round `n` times through channels of
+// capacity one, then a fan-out of tasks in one group each sums a slice of
+// `100 * n` generated numbers and sends the sum to a collector task through
+// a channel. Prints the token's last value and the fan-in sum.
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+// One task of the ring: it passes each token on one further until the
+// token reaches `stop`, then passes the stop on once and ends with it.
+fn hop(io: Io, inbox: Receiver<Int>, outbox: Sender<Int>, stop: Int)
+  -> Result<Int, task.Closed | Cancelled>
+{
+  while let Some(v) = inbox.recv(io)? {
+    if v >= stop {
+      outbox.send(io, v)?
+      return Ok(v)
+    }
+    outbox.send(io, v + 1)?
+  }
+  return Ok(0)
+}
+
+// `k` tasks, task `i` reading channel `i` and writing channel `i + 1`, the
+// last writing channel 0. The first token is put in channel 0 before the
+// tasks start; its buffer of one takes it without waiting.
+fn ring(io: Io, n: Int) -> Result<Int, task.Closed | Cancelled> {
+  let k = 100
+  let (first_tx, first_rx) = task.channel<Int>(io, capacity: 1)
+  var nodes: List<(Receiver<Int>, Sender<Int>)> = []
+  var inbox = first_rx
+  for _ in 1..<k {
+    let (tx, rx) = task.channel<Int>(io, capacity: 1)
+    nodes.push((inbox, tx))
+    inbox = rx
+  }
+  nodes.push((inbox, first_tx))
+  first_tx.send(io, 0)?
+  let ends = task.each(io, nodes, fn(t, (from, to)) { hop(t, from, to, k * n) }, limit: 100)
+  var token = 0
+  for e in ends {
+    token = token.max(e?)
+  }
+  return Ok(token)
+}
+
+fn sum_slice(io: Io, part: List<Int>, out: Sender<Int>) -> Result<(), task.Closed | Cancelled> {
+  var s = 0
+  for v in part {
+    s = s + v
+  }
+  out.send(io, s)?
+  return Ok(())
+}
+
+fn collect(io: Io, inbox: Receiver<Int>, count: Int) -> Result<Int, Cancelled> {
+  var total = 0
+  for _ in 0..<count {
+    total = total + inbox.recv(io)?.or(0)
+  }
+  return Ok(total)
+}
+
+// The fan-out: one task per slice of 1000 numbers, all started at once in
+// one group, each sending its sum to a collector task through a channel.
+fn fan(io: Io, n: Int) -> Result<Int, task.Closed | Cancelled> {
+  var data: List<Int> = []
+  var x = 42
+  for _ in 0..<n {
+    x = next(x)
+    data.push(x)
+  }
+  let width = 1000
+  let parts = (n + width - 1) / width
+  var slices: List<List<Int>> = []
+  for p in 0..<parts {
+    slices.push(data.slice(from: p * width, to: p * width + width))
+  }
+  let (tx, rx) = task.channel<Int>(io, capacity: 16)
+  return io.group(fn(g) -> Result<Int, task.Closed | Cancelled> {
+    let collector = g.spawn(fn(t) { collect(t, rx, parts) })
+    let sent = task.each(g.io, slices, fn(t, part) { sum_slice(t, part, tx) }, limit: parts.max(1))
+    for r in sent {
+      r?
+    }
+    return Ok(collector.join()?)
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let n = match args.first() {
+    Some(a) => Int.parse(a).or(1000),
+    None => 1000,
+  }
+  let token = ring(io, n)?
+  let total = fan(io, n * 100)?
+  io.console.print(f"{token} {total}")?
+  return Ok(())
+}

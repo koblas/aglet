@@ -1,0 +1,65 @@
+module strings
+
+import std.string
+
+// Builds text from `n` words chosen by the suite's generator, eight to a
+// line, splits it back into lines and words, upper-cases every word and
+// joins it again. Prints the final length and a rolling hash of it.
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(a) => Int.parse(a).or(1000),
+    None => 1000,
+  }
+  let vocab = [
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "foxtrot",
+    "golf",
+    "hotel",
+    "india",
+    "juliet",
+    "kilo",
+    "lima",
+    "mike",
+    "november",
+    "oscar",
+    "papa",
+  ]
+  var x = 42
+  var lines: List<String> = []
+  var line: List<String> = []
+  for _ in 0..<n {
+    x = next(x)
+    line.push(vocab.get(x / 65536 % 16).or(""))
+    if line.len() == 8 {
+      lines.push(string.join(line, separator: " "))
+      line = []
+    }
+  }
+  if line.len() > 0 {
+    lines.push(string.join(line, separator: " "))
+  }
+  let text = string.join(lines, separator: "\n")
+  var out: List<String> = []
+  for l in text.lines() {
+    var up: List<String> = []
+    for w in l.split(" ") {
+      up.push(w.upper())
+    }
+    out.push(string.join(up, separator: " "))
+  }
+  let result = string.join(out, separator: "\n")
+  var h = 0
+  for c in result.scalars() {
+    h = (h * 31 + c) % 1000000007
+  }
+  io.console.print(f"{result.len()} {h}")?
+  return Ok(())
+}

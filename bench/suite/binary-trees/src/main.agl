@@ -1,0 +1,51 @@
+module binary_trees
+
+// Binary trees: build and walk many complete trees, so the time is
+// allocation and reference counting. The size is the deepest tree.
+type Tree =
+  | Leaf
+  | Node(l: Tree, r: Tree)
+
+fn make(depth: Int) -> Tree {
+  if depth == 0 {
+    Node(l: Leaf, r: Leaf)
+  } else {
+    Node(l: make(depth - 1), r: make(depth - 1))
+  }
+}
+
+fn check(t: Tree) -> Int {
+  match t {
+    Leaf => 0,
+    Node(l, r) => 1 + check(l) + check(r),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(s) => Int.parse(s).or(16),
+    None => 16,
+  }
+  let min_depth = 4
+  let max_depth = if n < min_depth + 2 { min_depth + 2 } else { n }
+  var sum = check(make(max_depth + 1))
+  let long_lived = make(max_depth)
+  var depth = min_depth
+  while depth <= max_depth {
+    var iterations = 1
+    var k = 0
+    while k < max_depth - depth + min_depth {
+      iterations = iterations * 2
+      k = k + 1
+    }
+    var nodes = 0
+    for _ in 0..<iterations {
+      nodes = nodes + check(make(depth))
+    }
+    sum = sum + nodes * depth
+    depth = depth + 2
+  }
+  sum = sum + check(long_lived)
+  io.console.print(f"{sum}")?
+  return Ok(())
+}
