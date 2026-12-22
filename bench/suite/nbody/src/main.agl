@@ -1,0 +1,152 @@
+module nbody
+
+import std.math
+
+// The classic n-body simulation of the Jovian planets: Float arithmetic and
+// square roots. The five bodies live in one flat List<Float>, seven slots a
+// body: x, y, z, vx, vy, vz, mass. Prints the final energy to 9 decimal
+// places.
+let solar_mass: Float = 4.0 * math.pi * math.pi
+
+let days_per_year: Float = 365.24
+
+fn at(b: List<Float>, i: Int) -> Float {
+  b.get(i).or(0.0)
+}
+
+fn add(b: mut List<Float>, i: Int, d: Float) {
+  let _ = b.replace(i, at(b, i) + d)
+}
+
+fn advance(b: mut List<Float>, dt: Float) {
+  let n = b.len() / 7
+  for i in 0..<n {
+    let bi = i * 7
+    for j in i + 1..<n {
+      let bj = j * 7
+      let dx = at(b, bi) - at(b, bj)
+      let dy = at(b, bi + 1) - at(b, bj + 1)
+      let dz = at(b, bi + 2) - at(b, bj + 2)
+      let d2 = dx * dx + dy * dy + dz * dz
+      let dist = d2.sqrt()
+      let mag = dt / (d2 * dist)
+      let mi = at(b, bi + 6) * mag
+      let mj = at(b, bj + 6) * mag
+      add(mut b, bi + 3, -dx * mj)
+      add(mut b, bi + 4, -dy * mj)
+      add(mut b, bi + 5, -dz * mj)
+      add(mut b, bj + 3, dx * mi)
+      add(mut b, bj + 4, dy * mi)
+      add(mut b, bj + 5, dz * mi)
+    }
+  }
+  for i in 0..<n {
+    let bi = i * 7
+    add(mut b, bi, dt * at(b, bi + 3))
+    add(mut b, bi + 1, dt * at(b, bi + 4))
+    add(mut b, bi + 2, dt * at(b, bi + 5))
+  }
+}
+
+fn energy(b: List<Float>) -> Float {
+  var e = 0.0
+  let n = b.len() / 7
+  for i in 0..<n {
+    let bi = i * 7
+    let m = at(b, bi + 6)
+    let vx = at(b, bi + 3)
+    let vy = at(b, bi + 4)
+    let vz = at(b, bi + 5)
+    e = e + 0.5 * m * (vx * vx + vy * vy + vz * vz)
+    for j in i + 1..<n {
+      let bj = j * 7
+      let dx = at(b, bi) - at(b, bj)
+      let dy = at(b, bi + 1) - at(b, bj + 1)
+      let dz = at(b, bi + 2) - at(b, bj + 2)
+      let dist = (dx * dx + dy * dy + dz * dz).sqrt()
+      e = e - m * at(b, bj + 6) / dist
+    }
+  }
+  return e
+}
+
+// The value to 9 decimal places, rounded half away from zero, written the
+// same way as the Go program writes it.
+fn fixed9(v: Float) -> String {
+  let sign = if v < 0.0 { "-" } else { "" }
+  let scaled = (v.abs() * 1000000000.0).round().or(0)
+  let whole = scaled / 1000000000
+  var frac = f"{scaled % 1000000000}"
+  while frac.len() < 9 {
+    frac = f"0{frac}"
+  }
+  return f"{sign}{whole}.{frac}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let steps = match args.first() {
+    Some(text) => Int.parse(text).or(1000),
+    None => 1000,
+  }
+  let dpy = days_per_year
+  var b = [
+    // Sun
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    solar_mass,
+    // Jupiter
+    4.84143144246472090e0,
+    -1.16032004402742839e0,
+    -1.03622044471123109e-1,
+    1.66007664274403694e-3 * dpy,
+    7.69901118419740425e-3 * dpy,
+    -6.90460016972063023e-5 * dpy,
+    9.54791938424326609e-4 * solar_mass,
+    // Saturn
+    8.34336671824457987e0,
+    4.12479856412430479e0,
+    -4.03523417114321381e-1,
+    -2.76742510726862411e-3 * dpy,
+    4.99852801234917238e-3 * dpy,
+    2.30417297573763929e-5 * dpy,
+    2.85885980666130812e-4 * solar_mass,
+    // Uranus
+    1.28943695621391310e1,
+    -1.51111514016986312e1,
+    -2.23307578892655734e-1,
+    2.96460137564761618e-3 * dpy,
+    2.37847173959480950e-3 * dpy,
+    -2.96589568540237556e-5 * dpy,
+    4.36624404335156298e-5 * solar_mass,
+    // Neptune
+    1.53796971148509165e1,
+    -2.59193146099879641e1,
+    1.79258772950371181e-1,
+    2.68067772490389322e-3 * dpy,
+    1.62824170038242295e-3 * dpy,
+    -9.51592254519715870e-5 * dpy,
+    5.15138902046611451e-5 * solar_mass,
+  ]
+  // Offset the sun's momentum so the system's total is zero.
+  var px = 0.0
+  var py = 0.0
+  var pz = 0.0
+  for i in 0..<b.len() / 7 {
+    let bi = i * 7
+    px = px + at(b, bi + 3) * at(b, bi + 6)
+    py = py + at(b, bi + 4) * at(b, bi + 6)
+    pz = pz + at(b, bi + 5) * at(b, bi + 6)
+  }
+  let _ = b.replace(3, -px / solar_mass)
+  let _ = b.replace(4, -py / solar_mass)
+  let _ = b.replace(5, -pz / solar_mass)
+  for _ in 0..<steps {
+    advance(mut b, 0.01)
+  }
+  io.console.print(fixed9(energy(b)))?
+  return Ok(())
+}

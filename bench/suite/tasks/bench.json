@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["1000"], "what": "a ring of 100 tasks passing a token 100k times, then a fan-out of 100 tasks"}
