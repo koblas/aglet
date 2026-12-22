@@ -9,8 +9,7 @@
 //! (BK-2), and for its `Rand`, `arc4random_buf` (macOS) or `getrandom`
 //! (AR-25). The emitted module
 //! supplies `agl_program_main`, the location table `agl_locs`, the call
-//! limit `agl_calls_limit`, `main`'s stack size `agl_stack_bytes`, the
-//! heap limit tasks are charged against `agl_heap_bytes` (TK-13a), and
+//! limit `agl_calls_limit`, `main`'s stack size `agl_stack_bytes`, and
 //! which `Io` `main` gets: `agl_simulated`, `agl_seed` and
 //! `agl_trace_path` (design 715).
 //! A counted object is freed when its last owner goes (`count`, design
@@ -133,7 +132,6 @@ unsafe extern "C" {
     static agl_locs: [*const u8; 0];
     static agl_calls_limit: i64;
     static agl_stack_bytes: i64;
-    static agl_heap_bytes: i64;
     static agl_simulated: u8;
     static agl_seed: i64;
     static agl_trace_path: *const u8;

@@ -129,6 +129,7 @@ deadline, on a job (Done when 1–2; no AGL surface reaches a bare descriptor be
 - No host-wait counter: a decision scans live tasks for a host wait, gated on a poller existing, so a killed parked task cannot leak a count.
 - A helper job reads until a `\n` or the end; bytes past the line stay in `buf`.
 - 1249 became a deadline over a group with `join`; the trap form moved to 1252, and 1250's reader reports from a `shielded` scope, since a cancelled scope cannot print.
+- Amended by AR-82 (#911): built code polls with timeout 0 once 32 decisions or about 1 ms have passed while tasks are ready, not at every decision, and drains a full batch of events.
 
 ## Seen, not filed
 - agl-rt `stream::tests` (`a_top_up_over_one_byte_fills_is_linear_and_in_order`, `a_stepped_reader_dropped_mid_member_leaves_nothing_live`) fail on Linux in Docker when run with the whole crate, also on 81f624f5; each passes alone (shared count stats across parallel tests).

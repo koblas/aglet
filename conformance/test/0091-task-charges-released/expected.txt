@@ -1,5 +1,0 @@
-ok    app.test_waves_give_back_their_charge
-ok    app.test_cancelled_waves_give_back_their_charge
-ok    app.test_reader_waves_give_back_their_charge
-
-3 tests: 3 passed, 0 failed

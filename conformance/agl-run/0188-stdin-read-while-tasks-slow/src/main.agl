@@ -1,0 +1,60 @@
+module app
+
+import std.stream
+import std.time
+
+fn burn(n: Int) -> Int {
+  var x = 0
+  for i in 1..=n {
+    x = (x + i) % 1000003
+  }
+  return x
+}
+
+fn spin(io: Io) -> Result<(), stream.Error | Cancelled> {
+  for {
+    if burn(700000) == -1 {
+      io.console.print("never")?
+    }
+    io.clock.sleep(time.ms(0))?
+  }
+  return Ok(())
+}
+
+// A task that works a few milliseconds between switches is ready at
+// every switch. A line that arrives while it runs is still read within
+// 24 of its switches: the scheduler looks at the host once about a
+// millisecond has passed, not only after 32 switches (AR-82). `main`
+// times one stretch of that work first, so the deadline scales with the
+// host's speed. Standard input stays empty until the program prints
+// `waiting` (AR-80).
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let start = g.io.clock.now()
+    if burn(700000) == -1 {
+      g.io.console.print("never")?
+    }
+    let switch = g.io.clock.now().since(start)
+    let two = switch + switch
+    let four = two + two
+    let eight = four + four
+    let deadline = eight + eight + eight
+    let a = g.spawn(fn(t) { spin(t) })
+    g.io.console.print("waiting")?
+    let r = g.io
+      .within(deadline, fn(inner) -> Result<(), stream.Error | Cancelled> {
+        match inner.console.read_line()? {
+          Some(line) => inner.console.print(f"[{line}]")?,
+          None => inner.console.print("end")?,
+        }
+        return Ok(())
+      })
+    match r {
+      Finished(_) => g.io.console.print("read in time")?,
+      TimedOut => g.io.console.print("timed out")?,
+    }
+    a.cancel()
+    return Ok(())
+  })?
+  return Ok(())
+}

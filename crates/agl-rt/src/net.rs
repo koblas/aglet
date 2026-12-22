@@ -416,8 +416,12 @@ fn setup(fd: i32) -> i32 {
         let fl = fcntl(fd, F_GETFL);
         fl >= 0 && fcntl(fd, F_SETFL, fl | c::O_NONBLOCK) == 0
     } && crate::poll::cloexec(fd);
+    // macOS refuses the option with `EINVAL` on a socket the peer reset
+    // before it was accepted. That socket is still handed on: its first
+    // read gives `Reset`, and `SIGPIPE` is ignored for the whole run, so
+    // a write to it raises nothing either.
     #[cfg(target_os = "macos")]
-    let ok = ok && set_int(fd, c::SO_NOSIGPIPE, 1);
+    let ok = ok && (set_int(fd, c::SO_NOSIGPIPE, 1) || crate::poll::errno() == c::EINVAL);
     if ok { 0 } else { crate::poll::errno() }
 }
 
@@ -1644,6 +1648,26 @@ mod tests {
         // SAFETY: room for 8 bytes.
         let n = unsafe { recv(fd, buf.as_mut_ptr(), buf.len(), 0) };
         assert!(n <= 0, "no bytes came");
+        close_fd(fd);
+    }
+
+    #[test]
+    fn a_connection_reset_before_its_accept_is_set_up() {
+        use std::os::fd::{AsRawFd, IntoRawFd};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let peer = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        // The client aborts before the server accepts.
+        close_reset(peer.into_raw_fd());
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        // SAFETY: libc `accept` on a listening socket, no address wanted.
+        let fd =
+            unsafe { super::accept(l.as_raw_fd(), core::ptr::null_mut(), core::ptr::null_mut()) };
+        assert!(fd >= 0, "accepted");
+        // The case the fix is for: the host refuses the option here.
+        #[cfg(target_os = "macos")]
+        assert!(!set_int(fd, c::SO_NOSIGPIPE, 1), "the reset has landed");
+        assert_eq!(setup(fd), 0, "a reset socket is still set up");
         close_fd(fd);
     }
 

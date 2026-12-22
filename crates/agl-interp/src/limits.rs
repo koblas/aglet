@@ -109,9 +109,9 @@ pub(crate) struct Budget {
     heap_base: usize,
     /// Steps taken since the run began.
     steps: u64,
-    /// What the run's live spawned tasks hold, counted with the heap: each
-    /// one's fixed charge and the host stack it touched past the floor,
-    /// held until it ends (`Sched::charged`; decisions TK-13, TK-13a).
+    /// Host stack the run's spawned tasks have touched, counted with the
+    /// heap: a task's thread holds its deepest stack until it ends
+    /// (design 045, decision TK-13).
     pub(crate) stacks: usize,
 }
 
@@ -201,7 +201,7 @@ pub(crate) fn show_bytes(bytes: usize) -> String {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
     use std::sync::{Mutex, MutexGuard};
 
@@ -210,7 +210,7 @@ pub(crate) mod tests {
     /// read it run one at a time.
     static HEAP: Mutex<()> = Mutex::new(());
 
-    pub(crate) fn heap_lock() -> MutexGuard<'static, ()> {
+    fn heap_lock() -> MutexGuard<'static, ()> {
         HEAP.lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }

@@ -20,20 +20,15 @@ use crate::value::{Cap, CapKind, Value};
 use crate::world::{Draw as _, SplitMix64, World};
 use agl_ir::{Loc, Program};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 
 /// The host stack of a spawned task. The test's own task runs on the
 /// caller's thread.
 pub(crate) const TASK_STACK: usize = 256 << 20;
 
-/// The host stack a spawned task holds before it is charged by depth: the
-/// floor its fixed charge covers (decision TK-13a).
-pub(crate) const STACK_FLOOR: usize = 16 << 10;
-
-/// What each live spawned task is charged against the heap limit: a 4 KiB
-/// allowance for its record and its stack floor (decision TK-13a).
-pub(crate) const TASK_CHARGE: usize = (4 << 10) + STACK_FLOOR;
+/// The most tasks alive at once; one more traps `OutOfMemory` on every
+/// host (decision TK-13).
+pub(crate) const MAX_TASKS: usize = 1024;
 
 /// One side of a channel. A handle value holds an `Arc` of it, so the
 /// number of live handles is its strong count (IMP-20).
@@ -218,8 +213,8 @@ pub(crate) struct Sched {
     pub(crate) timers: Vec<u32>,
     /// The ready tasks of the last decision, kept to reuse the buffer.
     ready: Vec<u32>,
-    /// The host stack each live spawned task has touched past the floor,
-    /// summed (TK-13, TK-13a).
+    /// The deepest host stack each live spawned task has touched, summed
+    /// (TK-13).
     pub(crate) stacks: usize,
     /// Evaluation steps the test has taken, across its tasks (decision
     /// TL-13).
@@ -267,17 +262,6 @@ impl Sched {
             Some(c) => Ok(c),
             None => internal("an unknown channel"),
         }
-    }
-
-    /// What the live spawned tasks hold against the heap limit: each one's
-    /// fixed charge and its stack past the floor (decision TK-13a). The
-    /// test's own task, id 0, is not charged.
-    pub(crate) fn charged(&self) -> usize {
-        let main = usize::from(self.live.first() == Some(&0));
-        let spawned = self.live.len().saturating_sub(main);
-        spawned
-            .saturating_mul(TASK_CHARGE)
-            .saturating_add(self.stacks)
     }
 
     /// Records how task `id` ended; it leaves the live set.
@@ -354,66 +338,9 @@ struct Hand {
     woke: Option<Woke>,
 }
 
-/// Task 0 waits for its turn on [`Baton::turn`]; each spawned task waits
-/// on a condition variable of its own in [`Turns`].
 pub(crate) struct Baton {
     hand: Mutex<Hand>,
     turn: Condvar,
-}
-
-type Held<'b> = std::sync::MutexGuard<'b, Hand>;
-
-/// The spawned tasks' side of the baton, made at a test's first spawn so
-/// a test that spawns nothing holds no more heap.
-pub(crate) struct Turns {
-    /// The last spawned task whose thread came to wait for its first
-    /// turn, written under the baton's lock. Its spawner waits for it, so
-    /// the allocations a thread makes as it starts are all made before
-    /// the spawner checks the heap again: how many tasks start depends
-    /// only on the program and the limit (decision TK-13a).
-    parked: AtomicU32,
-    /// The condition variable each spawned task waits on, by id: a
-    /// hand-off wakes only its receiver, so thousands of waiting threads
-    /// do not all wake at every switch. Locked only under the baton's
-    /// lock, or alone.
-    by_id: Mutex<Vec<Option<Arc<Condvar>>>>,
-}
-
-impl Turns {
-    /// The condition variable task `id` waits on.
-    fn of(&self, id: u32) -> Eval<Option<Arc<Condvar>>> {
-        match self.by_id.lock() {
-            Ok(v) => Ok(v.get(id as usize).cloned().flatten()),
-            Err(_) => internal("the scheduler's baton broke"),
-        }
-    }
-
-    /// Frees task `id`'s condition variable: it ended, and never waits
-    /// again.
-    fn forget(&self, id: u32) -> Eval<()> {
-        let Ok(mut v) = self.by_id.lock() else {
-            return internal("the scheduler's baton broke");
-        };
-        if let Some(slot) = v.get_mut(id as usize) {
-            *slot = None;
-        }
-        Ok(())
-    }
-
-    /// Gives task `id`, about to start, a condition variable of its own.
-    fn enrol(&self, id: u32) -> Eval<()> {
-        let Ok(mut v) = self.by_id.lock() else {
-            return internal("the scheduler's baton broke");
-        };
-        let at = id as usize;
-        if v.len() <= at {
-            v.resize(at + 1, None);
-        }
-        if let Some(slot) = v.get_mut(at) {
-            *slot = Some(Arc::new(Condvar::new()));
-        }
-        Ok(())
-    }
 }
 
 impl Baton {
@@ -426,52 +353,6 @@ impl Baton {
             }),
             turn: Condvar::new(),
         }
-    }
-
-    fn lock(&self) -> Eval<Held<'_>> {
-        match self.hand.lock() {
-            Ok(h) => Ok(h),
-            Err(_) => internal("the scheduler's baton broke"),
-        }
-    }
-
-    /// Wakes task `id`, holding the baton's lock.
-    fn wake(&self, turns: Option<&Turns>, id: u32) -> Eval<()> {
-        match turns {
-            Some(t) if id != 0 => {
-                if let Some(c) = t.of(id)? {
-                    c.notify_one();
-                }
-            }
-            _ => self.turn.notify_all(),
-        }
-        Ok(())
-    }
-
-    /// Waits, as task `id`, until `done` holds of the hand.
-    fn wait_until<'b>(
-        &'b self,
-        turns: Option<&Turns>,
-        id: u32,
-        mut h: Held<'b>,
-        done: impl Fn(&Hand) -> bool,
-    ) -> Eval<Held<'b>> {
-        let own = match turns {
-            Some(t) if id != 0 => t.of(id)?,
-            _ => None,
-        };
-        let turn = match &own {
-            Some(c) => c.as_ref(),
-            None if id == 0 => &self.turn,
-            None => return internal("a task with no turn"),
-        };
-        while !done(&h) {
-            h = match turn.wait(h) {
-                Ok(h) => h,
-                Err(_) => return internal("the scheduler's baton broke"),
-            };
-        }
-        Ok(h)
     }
 }
 
@@ -499,8 +380,6 @@ pub(crate) struct TaskCtx<'s> {
     pub(crate) id: u32,
     pub(crate) baton: Arc<Baton>,
     pub(crate) threads: &'s dyn SpawnIn<'s>,
-    /// The spawned tasks' turns, from the test's first spawn on.
-    pub(crate) turns: Option<Arc<Turns>>,
 }
 
 /// Everything a new task's thread needs to begin.
@@ -797,39 +676,34 @@ impl<'p> Interp<'p> {
         self.world.sched.task(to)?.state = TState::Running;
         let shared = self.pack();
         let ctx = self.ctx()?;
-        let mut h = ctx.baton.lock()?;
+        let Ok(mut h) = ctx.baton.hand.lock() else {
+            return internal("the scheduler's baton broke");
+        };
         h.running = to;
         h.shared = Some(shared);
         h.woke = Some(woke);
-        ctx.baton.wake(ctx.turns.as_deref(), to)
+        ctx.baton.turn.notify_all();
+        Ok(())
     }
 
     /// Waits until this task holds the baton, and takes the world.
     pub(crate) fn await_turn(&mut self) -> Eval<Woke> {
-        self.wait_turn(false)
-    }
-
-    /// [`Self::await_turn`] for a new task's first turn: it first tells
-    /// its spawner, which holds the baton, that its thread has started.
-    fn wait_turn(&mut self, first: bool) -> Eval<Woke> {
         let me = self.me();
         let ctx = self.ctx()?;
-        let turns = ctx.turns.as_deref();
-        let h = ctx.baton.lock()?;
-        if first && let Some(t) = turns {
-            t.parked.store(me, Ordering::Relaxed);
-            ctx.baton.wake(turns, h.running)?;
+        let Ok(mut h) = ctx.baton.hand.lock() else {
+            return internal("the scheduler's baton broke");
+        };
+        while h.running != me || h.shared.is_none() {
+            h = match ctx.baton.turn.wait(h) {
+                Ok(h) => h,
+                Err(_) => return internal("the scheduler's baton broke"),
+            };
         }
-        let mut h = ctx
-            .baton
-            .wait_until(turns, me, h, |h| h.running == me && h.shared.is_some())?;
         let shared = h.shared.take();
         let woke = h.woke.take().unwrap_or(Woke::Go);
         drop(h);
         if let Some(s) = shared {
             self.unpack(s);
-            // Tasks may have ended while this one waited (TK-13a).
-            self.budget.stacks = self.world.sched.charged();
         }
         Ok(woke)
     }
@@ -964,19 +838,15 @@ impl<'p> Interp<'p> {
         args: Vec<Value>,
         loc: Loc,
     ) -> Eval<u32> {
-        // The new task's charge, and one more free after it (TK-13a).
-        self.budget.stacks = self.world.sched.charged();
-        self.reserve(2, TASK_CHARGE, loc)?;
-        let Some(task) = self.task.as_mut() else {
-            return internal("a spawn outside a test's tasks");
-        };
-        let turns = Arc::clone(task.turns.get_or_insert_with(|| {
-            Arc::new(Turns {
-                parked: AtomicU32::new(0),
-                by_id: Mutex::new(Vec::new()),
-            })
-        }));
-        let ctx = task.clone();
+        let ctx = self.ctx()?.clone();
+        // The test's own task is not counted (TK-13).
+        if self.world.sched.live.len() > MAX_TASKS {
+            return crate::eval::trap(
+                "OutOfMemory",
+                format!("more than {MAX_TASKS} tasks at once"),
+                loc,
+            );
+        }
         let group_scope = self.world.sched.group(g)?.scope;
         let scope = self.world.child(group_scope, None);
         let Ok(id) = u32::try_from(self.world.sched.tasks.len()) else {
@@ -1004,21 +874,12 @@ impl<'p> Interp<'p> {
             budget: self.budget,
             natives: Arc::clone(&self.natives),
         };
-        turns.enrol(id)?;
         if ctx.threads.spawn_task(self.program(), start) {
-            // Its thread's own allocations are made before the heap is
-            // checked again.
-            let h = ctx.baton.lock()?;
-            let parked = |_: &Hand| turns.parked.load(Ordering::Relaxed) == id;
-            drop(ctx.baton.wait_until(Some(&turns), ctx.id, h, parked)?);
-            self.budget.stacks = self.world.sched.charged();
             return Ok(id);
         }
         // The host refused a thread: the one allocation the heap limit
         // does not see.
-        turns.forget(id)?;
         self.world.sched.end(id, Ended::Taken)?;
-        self.budget.stacks = self.world.sched.charged();
         crate::eval::trap("OutOfMemory", "could not start a task", loc)
     }
 
@@ -1026,10 +887,6 @@ impl<'p> Interp<'p> {
     /// the task that killed it, or to the next one picked.
     fn finish(&mut self, outcome: Eval<Value>) -> Eval<()> {
         let me = self.me();
-        // Every path below hands the baton on and waits no more.
-        if let Some(t) = self.ctx()?.turns.as_deref() {
-            t.forget(me)?;
-        }
         let ended = match outcome {
             Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ended::Value(v),
             Err(Flow::Fail(f)) => Ended::Failed(f),
@@ -1040,7 +897,9 @@ impl<'p> Interp<'p> {
             }),
         };
         self.frames.clear();
-        self.release_stack();
+        // The thread ends, and its stack with it.
+        self.world.sched.stacks = self.world.sched.stacks.saturating_sub(self.stack_peak);
+        self.stack_peak = 0;
         // A stop that is not a trap ends the test at once (TK-8).
         if let Ended::Failed(f) = &ended
             && !matches!(f.stop, Stop::Killed | Stop::Trap(..))
@@ -1074,15 +933,6 @@ impl<'p> Interp<'p> {
                 self.hand(0, Woke::Deadlock(lines))
             }
         }
-    }
-
-    /// As the running task's thread ends, gives back its stack past the
-    /// floor; the floor is in the task's fixed charge, which `live` drops
-    /// (TK-13a).
-    fn release_stack(&mut self) {
-        let past = self.stack_peak.saturating_sub(STACK_FLOOR);
-        self.world.sched.stacks = self.world.sched.stacks.saturating_sub(past);
-        self.stack_peak = self.stack_peak.min(STACK_FLOOR);
     }
 
     /// DOC-SPEC 11's deadlock report: one line per task still alive, in id
@@ -1152,7 +1002,7 @@ pub(crate) fn task_main<'s>(prog: &'s Program, start: TaskStart<'s>) {
         loc,
         ..
     } = start;
-    let outcome = match i.wait_turn(true) {
+    let outcome = match i.await_turn() {
         Ok(Woke::Go) => {
             i.scope = scope;
             let mut all = vec![Cap::of(CapKind::Io, scope)];
@@ -1201,7 +1051,6 @@ pub(crate) fn run_as_test<'p, R>(
             id: 0,
             baton: Arc::new(Baton::new()),
             threads: s,
-            turns: None,
         });
         let r = body(&mut t);
         t.kill_all();
@@ -1230,21 +1079,6 @@ mod tests {
         });
         world.sched.live.push(id);
         id
-    }
-
-    // Each live spawned task holds its fixed charge and its stack past the
-    // floor until it ends; the test's own task, id 0, holds none (TK-13a).
-    #[test]
-    fn live_spawned_tasks_hold_their_charge_until_they_end() {
-        let mut w = World::new(1);
-        blocked(&mut w, Wait::Sleep(5));
-        assert_eq!(w.sched.charged(), 0, "the test's own task");
-        let a = blocked(&mut w, Wait::Sleep(5));
-        blocked(&mut w, Wait::Sleep(5));
-        w.sched.stacks = 100;
-        assert_eq!(w.sched.charged(), 2 * TASK_CHARGE + 100);
-        assert!(w.sched.end(a, Ended::Taken).is_ok());
-        assert_eq!(w.sched.charged(), TASK_CHARGE + 100);
     }
 
     // Step 4: with no task ready the clock jumps to the earliest sleeper,
@@ -1534,99 +1368,5 @@ mod tests {
         }
         assert!(matches!(t.decide(), Decision::Run(_)));
         assert!(t.sched.trace.is_empty(), "a test's world records nothing");
-    }
-
-    /// A host that refuses every thread.
-    struct Refuses;
-
-    impl<'s> SpawnIn<'s> for Refuses {
-        fn spawn_task(&'s self, _: &'s Program, _: TaskStart<'s>) -> bool {
-            false
-        }
-    }
-
-    static REFUSES: Refuses = Refuses;
-
-    /// An interpreter running as a test's task 0, with `spawned` live
-    /// spawned tasks and one open group, whose host refuses every thread.
-    fn refusing(prog: &Program, spawned: usize) -> (Interp<'_>, u32) {
-        let mut i = Interp::new(prog, crate::Limits::DEFAULT);
-        let mut w = World::new(1);
-        for _ in 0..=spawned {
-            blocked(&mut w, Wait::Sleep(5));
-        }
-        let scope = w.child(0, None);
-        w.sched.groups.push(GroupRec {
-            scope,
-            tasks: Vec::new(),
-            failure: None,
-            opened: Loc::default(),
-        });
-        i.world = w;
-        i.task = Some(TaskCtx {
-            id: 0,
-            baton: Arc::new(Baton::new()),
-            threads: &REFUSES,
-            turns: None,
-        });
-        (i, 0)
-    }
-
-    fn spawn_trap(i: &mut Interp<'_>, g: u32) -> String {
-        match i.start_task(g, Value::Unit, Vec::new(), Loc::default()) {
-            Ok(id) => format!("started {id}"),
-            Err(Flow::Fail(Failure {
-                stop: Stop::Trap("OutOfMemory", what),
-                ..
-            })) => what,
-            Err(_) => "another failure".into(),
-        }
-    }
-
-    // The admission rule (TK-13a): with `k` live spawned tasks counting
-    // the new one, a spawn starts only if `(k + 1) × TASK_CHARGE` more
-    // fits. Over 4 MiB free that is the 203rd task, and the 204th traps,
-    // as in a built program (agl-rt's `admit`).
-    #[test]
-    fn a_spawn_starts_only_with_one_more_charge_free_after_it() {
-        assert_eq!(TASK_CHARGE, 20 << 10);
-        let _heap = crate::limits::tests::heap_lock();
-        let prog = Program::default();
-        for (live, want) in [
-            (202, "could not start a task"),
-            (203, "the heap passed its limit"),
-        ] {
-            let (mut i, g) = refusing(&prog, live);
-            let used = i.budget.limits.heap.saturating_sub(i.budget.left());
-            i.budget.limits.heap = used.saturating_add(4 << 20);
-            let got = spawn_trap(&mut i, g);
-            assert!(got.starts_with(want), "{live} live: {got}");
-        }
-    }
-
-    // A spawn whose thread the host refuses traps, and its record leaves
-    // the live set, so its charge is given back (TK-13a).
-    #[test]
-    fn a_refused_thread_gives_its_charge_back() {
-        let prog = Program::default();
-        let (mut i, g) = refusing(&prog, 0);
-        assert_eq!(spawn_trap(&mut i, g), "could not start a task");
-        assert_eq!(i.world.sched.live, [0]);
-        assert_eq!(i.world.sched.charged(), 0);
-        assert_eq!(i.budget.stacks, 0);
-    }
-
-    // A task's end gives back only its stack past the floor, once: the
-    // floor is in its fixed charge (TK-13a).
-    #[test]
-    fn an_ending_task_gives_back_its_stack_past_the_floor() {
-        let prog = Program::default();
-        let mut i = Interp::new(&prog, crate::Limits::DEFAULT);
-        i.stack_peak = STACK_FLOOR + 1000;
-        i.world.sched.stacks = 1000 + 300;
-        i.release_stack();
-        assert_eq!(i.world.sched.stacks, 300);
-        i.release_stack();
-        assert_eq!(i.world.sched.stacks, 300, "given back once");
     }
 }
