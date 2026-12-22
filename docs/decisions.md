@@ -1887,6 +1887,7 @@ Spike choices for the compiled backend, from the second G2 spike. No conformance
 | RU-6 | How the base counts for `call-arguments-overlapping` | As the last argument, passed by read | `check/1554-update-base-checks` |
 | RU-7 | Which mistake is reported when an update has several | One per call, the first of: no update form, a resource type, fields that do not fit, every field written, a base of another type | `check/1557-update-one-report` |
 | RU-8 | Whether std and prelude records have the form | Yes, where their constructor can be called: section 7 says "record types", with no exception | `check/0164-record-update`, `agl-run/0194-record-update` |
+
 ## No poisoned `Locked`, and `Trap.raise` (design 935; #935, DOC-SPEC 9 and 11, rev 858)
 
 DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name it no longer hold:
