@@ -1,0 +1,25 @@
+# Experiment 2 (#921): a throwaway spike in its own workspace, so the aglet
+# gate never builds it and the default toolchain does not change.
+[workspace]
+
+[package]
+name = "one-or-two"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+agl = { path = "../../crates/agl" }
+agl-interp = { path = "../../crates/agl-interp" }
+agl-ir = { path = "../../crates/agl-ir" }
+agl-llvm = { path = "../../crates/agl-llvm" }
+libc = "0.2"
+
+[features]
+default = ["compiled"]
+# The compiled paths. Without it the binary does not load LLVM: that build is
+# the interpreter's, which would otherwise be charged for the load.
+compiled = []
+
+[profile.release]
+debug = "line-tables-only"
