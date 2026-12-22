@@ -29,9 +29,11 @@ bench/run.py --agl target/release/agl --out results.json
 
 `run.py` builds every benchmark with the `agl` given and with Go, runs each program once per round
 (`--runs`, default 5) and prints a table of medians: AGL time, AGL build time, Go time and the ratio.
+The `±` beside a time is half the range of its rounds, as a percentage of the median.
 `--out` writes every metric as JSON: wall and CPU seconds, peak memory, `agl check` and `agl build`
 seconds, the checksum line, and for `net-pong` requests per second and host calls per request at
-each load. `--only fib,sort` runs a few. It exits 1 when a program fails, or when the AGL and Go
+each load. `rounds` holds what every round measured, in order; `agl check` and the builds are timed
+once and have none. `--only fib,sort` runs a few. It exits 1 when a program fails, or when the AGL and Go
 lines of a benchmark differ.
 
 To measure a change, build `agl` before and after, copy each binary out of `target/`, and pass both:
@@ -47,6 +49,10 @@ program gets. `compare.py` prints what moved and exits 1 when a metric passed it
 is in its docstring): CPU time 15% higher, peak memory 20% higher, build or check 25% higher,
 requests per second 30% lower, or host calls per request 10% higher. `compare.py NEW.json --base
 OLD.json` compares two separate runs, for example two CI artifacts, though less sharply.
+
+It judges medians, and shows the lowest and highest round behind each. In an A/B run, ranges that do
+not meet mean a steady difference, which more rounds will not remove even when it is within its bound;
+ranges that overlap may be noise.
 
 On macOS and Linux, `net-pong` loads `syscalls.c` or `syscalls_linux.c` into the AGL server to
 count its poller polls, blocking waits, filter changes, `recv` and `send`. Those counts barely move
