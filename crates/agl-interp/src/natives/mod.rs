@@ -27,10 +27,10 @@ pub(crate) mod time;
 pub(crate) use net::{Served, served};
 pub(crate) use task::{Pump, pump};
 
+use crate::counted::Counted;
 use crate::eval::{Eval, Interp, fail, internal};
 use crate::value::{Cap, Text, Value};
 use agl_ir::{FloatTy, IntTy, Loc};
-use std::sync::Arc;
 
 /// A native: the interpreter, the owner it was called through (`Int8` for
 /// `Int8.of`), the arguments, and the call's place.
@@ -162,7 +162,7 @@ pub(crate) fn bytes(args: &[Value], i: usize) -> Eval<&Text> {
     }
 }
 
-pub(crate) fn list(args: &[Value], i: usize) -> Eval<&Arc<Vec<Value>>> {
+pub(crate) fn list(args: &[Value], i: usize) -> Eval<&Counted<Vec<Value>>> {
     match arg(args, i)? {
         Value::List(xs) => Ok(xs),
         _ => wrong(),

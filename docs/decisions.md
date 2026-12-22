@@ -1874,3 +1874,13 @@ Spike choices for the compiled backend, from the second G2 spike. No conformance
 | IC-2 | Which packages keep results | Those with 64 KiB of source or more, dependencies included: below that a full check takes about 25 ms | `agl/tests/cli.rs` |
 | IC-3 | What removes old files | A write removes the checker's own files (`check-` and 16 hex digits, and the temporary file of one) in the directory not written for 30 days; any other name stays | `agl/tests/cli.rs` |
 | IC-4 | What kept results may change | Only the time a run takes: the report, its order, the exit status and the lowered program equal a run from scratch, and a missing, damaged or other-version file is an empty one | `agl-check/tests/cache.rs` |
+
+## Memory safety checks (design 940; #940, DOC-SPEC 15 "Memory safety is a property of the runtime", rev 858)
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| MS-1 | Which suite requirement 1 and 2's "every `run` case" names | `conformance/run`, the only suite with a trace. The sanitizer builds also run `agl-run`, which has most of the compiled coverage | `agl/tests/copy_suite.rs` |
+| MS-2 | What "never shares storage" covers in the interpreter that always copies | Storage a program can write or view, and a return trace. Handles (a resource, a channel end, a task, a `Locked`, a capability) keep their identity; closures and `Seq` nodes, never written once made, stay shared. A `for` still takes the items out of the copy it alone owns, and a `mut` argument is moved out and back: no other name can see either | `agl/tests/copy_suite.rs`; unit tests in `agl-interp/src/counted.rs` and `value.rs` |
+| MS-3 | What requirement 4's "every value it allocated" means at a task's end, for a value that outlives the task or that two tasks own | Not built yet. Storage that crosses leaves the task's ledger for the program's, which `main`'s end checks in the program itself, so no task traps for what another still holds | none yet (#940) |
+| MS-4 | A rejecting case for the loop over a changed collection and for a view that outlives its source | None: both are legal and have no code. A `run` case pins what the program sees | `run/0057-loop-walks-the-first-value`, `run/0059-view-outlives-its-source` |
+| MS-5 | The heap limit in the interpreter that always copies | Lifted: the limit counts bytes this mode spends by design. No `run` case expects `OutOfMemory` | `run/0051-task-charge-given-back-while-blocked` under `agl/tests/copy_suite.rs` |

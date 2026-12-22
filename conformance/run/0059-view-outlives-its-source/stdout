@@ -1,0 +1,5 @@
+source our second 0
+middle ["one-0", "two-0"] bytes.from_hex("6f662030")
+Map.from([("key0", "value0"), ("key1", "value1"), ("key2", "value2")])
+the task parent
+bytes.from_hex("697273") bytes.from_hex("616761696e")

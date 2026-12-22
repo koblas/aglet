@@ -1,0 +1,37 @@
+module app
+
+import std.fs
+import std.stream
+import std.string
+
+// DOC-SPEC 10: passing a resource with `take` gives it away, and the new
+// owner finishes it: one of the package's own, and a reader of a file.
+// Using the old name is an error: `check/1156-used-after-take`.
+resource type Lease = { tag: String, held: List<Int> }
+
+impl Lease {
+  fn end(take self) -> List<Int> {
+    self.held
+  }
+}
+
+fn finish(l: take Lease, n: Int) -> List<Int> {
+  var held = l.end()
+  held.push(n)
+  return held
+}
+
+fn text(r: take stream.Reader<fs.File>) -> Result<String, stream.Error | fs.Error | Cancelled> {
+  Ok(r.read_line()?.or("nothing"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | fs.Error | Cancelled> {
+  // The list the lease was made from is not the one it changes.
+  let first = [1, 2]
+  let l = Lease(tag: "a", held: first)
+  io.console.print(f"{string.debug(finish(take l, 3))} {string.debug(first)}")?
+
+  io.fs.write_string("notes", content: "kept until read")?
+  io.console.print(text(take io.fs.open("notes")?)?)?
+  return Ok(())
+}

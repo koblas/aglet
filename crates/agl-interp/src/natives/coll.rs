@@ -4,6 +4,7 @@
 
 use super::order::{dedup, search, sort};
 use super::{Entry, arg, bound, index, list, receiver, size};
+use crate::counted::{Counted, Stored};
 use crate::eval::{Eval, Interp, internal};
 use crate::ordered::Ordered;
 use crate::value::{Value, equal};
@@ -223,7 +224,7 @@ pub(super) const ORDERED: &[Entry] = &[
                 _ => out.push((k, v)),
             }
         }
-        Ok(Value::Map(Arc::new(Ordered::from_sorted(out))))
+        Ok(Value::Map(Counted::new(Ordered::from_sorted(out))))
     }),
     Entry(&["Map"], "get", |i, _, a, loc| {
         let (es, k) = (entries(a)?, arg(a, 1)?);
@@ -253,7 +254,7 @@ pub(super) const ORDERED: &[Entry] = &[
     Entry(&["Set"], "from", |i, _, a, loc| {
         let xs = sort(i, list(a, 0)?.to_vec(), itself, loc)?;
         // Of equal items the first stays (SR-13).
-        Ok(Value::Set(Arc::new(Ordered::from_sorted(dedup(
+        Ok(Value::Set(Counted::new(Ordered::from_sorted(dedup(
             i, xs, loc,
         )?))))
     }),
@@ -329,11 +330,11 @@ fn set_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
 
 /// The receiver's buffer, to change: in place when the caller's value is
 /// its only owner, else a copy, which the work probe counts.
-fn owned<T: Clone>(buf: &mut Arc<T>) -> &mut T {
-    if Arc::get_mut(buf).is_none() {
+fn owned<T: Stored>(buf: &mut Counted<T>) -> &mut T {
+    if !buf.sole() {
         crate::probe::copied();
     }
-    Arc::make_mut(buf)
+    buf.write()
 }
 
 /// The old item, or `None` and no change when the index is negative or
@@ -451,7 +452,7 @@ fn union(i: &mut Interp<'_>, a: &[Value], loc: Loc) -> Eval<Value> {
         };
         out.extend(next.cloned());
     }
-    Ok(Value::Set(Arc::new(Ordered::from_sorted(out))))
+    Ok(Value::Set(Counted::new(Ordered::from_sorted(out))))
 }
 
 /// The items of the receiver that are (`keep`) or are not in the other.
@@ -463,5 +464,5 @@ fn set_filter(i: &mut Interp<'_>, a: &[Value], keep: bool, loc: Loc) -> Eval<Val
             out.push(x.clone());
         }
     }
-    Ok(Value::Set(Arc::new(Ordered::from_sorted(out))))
+    Ok(Value::Set(Counted::new(Ordered::from_sorted(out))))
 }

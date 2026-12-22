@@ -1,0 +1,58 @@
+module app
+
+import std.string
+import std.time
+
+// DOC-SPEC 5: a closure works on its own copy of what it captured, taken
+// when it is made. A later write to the variable does not reach it, and a
+// copy it changes stays its own at every call. Assigning to the captured
+// variable is an error: `check/1141-captured-assignment`.
+fn twice(f: fn(Int) -> List<Int>) -> List<List<Int>> {
+  [f(1), f(2)]
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var xs = [1, 2]
+  var names = Map.from([("a", [1])])
+  let grown = fn(n: Int) -> List<Int> {
+    var mine = xs
+    mine.push(n * 10)
+    return mine
+  }
+  let look = fn(n: Int) -> List<Int> { names.get("a").or([]) }
+  xs.push(3)
+  names.insert("a", [9, 9])
+  io.console.print(f"{string.debug(twice(grown))} {string.debug(twice(look))}")?
+  io.console.print(f"{string.debug(xs)} {string.debug(names)}")?
+
+  // One closure for each pass, each with that pass's list.
+  var fs: List<fn(Int) -> List<Int>> = []
+  var ys: List<Int> = []
+  for i in 0..<3 {
+    ys.push(i)
+    fs.push(fn(n: Int) -> List<Int> {
+      var mine = ys
+      mine.push(n)
+      return mine
+    })
+  }
+  ys.push(99)
+  for f in fs {
+    io.console.print(string.debug(f(7)))?
+  }
+
+  // A task's closure: the parent writes after the spawn.
+  let (joined, left) = io.group(fn(g) -> Result<(List<Int>, List<Int>), Cancelled> {
+    var zs = [1]
+    let t = g.spawn(fn(t) -> Result<List<Int>, Cancelled> {
+      t.clock.sleep(time.ms(1))?
+      var mine = zs
+      mine.push(2)
+      return Ok(mine)
+    })
+    zs.push(50)
+    return Ok((t.join()?, zs))
+  })?
+  io.console.print(f"{string.debug(joined)} {string.debug(left)}")?
+  return Ok(())
+}
