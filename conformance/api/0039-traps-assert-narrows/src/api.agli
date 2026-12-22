@@ -1,0 +1,13 @@
+module app
+
+pub fn no_assert(n: Int) -> Int
+  traps Contract
+
+pub fn not_proved(n: Int) -> Int
+  traps Assertion, Contract
+
+pub fn proved(n: Int) -> Int
+  traps Assertion
+
+pub fn refined(start: Int) -> Int
+  traps Assertion

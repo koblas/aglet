@@ -1,0 +1,141 @@
+module app
+
+// DOC-SPEC 12: an `assert` narrows the rest of its block as the true
+// branch of an `if` on the same condition would (AN-1). Every read below
+// is proved.
+
+type Small = Int in 0..=9
+
+fn takes(n: Natural) -> Int {
+  n + 1
+}
+
+fn need(n: Small) -> Small { n }
+
+fn show(n: Natural) {}
+
+fn half(n: Int) -> Int
+  requires n > 0
+{
+  n / 2
+}
+
+pub fn by_assert(start: Int) -> Int {
+  assert start >= 0, "set by the caller"
+  return takes(start)
+}
+
+// `&&` narrows by both sides, `!` swaps, and a literal may come first.
+fn both(n: Int) -> Small {
+  assert n >= 0 && n <= 9, "a digit"
+  return need(n)
+}
+
+fn negated(n: Int) -> Small {
+  assert !(n < 0 || n > 9), "a digit"
+  return need(n)
+}
+
+fn literal_first(n: Int) -> Int {
+  assert 0 <= n, "not negative"
+  return takes(n)
+}
+
+fn equal(n: Int) -> Small {
+  assert n == 4, "always four"
+  return need(n)
+}
+
+// Two assertions add up.
+fn two(n: Int) -> Small {
+  assert n >= 0, "not negative"
+  assert n < 10, "one digit"
+  return need(n)
+}
+
+// A divisor: by an interval, and by the "not zero" fact.
+fn above_zero(a: Int; d: Int) -> Int {
+  assert d > 0, "a count"
+  return a / d
+}
+
+fn not_zero(a: Int; d: Int) -> Int {
+  assert d != 0, "checked by the caller"
+  return a % d
+}
+
+// A `var`, until something can change it. In the loop, the assertion runs
+// again before each read.
+fn variable(n: Int) -> Int {
+  var s = n
+  s = s + 1
+  assert s >= 0, "not negative"
+  return takes(s)
+}
+
+fn right_side(n: Int) -> Int {
+  var s = n
+  assert s >= 0, "not negative"
+  s = takes(s)
+  return s
+}
+
+fn counted(n: Int) -> Int {
+  var s = n
+  var total = 0
+  while total < 100 {
+    assert s >= 0, "not negative"
+    total = total + takes(s)
+    s = s - 1
+  }
+  return total
+}
+
+// A change on a path that does not reach the read ends nothing.
+fn other_path(n: Int; f: Bool) -> Int {
+  var s = n
+  assert s >= 0, "not negative"
+  if f {
+    s = -1
+    return s
+  }
+  return takes(s)
+}
+
+// The rest of the block, at any depth.
+fn nested(n: Int, xs: List<Int>) -> List<Int> {
+  assert n >= 0, "not negative"
+  if xs.is_empty() {
+    show(n)
+  }
+  for _ in 0..<3 {
+    show(n)
+  }
+  return xs.map(fn(x) { x + takes(n) })
+}
+
+fn deferred(n: Int) {
+  assert n >= 0, "not negative"
+  defer show(n)
+}
+
+// The block that is a `let`'s value.
+fn block_value(n: Int; f: Bool) -> Int {
+  let m: Natural = if f {
+    assert n >= 0, "not negative"
+    n
+  } else {
+    0
+  }
+  return takes(m)
+}
+
+// It proves a `requires`.
+fn proves_requires(n: Int) -> Int {
+  assert n > 0, "positive"
+  return half(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

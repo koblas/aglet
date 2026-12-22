@@ -6007,6 +6007,30 @@ mod tests {
         assert_eq!(lines_with(&f, &["icmp uge i64"]), 1, "{f}");
     }
 
+    #[test]
+    fn an_assert_drops_the_guard_it_proves_and_stays_itself() {
+        // DOC-SPEC 12: the assertion narrows the rest of its block, and is
+        // still checked at run time.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  assert k < 8, \"small\"\n  return 5.shift_left(k)\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(lines_with(&f, &["icmp uge i64"]), 0, "{f}");
+        assert_eq!(lines_with(&f, &["icmp slt i64", ", 8"]), 1, "{f}");
+        assert_eq!(lines_with(&f, &["@agl_rt_trap("]), 1, "{f}");
+        // The assignment ends what it proved, so the guard is back.
+        let f = func_ir(
+            &format!(
+                "fn f(k: Natural) -> Int {{\n  var c = k\n  assert c < 8, \"small\"\n  c = c + 60\n  return 5.shift_left(c)\n}}\n\n{MAIN_F}"
+            ),
+            "f",
+        );
+        assert_eq!(lines_with(&f, &["icmp uge i64"]), 1, "{f}");
+        assert_eq!(lines_with(&f, &["@agl_rt_trap("]), 1, "{f}");
+    }
+
     /// The zero tests and `-1` compares of the divisions in `f`.
     fn div_guards(f: &str) -> (usize, usize) {
         (

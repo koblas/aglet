@@ -1194,6 +1194,10 @@ src/main.agl:4:3: trap Assertion: n is even
   src/main.agl:8:1
 ```
 
+After it, the checker takes the condition as true for the rest of the block:
+`assert n >= 0, "…"` lets `n` be passed as a `Natural`
+([the interval rules](contracts.md#the-interval-rules)).
+
 The message is required, and `assert` is never compiled out, as C's `assert`
 is under `NDEBUG` and Python's under `-O`. It is not how a test compares
 values: a test calls `t.equal`, which reports both values and goes on. An

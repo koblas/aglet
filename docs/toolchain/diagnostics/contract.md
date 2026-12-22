@@ -36,7 +36,7 @@ A value accepted at a refined type must be proved to lie in its range, without a
 
 **Example.** `fn to_pct(x: Int) -> Pct { x }` with `type Pct = Int in 0..=100`, or `let p: Pct = n + 1` with `n: Pct`.
 
-**Fix.** check the value with `Pct.of(x)`, which returns an `Option<Pct>`; clamp it into the range with `x.clamp(low: 0, high: 100)`; or guard it, as in `if x >= 0 && x <= 100 { x } else { 0 }`.
+**Fix.** check the value with `Pct.of(x)`, which returns an `Option<Pct>`; clamp it into the range with `x.clamp(low: 0, high: 100)`; guard it, as in `if x >= 0 && x <= 100 { x } else { 0 }`; or, where only the caller's care makes it true, state it with `assert x >= 0 && x <= 100, "…"`, which narrows the rest of its block and traps when it is false.
 
 **Look it up.** `agl explain contract-refinement-not-proved`
 
@@ -44,7 +44,7 @@ A value accepted at a refined type must be proved to lie in its range, without a
 
 a call makes a `requires` clause certainly false
 
-At each call to a function of the package, the checker evaluates the callee's `requires` clauses under the interval rules, with each argument at its interval: a literal is one value, a parameter or call result has its type's range, and a comparison that guards a name narrows it. A clause that no value the arguments can hold makes true is an error. A clause the rules cannot decide, or that its arithmetic makes trap, is checked at run time; so is every clause called through a function value.
+At each call to a function of the package, the checker evaluates the callee's `requires` clauses under the interval rules, with each argument at its interval: a literal is one value, a parameter or call result has its type's range, and a comparison that guards a name, or that an `assert` before the call states, narrows it. A clause that no value the arguments can hold makes true is an error. A clause the rules cannot decide, or that its arithmetic makes trap, is checked at run time; so is every clause called through a function value.
 
 **Example.** `positive(0)` where `fn positive(n: Int) -> Int requires n > 0`, or `positive(n)` in the `else` of `if n > 0`.
 
@@ -68,7 +68,7 @@ A `matching` pattern must match the whole text. So that matching takes linear ti
 
 integer divisor may be zero
 
-Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must exclude zero. A parameter, field or call result has its type's range, so a `Positive` divisor is proved and an `Int` one is not. A comparison that guards a name narrows it, and a guard `b != 0`, or an exit on `b == 0`, proves a divisor nonzero when it is a `let`, a `var` or a parameter not taken `mut`, until an assignment or a `mut` pass changes it.
+Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must exclude zero. A parameter, field or call result has its type's range, so a `Positive` divisor is proved and an `Int` one is not. A comparison that guards a name narrows it, and a guard `b != 0`, an `assert` of it, or an exit on `b == 0`, proves a divisor nonzero when it is a `let`, a `var` or a parameter not taken `mut`, until an assignment or a `mut` pass changes it.
 
 **Example.** `fn ratio(a: Int, b: Natural) -> Int { a / b }`.
 

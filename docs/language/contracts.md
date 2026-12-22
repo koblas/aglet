@@ -134,6 +134,42 @@ negations where it is false, and `!` swaps the two. After an `if` whose block
 returns, the rest of the enclosing block is narrowed as the false branch.
 Literal and range patterns in a `match` narrow in the same way.
 
+An `assert` narrows the rest of its block as the true branch of an `if` would.
+It is the short way to state a fact the checker cannot work out:
+
+```rust title="AGL"
+module app
+
+fn next(n: Natural) -> Int {
+  n + 1
+}
+
+fn after(start: Int) -> Int {
+  assert start >= 0, "set by the caller"
+  return next(start)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{after(4)}")?
+  io.console.print(f"{after(-1)}")?
+  return Ok(())
+}
+```
+
+<!-- agl: exit 101 -->
+```text title="agl run"
+5
+src/main.agl:8:3: trap Assertion: set by the caller
+  src/main.agl:8:3
+  src/main.agl:14:23
+  src/main.agl:12:1
+```
+
+The assertion still runs, in `agl run` and in a built program, and only the
+checks it proves are dropped. It teaches nothing to its own condition or
+message, nor to what follows the block it is in. The function can trap, so its
+`traps` line in `agl api` says `Assertion`.
+
 A `var` is narrowed like any other name, until the next thing that can change
 it: an assignment, or a call that passes it `mut`. In a loop, a change later
 in the body does not end what the condition proved, because the condition runs

@@ -1,0 +1,142 @@
+module app
+
+// DOC-SPEC 12: an `assert` narrows the rest of its own block (AN-1), as the
+// true branch of an `if` would (AN-2), up to the first thing that can change
+// the name. Each function below has one refusal.
+
+type Low = Int in 1..=5
+
+fn takes(n: Natural) -> Int {
+  n + 1
+}
+
+fn show(n: Natural) {}
+
+fn bump(n: mut Int) {
+  n = n - 1
+}
+
+fn half(n: Int) -> Int
+  requires n > 0
+{
+  n / 2
+}
+
+// Before the assertion, and in its own condition.
+fn before(start: Int) -> Int {
+  let r = takes(start)
+  assert start >= 0, "too late"
+  return r
+}
+
+fn own_condition(n: Int) -> Int {
+  assert takes(n) > 0 && n >= 0, "read first"
+  return n
+}
+
+// After the name is assigned again, or passed `mut`.
+fn assigned(n: Int) -> Int {
+  var s = n
+  assert s >= 0, "not negative"
+  s = s - 1
+  return takes(s)
+}
+
+fn passed(n: Int) -> Int {
+  var s = n
+  assert s >= 0, "not negative"
+  bump(mut s)
+  return takes(s)
+}
+
+// A loop that changes the name runs the change before a later read.
+fn looped(n: Int) -> Int {
+  var s = n
+  var total = 0
+  assert s >= 0, "not negative"
+  while total < 100 {
+    total = total + takes(s)
+    s = s - 1
+  }
+  return total
+}
+
+// A deferred call reads `s` at block exit (VN-8).
+fn deferred(n: Int) {
+  var s = n
+  assert s >= 0, "not negative"
+  defer show(s)
+  s = -1
+}
+
+// After the block that holds the assertion.
+fn inner_block(n: Int; f: Bool) -> Int {
+  if f {
+    assert n >= 0, "not negative"
+  }
+  return takes(n)
+}
+
+// `||` narrows nothing when true.
+fn either(n: Int; f: Bool) -> Int {
+  assert n >= 0 || f, "one of the two"
+  return takes(n)
+}
+
+// The assertion proves the wrong side.
+fn wrong_side(n: Int) -> Int {
+  assert n < 0, "negative"
+  return takes(n)
+}
+
+fn other_name(n: Int; m: Int) -> Int {
+  assert m >= 0, "not negative"
+  return takes(n)
+}
+
+fn shadowed(n: Int) -> Int {
+  assert n >= 0, "not negative"
+  let n = n - 1
+  return takes(n)
+}
+
+// A `mut` parameter is not narrowed (VN-5).
+fn mut_param(n: mut Int) -> Int {
+  assert n >= 0, "not negative"
+  return takes(n)
+}
+
+// "Not zero" proves a divisor and no refinement (NZ-2).
+fn not_zero(n: Int) -> Positive {
+  assert n != 0, "not zero"
+  return n
+}
+
+// It makes the clause certainly false.
+fn requires_false(n: Int) -> Int {
+  assert n <= 0, "not positive"
+  return half(n)
+}
+
+// The message runs only when the condition is false.
+fn own_message(n: Int) -> Int {
+  assert n != 0, f"ratio {100 / n}"
+  return n
+}
+
+// The "not zero" fact ends with the others (NZ-1).
+fn not_zero_ended(a: Int; b: Int) -> Int {
+  var d = b
+  assert d != 0, "not zero"
+  d = d - 1
+  return a / d
+}
+
+// The refusal cites each source by its own name (AN-3).
+fn two_sources(n: Int) -> Low {
+  if n > 9 {
+    return 1
+  }
+  assert n >= 0, "not negative"
+  return n
+}

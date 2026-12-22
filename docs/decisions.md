@@ -1556,6 +1556,14 @@ candidate for DOC-SPEC 16 unless the experiment's finding changes the language.
 | WN-2 | What holds after a `while` loop | Nothing from the condition, not even its negation: a `break` leaves with it true, and IMP-13 says take the full range where no rule applies | `check/1237-while-condition-fact-ends` (`after_loop`) |
 | WN-3 | A `||` condition | Narrows nothing in the body: `||` gives facts only where it is false (DOC-SPEC 12) | `check/1237-while-condition-fact-ends` (`either`) |
 
+## An `assert` narrows the rest of its block (design 936; #936, DOC-SPEC rev 858, D-82, U-72)
+
+| ID | Question | Choice | Case |
+| --- | --- | --- | --- |
+| AN-1 | Which reads an `assert` narrows | Those in the later statements of its own block, at any depth. Not its own condition, not its message (which runs only when the condition is false), and nothing after an enclosing block. The assertion always runs, compiled or not; only later checks it proves go | `check/0163-assert-narrows`, `check/1547-assert-narrowing-ends` (`before`, `own_condition`, `own_message`, `inner_block`), `api/0039-traps-assert-narrows`, `agl-run/0193-build-assert-proves-checks`, `agl-run/1132-build-assert-kept` |
+| AN-2 | What the condition teaches | What it teaches the true branch of an `if`, read by the same code: `\|\|` nothing, `!= 0` only a divisor (NZ-2), a `mut` parameter nothing (VN-5); a `var`'s fact ends as VN-1 to VN-10 say | `check/1547-assert-narrowing-ends` (`either`, `not_zero`, `mut_param`, `assigned`, `passed`, `looped`, `deferred`, `not_zero_ended`) |
+| AN-3 | How a refusal cites it | "the assertion on line N proved …", under IX-12's rules, nearest first among the guards of the block | `check/1547-assert-narrowing-ends` (`two_sources`, `assigned`) |
+
 ## Green-thread task runtime on LLVM (design 696; #696, DOC-SPEC rev 827, D-72, D-73)
 
 Spike choices for the compiled backend. No conformance case can pin them yet; each is pinned by a row of `spike/llvm-runtime/results.md`, reproduced by the command in `spike/llvm-runtime/README.md`.
