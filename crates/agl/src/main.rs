@@ -18,6 +18,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use agl::cache;
 use agl::driver::{self, agl_files, files_where, relative};
 use agl::guide;
 
@@ -446,8 +447,8 @@ fn check_in_package(root: &Path, files: &[(PathBuf, String)], whole: bool, json:
         Ok(src) => src,
         Err(status) => return status,
     };
-    let report = match check_with_dependencies(&shown, src) {
-        Ok(report) => report,
+    let report = match load_with_dependencies(&shown, src) {
+        Ok(build) => cache::check(&shown, build),
         Err(status) => return status,
     };
     // A named file is the package's when the package read it: the report
@@ -606,14 +607,14 @@ fn check_syntax(path: &Path, file: &SourceFile, json: bool) -> u8 {
 }
 
 /// `agl check` on a package: `agl.toml` and every `.agl` file under `src/`
-/// and `spec/`.
+/// and `spec/`. Reuses what earlier runs on it kept ([`agl::cache`]).
 fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
     let src = match read_package(root, manifest) {
         Ok(src) => src,
         Err(status) => return status,
     };
-    match check_with_dependencies(root, src) {
-        Ok(report) => print_report(&report, json),
+    match load_with_dependencies(root, src) {
+        Ok(build) => print_report(&cache::check(root, build), json),
         Err(status) => status,
     }
 }

@@ -32,7 +32,9 @@ pub(crate) use env::{
 #[cfg(test)]
 pub(crate) use env::{HOPS_CAPPED, LOOKUP_WORK};
 pub(crate) use impls::{LawInfo, Laws, law_data, mismatched};
-pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf, noalloc_instances, std_may_overflow};
+pub(crate) use infer::{
+    Dispatch, Facts, Reach, RefineOf, StdFact, noalloc_instances, std_may_overflow,
+};
 pub(crate) use kinds::main_entry;
 pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Bound, Def, Mode, ParamId, Ty, plain, subst};
@@ -48,7 +50,11 @@ pub(crate) fn is_marker(iface: &Def) -> bool {
 pub(crate) const PRELUDE_IFACES: &[&str] = &["Data", "Json", "Show", "Ord", "Add", "Sub", "Mul"];
 
 use crate::scope::Resolved;
-use agl_syntax::{Applicability, Diagnostic};
+use agl_syntax::{Applicability, Diagnostic, Span};
+
+/// What typing one file gives: its laws by interface, for [`law_data`],
+/// what each body reaches (design 026), and what lowering reads.
+pub(crate) type FileTypes = (Laws, Vec<(Span, Reach)>, Facts);
 
 /// Types every refinement bound that neither is a literal nor folds
 /// (decision SR-G2b), before any use is judged, in two phases over every
@@ -98,14 +104,13 @@ pub(crate) fn type_bounds(
 
 /// Types one file, reporting into `out`, then settles the E0161 fixes on
 /// whole `let`/`var` bindings the scope walk left for the types to decide
-/// (decision N-15). Returns the file's laws by interface, for
-/// [`impls::law_data`], and what each body reaches (design 026).
+/// (decision N-15).
 pub(crate) fn check_file(
     env: &Env<'_>,
     unit: usize,
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
-) -> (Laws, Vec<(agl_syntax::Span, Reach)>, Facts) {
+) -> FileTypes {
     // `Json` holds for an opaque type only in its home module.
     let outer = env.json_home.replace(env.module_of(unit));
     let r = check_unit(env, unit, res, out);
@@ -113,12 +118,7 @@ pub(crate) fn check_file(
     r
 }
 
-fn check_unit(
-    env: &Env<'_>,
-    unit: usize,
-    res: &Resolved,
-    out: &mut Vec<Diagnostic>,
-) -> (Laws, Vec<(agl_syntax::Span, Reach)>, Facts) {
+fn check_unit(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) -> FileTypes {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
     impls::check_file(env, unit, out);

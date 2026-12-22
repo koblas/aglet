@@ -130,6 +130,7 @@ pub fn interval(
             interval_at: Some((path, at)),
         },
         Some(Vec::new()),
+        None,
     );
     if !report.is_clean() {
         return Err(QueryError::Checked(Box::new(report)));
