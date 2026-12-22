@@ -13,7 +13,6 @@ use crate::value::{CapKind, Text, Value};
 use crate::world::{Draw, Rand, SplitMix64};
 use agl_ir::{FloatTy, IntTy, Loc};
 use std::fmt::Write;
-use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Secure"], "from", |_, _, a, _| {
@@ -124,9 +123,9 @@ fn pick(g: &mut impl Draw, args: &[Value]) -> Eval<Option<Value>> {
 
 /// `shuffle(items)`: a shuffled copy (decision RN-4).
 fn shuffle(g: &mut impl Draw, args: &[Value]) -> Eval<Value> {
-    let mut xs = list(args, 1)?.as_ref().clone();
+    let mut xs = list(args, 1)?.to_vec();
     g.shuffle(&mut xs);
-    Ok(Value::List(Arc::new(xs)))
+    Ok(Value::list(xs))
 }
 
 /// `OutOfMemory` when a copy of the list argument would pass the heap

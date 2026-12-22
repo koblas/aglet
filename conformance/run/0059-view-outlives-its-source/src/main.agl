@@ -1,0 +1,65 @@
+module app
+
+import std.fs
+import std.stream
+import std.string
+import std.time
+
+// DOC-SPEC 10, "Copies": a slice of a String or Bytes shares its source's
+// buffer and keeps it alive. A view kept after the source is reassigned,
+// goes out of scope, ends with its task or is a buffer `read_into` fills
+// again still reads what it was made from. There is no rejecting case: keeping a view is legal.
+fn middle(n: Int) -> String {
+  let source = f"head {n} middle {n * 2} tail"
+  return source.slice(from: 7, to: 13)
+}
+
+fn words(n: Int) -> List<String> {
+  let source = f"  one-{n}  two-{n}  "
+  return source.trim().split("  ")
+}
+
+fn tail(n: Int) -> Bytes {
+  let source = f"bytes of {n}".to_bytes()
+  return source.slice(from: 6, to: source.len())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | fs.Error | Cancelled> {
+  let n = args.len()
+  var source = f"first source {n}"
+  let view = source.slice(from: 6, to: 12)
+  let inner = view.slice(from: 1, to: 4)
+  source = f"second {n}"
+  io.console.print(f"{view} {inner} {source}")?
+  io.console.print(f"{middle(n)} {string.debug(words(n))} {string.debug(tail(n))}")?
+
+  // Views in a collection, their sources gone at the end of each pass.
+  var kept: Map<String, String> = Map.from([])
+  for i in 0..<3 {
+    let line = f"key{i}=value{i}"
+    kept.insert(line.slice(from: 0, to: 4), line.slice(from: 5, to: 11).compact())
+  }
+  io.console.print(string.debug(kept))?
+
+  // A view that crosses a task's end, both ways.
+  let (back, sent) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let sent = f"from the parent {n}".slice(from: 9, to: 15)
+    let t = g.spawn(fn(t) -> Result<String, Cancelled> {
+      t.clock.sleep(time.ms(1))?
+      let own = f"{sent} and the task {n}"
+      return Ok(own.slice(from: 11, to: 19))
+    })
+    return Ok((t.join()?, sent))
+  })?
+  io.console.print(f"{back} {sent}")?
+
+  // A view of a buffer that the next read writes into again.
+  io.fs.write_string("f", content: "firstagain")?
+  let r = io.fs.open("f")?
+  var chunk = Bytes.zeroed(0)
+  let _ = r.read_into(mut chunk, max: 5)?
+  let first = chunk.slice(from: 1, to: 4)
+  let _ = r.read_into(mut chunk, max: 5)?
+  io.console.print(f"{string.debug(first)} {string.debug(chunk)}")?
+  return Ok(())
+}

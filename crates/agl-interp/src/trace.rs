@@ -5,9 +5,9 @@
 //! its fields, so `==`, ordering, `string.debug`, `Show` and the codecs,
 //! which read only the fields, never see it: a program cannot observe it.
 
+use crate::counted::Counted;
 use crate::value::{Data, Value};
 use agl_ir::{Loc, Program};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How many positions a trace keeps; later ones are only counted.
@@ -127,7 +127,7 @@ fn err_data<'v>(prog: &Program, v: &'v Value) -> Option<&'v Data> {
 }
 
 /// `v`'s trace, when it is an `Err` that has one.
-pub(crate) fn of<'v>(prog: &Program, v: &'v Value) -> Option<&'v Arc<Trace>> {
+pub(crate) fn of<'v>(prog: &Program, v: &'v Value) -> Option<&'v Counted<Trace>> {
     err_data(prog, v).and_then(|d| d.trace.as_ref())
 }
 
@@ -138,8 +138,10 @@ pub(crate) fn append(prog: &Program, mut v: Value, site: Site) -> Value {
         return v;
     }
     if let Value::Data(d) = &mut v {
-        let t = Arc::make_mut(d).trace.get_or_insert_with(Arc::default);
-        Arc::make_mut(t).push(site);
+        let t = &mut d.write().trace;
+        t.get_or_insert_with(|| Counted::new(Trace::default()))
+            .write()
+            .push(site);
     }
     v
 }
@@ -158,7 +160,7 @@ pub(crate) fn continue_from(
     if let Value::Data(d) = &mut v {
         let mut t = base.cloned().unwrap_or_default();
         t.push(site);
-        Arc::make_mut(d).trace = Some(Arc::new(t));
+        d.write().trace = Some(Counted::new(t));
     }
     v
 }
@@ -177,7 +179,7 @@ pub(crate) fn start_if_missing(prog: &Program, v: Value, site: Site) -> Value {
 /// trace, so the slot keeps no resource alive; `()` when `v` has none.
 pub(crate) fn carrier(prog: &Program, v: &Value) -> Value {
     match err_data(prog, v) {
-        Some(d) if d.trace.is_some() => Value::Data(Arc::new(Data {
+        Some(d) if d.trace.is_some() => Value::Data(Counted::new(Data {
             ty: d.ty,
             targs: 0,
             variant: Some(1),

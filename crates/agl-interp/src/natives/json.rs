@@ -8,6 +8,7 @@
 use super::order::sort;
 use super::text::{from_base64, to_base64};
 use super::{Entry, arg, text};
+use crate::counted::Counted;
 use crate::eval::{Eval, Interp, Stop, fail, internal, refine_holds};
 use crate::jsontext::{self, Json};
 use crate::ordered::Ordered;
@@ -617,7 +618,7 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
             };
             let keyed: Vec<(usize, Value)> = xs.into_iter().enumerate().collect();
             match sorted(i, keyed, ord, |(_, v)| v, loc)? {
-                Ok(xs) => Value::Set(Arc::new(Ordered::from_sorted(
+                Ok(xs) => Value::Set(Counted::new(Ordered::from_sorted(
                     xs.into_iter().map(|(_, v)| v).collect(),
                 ))),
                 Err(at) => {
@@ -830,7 +831,7 @@ fn map(
         (false, j) => return Ok(expected("an array of pairs", j)),
     }
     match sorted(i, es, ord, |(_, (k, _))| k, loc)? {
-        Ok(es) => Ok(Ok(Value::Map(Arc::new(Ordered::from_sorted(
+        Ok(es) => Ok(Ok(Value::Map(Counted::new(Ordered::from_sorted(
             es.into_iter().map(|(_, e)| e).collect(),
         ))))),
         // Two member names equal under the key's order: path of the later.
@@ -943,7 +944,7 @@ fn value_of(i: &mut Interp<'_>, json: &Json, loc: Loc) -> Eval<Decoded> {
                 .collect();
             (
                 "Object",
-                vec![Value::Map(Arc::new(Ordered::from_sorted(es)))],
+                vec![Value::Map(Counted::new(Ordered::from_sorted(es)))],
             )
         }
     };

@@ -1,0 +1,51 @@
+module app
+
+import std.string
+
+// DOC-SPEC 5: a call may take two `mut` arguments with different roots, and
+// a read argument that is a computed value beside a `mut` one. Each callee
+// writes its own argument, and a value that shared storage with it before
+// the call keeps what it had. The overlapping forms are errors:
+// `check/1140-overlapping-mut`, `check/1167-nested-mut-overlap`.
+type Shelf = { name: String, items: List<Int>, tags: Map<String, List<Int>> }
+
+fn move_one(from: mut List<Int>; to: mut List<Int>) {
+  match from.pop() {
+    Some(x) => to.push(x),
+    None => {},
+  }
+}
+
+fn append(xs: mut List<Int>, n: Int) {
+  xs.push(n)
+}
+
+fn relabel(s: mut Shelf; other: mut Shelf) {
+  s.items.push(100)
+  let items = s.items
+  s.tags.insert("s", items)
+  other.items.push(200)
+  other.name = f"{other.name} and {s.name}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // `b` and `kept` start as the storage of `a`.
+  var a = [1, 2, 3]
+  var b = a
+  let kept = a
+  move_one(mut a, to: mut b)
+  append(mut a, a.len())
+  io.console.print(f"{string.debug(a)} {string.debug(b)} {string.debug(kept)}")?
+
+  // Two records that share a list and a map, one inside the other's.
+  var one = Shelf(name: "one", items: kept, tags: Map.from([("k", kept)]))
+  var two = one
+  let before = two
+  relabel(mut one, other: mut two)
+  append(mut two.items, two.items.len())
+  io.console.print(string.debug(one))?
+  io.console.print(string.debug(two))?
+  io.console.print(string.debug(before))?
+  io.console.print(string.debug(kept))?
+  return Ok(())
+}
