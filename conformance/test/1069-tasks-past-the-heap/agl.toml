@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# About 200 tasks fit: each live spawned task is charged 20 KiB (TK-13a, #916).
+[bootstrap.limits]
+heap_mib = 4

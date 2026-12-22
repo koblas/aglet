@@ -11,7 +11,5 @@ FAIL  app.test_a_cancelled_select_is_no_arm
       src/main_test.agl:77:3: t.equal: the values differ
           got:  ["\{\"level\":\"info\",\"message\":\"Err(cancelled)\"\}"]
           want: ["\{\"level\":\"info\",\"message\":\"Ok(5)\"\}"]
-FAIL  app.test_more_than_1024_readers
-      src/main_test.agl:86:17: trap OutOfMemory: more than 1024 tasks at once
 
-6 tests: 0 passed, 6 failed
+5 tests: 0 passed, 5 failed

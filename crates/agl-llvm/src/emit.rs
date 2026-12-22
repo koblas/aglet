@@ -832,11 +832,12 @@ impl<'p> Module<'p> {
         }
         let _ = writeln!(
             head,
-            "@agl_locs = constant [{} x ptr] [{}]\n@agl_calls_limit = constant i64 {}\n@agl_stack_bytes = constant i64 {}\n",
+            "@agl_locs = constant [{} x ptr] [{}]\n@agl_calls_limit = constant i64 {}\n@agl_stack_bytes = constant i64 {}\n@agl_heap_bytes = constant i64 {}\n",
             table.len(),
             table.join(", "),
             i64_of(self.opts.calls),
-            i64_of(self.opts.stack_bytes)
+            i64_of(self.opts.stack_bytes),
+            i64_of(self.opts.heap_bytes)
         );
         if self.opts.tests && self.opts.simulate.is_none() {
             // A test runs in a simulated world under seed 0, as `agl
@@ -5476,6 +5477,7 @@ mod tests {
     const OPTS: Options = Options {
         calls: 100,
         stack_bytes: 1 << 20,
+        heap_bytes: 512 << 20,
         naive_counts: false,
         simulate: None,
         tests: false,

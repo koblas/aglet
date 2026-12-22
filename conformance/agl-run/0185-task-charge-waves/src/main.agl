@@ -1,0 +1,47 @@
+module app
+
+import std.stream
+
+// Decision TK-13a (#916): a task's charge against the heap limit is given
+// back when it ends. 2,400 tasks in waves of 20 run under a limit that
+// holds about 200 at once: tasks joined, tasks cancelled before they
+// start, and `lines` readers.
+
+// `n` spawned tasks alive at once, then joined: a task must be joined or
+// cancelled where it is bound, so each waits for the rest to spawn.
+fn joined(g: Group, n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  let t = g.spawn(fn(t) { 1 })
+  let rest = joined(g, n - 1)
+  return rest + t.join()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var n = 0
+  for _ in 0..<40 {
+    n = n + io.group(fn(g) { joined(g, 20) })
+  }
+  for _ in 0..<40 {
+    n = n + io.group(fn(g) -> Int {
+      for _ in 0..<20 {
+        g.spawn(fn(t) { 1 })
+          .cancel()
+      }
+      return 20
+    })
+  }
+  for _ in 0..<40 {
+    n = n + io.group(fn(g) -> Int {
+      for i in 0..<20 {
+        let _ = g.lines(take stream.Reader.over(take stream.memory(f"{i}\n".to_bytes())))
+      }
+      return 20
+    })
+  }
+  if n == 2400 {
+    io.console.print("every wave ran")?
+  }
+  return Ok(())
+}
