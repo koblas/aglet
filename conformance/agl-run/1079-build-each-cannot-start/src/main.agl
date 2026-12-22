@@ -3,7 +3,7 @@ module app
 import std.task
 import std.time
 
-// `task.each` that cannot start a body (more than 1,024 tasks alive) traps
+// `task.each` that cannot start a body (past the heap limit, TK-13a) traps
 // as a group body would: the group is cancelled, the running bodies are
 // waited for, then `OutOfMemory` goes on (DOC-SPEC 11 Groups rule 5).
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

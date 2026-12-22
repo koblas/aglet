@@ -1,0 +1,8 @@
+FAIL  app.test_spawns_past_the_heap
+      src/main_test.agl:13:9: trap OutOfMemory: the heap passed its limit of 4 MiB
+FAIL  app.test_lines_readers_past_the_heap
+      src/main_test.agl:24:17: trap OutOfMemory: the heap passed its limit of 4 MiB
+FAIL  app.test_chunks_readers_past_the_heap
+      src/main_test.agl:34:17: trap OutOfMemory: the heap passed its limit of 4 MiB
+
+3 tests: 0 passed, 3 failed

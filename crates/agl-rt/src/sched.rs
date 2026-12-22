@@ -12,8 +12,19 @@
 //! stack, pending flag and trap report are `lib.rs`'s statics, swapped
 //! with the task's record ([`crate::Regs`]) at each switch.
 
-/// Spawned tasks alive at once; `main` is not counted (TK-13).
-const MAX_TASKS: usize = 1024;
+/// What each live spawned task is charged against the heap limit: a 4 KiB
+/// allowance for its record and a 16 KiB stack floor, `agl run`'s figure
+/// (decision TK-13a). `main` is not charged.
+const TASK_CHARGE: usize = 20 << 10;
+
+/// Why a task cannot start.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Refused {
+    /// Its charge, and one more after it, would pass the heap limit.
+    Heap,
+    /// The host would not map its stack.
+    Map,
+}
 
 /// SplitMix64 (DOC-SPEC 12), `agl-interp`'s `world::SplitMix64`.
 pub(crate) struct SplitMix64(u64);
@@ -277,13 +288,42 @@ pub(crate) fn unmap_stack(p: *mut u8, len: usize) -> bool {
 }
 
 /// The stack of `len` bytes a new task runs on, with `live` tasks alive
-/// counting `main`; else why it cannot start, the text of its
-/// `OutOfMemory` report (TK-13, D-75).
-pub(crate) fn admit(live: usize, len: usize) -> Result<*mut u8, &'static [u8]> {
-    if live > MAX_TASKS {
-        return Err(b"more than 1024 tasks at once");
+/// counting `main`, under a heap limit of `heap` bytes; else why it cannot
+/// start, which traps `OutOfMemory` (TK-13a, D-75). Only task charges
+/// count against `heap` (BK-24): with `k` spawned tasks counting the new
+/// one, it starts only if `(k + 1) × TASK_CHARGE` fits. `k` is `live`:
+/// less `main`, plus the new task.
+pub(crate) fn admit(live: usize, len: usize, heap: usize) -> Result<*mut u8, Refused> {
+    if live.saturating_add(1).saturating_mul(TASK_CHARGE) > heap {
+        return Err(Refused::Heap);
     }
-    map_stack(len).ok_or(b"could not start a task")
+    map_stack(len).ok_or(Refused::Map)
+}
+
+/// The text of the `OutOfMemory` a spawn past a heap limit of `heap`
+/// bytes traps with, written into `out`: `agl run`'s, its limit shown in
+/// MiB when it is whole ones (`show_bytes`).
+pub(crate) fn heap_passed(heap: usize, out: &mut [u8; 64]) -> &[u8] {
+    let (n, unit): (usize, &[u8]) = if heap >= 1 << 20 && heap.is_multiple_of(1 << 20) {
+        (heap >> 20, b" MiB")
+    } else {
+        (heap, b" bytes")
+    };
+    let mut digits = [0u8; 24];
+    let at = crate::decimal(n as u64, false, &mut digits);
+    let mut len = 0;
+    let parts: [&[u8]; 3] = [
+        b"the heap passed its limit of ",
+        digits.get(at..).unwrap_or_default(),
+        unit,
+    ];
+    for b in parts.into_iter().flatten() {
+        if let Some(slot) = out.get_mut(len) {
+            *slot = *b;
+            len += 1;
+        }
+    }
+    out.get(..len).unwrap_or_default()
 }
 
 #[cfg(not(test))]
@@ -293,7 +333,9 @@ pub(crate) mod run {
     use crate::count::Drop;
     use crate::sim::net::NetWait;
     use crate::sys::{alloc, die, err};
-    use crate::{Regs, agl_stack_bytes, arch, cap, free, realloc, stack_size, trap_with};
+    use crate::{
+        Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, free, realloc, stack_size, trap_with,
+    };
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
@@ -1234,10 +1276,17 @@ pub(crate) mod run {
         let w = world();
         // SAFETY: a constant the emitted module defines.
         let len = stack_size(unsafe { agl_stack_bytes });
-        let stack = match super::admit(w.live.len, len) {
+        // SAFETY: a constant the emitted module defines.
+        let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
+        let stack = match super::admit(w.live.len, len, heap) {
             Ok(p) => p,
             Err(why) => {
-                trap_with(b"OutOfMemory", why, site);
+                let mut text = [0u8; 64];
+                let msg: &[u8] = match why {
+                    super::Refused::Heap => super::heap_passed(heap, &mut text),
+                    super::Refused::Map => b"could not start a task",
+                };
+                trap_with(b"OutOfMemory", msg, site);
                 return null_mut();
             }
         };
@@ -1767,16 +1816,28 @@ mod tests {
     }
 
     #[test]
+    fn a_heap_limit_reads_as_agl_run_shows_it() {
+        let mut out = [0u8; 64];
+        assert_eq!(
+            heap_passed(512 << 20, &mut out),
+            b"the heap passed its limit of 512 MiB"
+        );
+        assert_eq!(
+            heap_passed(20_480, &mut out),
+            b"the heap passed its limit of 20480 bytes"
+        );
+    }
+
+    #[test]
     fn a_task_whose_stack_cannot_be_mapped_cannot_start() {
         let refused = usize::MAX & !0xFFFF;
-        assert_eq!(admit(1, refused), Err(&b"could not start a task"[..]));
+        let heap = 4 << 20;
+        assert_eq!(admit(1, refused, heap), Err(Refused::Map));
         assert_eq!(map_stack(4096), None, "smaller than its guard");
-        assert_eq!(
-            admit(MAX_TASKS + 1, 1 << 20),
-            Err(&b"more than 1024 tasks at once"[..])
-        );
+        // 4 MiB holds 204 charges: 203 tasks start, each leaving one free.
+        assert_eq!(admit(204, 1 << 20, heap), Err(Refused::Heap));
         let len = 1 << 20;
-        let p = admit(MAX_TASKS, len).expect("a stack");
+        let p = admit(203, len, heap).expect("a stack");
         // SAFETY: the top page is writable; the guard is the bottom 64 KiB.
         unsafe { p.add(len - 8).write(1) };
         assert!(unmap_stack(p, len));

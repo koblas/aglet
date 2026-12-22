@@ -863,7 +863,7 @@ impl Fn<'_, '_> {
     /// capacity 1, then a task of group `g` that pumps `reader` into it,
     /// spawned at `loc` (not a switch point, TK-3); gives the `Receiver`.
     /// The task's environment holds an owner of the reader and the
-    /// `Sender`, both taken by the task; when no task can start (TK-13)
+    /// `Sender`, both taken by the task; when the task cannot start (TK-13a)
     /// the reader is closed here and the trap goes on. The task calls
     /// the `fill` of `stream`, the reader's innermost package source, if
     /// any, directly.
