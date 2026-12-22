@@ -1,0 +1,198 @@
+//! Where `agl check`, `agl test`, `agl run` and `agl build` keep what the
+//! next run of the same package can reuse (design 927): one file a package
+//! in the user's cache directory. What it holds is
+//! [`agl_check::cache::Cache`]'s. The answer is right without it, so a
+//! file that cannot be read or written is passed over in silence.
+
+use agl_check::Report;
+use agl_check::build::{self, Build};
+use agl_check::cache::Cache;
+use std::ffi::OsString;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+/// The least source, dependencies included, worth a cache: less than this
+/// is checked whole in about 25 ms.
+const LEAST_SOURCE: usize = 64 * 1024;
+
+/// How long a package's file stays when nothing writes it.
+const LIFE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// What each file's name starts with, whole or still being written.
+const PREFIX: &str = "check-";
+
+/// [`build::check_build`] of the package at `root`.
+pub fn check(root: &Path, b: Build) -> Report {
+    with(root, b, build::check_build, build::check_build_cached)
+}
+
+/// [`build::lower_build`] of the package at `root`.
+pub fn lower(root: &Path, b: Build) -> (Report, Option<agl_ir::Program>) {
+    with(root, b, build::lower_build, build::lower_build_cached)
+}
+
+fn with<T>(
+    root: &Path,
+    b: Build,
+    alone: impl FnOnce(Build) -> T,
+    cached: impl FnOnce(Build, &mut Cache) -> T,
+) -> T {
+    let at = (b.source_len() >= LEAST_SOURCE)
+        .then(|| dir(&|name| std::env::var_os(name)))
+        .flatten()
+        .map(|dir| dir.join(file_name(root)));
+    let Some(at) = at else {
+        return alone(b);
+    };
+    // Opening a pipe would wait for its writer.
+    let kept = std::fs::metadata(&at)
+        .is_ok_and(|m| m.is_file())
+        .then(|| std::fs::read(&at).unwrap_or_default());
+    let mut cache = Cache::read(&kept.unwrap_or_default());
+    let result = cached(b, &mut cache);
+    if let Some(bytes) = cache.write() {
+        // The next run does the work again.
+        let _ = save(&at, &bytes);
+    }
+    result
+}
+
+/// The cache directory, given the environment: `$AGL_CACHE_DIR`, where the
+/// empty string means none; else `agl` in `$XDG_CACHE_HOME` or in the
+/// platform's own place under `$HOME`.
+fn dir(var: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    if let Some(dir) = var("AGL_CACHE_DIR") {
+        return (!dir.is_empty()).then(|| dir.into());
+    }
+    let set = |name| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let caches = set("XDG_CACHE_HOME").or_else(|| {
+        let own = if cfg!(target_os = "macos") {
+            "Library/Caches"
+        } else {
+            ".cache"
+        };
+        set("HOME").map(|home| home.join(own))
+    })?;
+    Some(caches.join("agl"))
+}
+
+/// The name of the file for the package at `root`, by its absolute path.
+fn file_name(root: &Path) -> String {
+    let mut h = DefaultHasher::new();
+    crate::driver::absolute(root).hash(&mut h);
+    format!("{PREFIX}{:016x}", h.finish())
+}
+
+/// Puts `bytes` at `at` whole, through a file beside it, then removes the
+/// files of packages not checked lately.
+fn save(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let Some(dir) = at.parent() else {
+        return Ok(());
+    };
+    std::fs::create_dir_all(dir)?;
+    let tmp = at.with_extension(format!("{}.tmp", std::process::id()));
+    // What has the name already is a dead process's, or a link, which a
+    // plain write would follow.
+    let _ = std::fs::remove_file(&tmp);
+    let done = create(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, at));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return done;
+    }
+    prune(dir)
+}
+
+/// Writes `bytes` to a new file at `at`, where nothing may be.
+fn create(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(at)?
+        .write_all(bytes)
+}
+
+/// Removes each file of `dir` that [`save`] made and no run wrote for
+/// [`LIFE`]. The directory may hold a user's own files.
+fn prune(dir: &Path) -> std::io::Result<()> {
+    let now = SystemTime::now();
+    for entry in std::fs::read_dir(dir)?.flatten() {
+        if !entry.file_name().to_str().is_some_and(is_ours) {
+            continue;
+        }
+        let old = (entry.metadata().ok())
+            .filter(std::fs::Metadata::is_file)
+            .and_then(|m| now.duration_since(m.modified().ok()?).ok())
+            .is_some_and(|age| age > LIFE);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    Ok(())
+}
+
+/// Whether `name` is one of [`file_name`]'s, or of the temporary file
+/// [`save`] writes for one.
+fn is_ours(name: &str) -> bool {
+    let Some((hash, rest)) = (name.strip_prefix(PREFIX)).and_then(|n| n.split_at_checked(16))
+    else {
+        return false;
+    };
+    let pid = rest
+        .strip_prefix('.')
+        .and_then(|r| r.strip_suffix(".tmp"))
+        .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()));
+    let digit = |b| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    hash.bytes().all(digit) && (rest.is_empty() || pid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_variable_set_names_the_directory() {
+        let at = |vars: &[(&str, &str)]| {
+            dir(&|name| {
+                let (_, v) = vars.iter().find(|(n, _)| *n == name)?;
+                Some(OsString::from(v))
+            })
+        };
+        let home = ("HOME", "/home/a");
+        let xdg = ("XDG_CACHE_HOME", "/xdg");
+        assert_eq!(
+            at(&[("AGL_CACHE_DIR", "/own"), xdg, home]),
+            Some("/own".into())
+        );
+        assert_eq!(at(&[("AGL_CACHE_DIR", ""), xdg, home]), None);
+        assert_eq!(at(&[xdg, home]), Some("/xdg/agl".into()));
+        let own = if cfg!(target_os = "macos") {
+            "/home/a/Library/Caches/agl"
+        } else {
+            "/home/a/.cache/agl"
+        };
+        assert_eq!(at(&[("XDG_CACHE_HOME", ""), home]), Some(own.into()));
+        assert_eq!(at(&[]), None);
+    }
+
+    /// Another process's leftover, or a link put there to be written
+    /// through.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_the_temporary_name_is_not_written_through() {
+        let dir = std::env::temp_dir().join(format!("agl-927-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create");
+        let theirs = dir.join("theirs");
+        std::fs::write(&theirs, "theirs").expect("write");
+        let at = dir.join("check-0123456789abcdef");
+        let tmp = dir.join(format!("check-0123456789abcdef.{}.tmp", std::process::id()));
+        std::os::unix::fs::symlink(&theirs, &tmp).expect("link");
+        save(&at, b"ours").expect("saved");
+        assert_eq!(std::fs::read(&theirs).expect("read"), b"theirs");
+        assert_eq!(std::fs::read(&at).expect("read"), b"ours");
+        assert!(at.symlink_metadata().expect("there").is_file());
+        std::fs::remove_dir_all(&dir).expect("remove");
+    }
+}

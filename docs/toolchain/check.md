@@ -142,6 +142,25 @@ no other diagnostic, under the [limits](index.md#limits) of the interpreter.
 
 `agl check` has no flag that silences a diagnostic or lowers its severity.
 
+## What is kept between runs
+
+For a package with 64 KiB of source or more, its dependencies included,
+`agl check`, `agl test`, `agl run` and `agl build` keep results in one file
+outside the package. The next run reuses them for each file whose text and
+surroundings are the same. An edit inside one function body checks that file
+again; an edit outside function bodies checks the types of every file again.
+The kept results change how long a run takes, never what it reports.
+
+| Setting | Where the file goes |
+| --- | --- |
+| `AGL_CACHE_DIR` | That directory. Set and empty, nothing is kept |
+| `XDG_CACHE_HOME` | Its `agl` directory, when `AGL_CACHE_DIR` is not set |
+| Neither | `~/Library/Caches/agl` on macOS, `~/.cache/agl` elsewhere |
+
+A file that is missing, damaged or from another version of `agl` is ignored, so
+deleting it is safe. A file not written for 30 days is removed when another is
+written.
+
 ## Exit status
 
 | Status | When |

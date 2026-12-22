@@ -69,6 +69,14 @@ struct Inst {
     at: Span,
 }
 
+crate::cache::codec::record!(Summary {
+    name,
+    attr,
+    builds,
+    calls,
+});
+crate::cache::codec::record!(Inst { callee, targs, at });
+
 /// The diagnostics that already report what a literal captures.
 const CAPTURE_CODES: &[&str] = &[
     "closure-resource-capture-forbidden",
