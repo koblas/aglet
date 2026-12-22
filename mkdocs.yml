@@ -104,6 +104,7 @@ nav:
           - Lists: by-example/lists.md
           - Maps: by-example/maps.md
           - Sets: by-example/sets.md
+          - Linked structures: by-example/linked-structures.md
           - Ranges: by-example/ranges.md
       - Functions:
           - Functions: by-example/functions.md

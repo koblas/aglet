@@ -1,0 +1,27 @@
+module app
+
+import std.collections
+
+// `Id<Pct>` and `Id<Int>` are two members of a union, so ids that hold the
+// same slot and generation are not equal. The build keeps a refinement as
+// its base and cannot tell the members apart: it refuses to put a value in
+// such a union, rather than call the two equal (decision LNK-10).
+type Pct = Int in 0..=100
+
+fn gone(which: Int, p: collections.Id<Pct>, i: collections.Id<Int>)
+  -> Result<(), collections.Id<Pct> | collections.Id<Int>>
+{
+  if which == 0 {
+    return Err(p)
+  }
+  return Err(i)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var ps: collections.Slots<Pct> = collections.Slots.empty()
+  var ints: collections.Slots<Int> = collections.Slots.empty()
+  let p = ps.insert(1)
+  let i = ints.insert(1)
+  io.console.print(f"{gone(0, p, i) == gone(1, p, i)} {gone(0, p, i) == gone(0, p, i)}")?
+  return Ok(())
+}

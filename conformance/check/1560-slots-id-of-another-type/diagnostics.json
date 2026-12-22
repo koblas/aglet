@@ -1,0 +1,59 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `collections.Id<Node>`, found `collections.Id<Edge>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `collections.Id<Node>`, found `collections.Id<Edge>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `collections.Id<Node>`, found `collections.Id<Edge>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 20
+      }
+    }
+  }
+]

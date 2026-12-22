@@ -241,6 +241,13 @@ pub(crate) const MODULES: &[StdModule] = &[
         types: &[("Secure", true), ("Seeded", true)],
         ctors: &[],
     },
+    StdModule {
+        name: "collections",
+        closed: true,
+        values: &[],
+        types: &[("Slots", true), ("Id", true)],
+        ctors: &[],
+    },
     open("service"),
     // Open: its functions are not listed (STD-1). `Statement` is the type
     // a SQL statement has (decision T-17, design 014).

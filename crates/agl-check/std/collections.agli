@@ -1,0 +1,24 @@
+module std.collections
+
+// DOC-SPEC 13, `std.collections`, "Linked structures": provisional. Every
+// type here is an ordinary value, copied on write.
+
+pub opaque type Slots<T>
+
+// Data whatever `T` is: a slot number and a generation.
+pub opaque type Id<T>
+
+impl<T> Slots<T>
+Slots.empty() -> Slots<T>
+fn insert(mut self, item: T) -> Id<T>
+@noalloc
+fn get(self, id: Id<T>) -> Option<T>
+@noalloc
+fn has(self, id: Id<T>) -> Bool
+fn replace(mut self, id: Id<T>, item: T) -> Option<T>
+fn remove(mut self, id: Id<T>) -> Option<T>
+@noalloc
+fn len(self) -> Natural
+@noalloc
+fn is_empty(self) -> Bool
+fn seq(self) -> Seq<(Id<T>, T)>

@@ -1,0 +1,67 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures", rule 3 of `Id`: a copy keeps the ids,
+// and a change to the copy leaves the original alone.
+fn grow(s: mut collections.Slots<List<Int>>, n: Int) -> collections.Id<List<Int>> {
+  s.insert([n])
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var first: collections.Slots<List<Int>> = collections.Slots.empty()
+  let a = first.insert([1])
+  let b = first.insert([2])
+  var copy = first
+  io.console.print(f"{string.debug(copy.get(a))} {first == copy}")?
+
+  // Each kind of change, to the copy only.
+  io.console.print(string.debug(copy.replace(a, [10, 11])))?
+  io.console.print(string.debug(copy.remove(b)))?
+  let c = grow(mut copy, 3)
+  io.console.print(f"{string.debug(first.get(a))} {string.debug(first.get(b))} {first.len()}")?
+  io.console.print(f"{string.debug(copy.get(a))} {string.debug(copy.get(b))} {copy.len()}")?
+  io.console.print(f"{first.has(c)} {copy.has(c)} {first == copy}")?
+
+  // The original frees the slot `c` names, with the generation `c` has:
+  // the slot is free, so `c` still reaches nothing there.
+  io.console.print(string.debug(first.remove(b)))?
+  io.console.print(f"{first.has(c)} {string.debug(first.get(c))} {first.len()}")?
+  io.console.print(string.debug(first.replace(c, [9])))?
+  io.console.print(string.debug(first.remove(c)))?
+  io.console.print(f"{string.debug(copy.get(c))} {first.len()}")?
+
+  // A dead id changes nothing, in a value that shares its storage too.
+  let same = copy
+  io.console.print(string.debug(copy.remove(b)))?
+  io.console.print(f"{copy == same}")?
+
+  // A walk goes over the value as `seq()` found it.
+  var seen = 0
+  for (id, item) in copy.seq() {
+    seen = seen + item.len()
+    let _ = copy.remove(id)
+    let _ = grow(mut copy, 0)
+  }
+  io.console.print(f"{seen} {copy.len()} {same.len()}")?
+
+  // An id used with another `Slots` of the same item type: nothing where
+  // the slot was never made, and the other's item where one is there.
+  var none: collections.Slots<List<Int>> = collections.Slots.empty()
+  io.console.print(f"{string.debug(none.get(b))} {none.has(b)}")?
+  io.console.print(string.debug(none.replace(b, [5])))?
+  io.console.print(string.debug(none.remove(b)))?
+  let _ = none.insert([6])
+  io.console.print(f"{string.debug(none.get(b))} {string.debug(none.get(a))} {none.len()}")?
+
+  // A slot table inside a map and another slot table.
+  var nested: collections.Slots<collections.Slots<List<Int>>> = collections.Slots.empty()
+  let n = nested.insert(same)
+  let held = Map.from([("k", nested)])
+  let _ = nested.remove(n)
+  let inner = held.get("k")
+    .map(fn(x) { x.len() })
+  io.console.print(f"{nested.len()} {string.debug(inner)}")?
+  return Ok(())
+}

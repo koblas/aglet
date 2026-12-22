@@ -356,6 +356,44 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
         }
         ids.std.insert((b.module, b.name), id);
     }
+    linked_types(prog, ids);
+}
+
+/// `collections.Id` and `collections.Slots` (design 939): opaque in the
+/// language, so they have no constructor, and records in the program. An
+/// entry of a `Slots` is `(generation, prev, next, item)`; the live ones
+/// are chained from `first` to `last` in order of insertion, and the free
+/// ones from `free` by `next`. -1 ends a chain, and a free entry's `prev`
+/// is -2.
+fn linked_types(prog: &mut Program, ids: &mut Ids) {
+    let int = || ir::ValTy::Int(ir::IntTy::Int);
+    let item = ir::ValTy::Named {
+        ty: prog.prelude.option,
+        args: vec![ir::ValTy::Param(0)],
+    };
+    let entry = ir::ValTy::Tuple(vec![int(), int(), int(), item]);
+    let entries = ir::ValTy::List(Box::new(entry));
+    for (name, fields) in [
+        ("Id", vec![("slot", int()), ("generation", int())]),
+        (
+            "Slots",
+            vec![
+                ("entries", entries),
+                ("first", int()),
+                ("last", int()),
+                ("free", int()),
+                ("len", int()),
+            ],
+        ),
+    ] {
+        let (names, tys) = fields.into_iter().map(|(n, t)| (n.to_string(), t)).unzip();
+        let id = push_type(prog, name.to_string(), Shape::Record(names));
+        if let Some(t) = prog.types.get_mut(id as usize) {
+            t.field_tys = vec![tys];
+        }
+        prog.std_types.push((format!("collections.{name}"), id));
+        ids.std.insert(("collections", name.to_string()), id);
+    }
 }
 
 fn push_type(prog: &mut Program, name: String, shape: Shape) -> TypeId {
@@ -428,6 +466,10 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
         let Some(t) = prog.types.get_mut(*id as usize) else {
             continue;
         };
+        // `linked_types` gave its two theirs: no constructor lists them.
+        if !t.field_tys.is_empty() {
+            continue;
+        }
         let ctors: Vec<&str> = match &t.shape {
             Shape::Record(_) | Shape::Newtype => vec![t.name.as_str()],
             Shape::Sum(vs) => vs.iter().map(|v| v.name.as_str()).collect(),

@@ -1,0 +1,19 @@
+Some([1]) true
+Some([1])
+Some([2])
+Some([1]) Some([2]) 2
+Some([10, 11]) None 2
+false true false
+Some([2])
+false None 1
+None
+None
+Some([3]) 1
+None
+true
+3 2 2
+None false
+None
+None
+None Some([6]) 1
+0 Some(1)

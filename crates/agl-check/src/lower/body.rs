@@ -1015,12 +1015,14 @@ impl<'c, 'a> Body<'c, 'a> {
             name: name.to_string(),
             made: None,
             leading_io: false,
+            targs: 0,
         })
     }
 
     /// [`Body::std_op`] of the member called or named at `callee`: with
-    /// what it makes for `testing.handle`, and for `testing.stand_in`
-    /// whether the checker took its replacement in the leading-`Io` form.
+    /// what it makes for `testing.handle`, for `testing.stand_in` whether
+    /// the checker took its replacement in the leading-`Io` form, and for
+    /// `Slots.empty` the type arguments of what it makes.
     fn std_op_at(&self, callee: u32, owner: &str, name: &str) -> u32 {
         let testing = owner == "testing";
         self.std_ref(ir::StdRef {
@@ -1030,7 +1032,22 @@ impl<'c, 'a> Body<'c, 'a> {
             leading_io: testing
                 && name == "stand_in"
                 && self.facts().is_some_and(|f| f.leading_io.contains(&callee)),
+            targs: match (owner, name) {
+                ("Slots", "empty") => self.targs_at(callee),
+                _ => 0,
+            },
         })
+    }
+
+    /// The interned type arguments of the generic item named at `n`, in
+    /// this instance (design 034).
+    fn targs_at(&self, n: u32) -> ir::TypeArgs {
+        let args: Vec<Ty> = self
+            .facts()
+            .and_then(|f| f.targs.get(&n))
+            .map(|ps| ps.iter().map(|(_, t)| self.ty(t)).collect())
+            .unwrap_or_default();
+        mono::type_args(self.cx, &args)
     }
 
     /// What `testing.handle` at callee `callee` makes, by its type argument
@@ -1361,14 +1378,7 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         // A package type's arguments name it as a union member (design 034).
         let targs = match owner {
-            Ty::Named(Def::Pkg { .. }, _) => {
-                let args: Vec<Ty> = self
-                    .facts()
-                    .and_then(|f| f.targs.get(&n))
-                    .map(|ps| ps.iter().map(|(_, t)| self.ty(t)).collect())
-                    .unwrap_or_default();
-                mono::type_args(self.cx, &args)
-            }
+            Ty::Named(Def::Pkg { .. }, _) => self.targs_at(n),
             _ => 0,
         };
         let variant = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {

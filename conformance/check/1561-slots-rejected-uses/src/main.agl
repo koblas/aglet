@@ -1,0 +1,62 @@
+module app
+
+import std.collections
+import std.fs
+import std.json
+import std.task
+
+// Decisions LNK-6 and LNK-7, and the rules `Slots` shares with every other
+// std type: no resource or capability inside, no `==` on functions, no
+// codec, no `Ord`, no `Show`, no constructor or field, and a change allocates.
+type Node = { name: String }
+
+fn files(s: collections.Slots<fs.File>) -> Natural {
+  s.len()
+}
+
+fn scopes(s: collections.Slots<Io>) -> Natural {
+  s.len()
+}
+
+fn equal(a: collections.Slots<fn(Int) -> Int>; other: collections.Slots<fn(Int) -> Int>) -> Bool {
+  a == other
+}
+
+fn encode_id(id: collections.Id<Node>) -> String {
+  json.encode(id)
+}
+
+fn encode_all(s: collections.Slots<Node>) -> String {
+  json.encode(s)
+}
+
+fn seen(ids: Set<collections.Id<Node>>) -> Natural {
+  ids.len()
+}
+
+fn text(id: collections.Id<Node>) -> String { f"{id}" }
+
+@noalloc
+fn add(s: mut collections.Slots<Int>) {
+  let _ = s.insert(3)
+}
+
+fn forge() -> collections.Id<Node> {
+  collections.Id(slot: 0, generation: 0)
+}
+
+fn slot(id: collections.Id<Node>) -> Int {
+  id.slot
+}
+
+fn cell(io: Io, s: collections.Slots<Sender<Int>>) {
+  let _ = task.locked(io, s)
+}
+
+fn pipe(io: Io) {
+  let _ = task.channel<collections.Slots<Receiver<Int>>>(io, capacity: 1)
+}
+
+fn heap(h: collections.Heap<Int>) -> Natural { 0 }
+
+fn bare(s: Slots<Int>) -> Natural { 0 }

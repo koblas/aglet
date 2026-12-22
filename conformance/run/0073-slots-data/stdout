@@ -1,0 +1,11 @@
+true false
+Some(15)
+true false
+Slots(items: [], free: [])
+Slots(items: [(Id(slot: 0, generation: 0), "i0"), (Id(slot: 1, generation: 0), "i1"), (Id(slot: 2, generation: 0), "i2")], free: [])
+Slots(items: [(Id(slot: 0, generation: 0), "i0"), (Id(slot: 1, generation: 0), "i1")], free: [Id(slot: 2, generation: 1)])
+Slots(items: [(Id(slot: 0, generation: 0), "i0"), (Id(slot: 1, generation: 0), "i1")], free: [])
+false
+true
+true true
+Some((Slots(items: [(Id(slot: 0, generation: 0), "i0"), (Id(slot: 1, generation: 0), "i1"), (Id(slot: 2, generation: 1), "n")], free: []), 1))

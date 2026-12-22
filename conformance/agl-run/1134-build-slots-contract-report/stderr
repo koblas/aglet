@@ -1,0 +1,4 @@
+src/main.agl:18:23: trap Contract: `requires s.has(id)` is false; s = Slots(items: [(Id(slot: 1, generation: 0), "b")], free: [Id(slot: 0, generation: 1)]), id = Id(slot: 0, generation: 0)
+  src/main.agl:18:23
+  src/main.agl:18:23
+  src/main.agl:12:1

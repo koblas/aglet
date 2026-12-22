@@ -1,0 +1,304 @@
+[
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.Slots<fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `collections.Slots<fn(Int) -> Int>` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Id<Node>` does not implement `Json`, which `json.encode`'s parameter `T` needs: `collections.Id<Node>` is an opaque type of another module, which only its own module can encode or decode",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Slots<Node>` does not implement `Json`, which `json.encode`'s parameter `T` needs: `collections.Slots<Node>` is an opaque type of another module, which only its own module can encode or decode",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Id<Node>` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Id<Node>` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Slots.insert`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`add` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 39
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
+    "fixes": [],
+    "message": "`collections.Id` cannot be built here: module `std.collections` exports the type `Id` but no constructor for it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Id<Node>` has no field or method `slot`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "task-locked-contents-invalid",
+    "docs": "agl explain task-locked-contents-invalid",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `collections.Slots<Sender<Int>>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "task-message-type-invalid",
+    "docs": "agl explain task-message-type-invalid",
+    "fixes": [],
+    "message": "the message type would be `collections.Slots<Receiver<Int>>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "module `std.collections` has no type `Heap`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "collections.",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 62
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 62
+              }
+            }
+          }
+        ],
+        "title": "write `collections.Slots`"
+      }
+    ],
+    "message": "unknown name `Slots`: a name from another module is written through it, as `collections.Slots`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 62
+      }
+    }
+  }
+]

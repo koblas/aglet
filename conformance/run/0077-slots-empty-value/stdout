@@ -1,0 +1,10 @@
+a String's, Id(slot: 0, generation: 0) an Int's, Id(slot: 0, generation: 0)
+Slots(items: [(Id(slot: 0, generation: 0), "t")], free: []) Slots(items: [(Id(slot: 0, generation: 0), 3)], free: [])
+<text>
+<4>
+Wrap(inner: Some(Wrap(inner: None, table: Slots(items: [(Id(slot: 0, generation: 0), "t")], free: []))), table: Slots(items: [(Id(slot: 0, generation: 1), "u")], free: []))
+Wrap(inner: Some(Wrap(inner: None, table: Slots(items: [(Id(slot: 0, generation: 0), "t")], free: []))), table: Slots(items: [(Id(slot: 0, generation: 0), "t")], free: []))
+Some(None) true
+Some(Some(Some("in")))
+Some(None)
+None Slots(items: [(Id(slot: 0, generation: 0), Some(None))], free: [Id(slot: 1, generation: 1)])

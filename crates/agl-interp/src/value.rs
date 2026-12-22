@@ -4,6 +4,7 @@
 //! and a value with one owner is updated in place (DOC-SPEC 15).
 
 use crate::counted::{self, Counted};
+use crate::natives::collections::{self, Table};
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
 use crate::world::WorldRef;
@@ -797,6 +798,26 @@ pub(crate) fn debug_within(prog: &Program, v: &Value, limit: usize) -> Option<St
 enum Piece<'a> {
     Value(&'a Value),
     Text(&'a str),
+    /// A `collections.Id`: its slot number and generation.
+    Id(i128, i128),
+}
+
+/// Pushes the text of `Slots` value `t` (decision LNK-3): its items under
+/// their ids, in order, then the ids the next inserts give.
+fn push_slots<'a>(work: &mut Vec<Piece<'a>>, t: Table<'a>) {
+    work.push(Piece::Text("])"));
+    let free: Vec<(i128, i128)> = t.free().collect();
+    push_items(work, free.into_iter().map(|(s, g)| Piece::Id(s, g)));
+    work.push(Piece::Text("], free: ["));
+    let items: Vec<_> = t.items().collect();
+    for (i, (slot, generation, item)) in items.into_iter().enumerate().rev() {
+        work.push(Piece::Text(")"));
+        work.push(Piece::Value(item));
+        work.push(Piece::Text(", "));
+        work.push(Piece::Id(slot, generation));
+        work.push(Piece::Text(if i > 0 { ", (" } else { "(" }));
+    }
+    work.push(Piece::Text("Slots(items: ["));
 }
 
 /// Writes `v` in literal syntax: strings quoted, `Name(field: value)`,
@@ -805,6 +826,7 @@ enum Piece<'a> {
 /// with a worklist, so depth costs no host stack. With a `cap` it stops
 /// once the text passes it: `false` then.
 fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) -> bool {
+    let slots = prog.std_type(collections::SLOTS);
     let mut work = vec![Piece::Value(v)];
     while let Some(p) = work.pop() {
         if cap.is_some_and(|c| out.len() > c) {
@@ -813,6 +835,10 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
         let v = match p {
             Piece::Text(s) => {
                 out.push_str(s);
+                continue;
+            }
+            Piece::Id(slot, generation) => {
+                let _ = write!(out, "Id(slot: {slot}, generation: {generation})");
                 continue;
             }
             Piece::Value(v) => v,
@@ -862,6 +888,12 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                 }
             }
             Value::Data(d) => {
+                if slots == Some(d.ty)
+                    && let Some(t) = Table::of(d)
+                {
+                    push_slots(&mut work, t);
+                    continue;
+                }
                 out.push_str(data_name(prog, d));
                 if d.fields.is_empty() {
                     continue;
