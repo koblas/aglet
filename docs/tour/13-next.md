@@ -6,6 +6,12 @@ each in one program. It left out methods and `impl` blocks, interfaces,
 generics, imports, `Map` and `Set`, closures, resources, and deadlines and
 shared state between tasks. Each has a page below.
 
+## Read more programs
+
+[AGL by Example](../by-example/index.md) is a list of short, complete
+programs with their output, one idea each. It covers the features the tour
+left out.
+
 ## Read about one feature
 
 Each page states the rule, shows the form with its output, and lists what

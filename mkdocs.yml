@@ -91,6 +91,70 @@ nav:
       - Tasks: tour/11-tasks.md
       - Select: tour/12-select.md
       - Where to go next: tour/13-next.md
+  - By Example:
+      - by-example/index.md
+      - Basics:
+          - Hello world: by-example/hello-world.md
+          - Values: by-example/values.md
+          - Variables: by-example/variables.md
+          - Constants: by-example/constants.md
+          - For: by-example/for.md
+          - If and else: by-example/if-else.md
+          - Match: by-example/match.md
+          - Lists: by-example/lists.md
+          - Maps: by-example/maps.md
+          - Sets: by-example/sets.md
+          - Ranges: by-example/ranges.md
+      - Functions:
+          - Functions: by-example/functions.md
+          - Labelled parameters: by-example/labelled-parameters.md
+          - Multiple return values: by-example/multiple-return-values.md
+          - Closures: by-example/closures.md
+          - Recursion: by-example/recursion.md
+          - Mut parameters: by-example/mut-parameters.md
+      - Types:
+          - Records: by-example/records.md
+          - Methods: by-example/methods.md
+          - Interfaces: by-example/interfaces.md
+          - Sum types: by-example/sum-types.md
+          - Newtypes: by-example/newtypes.md
+          - Generics: by-example/generics.md
+          - Sequences: by-example/sequences.md
+      - Failure:
+          - Option: by-example/option.md
+          - Errors: by-example/errors.md
+          - Error unions: by-example/error-unions.md
+          - Guard let: by-example/guard-let.md
+          - Traps: by-example/traps.md
+          - Resources and defer: by-example/resources-and-defer.md
+      - Correctness:
+          - Refinement types: by-example/refinement-types.md
+          - Contracts: by-example/contracts.md
+          - Testing: by-example/testing.md
+          - Property tests: by-example/property-tests.md
+      - Effects:
+          - Capabilities: by-example/capabilities.md
+          - Tasks: by-example/tasks.md
+          - Channels: by-example/channels.md
+          - Closing channels: by-example/closing-channels.md
+          - Select: by-example/select.md
+          - Timeouts: by-example/timeouts.md
+          - Worker pools: by-example/worker-pools.md
+          - Time: by-example/time.md
+      - Text and data:
+          - Strings and scalars: by-example/strings-and-scalars.md
+          - String functions: by-example/string-functions.md
+          - String formatting: by-example/string-formatting.md
+          - Number parsing: by-example/number-parsing.md
+          - Sorting: by-example/sorting.md
+          - Sorting by key: by-example/sorting-by-key.md
+      - Programs:
+          - Command-line arguments: by-example/command-line-arguments.md
+          - Line filters: by-example/line-filters.md
+          - Files: by-example/files.md
+          - Logging: by-example/logging.md
+          - Exit status: by-example/exit-status.md
+          - Modules: by-example/modules.md
   - Language:
       - language/index.md
       - Values:
