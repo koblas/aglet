@@ -677,10 +677,29 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 /// Opens a frame called from location `site`; past the `calls` limit it
 /// reports a `StackOverflow` trap at `site`, as `agl run` does, opens no
 /// frame and returns true: the caller raises.
+///
+/// Every AGL call runs this, so it holds only the common path, which needs
+/// no stack of its own. One test finds both rare cases: `CAP` is never
+/// past the `calls` limit ([`stack_cap`]).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_push(site: i32) -> bool {
     let depth = DEPTH.load(Ordering::Relaxed);
+    if depth >= CAP.load(Ordering::Relaxed) {
+        return push_full(depth, site);
+    }
+    // SAFETY: the stack holds `CAP > depth` entries.
+    unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
+    DEPTH.store(depth + 1, Ordering::Relaxed);
+    false
+}
+
+/// [`agl_rt_push`] with no room at `depth`: the trap at the `calls`
+/// limit, else a larger stack and the frame.
+#[cfg(not(test))]
+#[cold]
+#[inline(never)]
+fn push_full(depth: usize, site: i32) -> bool {
     // SAFETY: a constant the emitted module defines.
     let limit = unsafe { agl_calls_limit }.max(1) as usize;
     if depth >= limit {
@@ -704,10 +723,8 @@ pub extern "C" fn agl_rt_push(site: i32) -> bool {
         trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
         return true;
     }
-    if depth >= CAP.load(Ordering::Relaxed) {
-        grow(depth, limit);
-    }
-    // SAFETY: the stack holds `CAP > depth` entries.
+    grow(depth, limit);
+    // SAFETY: `grow` left room for more than `depth` entries.
     unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
     DEPTH.store(depth + 1, Ordering::Relaxed);
     false
