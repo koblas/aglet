@@ -63,7 +63,7 @@ G1 tasks 01 to 24, times the interpreter's (geometric mean of warm medians):
 | Edit to last result | 10.4 | 9.8 | 3.2 | 2.8 |
 | Test run time alone | 166 | 160 | 28 | 25 |
 
-In absolute terms that is about 12 ms interpreted and 27 ms with `jit-incr`. The run-time ratios are the cost of a process or fork for each test, about 1.3 ms in the JIT and 2.2 ms for an executable. The test bodies themselves run for a fraction of a millisecond, too short to compare reliably. Tasks 25 to 32, added after the issue counted 24, give 2.1 for `jit-incr`.
+In absolute terms that is about 11 ms interpreted and 26 ms with `jit-incr`. The run-time ratios are the cost of a process or fork for each test, about 1.3 ms in the JIT and 2.2 ms for an executable. The test bodies themselves run for a fraction of a millisecond, too short to compare reliably. Tasks 25 to 32, added after the issue counted 24, give 2.1 for `jit-incr`.
 
 One long test, run time only, in ms:
 
@@ -78,7 +78,7 @@ JIT code runs faster from somewhere between 10,000 and 100,000 steps, and an exe
 
 Peak memory with every test compiled at 100,000 lines: 160 to 186 MB interpreted, 218 to 373 MB for `jit-incr`, 277 to 661 MB for `jit`.
 
-**Cold** means a freshly copied tool, which macOS validates on first run. It adds 120 to 170 ms to the interpreter and 330 to 460 ms to the compiled paths, mostly because the spike is a 49 MB binary with LLVM in it. The page cache was not dropped, since that needs root, so real cold starts are slower. The rule uses the warm figures.
+**Cold** means a freshly copied tool, which macOS validates on first run. It adds 120 to 155 ms to the interpreter and 365 to 460 ms to the compiled paths, mostly because the spike is a 49 MB binary with LLVM in it. The page cache was not dropped, since that needs root, so real cold starts are slower. The rule uses the warm figures.
 
 **Size and effort:** 890 lines for the spike and 530 for generating, checking and measuring, in about an hour of agent time. That is not a guide to the cost of a real debug path, because the backend already existed.
 
