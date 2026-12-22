@@ -1,5 +1,7 @@
 # Experiment 2: the finding
 
+> The first run. After #928 the outcome changed to "undecided": see [the second run](finding-2.md).
+
 **The rule gives "two are needed".** Every compiled path misses the 1 s budget at 100,000 lines in one of the four package shapes. The interpreter misses it there too, for the same reason: checking that package takes over a second before any test runs. In the other three shapes the best compiled path meets both budgets and costs 2.3 times the interpreter on the G1 tasks, which alone would be "undecided".
 
 ## What was measured
