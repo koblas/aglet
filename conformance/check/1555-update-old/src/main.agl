@@ -1,0 +1,11 @@
+module app
+
+pub type Counter = { count: Int, name: String }
+
+// DOC-SPEC 12: `old` takes one expression, and it is no record.
+pub fn step(c: mut Counter) -> Int
+  ensures result == old(c.count, ..c) + 1
+{
+  c.count = c.count + 1
+  return c.count
+}

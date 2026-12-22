@@ -1441,6 +1441,15 @@ impl<'p> Interp<'p> {
                 }
                 Ok(Value::built(*ty, *targs, *variant, fields))
             }
+            Expr::Update {
+                ty,
+                targs,
+                fields,
+                base,
+            } => {
+                let all = self.updated(fields, base)?;
+                Ok(Value::built(*ty, *targs, None, all))
+            }
             Expr::Cmp { lhs, rhs, loc } => {
                 let a = self.eval(lhs)?;
                 let b = self.eval(rhs)?;
@@ -1602,6 +1611,29 @@ impl<'p> Interp<'p> {
             Expr::Trap { kind, message, loc } => trap(kind, message.clone(), *loc),
             Expr::Foreign { func, private, .. } => self.foreign(*func, *private),
         }
+    }
+
+    /// The fields of an [`Expr::Update`]: `fields` evaluated in order, then
+    /// `base`, whose other fields the record shares. Out of line, so it adds
+    /// nothing to the native frame each nested [`Interp::eval`] takes.
+    #[inline(never)]
+    fn updated(&mut self, fields: &[(u32, Expr)], base: &Expr) -> Eval<Vec<Value>> {
+        let mut written = Vec::with_capacity(fields.len());
+        for (i, x) in fields {
+            written.push((*i, self.eval(x)?));
+        }
+        let base = self.eval(base)?;
+        let Value::Data(from) = &base else {
+            return internal("a record update whose base is no record");
+        };
+        let mut all = from.fields.clone();
+        for (i, v) in written {
+            match all.get_mut(i as usize) {
+                Some(slot) => *slot = v,
+                None => return internal("a record update of an unknown field"),
+            }
+        }
+        Ok(all)
     }
 
     fn eval_all(&mut self, items: &[Expr]) -> Eval<Vec<Value>> {

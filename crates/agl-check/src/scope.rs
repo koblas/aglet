@@ -1833,10 +1833,12 @@ impl Walk<'_, '_> {
         else {
             return false;
         };
-        let mut args = self
-            .ast
-            .nodes(list)
-            .filter(|&a| self.ast.kind(a) == Some(SyntaxKind::Arg));
+        let mut args = self.ast.nodes(list).filter(|&a| {
+            matches!(
+                self.ast.kind(a),
+                Some(SyntaxKind::Arg | SyntaxKind::ArgRest)
+            )
+        });
         match (args.next(), args.next()) {
             (Some(a), None) => self.ast.lower(a).is_none(),
             _ => false,

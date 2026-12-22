@@ -1,0 +1,9 @@
+module app.lib
+
+import std.stream
+
+pub opaque resource type Conn = { r: stream.Reader<stream.Memory>, name: String }
+
+pub fn named(c: Conn) -> String {
+  c.name
+}

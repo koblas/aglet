@@ -103,6 +103,44 @@ A field is read with `.`. A field of a `var` is assigned with `=`; a field of
 a `let` is not, as [Bindings](bindings.md) describes. A record is a value: an
 assignment or a call copies it, and no two names share one mutable record.
 
+#### Record update
+
+`Config(port: 8080, ..base)` builds a new record: it has the fields written,
+and every other field comes from `base`.
+
+```rust title="AGL"
+module app
+
+type Config = { host: String, port: Int, tags: List<String> }
+
+fn show_config(c: Config) -> String { f"{c.host}:{c.port} {c.tags.len()}" }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let base = Config(host: "localhost", port: 80, tags: ["dev"])
+  let local = Config(port: 8080, ..base)
+  io.console.print(f"base {show_config(base)}")?
+  io.console.print(f"local {show_config(local)}")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+base localhost:80 1
+local localhost:8080 1
+```
+
+| Part | Rule |
+| --- | --- |
+| Written fields | One or more, each labelled, in the order of the declaration. Writing every field is [`call-update-rest-unused`](#every-field-written-in-an-update) |
+| Base | Last, and any expression of the record's own type: `Pair<Int>` is no base for a `Pair<String>`. The update does not change it |
+| Order | The written fields are evaluated first, then the base |
+| Cost | The other fields share storage with the base. A list among them is copied when one side changes it |
+
+Only a record type has the form. On a function, a variant or a newtype it is
+`call-arguments-mismatch`, and so it is on a `resource type`, whose value has
+one owner. A `pub opaque` type has it inside its own module only: elsewhere
+its constructor is `name-constructor-private`.
+
 ### Sum types
 
 A sum type is a closed set of variants. Each variant has a name and may carry
@@ -321,12 +359,36 @@ src/main.agl:8:9-8:15: error[name-member-unknown] a variant is not a member of i
 
 Name the variant alone: `Circle(1)`.
 
+### Every field written in an update
+
+```rust title="AGL, rejected"
+module app
+
+type Point = { x: Int, y: Int }
+
+fn moved(p: Point) -> Point {
+  Point(x: p.x + 1, y: p.y, ..p)
+}
+```
+
+```text title="agl check"
+src/main.agl:6:29-6:32: error[call-update-rest-unused] every field of `Point` is written, so the base gives nothing
+  fix (safe): remove the base
+    6:27-6:32 -> ""
+  docs: agl explain call-update-rest-unused
+```
+
+Leave out the field that stays the same, `Point(x: p.x + 1, ..p)`, or remove
+the base. The fix is `review` when the base is computed, because it may have an
+effect, or the record is generic, because the base may decide a type argument.
+
 ## Coming from another language
 
 | | AGL | Go | Rust | TypeScript |
 | --- | --- | --- | --- | --- |
 | Record | `type Point = { x: Int, y: Int }` | `type Point struct { X, Y int }` | `struct Point { x: i64, y: i64 }` | `type Point = { x: number, y: number }` |
 | Build one | `Point(x: 1, y: 2)` | `Point{X: 1, Y: 2}` | `Point { x: 1, y: 2 }` | `{ x: 1, y: 2 }` |
+| Copy with a change | `Point(x: 10, ..p)` | `q := p`, then `q.X = 10` | `Point { x: 10, ..p }`, which moves what it takes from `p` | `{ ...p, x: 10 }` |
 | Sum type | `type Shape = \| Circle(radius: Int) \| Dot` | An interface and a type switch | `enum Shape { Circle { radius: i64 }, Dot }` | A union with a tag field |
 | A variant | `Circle(1)` | `Circle{1}` | `Shape::Circle { radius: 1 }` | `{ kind: "circle", radius: 1 }` |
 | Distinct wrapper | `type UserId = new Int` | `type UserId int` | `struct UserId(i64);` | A branded type |
@@ -348,6 +410,7 @@ class, and there is no inheritance.
   [`name-member-unknown`](../toolchain/diagnostics/name.md#name-member-unknown), [`name-variant-duplicate`](../toolchain/diagnostics/name.md#name-variant-duplicate), [`name-type-unknown`](../toolchain/diagnostics/name.md#name-type-unknown),
   [`name-item-duplicate`](../toolchain/diagnostics/name.md#name-item-duplicate), [`name-constructor-value-forbidden`](../toolchain/diagnostics/name.md#name-constructor-value-forbidden),
   [`name-type-value-forbidden`](../toolchain/diagnostics/name.md#name-type-value-forbidden), [`call-arguments-mismatch`](../toolchain/diagnostics/call.md#call-arguments-mismatch),
+  [`call-update-rest-unused`](../toolchain/diagnostics/call.md#call-update-rest-unused),
   [`type-data-not-satisfied`](../toolchain/diagnostics/type.md#type-data-not-satisfied),
   [`type-annotation-missing`](../toolchain/diagnostics/type.md#type-annotation-missing) and [`name-prelude-redefinition-forbidden`](../toolchain/diagnostics/name.md#name-prelude-redefinition-forbidden).
 - `agl query members <Type>` lists the fields, methods and interfaces of a

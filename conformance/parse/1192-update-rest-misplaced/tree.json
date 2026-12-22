@@ -1,0 +1,257 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // DOC-SPEC 2: `..base` comes last, after at least one argument.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower b",
+        "punct :",
+        ["PathType", "upper Config"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower none"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["ArgRest",
+              "punct ..",
+              ["NameExpr", "lower b"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower first"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["ArgRest",
+              "punct ..",
+              ["NameExpr", "lower b"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower middle"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower host",
+              "punct :",
+              ["StringLit", "string_start \"", "string_part h", "string_end \""]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              ["NameExpr", "lower b"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower twice"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              ["NameExpr", "lower b"]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              ["NameExpr", "lower b"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower empty"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["ArgRest", "punct .."],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower empty_comma"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["ArgRest", "punct .."],
+            "punct ,",
+            ["Arg",
+              "lower host",
+              "punct :",
+              ["StringLit", "string_start \"", "string_part h", "string_end \""]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower half"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["Error", "punct ..<", "lower b"],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower changed"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              "keyword mut",
+              ["NameExpr", "lower b"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower taken"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              "keyword take",
+              ["NameExpr", "lower b"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower range"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower f"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 1"]
+            ],
+            ["Error", "punct ..", "lower b"],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

@@ -182,6 +182,10 @@ impl<'p> Walk<'p> {
             }
             Expr::Format(xs) | Expr::Tuple(xs) | Expr::List(xs) => self.stack.extend(xs),
             Expr::Construct { args, .. } => self.stack.extend(args),
+            Expr::Update { fields, base, .. } => {
+                self.stack.extend(fields.iter().map(|(_, x)| x));
+                self.stack.push(base);
+            }
             Expr::Show(x)
             | Expr::Widen { value: x, .. }
             | Expr::RefineOf { value: x, .. }

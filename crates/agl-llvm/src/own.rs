@@ -425,6 +425,10 @@ pub(crate) fn children<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
         Expr::Format(xs) | Expr::Tuple(xs) | Expr::List(xs) | Expr::Construct { args: xs, .. } => {
             out.extend(xs.iter());
         }
+        Expr::Update { fields, base, .. } => {
+            out.extend(fields.iter().map(|(_, x)| x));
+            out.push(base);
+        }
         Expr::Show(x)
         | Expr::Widen { value: x, .. }
         | Expr::RefineOf { value: x, .. }

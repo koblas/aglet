@@ -1,0 +1,28 @@
+module app
+
+// DOC-SPEC 7: "`base` has the record's own type" (decision RU-5).
+pub type Config = { port: Int, host: String }
+
+pub type Other = { port: Int, host: String }
+
+pub type Tagged<T> = { label: Int, item: T }
+
+pub fn other(o: Other) -> Config {
+  Config(port: 1, ..o)
+}
+
+pub fn field(c: Config) -> Config {
+  Config(port: 1, ..c.host)
+}
+
+pub fn option(c: Option<Config>) -> Config {
+  Config(port: 1, ..c)
+}
+
+pub fn instantiation(t: Tagged<Int>) -> Tagged<String> {
+  Tagged(label: 1, ..t)
+}
+
+pub fn item(t: Tagged<Int>) -> Tagged<String> {
+  Tagged(item: "s", ..t)
+}

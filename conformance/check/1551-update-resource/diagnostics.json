@@ -1,0 +1,78 @@
+[
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Hold` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 25
+      }
+    }
+  }
+]

@@ -3005,6 +3005,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 variant,
                 args,
             } => self.construct(*ty, *targs, *variant, args, want),
+            Expr::Update {
+                ty,
+                targs,
+                fields,
+                base,
+            } => self.update(*ty, *targs, fields, base, want),
             Expr::Field { base, name, loc } => {
                 let b = self.expr(base, None)?;
                 if b.ty == ValTy::Test {
@@ -4149,25 +4155,131 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.line(&format!(
                 "{fp} = getelementptr {sl}, ptr {dest}, i32 0, i32 {i}"
             ));
-            let fl = self.lty(ft)?;
-            if self.m.boxed(*decl, ft) {
-                let b = self.t();
-                // A box is `{ i64 count, payload }`, owned by this field.
-                self.line(&format!(
-                    "{b} = call ptr @agl_rt_alloc(i64 {})",
-                    self.m.layout(ft, 0)?.1 + 8
-                ));
-                self.line(&format!("store i64 1, ptr {b}"));
-                let pay = self.t();
-                self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
-                self.line(&format!("store {fl} {}, ptr {pay}", val.op));
-                self.line(&format!("store ptr {b}, ptr {fp}"));
-            } else {
-                self.line(&format!("store {fl} {}, ptr {fp}", val.op));
-            }
+            self.store_field(&fp, *decl, ft, val)?;
         }
         let out = self.load(t.clone(), &p)?;
         self.give(l, p);
+        Ok(out)
+    }
+
+    /// Stores `val`, an owned value, at `fp`, a field of type `ft` of
+    /// declaration `decl`: in a new box when the field is boxed.
+    fn store_field(&mut self, fp: &str, decl: TypeId, ft: &ValTy, val: &V) -> R<()> {
+        let fl = self.lty(ft)?;
+        if !self.m.boxed(decl, ft) {
+            self.line(&format!("store {fl} {}, ptr {fp}", val.op));
+            return Ok(());
+        }
+        let b = self.t();
+        // A box is `{ i64 count, payload }`, owned by this field.
+        self.line(&format!(
+            "{b} = call ptr @agl_rt_alloc(i64 {})",
+            self.m.layout(ft, 0)?.1 + 8
+        ));
+        self.line(&format!("store i64 1, ptr {b}"));
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
+        self.line(&format!("store {fl} {}, ptr {pay}", val.op));
+        self.line(&format!("store ptr {b}, ptr {fp}"));
+        Ok(())
+    }
+
+    /// The type of a value of declaration `ty` built where `want` is
+    /// expected: by its type arguments `targs` when lowering gives them,
+    /// else by the position. `None` when neither says.
+    fn built_ty(&self, ty: TypeId, targs: u32, want: Option<&ValTy>) -> R<Option<ValTy>> {
+        if targs != 0 {
+            let Some(a) = self.m.prog.type_arg_tys.get(targs as usize) else {
+                return no("these type arguments", None);
+            };
+            return Ok(Some(ValTy::Named {
+                ty,
+                args: a.clone(),
+            }));
+        }
+        let is_it = |t: &&ValTy| matches!(t, ValTy::Named { ty: at, .. } if *at == ty);
+        let placed = match want {
+            Some(ValTy::Union(ms)) => ms.iter().find(is_it),
+            w => w.filter(is_it),
+        };
+        if placed.is_some() {
+            return Ok(placed.cloned());
+        }
+        let info = self.m.type_info(ty)?;
+        let has_params = info.field_tys.iter().flatten().any(has_param);
+        Ok((!has_params).then(|| ValTy::Named {
+            ty,
+            args: Vec::new(),
+        }))
+    }
+
+    /// [`Expr::Update`]: each written value is held until the record is
+    /// built, and so is a base made for it. The record starts as a copy of
+    /// the base's words; a written field takes its value and any other a
+    /// count of what it shares with the base, a box included.
+    fn update(
+        &mut self,
+        ty: TypeId,
+        targs: u32,
+        fields: &[(u32, Expr)],
+        base: &Expr,
+        want: Option<&ValTy>,
+    ) -> R<V> {
+        let Some(t) = self.built_ty(ty, targs, want)? else {
+            return no("a record update whose type arguments are not known", None);
+        };
+        let fs = self.m.fields(&t, None)?;
+        let mut vals: Vec<Option<V>> = fs.iter().map(|_| None).collect();
+        let mut held = Vec::new();
+        for (i, x) in fields {
+            let i = *i as usize;
+            let (Some(ft), Some(slot)) = (fs.get(i), vals.get_mut(i)) else {
+                return no("a record update of an unknown field", None);
+            };
+            let v = self.eval(x, Some(ft))?;
+            if matches!(v.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
+                return Ok(V::never());
+            }
+            let v = self.own(x, v)?;
+            held.push(self.hold(&v)?);
+            *slot = Some(v);
+        }
+        let b = self.eval(base, Some(&t))?;
+        if matches!(b.ty, ValTy::Never) {
+            self.unhold_all(held, false)?;
+            return Ok(V::never());
+        }
+        let base = if self.made(base, &b) {
+            self.hold(&b)?
+        } else {
+            None
+        };
+        let l = self.lty(&t)?;
+        let p = self.take(&l);
+        self.line(&format!("store {l} {}, ptr {p}", b.op));
+        for (i, (val, ft)) in vals.iter().zip(&fs).enumerate() {
+            if val.is_none() && !self.m.counted(ft) {
+                continue;
+            }
+            let fp = self.t();
+            self.line(&format!(
+                "{fp} = getelementptr {l}, ptr {p}, i32 0, i32 {i}"
+            ));
+            match val {
+                Some(v) => self.store_field(&fp, ty, ft, v)?,
+                None if self.m.boxed(ty, ft) => {
+                    let boxed = self.t();
+                    self.line(&format!("{boxed} = load ptr, ptr {fp}"));
+                    self.inc(&boxed);
+                }
+                None => self.retain_at(&fp, ft)?,
+            }
+        }
+        let out = self.load(t, &p)?;
+        self.give(l, p);
+        self.unhold(base, true)?;
+        self.unhold_all(held, false)?;
         Ok(out)
     }
 
@@ -4179,32 +4291,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         args: &[Expr],
         want: Option<&ValTy>,
     ) -> R<V> {
-        let info = self.m.type_info(ty)?;
-        let has_params = info.field_tys.iter().flatten().any(has_param);
-        let t = if targs != 0 {
-            let Some(a) = self.m.prog.type_arg_tys.get(targs as usize) else {
-                return no("these type arguments", None);
-            };
-            ValTy::Named {
-                ty,
-                args: a.clone(),
-            }
-        } else if let Some(w @ ValTy::Named { ty: wt, .. }) = want
-            && *wt == ty
-        {
-            w.clone()
-        } else if let Some(ValTy::Union(ms)) = want
-            && let Some(m) = ms
-                .iter()
-                .find(|m| matches!(m, ValTy::Named { ty: t, .. } if *t == ty))
-        {
-            m.clone()
-        } else if !has_params {
-            ValTy::Named {
-                ty,
-                args: Vec::new(),
-            }
-        } else {
+        let Some(t) = self.built_ty(ty, targs, want)? else {
             return self.construct_inferred(ty, variant.map(|v| v as usize), args);
         };
         let v = variant.map(|v| v as usize);

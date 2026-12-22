@@ -1,0 +1,14 @@
+module app.lib
+
+pub type Config = { port: Int, host: String, tags: List<String> }
+
+pub opaque type Meter = { reading: Int, name: String }
+
+pub fn meter(name: String) -> Meter {
+  Meter(reading: 0, name: name)
+}
+
+// Inside its module an opaque type is updated as any other.
+pub fn advance(m: Meter) -> Meter {
+  Meter(reading: m.reading + 1, ..m)
+}

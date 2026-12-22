@@ -1,0 +1,26 @@
+module app
+
+import std.stream
+
+// DOC-SPEC 7: "a resource type cannot be updated at all". One report for
+// each, and none about what became of the base.
+pub resource type Conn = { r: stream.Reader<stream.Memory>, name: String }
+
+pub resource type Hold<S> = { s: S, name: String }
+
+pub fn renamed(c: take Conn) -> Conn {
+  Conn(name: "n", ..c)
+}
+
+pub fn from_let(r: String, c: take Conn) -> Conn {
+  let made = Conn(name: r, ..c)
+  return made
+}
+
+pub fn generic<S>(h: take Hold<S>) -> Hold<S> {
+  Hold(name: "n", ..h)
+}
+
+pub fn every(r: take stream.Reader<stream.Memory>, c: take Conn) -> Conn {
+  Conn(r: r, name: "n", ..c)
+}

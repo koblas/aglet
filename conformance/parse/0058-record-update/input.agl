@@ -1,0 +1,12 @@
+module m
+
+fn f(base: Config) -> Config {
+  let a = Config(port: 8080, ..base)
+  let b = Config(
+    port: 8080,
+    host: "h",
+    ..Config(port: 1, ..make(base)?.config),
+  )
+  let c = m.Pair<Int>(left: 1, ..b.pair)
+  return a
+}

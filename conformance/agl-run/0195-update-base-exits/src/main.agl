@@ -1,0 +1,49 @@
+module app
+
+// The base is evaluated after the fields, so an exit in it leaves with the
+// fields made: nothing is built and nothing is kept.
+type Config = { host: String, tags: List<String>, port: Int }
+
+type LoadError = { path: String }
+
+fn load(path: String) -> Result<Config, LoadError> {
+  if path.len() >= 5 {
+    return Err(LoadError(f"{path}!"))
+  }
+  return Ok(Config(host: f"{path}.example", tags: [path], port: 1))
+}
+
+fn update(path: String; tag: String) -> Result<Config, LoadError> {
+  Ok(Config(tags: [f"{tag}1", f"{tag}2"], ..load(path)?))
+}
+
+// A field that is never made leaves with the ones made before it.
+fn stops(a: Config; base: Config, first: Bool) -> Config {
+  Config(host: f"held{first}", tags: if first { return a } else { return base }, ..base)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for path in ["ok", "too long", "fine"] {
+    match update(path, tag: f"t{args.len()}") {
+      Ok(c) => io.console.print(f"{c.host} {c.tags.len()} {c.port}")?,
+      Err(e) => io.console.print(e.path)?,
+    }
+  }
+  run: for path in ["ok", "too long", "fine"] {
+    let c = Config(
+      host: f"h{path}",
+      ..match load(path) {
+        Ok(c) => c,
+        Err(_) => continue run,
+      },
+    )
+    io.console.print(f"{c.host} {c.tags.len()}")?
+  }
+  let a = Config(host: f"a{args.len()}", tags: ["a"], port: 1)
+  let b = Config(host: f"b{args.len()}", tags: [], port: 2)
+  for first in [true, false] {
+    let c = stops(a, base: b, first: first)
+    io.console.print(f"{c.host} {c.tags.len()} {c.port}")?
+  }
+  return Ok(())
+}

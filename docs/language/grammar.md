@@ -570,7 +570,7 @@ Constraints:
 <span id="g-Mul">Mul</span>           = <a href="#g-Unary">Unary</a> { ( "*" | "/" | "%" ) <a href="#g-Unary">Unary</a> } .
 <span id="g-Unary">Unary</span>         = [ "-" | "!" ] <a href="#g-Postfix">Postfix</a> .
 <span id="g-Postfix">Postfix</span>       = <a href="#g-Primary">Primary</a> { "." ( <a href="#g-lower">lower</a> | <a href="#g-Upper">Upper</a> ) | [ <a href="#g-TypeArgs">TypeArgs</a> ] <a href="#g-Args">Args</a> | "?" } .
-<span id="g-Args">Args</span>          = "(" [ <a href="#g-Arg">Arg</a> { "," <a href="#g-Arg">Arg</a> } [ "," ] ] ")" .
+<span id="g-Args">Args</span>          = "(" [ <a href="#g-Arg">Arg</a> { "," <a href="#g-Arg">Arg</a> } [ "," ".." <a href="#g-Expr">Expr</a> ] [ "," ] ] ")" .
 <span id="g-Arg">Arg</span>           = [ <a href="#g-lower">lower</a> ":" ] [ <a href="#g-Mode">Mode</a> ] <a href="#g-Expr">Expr</a> .
 <span id="g-Primary">Primary</span>       = <a href="#g-IntLit">IntLit</a> | <a href="#g-FloatLit">FloatLit</a> | <a href="#g-StringLit">StringLit</a> | <a href="#g-FStringLit">FStringLit</a> | "true" | "false"
               | <a href="#g-lower">lower</a> | <a href="#g-Upper">Upper</a> | "self" | "todo"
@@ -598,6 +598,8 @@ let size = if n < 10 { "small" } else { "large" }    // ok
 let size = n < 10 ? "small" : "large"                // rejected: foreign-ternary-operator
 let point = Point(x: 1, y: 2)                        // ok
 let point = Point { x: 1, y: 2 }                     // rejected: syntax-token-unexpected
+let moved = Point(y: 5, ..point)                     // ok
+let moved = Point(..point, y: 5)                     // rejected: syntax-rest-pattern-misplaced
 let both = (n, "n")                                  // ok
 let single = (n,)                                    // rejected: syntax-tuple-element-missing
 let items = [1, 2, 3,]                               // ok
@@ -630,6 +632,10 @@ Constraints:
 - `Self` names a type, never a value.
 - A record is built by a call with labels, `Point(x: 1, y: 2)`. There is no
   brace form.
+- In `Args`, `..` and its `Expr` are the base of a
+  [record update](types.md#record-update). The base comes last, after one
+  `Arg` or more, and takes no mode. Anywhere else it is
+  [`syntax-rest-pattern-misplaced`](../toolchain/diagnostics/syntax.md#syntax-rest-pattern-misplaced).
 
 [Control flow](control-flow.md) covers `if`. [Match and patterns](match.md) covers
 `match`. [Closures and iteration](closures.md) covers closures. [Errors and traps](errors.md) covers

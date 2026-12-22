@@ -1,0 +1,15 @@
+module m
+
+// DOC-SPEC 2: `..base` comes last, after at least one argument.
+fn f(b: Config) {
+  let none = Config(..b)
+  let first = Config(..b, port: 1)
+  let middle = Config(host: "h", ..b, port: 1)
+  let twice = Config(port: 1, ..b, ..b)
+  let empty = Config(port: 1, ..)
+  let empty_comma = Config(port: 1, .., host: "h")
+  let half = Config(port: 1, ..<b)
+  let changed = Config(port: 1, ..mut b)
+  let taken = Config(port: 1, ..take b)
+  let range = f(1..b)
+}

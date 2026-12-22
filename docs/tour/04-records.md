@@ -5,9 +5,11 @@ calling the type with every field labelled, in the order the type declares
 them. A record of one field takes its value without a label. You read a field
 with `.`.
 
-You update a record by assigning to a field of a `var`. Values copy:
+You change a record by assigning to a field of a `var`. Values copy:
 `var end = start` makes `end` its own record, so the assignment to `end.x`
 leaves `start` as it was. AGL has no references and no pointers.
+`Point(y: 5, ..start)` builds a new record with the field you write, and takes
+the others from `start`.
 
 ```rust title="AGL"
 module app
@@ -20,8 +22,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let start = Point(x: 1, y: 2)
   var end = start
   end.x = 10
+  let above = Point(y: 5, ..start)
   io.console.print(f"start {show_point(start)}")?
   io.console.print(f"end {show_point(end)}")?
+  io.console.print(f"above {show_point(above)}")?
   return Ok(())
 }
 ```
@@ -29,6 +33,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 ```text title="agl run"
 start (1, 2)
 end (10, 2)
+above (1, 5)
 ```
 
 ## Change it

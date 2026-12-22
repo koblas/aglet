@@ -1,0 +1,175 @@
+[
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this update does not fit the record `Config`: it has no field `prot`; its fields are `port`, `host`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 55,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this update does not fit the record `Box`: it has no field `itme`; its fields are `item`, `name`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Box<stream.Reader<stream.Memory>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 63,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `stream.Reader<stream.Memory>`, which holds a resource: only `Option` and `Result` may hold one; declare a resource type that holds it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`same` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 51
+      }
+    }
+  }
+]

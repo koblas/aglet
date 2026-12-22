@@ -32,12 +32,17 @@ impl Walk<'_, '_> {
             .map(|l| {
                 self.ast
                     .nodes(l)
-                    .filter(|&a| self.ast.kind(a) == Some(SyntaxKind::Arg))
+                    .filter(|&a| {
+                        matches!(
+                            self.ast.kind(a),
+                            Some(SyntaxKind::Arg | SyntaxKind::ArgRest)
+                        )
+                    })
                     .collect()
             })
             .unwrap_or_default();
         let arg = match args.as_slice() {
-            [a] => self
+            [a] if !super::update::is_rest(&self.ast, *a) => self
                 .ast
                 .nodes(*a)
                 .find(|&c| self.ast.kind(c).is_some_and(is_expr)),

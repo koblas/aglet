@@ -191,10 +191,12 @@ syntax_kinds! {
     FieldExpr,
     /// `Postfix [ TypeArgs ] Args`.
     CallExpr,
-    /// `Args = "(" [ Arg { "," Arg } [ "," ] ] ")"`.
+    /// `Args = "(" [ Arg { "," Arg } [ "," ".." Expr ] [ "," ] ] ")"`.
     ArgList,
     /// `Arg = [ lower ":" ] [ Mode ] Expr`.
     Arg,
+    /// `".." Expr` in `Args`: the base of a record update.
+    ArgRest,
     /// `Postfix "?"`.
     TryExpr,
     /// A lexer error token filling an operand (alone) or a postfix slot

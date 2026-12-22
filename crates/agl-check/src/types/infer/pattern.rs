@@ -479,7 +479,7 @@ impl Walk<'_, '_> {
 
     /// One edit deleting `span`, unless it holds a comment: a safe fix
     /// must not lose the author's text.
-    fn deletion(&self, span: Span) -> Option<Vec<Edit>> {
+    pub(super) fn deletion(&self, span: Span) -> Option<Vec<Edit>> {
         let text = self.ast.src.get(span.range())?;
         (!text.contains("//")).then(|| {
             vec![Edit {

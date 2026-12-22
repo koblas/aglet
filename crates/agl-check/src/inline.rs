@@ -967,6 +967,10 @@ fn bind_args(site: &Site<'_, '_>, mig: &Migration) -> Option<Vec<(u32, usize)>> 
     let (mut positional, mut labeled) = (by(false), by(true));
     let mut seen_label = false;
     let list = ast.node_of(site.call, SyntaxKind::ArgList)?;
+    // No function takes a base: the call has its own report.
+    if ast.node_of(list, SyntaxKind::ArgRest).is_some() {
+        return None;
+    }
     for arg in ast
         .nodes(list)
         .filter(|&a| ast.kind(a) == Some(SyntaxKind::Arg))
