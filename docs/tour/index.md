@@ -13,6 +13,9 @@ Go, Rust, TypeScript or Python, and wants to read and write AGL. It does not
 teach programming. Several lessons name the habit from another language that
 a rule answers.
 
+If you would sooner read many small programs than follow one path, you
+start at [AGL by Example](../by-example/index.md).
+
 ## What you need
 
 You need the `agl` command. aglet is not published as a package: you build

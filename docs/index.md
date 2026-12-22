@@ -20,6 +20,7 @@ hide:
 <p class="landing-lead">AGL gives every construct one spelling, keeps every effect in a function's signature, and answers every mistake with a diagnostic that names the rule and, where one is known, carries a fix. <strong>aglet</strong> is its bootstrap compiler, written in Rust, and a spike: it exists to find out whether the design holds up.</p>
 
 [Take the tour](tour/index.md){ .md-button .md-button--primary }
+[Learn by example](by-example/index.md){ .md-button }
 [Read the source example](#source){ .md-button }
 [Build from source](#install){ .md-button }
 
@@ -276,6 +277,7 @@ agl run                     # in a package directory: checks, then runs main
 
 - [Design brief and language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76). The "Language specification" tab is normative.
 - [A tour of AGL](tour/index.md): thirteen lessons, each with a program to run and one change to make.
+- [AGL by Example](by-example/index.md): short, complete programs with their output, one idea each, in the manner of Go by Example.
 - [The language in brief](language/index.md): types, functions, effects and tests, with a link to the page for each feature.
 - [Diagnostics](toolchain/diagnostics.md): every diagnostic by name, with its rule and its fix.
 - [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md): where the specification was silent, what aglet chose, and the case that pins it.

@@ -5,7 +5,7 @@
 //!
 //! # Pages
 //!
-//! Every `.md` under `docs/tour/` and `docs/language/`, `docs/index.md` and
+//! Every `.md` under `docs/tour/`, `docs/by-example/` and `docs/language/`, `docs/index.md` and
 //! the pages directly in `docs/toolchain/` (not the generated pages under
 //! `docs/toolchain/diagnostics/`), and every one of them is checked. A page must
 //! compare at least one output with what `agl` prints, unless it is in
@@ -90,6 +90,10 @@ use std::time::{Duration, Instant};
 /// Pages that compare no output, each with the reason. A listed page that
 /// compares something fails the test, so the list only names prose.
 const PROSE_ONLY: &[(&str, &str)] = &[
+    (
+        "by-example/index.md",
+        "the list of examples: prose and links, no code",
+    ),
     (
         "language/compare/index.md",
         "the index of the compare pages: prose and links, no code",
@@ -1085,13 +1089,14 @@ fn difference(expected: &str, found: &str) -> Option<String> {
 }
 
 /// The pages this test reads, as paths under `docs/`, sorted: the landing
-/// page, every page under `tour/` and `language/`, and the pages directly
+/// page, every page under `tour/`, `by-example/` and `language/`, and the pages directly
 /// in `toolchain/` (`toolchain/diagnostics/` is generated from the code
 /// registry, which `docs_diagnostics.rs` checks).
 fn pages(docs: &Path) -> Vec<String> {
     let mut out = vec!["index.md".to_string()];
     let mut stack = vec![
         (docs.join("tour"), true),
+        (docs.join("by-example"), true),
         (docs.join("language"), true),
         (docs.join("toolchain"), false),
     ];
