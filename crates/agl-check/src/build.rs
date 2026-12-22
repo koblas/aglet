@@ -6,6 +6,7 @@
 //! each dependency, reports E0921, E0923, E0924 and a dependency's E0900 at
 //! the root's `[dependencies]` entries, and lowers the build for a run.
 
+use crate::cache::Cache;
 use crate::manifest::{self, DependencySource};
 use crate::{PackageSource, Report};
 use agl_syntax::{Diagnostic, SourceFile, Span, diag};
@@ -145,6 +146,16 @@ pub struct Build {
 }
 
 impl Build {
+    /// How many bytes of source the build holds, dependencies included.
+    pub fn source_len(&self) -> usize {
+        let packages = self.nodes.iter().filter_map(|n| n.package.as_ref());
+        packages
+            .chain([&self.root])
+            .flat_map(|p| &p.files)
+            .map(|(_, bytes)| bytes.len())
+            .sum()
+    }
+
     /// The root package's source, which `agl query find` adds its shape
     /// file to.
     pub(crate) fn root_mut(&mut self) -> &mut PackageSource {
@@ -235,12 +246,18 @@ fn identity_of(nodes: &[Node], n: usize) -> String {
 /// E0900 in its `agl.toml`, each at the root entry through which the
 /// package is reached (decision LK-27).
 pub fn check_build(b: Build) -> Report {
-    run_build(b, crate::Want::Check).report
+    run_build(b, crate::Want::Check, None).report
+}
+
+/// [`check_build`], reusing what `cache` keeps and adding to it.
+pub fn check_build_cached(b: Build, cache: &mut Cache) -> Report {
+    run_build(b, crate::Want::Check, Some(cache)).report
 }
 
 /// [`check_build`], with the root's program or index when `want` asks
-/// for it.
-pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
+/// for it, reusing what `cache` keeps and adding to it. The dependencies'
+/// own checks share it: a result is found by what it follows from.
+pub(crate) fn run_build(b: Build, want: crate::Want, mut cache: Option<&mut Cache>) -> crate::Ran {
     let Build { root, nodes, whole } = b;
     let root_edges: &[(Requirement, usize)] = nodes.first().map_or(&[], |n| &n.edges);
     let via = entries(&nodes);
@@ -322,6 +339,7 @@ pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
             crate::Want::Check,
             crate::Ask::default(),
             None,
+            cache.as_deref_mut(),
         )
         .report;
         match own_failure(
@@ -369,6 +387,7 @@ pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
         want,
         crate::Ask::default(),
         Some(grants),
+        cache,
     );
     ran.report.internal.extend(internal);
     if let Some(manifest) = ran.report.files.first_mut() {
@@ -386,9 +405,18 @@ pub(crate) fn run_build(b: Build, want: crate::Want) -> crate::Ran {
 /// included, or an internal error. Lowering recurses over the syntax, so
 /// call this on a large stack (`agl-interp`'s `STACK_SIZE`).
 pub fn lower_build(b: Build) -> (Report, Option<agl_ir::Program>) {
+    lowered(b, None)
+}
+
+/// [`lower_build`], reusing what `cache` keeps and adding to it.
+pub fn lower_build_cached(b: Build, cache: &mut Cache) -> (Report, Option<agl_ir::Program>) {
+    lowered(b, Some(cache))
+}
+
+fn lowered(b: Build, cache: Option<&mut Cache>) -> (Report, Option<agl_ir::Program>) {
     let crate::Ran {
         report, program, ..
-    } = run_build(b, crate::Want::Lower);
+    } = run_build(b, crate::Want::Lower, cache);
     let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }

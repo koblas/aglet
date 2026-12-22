@@ -93,7 +93,22 @@ pub(crate) fn in_reserved_tree(path: &str) -> bool {
     root_of(path) == "src" && dir_segments(path).first() == Some(&"spec")
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times [`Package::deepest_path`] ran on this thread.
+    pub(crate) static DEEPEST_PATH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Package {
+    /// The most segments in any module path of the program. Reads every
+    /// path, so it is asked once a run, not once a file.
+    pub(crate) fn deepest_path(&self) -> usize {
+        #[cfg(test)]
+        DEEPEST_PATH.with(|c| c.set(c.get() + 1));
+        let depths = self.by_path.keys().map(|(_, p)| p.split('.').count());
+        depths.max().unwrap_or(0)
+    }
+
     /// The package `unit` belongs to.
     pub(crate) fn package_of(&self, unit: usize) -> usize {
         self.module_of

@@ -315,6 +315,9 @@ pub(crate) struct Context<'b> {
     pub(crate) pkg: &'b Package,
     pub(crate) tables: &'b [ItemTable],
     pub(crate) deps: &'b Deprecations,
+    /// The most segments in any of the package's module paths
+    /// ([`Package::deepest_path`]).
+    pub(crate) deepest: usize,
 }
 
 struct Walk<'a, 'b> {
@@ -371,16 +374,9 @@ pub(crate) fn check_file(
     let Some(table) = cx.tables.get(module) else {
         return Resolved::default();
     };
-    let max_depth = cx
-        .pkg
-        .by_path
-        .keys()
-        .map(|(_, p)| p)
-        .chain(imports.list.iter().map(|imp| &imp.path))
-        .map(|p| p.split('.').count())
-        .max()
-        .unwrap_or(0)
-        .max(2);
+    let max_depth = (imports.list.iter())
+        .map(|imp| imp.path.split('.').count())
+        .fold(cx.deepest.max(2), usize::max);
     let mut w = Walk {
         ast,
         unit,
@@ -2971,6 +2967,23 @@ fn test_item_message(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Found again for each file, it cost a third of a check of thousands
+    /// of modules (design 927).
+    #[test]
+    fn the_deepest_module_path_is_found_once_a_run() {
+        let file = |m: &str| {
+            let text = format!("module app.{m}\n\npub fn f() -> Int {{ 1 }}\n");
+            (format!("src/{m}/f.agl"), text.into_bytes())
+        };
+        let src = crate::PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: ["a", "b", "c"].map(file).to_vec(),
+        };
+        crate::modules::DEEPEST_PATH.with(|c| c.set(0));
+        assert!(crate::check_package(src).is_clean());
+        assert_eq!(crate::modules::DEEPEST_PATH.with(|c| c.get()), 1);
+    }
 
     fn names(text: &str) -> Vec<(Option<String>, bool)> {
         let mut out = Vec::new();

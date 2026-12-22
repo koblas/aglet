@@ -1,0 +1,4 @@
+# Tests, in process or running `agl`, keep nothing in the user's cache
+# directory (design 927). A test of the cache sets its own.
+[env]
+AGL_CACHE_DIR = ""

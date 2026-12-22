@@ -9,6 +9,7 @@
 
 pub mod api;
 pub mod build;
+pub mod cache;
 mod closest;
 mod consts_eval;
 mod deprecate;
@@ -220,6 +221,7 @@ fn run(src: PackageSource, want: Want) -> Ran {
         want,
         Ask::default(),
         Some(Vec::new()),
+        None,
     )
 }
 
@@ -231,7 +233,9 @@ fn run(src: PackageSource, want: Want) -> Ran {
 /// when the program places a diagnostic in it, which is a compiler bug
 /// (decision LK-33). `grants`, `None` in a dependency's own check, whose
 /// `[grants]` are not judged (decision SI-10), else the dependencies those
-/// `[grants]` judge besides `src` (decision LK-51).
+/// `[grants]` judge besides `src` (decision LK-51). `cache` spares the run
+/// what an earlier one found, and gets what this one finds; only a check
+/// or a lowering has one.
 pub(crate) fn run_program(
     src: PackageSource,
     handles: HashMap<String, usize>,
@@ -239,6 +243,7 @@ pub(crate) fn run_program(
     want: Want,
     ask: Ask<'_>,
     grants: Option<Vec<Grant>>,
+    mut cache: Option<&mut cache::Cache>,
 ) -> Ran {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
@@ -299,15 +304,20 @@ pub(crate) fn run_program(
         }
         // Canonical form is validation of the text, not part of the
         // program: only `agl check` reports it (spec section 14).
+        let canonical = (cache.as_deref_mut()).is_some_and(|c| c.is_canonical(file.text()));
         let diagnostics = match want {
             Want::Lower | Want::Api | Want::Query => Vec::new(),
-            Want::Check => match fmt::check_file(file.text()) {
-                Ok(d) => d,
-                Err(m) => {
+            Want::Check if canonical => Vec::new(),
+            Want::Check => {
+                let judged = fmt::check_file(file.text());
+                if let Some(c) = &mut cache {
+                    c.judged(file.text(), judged.as_ref().is_ok_and(Vec::is_empty));
+                }
+                judged.unwrap_or_else(|m| {
                     report.internal.push(format!("{}: {m}", file.name()));
                     Vec::new()
-                }
-            },
+                })
+            }
         };
         units.push(Unit {
             file,
@@ -400,11 +410,18 @@ pub(crate) fn run_program(
             members,
             grants.as_deref(),
             &mut units,
-            want,
-            ask,
+            How {
+                want,
+                ask,
+                cache: cache.map(|c| (c, manifest_file.text())),
+            },
             &mut report.internal,
         );
         manifest_diags.append(&mut named.foreign);
+    } else if let (Some(c), Some(_)) = (cache, &grants) {
+        // A dependency's own check that ends here costs only its own kept
+        // results: were it noted, the root's old ones would pile up.
+        c.cut_short();
     }
     if let Some(index) = &mut named.index {
         index.skipped = skipped;
@@ -455,6 +472,14 @@ struct Named {
     foreign: Vec<Diagnostic>,
 }
 
+/// How [`names`] runs.
+struct How<'a> {
+    want: Want,
+    ask: Ask<'a>,
+    /// What earlier runs kept, and the text of the manifest.
+    cache: Option<(&'a mut cache::Cache, &'a str)>,
+}
+
 /// The `[package] name` of a dependency's manifest; empty when it has
 /// none, which a loaded dependency always has.
 fn dependency_name(manifest: &[u8]) -> String {
@@ -479,10 +504,10 @@ fn names(
     members: Vec<modules::Member>,
     grants: Option<&[Grant]>,
     units: &mut [Unit],
-    want: Want,
-    ask: Ask<'_>,
+    how: How<'_>,
     internal: &mut Vec<String>,
 ) -> Named {
+    let How { want, ask, cache } = how;
     let api = want == Want::Api;
     // The unit of the root package with the asked path, and the offset.
     let interval_at = ask.interval_at.and_then(|(path, off)| {
@@ -506,6 +531,7 @@ fn names(
         pkg: &pkg,
         tables: &item_tables,
         deps: &deps,
+        deepest: pkg.deepest_path(),
     };
     let mut resolved: Vec<Option<scope::Resolved>> = units.iter().map(|_| None).collect();
     for (i, u) in units.iter().enumerate() {
@@ -575,9 +601,11 @@ fn names(
     let mut laws = Vec::new();
     let mut reach = vec![Vec::new(); units.len()];
     let mut facts: Vec<types::Facts> = units.iter().map(|_| types::Facts::default()).collect();
+    let mut kept =
+        cache.map(|(cache, manifest)| cache::TypePass::new(cache, manifest, &env, env.units));
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
-            let (l, r, f) = types::check_file(&env, i, res, out);
+            let (l, r, f) = type_file(&env, i, res, out, kept.as_mut());
             laws.extend(l);
             if let Some(slot) = reach.get_mut(i) {
                 *slot = r;
@@ -691,6 +719,29 @@ fn names(
         interval,
         foreign: manifest_diags,
     }
+}
+
+/// Types unit `i`, or takes what an earlier run kept of it. A result
+/// stands only for a file no pass has reported anything in so far, this
+/// one included; the passes after it run on it either way.
+fn type_file(
+    env: &types::Env<'_>,
+    i: usize,
+    res: &scope::Resolved,
+    out: &mut Vec<Diagnostic>,
+    kept: Option<&mut cache::TypePass<'_>>,
+) -> types::FileTypes {
+    let (Some(kept), Some(u)) = (kept, env.units.get(i)) else {
+        return types::check_file(env, i, res, out);
+    };
+    let key = kept.key(i, u.file.text());
+    let silent = out.is_empty();
+    if silent && let Some(typed) = kept.kept(key) {
+        return typed;
+    }
+    let typed = types::check_file(env, i, res, out);
+    kept.typed(key, (silent && out.is_empty()).then_some(&typed));
+    typed
 }
 
 #[cfg(test)]
