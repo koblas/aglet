@@ -28,7 +28,9 @@ No non-LLVM path: `tcc` is not in the environment, and C output would be a secon
 ## Definitions, fixed before the measured run
 
 Written after pilot runs (to debug the harness and choose the unit size and static LLVM) and before
-the campaign the finding reports. The pilot suggested a G1 ratio between two and three.
+the campaign the finding reports. The pilots had
+shown a G1 ratio between two and three, and the interpreter at about 1.25 s on the `modules` shape
+at 100,000 lines, so definition 4 was not chosen blind.
 
 1. **Edit to first result**: from the moment the edited file is saved and the tool is started to
    the first test's outcome. Phases: `start` (process start), `check` (read, check, lower),

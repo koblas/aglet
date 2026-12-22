@@ -4,7 +4,7 @@
 
 ## What was measured
 
-Edit to first result: from starting the tool on a saved one-function edit to the first test's outcome. Ten runs a cell, paths interleaved at random, 6,280 runs in all, on an Apple M1 Max with 10 cores and 32 GB, macOS 27.2, LLVM 21.1.8. No reference machine is set. The definitions were written down after pilot runs and before this run.
+Edit to first result: from starting the tool on a saved one-function edit to the first test's outcome. Ten runs a cell, paths interleaved at random, 6,280 runs in all, on an Apple M1 Max with 10 cores and 32 GB, macOS 27.2.1, LLVM 21.1.8. No reference machine is set. The definitions were written down after pilot runs and before this run, so they were not blind. The pilots had already shown the interpreter taking about 1.25 s on the `modules` shape at 100,000 lines, and a G1 ratio between two and three. Requiring all four shapes to meet a budget was chosen after seeing the first of those, and it decides the outcome.
 
 The backend, the runtime and a compiled test mode on a simulated `Io` already existed (#866), so the spike uses them unchanged and adds only the way from IR to running code:
 
@@ -91,9 +91,9 @@ Peak memory with every test compiled at 100,000 lines: 160 to 186 MB interpreted
 | jit | 194, meets | 1171, misses | 2.7 | two are needed |
 | jit-incr | 135, meets | 1167, misses | 2.3 | two are needed |
 
-Three readings of the rule were chosen before the run: a budget must be met in all four shapes; the tests are those of the edited module; and "the interpreter's time on the G1 tests" is edit to first result. With test run time alone as the G1 reading, the outcome is still "two are needed" (25 times). Without the `modules` shape it would be "undecided".
+Three readings of the rule were chosen before the run: a budget must be met in all four shapes; the tests are those of the edited module; and "the interpreter's time on the G1 tests" is edit to first result. With test run time alone as the G1 reading, the outcome is still "two are needed" (25 times). Without the `modules` shape it would be "undecided" for the edited module's tests. With every test compiled it would still be "two are needed", because `jit-incr` takes 1.8 s on `wide`.
 
-**Where I disagree with what the rule measures.** The deciding miss says nothing about compiling. `modules` has 4,007 modules of one function, and `agl` checks the whole package again after each edit, so the interpreter misses the budget as well. The best compiled path adds only 7 to 14 ms to the interpreter at 100,000 lines. On speed, the JIT is close enough that the choice should rest on the second question.
+**Where Claude, the author, disagrees with what the rule measures.** The deciding miss says nothing about compiling. `modules` has 4,007 modules of one function, and `agl` checks the whole package again after each edit, so the interpreter misses the budget as well. The best compiled path adds only 7 to 14 ms to the interpreter at 100,000 lines. So when an edit runs a small set of tests, the JIT is close to the interpreter and the choice should rest on the second question. That does not hold when every test is compiled: there `wide` takes 717 ms interpreted and 1768 ms with `jit-incr`, and that gap is compilation.
 
 ## The second question
 
@@ -111,18 +111,18 @@ Lines are of today's code. "Exists" means in the compiled runtime now.
 
 Also missing from compiled tests: `t.forall` with its generators and shrinking (#895; 2,100 lines in the interpreter), the step budget (#901), the heap limit for values, and failure reports that show `got` and `want`.
 
-If the interpreter were removed, we would have to build callbacks for scripted handlers, `t.forall`, separate worlds, run-time seeds, limits, copy reports and value-printing failure reports, while keeping a pure evaluator of some 8,000 lines and finding another independent reference, and I judge that less work over time than keeping two implementations in step, except that nothing here replaces the reference.
+Nothing in that list replaces the interpreter as an independent reference for the backend. On the cost of keeping two: 19 of the 21 commits that touched the interpreter since the backend landed on 11 December also touched the backend or its runtime. Many of those were building the backend, so that overstates the steady cost.
 
-Evidence for the cost of two: 19 of the 21 commits that touched the interpreter since the backend landed on 11 December also touched the backend or its runtime.
+If the interpreter were removed, we would have to build callbacks for scripted handlers, `t.forall`, separate worlds, run-time seeds, limits, copy reports and value-printing failure reports, and keep a pure evaluator of some 8,000 lines, which I judge to be less work over time than keeping two implementations in step.
 
 ## What was skipped, and which way it biases the result
 
 - **In the compiled code:** overflow checks, reference counting, contract checks, return traces and the real task scheduler. Nothing the 32 G1 tasks use was skipped.
-- **Makes compiled look faster:** no heap limit on values and no step budget (cost not measured); a failed check reports its place but not its values; contract and law tests are left out on both sides. The incremental edit is close to the best case: it changes one function. Adding a line instead regenerated at most one more symbol, but an edit that adds a new string or type can renumber others, and that was not measured.
+- **Makes compiled look faster:** no heap limit on values and no step budget (cost not measured); a failed check reports its place but not its values; contract and law tests are left out on both sides. The harness picked the edited module's tests; a real tool would have to work out which tests an edit affects, and would also run tests in importing modules that reach the edited function. The incremental edit is close to the best case: it changes one function. Adding a line instead regenerated at most one more symbol, but an edit that adds a new string or type can renumber others, and that was not measured.
 - **Makes compiled look slower:** one process or fork a test, and the emitter rewriting the whole module.
-- **Agreement:** every path gave the interpreter's outcomes on 154 of 160 packages it could run (855 test outcomes counted, before and after an edit). The other six test the heap limit.
-- **Noise:** this was a working machine, with a load average between 5 and 197 (median 17). The 10,000-line `modules` row ran at a load near 60 and is the least reliable; the `jit` figure there, 194 ms, is too close to 200 to lean on. The 100,000-line miss does not depend on load: CPU time alone was over 1 s in every run.
+- **Agreement:** every path gave the interpreter's outcomes on 154 of the 160 packages that could run, the 32 G1 tasks among them. 89 were compared before and after an edit, and 65 unedited only. The other six differ in tests of the heap limit; there the comparison stopped at `aot`, so the other three paths were not compared.
+- **Noise:** this was a working machine, with a load average between 5 and 197 (median 17). The 10,000-line `modules` row ran at a load near 60 and is the least reliable; the `jit` figure there, 194 ms, is too close to 200 to lean on. In the 100,000-line `modules` row, CPU time alone was over 1 s in every warm run, though load can raise CPU time too.
 
-## Recommendation (the author's own)
+## Recommendation (Claude's own)
 
 Keep both for now. The compiled path cannot yet run every test, and the interpreter is the only independent check on a backend whose memory safety rests on its own runtime. Drop the ordinary executable from the edit loop and treat the JIT as the candidate if this is asked again. Before asking again, make `agl check` incremental, since it takes nearly all of the edit loop on either path, and re-run this with the 200 ms and 1 s budgets confirmed.
