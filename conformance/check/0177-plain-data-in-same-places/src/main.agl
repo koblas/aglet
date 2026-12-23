@@ -1,0 +1,118 @@
+module app
+
+// The same shapes with plain data, or with a capability no type stores: no
+// report (DOC-SPEC 6, 8).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+type Pair<A, B> = { a: A, b: B }
+
+type Held =
+  | Lists(l: List<Int>, n: Int)
+  | Calls(f: fn(Io) -> Int, n: Int)
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn add<T>(a: List<T>, x: T) -> List<T> { a }
+
+fn same<T>(a: List<T>) -> List<T> { a }
+
+fn used<T>(x: T) -> Int { 1 }
+
+fn made<T>(f: fn(T) -> Int) -> List<T> {
+  []
+}
+
+fn twice(n: Int) -> Int {
+  n * 2
+}
+
+fn run<U>(io: Io, u: U, f: fn(Io, U) -> U) -> U {
+  f(io, u)
+}
+
+fn change<U>(io: Io, u: U, f: fn(Io, mut U) -> Int) -> Int { 1 }
+
+fn feed<T>(x: T, f: fn(List<T>) -> Int) -> Int { 1 }
+
+fn feed_made<T>(x: T, f: fn() -> fn(List<T>) -> Int) -> Int { 1 }
+
+fn call(io: Io, f: fn(Io) -> Int) -> Int {
+  f(io)
+}
+
+fn pushed(io: Io) -> Int {
+  change(io, [], fn(i, mut xs) {
+    xs.push(1)
+    if xs.is_empty() {
+      return call(i, fn(j) { 1 })
+    }
+    return xs.len() + xs.len()
+  })
+}
+
+fn chained(io: Io) -> List<Int> {
+  run(io, [], fn(i, xs) {
+    let a = add(xs, 1)
+    let b = add(a, 2)
+    return add(add(b, 3), 4)
+  })
+}
+
+fn emptied(o: Option<Int>; c: Bool) -> Int {
+  var a = Some(1)
+  a = None
+  var b = [1]
+  b = same([])
+  b = made(twice)
+  var d = Box(1)
+  d = Box.of(2)
+  var p = (Box.of(1), 1)
+  p = (Box.of(2), 2)
+  let e = if c { o } else { None }
+  let same_one = o == None
+  return used(a) + used(b) + used([d, Box.of(3)]) + used(p) + used([e, None]) + used(same_one)
+}
+
+fn inner(; c: Bool) -> Int {
+  let a = feed(
+    1,
+    if c {
+      fn(xs) { used(same(xs)) }
+    } else {
+      fn(xs) { xs.len() }
+    },
+  )
+  let b = feed_made(1, fn() {
+    fn(xs) { used(same(xs)) }
+  })
+  return a + b
+}
+
+fn bound(h: Held, o: Option<List<Int>>) -> Int {
+  guard let Some(a) = o else {
+    return 0
+  }
+  return match h {
+    Lists(l, n) => used(pick(l, n)) + used(pick(a, n)),
+    Calls(f, n) => used(f) + n,
+  }
+}
+
+// A capability a function takes or gives is stored nowhere.
+fn passed(io: Io; c: Bool) -> Int {
+  let one = io
+  let f = fn(i: Io) { used(1) }
+  return call(if c { one } else { io }, f)
+}
+
+fn fields(p: Pair<List<Int>, Int>) -> Int {
+  var q = p
+  q.a = same([])
+  return used(pick(q.a, q.b))
+}

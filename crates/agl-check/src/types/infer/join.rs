@@ -384,6 +384,7 @@ impl Walk<'_, '_> {
             }
             _ => walked,
         };
+        let out = self.inferred_expect(out, None);
         if let Some(n) = first {
             self.join_templates.insert(n, (out.clone(), made));
         }

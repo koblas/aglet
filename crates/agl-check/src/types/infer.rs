@@ -37,6 +37,7 @@ pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
 mod deep_chain;
 mod diag_index;
+mod evidence;
 mod exhaust;
 mod interval;
 mod invariant;
@@ -48,6 +49,7 @@ mod notrap;
 pub(crate) use noalloc::instances as noalloc_instances;
 pub(crate) use notrap::unknowns as notrap_unknowns;
 mod old;
+mod origins;
 mod pattern;
 mod reach;
 mod rewrite;
@@ -304,17 +306,26 @@ pub(crate) struct Walk<'e, 'a> {
     name_sites: capture::NameSites,
     /// Each closure with its result type, judged after the walk (E0440).
     closures: Vec<(u32, Ty)>,
-    /// Type variables of calls decided by a type that already stores a
-    /// second-class type, reported where it is written: no E0440 for them.
+    /// Type variables of calls decided by a written expected type that
+    /// stores a second-class type, reported where it is written: no E0440
+    /// for them.
     sc_vars: HashSet<u32>,
-    /// Those of `sc_vars` that only an argument's type decides. An empty
-    /// list is such an argument and reports nothing (#964), so an `impl`'s
-    /// bounds are still judged on them.
-    sc_args: HashSet<u32>,
-    /// The type variables a closure's result decides, as `T` in
-    /// `io.group(fn(g) { … })`: a second-class one is reported at the
-    /// closure (E0440, `closure_results`), not again at the call.
-    closure_vars: HashSet<u32>,
+    /// The variables of [`Self::inferred_expect`], and each call's type
+    /// variable with the one of the call's expected type it stands at: E0440
+    /// on one that leads to a mark only for a capability given itself.
+    sc_marks: HashSet<u32>,
+    sc_from: HashMap<u32, u32>,
+    /// Type variables of calls decided by a type that gives a resource as a
+    /// type argument, or a written one that stores a second-class type: no
+    /// E0422 for them.
+    resource_vars: HashSet<u32>,
+    /// The tuple and list elements that got E0440.
+    stored_elements: HashSet<u32>,
+    /// Where each binding is declared, once something asked
+    /// ([`Self::origins`]).
+    origins: std::cell::OnceCell<Rc<origins::Origins>>,
+    /// The declared field types of each record read ([`Self::record_fields`]).
+    record_fields: std::cell::RefCell<HashMap<Def, Rc<HashMap<String, Ty>>>>,
     /// Result variables of closures whose body is `Never`, with no `?`:
     /// each still open defaults to `()` where a `let` without annotation
     /// needs it, or when the enclosing function ends (decision EL-3).
@@ -667,28 +678,39 @@ impl Reach {
     }
 }
 
-/// One inferred type argument awaiting its bounds: the variable, the
-/// parameter, the callee's span and name, and the whole call's variables,
-/// which a bound's arguments may name (`T: Into<U>`, design 020).
+/// One inferred type argument awaiting its bounds.
 struct BoundUse {
     var: Ty,
     param: ParamId,
     /// Every use of `param` in the callee's signature is inside a
     /// resource type's arguments (decision SL-29).
     wrapped: bool,
-    span: Span,
-    callee: String,
+    of: Rc<GenericUse>,
+}
+
+/// One use of a generic function, method or constructor.
+struct GenericUse {
     /// The callee's node: its std fact names a std function.
     node: u32,
-    vars: Rc<Vec<(ParamId, Ty)>>,
+    span: Span,
+    callee: String,
+    /// The whole use's variables, which a bound's arguments may name
+    /// (`T: Into<U>`, design 020).
+    vars: Vec<(ParamId, Ty)>,
     /// The call's receiver type, for a method called through one.
     recv: Option<Ty>,
     /// The type that method is declared on, its parameters free.
     on: Option<Ty>,
     /// The type a call with no receiver returns (`stream.Reader.over`).
     built: Option<Ty>,
-    /// The type the call returns, with a receiver or without one.
-    result: Ty,
+    decl: Declared,
+}
+
+/// What a generic function or constructor declares, its type parameters
+/// free.
+enum Declared {
+    Fn(Rc<Sig>),
+    Ctor(Rc<Ctor>),
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -813,8 +835,12 @@ impl<'e, 'a> Walk<'e, 'a> {
             never_calls: Vec::new(),
             closures: Vec::new(),
             sc_vars: HashSet::new(),
-            sc_args: HashSet::new(),
-            closure_vars: HashSet::new(),
+            sc_marks: HashSet::new(),
+            sc_from: HashMap::new(),
+            resource_vars: HashSet::new(),
+            stored_elements: HashSet::new(),
+            origins: std::cell::OnceCell::new(),
+            record_fields: std::cell::RefCell::default(),
             never_results: Vec::new(),
             lin: linear::Facts::default(),
             reach: Vec::new(),
@@ -1747,7 +1773,11 @@ impl Walk<'_, '_> {
                 None => Expect::None,
             },
             SyntaxKind::AssignStmt => match p_kid0 {
-                Some(t) if index == 1 => Expect::Ty(t),
+                Some(t) if index == 1 => {
+                    let place = self.frames.last().and_then(|f| f.kids.first());
+                    let place = place.map(|(k, _)| *k);
+                    Expect::Ty(self.inferred_expect(t, place))
+                }
                 _ => Expect::None,
             },
             SyntaxKind::ForStmt => {
@@ -1863,7 +1893,10 @@ impl Walk<'_, '_> {
                 _ => Expect::None,
             },
             SyntaxKind::MatchArm => pexpect,
-            SyntaxKind::SelectExpr => self.select_arm_expect(pexpect, p_first),
+            SyntaxKind::SelectExpr => {
+                let first = p_first.map(|t| self.inferred_expect(t, None));
+                self.select_arm_expect(pexpect, first)
+            }
             SyntaxKind::SelectArm => {
                 let parts = select::arm_parts(&self.ast, pnode);
                 if parts.body == Some(n) {
@@ -1932,7 +1965,10 @@ impl Walk<'_, '_> {
                     _ => Expect::None,
                 },
             },
-            SyntaxKind::BinExpr => self.operand_expect(p_op, index, &pexpect, p_kid0),
+            SyntaxKind::BinExpr => {
+                let left = p_kid0.map(|t| self.inferred_expect(t, None));
+                self.operand_expect(p_op, index, &pexpect, left)
+            }
             SyntaxKind::Lambda => match kind {
                 SyntaxKind::LamParamList => return None,
                 _ => match self.fns.last() {
@@ -2180,11 +2216,6 @@ impl Walk<'_, '_> {
             }
         }
         let declared = result_type(&self.ast, n).map(|r| self.env.lower(&self.scope, r));
-        // The variable itself, not what it is bound to: an expected
-        // result may have decided it already (`-> Group { io.group(…) }`).
-        if let Some((_, Ty::Var(v))) = &expected {
-            self.closure_vars.insert(*v);
-        }
         let (result, inferred) = match (declared, expected) {
             (Some(t), _) => (t, false),
             (None, Some((_, r))) => (r, false),
@@ -3352,7 +3383,7 @@ impl Walk<'_, '_> {
                 self.record_reach(n, it);
                 self.note_requires(n, it, false);
                 let sig = self.env.item_sig(it);
-                self.sig_value(n, name.to_string(), &sig, None)
+                self.sig_value(n, name.to_string(), &Rc::new(sig), None)
             }
             ItemKind::Const => {
                 self.record_reach(n, it);
@@ -3881,32 +3912,37 @@ impl Walk<'_, '_> {
     }
 
     /// Records each of a call's inferred type arguments for its bounds.
+    /// `recv` is the call's receiver type and the type its method is
+    /// declared on.
     fn record_bound_uses(
         &mut self,
-        n: u32,
-        callee: &str,
+        (n, callee): (u32, &str),
         vars: &[(ParamId, Ty)],
         wrapped: &dyn Fn(&ParamId) -> bool,
-        (recv, built, result): (Option<(&Ty, &Ty)>, Option<&Ty>, &Ty),
+        (recv, built): (Option<(&Ty, &Ty)>, Option<&Ty>),
+        decl: Declared,
     ) {
-        if !vars.is_empty() {
-            self.facts.targs.insert(n, vars.to_vec());
+        if vars.is_empty() {
+            return;
         }
+        self.facts.targs.insert(n, vars.to_vec());
         let span = self.ast.span(n);
         self.bound_sites(span, vars);
-        let all = Rc::new(vars.to_vec());
+        let of = Rc::new(GenericUse {
+            node: n,
+            span,
+            callee: callee.to_string(),
+            vars: vars.to_vec(),
+            recv: recv.map(|(t, _)| t.clone()),
+            on: recv.map(|(_, on)| on.clone()),
+            built: built.cloned(),
+            decl,
+        });
         self.bound_uses.extend(vars.iter().map(|(p, v)| BoundUse {
             var: v.clone(),
             param: p.clone(),
             wrapped: wrapped(p),
-            span,
-            callee: callee.to_string(),
-            node: n,
-            vars: Rc::clone(&all),
-            recv: recv.map(|(t, _)| t.clone()),
-            on: recv.map(|(_, on)| on.clone()),
-            built: built.cloned(),
-            result: result.clone(),
+            of: Rc::clone(&of),
         }));
     }
 
@@ -3927,7 +3963,7 @@ impl Walk<'_, '_> {
     }
 
     /// Instantiates a signature; registers it when `n` is a callee.
-    fn sig_value(&mut self, n: u32, name: String, sig: &Sig, receiver: Option<&Ty>) -> Ty {
+    fn sig_value(&mut self, n: u32, name: String, sig: &Rc<Sig>, receiver: Option<&Ty>) -> Ty {
         let vars: Vec<(ParamId, Ty)> = sig
             .tparams
             .iter()
@@ -3939,15 +3975,14 @@ impl Walk<'_, '_> {
         let result = subst(&sig.result, &map, 0);
         let built = receiver.is_none().then_some(&result);
         self.record_bound_uses(
-            n,
-            &name,
+            (n, &name),
             &vars,
             &|p| capture::only_in_resources(env, sig, p),
             (
                 receiver.map(|r| (r, sig.receiver.as_ref().map_or(r, |(_, on)| on))),
                 built,
-                &result,
             ),
+            Declared::Fn(Rc::clone(sig)),
         );
         let params: Vec<Param> = sig
             .params
@@ -4007,6 +4042,7 @@ impl Walk<'_, '_> {
     /// The type of constructor `c` named at `n`, as a value or a callee;
     /// `want` is its expected type, whose `take` slots a value adopts.
     fn ctor_value(&mut self, n: u32, name: &str, c: Ctor, want: Option<&Ty>) -> Ty {
+        let c = Rc::new(c);
         let vars: Vec<(ParamId, Ty)> = c
             .tparams
             .iter()
@@ -4026,7 +4062,9 @@ impl Walk<'_, '_> {
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         let built = resource.then_some(&owner);
-        self.record_bound_uses(n, name, &vars, &|_| resource, (None, built, &owner));
+        let labeled = c.fields.len() > 1;
+        let decl = Declared::Ctor(Rc::clone(&c));
+        self.record_bound_uses((n, name), &vars, &|_| resource, (None, built), decl);
         // `Box` of `Box.make(…)` names the type, not a value.
         if c.fields.is_empty() || !self.is_member_base(n) {
             self.targ_site(n, name, Vec::new(), Vec::new());
@@ -4038,7 +4076,6 @@ impl Walk<'_, '_> {
         if c.fields.is_empty() {
             return owner;
         }
-        let labeled = c.fields.len() > 1;
         if labeled && !self.is_callee(n) && !self.is_member_base(n) {
             // The E0199 is the root cause: no E0210 for its type's
             // arguments (decision T-9d).
@@ -4413,7 +4450,7 @@ impl Walk<'_, '_> {
                 // package refinement's `.of` (DOC-SPEC 12).
                 let t = Ty::prelude(r, Vec::new());
                 let sig = member::of_sig(self.env.root(&t), t);
-                return self.sig_value(n, format!("{r}.of"), &sig, None);
+                return self.sig_value(n, format!("{r}.of"), &Rc::new(sig), None);
             } else {
                 self.refinement_path_member(n, &Ty::prelude(r, Vec::new()), &member, span);
                 return Ty::Unknown;
@@ -6027,33 +6064,34 @@ impl Walk<'_, '_> {
         // on such a value fails the same bound for the same cause (decision
         // SL-D2). Another bound failing there is a cause of its own.
         let mut failed: HashSet<(Ty, Ty)> = HashSet::new();
-        // The types returned by a call that has an E0440: a bound failing on
-        // the capability at a method called on such a value has that cause
-        // (decision FL-26).
-        let mut stored: HashSet<Ty> = HashSet::new();
         let [reported, given] = self.impl_params_to_ifaces(&uses);
+        let stored = self.capability_uses(&uses);
         let mut excused: Vec<(u32, Vec<Ty>)> = Vec::new();
-        for BoundUse {
-            var,
-            param: p,
-            wrapped,
-            span,
-            callee,
-            node,
-            vars,
-            recv,
-            on,
-            built,
-            result,
-        } in uses
-        {
+        for u in &uses {
+            let BoundUse {
+                var,
+                param: p,
+                wrapped,
+                of,
+            } = u;
+            let GenericUse {
+                node,
+                span,
+                callee,
+                vars,
+                recv,
+                on,
+                built,
+                ..
+            } = &**of;
+            let (node, span) = (*node, *span);
             if seen.contains(&(span, p.clone())) || reported.contains(&(span, p.clone())) {
                 continue;
             }
-            let Some(t) = self.settled_use(&var) else {
+            let Some(t) = self.settled_use(var) else {
                 continue;
             };
-            let owner_kind = self.owner_kind(&p);
+            let owner_kind = self.owner_kind(p);
             if self.report_cell_or_message(node, &t, span) {
                 seen.insert((span, p.clone()));
                 continue;
@@ -6062,35 +6100,33 @@ impl Walk<'_, '_> {
                 continue;
             }
             let built_ty = built.as_ref().map(|b| self.tab.resolve(b));
-            let errs = self.out.len();
-            if self.type_arg_second_class(
-                &var,
-                &t,
-                (owner_kind, recv.is_some()),
-                wrapped,
-                &callee,
-                &p,
-                span,
-                built_ty.as_ref(),
-            ) {
+            // The capability is the one mistake, here or where it came
+            // from: no bound is judged on it.
+            let done = if capture::second_class(&t) {
+                if stored.contains(&(node, p.clone())) {
+                    self.type_arg_second_class(&t, callee, p, span);
+                }
+                true
+            } else {
+                self.type_arg_held(
+                    var,
+                    &t,
+                    (owner_kind, recv.is_some(), *wrapped),
+                    callee,
+                    p,
+                    span,
+                    built_ty.as_ref(),
+                )
+            };
+            if done {
                 seen.insert((span, p.clone()));
                 self.targ_reported.entry(node).or_default().push(p.clone());
-                if capture::second_class(&t) && self.out.len() > errs {
-                    stored.insert(self.tab.resolve(&result));
-                }
-                continue;
-            }
-            if capture::second_class(&t)
-                && recv
-                    .as_ref()
-                    .is_some_and(|r| stored.contains(&self.tab.resolve(r)))
-            {
                 continue;
             }
             let who = match owner_kind {
                 Some(SyntaxKind::Owner) => {
-                    let member = callee.rsplit('.').next().unwrap_or(&callee);
-                    let ty = match &on {
+                    let member = callee.rsplit('.').next().unwrap_or(callee);
+                    let ty = match on {
                         Some(t) => self.name_of(t),
                         None => {
                             let own: Vec<&str> = vars
@@ -6111,7 +6147,7 @@ impl Walk<'_, '_> {
                     .find(|(x, _)| x == q)
                     .map(|(_, v)| self.tab.resolve(v))
             };
-            for b in self.env.bounds(&p) {
+            for b in self.env.bounds(p) {
                 // A bound naming a parameter given a resource has that E0422.
                 let poisoned = b.args.iter().any(|a| {
                     super::ty::find_param(a, 0, &|q| given.contains(&(span, q.clone()))).is_some()
@@ -6122,8 +6158,8 @@ impl Walk<'_, '_> {
                 let b = b.subst(&map);
                 if self.env.implements_in(&t, &b, self.unit) == Tri::No {
                     seen.insert((span, p.clone()));
-                    if self.poisoned_use(&var, &t, &b) {
-                        excused.extend(self.excused_met(&var, built.as_ref()).map(|m| (node, m)));
+                    if self.poisoned_use(var, &t, &b) {
+                        excused.extend(self.excused_met(var, built.as_ref()).map(|m| (node, m)));
                         continue;
                     }
                     if owner_kind == Some(SyntaxKind::Owner) {
@@ -6131,7 +6167,7 @@ impl Walk<'_, '_> {
                         if recv.as_ref().is_some_and(|r| failed.contains(&key(r))) {
                             break;
                         }
-                        if let Some(r) = &built {
+                        if let Some(r) = built {
                             failed.insert(key(r));
                         }
                     }
@@ -6209,18 +6245,19 @@ impl Walk<'_, '_> {
         let mut given: HashSet<(Span, ParamId)> = HashSet::new();
         let mut calls: HashSet<Span> = HashSet::new();
         for u in uses {
-            if calls.contains(&u.span) || self.owner_kind(&u.param) != Some(SyntaxKind::Owner) {
+            if calls.contains(&u.of.span) || self.owner_kind(&u.param) != Some(SyntaxKind::Owner) {
                 continue;
             }
             let Some(t) = self.settled_use(&u.var) else {
                 continue;
             };
-            let params: Vec<ParamId> = u.vars.iter().map(|(q, _)| q.clone()).collect();
-            if let Some(resource) = self.impl_param_resource(&u.param, &t, &params, u.span) {
-                calls.insert(u.span);
-                reported.insert((u.span, u.param.clone()));
+            let params: Vec<ParamId> = u.of.vars.iter().map(|(q, _)| q.clone()).collect();
+            let span = u.of.span;
+            if let Some(resource) = self.impl_param_resource(&u.param, &t, &params, span) {
+                calls.insert(span);
+                reported.insert((span, u.param.clone()));
                 if resource {
-                    given.insert((u.span, u.param.clone()));
+                    given.insert((span, u.param.clone()));
                 }
             }
         }

@@ -157,9 +157,10 @@ Capability values are second-class. Tasks are too.
 | A capability may be | A capability must not be |
 | --- | --- |
 | A parameter | A field of a record or a variant |
-| A `let` binding | A `var` |
-| An argument | An element of a tuple or a collection |
-| The direct result of a named function | A type argument, as in `Option<Clock>` |
+| A `let` binding | The type a newtype wraps, as in `type Key = new Net` |
+| An argument | A `var` |
+| The direct result of a named function | An element of a tuple or a collection |
+| | A type argument, as in `Option<Clock>` |
 | | The result of a closure, or a channel message |
 | | Captured by a closure |
 

@@ -1,0 +1,279 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "this closure returns `Io`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 84
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "this closure returns `Io`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 85
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 85
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 85
+      }
+    }
+  }
+]

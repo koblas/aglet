@@ -1,0 +1,29 @@
+module app
+
+import std.task
+
+// The accepting side of `check/1656-newtype-of-capability`: a newtype may
+// wrap what may be stored. A handle may, and so may a function type that
+// names a capability, which holds none.
+type Out = new Sender<Int>
+
+type Fetch = new fn(Net) -> Int
+
+type Open = new fn(Int) -> Net
+
+type Holder<T> = new T
+
+type Chain = new Out
+
+type Store = { out: Out, fetch: Fetch, held: Holder<Int> }
+
+fn run(store: Store, net: Net) -> Int {
+  let fetch = store.fetch.value
+  return fetch(net) + store.held.value
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (tx, _) = task.channel<Int>(io, capacity: 1)
+  let store = Store(out: Out(tx), fetch: Fetch(fn(n) { 1 }), held: Holder(2))
+  return io.console.print(f"{run(store, io.net)}")
+}

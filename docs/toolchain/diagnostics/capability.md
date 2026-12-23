@@ -8,9 +8,9 @@ The `capability` area covers where a capability or task may be stored. It has 1 
 
 capability or task stored
 
-Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they may be a parameter, a `let` binding, an argument, or the direct result of a named function, but not a field, a tuple element, a collection element, a type argument, a `var`, a closure's result, or a channel message. This keeps every capability on the stack of the scope that created it; a closure outlives the call that made it.
+Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they may be a parameter, a `let` binding, an argument, or the direct result of a named function, but not a field, a newtype, a tuple element, a collection element, a type argument, a `var`, a closure's result, or a channel message. This keeps every capability on the stack of the scope that created it; a closure outlives the call that made it.
 
-**Example.** `type Service = { io: Io }`, `List<Clock>`, `var c = clock`, `Some(io)`, `fn(i: Io) -> Io { i }`.
+**Example.** `type Service = { io: Io }`, `type Key = new Net`, `List<Clock>`, `var c = clock`, `Some(io)`, `fn(i: Io) -> Io { i }`.
 
 **Fix.** pass the capability as a parameter where it is needed.
 

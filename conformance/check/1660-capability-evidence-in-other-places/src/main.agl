@@ -1,0 +1,189 @@
+module app
+
+// The rest of the places a value or a closure's parameter gets a capability
+// from, each with its one report (DOC-SPEC 6, 8; INV-2; #964).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+type Few<T> = List<T> len 1..=3
+
+type Held =
+  | Lists(l: List<Io>, n: Int)
+  | Calls(f: fn(Io) -> Int, n: Int)
+
+type Reads = { read: fn(List<Io>) -> Int, n: Int }
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn same<T>(a: List<T>) -> List<T> { a }
+
+fn used<T>(x: T) -> Int { 1 }
+
+fn keep<T>(f: fn(T) -> Int, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn feed<T>(x: T, f: fn(List<T>) -> Int) -> Int { 1 }
+
+fn feed_list<T>(x: T, fs: List<fn(List<T>) -> Int>) -> Int { 1 }
+
+fn feed_tuple<T>(x: T, fs: (fn(List<T>) -> Int, Int)) -> Int { 1 }
+
+fn feed_made<T>(x: T, f: fn() -> fn(List<T>) -> Int) -> Int { 1 }
+
+fn count<U>(io: Io, u: U, f: fn(Io, U) -> Int) -> Int {
+  f(io, u)
+}
+
+fn read(f: fn(List<Io>) -> Int) -> Int {
+  f([])
+}
+
+fn read_with<T>(x: T, f: fn(List<Io>, T) -> Int) -> Int {
+  f([], x)
+}
+
+// A closure inside its argument: `feed`'s mistake, not `same`'s.
+fn in_branches(io: Io; c: Bool) -> Int {
+  feed(
+    io,
+    if c {
+      fn(xs) { used(same(xs)) }
+    } else {
+      fn(xs) { xs.len() }
+    },
+  )
+}
+
+fn in_arms(io: Io; c: Bool) -> Int {
+  feed(
+    io,
+    match c {
+      true => fn(xs) { used(same(xs)) },
+      false => fn(xs) { xs.len() },
+    },
+  )
+}
+
+fn in_list(io: Io) -> Int {
+  feed_list(io, [fn(xs) { used(same(xs)) }])
+}
+
+fn in_tuple(io: Io) -> Int {
+  feed_tuple(io, (fn(xs) { used(same(xs)) }, 1))
+}
+
+fn in_closure(io: Io; c: Bool) -> Int {
+  feed_made(io, fn() {
+    if c {
+      return fn(xs) { xs.len() }
+    }
+    return fn(xs) { used(same(xs)) }
+  })
+}
+
+// Written in a result.
+fn in_result() -> fn(List<Io>) -> Int {
+  fn(xs) { used(same(xs)) }
+}
+
+fn in_written_closure() -> Int {
+  let g = fn() -> fn(List<Io>) -> Int {
+    fn(xs) { used(same(xs)) }
+  }
+  return g()([])
+}
+
+fn in_select(io: Io; rx: Receiver<Int>, c: Bool) -> Result<fn(List<Io>) -> Int, Cancelled> {
+  select {
+    _ = rx.recv(io) if c => fn(xs) { used(same(xs)) },
+    else => fn(xs) { xs.len() + used(same(xs)) },
+  }
+}
+
+// Written at the parameter of the function it is given to.
+fn to_function() -> Int {
+  read(fn(xs) { used(same(xs)) })
+}
+
+fn to_generic() -> Int {
+  read_with(1, fn(xs, n) { used(same(xs)) + n })
+}
+
+// A record update does not say which field an argument is: a second report.
+fn to_update(r: Reads) -> Reads {
+  Reads(read: fn(xs) { used(same(xs)) }, ..r)
+}
+
+// Bound from a written type.
+fn by_var(cs: List<Io>) -> Int {
+  var a = cs
+  a = []
+  return used(same(a))
+}
+
+fn by_guard(o: Option<List<Io>>) -> Int {
+  guard let Some(a) = o else {
+    return 0
+  }
+  return used(same(a))
+}
+
+fn by_while(o: Option<List<Io>>) -> Int {
+  var n = 0
+  while let Some(a) = o {
+    n = n + used(same(a))
+  }
+  return n
+}
+
+fn by_annotation(io: Io) -> Int {
+  let (a, n): (List<Io>, Int) = ([], 1)
+  return used(pick(a, io)) + n
+}
+
+fn by_labels(io: Io; h: Held) -> Int {
+  match h {
+    Lists(l: a, n) => used(same(a)) + n,
+    // `fn(Io) -> Int` stores none, so `keep` is reported.
+    Calls(f, n) => used(keep(f, io)) + n,
+  }
+}
+
+fn by_select(io: Io; rx: Receiver<List<Io>>) -> Result<Int, Cancelled> {
+  select {
+    a = rx.recv(io) => match a {
+      Some(xs) => used(pick(xs, io)),
+      None => 0,
+    },
+  }
+}
+
+fn by_refinement(s: Few<Io>) -> Int {
+  used(same(s))
+}
+
+// A generic function's result, one part of it no parameter's.
+fn listed<T>(x: T) -> List<Io> {
+  []
+}
+
+fn ticker<T>(x: T) -> fn(Io) -> Int {
+  fn(i) { 1 }
+}
+
+fn by_generic(io: Io) -> Int {
+  used(pick(listed(1), io)) + used(keep(ticker(1), io))
+}
+
+// Both branches ask about the same parameter: neither brought it in.
+fn asked_twice(io: Io; c: Bool) -> Int {
+  count(io, [], fn(i, xs) {
+    used(pick(if c { xs } else { xs }, i))
+  })
+}

@@ -171,8 +171,8 @@ fn other_bound(io: Io) -> Int {
   Pair.of(io, N(1)).show().len() + Box(1).swap(io).describe().len()
 }
 
-// The bound's report is the only one where an argument's type hides the
-// capability (#964).
+// An empty list brings no capability in, so the call has the report; its
+// bound adds none.
 fn bound_alone(io: Io) -> Int {
   used(Box.all([], io))
 }

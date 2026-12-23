@@ -1,0 +1,147 @@
+module app
+
+// An empty value beside a capability holds nothing yet, so it hides
+// nothing: the call that gives its type the capability has one report, or
+// `None` has it for its own type argument
+// (DOC-SPEC 6, 8; INV-2; #964).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T: Show>.all(xs: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+type Bag<T> = { xs: List<T> }
+
+fn Bag<T>.plus(self, x: T) -> Bag<T> {
+  Bag([x])
+}
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn kcip<T>(x: T, a: List<T>) -> Box<T> {
+  Box(x)
+}
+
+fn tup<T>(a: (List<T>, Int), x: T) -> Box<T> {
+  Box(x)
+}
+
+fn tup_last<T>(x: T, a: (List<T>, Int)) -> Box<T> {
+  Box(x)
+}
+
+fn deep<T>(a: Option<Box<T>>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn deep_last<T>(x: T, a: Option<Box<T>>) -> Box<T> {
+  Box(x)
+}
+
+fn boxes<T>(x: T, a: List<Box<T>>) -> Box<T> {
+  Box(x)
+}
+
+fn near<T>(a: Option<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn given<T>(x: T, f: fn() -> List<T>) -> Box<T> {
+  Box(x)
+}
+
+fn same<T>(a: List<T>) -> List<T> { a }
+
+fn used<T>(x: T) -> Int { 1 }
+
+// The issue's program: the capability came out again as `b.x`.
+fn stored(io: Io) -> Result<(), Cancelled> {
+  let b = pick([], io)
+  return b.x.console.print("stored")
+}
+
+fn swapped(io: Io) -> Int {
+  used(kcip(io, []))
+}
+
+fn receiver(io: Io) -> Io {
+  [].first().or(io)
+}
+
+fn in_tuple(io: Io) -> Int {
+  used(tup(([], 1), io)) + used(tup_last(io, ([], 1)))
+}
+
+fn nested_none(io: Io) -> Int {
+  used(deep(None, io)) + used(deep_last(io, None))
+}
+
+fn none(io: Io) -> Int {
+  used(near(None, io))
+}
+
+// An `impl` function's parameter, whose own bound adds nothing.
+fn of_owner(io: Io) -> Int {
+  used(Box.all([], io))
+}
+
+fn method(io: Io) -> Int {
+  used(Bag([]).plus(io))
+}
+
+// Through a call, a branch, a closure, parentheses.
+fn through(io: Io; c: Bool) -> Int {
+  let a = pick(same([]), io)
+  let b = boxes(io, same([]))
+  let d = kcip(io, if c { [] } else { [] })
+  let e = given(io, fn() { [] })
+  return used(a) + used(b) + used(d) + used(e)
+}
+
+// A name bound to an empty value's part is no more a report than it is.
+fn looped(io: Io) -> Int {
+  var n = 0
+  for xs in [] {
+    n = n + used(pick(xs, io))
+  }
+  return n
+}
+
+fn matched(io: Io) -> Int {
+  match None {
+    Some(b) => used(pick(b, io)),
+    None => 0,
+  }
+}
+
+// `Data` is asked of `T` too, but the capability is the one mistake.
+fn contained(io: Io) -> Bool {
+  [].contains(io)
+}
+
+// A type made that way is not a written one: the next capability stored
+// under it has its own report.
+fn assigned(io: Io) -> Int {
+  var b = pick([], io)
+  b = Box.of(io)
+  return used(b)
+}
+
+fn listed(io: Io) -> Int {
+  used([pick([], io), Box.of(io)])
+}
+
+fn listed_name(io: Io) -> Int {
+  let b = pick([], io)
+  return used([b, Box.of(io)])
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  stored(io)
+}

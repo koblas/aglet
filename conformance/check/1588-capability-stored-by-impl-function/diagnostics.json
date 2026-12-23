@@ -494,10 +494,10 @@
     }
   },
   {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
-    "message": "`Io` does not implement `Show`, which `Box<T>.all` needs of `T`: pass a type that implements `Show`",
+    "message": "`Box.all`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
     "related": [],
     "severity": "error",
     "span": {

@@ -40,6 +40,7 @@ use crate::types::invariant::{Proof, clause_of, site_span};
 use crate::types::ty::{Def, Ty};
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 const CODE: &str = "contract-allocation-forbidden";
 
@@ -380,12 +381,13 @@ impl Walk<'_, '_> {
         if marked.is_empty() && clauses.is_empty() {
             return;
         }
-        let binders: HashMap<usize, u32> = self.res.binds.iter().map(|(&n, &id)| (id, n)).collect();
+        let origins = Rc::clone(self.origins());
+        let binders = &origins.binders;
         for (d, clause) in clauses {
-            self.noalloc_clause(d, clause, &binders);
+            self.noalloc_clause(d, clause, binders);
         }
         for (f, attr) in marked {
-            self.noalloc_fn(f, attr, &binders);
+            self.noalloc_fn(f, attr, binders);
         }
     }
 

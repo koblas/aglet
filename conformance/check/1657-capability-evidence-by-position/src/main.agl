@@ -1,0 +1,165 @@
+module app
+
+// Whether a capability in an argument is reported already is asked of the
+// position it has there, and of where that argument got it: never of a
+// type this call gave it (DOC-SPEC 6, 8; INV-2; #964).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T>.beside<U>(x: T, u: U) -> Box<U> {
+  Box(u)
+}
+
+type Wrap<T> = { b: Box<T>, n: Int }
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn tup<T>(a: (List<T>, Int), x: T) -> Box<T> {
+  Box(x)
+}
+
+fn feed<T>(x: T, f: fn(List<T>) -> Int) -> Int { 1 }
+
+fn feed_back<T>(x: T, f: fn(List<T>) -> List<T>) -> Int { 1 }
+
+fn feed_pair<T>(x: T, f: fn((List<T>, Int)) -> List<T>) -> Int { 1 }
+
+fn both<A, B>(p: (List<A>, List<B>), a: A, b: B) -> Int { 1 }
+
+fn call_with<T>(x: T, f: fn(T) -> Int) -> Int {
+  f(x)
+}
+
+fn ident<T>(x: T) -> T { x }
+
+fn apply<T, U>(f: fn(T) -> U, x: T) -> U {
+  f(x)
+}
+
+fn used<T>(x: T) -> Int { 1 }
+
+fn tick(io: Io) -> Int { 1 }
+
+// `xs` is a list of `Io` only because `feed_back` made it one.
+fn from_closure(io: Io) -> Int {
+  let a = feed_pair(io, fn((xs, _)) { xs })
+  let b = feed_back(io, fn(xs) {
+    let ys = xs
+    return ys
+  })
+  return a + b
+}
+
+fn from_match(io: Io) -> Int {
+  feed_back(io, fn(xs) {
+    match Some(xs) {
+      Some(ys) => ys,
+      None => [],
+    }
+  })
+}
+
+// Inside the closure its parameter is `feed`'s mistake, not `len`'s.
+fn inside(io: Io) -> Int {
+  feed(io, fn(xs) {
+    let n = xs.len()
+    return n + xs.len()
+  })
+}
+
+// `y` was no capability yet when `[y]` was typed.
+fn element(io: Io) -> Int {
+  var n = 0
+  for y in [] {
+    n = n + used(pick([y], io))
+  }
+  return n
+}
+
+// One argument brings `Io` in, reported; none brings `Clock`.
+fn each(io: Io; clock: Clock) -> Int {
+  both(([io], []), io, clock)
+}
+
+fn written_beside(io: Io; clock: Clock) -> Int {
+  used(Box.beside<Io>(clock, io))
+}
+
+// The closure's own `Box(i)` is a second mistake.
+fn parameter(io: Io) -> Int {
+  call_with(io, fn(i) { used(Box(i)) })
+}
+
+// A field reached through an inferred binding is not a written type.
+fn through_field(io: Io) -> Int {
+  var h = Wrap(b: Box.of(io), n: 1)
+  h.b = Box.of(io)
+  return used(h)
+}
+
+// A generic function as a value has the report.
+fn value(io: Io) -> Int {
+  tick(apply(ident, io))
+}
+
+// A written type inside a tuple, and at a branch, brings it in.
+fn leaves(io: Io; cs: List<Io>, c: Bool) -> Int {
+  let a = tup((cs, 1), io)
+  let b = pick(if c { cs } else { [] }, io)
+  let d = pick(
+    match c {
+      true => [],
+      false => cs,
+    },
+    io,
+  )
+  return used(a) + used(b) + used(d)
+}
+
+fn Box<T>.with(self, xs: List<T>, x: T) -> Box<T> {
+  pick(xs, x)
+}
+
+fn tried(io: Io; r: Result<List<Io>, String>) -> Result<Int, String> {
+  Ok(used(pick(r?, io)))
+}
+
+// A method given a second one through a receiver that is reported.
+fn received(io: Io) -> Int {
+  used(Box(io).with([], io))
+}
+
+fn keep<T>(f: fn(T) -> Int, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn boxed<T>(f: fn() -> T) -> Box<T> {
+  Box(f())
+}
+
+fn run<A>(io: Io, a: A, f: fn(Io, A) -> Int) -> Int {
+  f(io, a)
+}
+
+fn same<T>(a: List<T>) -> List<T> { a }
+
+// A function type that names a capability stores none, so it was never
+// reported: `keep` and `boxed` are.
+fn function_type(io: Io; g: fn() -> Io) -> Int {
+  used(keep(tick, io)) + used(boxed(g))
+}
+
+// `run`'s `A` is a list, not a capability: `pick` made it one of `Io`.
+fn deeper(io: Io) -> Int {
+  run(io, [], fn(i, xs) { used(pick(xs, i)) })
+}
+
+// The type argument written in the inner call has the report.
+fn written_inside(io: Io) -> Int {
+  used(pick(same<Io>([]), io))
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`same`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 22
+      }
+    }
+  }
+]

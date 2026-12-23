@@ -1,0 +1,63 @@
+module app
+
+// A type a value already has excuses a call only of what the call does not
+// supply itself: a function argument that returns a capability supplies
+// one, as the capability itself does (DOC-SPEC 6, 8; INV-2; #964).
+type One<T> = { v: T }
+
+fn kept<T>(io: Io, f: fn(Io) -> T) -> List<One<T>> {
+  [One(f(io))]
+}
+
+fn change<U>(io: Io, u: U, f: fn(Io, mut U) -> Result<(), Cancelled>) -> Result<(), Cancelled> {
+  var v = u
+  return f(io, mut v)
+}
+
+fn give(io: Io) -> Io { io }
+
+fn tick(io: Io) -> Int { 1 }
+
+// `tick(y)` makes `xs` a list of `One<Io>` and stores nothing, so nothing
+// before `kept` has a report.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  change(io, [], fn(i, mut xs) {
+    for One(y) in xs {
+      let _ = tick(y)
+    }
+    xs = kept(i, give)
+    for One(y) in xs {
+      y.console.print("out of storage")?
+    }
+    return Ok(())
+  })
+}
+
+fn one<T>(f: fn() -> T) -> List<One<T>> {
+  [One(f())]
+}
+
+fn used<T>(x: T) -> Int { 1 }
+
+// The same beside a join's first value.
+fn listed(g: fn() -> Io) -> Int {
+  match [] {
+    xs => {
+      for One(y) in xs {
+        let _ = tick(y)
+      }
+      used([xs, one(g)])
+    },
+  }
+}
+
+fn branched(g: fn() -> Io; c: Bool) -> Int {
+  match [] {
+    xs => {
+      for One(y) in xs {
+        let _ = tick(y)
+      }
+      used(if c { xs } else { one(g) })
+    },
+  }
+}
