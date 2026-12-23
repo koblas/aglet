@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 25
+        "line": 23
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 25
+        "line": 23
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 29
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 29
+        "line": 27
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 39
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 39
+        "line": 35
       }
     }
   }

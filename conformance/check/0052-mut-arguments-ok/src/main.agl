@@ -2,14 +2,12 @@ module app
 
 type Pair = { a: Int, b: Int }
 
-impl Pair {
-  fn merge(mut self, other: Pair) {
-    self.a = self.a + other.a
-  }
+fn Pair.merge(mut self, other: Pair) {
+  self.a = self.a + other.a
+}
 
-  fn total(self) -> Int {
-    self.a + self.b
-  }
+fn Pair.total(self) -> Int {
+  self.a + self.b
 }
 
 fn bump(n: mut Int; by: Int) {
@@ -36,11 +34,9 @@ fn run() -> Int {
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) { todo }
-}
+fn Handle.close(take self) { todo }
 
 fn consume(h: take Handle, n: Int) {
   h.close()

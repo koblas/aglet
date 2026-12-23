@@ -18,31 +18,31 @@ interface Maker {
 
 type Holder<T> = { item: Option<T> }
 
-impl<T: Json> Loader for Holder<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
 
-impl<T: Json> Maker for Holder<T> {
-  fn make() -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+impl<T: Json> Loader for Holder<T>
+
+fn Holder<T: Json>.make() -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Maker for Holder<T>
 
 type Wrap<T> = { inner: T }
 
-impl<T: Loader> Loader for Wrap<T> {
-  fn load(self) -> Int {
-    self.inner.load()
-  }
+fn Wrap<T: Loader>.load(self) -> Int {
+  self.inner.load()
 }
+
+impl<T: Loader> Loader for Wrap<T>
 
 fn via<H: Loader>(h: H) -> Int {
   h.load()
@@ -133,20 +133,22 @@ fn both() -> Int {
 }
 
 // The impl is for the refinement's base.
-impl<T: Json> Loader for List<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+type Loads<T> = List<T> len 0..=9
+
+fn Loads<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Loader for Loads<T>
 
 type ListCapped = Int in 0..=list_cap
 
 type ListBox = { c: ListCapped }
 
-type Few = List<ListBox> len 0..=3
+type Few = Loads<ListBox> len 0..=3
 
 fn few() -> Few {
   match Few.of([]) {
@@ -157,13 +159,11 @@ fn few() -> Few {
 
 let list_cap: Int = via(few())
 
-// A method of an inherent generic impl dispatches on the impl's parameter.
+// A method that serves no interface dispatches on its owner's parameter.
 type Bag<T> = { inner: T }
 
-impl<T: Loader> Bag<T> {
-  fn go(self) -> Int {
-    self.inner.load()
-  }
+fn Bag<T: Loader>.go(self) -> Int {
+  self.inner.load()
 }
 
 type BagCapped = Int in 0..=bag_cap
@@ -179,15 +179,15 @@ fn bag() -> Int {
   return b.go()
 }
 
-// A blanket impl's method dispatches on its parameter.
+// A blanket impl gives a parameter's own `load` to another interface.
 interface Twice {
-  fn twice(self) -> Int
+  fn load(self) -> Int
 }
 
-impl<X: Loader> Twice for X {
-  fn twice(self) -> Int {
-    self.load() + self.load()
-  }
+impl<X: Loader> Twice for X
+
+fn twice<X: Twice>(x: X) -> Int {
+  x.load() + x.load()
 }
 
 type TwiceCapped = Int in 0..=twice_cap
@@ -197,7 +197,7 @@ type TwiceBox = { c: TwiceCapped }
 fn no_twice_box() -> Option<TwiceBox> { None }
 
 fn twice_via<H: Loader>(h: H) -> Int {
-  h.twice()
+  twice(h)
 }
 
 let twice_cap: Int = twice_via(Holder(no_twice_box()))
@@ -206,11 +206,11 @@ let twice_cap: Int = twice_via(Holder(no_twice_box()))
 // dispatches on it; the caller's own parameter fills it.
 type Relay<T> = { inner: T }
 
-impl<T: Loader> Loader for Relay<T> {
-  fn load(self) -> Int {
-    via(self.inner)
-  }
+fn Relay<T: Loader>.load(self) -> Int {
+  via(self.inner)
 }
+
+impl<T: Loader> Loader for Relay<T>
 
 type RelayCapped = Int in 0..=relay_cap
 

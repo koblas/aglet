@@ -45,12 +45,10 @@ fn both(n: Int) -> Int
 
 type Meter = { reading: Int }
 
-impl Meter {
-  fn advance(self, by: Int) -> Meter
-    requires by >= 0
-  {
-    Meter(self.reading + by)
-  }
+fn Meter.advance(self, by: Int) -> Meter
+  requires by >= 0
+{
+  Meter(self.reading + by)
 }
 
 fn literal() -> Int {
@@ -203,28 +201,26 @@ fn never_called() -> Int {
 }
 
 // A `self` clause on a refinement's method.
-impl Pct {
-  fn big(self) -> Int
-    requires self > 50
-  { 1 }
-}
+fn Pct.big(self) -> Int
+  requires self > 50
+{ 1 }
 
 fn pct_small() -> Int {
   let p: Pct = 10
   return p.big()
 }
 
-// An interface impl's clause has its E0230, the one report: no E0701 for
-// the call.
+// The clause of a method that an `impl` line relies on has its E0230, the
+// one report: no E0701 for the call.
 interface Sized {
   fn size(self, n: Int) -> Int
 }
 
-impl Sized for Meter {
-  fn size(self, n: Int) -> Int
-    requires n > 0
-  { n }
-}
+fn Meter.size(self, n: Int) -> Int
+  requires n > 0
+{ n }
+
+impl Sized for Meter
 
 fn sized(m: Meter) -> Int {
   m.size(0)

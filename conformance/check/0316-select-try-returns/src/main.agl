@@ -5,9 +5,7 @@ module app
 // that does not leave keeps the value (decision RS-26).
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pass(n: Int) -> Int { n }
 

@@ -1,0 +1,58 @@
+module app
+
+type Pair<T> = { left: T, right: T }
+
+type Sorted<T: Ord> = { items: List<T> }
+
+type Money = { cents: Int }
+
+// The owner lists the type's parameters, one for one.
+fn Pair.swap(self) -> Int { 1 }
+
+fn Pair<A, B>.both(self) -> Int { 1 }
+
+fn Money<T>.half(self) -> Int { 1 }
+
+// It meets the bounds the type declares.
+fn Sorted<T>.first(self) -> Option<T> {
+  self.items.first()
+}
+
+fn Sorted<T: Ord>.last(self) -> Option<T> {
+  self.items.last()
+}
+
+// A call must meet the bounds of the owner.
+fn Pair<T: Ord>.top(self) -> T {
+  self.left
+}
+
+// A constant's owner lists none, so its `Self` has no arguments to take.
+let Pair.none: Option<Self> = None
+
+// A wrong count is the one report: a call or a line that meets the method
+// adds nothing.
+interface Halved {
+  fn half(self) -> Int
+}
+
+impl Halved for Money
+
+fn halves<T: Halved>(x: T) -> Int {
+  x.half()
+}
+
+fn Money<T>.id(self; x: T) -> T { x }
+
+fn Pair<A, B, C>.third(self) -> C { todo }
+
+fn calls(m: Money, p: Pair<Int>) -> Int {
+  let a = m.half() + halves(m) + m.id(x: 1) + p.third() + p.both()
+  return a + p.swap()
+}
+
+fn main() -> Int {
+  let f = fn(n: Int) { n }
+  let g = Pair(left: f, right: f).top()
+  return g(1)
+}

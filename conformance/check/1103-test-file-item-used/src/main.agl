@@ -14,8 +14,8 @@ fn total() -> Int {
 
 fn described(o: Order) -> String { f"{o}" }
 
-// A test-file interface as a bound, and a static method of a test-file
-// inherent impl.
+// A test-file interface as a bound, and an associated function
+// of a test file.
 fn measured<T: Shape>(a: T) -> Int {
   a.area()
 }

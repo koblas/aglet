@@ -32,7 +32,7 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) {
         // once reported, before the types built on it.
         for ev in ast.tree().preorder() {
             match ev {
-                WalkEvent::Enter(n) if owns(&ast, n) => {
+                WalkEvent::Enter(n) if owns(&ast, n) && ast.owner(n).is_none() => {
                     sc.tparams.push((n, Env::tparam_names(&ast, n)));
                     // `Self` is the `impl`'s target, as `Env::impl_scope`
                     // finds it, from the header on. A target too deep has
@@ -47,6 +47,21 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) {
                         } else {
                             target
                         });
+                    }
+                }
+                // The owner's parameters come first, and `Self` is its type.
+                // One too deep has its own E0254, so its `Self` is not
+                // judged again.
+                WalkEvent::Enter(n) if ast.owner(n).is_some() => {
+                    let Some(own) = env.item_scope(unit, n) else {
+                        continue;
+                    };
+                    sc = own;
+                    if (sc.self_ty.as_ref()).is_some_and(|t| env.too_deep(t, &mut rooted)) {
+                        sc.self_ty = Some(Ty::Unknown);
+                    }
+                    if owns(&ast, n) {
+                        sc.tparams.push((n, Env::tparam_names(&ast, n)));
                     }
                 }
                 WalkEvent::Leave(n) => {
@@ -64,9 +79,12 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) {
                     if owns(&ast, n) {
                         sc.tparams.pop();
                     }
-                    // `impl`s do not nest: outside one, `Self` is not
-                    // judged.
-                    if ast.kind(n) == Some(SyntaxKind::ImplDecl) {
+                    // Items do not nest: outside an `impl` and an item that
+                    // names its type, `Self` is not judged.
+                    if ast.owner(n).is_some() {
+                        sc.tparams.clear();
+                    }
+                    if ast.owner(n).is_some() || ast.kind(n) == Some(SyntaxKind::ImplDecl) {
                         sc.self_ty = Some(Ty::Unknown);
                     }
                 }

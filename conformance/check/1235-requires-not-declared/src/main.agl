@@ -26,19 +26,17 @@ fn left() -> Int {
 // A source whose own type requires `close`.
 resource type Src requires close = { left: Int }
 
-impl Src {
-  fn close(take self) -> Int {
-    self.left
-  }
+fn Src.close(take self) -> Int {
+  self.left
 }
 
-impl stream.Source for Src {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    Ok(None)
-  }
+fn Src.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  Ok(None)
 }
+
+impl stream.Source for Src
 
 // A holder in a variant's payload, and a std resource head whose argument
 // must be finished (#197).
@@ -54,10 +52,8 @@ resource type Kept = { w: stream.Writer<fs.File>, n: Int }
 
 resource type Keeper requires close = { inner: Kept, x: Int }
 
-impl Keeper {
-  fn close(take self) -> Int {
-    self.x
-  }
+fn Keeper.close(take self) -> Int {
+  self.x
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

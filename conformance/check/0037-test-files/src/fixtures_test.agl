@@ -11,9 +11,9 @@ fn time_step() -> time.Duration {
 // An interface impl in a test file is fine for a test-file type.
 type Probe = { hits: Int }
 
-impl Show for Probe {
-  fn show(self) -> String { f"probe {self.hits}" }
-}
+fn Probe.show(self) -> String { f"probe {self.hits}" }
+
+impl Show for Probe
 
 fn test_shows_a_probe(t: Test) {
   t.equal(Probe(3).show(), want: "probe 3")

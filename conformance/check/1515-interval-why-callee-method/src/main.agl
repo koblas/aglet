@@ -5,9 +5,7 @@ module app
 // (`exponent: Natural` in `Int.pow`).
 type Box = { v: Int }
 
-impl Box {
-  fn put(self, n: Natural) -> Natural { n }
-}
+fn Box.put(self, n: Natural) -> Natural { n }
 
 fn package_method(b: Box, k: Int) -> Natural {
   if k <= 5 {

@@ -15,8 +15,6 @@ pub fn c() -> Int deprecated { 1 }
 
 type Money = { cents: Int }
 
-impl Money {
-  pub fn d(self) -> Int noalloc { self.cents }
+pub fn Money.d(self) -> Int noalloc { self.cents }
 
-  pub fn e(self) -> Int deprecated use Money.d { self.d() }
-}
+pub fn Money.e(self) -> Int deprecated use Money.d { self.d() }

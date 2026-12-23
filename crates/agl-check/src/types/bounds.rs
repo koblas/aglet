@@ -3,18 +3,110 @@
 //! or an `impl` whose own bounds hold for the type (conditional
 //! implementations, decision MB-5).
 
-use super::env::{Env, ImplEntry, ImplKey, fit};
+use super::StdSigs;
+use super::env::{Env, ImplEntry, ImplKey, fit, nodes};
 use super::ty::{Bound, Def, ParamId, Prim, Tri, Ty, args_match, subst};
+use crate::std_lib;
 use std::collections::HashMap;
 
-/// One `implements` query: the pairs being decided, so a cycle of blanket
-/// impls bounded by each other ends (`Unknown`), and the pairs decided,
-/// so a diamond of bounds is walked once.
+/// The nodes of the types one [`Query`] judges, beside those its package's
+/// `impl` lines can ask for: only a type that grows as its refinement base
+/// or its lines unfold, which has its own report, passes it.
+const MAX_QUERY_NODES: usize = 1 << 18;
+
+/// One `implements` query. A goal is a type and a bound, and holds only by a
+/// chain of `impl` lines that ends (DOC-SPEC 6, decision IL-17), so each
+/// starts at `No` and is judged again whenever one it asked for rises: a
+/// `No` read from a goal still open is never kept.
 #[derive(Default)]
-pub(crate) struct Query {
-    open: Vec<(Ty, Bound)>,
-    done: HashMap<(Ty, Bound), Tri>,
+struct Query {
+    goals: Vec<Goal>,
+    ids: HashMap<(Ty, Bound), usize>,
+    /// The goals to judge, the last first.
+    todo: Vec<usize>,
+    /// The nodes of types left before a new goal is not judged.
+    room: usize,
 }
+
+struct Goal {
+    key: (Ty, Bound),
+    answer: Tri,
+    queued: bool,
+    /// The goals judged with this answer.
+    readers: Vec<usize>,
+}
+
+impl Query {
+    /// The answer so far to whether `t` implements `b`, for goal `reader`.
+    fn ask(&mut self, t: &Ty, b: &Bound, reader: Option<usize>) -> Tri {
+        let key = (t.clone(), b.clone());
+        let id = match self.ids.get(&key) {
+            Some(id) => *id,
+            None => {
+                let size = b.args.iter().map(nodes).sum::<usize>() + nodes(t);
+                let Some(room) = self.room.checked_sub(size) else {
+                    return Tri::Unknown;
+                };
+                self.room = room;
+                let id = self.goals.len();
+                self.ids.insert(key.clone(), id);
+                self.goals.push(Goal {
+                    key,
+                    answer: Tri::No,
+                    queued: true,
+                    readers: Vec::new(),
+                });
+                self.todo.push(id);
+                id
+            }
+        };
+        let Some(goal) = self.goals.get_mut(id) else {
+            return Tri::Unknown;
+        };
+        if let Some(r) = reader
+            && goal.readers.last() != Some(&r)
+        {
+            goal.readers.push(r);
+        }
+        goal.answer
+    }
+
+    /// The next goal to judge.
+    fn next(&mut self) -> Option<(usize, (Ty, Bound))> {
+        let id = self.todo.pop()?;
+        let goal = self.goals.get_mut(id)?;
+        goal.queued = false;
+        Some((id, goal.key.clone()))
+    }
+
+    /// Records answer `r` of goal `id`, and has its readers judged again
+    /// when it rose. An answer never falls, so a query ends.
+    fn answer(&mut self, id: usize, r: Tri) {
+        let rank = |t: Tri| match t {
+            Tri::No => 0,
+            Tri::Unknown => 1,
+            Tri::Yes => 2,
+        };
+        let Some(goal) = self.goals.get_mut(id) else {
+            return;
+        };
+        if rank(r) <= rank(goal.answer) {
+            return;
+        }
+        goal.answer = r;
+        for reader in std::mem::take(&mut goal.readers) {
+            if let Some(g) = self.goals.get_mut(reader)
+                && !g.queued
+            {
+                g.queued = true;
+                self.todo.push(reader);
+            }
+        }
+    }
+}
+
+/// Whether a type implements a bound, as far as the asker knows.
+type Ask<'q> = dyn FnMut(&Ty, &Bound) -> Tri + 'q;
 
 /// The prelude error types, which implement `Show` (DOC-SPEC 3). Sums
 /// such as `Ordering` get no derived `Show` (decision GN-9).
@@ -42,7 +134,19 @@ impl<'a> Env<'a> {
     /// arguments exactly (decision GN-21). `Unknown` when `t` is not
     /// decided, or not modelled (std and foreign types).
     pub(crate) fn implements(&self, t: &Ty, b: &Bound) -> Tri {
-        self.implements_at(t, b, &mut Query::default())
+        let mut q = Query {
+            room: MAX_QUERY_NODES.saturating_add(self.impls.len().saturating_mul(nodes(t))),
+            ..Query::default()
+        };
+        q.ask(t, b, None);
+        while let Some((id, (t, b))) = q.next() {
+            let r = self.judge(&t, &b, &mut |t, b| q.ask(t, b, Some(id)));
+            if id == 0 && r == Tri::Yes {
+                return r;
+            }
+            q.answer(id, r);
+        }
+        q.goals.first().map_or(Tri::Unknown, |g| g.answer)
     }
 
     /// [`Env::implements`] for a bound checked in `unit`: `Json` depends
@@ -56,22 +160,8 @@ impl<'a> Env<'a> {
         }
     }
 
-    fn implements_at(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
-        let key = (t.clone(), b.clone());
-        if let Some(r) = q.done.get(&key) {
-            return *r;
-        }
-        if q.open.len() > 16 || q.open.contains(&key) {
-            return Tri::Unknown;
-        }
-        q.open.push(key.clone());
-        let r = self.implements_uncached(t, b, q);
-        q.open.pop();
-        q.done.insert(key, r);
-        r
-    }
-
-    fn implements_uncached(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
+    /// [`Env::implements`], one step: `ask` answers for each bound it rests on.
+    fn judge(&self, t: &Ty, b: &Bound, ask: &mut Ask<'_>) -> Tri {
         let iface = &b.iface;
         if *iface == Def::Prelude("Data") {
             return self.is_data(t);
@@ -84,7 +174,7 @@ impl<'a> Env<'a> {
         // `MAX_DEPTH` refinements and its root is not seen.
         let mut last = t.clone();
         for (i, l) in self.levels(t).enumerate() {
-            match self.implements_here(&l, b, q) {
+            match self.implements_here(&l, b, ask) {
                 Tri::No => {}
                 r => return r,
             }
@@ -111,7 +201,7 @@ impl<'a> Env<'a> {
     }
 
     /// [`Env::implements`] at `t` alone, not its refinement bases.
-    fn implements_here(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
+    fn implements_here(&self, t: &Ty, b: &Bound, ask: &mut Ask<'_>) -> Tri {
         let iface = &b.iface;
         // A std type has exactly the prelude and std interfaces its listing
         // names (decisions SL-21, STB-2), and a std interface's std impls
@@ -138,7 +228,7 @@ impl<'a> Env<'a> {
                 if let Some(have) = self.bounds(p).into_iter().find(|x| x.iface == *iface) {
                     return args_match(&b.args, &have.args);
                 }
-                return self.by_impl(t, b, q);
+                return self.by_impl(t, b, ask);
             }
             // A union meets a bound when every member does and the
             // interface takes `Self` only as a receiver (decision UN-7).
@@ -148,7 +238,7 @@ impl<'a> Env<'a> {
                 }
                 let mut acc = Tri::Yes;
                 for m in ms {
-                    match self.implements_at(m, b, q) {
+                    match ask(m, b) {
                         Tri::No => return Tri::No,
                         Tri::Unknown => acc = Tri::Unknown,
                         Tri::Yes => {}
@@ -161,7 +251,7 @@ impl<'a> Env<'a> {
         if let Some(b) = builtin(t, iface) {
             return b;
         }
-        self.by_impl(t, b, q)
+        self.by_impl(t, b, ask)
     }
 
     /// Whether a type argument inferred at `t` from values of types `met`
@@ -186,13 +276,13 @@ impl<'a> Env<'a> {
 
     /// An `impl` of `b`'s interface that fits `t` with `b`'s arguments,
     /// its own bounds judged against what its parameters stand for.
-    fn by_impl(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
+    fn by_impl(&self, t: &Ty, b: &Bound, ask: &mut Ask<'_>) -> Tri {
         let mut acc = Tri::No;
         for e in self
             .impls_for(t)
             .filter(|e| e.iface.as_ref() == Some(&b.iface))
         {
-            match self.applies_in(e, t, Some(&b.args), q) {
+            match self.applies_in(e, t, Some(&b.args), ask) {
                 Tri::Yes => return Tri::Yes,
                 Tri::Unknown => acc = Tri::Unknown,
                 Tri::No => {}
@@ -278,12 +368,13 @@ impl<'a> Env<'a> {
     /// `impl` of `b` that fits `t` but whose bound fails, as in
     /// "`Pair<Point>` implements `Show` only where `Point: Show`".
     pub(crate) fn blocked_by(&self, t: &Ty, b: &Bound) -> Option<(Ty, Bound)> {
-        let q = &mut Query::default();
         self.impls_for(t)
             .filter(|e| e.iface.as_ref() == Some(&b.iface))
-            .find_map(|e| match self.unmet(e, t, Some(&b.args), q) {
-                Some(Some((arg, b, Tri::No))) => Some((arg, b)),
-                _ => None,
+            .find_map(|e| {
+                match self.unmet(e, t, Some(&b.args), &mut |t, b| self.implements(t, b)) {
+                    Some(Some((arg, b, Tri::No))) => Some((arg, b)),
+                    _ => None,
+                }
             })
     }
 
@@ -313,12 +404,12 @@ impl<'a> Env<'a> {
 
     /// Whether impl `e` applies to `t`: its target fits, and each of its
     /// parameters' bounds holds for what that parameter stands for.
-    pub(crate) fn impl_applies(&self, e: &ImplEntry<'_>, t: &Ty) -> Tri {
-        self.applies_in(e, t, None, &mut Query::default())
+    pub(crate) fn impl_applies(&self, e: &ImplEntry, t: &Ty) -> Tri {
+        self.applies_in(e, t, None, &mut |t, b| self.implements(t, b))
     }
 
-    fn applies_in(&self, e: &ImplEntry<'_>, t: &Ty, args: Option<&[Ty]>, q: &mut Query) -> Tri {
-        match self.unmet(e, t, args, q) {
+    fn applies_in(&self, e: &ImplEntry, t: &Ty, args: Option<&[Ty]>, ask: &mut Ask<'_>) -> Tri {
+        match self.unmet(e, t, args, ask) {
             None => Tri::No,
             Some(None) => Tri::Yes,
             Some(Some((_, _, Tri::Unknown))) => Tri::Unknown,
@@ -333,10 +424,10 @@ impl<'a> Env<'a> {
     /// decided count as an `Unknown` bound.
     fn unmet(
         &self,
-        e: &ImplEntry<'_>,
+        e: &ImplEntry,
         t: &Ty,
         args: Option<&[Ty]>,
-        q: &mut Query,
+        ask: &mut Ask<'_>,
     ) -> Option<Option<(Ty, Bound, Tri)>> {
         let binds = fit_impl(e, t)?;
         let map = impl_map(e, &binds);
@@ -372,7 +463,7 @@ impl<'a> Env<'a> {
                 .map_or(Ty::Unknown, |(_, a)| a.clone());
             for b in self.bounds(&p) {
                 let b = b.subst(&map);
-                match self.implements_at(&arg, &b, q) {
+                match ask(&arg, &b) {
                     Tri::No => return Some(Some((arg, b, Tri::No))),
                     Tri::Unknown if unknown.is_none() => {
                         unknown = Some((arg.clone(), b, Tri::Unknown));
@@ -387,7 +478,7 @@ impl<'a> Env<'a> {
 
 /// What impl `e`'s parameters stand for when its target fits `t`, by
 /// index; `None` when it does not fit.
-fn fit_impl(e: &ImplEntry<'_>, t: &Ty) -> Option<Vec<(usize, Ty)>> {
+fn fit_impl(e: &ImplEntry, t: &Ty) -> Option<Vec<(usize, Ty)>> {
     let key_ok = match (&e.key, t) {
         (ImplKey::Blanket, _) => true,
         (ImplKey::Other, _) => false,
@@ -403,10 +494,7 @@ fn fit_impl(e: &ImplEntry<'_>, t: &Ty) -> Option<Vec<(usize, Ty)>> {
 
 /// The substitution of impl `e`'s parameters by `binds`; one the target
 /// leaves open is undecided.
-fn impl_map<'b>(
-    e: &ImplEntry<'_>,
-    binds: &'b [(usize, Ty)],
-) -> impl Fn(&ParamId) -> Option<Ty> + 'b {
+fn impl_map<'b>(e: &ImplEntry, binds: &'b [(usize, Ty)]) -> impl Fn(&ParamId) -> Option<Ty> + 'b {
     let node = e.node;
     move |p: &ParamId| {
         (p.owner == node).then(|| {
@@ -424,8 +512,60 @@ pub(crate) fn is_arithmetic(iface: &Def) -> bool {
     matches!(iface, Def::Prelude("Add" | "Sub" | "Mul"))
 }
 
+/// The type that has a method `name`, among prelude type `base`, or that of
+/// std module `module`, and its own bases: a method of its listing, or one
+/// built in, as `cmp` and `show` are for `Int`.
+pub(crate) fn std_method_level(
+    std: &StdSigs,
+    module: Option<&str>,
+    base: &str,
+    name: &str,
+) -> Option<&'static str> {
+    let mut t = match module {
+        Some(m) => {
+            let (m, n) = super::std_sigs::std_type(m, base)?;
+            Ty::Named(Def::Std(m, n), Vec::new())
+        }
+        None => match Prim::from_name(base) {
+            Some(p) => Ty::Prim(p),
+            None => {
+                let n = std_lib::PRELUDE_TYPES.iter().find(|n| **n == base)?;
+                Ty::prelude(n, Vec::new())
+            }
+        },
+    };
+    loop {
+        let level = match &t {
+            Ty::Prim(p) => p.name(),
+            Ty::Named(Def::Prelude(n) | Def::Std(_, n), _) => n,
+            _ => return None,
+        };
+        let listed = std.member(&t, name).is_some_and(|s| s.receiver.is_some());
+        let built_in = || {
+            (super::env::PRELUDE_IFACE_METHODS.iter())
+                .filter(|(_, ms)| ms.contains(&name))
+                .map(|(i, _)| Def::Prelude(i))
+                .any(|i| match &t {
+                    Ty::Named(Def::Std(m, n), _) => std.implements(m, n, &i) == Some(true),
+                    _ => builtin(&t, &i) == Some(Tri::Yes),
+                })
+        };
+        if listed || built_in() {
+            return Some(level);
+        }
+        // Each step leaves a refinement for its base, so the loop ends.
+        t = match &t {
+            Ty::Named(Def::Prelude(n), _) if std_lib::PRELUDE_REFINEMENTS.contains(n) => {
+                Ty::Prim(Prim::Int)
+            }
+            Ty::Named(Def::Std(m, n), _) => std.refinement_base(m, n)?.clone(),
+            _ => return None,
+        };
+    }
+}
+
 /// The interfaces built-in types implement (DOC-SPEC 6 and 13).
-fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
+pub(crate) fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
     let Def::Prelude(i) = iface else {
         return None;
     };
@@ -469,5 +609,84 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
             _ => None,
         },
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{PackageSource, check_package};
+    use std::fmt::Write;
+
+    /// The codes of the reports on a one-file package holding `body`, its
+    /// layout aside.
+    fn codes(body: &str) -> Vec<&'static str> {
+        let manifest =
+            "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n".to_string();
+        let report = check_package(PackageSource {
+            manifest: manifest.into_bytes(),
+            files: vec![(
+                "src/main.agl".to_string(),
+                format!("module app\n\n{body}").into_bytes(),
+            )],
+        });
+        (report.files.iter())
+            .flat_map(|f| f.diagnostics.iter().map(|d| d.code))
+            .filter(|c| *c != "format-file-not-canonical")
+            .collect()
+    }
+
+    /// Interfaces `I0` to `I{n}`, a line for every type from each to the
+    /// next, and a call that needs `I0` of a type with the method.
+    fn lines(n: usize) -> String {
+        let mut s = String::from(
+            "type Box = { n: Int }\n\nfn Box.m(self) -> Int {\n  self.n\n}\n\nfn need<T: I0>(x: T) -> Int {\n  x.m()\n}\n\nfn go(x: Box) -> Int {\n  need(x)\n}\n",
+        );
+        for i in 0..=n {
+            write!(s, "\ninterface I{i} {{\n  fn m(self) -> Int\n}}\n").expect("a string");
+        }
+        for i in 0..n {
+            write!(s, "\nimpl<T: I{}> I{i} for T\n", i + 1).expect("a string");
+        }
+        s
+    }
+
+    /// A chain counts at any length when it ends, and never when it does
+    /// not (IL-17).
+    #[test]
+    fn a_long_chain_of_blanket_lines_counts_only_when_it_ends() {
+        for n in [3, 20, 200] {
+            let chain = lines(n);
+            let ended = format!("{chain}\nimpl I{n} for Box\n");
+            assert_eq!(codes(&ended), [""; 0], "{n} lines and an end");
+            let ring = format!("{chain}\nimpl<T: I0> I{n} for T\n");
+            assert_eq!(codes(&ring), ["type-bound-not-satisfied"], "a ring of {n}");
+        }
+    }
+
+    /// Each level of a nested type is judged, however deep.
+    #[test]
+    fn a_nested_type_is_judged_to_its_end() {
+        let nested = |inner: &str| {
+            let t = format!("{}{inner}{}", "Pack<".repeat(40), ">".repeat(40));
+            format!(
+                "interface Named {{\n  fn name(self) -> Int\n}}\n\ntype Pack<T> = {{ item: T }}\n\nfn Pack<T: Named>.name(self) -> Int {{\n  self.item.name()\n}}\n\nimpl<T: Named> Named for Pack<T>\n\ntype Dog = {{ n: Int }}\n\nfn Dog.name(self) -> Int {{\n  self.n\n}}\n\nimpl Named for Dog\n\nfn need<T: Named>(x: T) -> Int {{\n  x.name()\n}}\n\nfn go(x: {t}) -> Int {{\n  need(x)\n}}\n"
+            )
+        };
+        assert_eq!(codes(&nested("Dog")), [""; 0]);
+        assert_eq!(codes(&nested("Int")), ["type-bound-not-satisfied"]);
+    }
+
+    /// A refinement whose base holds a larger instance of it asks for a new
+    /// type at each step: the query still ends, and the call adds no
+    /// report.
+    #[test]
+    fn a_type_that_grows_as_it_unfolds_ends_the_query() {
+        let found = codes(
+            "interface P {\n  fn p(self) -> Int\n}\n\nimpl<T: P> P for List<T>\n\ntype A<T> = List<A<List<T>>> len 0..=3\n\nfn need<T: P>(x: T) -> Int {\n  1\n}\n\nfn go(x: A<Int>) -> Int {\n  need(x)\n}\n",
+        );
+        assert_eq!(
+            found,
+            ["type-impl-member-missing", "type-instantiation-unbounded"]
+        );
     }
 }

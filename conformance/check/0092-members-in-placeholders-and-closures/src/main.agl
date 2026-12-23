@@ -5,10 +5,8 @@ module app
 
 type Box = { width: Int }
 
-impl Box {
-  fn area(self) -> Int {
-    self.width
-  }
+fn Box.area(self) -> Int {
+  self.width
 }
 
 fn apply<T>(xs: List<T>, f: fn(T) -> Int) -> Int { 0 }

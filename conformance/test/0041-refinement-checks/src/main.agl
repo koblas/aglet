@@ -43,10 +43,8 @@ fn level_of(p: Pct) -> Level {
   Fixed(p)
 }
 
-impl Gauge {
-  fn plus(self, p: Pct) -> Int {
-    self.level + p
-  }
+fn Gauge.plus(self, p: Pct) -> Int {
+  self.level + p
 }
 
 type Short = List<Int> len 0..=2

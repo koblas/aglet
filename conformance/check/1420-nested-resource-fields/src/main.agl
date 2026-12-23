@@ -9,35 +9,31 @@ resource type Two = { a: stream.Reader<fs.File>, b: stream.Reader<fs.File>, coun
 
 resource type Outer = { inner: Two, x: Int }
 
-impl Outer {
-  // `self.inner.a` is closed twice.
-  fn twice(take self) -> Int {
-    self.inner.a.close()
-    self.inner.a.close()
-    return self.x
-  }
+// `self.inner.a` is closed twice.
+fn Outer.twice(take self) -> Int {
+  self.inner.a.close()
+  self.inner.a.close()
+  return self.x
+}
 
-  // `self.inner` was given away whole, so its field is gone.
-  fn moved(take self) -> Two {
-    let t = self.inner
-    self.inner.b.close()
-    return t
-  }
+// `self.inner` was given away whole, so its field is gone.
+fn Outer.moved(take self) -> Two {
+  let t = self.inner
+  self.inner.b.close()
+  return t
+}
 
-  // A plain field of a nested record given away whole is gone too.
-  fn after(take self) -> Int {
-    let t = self.inner
-    t.a.close()
-    t.b.close()
-    return self.inner.count
-  }
+// A plain field of a nested record given away whole is gone too.
+fn Outer.after(take self) -> Int {
+  let t = self.inner
+  t.a.close()
+  t.b.close()
+  return self.inner.count
 }
 
 // A nested field of a lent `self` is lent too (E0503).
-impl Outer {
-  fn peek(self) {
-    self.inner.a.close()
-  }
+fn Outer.peek(self) {
+  self.inner.a.close()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -49,16 +45,12 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 // finish it through its field (decision RS-25, #294).
 resource type Sink requires done = { w: stream.Writer<fs.File> }
 
-impl Sink {
-  fn done(take self) -> Result<(), stream.Error | Cancelled> {
-    self.w.finish()
-  }
+fn Sink.done(take self) -> Result<(), stream.Error | Cancelled> {
+  self.w.finish()
 }
 
 resource type Pipe requires close = { sink: Sink }
 
-impl Pipe {
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    self.sink.w.finish()
-  }
+fn Pipe.close(take self) -> Result<(), stream.Error | Cancelled> {
+  self.sink.w.finish()
 }

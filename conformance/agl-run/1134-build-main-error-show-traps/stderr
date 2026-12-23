@@ -1,4 +1,4 @@
-src/main.agl:11:24: trap Overflow: the result does not fit `Int`
-  src/main.agl:11:24
+src/main.agl:10:22: trap Overflow: the result does not fit `Int`
+  src/main.agl:10:22
   src/main.agl:16:1
   src/main.agl:16:1

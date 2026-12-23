@@ -198,7 +198,7 @@ impl Owner {
         }
     }
 
-    /// The owner's name, as its `impl` header writes it.
+    /// The owner's name, as a member line writes it.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Owner::Prim(p) => p.name(),
@@ -219,8 +219,8 @@ impl Owner {
 
 /// The std members that sort or search, each with the type parameter whose
 /// `Ord` they use (design 034, decision DI-2): owner, member, parameter.
-/// The headers cannot mark them: `Map.get` and the `Set` members sit
-/// under headers with no bound.
+/// The listing cannot mark them: `Map.get` and the `Set` members name
+/// owners with no bound.
 const ORDERS: &[(&str, &str, &str)] = &[
     ("List", "sort", "T"),
     ("List", "sort_by", "K"),
@@ -265,9 +265,9 @@ pub(crate) struct StdSigs {
     /// The constants of std modules (`math.pi`), by module and name.
     constants: HashMap<&'static str, HashMap<String, Ty>>,
     bounds: HashMap<ParamId, Vec<Bound>>,
-    /// The type parameters an `impl` header line declares, as opposed to a
-    /// member's own: an unmet bound on one is worded as an impl's (MB-5).
-    header_params: HashSet<ParamId>,
+    /// The type parameters the owner of a member line declares, as opposed to a
+    /// member's own: an unmet bound on one is worded as its type's (MB-5).
+    owner_params: HashSet<ParamId>,
     /// The base of each std refinement (`net.Port` is an `Int`).
     bases: HashMap<(&'static str, &'static str), Ty>,
     /// What each std refinement's values satisfy, when lowering builds it.
@@ -310,8 +310,8 @@ pub(crate) struct StdDecl {
     /// The type it is a member of, or the type it declares or heads.
     pub(crate) owner: Option<Owner>,
     pub(crate) kind: StdDeclKind,
-    /// Its name; for a [`StdDeclKind::Head`], the owner as the header
-    /// writes it (`Option<T>`).
+    /// Its name; for a [`StdDeclKind::Head`], the owner with its
+    /// parameters (`Option<T>`).
     pub(crate) name: String,
     /// Its text on one line, comments left out.
     pub(crate) text: String,
@@ -319,7 +319,7 @@ pub(crate) struct StdDecl {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StdDeclKind {
-    /// An `impl` header line naming its owner.
+    /// The owner of the first member line that names it.
     Head,
     Method,
     AssocFn,
@@ -409,7 +409,7 @@ impl StdSigs {
                     ));
                 }
             }
-            self.header_params.extend(params);
+            self.owner_params.extend(params);
         }
         for (owner, name, sig) in adds {
             if !IFACE_BUILT.contains(&(owner.name(), name.as_str())) {
@@ -614,9 +614,9 @@ impl StdSigs {
         })
     }
 
-    /// Whether `p` is declared by an `impl` header line.
-    pub(crate) fn is_header_param(&self, p: &ParamId) -> bool {
-        self.header_params.contains(p)
+    /// Whether `p` is declared by the owner of a member line.
+    pub(crate) fn is_owner_param(&self, p: &ParamId) -> bool {
+        self.owner_params.contains(p)
     }
 }
 
@@ -634,8 +634,8 @@ struct Lower<'a, 'o> {
     unknown: bool,
 }
 
-/// The current `impl` header: its owner, the owner as a type with the
-/// header's parameters, and those parameters.
+/// The owner of a member line, that owner as a type with the line's
+/// parameters, and those parameters.
 struct Header {
     owner: Owner,
     ty: Ty,
@@ -643,35 +643,19 @@ struct Header {
 }
 
 impl Lower<'_, '_> {
-    /// Lowers the file's items. A `pub fn` is a function of the module and
-    /// ends the current `impl` header; a bodiless `fn` is a member of the
-    /// header above it (decision SL-16). A type declaration ends the header
-    /// too.
+    /// Lowers the file's items. A `pub fn` is a function of the module; any
+    /// other line that names an owner, `fn List<T>.len(self)` or
+    /// `List<T: Ord>.of(…)`, is a member of it (decision SL-16).
     fn file(&mut self) {
         let ast = self.ast;
         let module = self.module;
         let Some(root) = ast.tree().root() else {
             return;
         };
-        let mut header: Option<Header> = None;
         for item in ast.nodes(root) {
             match ast.kind(item) {
-                Some(SyntaxKind::ImplDecl) if ast.has_keyword(item, Keyword::For) => {
-                    header = None;
-                    self.impl_line(item);
-                }
-                Some(SyntaxKind::ImplDecl) => {
-                    header = self.header(item);
-                    let target = ast
-                        .nodes(item)
-                        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type));
-                    if let (Some(h), Some(t)) = (&header, target) {
-                        let head = ast.one_line(ast.span(t));
-                        self.decl(Some(h.owner), StdDeclKind::Head, head, item);
-                    }
-                }
+                Some(SyntaxKind::ImplDecl) => self.impl_line(item),
                 Some(SyntaxKind::FnDecl) if ast.has_keyword(item, Keyword::Pub) => {
-                    header = None;
                     let Some(m) = module else {
                         self.unknown = true;
                         continue;
@@ -685,19 +669,8 @@ impl Lower<'_, '_> {
                         self.unknown |= fs.insert(name, Rc::new(sig)).is_some();
                     }
                 }
-                Some(SyntaxKind::FnDecl) => match &header {
-                    Some(h) => {
-                        let owner = h.owner;
-                        if let Some((name, sig)) = self.function(item, Some(h)) {
-                            self.member_decl(owner, &name, &sig, item);
-                            self.mark_noalloc(owner.name(), &name, item);
-                            self.add_member(owner, name, sig);
-                        }
-                    }
-                    None => self.unknown = true,
-                },
+                Some(SyntaxKind::FnDecl | SyntaxKind::AssocSig) => self.member(item),
                 Some(SyntaxKind::TypeDecl) => {
-                    header = None;
                     self.type_decl(item);
                     let key = module
                         .zip(ast.upper(item))
@@ -708,7 +681,6 @@ impl Lower<'_, '_> {
                     }
                 }
                 Some(SyntaxKind::InterfaceDecl) => {
-                    header = None;
                     self.interface(item);
                     let key = module
                         .zip(ast.upper(item))
@@ -716,23 +688,6 @@ impl Lower<'_, '_> {
                     if let Some((m, n)) = key {
                         let owner = Some(Owner::Std(m, n));
                         self.decl(owner, StdDeclKind::Interface, n.to_string(), item);
-                    }
-                }
-                Some(SyntaxKind::AssocSig) => {
-                    let Some(h) = &header else {
-                        self.unknown = true;
-                        continue;
-                    };
-                    let named = ast.upper(item).and_then(|t| self.owner_named(ast.text(t)));
-                    if named != Some(h.owner) {
-                        self.unknown = true;
-                        continue;
-                    }
-                    let owner = h.owner;
-                    if let Some((name, sig)) = self.function(item, Some(h)) {
-                        self.member_decl(owner, &name, &sig, item);
-                        self.mark_noalloc(owner.name(), &name, item);
-                        self.add_member(owner, name, sig);
                     }
                 }
                 Some(SyntaxKind::ConstDecl) => match self.module {
@@ -751,6 +706,28 @@ impl Lower<'_, '_> {
         }
     }
 
+    /// A line that names its owner: a method when it takes `self`.
+    fn member(&mut self, item: u32) {
+        let owner = self.ast.owner(item).and_then(|o| self.header(o));
+        let Some(h) = owner else {
+            self.unknown = true;
+            return;
+        };
+        if !self.out.members.contains_key(&h.owner) {
+            let params: Vec<&str> = h.params.iter().map(|p| &*p.name).collect();
+            let head = match params.as_slice() {
+                [] => h.owner.name().to_string(),
+                ps => format!("{}<{}>", h.owner.name(), ps.join(", ")),
+            };
+            self.decl(Some(h.owner), StdDeclKind::Head, head, item);
+        }
+        if let Some((name, sig)) = self.function(item, Some(&h)) {
+            self.member_decl(h.owner, &name, &sig, item);
+            self.mark_noalloc(h.owner.name(), &name, item);
+            self.add_member(h.owner, name, sig);
+        }
+    }
+
     /// Records `owner.name` as `@noalloc` when declaration `item` says so.
     fn mark_noalloc(&mut self, owner: &'static str, name: &str, item: u32) {
         if self.ast.attribute(item, "noalloc").is_some() {
@@ -761,7 +738,7 @@ impl Lower<'_, '_> {
 
     /// Records declaration `item` for `agl query`.
     fn decl(&mut self, owner: Option<Owner>, kind: StdDeclKind, name: String, item: u32) {
-        let text = self.ast.one_line(self.ast.span(item));
+        let text = crate::query::member_text(self.ast, item, self.ast.span(item).end);
         self.out.decls.push(StdDecl {
             module: self.module,
             owner,
@@ -993,22 +970,18 @@ impl Lower<'_, '_> {
         self.unknown |= ms.insert(name, Rc::new(sig)).is_some();
     }
 
-    /// An `impl [<…>] Owner<…>` header line.
-    fn header(&mut self, item: u32) -> Option<Header> {
-        let ast = self.ast;
-        let params = self.params(item, item);
-        self.out.header_params.extend(params.iter().cloned());
-        let target = ast
-            .nodes(item)
-            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
-        let scope = vec![params.clone()];
-        let ty = self.lower(&scope, target, 0);
-        let owner = Owner::of(&ty);
-        if owner.is_none() {
-            self.unknown = true;
-        }
+    /// The `Owner` of a member line, `List<T>` or `Heap<T: Ord>`.
+    fn header(&mut self, owner: u32) -> Option<Header> {
+        let params = self.params(owner, owner);
+        self.out.owner_params.extend(params.iter().cloned());
+        let named = self.owner_named(self.ast.text(self.ast.upper(owner)?))?;
+        let args = params.iter().cloned().map(Ty::Param).collect();
+        let ty = match named.ty() {
+            Ty::Named(d, _) => Ty::Named(d, args),
+            t => t,
+        };
         Some(Header {
-            owner: owner?,
+            owner: named,
             ty,
             params,
         })
@@ -1048,7 +1021,7 @@ impl Lower<'_, '_> {
         ids
     }
 
-    /// A `FnDecl` or `AssocSig` as a signature: the header's parameters
+    /// A `FnDecl` or `AssocSig` as a signature: the owner's parameters
     /// first, the function's own last (so explicit type arguments bind
     /// them, decision SL-8). Reads a parameter list as `Env::sig` does
     /// (modes, labels after `;`, the receiver); keep the two in step.

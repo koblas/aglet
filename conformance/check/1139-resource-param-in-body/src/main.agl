@@ -41,11 +41,9 @@ fn literal<S>(w: take Wrap<S>) -> Int {
   return xs.len()
 }
 
-impl<T> Wrap<T> {
-  fn many(self) -> Int {
-    let xs: List<T> = []
-    return xs.len()
-  }
+fn Wrap<T>.many(self) -> Int {
+  let xs: List<T> = []
+  return xs.len()
 }
 
 // A call's type argument: `keep`'s `U` may not take a resource.
@@ -68,11 +66,9 @@ fn inferred_var<S>(w: take Wrap<S>) -> Wrap<S> {
 // resource.
 type Host = { n: Int }
 
-impl Host {
-  fn many<S>(self, w: Wrap<S>) -> Int {
-    let xs: List<S> = []
-    return xs.len()
-  }
+fn Host.many<S>(self, w: Wrap<S>) -> Int {
+  let xs: List<S> = []
+  return xs.len()
 }
 
 // A constructor of a type that is not a resource, its argument inferred.

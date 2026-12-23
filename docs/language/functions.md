@@ -135,30 +135,29 @@ finds the result of a longer body by looking for `return`.
 
 ## Methods and associated items
 
-Methods live in `impl` blocks. A method's first parameter is its receiver,
-written `self`, `mut self` or `take self`. An item in an `impl` with no
-receiver is an associated function or an associated constant, and is reached
-through the type.
+A method is a top-level function that names its type before the dot. Its
+first parameter is its receiver, written `self`, `mut self` or `take self`. A
+function that names a type and has no receiver is an associated function, and
+a `let` that names one is an associated constant: both are reached through the
+type.
 
 ```rust title="AGL"
 module app
 
 type Celsius = new Int
 
-impl Celsius {
-  pub let freezing: Celsius = Celsius(0)
+pub let Celsius.freezing: Celsius = Celsius(0)
 
-  pub fn of_fahrenheit(degrees: Int) -> Celsius {
-    Celsius((degrees - 32) * 5 / 9)
-  }
+pub fn Celsius.of_fahrenheit(degrees: Int) -> Celsius {
+  Celsius((degrees - 32) * 5 / 9)
+}
 
-  pub fn warmer(self; by: Int) -> Celsius {
-    Celsius(self.value + by)
-  }
+pub fn Celsius.warmer(self; by: Int) -> Celsius {
+  Celsius(self.value + by)
+}
 
-  pub fn heat(mut self; by: Int) {
-    self = Celsius(self.value + by)
-  }
+pub fn Celsius.heat(mut self; by: Int) {
+  self = Celsius(self.value + by)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -179,10 +178,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
 | Item | Declared | Used |
 | --- | --- | --- |
-| Associated constant | `pub let freezing: Celsius = …` | `Celsius.freezing` |
-| Associated function | `pub fn of_fahrenheit(degrees: Int)` | `Celsius.of_fahrenheit(68)` |
-| Method | `pub fn warmer(self; by: Int)` | `room.warmer(by: 2)` |
-| Method that changes its receiver | `pub fn heat(mut self; by: Int)` | `room.heat(by: 5)` |
+| Associated constant | `pub let Celsius.freezing: Celsius = …` | `Celsius.freezing` |
+| Associated function | `pub fn Celsius.of_fahrenheit(degrees: Int)` | `Celsius.of_fahrenheit(68)` |
+| Method | `pub fn Celsius.warmer(self; by: Int)` | `room.warmer(by: 2)` |
+| Method that changes its receiver | `pub fn Celsius.heat(mut self; by: Int)` | `room.heat(by: 5)` |
 
 The receiver takes no marker at the call: `room.heat(by: 5)`, not
 `mut room.heat(by: 5)`. The receiver of a `mut self` method is a `var`, as any
@@ -190,14 +189,23 @@ The receiver takes no marker at the call: `room.heat(by: 5)`, not
 may call a `mut self` method, because a resource has one owner.
 [Values and resources](resources.md) covers it.
 
-An `impl Type` block sits in the module that defines the type. A method is
-called on a value and an associated function through its type: writing
-`Celsius.warmer(room, by: 2)` is `call-method-receiver-missing`, and
-`room.of_fahrenheit(68)` is `call-function-receiver-forbidden`. A method is not
-a value: `let f = room.warmer` is `name-method-value-forbidden`, and the
+A method sits in the module that defines its type, in any of the module's
+files. A type has one item of each name: a second one is
+`type-method-duplicate`, whatever its parameters. A refinement has the methods
+of its base as well, and declares none of the same name. A newtype starts with
+no methods: those of the type inside are reached through `.value`.
+
+On a generic type the owner lists the type's parameters, and any bound the
+method needs: `fn Pair<T: Show>.show(self)` exists only where `T` has `Show`.
+
+A method is called on a value and an associated function through its type:
+writing `Celsius.warmer(room, by: 2)` is `call-method-receiver-missing`, and
+`room.of_fahrenheit(68)` is `call-function-receiver-forbidden`. A method is
+not a value: `let f = room.warmer` is `name-method-value-forbidden`, and the
 closure `fn(by: Int) { room.warmer(by: by) }` takes its place.
 
-`impl Interface for Type` gives a type the methods an interface declares.
+The line `impl Interface for Type` states that a type's methods are the ones an
+interface declares.
 [Interfaces and generics](interfaces.md) covers it.
 
 ## Retiring a function
@@ -404,8 +412,8 @@ src/main.agl:11:12-11:14: error[call-attribute-arguments-mismatch] `@deprecated(
 ```
 
 None has a fix: the line is corrected or removed by hand. `@deprecated` on a
-function of an `impl Interface for Type` block is
-`name-impl-deprecation-forbidden`, because callers also reach that function
+method that an `impl Interface for Type` line relies on is
+`name-impl-deprecation-forbidden`, because callers also reach that method
 through the interface, where no migration applies.
 
 The words after `@` are not reserved: `deprecated`, `noalloc`, `budget` and
@@ -481,14 +489,15 @@ src/main.agl:17:28-17:32: error[contract-trap-forbidden] this calls `next`, whic
 A refined parameter or an `if` takes the place of the `assert`, and `next` is
 marked once its own addition is proved.
 
-A marked function has no `requires` or `ensures` clause: a caller can break the
-first, and the second is checked as the function returns. A record made or
+A marked function has no `requires` or `ensures` clause: a caller can break
+the first, and the second is checked as the function returns. A record made or
 changed in it needs its [`ensures`](contracts.md#a-records-ensures) proved
 there. A call through a function value, an interface or a bound counts as able
-to trap, as does a `for` over a `Seq`. An operator or an f-string placeholder on a package type runs that
-type's `impl` method, so the method is marked too. No library function is marked
-`@notrap` yet: every library call in a marked body is reported. Arithmetic on
-values of unknown size rarely passes, and that is the cost of the promise.
+to trap, as does a `for` over a `Seq`. An operator or an f-string placeholder
+on a package type runs that type's own method, `add` or `show`, so the method
+is marked too. No library function is marked `@notrap` yet: every library call
+in a marked body is reported. Arithmetic on values of unknown size rarely
+passes, and that is the cost of the promise.
 
 `OutOfMemory` and `StackOverflow` are outside it. A marked function may allocate
 and may call itself. The mark follows Rattle's `#[never_panics]`.
@@ -629,6 +638,24 @@ src/main.agl:5:21-5:28: error[call-bool-label-missing] `verbose` is a positional
 Write `fn render(p: Point; verbose: Bool)`, called
 `render(point, verbose: true)`.
 
+### A method on a type of another module
+
+```rust title="AGL, rejected"
+module app
+
+pub fn Int.doubled(self) -> Int {
+  self * 2
+}
+```
+
+```text title="agl check"
+src/main.agl:3:8-3:11: error[type-method-misplaced] `Int` is not a type of this module, and only the module that defines a type gives it a method: write a plain function, or wrap the value in a newtype of your own
+  docs: agl explain type-method-misplaced
+```
+
+Write `pub fn doubled(n: Int) -> Int`, or declare `type Score = new Int` and
+give `Score` the method. This is the habit of a Swift or Kotlin extension.
+
 ## Coming from another language
 
 | | AGL | Go | Rust | Swift |
@@ -637,7 +664,7 @@ Write `fn render(p: Point; verbose: Bool)`, called
 | Labelled argument | `move_by(1, dx: 3)`, declared after `;` | None | None | `moveBy(1, dx: 3)`, the default |
 | Callee may change the argument | `f(mut x)` | `f(&x)` | `f(&mut x)` | `f(&x)` with `inout` |
 | Result of a body with statements | `return x` | `return x` | A final `x` with no `;` | `return x` |
-| Method receiver | `fn area(self)` in `impl T` | `func (t T) Area()` | `fn area(&self)` in `impl T` | `func area()` in the type |
+| Method receiver | `fn T.area(self)` | `func (t T) Area()` | `fn area(&self)` in `impl T` | `func area()` in the type |
 | Static function | `T.new_thing()` | A package function | `T::new_thing()` | `T.newThing()` |
 
 Borrowed spellings have their own diagnostics: `func`, `def` and `function`
@@ -653,7 +680,8 @@ overloading: a second function takes a second name.
   [`call-positional-type-duplicate`](../toolchain/diagnostics/call.md#call-positional-type-duplicate), [`call-bool-label-missing`](../toolchain/diagnostics/call.md#call-bool-label-missing),
   [`call-arguments-mismatch`](../toolchain/diagnostics/call.md#call-arguments-mismatch), [`call-arguments-overlapping`](../toolchain/diagnostics/call.md#call-arguments-overlapping), [`call-value-unused`](../toolchain/diagnostics/call.md#call-value-unused),
   [`call-value-not-callable`](../toolchain/diagnostics/call.md#call-value-not-callable), [`call-method-receiver-missing`](../toolchain/diagnostics/call.md#call-method-receiver-missing),
-  [`call-function-receiver-forbidden`](../toolchain/diagnostics/call.md#call-function-receiver-forbidden), [`call-method-ambiguous`](../toolchain/diagnostics/call.md#call-method-ambiguous),
+  [`call-function-receiver-forbidden`](../toolchain/diagnostics/call.md#call-function-receiver-forbidden), [`type-method-misplaced`](../toolchain/diagnostics/type.md#type-method-misplaced),
+  [`type-method-duplicate`](../toolchain/diagnostics/type.md#type-method-duplicate), [`call-method-ambiguous`](../toolchain/diagnostics/call.md#call-method-ambiguous),
   [`name-method-value-forbidden`](../toolchain/diagnostics/name.md#name-method-value-forbidden), [`name-self-misplaced`](../toolchain/diagnostics/name.md#name-self-misplaced),
   [`name-binding-immutable`](../toolchain/diagnostics/name.md#name-binding-immutable), [`name-function-deprecated`](../toolchain/diagnostics/name.md#name-function-deprecated), [`name-type-deprecated`](../toolchain/diagnostics/name.md#name-type-deprecated),
   [`name-impl-deprecation-forbidden`](../toolchain/diagnostics/name.md#name-impl-deprecation-forbidden), [`name-attribute-unknown`](../toolchain/diagnostics/name.md#name-attribute-unknown),

@@ -12,13 +12,13 @@ module errors
 type ArgError =
   | CantWork(arg: Int)
 
-impl Show for ArgError {
-  fn show(self) -> String {
-    match self {
-      CantWork(arg) => f"can't work with {arg}",
-    }
+fn ArgError.show(self) -> String {
+  match self {
+    CantWork(arg) => f"can't work with {arg}",
   }
 }
+
+impl Show for ArgError
 
 fn f(arg: Int) -> Result<Int, ArgError> {
   if arg == 42 {

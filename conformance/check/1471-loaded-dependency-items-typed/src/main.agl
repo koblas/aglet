@@ -29,10 +29,8 @@ pub fn old() -> Int { 1 }
 
 pub type Wallet = { m: billing.Money }
 
-impl Wallet {
-  // MD-2: a method's replacement in a loaded dependency is E0171.
-  @deprecated("use billing.Money.total")
-  pub fn sum(self) -> Int {
-    self.m.total()
-  }
+// MD-2: a method's replacement in a loaded dependency is E0171.
+@deprecated("use billing.Money.total")
+pub fn Wallet.sum(self) -> Int {
+  self.m.total()
 }

@@ -15,20 +15,18 @@ type Light =
 
 let limit: Int = 10
 
-impl Counter {
-  let start: Int = 5
+let Counter.start: Int = 5
 
-  fn fresh() -> Counter {
-    Counter(Counter.start)
-  }
+fn Counter.fresh() -> Counter {
+  Counter(Counter.start)
+}
 
-  fn bump(mut self, by: Int) {
-    self.count = self.count + by
-  }
+fn Counter.bump(mut self, by: Int) {
+  self.count = self.count + by
+}
 
-  fn doubled(self) -> Int {
-    self.count * 2
-  }
+fn Counter.doubled(self) -> Int {
+  self.count * 2
 }
 
 fn add_item(cart: mut Cart, item: Int) {

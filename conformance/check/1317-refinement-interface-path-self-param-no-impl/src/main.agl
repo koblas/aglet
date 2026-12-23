@@ -2,7 +2,7 @@ module app
 
 // No level of `Word`'s chain implements `Tag` (its root `String` does not
 // either), so `Tag.tag(w)` is E0240. `Dbl.dbl(p)` settles `Self` at `Pct`,
-// a refinement, which does not take `Dbl` from its base `Int`: `dbl` hands
+// a refinement, which does not take `Dbl` from its base `Level`: `dbl` hands
 // back `Self` (decision IV-14), so it is E0240 at the argument.
 interface Tag {
   fn tag(x: Self) -> Int
@@ -10,9 +10,13 @@ interface Tag {
 
 type Word = String matching "[a-z]+"
 
-impl Tag for Int {
-  fn tag(x: Int) -> Int { x }
+type Coin = { n: Int }
+
+fn Coin.tag(x: Coin) -> Int {
+  x.n
 }
+
+impl Tag for Coin
 
 fn none(w: Word) -> Int {
   Tag.tag(w)
@@ -22,13 +26,13 @@ interface Dbl {
   fn dbl(x: Self) -> Self
 }
 
-impl Dbl for Int {
-  fn dbl(x: Int) -> Int {
-    x + x
-  }
-}
+type Level = Int in 0..=100
 
-type Pct = Int in 0..=100
+fn Level.dbl(x: Level) -> Level { x }
+
+impl Dbl for Level
+
+type Pct = Level in 0..=50
 
 fn d(p: Pct) -> Int {
   Dbl.dbl(p)

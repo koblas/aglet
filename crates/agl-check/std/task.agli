@@ -10,13 +10,10 @@ pub fn locked<T>(io: Io, value: T) -> Locked<T>
 pub fn each<A, T>(io: Io, items: List<A>, body: fn(Io, A) -> T; limit: Positive) -> List<T>
 pub type Closed = | Closed
 
-impl<T> Sender<T>
-fn send(self, io: Io, message: T) -> Result<(), Closed | Cancelled>
-fn close(self, io: Io)
+fn Sender<T>.send(self, io: Io, message: T) -> Result<(), Closed | Cancelled>
+fn Sender<T>.close(self, io: Io)
 
-impl<T> Receiver<T>
-fn recv(self, io: Io) -> Result<Option<T>, Cancelled>
+fn Receiver<T>.recv(self, io: Io) -> Result<Option<T>, Cancelled>
 
-impl<T> Locked<T>
-fn with<R>(self, io: Io, body: fn(mut T) -> R) -> Result<R, Cancelled>
-fn read(self, io: Io) -> Result<T, Cancelled>
+fn Locked<T>.with<R>(self, io: Io, body: fn(mut T) -> R) -> Result<R, Cancelled>
+fn Locked<T>.read(self, io: Io) -> Result<T, Cancelled>

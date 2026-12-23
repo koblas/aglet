@@ -9,18 +9,16 @@ import std.json
 
 type Holder<T> = { item: Option<T> }
 
-impl<T: Json> Holder<T> {
-  fn load(hint: Option<T>) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.load(hint: Option<T>) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
+}
 
-  fn count(self) -> Int {
-    let none: Option<T> = None
-    return Holder.load(none)
-  }
+fn Holder<T: Json>.count(self) -> Int {
+  let none: Option<T> = None
+  return Holder.load(none)
 }
 
 let cap: Int = 10

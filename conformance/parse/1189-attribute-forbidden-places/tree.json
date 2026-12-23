@@ -70,33 +70,9 @@
     "comment // error: syntax-attribute-forbidden (impl)",
     "newline \n",
     "keyword impl",
-    ["PathType", "upper Rec"],
-    "punct {",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower get",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper Int"],
-      ["Block",
-        "punct {",
-        ["ExprStmt",
-          ["FieldExpr",
-            ["NameExpr", "keyword self"],
-            "punct .",
-            "lower n"
-          ]
-        ],
-        "punct }"
-      ]
-    ],
-    "newline \n",
-    "punct }"
+    ["PathType", "upper Show"],
+    "keyword for",
+    ["PathType", "upper Rec"]
   ],
   "newline \n",
   "newline \n",

@@ -339,40 +339,44 @@ fn count_chars(io: Io) -> Result<Int, stream.Error | Cancelled> {
 }
 ```
 
-Methods live in `impl` blocks, with `self` as the first parameter. An interface lists methods;
-`impl Interface for Type` provides them. Interpolation needs `Show`, which your types get only
-from an `impl`.
+A method is a top-level function that names its type, with `self` as the first parameter. An
+interface lists methods; the line `impl Interface for Type`, with no block, says that the type's
+own methods meet it. Interpolation needs `Show`, which your types get only from an `impl`.
+
+- A type has one method per name: no overloads. One method serves every interface that lists it.
+- When the interface and the type are both `pub`, the method is `pub` too.
+- A module cannot add a method to a built-in type or another module's type. Wrap it in a newtype,
+  `type Score = new Int`, which starts with no methods of its base: reach those by `.value`.
+- A generic type lists its parameters: `fn Pair<T: Show>.show(self)`, `impl<T: Show> Show for Pair<T>`.
 
 ```agl file=src/methods.agl
 module app
 
-impl Point {
-  fn plus(self, other: Point) -> Point {
-    Point(x: self.x + other.x, y: self.y + other.y)
-  }
-
-  fn shift(mut self, dx: Int) {
-    self.x = self.x + dx
-  }
+fn Point.plus(self, other: Point) -> Point {
+  Point(x: self.x + other.x, y: self.y + other.y)
 }
 
-impl Show for Point {
-  fn show(self) -> String { f"({self.x}, {self.y})" }
+fn Point.shift(mut self, dx: Int) {
+  self.x = self.x + dx
 }
+
+fn Point.show(self) -> String { f"({self.x}, {self.y})" }
+
+impl Show for Point
 
 interface Named {
   fn name(self) -> String
 }
 
-impl Named for Shape {
-  fn name(self) -> String {
-    match self {
-      Circle(_) => "circle",
-      Rect(width: _, ..) => "rect",
-      Dot => "dot",
-    }
+fn Shape.name(self) -> String {
+  match self {
+    Circle(_) => "circle",
+    Rect(width: _, ..) => "rect",
+    Dot => "dot",
   }
 }
+
+impl Named for Shape
 
 // Generic, with a bound.
 fn describe_all<T: Named>(items: List<T>) -> List<String> {
@@ -897,7 +901,8 @@ fn square() -> Shape {
 | `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
 | `for (i = 0; …)`, `range(n)` | `for i in 0..<n` | `foreign-c-for-loop` |
 | `let mut x` | `var x` | `foreign-let-mut` |
-| `class`, `this`, `extends` | `type`, `impl` and `self`; no inheritance | `foreign-class-inheritance` |
+| `class`, `this`, `extends` | `type`, `fn Type.name(self)`; no inheritance | `foreign-class-inheritance` |
+| `impl T { fn f(self) … }` | `fn T.f(self) …` | `syntax-impl-block-forbidden` |
 | `c ? a : b` | `if c { a } else { b }` | `foreign-ternary-operator` |
 | `async`, `await` | A plain call that passes `Io` | `foreign-async-await` |
 | `.unwrap()`, `.expect("…")` | `match`, `?` or `.or(fallback)` | `foreign-unwrap-call` |
@@ -1025,10 +1030,8 @@ module app
 
 type P = { x: Int }
 
-impl P {
-  fn get(self) -> Int {
-    this.x
-  }
+fn P.get(self) -> Int {
+  this.x
 }
 ```
 
@@ -1036,6 +1039,60 @@ impl P {
 module app
 
 type P = { x: Int } extends Q
+```
+
+```agl reject=syntax-impl-block-forbidden unformatted
+module app
+
+type P = { x: Int }
+
+impl P {
+  fn get(self) -> Int {
+    self.x
+  }
+}
+```
+
+```agl reject=type-method-misplaced
+module app
+
+pub fn Int.doubled(self) -> Int {
+  self * 2
+}
+```
+
+```agl reject=type-method-duplicate
+module app
+
+type P = { x: Int }
+
+pub fn P.get(self) -> Int {
+  self.x
+}
+
+pub fn P.get(self; plus: Int) -> Int {
+  self.x + plus
+}
+```
+
+```agl reject=type-impl-member-private
+module app
+
+pub type P = { x: Int }
+
+fn P.show(self) -> String { f"{self.x}" }
+
+impl Show for P
+```
+
+```agl reject=name-member-unknown
+module app
+
+type Score = new Int
+
+fn size(score: Score) -> Natural {
+  score.abs()
+}
 ```
 
 ```agl reject=foreign-ternary-operator unformatted
@@ -1443,14 +1500,14 @@ fn gaps(xs: List<Int>) -> List<Int> {
 type Booking = { day: Int, room: String }
 
 // By day, then by room.
-impl Ord for Booking {
-  fn cmp(self, other: Booking) -> Ordering {
-    match self.day.cmp(other.day) {
-      Equal => self.room.cmp(other.room),
-      order => order,
-    }
+fn Booking.cmp(self, other: Booking) -> Ordering {
+  match self.day.cmp(other.day) {
+    Equal => self.room.cmp(other.room),
+    order => order,
   }
 }
+
+impl Ord for Booking
 
 fn schedule(bookings: List<Booking>) -> List<Booking> {
   bookings.sort()

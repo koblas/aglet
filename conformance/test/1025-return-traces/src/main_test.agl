@@ -159,14 +159,14 @@ fn test_a_cancelled_select(t: Test) -> Result<(), task.Closed | Cancelled> {
 // `Err(Failed)`, which has no trace yet.
 resource type Liar = { n: Int }
 
-impl stream.Source for Liar {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    buffer = Bytes.empty()
-    return Ok(Positive.of(self.n))
-  }
+fn Liar.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  buffer = Bytes.empty()
+  return Ok(Positive.of(self.n))
 }
+
+impl stream.Source for Liar
 
 // The reading task of `g.chunks` starts the trace at the `chunks` call
 // (decision TR-4, #266).

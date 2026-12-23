@@ -13,6 +13,6 @@ interface Wrap<T: Into<String>> {
   fn wrap(self) -> T
 }
 
-impl<T: Into<String>> Show for Holder<T> {
-  fn show(self) -> String { "" }
-}
+fn Holder<T: Into<String>>.show(self) -> String { "" }
+
+impl<T: Into<String>> Show for Holder<T>

@@ -44,16 +44,22 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | --- | --- |
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 148 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 3 (E0340, E0920, E0922) |
-| Codes mapped | 151 |
-| Rows (causes) | 266 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837 and `contract-trap-forbidden` by #938, with no old code) |
-| Distinct names | 265 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Codes mapped | 150 (E0232 is gone with its one name, #967) |
+| Rows (causes) | 267 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837 and `contract-trap-forbidden` by #938, with no old code; four added and five retired by #967, below) |
+| Distinct names | 266 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
 | Names in the registry | 262 (the 4 for the three unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
+| Codes kept whole | 107 |
 
 Retired by #634 (attributes, D-56, D-57): `name-deprecated-replacement-invalid` (the replacement
 path is gone; the body is the migration) and `syntax-deprecated-clause-duplicate` (a repeated
 attribute is `syntax-attribute-forbidden`). The four attribute names have no old code (`—`).
-| Codes kept whole | 107 |
+
+Retired by #967 (no `impl` blocks): `type-impl-pub-forbidden`, `type-impl-member-unknown`,
+`type-impl-law-forbidden`, `type-associated-function-ambiguous` and `name-interface-private`. No
+program can reach them: an `impl` line has no members, and a type has one item of each name. The
+same change added `syntax-impl-block-forbidden`, `type-method-misplaced`, `type-method-duplicate`
+and `type-impl-member-private`, with no old code.
 
 ## For decision
 
@@ -259,6 +265,7 @@ matches the `format-` prefix.
 | E0052 | chained comparison `a < b < c` | `syntax-comparison-chain-forbidden` | `agl-syntax/src/parser/exprs.rs:chained` | no |
 | E0053 | match arm missing its `,` | `syntax-arm-comma-missing` | `agl-syntax/src/parser/exprs.rs:missing_comma` | no |
 | E0054 | `module` line missing or not first | `syntax-module-line-missing` | `agl-syntax/src/parser/items.rs:missing_module` | no |
+| — | `impl` with a block, or with no interface | `syntax-impl-block-forbidden` | `agl-syntax/src/parser/items.rs:impl_decl` | no |
 | E0056 | type alias declaration | `syntax-type-alias-forbidden` | `agl-syntax/src/parser/items.rs:alias` | no |
 | E0057 | assignment to something that is not a place | `syntax-assignment-target-invalid` | `agl-syntax/src/parser/stmts.rs:expr_stmt` | no |
 | E0058 | range without both bounds | `syntax-range-bound-missing` | `agl-syntax/src/parser/stmts.rs:missing_bound`, `agl-syntax/src/parser/stmts.rs:refinement_bound_missing` | no |
@@ -309,7 +316,7 @@ matches the `format-` prefix.
 | E0170 | use of a deprecated function or method | `name-function-deprecated` | `agl-check/src/scope.rs:deprecated_use`, `agl-check/src/types/infer/member.rs:deprecated_method` | yes |
 | — | use of a deprecated type | `name-type-deprecated` | `agl-check/src/scope.rs:deprecated_type` | yes |
 | — | attribute name not in the attribute table | `name-attribute-unknown` | `agl-syntax/src/attrs.rs:attribute` | yes |
-| E0171 | function of an `impl I for T` marked deprecated | `name-impl-deprecation-forbidden` | `agl-check/src/deprecate.rs:build` | yes |
+| E0171 | method an `impl` line relies on marked deprecated | `name-impl-deprecation-forbidden` | `agl-check/src/deprecate.rs:build` | yes |
 | E0194 | `self` outside the first parameter of a method | `name-self-misplaced` | `agl-check/src/types/receivers.rs:misplaced_self` | yes |
 | E0195 | root `pub fn main` has the wrong signature | `type-main-signature-invalid` | `agl-check/src/types/kinds.rs:main_shape` | yes |
 | E0196 | item declared twice in a module | `name-item-duplicate` | `agl-check/src/items.rs:duplicate` | yes |
@@ -318,7 +325,6 @@ matches the `format-` prefix.
 | E0196 | member repeated in a union type | `type-union-member-duplicate` | `agl-check/src/types/kinds.rs:union_type` | yes |
 | E0197 | member of another module that it does not export | `name-member-private` | `agl-check/src/scope.rs:member`, `agl-check/src/types/infer/member.rs:private_member` | yes |
 | E0197 | constructor another module does not export (private or `pub opaque` type, std type without one) | `name-constructor-private` | `agl-check/src/scope.rs:opaque_of`, `agl-check/src/scope.rs:member` | yes |
-| E0197 | method reached through an interface private to its module | `name-interface-private` | `agl-check/src/types/infer/member.rs:iface_private` | yes |
 | E0197 | private type shown by a `pub` signature | `name-private-type-exposed` | `agl-check/src/types/exposed.rs:name` | yes |
 | E0197 | fields of a `pub opaque` type read outside its module | `name-opaque-fields-private` | `agl-check/src/types/infer/member.rs:value_member` | yes |
 | E0197 | value of a `pub opaque` type made outside its module | `type-opaque-construction-forbidden` | `agl-check/src/types/infer.rs:join_opaque`, `agl-check/src/types/infer.rs:unify_top`, `agl-check/src/types/infer.rs:settle_refine_sites`, `agl-check/src/types/infer/join.rs:fixed_base_e0197` | yes |
@@ -354,18 +360,17 @@ matches the `format-` prefix.
 | E0210 | type of a binding or conversion source cannot be inferred | `type-annotation-missing` | `agl-check/src/types/infer.rs:binding`, `agl-check/src/types/infer/convert.rs:late_conversions` | yes |
 | E0210 | function literal parameter type cannot be inferred | `closure-parameter-type-missing` | `agl-check/src/types/infer.rs:report_untyped_lits` | yes |
 | E0210 | union member a value belongs to cannot be inferred | `type-union-member-ambiguous` | `agl-check/src/types/infer.rs:ambiguous_member` | yes |
-| E0220 | method supplied by two interfaces | `call-method-ambiguous` | `agl-check/src/types/infer/member.rs:ambiguous` | yes |
-| E0220 | associated function of two interfaces clashes | `type-associated-function-ambiguous` | `agl-check/src/types/clash.rs:check_file` | yes |
-| E0230 | `impl` lacks members its interface declares | `type-impl-member-missing` | `agl-check/src/types/impls.rs:conformance` | yes |
-| E0230 | `impl` member does not match the interface's signature | `type-impl-signature-mismatch` | `agl-check/src/types/impls.rs:conformance` | yes |
-| E0230 | `impl` gives a law of its interface | `type-impl-law-forbidden` | `agl-check/src/types/impls.rs:conformance` | yes |
-| E0230 | `impl` gives a function its interface does not declare | `type-impl-member-unknown` | `agl-check/src/types/impls.rs:conformance` | yes |
+| E0220 | method declared by two bounds with different signatures | `call-method-ambiguous` | `agl-check/src/types/infer/member.rs:ambiguous` | yes |
+| E0230 | type of an `impl` lacks members its interface declares | `type-impl-member-missing` | `agl-check/src/types/impls.rs:conformance` | yes |
+| E0230 | type's method does not match the interface's signature | `type-impl-signature-mismatch` | `agl-check/src/types/impls.rs:conformance` | yes |
 | E0230 | hand-written `impl Json` | `type-json-impl-forbidden` | `agl-check/src/types/impls.rs:data` | yes |
-| E0230 | `impl` member adds a `requires` its interface lacks | `contract-impl-requires-forbidden` | `agl-check/src/types/impls.rs:requires` | yes |
-| E0231 | `impl` outside the interface's or the type's module | `type-impl-misplaced` | `agl-check/src/types/impls.rs:inherent`, `agl-check/src/types/impls.rs:misplaced` | yes |
+| E0230 | method an `impl` relies on has a `requires` | `contract-impl-requires-forbidden` | `agl-check/src/types/impls.rs:relied_requires`, `agl-check/src/types/impls.rs:std_requires` | yes |
+| — | `impl` relies on a method that is not `pub`, where interface and type are | `type-impl-member-private` | `agl-check/src/types/impls.rs:private` | yes |
+| — | method, associated function or constant on a type of another module | `type-method-misplaced` | `agl-check/src/types/methods.rs:strays` | yes |
+| — | second item of one name on a type or along its refinement chain | `type-method-duplicate` | `agl-check/src/types/methods.rs:duplicates` | yes |
+| E0231 | `impl` outside the interface's or the type's module | `type-impl-misplaced` | `agl-check/src/types/impls.rs:misplaced` | yes |
 | E0231 | second `impl` of one interface for one type, a refinement of a base that has it included | `type-impl-duplicate` | `agl-check/src/types/impls.rs:duplicate`, `agl-check/src/types/impls.rs:over_base` | yes |
 | E0231 | `impl` type parameter that does not appear in the target type | `type-impl-parameter-unused` | `agl-check/src/types/impls.rs:unused_params` | yes |
-| E0232 | `pub` on a member of an `impl Interface for Type` | `type-impl-pub-forbidden` | `agl-check/src/items.rs:pub_in_impl` | yes |
 | — | operator method on a resource type | `type-operator-not-pure` | `agl-check/src/types/impls.rs:impure` | no |
 | E0240 | type does not implement an interface a bound, `main`, an `f` placeholder or an interface path needs | `type-bound-not-satisfied` | `agl-check/src/types/kinds.rs:main_show`, `agl-check/src/types/kinds.rs:unmet`, `agl-check/src/types/infer.rs:interp_show`, `agl-check/src/types/infer/member.rs:resolve_iface_route` | yes |
 | E0250 | type is not `Data` where `Data` is needed | `type-data-not-satisfied` | `agl-check/src/types/kinds.rs:unmet`, `agl-check/src/types/impls.rs:law_data`, `agl-check/src/types/infer.rs:law_param_data`, `agl-check/src/types/infer.rs:data_operator`, `agl-check/src/types/infer/member.rs:find_cause` | yes |

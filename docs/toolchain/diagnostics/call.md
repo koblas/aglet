@@ -8,11 +8,11 @@ The `call` area covers calls, arguments, `?`, unused values and union methods. I
 
 method reached through a type or interface instead of a value
 
-A method is called on a value, `x.method(…)`. Written through a type or an interface name, as `Money.add(…)`, it has no receiver.
+A method is called on a value, `x.method(…)`. Written through a type or an interface name, as `Money.add(…)`, it has no receiver. An associated function is called through its type, `Money.zero()`, not through an interface.
 
-**Example.** `Money.add(a, b)` where `add` is a method of `Money`.
+**Example.** `Money.add(a, b)` where `add` is a method of `Money`, or `Show.show(m)`.
 
-**Fix.** call it on a value, `a.add(b)`.
+**Fix.** call it on a value, `a.add(b)`. The safe fix does so.
 
 **Look it up.** `agl explain call-method-receiver-missing`
 
@@ -116,13 +116,13 @@ A type argument is inferred from the call's arguments and the type its result is
 
 ## `call-method-ambiguous` { #call-method-ambiguous }
 
-method supplied by two interfaces
+method declared by two bounds with different signatures
 
-Method lookup tries the type's own methods first, then the methods of the interfaces implemented for it. When two of those interfaces declare the method, the call does not say which one it means.
+A type parameter has the methods of its bounds. Two bounds that declare a method with one signature declare one method; when their signatures differ, the call does not say which one it means.
 
-**Example.** `a.cmp(b)` where the type implements both `Ord` and `Rank`, each with `cmp`.
+**Example.** `x.name()` where `T: Named + Coded`, and `name` returns `String` in one and `Int` in the other.
 
-**Fix.** call the method through the interface, `Ord.cmp(a, b)`, or rename one of the methods.
+**Fix.** rename one of the methods, or drop a bound.
 
 **Look it up.** `agl explain call-method-ambiguous`
 
@@ -250,7 +250,7 @@ The final expression of a function or closure body that contains any statement i
 
 a union member lacks the interface of the called method
 
-A method of an interface may be called on a union value only when every member of the union implements that interface: the call is a `match` the compiler writes. A member's inherent method of the same name does not count.
+A method of an interface may be called on a union value only when every member of the union implements that interface: the call is a `match` the compiler writes. A member's own method of the same name does not count without an `impl`.
 
 **Example.** `failure.retry_after()` where `failure: StockError | PriceError` and only `StockError` implements `Retryable`.
 

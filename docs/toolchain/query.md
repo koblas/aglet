@@ -42,15 +42,13 @@ pub type Percent = Int in 0..=100
 
 pub type Line = { price: Int, count: Int }
 
-impl Show for Line {
-  fn show(self) -> String { f"{self.count} at {self.price}" }
-}
+pub fn Line.show(self) -> String { f"{self.count} at {self.price}" }
 
-impl Line {
-  /// The price of the whole line, in cents.
-  pub fn total(self) -> Int {
-    self.price * self.count
-  }
+impl Show for Line
+
+/// The price of the whole line, in cents.
+pub fn Line.total(self) -> Int {
+  self.price * self.count
 }
 
 /// Takes `pct` percent off a price.
@@ -101,6 +99,7 @@ refinement it goes on to list the members of each type down its chain.
 Line
   price: Int
   count: Int
+  fn show(self) -> String
   fn total(self) -> Int
   impl Show
   impl Data
@@ -178,7 +177,7 @@ field or constant.
 
 <!-- agl: exit 0 -->
 ```text title="agl query def discounted"
-src/pricing/price.agl:19:8
+src/pricing/price.agl:17:8
 pub fn discounted(price: Int, pct: Percent) -> Int
 /// Takes `pct` percent off a price.
 ```
@@ -217,12 +216,12 @@ For a type, lists the interfaces it implements, each with the place of the
 
 <!-- agl: exit 0 -->
 ```text title="agl query impls Line"
-Show  src/pricing/price.agl:7:1
+Show  src/pricing/price.agl:9:1
 Data  src/pricing/price.agl:5:1
 Json  src/pricing/price.agl:5:1
 ```
 
-`Show` is the `impl` block on line 7. `Data` and `Json` are derived from the
+`Show` is the `impl` line, line 9. `Data` and `Json` are derived from the
 record on line 5.
 
 ## `agl query overflow`
@@ -233,10 +232,10 @@ proves to fit keeps no check and is not listed.
 
 <!-- agl: exit 0 -->
 ```text title="agl query overflow discounted"
-src/pricing/price.agl:20:9 *
+src/pricing/price.agl:18:9 *
 ```
 
-Of the three operations on line 20, only the multiplication is listed. `price`
+Of the three operations on line 18, only the multiplication is listed. `price`
 is any `Int`, so `price * …` can overflow. `100 - pct` is from 0 to 100, and a
 division by 100 cannot overflow. [Numbers](../language/numbers.md) describes
 the checks.
@@ -248,8 +247,8 @@ why. The place is `path:line:col`, as a diagnostic prints it; the innermost
 integer expression that covers the column is the one answered.
 
 <!-- agl: exit 0 -->
-```text title="agl query interval src/pricing/price.agl:20:16"
-src/pricing/price.agl:20:12-20:21 `100 - pct`
+```text title="agl query interval src/pricing/price.agl:18:16"
+src/pricing/price.agl:18:12-18:21 `100 - pct`
   known:    0 to 100
   because:  `100 - pct` is computed from its operands
             `pct` is a parameter of type `Percent`
@@ -259,8 +258,8 @@ Column 16 is the `-`, so the answer is for `100 - pct`. Column 9, the `*`,
 gives the whole product:
 
 <!-- agl: exit 0 -->
-```text title="agl query interval src/pricing/price.agl:20:9"
-src/pricing/price.agl:20:3-20:22 `price * (100 - pct)`
+```text title="agl query interval src/pricing/price.agl:18:9"
+src/pricing/price.agl:18:3-18:22 `price * (100 - pct)`
   known:    any Int
   because:  `price * (100 - pct)` is computed from its operands
             `price` is a parameter of type `Int`
@@ -281,7 +280,7 @@ the package's diagnostics and exit with status 1. With the call on line 7 of
 <!-- agl: replace src/main.agl:7 `, 10)` with `, 10, 3)` -->
 <!-- agl: exit 0 -->
 ```text title="agl query def total"
-src/pricing/price.agl:13:10
+src/pricing/price.agl:12:13
 fn total(self) -> Int
 /// The price of the whole line, in cents.
 ```
@@ -321,8 +320,9 @@ header lines of the text form are left out.
 ```text title="agl --json query members Line"
 {"col":19,"kind":"field","line":5,"module":"app.pricing","name":"price","owner":"Line","path":"src/pricing/price.agl","signature":"price: Int"}
 {"col":31,"kind":"field","line":5,"module":"app.pricing","name":"count","owner":"Line","path":"src/pricing/price.agl","signature":"count: Int"}
-{"col":10,"kind":"method","line":13,"module":"app.pricing","name":"total","owner":"Line","path":"src/pricing/price.agl","signature":"fn total(self) -> Int"}
-{"col":1,"kind":"impl","line":7,"module":"app.pricing","name":"Show","owner":"Line","path":"src/pricing/price.agl","signature":"impl Show"}
+{"col":13,"kind":"method","line":7,"module":"app.pricing","name":"show","owner":"Line","path":"src/pricing/price.agl","signature":"fn show(self) -> String"}
+{"col":13,"kind":"method","line":12,"module":"app.pricing","name":"total","owner":"Line","path":"src/pricing/price.agl","signature":"fn total(self) -> Int"}
+{"col":1,"kind":"impl","line":9,"module":"app.pricing","name":"Show","owner":"Line","path":"src/pricing/price.agl","signature":"impl Show"}
 {"col":1,"kind":"impl","line":5,"module":"app.pricing","name":"Data","owner":"Line","path":"src/pricing/price.agl","signature":"impl Data"}
 {"col":1,"kind":"impl","line":5,"module":"app.pricing","name":"Json","owner":"Line","path":"src/pricing/price.agl","signature":"impl Json"}
 ```
@@ -342,8 +342,8 @@ answer. `refs` and `callers` print places:
 uses for an interval:
 
 <!-- agl: exit 0 -->
-```text title="agl --json query interval src/pricing/price.agl:20:16"
-{"because":[{"message":"`100 - pct` is computed from its operands","span":{"end":{"col":21,"line":20},"file":"src/pricing/price.agl","start":{"col":12,"line":20}}},{"message":"`pct` is a parameter of type `Percent`","span":{"end":{"col":43,"line":19},"file":"src/pricing/price.agl","start":{"col":31,"line":19}}}],"expr":"100 - pct","known":[{"expr":"100 - pct","range":"0..=100"}],"span":{"end":{"col":21,"line":20},"file":"src/pricing/price.agl","start":{"col":12,"line":20}}}
+```text title="agl --json query interval src/pricing/price.agl:18:16"
+{"because":[{"message":"`100 - pct` is computed from its operands","span":{"end":{"col":21,"line":18},"file":"src/pricing/price.agl","start":{"col":12,"line":18}}},{"message":"`pct` is a parameter of type `Percent`","span":{"end":{"col":43,"line":17},"file":"src/pricing/price.agl","start":{"col":31,"line":17}}}],"expr":"100 - pct","known":[{"expr":"100 - pct","range":"0..=100"}],"span":{"end":{"col":21,"line":18},"file":"src/pricing/price.agl","start":{"col":12,"line":18}}}
 ```
 
 Every shape is listed under [JSON output](json.md#query-answers).

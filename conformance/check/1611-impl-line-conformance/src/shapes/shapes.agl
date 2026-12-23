@@ -1,0 +1,6 @@
+module app.shapes
+
+pub type Dot = { n: Int }
+
+// Neither the interface nor the type is this module's.
+impl Show for Int

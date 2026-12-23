@@ -9,18 +9,18 @@ import std.stream
 
 pub resource type Half = { n: Int }
 
-impl stream.Source for Half {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.n = self.n + 1
-    if self.n == 3 {
-      return Err(stream.Failed("mid line"))
-    }
-    buffer = "ab".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Half.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.n = self.n + 1
+  if self.n == 3 {
+    return Err(stream.Failed("mid line"))
   }
+  buffer = "ab".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Half
 
 fn first_line<S: stream.Source>(r: stream.Reader<S>) -> Result<String, stream.Error | Cancelled> {
   match r.read_line()? {

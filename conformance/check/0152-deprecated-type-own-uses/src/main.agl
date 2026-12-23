@@ -7,25 +7,21 @@ module app
 @deprecated
 pub type Old = { n: Int }
 
-impl Old {
-  pub fn make(n: Int) -> Old {
-    Old(n)
-  }
-
-  pub fn bump(self) -> Old {
-    Old.make(self.n)
-  }
+pub fn Old.make(n: Int) -> Old {
+  Old(n)
 }
 
-impl Show for Old {
-  fn show(self) -> String { f"old {self.n}" }
+pub fn Old.bump(self) -> Old {
+  Old.make(self.n)
 }
+
+pub fn Old.show(self) -> String { f"old {self.n}" }
+
+impl Show for Old
 
 @deprecated("use Wide")
 pub type Narrow = { n: Int }
 
-impl Narrow {
-  pub fn first(self) -> Narrow { self }
-}
+pub fn Narrow.first(self) -> Narrow { self }
 
 pub type Wide = { n: Int }

@@ -6,10 +6,8 @@ module app
 // one (#390, decisions RS-25b and STB-3).
 resource type Outer requires close = { id: Int }
 
-impl Outer {
-  fn close(take self) -> Int {
-    self.id
-  }
+fn Outer.close(take self) -> Int {
+  self.id
 }
 
 fn make() -> Option<Outer> { todo }

@@ -2,8 +2,8 @@ module app.money
 
 pub type Coin = { cents: Int }
 
-impl Coin {
-  pub fn half(self) -> Coin {
-    Coin(self.cents / 2)
-  }
+pub fn Coin.copied(x: Coin) -> Coin { x }
+
+pub fn Coin.half(self) -> Coin {
+  Coin(self.cents / 2)
 }

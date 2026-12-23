@@ -8,15 +8,15 @@ import std.string
 // wanted. The reads never allocate (decision LNK-36).
 pub type Job = { rank: Int, after: collections.SortedMap<String, Job> }
 
-impl Ord for Job {
-  @noalloc
-  fn cmp(self, other: Job) -> Ordering {
-    if self.rank < other.rank {
-      return Less
-    }
-    return if self.rank == other.rank { Equal } else { Greater }
+@noalloc
+pub fn Job.cmp(self, other: Job) -> Ordering {
+  if self.rank < other.rank {
+    return Less
   }
+  return if self.rank == other.rank { Equal } else { Greater }
 }
+
+impl Ord for Job
 
 pub type Plan = {
   jobs: collections.SortedSet<Job>,

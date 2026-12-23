@@ -2,84 +2,85 @@ module app
 
 pub type Box<T> = { item: T }
 
-impl<T: Show> Show for Box<T> {
-  fn show(self) -> String
-    traps Todo
-}
+fn Box<T: Show>.show(self) -> String
+  traps Todo
+
+impl<T: Show> Show for Box<T>
 
 pub type Late = { by: Int }
 
-impl Show for Late {
-  fn show(self) -> String
-}
+fn show(self) -> String
+
+impl Show for Late
 
 pub type Lost = { id: Int }
 
-impl Show for Lost {
-  fn show(self) -> String
-    traps Todo
-}
+fn show(self) -> String
+  traps Todo
+
+impl Show for Lost
 
 pub type Money = { cents: Int }
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money
-}
+fn add(self, other: Money) -> Money
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering
-}
+fn cmp(self, other: Money) -> Ordering
 
-impl Show for Money {
-  fn show(self) -> String
-}
+fn show(self) -> String
+
+impl Add for Money
+
+impl Ord for Money
+
+impl Show for Money
 
 pub type Other = { n: Int }
 
-impl Mul for Other {
-  fn mul(self, other: Other) -> Other
-    traps Assertion
-}
+fn cmp(self, other: Other) -> Ordering
+  traps Assertion
 
-impl Ord for Other {
-  fn cmp(self, other: Other) -> Ordering
-    traps Assertion
-}
+fn mul(self, other: Other) -> Other
+  traps Assertion
 
-impl Show for Other {
-  fn show(self) -> String
-    traps Todo
-}
+fn show(self) -> String
+  traps Todo
 
-impl Sub for Other {
-  fn sub(self, other: Other) -> Other
-    traps Todo
-}
+fn sub(self, other: Other) -> Other
+  traps Todo
+
+impl Mul for Other
+
+impl Ord for Other
+
+impl Show for Other
+
+impl Sub for Other
 
 pub resource type Out = { sent: Int }
 
-impl stream.Sink for Out {
-  fn drain(mut self, data: Bytes) -> Result<(), Cancelled | stream.Error>
-    reaches Out
-  fn finish(take self) -> Result<(), Cancelled | stream.Error>
-    reaches Out
-    traps Todo
-}
+fn drain(mut self, data: Bytes) -> Result<(), Cancelled | stream.Error>
+  reaches Out
+
+fn finish(take self) -> Result<(), Cancelled | stream.Error>
+  reaches Out
+  traps Todo
+
+impl stream.Sink for Out
 
 pub type Short = List<Int> len 0..<3
 
-impl Show for Short {
-  fn show(self) -> String
-    traps Todo
-}
+fn show(self) -> String
+  traps Todo
+
+impl Show for Short
 
 pub type Src = { left: Int }
 
-impl stream.Source for Src {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, Cancelled | stream.Error>
-    traps Assertion
-}
+fn fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, Cancelled | stream.Error>
+  traps Assertion
+
+impl stream.Source for Src
 
 pub fn boxed(b: Box<Money>) -> String
   traps Todo

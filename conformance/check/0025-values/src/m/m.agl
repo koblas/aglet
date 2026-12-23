@@ -4,10 +4,8 @@ pub type Pct = Int in 0..=100
 
 pub type T = { w: Int }
 
-impl T {
-  pub fn wide() -> T {
-    T(9)
-  }
+pub fn T.wide() -> T {
+  T(9)
 }
 
 pub interface Walk {

@@ -2,16 +2,16 @@ module app
 
 pub type Money = { cents: Int }
 
+fn show(self) -> String
+  traps Assertion
+
 @deprecated
 @notrap
 fn whole(self) -> Int {
   self.cents
 }
 
-impl Show for Money {
-  fn show(self) -> String
-    traps Assertion
-}
+impl Show for Money
 
 pub foreign resource type Stream = "ZSTD_freeCStream"
 

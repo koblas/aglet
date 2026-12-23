@@ -1,0 +1,10 @@
+module m
+
+interface P {
+    law get(p: Self) {
+      p == p
+
+  law twice(p: Self) {
+    p != p
+  }
+}

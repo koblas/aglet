@@ -1,0 +1,5 @@
+module app
+
+fn Box.later(self) -> Int { 1 }
+
+fn Box.get(self) -> Int { 2 }

@@ -3,18 +3,18 @@
     "code": "type-interface-mismatch",
     "docs": "agl explain type-interface-mismatch",
     "fixes": [],
-    "message": "`Money` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl Money { … }`",
+    "message": "`Money` is a type, not an interface: `impl I for T` names an interface first; a method of the type's own is written `fn Money.name(self)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 11,
-        "line": 12
+        "line": 14
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 12
+        "line": 14
       }
     }
   },
@@ -22,7 +22,7 @@
     "code": "type-interface-mismatch",
     "docs": "agl explain type-interface-mismatch",
     "fixes": [],
-    "message": "`Int` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl Int { … }`",
+    "message": "`Int` is a type, not an interface: `impl I for T` names an interface first",
     "related": [],
     "severity": "error",
     "span": {
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 36
+        "line": 38
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 36
+        "line": 38
       }
     }
   },

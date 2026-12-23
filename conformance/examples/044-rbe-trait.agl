@@ -21,42 +21,40 @@ interface Animal {
 
 type Sheep = { naked: Bool, name: String }
 
-impl Sheep {
-  fn is_naked(self) -> Bool {
-    self.naked
-  }
+fn Sheep.is_naked(self) -> Bool {
+  self.naked
+}
 
-  fn shear(mut self, console: Console) -> Result<(), Cancelled> {
-    if self.is_naked() {
-      console.print(f"{self.name} is already naked...")
-    } else {
-      self.naked = true
-      console.print(f"{self.name} gets a haircut!")
-    }
+fn Sheep.shear(mut self, console: Console) -> Result<(), Cancelled> {
+  if self.is_naked() {
+    console.print(f"{self.name} is already naked...")
+  } else {
+    self.naked = true
+    console.print(f"{self.name} gets a haircut!")
   }
 }
 
-impl Animal for Sheep {
-  fn named(name: String) -> Sheep {
-    Sheep(naked: false, name: name)
-  }
+fn Sheep.named(name: String) -> Sheep {
+  Sheep(naked: false, name: name)
+}
 
-  fn name(self) -> String {
-    self.name
-  }
+fn Sheep.name(self) -> String {
+  self.name
+}
 
-  fn noise(self) -> String {
-    if self.is_naked() {
-      "baaaaah?"
-    } else {
-      "baaaaah!"
-    }
-  }
-
-  fn talk(self, console: Console) -> Result<(), Cancelled> {
-    console.print(f"{self.name} pauses briefly... {self.noise()}")
+fn Sheep.noise(self) -> String {
+  if self.is_naked() {
+    "baaaaah?"
+  } else {
+    "baaaaah!"
   }
 }
+
+fn Sheep.talk(self, console: Console) -> Result<(), Cancelled> {
+  console.print(f"{self.name} pauses briefly... {self.noise()}")
+}
+
+impl Animal for Sheep
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console

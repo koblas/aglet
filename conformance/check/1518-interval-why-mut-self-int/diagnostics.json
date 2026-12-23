@@ -2,16 +2,16 @@
   {
     "because": [
       {
-        "message": "the `mut self` call on line 17 may write back any `Digit`",
+        "message": "the `mut self` call on line 15 may write back any `Digit`",
         "span": {
           "end": {
             "col": 4,
-            "line": 17
+            "line": 15
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 17
+            "line": 15
           }
         }
       }
@@ -35,12 +35,12 @@
     "span": {
       "end": {
         "col": 4,
-        "line": 17
+        "line": 15
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 17
+        "line": 15
       }
     }
   }

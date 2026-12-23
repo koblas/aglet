@@ -13,37 +13,33 @@ module methods
 
 type Point = { x: Float, y: Float }
 
-impl Point {
-  fn origin() -> Point {
-    Point(x: 0.0, y: 0.0)
-  }
+fn Point.origin() -> Point {
+  Point(x: 0.0, y: 0.0)
+}
 
-  fn at(x: Float; y: Float) -> Point {
-    Point(x: x, y: y)
-  }
+fn Point.at(x: Float; y: Float) -> Point {
+  Point(x: x, y: y)
 }
 
 type Rectangle = { p1: Point, p2: Point }
 
-impl Rectangle {
-  fn area(self) -> Float {
-    let Point(x: x1, y: y1) = self.p1
-    let Point(x: x2, y: y2) = self.p2
-    return ((x1 - x2) * (y1 - y2)).abs()
-  }
+fn Rectangle.area(self) -> Float {
+  let Point(x: x1, y: y1) = self.p1
+  let Point(x: x2, y: y2) = self.p2
+  return ((x1 - x2) * (y1 - y2)).abs()
+}
 
-  fn perimeter(self) -> Float {
-    let Point(x: x1, y: y1) = self.p1
-    let Point(x: x2, y: y2) = self.p2
-    return 2.0 * ((x1 - x2).abs() + (y1 - y2).abs())
-  }
+fn Rectangle.perimeter(self) -> Float {
+  let Point(x: x1, y: y1) = self.p1
+  let Point(x: x2, y: y2) = self.p2
+  return 2.0 * ((x1 - x2).abs() + (y1 - y2).abs())
+}
 
-  fn translate(mut self; x: Float, y: Float) {
-    self.p1.x = self.p1.x + x
-    self.p2.x = self.p2.x + x
-    self.p1.y = self.p1.y + y
-    self.p2.y = self.p2.y + y
-  }
+fn Rectangle.translate(mut self; x: Float, y: Float) {
+  self.p1.x = self.p1.x + x
+  self.p2.x = self.p2.x + x
+  self.p1.y = self.p1.y + y
+  self.p2.y = self.p2.y + y
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

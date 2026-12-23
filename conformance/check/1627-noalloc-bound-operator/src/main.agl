@@ -67,9 +67,7 @@ pub fn bare() -> Wrap { Bare }
 // A literal that reads `self` captures it.
 pub type Point = { x: Int }
 
-impl Point {
-  @noalloc
-  pub fn reader(self) -> fn() -> Int {
-    fn() -> Int { self.x }
-  }
+@noalloc
+pub fn Point.reader(self) -> fn() -> Int {
+  fn() -> Int { self.x }
 }

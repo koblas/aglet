@@ -8,18 +8,14 @@ import std.time
 // branch takes it, so the other branch abandons it at the literal's end.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 resource type Note = { name: String, lines: List<String> }
 
-impl Note {
-  fn close(take self) -> Int {
-    self.lines.len()
-  }
+fn Note.close(take self) -> Int {
+  self.lines.len()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

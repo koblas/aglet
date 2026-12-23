@@ -20,22 +20,16 @@ pub fn g<T>(x: T) -> Int {
   ).go()
 }
 
-impl<T> S<T> {
-  pub fn go(self) -> Int {
-    f(
+pub fn S<T>.go(self) -> Int {
+  f(
+    B(
       B(
         B(
           B(
-            B(
-              B(
-                B(
-                  B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(self.v))))))))))))))))))))))))),
-                ),
-              ),
-            ),
+            B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(self.v))))))))))))))))))))))))))),
           ),
         ),
       ),
-    )
-  }
+    ),
+  )
 }

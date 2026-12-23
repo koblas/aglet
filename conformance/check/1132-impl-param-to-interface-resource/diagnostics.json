@@ -3,37 +3,18 @@
     "code": "resource-storage-forbidden",
     "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
-    "message": "`A` may stand for a resource (it is a resource type's parameter), and this `impl` gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "message": "`A` may stand for a resource (it is a resource type's parameter), and this method gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 39
+        "col": 9,
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 39
-      }
-    }
-  },
-  {
-    "code": "resource-storage-forbidden",
-    "docs": "agl explain resource-storage-forbidden",
-    "fixes": [],
-    "message": "`A` may stand for a resource (it is a resource type's parameter), and this `impl` gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
-        "line": 43
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 5,
-        "line": 43
+        "col": 3,
+        "line": 42
       }
     }
   },
@@ -46,13 +27,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 43
+        "col": 9,
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 43
+        "col": 3,
+        "line": 42
       }
     }
   },
@@ -60,37 +41,18 @@
     "code": "resource-storage-forbidden",
     "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
-    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 17,
-        "line": 87
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 11,
-        "line": 87
-      }
-    }
-  },
-  {
-    "code": "resource-storage-forbidden",
-    "docs": "agl explain resource-storage-forbidden",
-    "fixes": [],
-    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "message": "`Src` is a resource, and this method gives its type's `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 14,
-        "line": 93
+        "line": 86
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 93
+        "line": 86
       }
     }
   },
@@ -98,18 +60,18 @@
     "code": "resource-storage-forbidden",
     "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
-    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "message": "`Src` is a resource, and this method gives its type's `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 23,
-        "line": 99
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 99
+        "line": 92
       }
     }
   },
@@ -117,56 +79,37 @@
     "code": "resource-storage-forbidden",
     "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
-    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Make` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "message": "`S` may stand for a resource (its signature uses it only inside resource types), and this method gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
-        "line": 104
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 23,
-        "line": 104
-      }
-    }
-  },
-  {
-    "code": "resource-storage-forbidden",
-    "docs": "agl explain resource-storage-forbidden",
-    "fixes": [],
-    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Make` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 20,
+        "col": 6,
         "line": 111
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 11,
-        "line": 111
-      }
-    }
-  },
-  {
-    "code": "resource-storage-forbidden",
-    "docs": "agl explain resource-storage-forbidden",
-    "fixes": [],
-    "message": "`S` may stand for a resource (its signature uses it only inside resource types), and this `impl` gives it to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 9,
-        "line": 119
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 119
+        "line": 111
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Coin` does not implement `Conv<S>`, which `m`'s parameter `K` needs: it implements `Conv<Int>`, and a type implements an interface once",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 111
       }
     }
   }

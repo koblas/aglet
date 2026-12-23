@@ -3,7 +3,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`T` does not implement `Ord`, which the `impl` behind `sort` needs of its `T`: add the bound `T: Ord`",
+    "message": "`T` does not implement `Ord`, which `List<T>.sort` needs of `T`: add the bound `T: Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -22,7 +22,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which the `impl` behind `sort` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `List<T>.sort` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -41,7 +41,7 @@
     "code": "type-data-not-satisfied",
     "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `contains` needs of its `T`: pass a type that implements `Data`",
+    "message": "`fn() -> Int` does not implement `Data`, which `List<T>.contains` needs of `T`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
@@ -79,7 +79,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -98,7 +98,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`(Int, Int)` does not implement `Ord`, which the `impl` behind `Map.from` needs of its `K`: pass a type that implements `Ord`",
+    "message": "`(Int, Int)` does not implement `Ord`, which `Map<K, V>.from` needs of `K`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -136,7 +136,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which the `impl` behind `to_set` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `Seq<T>.to_set` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -155,7 +155,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which the `impl` behind `min` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `Seq<T>.min` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {

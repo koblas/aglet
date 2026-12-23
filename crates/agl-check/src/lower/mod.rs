@@ -63,8 +63,6 @@ struct Ids {
     /// node); absent when it is not built (a bound that is not a literal,
     /// a level below with no check).
     refines: HashMap<(usize, u32), ir::Refine>,
-    /// Each method's `impl`, by (unit, `FnDecl` node).
-    owners: HashMap<(usize, u32), u32>,
 }
 
 /// Where a constant of the program is declared, for a diagnostic about
@@ -581,8 +579,10 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     ids.types.insert((module, name), id);
                 }
                 Some(SyntaxKind::FnDecl) => {
-                    let name = fn_name(&ast, item);
-                    if ast.node_of(item, SyntaxKind::TypeParams).is_some() {
+                    let name = member_name(&ast, item);
+                    let owned = (ast.owner(item))
+                        .is_some_and(|o| ast.node_of(o, SyntaxKind::TypeParams).is_some());
+                    if owned || ast.node_of(item, SyntaxKind::TypeParams).is_some() {
                         ids.generic.insert((unit, item));
                     }
                     decls.push(new_fn(prog, ids, unit, item, format!("{mpath}.{name}")));
@@ -612,7 +612,7 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     ids.types.insert((module, name), id);
                 }
                 Some(SyntaxKind::ConstDecl) => {
-                    let name = fn_name(&ast, item);
+                    let name = member_name(&ast, item);
                     let shown = name.clone();
                     decls.push(new_const(
                         prog,
@@ -622,28 +622,6 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                         format!("{mpath}.{name}"),
                         shown,
                     ));
-                }
-                Some(SyntaxKind::ImplDecl) => {
-                    let owner = impl_owner(&ast, item);
-                    let generic_impl = ast.node_of(item, SyntaxKind::TypeParams).is_some();
-                    for m in ast.nodes(item) {
-                        let shown = format!("{owner}.{}", fn_name(&ast, m));
-                        let name = format!("{mpath}.{shown}");
-                        match ast.kind(m) {
-                            Some(SyntaxKind::FnDecl) => {
-                                if generic_impl || ast.node_of(m, SyntaxKind::TypeParams).is_some()
-                                {
-                                    ids.generic.insert((unit, m));
-                                }
-                                ids.owners.insert((unit, m), item);
-                                decls.push(new_fn(prog, ids, unit, m, name));
-                            }
-                            Some(SyntaxKind::ConstDecl) => {
-                                decls.push(new_const(prog, ids, unit, m, name, shown.clone()));
-                            }
-                            _ => {}
-                        }
-                    }
                 }
                 _ => {}
             }
@@ -765,15 +743,13 @@ fn impl_iface(ast: &Ast<'_>, n: u32) -> Option<u32> {
         .and_then(|t| ast.upper(t))
 }
 
-/// The written target of an `impl`: `Cart` in `impl Cart` and in
-/// `impl Show for Cart`.
-fn impl_owner(ast: &Ast<'_>, n: u32) -> String {
-    ast.nodes(n)
-        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-        .last()
-        .and_then(|t| ast.upper(t))
-        .map(|t| ast.text(t).to_string())
-        .unwrap_or_default()
+/// The name of item `n` after its type's, when it has one: `Cart.total`.
+fn member_name(ast: &Ast<'_>, n: u32) -> String {
+    let name = fn_name(ast, n);
+    match ast.owner_name(n) {
+        Some(owner) => format!("{owner}.{name}"),
+        None => name,
+    }
 }
 
 /// What refinement `decl` of `unit`'s `.of` checks: an `in` range on an

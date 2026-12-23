@@ -92,9 +92,9 @@ A function whose name starts with `test_` is a test. A test is private, takes no
 
 method named with the `test_` prefix
 
-A test is a top-level function. A method, inherent or in an interface, must not have a name that starts with `test_`, since it would read as a test that the runner cannot run.
+A test is a top-level function. A method, a type's own or an interface's, must not have a name that starts with `test_`, since it would read as a test that the runner cannot run.
 
-**Example.** `fn test_total(self)` inside `impl Cart`.
+**Example.** `fn Cart.test_total(self)`.
 
 **Fix.** rename the method without the `test_` prefix, or make it a top-level `fn test_total(t: Test)`.
 

@@ -2,10 +2,18 @@ module app.lib
 
 pub type Word = String matching "[a-z]+"
 
+pub fn Word.tag(x: Word) -> Int { 1 }
+
+pub fn Word.many(xs: List<Word>) -> Int {
+  xs.len()
+}
+
 pub type LongWord = Word len 3..=8
 
 pub type Few<T> = List<T> len 1..=9
 
 pub opaque type Code = String matching "[A-Z]+"
+
+pub fn Code.tag(x: Code) -> Int { 2 }
 
 pub fn code() -> Code { "AB" }

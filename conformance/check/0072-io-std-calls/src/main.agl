@@ -14,10 +14,8 @@ type Order = { sku: String, count: Int }
 
 type Ledger = { orders: List<Order> }
 
-impl Ledger {
-  fn record(mut self, order: Order) {
-    self.orders.push(order)
-  }
+fn Ledger.record(mut self, order: Order) {
+  self.orders.push(order)
 }
 
 // DOC-SPEC 10's `copy_file` and `save`, finishing by hand rather than

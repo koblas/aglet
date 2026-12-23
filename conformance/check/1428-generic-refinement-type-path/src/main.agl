@@ -2,10 +2,8 @@ module app
 
 import app.lib
 
-// A refinement's type path to an item of a generic deeper level: the safe
-// fix writes the interface path, the one spelling there (decisions IP-6,
-// IV-22m), when the arguments settle `Self` (a plain `Self` parameter).
-// Otherwise there is no fix.
+// A refinement's type path to an item of a generic deeper level has no fix:
+// the message names the level, whose own path is the call's spelling.
 
 interface Tag {
   fn tag(x: Self) -> Int
@@ -27,31 +25,29 @@ type Few<T> = List<T> len 1..=9
 
 type Two<T> = Few<T> len 2..=2
 
-impl<T> Tag for Few<T> {
-  fn tag(x: Few<T>) -> Int { 0 }
-}
+fn Few<T>.tag(x: Few<T>) -> Int { 0 }
 
-impl<T> Tag for lib.Few<T> {
-  fn tag(x: lib.Few<T>) -> Int { 0 }
-}
+impl<T> Tag for Few<T>
 
-impl<T> Many for Few<T> {
-  fn many(xs: List<Few<T>>) -> Int { 0 }
-}
+impl<T> Tag for lib.Few<T>
 
-impl<T> Make for Few<T> {
-  fn make(n: Int) -> Option<Few<T>> { None }
-}
+fn Few<T>.many(xs: List<Few<T>>) -> Int { 0 }
 
-impl<T> Mk for Few<T> {
-  fn mk() -> Int { 0 }
-}
+impl<T> Many for Few<T>
+
+fn Few<T>.make(n: Int) -> Option<Few<T>> { None }
+
+impl<T> Make for Few<T>
+
+fn Few<T>.mk() -> Int { 0 }
+
+impl<T> Mk for Few<T>
 
 fn plain(w: Two<Int>, lw: lib.Two<Int>) -> Int {
   Two.tag(w) + lib.Two.tag(lw)
 }
 
-// `Self` only in the result: nothing settles it.
+// `Self` only in the result.
 fn result_only() -> Option<Few<Int>> {
   Two.make(1)
 }
@@ -61,9 +57,8 @@ fn no_self() -> Int {
   Two.mk()
 }
 
-// An argument that does not lie at or below `Few` gets no fix: `Tag.tag`
-// would not take it either. The literal's E0199 repeats the first one's
-// message, so it is not reported again; a fix would report it.
+// These repeat the first one's message with no fix to add, so they are not
+// reported again.
 fn off_level(xs: List<Int>) -> Int {
   Two.tag(xs)
 }
@@ -73,32 +68,33 @@ fn literal_off_level() -> Int {
 }
 
 // A refinement does not take `Tg`, whose `other` returns `Self` (DOC-SPEC
-// 12): `Tg.tg(w)` would not check, so neither fix nor advice names it.
+// 12), but `Few.tg` is still the call's spelling.
 interface Tg {
   fn tg(x: Self) -> Int
 
   fn other() -> Self
 }
 
-impl<T> Tg for Few<T> {
-  fn tg(x: Few<T>) -> Int { 0 }
+fn Few<T>.tg(x: Few<T>) -> Int { 0 }
 
-  fn other() -> Few<T> { todo }
-}
+fn Few<T>.other() -> Few<T> { todo }
+
+impl<T> Tg for Few<T>
 
 fn not_taken(w: Two<Int>) -> Int {
   Two.tg(w)
 }
 
-// A non-generic deeper level likewise: the fix writes `Word.tag` only for
-// an argument at or below `Word` (the literal's repeat is not reported).
+// At a deeper level with no parameters the fix writes `Word.tag`, only for
+// an argument at or below `Word`. The others repeat the message with no fix,
+// so only the first of them is reported.
 type Word = String matching "[a-z]+"
 
 type LongWord = Word len 3..=8
 
-impl Tag for Word {
-  fn tag(x: Word) -> Int { 0 }
-}
+fn Word.tag(x: Word) -> Int { 0 }
+
+impl Tag for Word
 
 fn word_fits(lw: LongWord) -> Int {
   LongWord.tag(lw)

@@ -159,15 +159,13 @@ pub fn deferred_finish(w: take stream.Writer<net.Outgoing>)
 // abandons the writer (DOC-SPEC 10 rule 2).
 pub resource type Framed requires finish = { out: stream.Writer<net.Outgoing> }
 
-impl Framed {
-  pub fn send(self, line: String) -> Result<(), stream.Error | Cancelled> {
-    self.out.write_string(f"{line}\n")?
-    return self.out.flush()
-  }
+pub fn Framed.send(self, line: String) -> Result<(), stream.Error | Cancelled> {
+  self.out.write_string(f"{line}\n")?
+  return self.out.flush()
+}
 
-  pub fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    self.out.finish()
-  }
+pub fn Framed.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  self.out.finish()
 }
 
 pub fn framed_then_give_up(f: take Framed) -> Result<(), stream.Error | Cancelled> {

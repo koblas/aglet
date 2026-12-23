@@ -1,0 +1,144 @@
+module app
+
+// A `mut self` method may write back any value of the type it is on, so one
+// of a base serves no `impl` line on a refinement (DOC-SPEC 12, IL-16).
+interface Bumps {
+  fn bump(mut self)
+}
+
+type Level = Int in 0..=9
+
+fn Level.bump(mut self) {
+  self = 9
+}
+
+type Low = Level in 0..=4
+
+impl Bumps for Low
+
+// Two levels down, as one.
+interface Raised {
+  fn raise(mut self)
+}
+
+type Wide = Int in 0..=99
+
+fn Wide.raise(mut self) {
+  self = 99
+}
+
+type Mid = Wide in 0..=9
+
+type Thin = Mid in 0..=4
+
+impl Raised for Thin
+
+// A method of the library, on one instance and on every one.
+interface Grown {
+  fn push(mut self, item: Int)
+}
+
+type Few = List<Int> len 0..=2
+
+impl Grown for Few
+
+interface Filled<T> {
+  fn push(mut self, item: T)
+}
+
+type Some2<T> = List<T> len 0..=2
+
+impl<T> Filled<T> for Some2<T>
+
+// A generic base of the package.
+interface Emptied {
+  fn empty(mut self)
+}
+
+type Bag<T> = List<T> len 0..=9
+
+fn Bag<T>.empty(mut self) {
+  self = []
+}
+
+type Full<T> = Bag<T> len 1..=9
+
+impl<T> Emptied for Full<T>
+
+// A line on the base states nothing of the refinement, and neither does a
+// line for every type that has the base's interface.
+interface Reset {
+  fn reset(mut self)
+}
+
+interface Cleared {
+  fn reset(mut self)
+}
+
+type Meter = Int in 0..=9
+
+fn Meter.reset(mut self) {
+  self = 9
+}
+
+impl Reset for Meter
+
+impl<T: Reset> Cleared for T
+
+type Small = Meter in 0..=4
+
+type Tiny = Small in 0..=2
+
+fn resets<T: Reset>(x: mut T) {
+  x.reset()
+}
+
+fn clears<T: Cleared>(x: mut T) {
+  x.reset()
+}
+
+fn at_base(m: mut Meter) {
+  resets(mut m)
+  clears(mut m)
+}
+
+fn at_small(s: mut Small) {
+  resets(mut s)
+  clears(mut s)
+}
+
+fn at_tiny(t: mut Tiny) {
+  resets(mut t)
+  clears(mut t)
+}
+
+// The refinement's own `mut self` method writes a value of its own, and a
+// base's method that only reads serves it.
+interface Lowered {
+  fn lower(mut self)
+}
+
+interface Ranked {
+  fn rank(self) -> Int
+}
+
+fn Level.rank(self) -> Int {
+  self + 0
+}
+
+fn Low.lower(mut self) {
+  self = 0
+}
+
+impl Lowered for Low
+
+impl Ranked for Low
+
+fn lowers<T: Lowered + Ranked>(x: mut T) -> Int {
+  x.lower()
+  return x.rank()
+}
+
+fn at_low(l: mut Low) -> Int {
+  lowers(mut l)
+}

@@ -2,9 +2,9 @@ module app
 
 pub type E = | Boom
 
-impl Show for E {
-  fn show(self) -> String { "boom" }
-}
+pub fn E.show(self) -> String { "boom" }
+
+impl Show for E
 
 fn g(n: Int) -> Result<Int, E> {
   if n < 0 {

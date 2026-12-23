@@ -7,11 +7,9 @@ import std.stream
 // self` method finishes it by finishing each resource field.
 resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
-impl Upload {
-  fn done(take self) -> Result<String, stream.Error | Cancelled> {
-    self.out.finish()?
-    return Ok(self.name)
-  }
+fn Upload.done(take self) -> Result<String, stream.Error | Cancelled> {
+  self.out.finish()?
+  return Ok(self.name)
 }
 
 fn start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {

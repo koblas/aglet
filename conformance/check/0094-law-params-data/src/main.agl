@@ -2,7 +2,7 @@ module app
 
 // Pins design 466: a law parameter is `Data` once `Self` and the interface's
 // type parameters are `Data`. Law parameters typed `Self`, `T`, `List<T>` and
-// `Option<T>` are accepted, and so are impls whose types make each of them
+// `Option<T>` are accepted, and so are `impl` lines whose types make each of them
 // `Data` (design 485).
 interface Stepper {
   fn step(self) -> Int
@@ -30,20 +30,20 @@ interface Z<T> {
 
 type Tally = new Int
 
-impl Stepper for Tally {
-  fn step(self) -> Int { 0 }
-}
+fn Tally.step(self) -> Int { 0 }
+
+impl Stepper for Tally
 
 type Wrap<T> = { item: T }
 
-impl Z<Int> for Wrap<Int> {
-  fn z(self, x: Int) -> Int { x }
-}
+fn Wrap<T>.z(self, x: T) -> Int { 0 }
+
+impl Z<Int> for Wrap<Int>
 
 type Plain = { n: Int }
 
-impl Z<List<Int>> for Plain {
-  fn z(self, x: List<Int>) -> Int {
-    x.len()
-  }
+fn Plain.z(self, x: List<Int>) -> Int {
+  x.len()
 }
+
+impl Z<List<Int>> for Plain

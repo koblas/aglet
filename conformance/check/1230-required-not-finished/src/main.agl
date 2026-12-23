@@ -7,13 +7,11 @@ import std.stream
 // is not finished, returned or given away on a normal path.
 resource type Tx requires commit | rollback = { id: Int }
 
-impl Tx {
-  fn commit(take self) -> Int {
-    self.id
-  }
-
-  fn rollback(take self) -> Int { 0 }
+fn Tx.commit(take self) -> Int {
+  self.id
 }
+
+fn Tx.rollback(take self) -> Int { 0 }
 
 fn begin() -> Tx { todo }
 
@@ -60,10 +58,8 @@ fn dropped(files: Fs) -> Result<Int, fs.Error | Cancelled> {
 }
 
 // A `take self` method of the holder must finish its field.
-impl Upload {
-  fn done(take self) -> String {
-    self.name
-  }
+fn Upload.done(take self) -> String {
+  self.name
 }
 
 // Left at `break`.
@@ -80,9 +76,7 @@ fn broke(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error |
 
 // A `take self` method `requires` does not name holds `self` whole, so
 // it must finish it (decision RS-12).
-impl Tx {
-  fn drop_it(take self) {}
-}
+fn Tx.drop_it(take self) {}
 
 // An `Option` holder left in one arm.
 fn maybe(o: take Option<stream.Writer<fs.File>>) -> Result<(), stream.Error | Cancelled> {
@@ -139,18 +133,16 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 // stays held (decision RS-25, #294).
 resource type Inner requires done = { w: stream.Writer<fs.File> }
 
-impl Inner {
-  // A named method finishes `self` field by field. A second `Inner` in it
-  // is not `self`, so it is not finished by its field.
-  fn done(take self, other: take Inner) -> Result<(), stream.Error | Cancelled> {
-    other.w.finish()?
-    return self.w.finish()
-  }
+// A named method finishes `self` field by field. A second `Inner` in it
+// is not `self`, so it is not finished by its field.
+fn Inner.done(take self, other: take Inner) -> Result<(), stream.Error | Cancelled> {
+  other.w.finish()?
+  return self.w.finish()
+}
 
-  // A `take self` method `requires` does not name holds `self` whole.
-  fn other(take self) -> Result<(), stream.Error | Cancelled> {
-    self.w.finish()
-  }
+// A `take self` method `requires` does not name holds `self` whole.
+fn Inner.other(take self) -> Result<(), stream.Error | Cancelled> {
+  self.w.finish()
 }
 
 fn by_field(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {

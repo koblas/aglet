@@ -29,12 +29,10 @@ fn inspect(console: Console, event: WebEvent) -> Result<(), Cancelled> {
 
 type Operation = | Plus | Minus
 
-impl Operation {
-  fn run(self, x: Int; y: Int) -> Int {
-    match self {
-      Plus => x + y,
-      Minus => x - y,
-    }
+fn Operation.run(self, x: Int; y: Int) -> Int {
+  match self {
+    Plus => x + y,
+    Minus => x - y,
   }
 }
 

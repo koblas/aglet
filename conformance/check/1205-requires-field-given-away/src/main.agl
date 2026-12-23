@@ -7,13 +7,11 @@ import std.stream
 // outside its named methods stays held (decision RS-25, #294).
 resource type Inner requires done = { w: stream.Writer<fs.File>, name: String }
 
-impl Inner {
-  fn done(take self) -> Result<(), stream.Error | Cancelled> {
-    self.w.finish()
-  }
-
-  fn peek(self) -> Int { 0 }
+fn Inner.done(take self) -> Result<(), stream.Error | Cancelled> {
+  self.w.finish()
 }
+
+fn Inner.peek(self) -> Int { 0 }
 
 // The field given away twice: one E0501, and no E0500 beside it.
 fn twice(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
@@ -42,12 +40,10 @@ resource type Choice requires close =
   | Open(w: stream.Writer<fs.File>)
   | Shut
 
-impl Choice {
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    match self {
-      Open(w) => w.finish(),
-      Shut => Ok(()),
-    }
+fn Choice.close(take self) -> Result<(), stream.Error | Cancelled> {
+  match self {
+    Open(w) => w.finish(),
+    Shut => Ok(()),
   }
 }
 
@@ -120,27 +116,21 @@ fn matched_new(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
 // finished field by field: a `requires` value nested in it is not.
 resource type Sink requires done = { w: stream.Writer<fs.File> }
 
-impl Sink {
-  fn done(take self) -> Result<(), stream.Error | Cancelled> {
-    let Sink(w) = self
-    return w.finish()
-  }
+fn Sink.done(take self) -> Result<(), stream.Error | Cancelled> {
+  let Sink(w) = self
+  return w.finish()
 }
 
 resource type Pipe requires close = { sink: Sink }
 
-impl Pipe {
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    let Pipe(Sink(w)) = self
-    return w.finish()
-  }
+fn Pipe.close(take self) -> Result<(), stream.Error | Cancelled> {
+  let Pipe(Sink(w)) = self
+  return w.finish()
 }
 
 // Two values held: one report at the binding, listing both.
 resource type Twin requires close = { a: Sink, b: Sink }
 
-impl Twin {
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    self.a.w.finish()
-  }
+fn Twin.close(take self) -> Result<(), stream.Error | Cancelled> {
+  self.a.w.finish()
 }

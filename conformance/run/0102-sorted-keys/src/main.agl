@@ -7,22 +7,22 @@ import std.time
 // The order of the keys is that of their `Ord`: built in, or the package's.
 type Rank = { n: Int, label: String }
 
-impl Ord for Rank {
-  // The largest first, and the label left out.
-  fn cmp(self, other: Rank) -> Ordering {
-    other.n.cmp(self.n)
-  }
+// The largest first, and the label left out.
+fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.n.cmp(self.n)
 }
+
+impl Ord for Rank
 
 // An order that breaks the `Ord` laws. `agl run` and `agl build` compare the
 // same pairs, so they agree on what it gives.
 type Odd = { n: Int }
 
-impl Ord for Odd {
-  fn cmp(self, other: Odd) -> Ordering {
-    ((self.n * 7 + other.n * 3) % 5 - 2).cmp(0)
-  }
+fn Odd.cmp(self, other: Odd) -> Ordering {
+  ((self.n * 7 + other.n * 3) % 5 - 2).cmp(0)
 }
+
+impl Ord for Odd
 
 fn tally<K: Ord>(keys: List<K>) -> collections.SortedMap<K, Int> {
   var m: collections.SortedMap<K, Int> = collections.SortedMap.empty()

@@ -174,7 +174,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Crate` does not implement `Show`, which the `impl` behind `show` needs of its `T`: pass a type that implements `Show`",
+    "message": "`Crate` does not implement `Show`, which `Pair<T>.show` needs of `T`: pass a type that implements `Show`",
     "related": [],
     "severity": "error",
     "span": {
@@ -231,7 +231,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`T` does not implement `Show`, which the `impl` behind `show` needs of its `T`: add the bound `T: Show`",
+    "message": "`T` does not implement `Show`, which `Pair<T>.show` needs of `T`: add the bound `T: Show`",
     "related": [],
     "severity": "error",
     "span": {
@@ -255,13 +255,32 @@
     "severity": "error",
     "span": {
       "end": {
+        "col": 13,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`T` does not implement `Ord`, which `Ordered`'s parameter `U` needs: add the bound `T: Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
         "col": 27,
-        "line": 89
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 89
+        "line": 92
       }
     }
   },
@@ -275,12 +294,12 @@
     "span": {
       "end": {
         "col": 35,
-        "line": 93
+        "line": 94
       },
       "file": "src/main.agl",
       "start": {
         "col": 34,
-        "line": 93
+        "line": 94
       }
     }
   },
@@ -294,12 +313,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 98
+        "line": 99
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 98
+        "line": 99
       }
     }
   },
@@ -313,12 +332,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 103
+        "line": 104
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 103
+        "line": 104
       }
     }
   },
@@ -332,12 +351,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 103
+        "line": 104
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 103
+        "line": 104
       }
     }
   },

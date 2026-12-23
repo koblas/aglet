@@ -199,12 +199,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 38
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 38
+        "line": 36
       }
     }
   },
@@ -218,12 +218,12 @@
     "span": {
       "end": {
         "col": 46,
-        "line": 38
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 30,
-        "line": 38
+        "line": 36
       }
     }
   },
@@ -237,12 +237,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 40
+        "line": 38
       },
       "file": "src/main.agl",
       "start": {
         "col": 31,
-        "line": 40
+        "line": 38
       }
     }
   },
@@ -256,12 +256,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 42
+        "line": 40
       },
       "file": "src/main.agl",
       "start": {
         "col": 31,
-        "line": 42
+        "line": 40
       }
     }
   },
@@ -275,12 +275,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 44
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 44
+        "line": 42
       }
     }
   },
@@ -294,12 +294,12 @@
     "span": {
       "end": {
         "col": 60,
-        "line": 44
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 37,
-        "line": 44
+        "line": 42
       }
     }
   },
@@ -313,12 +313,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 47
+        "line": 45
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 47
+        "line": 45
       }
     }
   },
@@ -326,18 +326,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which the `impl` behind `Map.from` needs of its `K`: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `Map<K, V>.from` needs of `K`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 36,
-        "line": 47
+        "line": 45
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 47
+        "line": 45
       }
     }
   }

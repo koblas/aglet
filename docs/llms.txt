@@ -84,7 +84,8 @@ Write the form on the right. Each form on the left is an error with the diagnost
 | `c ? a : b` | `if c { a } else { b }` | `foreign-ternary-operator` |
 | `switch`, `case` | `match` | `foreign-switch-case` |
 | `if let Some(x) = e` | `match`, or `guard let Some(x) = e else { … }` | `foreign-if-let` |
-| `class`, `this`, `extends` | `type`, `impl` and `self`; no inheritance | `foreign-class-inheritance` |
+| `class`, `this`, `extends` | `type`, `fn Type.name(self)` and `impl`; no inheritance | `foreign-class-inheritance` |
+| `impl T { fn f(self) … }`, `impl I for T { … }` | `fn T.f(self) …` at the top level, and the line `impl I for T` | `syntax-impl-block-forbidden` |
 | `new Foo(…)` | `Foo(…)` | `foreign-new-operator` |
 | `func`, `def`, `function` | `fn` | `foreign-function-keyword` |
 | `x => …`, `\|x\| …`, `lambda x:` | `fn(x) { … }` | `foreign-arrow-lambda` |
@@ -139,6 +140,8 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 25. Writing a sleep, or a helper that receives, as a `select` arm. An arm is a direct `recv` or `send`; a timeout is `_ = io.clock.after(time.ms(200)).recv(io) => …`. (`select-arm-invalid`)
 26. Marking a function `@notrap` whose body has an `assert`, a `todo`, a `requires`, a library call or integer arithmetic of unknown size. Give the parameters refined types, or guard the value with `if`, and mark each function it calls; else leave the mark off. (`contract-trap-forbidden`)
 27. Checking a relation between two fields of a record in each function that takes it. Write it once on the type, `type Span = { low: Int, high: Int } ensures low <= high`; when both fields change, build the record again in one call instead of two assignments. (`contract-invariant-violated` for a value known to break it, a `Contract` trap for one that does at run time)
+28. Giving a type two methods of one name, or adding a method to `Int`, `List` or another module's type. A type has one method per name, declared in its own module; for any other, wrap the value: `type Celsius = new Int`. The newtype starts with none of the methods of its base, which `.value` reaches. (`type-method-duplicate`, `type-method-misplaced`)
+29. Writing `impl Show for T` with a private `show` when `T` is `pub`. When the interface and the type are both `pub`, mark the method `pub`. (`type-impl-member-private`)
 
 ## Docs
 

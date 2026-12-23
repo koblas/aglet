@@ -38,74 +38,94 @@
     }
   },
   {
-    "code": "type-value-mismatch",
-    "docs": "agl explain type-value-mismatch",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
-    "message": "expected `String`, found `Int`",
+    "message": "`conv` is a method of `Box`: call it on its receiver, `x.conv(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 31,
-        "line": 47
+        "col": 28,
+        "line": 45
       },
       "file": "src/main.agl",
       "start": {
-        "col": 19,
-        "line": 47
+        "col": 24,
+        "line": 45
       }
     }
   },
   {
-    "code": "call-mode-marker-mismatch",
-    "docs": "agl explain call-mode-marker-mismatch",
-    "fixes": [],
-    "message": "the receiver takes no marker at the call",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 18,
-        "line": 75
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 13,
-        "line": 75
-      }
-    }
-  },
-  {
-    "code": "name-binding-immutable",
-    "docs": "agl explain name-binding-immutable",
-    "fixes": [],
-    "message": "`fixed` cannot be changed by `bump`, which takes `mut self`: `fixed` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
-    "related": [
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
       {
-        "message": "`fixed` is bound here",
-        "span": {
-          "end": {
-            "col": 12,
-            "line": 76
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "c.bump",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 69
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 69
+              }
+            }
           },
-          "file": "src/main.agl",
-          "start": {
-            "col": 7,
-            "line": 76
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 69
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 69
+              }
+            }
           }
-        }
+        ],
+        "title": "call `bump` on its receiver"
       }
     ],
+    "message": "`bump` is a method of `Counter`: call it on its receiver, `x.bump(…)`",
+    "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
-        "line": 77
+        "col": 12,
+        "line": 69
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 77
+        "col": 8,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`bump` is a method of `Counter`: call it on its receiver, `x.bump(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 71
       }
     }
   },
@@ -120,12 +140,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 78
+            "line": 72
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 78
+            "line": 72
           }
         }
       }
@@ -134,12 +154,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 79
+        "line": 73
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 79
+        "line": 73
       }
     }
   },
@@ -153,12 +173,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 87
+        "line": 81
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 87
+        "line": 81
       }
     }
   },
@@ -174,12 +194,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 98
+                "line": 92
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 98
+                "line": 92
               }
             }
           },
@@ -188,12 +208,12 @@
             "span": {
               "end": {
                 "col": 15,
-                "line": 98
+                "line": 92
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 98
+                "line": 92
               }
             }
           }
@@ -207,12 +227,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 98
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 98
+        "line": 92
       }
     }
   }

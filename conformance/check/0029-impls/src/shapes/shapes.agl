@@ -6,6 +6,6 @@ pub interface Sized {
 
 pub type Square = { side: Int }
 
-impl Show for Square {
-  fn show(self) -> String { "square" }
-}
+pub fn Square.show(self) -> String { "square" }
+
+impl Show for Square

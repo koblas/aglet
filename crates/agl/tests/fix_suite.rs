@@ -195,8 +195,10 @@ fn has_safe_fix(d: &serde_json::Value) -> bool {
 /// meaning of code that already compiled." Over every `conformance/check/`
 /// package that has a safe fix: after `agl fix`, no safe fix is left, and
 /// each code is reported at most as often as before less the diagnostics of
-/// that code that carried a safe fix. (Meaning is not compared: running
-/// the code is the `test/` suite's.)
+/// that code that carried a safe fix. A package with an old `impl` block is
+/// not checked until the block is gone, so there only the codes
+/// reported before are counted. (Meaning is not compared: running the code is the `test/`
+/// suite's.)
 #[test]
 fn safe_fixes_remove_their_diagnostics_across_the_check_suite() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/check");
@@ -243,8 +245,15 @@ fn safe_fixes_remove_their_diagnostics_across_the_check_suite() {
         };
         let fixable: Vec<_> = before.iter().filter(|d| has_safe_fix(d)).cloned().collect();
         let (b, a, f) = (count(&before), count(&after), count(&fixable));
-        // Each safe fix removes its own diagnostic, and adds none.
+        // Each safe fix removes its own diagnostic, and adds none. An old
+        // `impl` block is a syntax error, so a first pass that reports one
+        // checked nothing: what `agl fix` uncovers behind the block was there
+        // before, and only the codes the first pass had can be compared.
+        let unchecked = b.contains_key("syntax-impl-block-forbidden");
         for (code, n) in &a {
+            if unchecked && !b.contains_key(code) {
+                continue;
+            }
             let allowed = b.get(code).copied().unwrap_or(0) - f.get(code).copied().unwrap_or(0);
             if *n > allowed {
                 failures.push(format!(

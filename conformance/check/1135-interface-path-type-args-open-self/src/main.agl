@@ -3,19 +3,19 @@ module app
 // A list written at an interface path whose `Self` nothing decides is
 // the root cause: E0200 alone, no E0210 for the open `Self` (decision
 // GN-11b).
-type Pack<T> = { t: T }
+type Pack<T> = { items: List<T> }
 
 interface Labeled {
   fn labeled(name: String) -> Self
 }
 
-impl Labeled for Pack<Int> {
-  fn labeled(name: String) -> Pack<Int> {
-    Pack(1)
-  }
+fn Pack<T>.labeled(name: String) -> Pack<T> {
+  Pack([])
 }
+
+impl Labeled for Pack<Int>
 
 fn named() -> Int {
   let q = Labeled.labeled<Pack<Int>>("b")
-  return q.t
+  return q.items.len()
 }

@@ -1,35 +1,20 @@
 [
   {
-    "code": "type-associated-function-ambiguous",
-    "docs": "agl explain type-associated-function-ambiguous",
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
     "fixes": [],
-    "message": "`named` is an associated function of both `Named` and `Titled` here, and no call could choose between them: rename one",
-    "related": [
-      {
-        "message": "`Named` is implemented here",
-        "span": {
-          "end": {
-            "col": 2,
-            "line": 47
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 43
-          }
-        }
-      }
-    ],
+    "message": "`cmp` is a method of both `Ord` and `Rank`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
+    "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 12,
-        "line": 49
+        "col": 16,
+        "line": 14
       },
       "file": "src/main.agl",
       "start": {
-        "col": 6,
-        "line": 49
+        "col": 13,
+        "line": 14
       }
     }
   },
@@ -37,18 +22,37 @@
     "code": "call-method-ambiguous",
     "docs": "agl explain call-method-ambiguous",
     "fixes": [],
-    "message": "`cmp` is a method of `Ord`, `Rank` and `Weigh`: call it as `Ord.cmp(…)` to choose",
+    "message": "`cmp` is a method of both `Ord` and `Rank`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
+    "fixes": [],
+    "message": "`cmp` is a method of `Ord`, `Rank` and `Weigh`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 8,
-        "line": 62
+        "line": 19
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 62
+        "line": 19
       }
     }
   },
@@ -56,18 +60,18 @@
     "code": "call-method-ambiguous",
     "docs": "agl explain call-method-ambiguous",
     "fixes": [],
-    "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
+    "message": "`cmp` is a method of both `Ord` and `Rank`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 20,
-        "line": 66
+        "col": 8,
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
-        "line": 66
+        "col": 5,
+        "line": 32
       }
     }
   },
@@ -75,18 +79,18 @@
     "code": "call-method-ambiguous",
     "docs": "agl explain call-method-ambiguous",
     "fixes": [],
-    "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
+    "message": "`conv` is a method of both `Conv` and `Turn`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 67
+        "col": 9,
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
-        "col": 18,
-        "line": 67
+        "col": 5,
+        "line": 49
       }
     }
   },
@@ -94,18 +98,37 @@
     "code": "call-method-ambiguous",
     "docs": "agl explain call-method-ambiguous",
     "fixes": [],
-    "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
+    "message": "`conv` is a method of both `Conv` and `Turn`, with a signature of its own in each, so its one spelling, `x.conv(…)`, does not say which one it means: rename one of them, or drop a bound",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 33,
-        "line": 69
+        "col": 12,
+        "line": 55
       },
       "file": "src/main.agl",
       "start": {
-        "col": 30,
-        "line": 69
+        "col": 8,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
+    "fixes": [],
+    "message": "`named` is a method of both `Named` and `Titled`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 68
       }
     }
   }

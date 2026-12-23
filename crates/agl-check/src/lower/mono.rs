@@ -12,7 +12,8 @@
 use super::body::Cx;
 use crate::items::Item;
 use crate::types::invariant::Invariant;
-use crate::types::{Def, ParamId, Prim, StdShape, Ty, fit, subst};
+use crate::types::std_sigs::Owner;
+use crate::types::{Def, ParamId, Prim, Served, StdShape, Ty, subst};
 use agl_ir::{
     self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Overflow, Pat, Shape, Stmt, TypeArgs, TypeId,
 };
@@ -443,6 +444,13 @@ pub(super) enum Builtin {
 pub(super) enum Target {
     Func(FuncId),
     Builtin(Builtin),
+    /// A member of the std listing, with what the parameters of its type
+    /// stand for: lowered as the direct call is.
+    Std {
+        owner: &'static str,
+        name: String,
+        targs: Vec<(ParamId, Ty)>,
+    },
     /// An error union: the member's, chosen by the member held.
     Union(Vec<(TypeId, TypeArgs, Target)>),
     /// What cannot run, with its message.
@@ -485,62 +493,54 @@ fn find_target(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
         }
         return Target::Union(arms);
     }
-    if let Some(e) = cx.env.impl_for(t, iface) {
-        return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
+    if cx.env.impl_for(t, iface).is_none()
+        && let Some(b) = builtin(cx, iface, member, t)
+    {
+        return Target::Builtin(b);
     }
-    if let Some(e) = cx.env.fn_impls(t).find(|e| e.iface.as_ref() == Some(iface)) {
-        return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
-    }
-    match builtin(cx, iface, member, t) {
-        Some(b) => Target::Builtin(b),
+    let missing = || {
+        Target::Fail(format!(
+            "internal error: no implementation of `{member}` for `{}`",
+            cx.env.show_ty(0, t)
+        ))
+    };
+    match cx.env.served(t, iface, member) {
+        Some(Served::Own(it, level)) => own(cx, &it, &level),
+        Some(Served::Std(sig, level)) => {
+            let Some(owner) = Owner::of(&level).map(Owner::name) else {
+                return missing();
+            };
+            if !cx.env.std.built(owner, member) {
+                return Target::Fail(super::body::io_not_built(owner, member));
+            }
+            Target::Std {
+                owner,
+                name: member.to_string(),
+                targs: cx.env.std_binds(&sig, &level),
+            }
+        }
+        Some(Served::Builtin(i, level)) => {
+            builtin(cx, &Def::Prelude(i), member, &level).map_or_else(missing, Target::Builtin)
+        }
         // The checker lets an untyped std body through (#149); a std type
         // with no such implementation is not built rather than an error.
         None if matches!(t, Ty::Named(Def::Std(..), _)) => Target::Fail(not_built(
             &format!("`{member}` of `{}`", cx.env.show_ty(0, t)),
             "#149",
         )),
-        None => Target::Fail(format!(
-            "internal error: no implementation of `{member}` for `{}`",
-            cx.env.show_ty(0, t)
-        )),
+        Some(Served::Bound(_) | Served::Stray) | None => missing(),
     }
 }
 
-/// The instance of an impl's method for `t`: the impl's parameters bound
-/// by matching its target against `t`, or against the nearest level of
-/// `t`'s refinement chain it fits when the impl is that level's.
-fn through_impl(
-    cx: &Cx<'_>,
-    unit: usize,
-    imp: u32,
-    target: &Ty,
-    method: Option<&Item>,
-    t: &Ty,
-) -> Target {
-    let Some(it) = method else {
-        return Target::Fail("internal error: an impl that lacks the method".into());
-    };
-    let fitted = cx.env.levels(t).find_map(|level| {
-        let mut binds = Vec::new();
-        fit(target, imp, &level, 0, &mut binds).then_some(binds)
-    });
-    let Some(binds) = fitted else {
-        return Target::Fail("internal error: an impl that does not fit".into());
-    };
-    let sig = cx.env.item_sig(it);
-    let mut pairs = Vec::new();
-    for p in &sig.tparams {
-        if p.owner != imp || p.unit != unit {
-            // An interface's methods have none (DOC-SPEC 6, `FnSig`), and
-            // an impl method that differs from its interface is E0230.
-            return Target::Fail(
-                "internal error: an impl method with type parameters of its own".into(),
-            );
-        }
-        match binds.iter().find(|(i, _)| *i == p.index) {
-            Some((_, b)) => pairs.push((p.clone(), b.clone())),
-            None => return Target::Fail("internal error: an impl parameter not bound".into()),
-        }
+/// The instance of method or associated function `it` for `level`, the type
+/// it is a member of.
+fn own(cx: &Cx<'_>, it: &Item, level: &Ty) -> Target {
+    let pairs = cx.env.owner_binds(it, level);
+    // An interface's functions have no type parameters of their own
+    // (DOC-SPEC 6, `FnSig`), so what serves one has its owner's alone.
+    let bound = |p: &ParamId| pairs.iter().any(|(q, _)| q == p);
+    if !cx.env.item_sig(it).tparams.iter().all(bound) {
+        return Target::Fail("internal error: a method's parameter not bound".into());
     }
     match instance(cx, it.unit, it.node, pairs) {
         Ok(id) => Target::Func(id),

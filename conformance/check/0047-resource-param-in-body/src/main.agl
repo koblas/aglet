@@ -4,10 +4,8 @@ module app
 // arguments may take a resource.
 resource type Holder<T> = { item: T }
 
-impl<U> Holder<U> {
-  fn make(x: take U) -> Holder<U> {
-    Holder(x)
-  }
+fn Holder<U>.make(x: take U) -> Holder<U> {
+  Holder(x)
 }
 
 // `T` may be a resource, so it may be taken, and given to a parameter that
@@ -33,13 +31,11 @@ fn none<S>(w: Wrap<S>) -> Int {
   }
 }
 
-impl<T> Holder<T> {
-  fn empty(self) -> Int {
-    let o: Option<T> = None
-    return match o {
-      Some(_) => 1,
-      None => 0,
-    }
+fn Holder<T>.empty(self) -> Int {
+  let o: Option<T> = None
+  return match o {
+    Some(_) => 1,
+    None => 0,
   }
 }
 

@@ -8,13 +8,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 22
+        "col": 14,
+        "line": 21
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 22
+        "col": 10,
+        "line": 21
       }
     }
   }

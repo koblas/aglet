@@ -1,0 +1,57 @@
+module app
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub type Money = { cents: Int }
+
+/// Nothing.
+pub let Money.zero: Money = Money(0)
+
+pub fn Money.usd(n: Int) -> Money {
+  Money(n * 100)
+}
+
+pub fn Money.name(self) -> String { f"{self.cents}" }
+
+fn Money.hidden(self) -> Int { 1 }
+
+impl Named for Money
+
+pub type Pair<T> = { left: T, right: T }
+
+pub let Pair.arity: Int = 2
+
+pub fn Pair<A>.of(left: A; right: A) -> Pair<A> {
+  Pair(left: left, right: right)
+}
+
+pub fn Pair<T>.swap(self) -> Pair<T> {
+  Pair(left: self.right, right: self.left)
+}
+
+// The bound is part of the contract, so it prints.
+pub fn Pair<T: Named>.name(self) -> String {
+  self.left.name()
+}
+
+impl<T: Named> Named for Pair<T>
+
+type Secret = { n: Int }
+
+pub fn Secret.name(self) -> String { "x" }
+
+impl Named for Secret
+
+interface Quiet {}
+
+impl Quiet for Money
+
+pub interface HasLen {
+  fn len(self) -> Natural
+}
+
+impl HasLen for String
+
+fn main() -> Int { 1 }

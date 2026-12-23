@@ -1,0 +1,9 @@
+module m
+
+interface P {
+  law one(p: Self) { true }
+  law get(p: Self) {
+    p == p
+}
+
+type Q = { b: Int }

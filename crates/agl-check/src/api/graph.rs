@@ -322,7 +322,7 @@ pub(crate) fn build(
         let targets: Vec<FnId> = env
             .live_impls()
             .filter(|e| e.iface.as_ref() == Some(iface))
-            .flat_map(|e| e.methods.values())
+            .flat_map(|e| env.items_of(e))
             .map(|it| (it.unit, it.node))
             .collect();
         edges.entry(hub(i)).or_default().extend(targets);
@@ -368,11 +368,11 @@ fn holder(fns: &[(Span, FnId)], span: Span) -> Option<FnId> {
     (span.end <= s.end).then_some(*id)
 }
 
-/// Method `member` of every package impl of `iface`.
+/// The package function that serves `member` of `iface`, for each `impl`.
 pub(crate) fn methods_of(env: &Env<'_>, iface: &Def, member: &str) -> Vec<FnId> {
     env.live_impls()
         .filter(|e| e.iface.as_ref() == Some(iface))
-        .filter_map(|e| e.methods.get(member))
+        .filter_map(|e| env.serving(e, &e.target, member)?.item())
         .map(|it| (it.unit, it.node))
         .collect()
 }

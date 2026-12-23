@@ -70,7 +70,7 @@ There are no classes, no `this` and no inheritance.
 
 **Example.** `class Point extends Shape { … }`.
 
-**Fix.** declare data with `type`, methods with `impl`, and refer to the receiver as `self`.
+**Fix.** declare data with `type` and each method as a function that names the type, `fn Point.area(self)`, and refer to the receiver as `self`.
 
 **Look it up.** `agl explain foreign-class-inheritance`
 

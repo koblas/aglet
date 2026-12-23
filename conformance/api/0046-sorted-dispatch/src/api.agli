@@ -2,16 +2,16 @@ module app
 
 pub type Money = { cents: Int }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering
-}
+fn cmp(self, other: Money) -> Ordering
+
+impl Ord for Money
 
 pub type Other = { n: Int }
 
-impl Ord for Other {
-  fn cmp(self, other: Other) -> Ordering
-    traps Assertion
-}
+fn cmp(self, other: Other) -> Ordering
+  traps Assertion
+
+impl Ord for Other
 
 pub fn made(xs: List<Other>) -> collections.SortedSet<Other>
   traps Assertion

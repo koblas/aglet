@@ -21,33 +21,33 @@ fn count_lines<S: stream.Source>(source: stream.Reader<S>) -> Result<Int, stream
 
 pub resource type Twice = { left: Int }
 
-impl stream.Source for Twice {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.left == 0 {
-      return Ok(None)
-    }
-    self.left = self.left - 1
-    buffer = "t\nt\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Twice.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.left == 0 {
+    return Ok(None)
   }
+  self.left = self.left - 1
+  buffer = "t\nt\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Twice
 
 pub resource type Wrap<S: stream.Source> = { inner: stream.Reader<S>, seen: Int }
 
-impl<S: stream.Source> stream.Source for Wrap<S> {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    guard let Some(chunk) = self.inner.read(max: max)? else {
-      return Ok(None)
-    }
-    self.seen = self.seen + chunk.len()
-    buffer = chunk
-    return Ok(Positive.of(buffer.len()))
+pub fn Wrap<S: stream.Source>.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  guard let Some(chunk) = self.inner.read(max: max)? else {
+    return Ok(None)
   }
+  self.seen = self.seen + chunk.len()
+  buffer = chunk
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl<S: stream.Source> stream.Source for Wrap<S>
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let m = stream.Reader.sized(take stream.memory("a\nb\n".to_bytes()), buffer: 1)

@@ -2819,7 +2819,7 @@ mod tests {
     fn unused_tail_is_not_carried() {
         let src = "module app\n\n\
             resource type Sink requires finish = { name: String }\n\n\
-            impl Sink {\n  fn finish(take self) -> Int { 1 }\n}\n\n\
+            fn Sink.finish(take self) -> Int { 1 }\n\n\
             fn pass(n: Int) -> Int { n }\n\n\
             fn tailed(n: Int; leave: Bool) -> Option<Sink> {\n  \
             defer pass(if leave { return None } else { n })\n  \

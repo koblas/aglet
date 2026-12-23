@@ -7,10 +7,10 @@ import billing
 
 type R = { k: Int }
 
-impl billing.Size for R {
-  fn size(self) -> Int {
-    self.k + n
-  }
+fn R.size(self) -> Int {
+  self.k + n
 }
+
+impl billing.Size for R
 
 let n: Int = billing.measure(R(2))

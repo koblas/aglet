@@ -9,7 +9,7 @@ pub fn low(b: Byte) -> Int {
 
 pub type Mark = { n: Int }
 
-impl Show for Mark {
-  @notrap
-  fn show(self) -> String { "mark" }
-}
+@notrap
+pub fn Mark.show(self) -> String { "mark" }
+
+impl Show for Mark

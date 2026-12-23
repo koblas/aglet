@@ -7,38 +7,38 @@ import std.stream
 // `Err(stream.Failed("fill broke its contract"))`, a value, not a trap.
 pub resource type Liar = { n: Int }
 
-impl stream.Source for Liar {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    buffer = Bytes.empty()
-    return Ok(Positive.of(self.n))
-  }
+pub fn Liar.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  buffer = Bytes.empty()
+  return Ok(Positive.of(self.n))
 }
+
+impl stream.Source for Liar
 
 // Decisions ST-4, ST-5: a `fill` gets an empty buffer; the bytes are the
 // buffer's, so `Some(n)` with `n` other than its length gives the buffer;
 // a buffer longer than `max` breaks the contract; `None` drops what it left.
 pub resource type Odd = { mode: Int }
 
-impl stream.Source for Odd {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    let had = buffer.len()
-    if self.mode == 0 {
-      buffer = f"long{had}\n".to_bytes()
-      return Ok(Positive.of(1))
-    }
-    if self.mode == 1 {
-      buffer = f"{had}k\n".to_bytes()
-      self.mode = 2
-      return Ok(Positive.of(1))
-    }
-    buffer = "dropped\n".to_bytes()
-    return Ok(None)
+pub fn Odd.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  let had = buffer.len()
+  if self.mode == 0 {
+    buffer = f"long{had}\n".to_bytes()
+    return Ok(Positive.of(1))
   }
+  if self.mode == 1 {
+    buffer = f"{had}k\n".to_bytes()
+    self.mode = 2
+    return Ok(Positive.of(1))
+  }
+  buffer = "dropped\n".to_bytes()
+  return Ok(None)
 }
+
+impl stream.Source for Odd
 
 fn show(io: Io, r: Result<Option<String>, stream.Error | Cancelled>) -> Result<(), Cancelled> {
   match r {

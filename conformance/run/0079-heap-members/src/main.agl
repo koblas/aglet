@@ -8,21 +8,21 @@ import std.string
 // order of the list for `from` (decision LNK-14).
 type Job = { rank: Int, name: String }
 
-impl Ord for Job {
-  fn cmp(self, other: Job) -> Ordering {
-    self.rank.cmp(other.rank)
-  }
+fn Job.cmp(self, other: Job) -> Ordering {
+  self.rank.cmp(other.rank)
 }
+
+impl Ord for Job
 
 // A `cmp` that breaks the `Ord` laws. Which items it compares, and in which
 // argument order, decides what leaves when: the same in both builds.
 type Odd = { n: Int }
 
-impl Ord for Odd {
-  fn cmp(self, other: Odd) -> Ordering {
-    ((self.n * 7 + other.n * 3) % 5).cmp(2)
-  }
+fn Odd.cmp(self, other: Odd) -> Ordering {
+  ((self.n * 7 + other.n * 3) % 5).cmp(2)
 }
+
+impl Ord for Odd
 
 let jobs: List<Job> = [
   Job(rank: 2, name: "a"),

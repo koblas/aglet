@@ -6,25 +6,21 @@ interface Walk {
   fn iter(self) -> Int
 }
 
-impl Walk for List<Int> {
-  fn iter(self) -> Int { 0 }
-}
+type Ints = new List<Int>
 
-interface Describe {
-  fn describe(self) -> String
-}
+fn Ints.iter(self) -> Int { 0 }
 
-impl<T> Describe for T {
-  fn describe(self) -> String { "a value" }
-}
+impl Walk for Ints
 
 interface Area {
   fn area(self) -> Int
 }
 
-impl Area for (Int, Int) {
-  fn area(self) -> Int { 1 }
-}
+type Sides = new (Int, Int)
+
+fn Sides.area(self) -> Int { 1 }
+
+impl Area for Sides
 
 type Pair = { left: Int, right: Int }
 
@@ -38,61 +34,51 @@ interface Stride {
   fn step(self) -> Int
 }
 
-impl Step for Holder<Int> {
-  fn step(self) -> Int {
-    self.item
-  }
-}
+fn Holder<T>.step(self) -> Int { 0 }
 
-impl Stride for Holder<String> {
-  fn step(self) -> Int { 0 }
-}
+impl Step for Holder<Int>
+
+impl Stride for Holder<String>
 
 interface Twice {
   fn twice(self) -> Int
 }
 
-impl Twice for Int {
-  fn twice(self) -> Int {
-    self * 2
-  }
+type Whole = Int in -1000..=1000
+
+fn Whole.twice(self) -> Int {
+  self * 2
 }
 
-type Pct = Int in 0..=100
+impl Twice for Whole
+
+type Pct = Whole in 0..=100
 
 type Wrapped = { inner: Option<Int> }
 
-impl Wrapped {
-  fn unwrap(self) -> Int { 0 }
+fn Wrapped.unwrap(self) -> Int { 0 }
 
-  fn collect(self) -> List<Int> {
-    []
-  }
+fn Wrapped.collect(self) -> List<Int> {
+  []
 }
 
 type Sized = { len: Int, apply: fn(Int) -> Int }
 
-impl Sized {
-  fn len(self) -> String { "method" }
-}
+fn Sized.len(self) -> String { "method" }
 
-impl Show for Pair {
-  fn show(self) -> String { "from Show" }
-}
+fn Pair.show(self) -> String { "from Show" }
 
-impl Pair {
-  fn show(self) -> String { "inherent" }
+impl Show for Pair
 
-  fn sum(self) -> Int {
-    self.left + self.right
-  }
+fn Pair.sum(self) -> Int {
+  self.left + self.right
 }
 
 fn spelled(s: Sized, c: money.Cents, f: money.Fault; a: Int, b: Int) -> Int {
   let field: Int = s.len
   let method: String = s.len()
   let called = (s.apply)(1)
-  let order = Ord.cmp(a, b)
+  let order = a.cmp(b)
   let cause = f.find_cause<money.Fault>()
   let built = money.Money.build(3)
   return match (order, cause) {
@@ -106,15 +92,15 @@ fn own_names(h: Holder<Int>, g: Holder<String>, pct: Pct, w: Wrapped) -> Int {
   return h.step() + g.step() + doubled + w.unwrap() + w.collect().len()
 }
 
-fn shapes(t: (Int, Int)) -> Int {
+fn shapes(t: Sides) -> Int {
   t.area()
 }
 
-fn members(m: money.Money, xs: List<Int>, p: Pair, n: Positive) -> Int {
+fn members(m: money.Money, xs: Ints, p: Pair, n: Positive) -> Int {
   let zero = money.Money.zero
   let price = money.Money.usd(2).percent(25)
   let read = m.cents + m.cents() + zero.cents + price.cents
-  let shown = f"{m.fmt()} {n.describe()} {p.show()}"
+  let shown = f"{m.fmt()} {n.show()} {p.show()}"
   let t = money.token()
-  return read + xs.iter() + p.sum() + t.reveal() + shown.len() + n.describe().len()
+  return read + xs.iter() + p.sum() + t.reveal() + shown.len() + n.show().len()
 }

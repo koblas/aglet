@@ -8,10 +8,8 @@ type Problem = | Refused(what: String)
 
 resource type Lease requires finish = { tag: String, parts: List<String> }
 
-impl Lease {
-  fn finish(take self) -> Int {
-    self.parts.len()
-  }
+fn Lease.finish(take self) -> Int {
+  self.parts.len()
 }
 
 fn audit(name: String) -> Result<(), Problem> {

@@ -8,12 +8,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 24,
+        "col": 21,
         "line": 4
       },
       "file": "input.agl",
       "start": {
-        "col": 23,
+        "col": 20,
         "line": 4
       }
     }
@@ -27,12 +27,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 15,
+        "col": 12,
         "line": 5
       },
       "file": "input.agl",
       "start": {
-        "col": 14,
+        "col": 11,
         "line": 5
       }
     }
@@ -46,12 +46,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
+        "col": 14,
         "line": 5
       },
       "file": "input.agl",
       "start": {
-        "col": 16,
+        "col": 13,
         "line": 5
       }
     }

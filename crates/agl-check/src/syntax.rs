@@ -230,6 +230,43 @@ impl<'a> Ast<'a> {
             .collect()
     }
 
+    /// The `Owner` of a function or constant that names its type.
+    pub(crate) fn owner(&self, n: u32) -> Option<u32> {
+        self.node_of(n, SyntaxKind::Owner)
+    }
+
+    /// The name of the type `n`, a function or constant, belongs to.
+    pub(crate) fn owner_name(&self, n: u32) -> Option<&'a str> {
+        let owner = self.owner(n)?;
+        self.upper(owner).map(|t| self.text(t))
+    }
+
+    /// The type in parentheses `n`, through any number of them.
+    pub(crate) fn unparen(&self, mut n: u32) -> u32 {
+        while self.kind(n) == Some(SyntaxKind::ParenType)
+            && let Some(inner) = self.nodes(n).next()
+        {
+            n = inner;
+        }
+        n
+    }
+
+    /// The base type's node, out of its parentheses, of refinement
+    /// declaration `n`.
+    pub(crate) fn refined(&self, n: u32) -> Option<u32> {
+        let def = self.node_of(n, SyntaxKind::RefineDef)?;
+        self.nodes(def)
+            .find(|&c| self.kind(c).is_some_and(SyntaxKind::is_type))
+            .map(|t| self.unparen(t))
+    }
+
+    /// The type an `impl` line is for: the last one it writes.
+    pub(crate) fn impl_target(&self, imp: u32) -> Option<u32> {
+        self.nodes(imp)
+            .filter(|&c| self.kind(c).is_some_and(SyntaxKind::is_type))
+            .last()
+    }
+
     /// The `Self` keyword among the direct tokens of `n`.
     pub(crate) fn self_type(&self, n: u32) -> Option<u32> {
         self.tokens(n).find(|&t| {

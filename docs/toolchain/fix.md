@@ -109,6 +109,83 @@ The first fix listed was taken, the `f` prefix. To take the other one, a
 writer makes the edit by hand. `agl fix --review` is for a diff that is read
 before it is committed: the edits are the tool's guess, not a proof.
 
+## Rewriting `impl` blocks
+
+A file written for an older `agl` holds its methods in `impl` blocks. Each
+block is `syntax-impl-block-forbidden`, and its `safe` fix writes the members
+as top-level items that name their type, then the `impl` line. This package has
+three blocks:
+
+<!-- agl: new -->
+<!-- agl: file src/main.agl -->
+```rust title="AGL, rejected"
+module app
+
+pub type Money = { cents: Int }
+
+impl Money {
+  /// The sum of both.
+  pub fn plus(self, other: Money) -> Money {
+    Money(self.cents + other.cents)
+  }
+}
+
+impl Show for Money {
+  fn show(self) -> String { f"{self.cents}c" }
+}
+
+impl Int {
+  fn doubled(self) -> Int {
+    self * 2
+  }
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl fix"
+fixed src/main.agl
+src/main.agl:14:1-14:9: error[syntax-impl-block-forbidden] there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`; `agl fix` leaves this block: `Int` is not a type of this module, so it takes no method here: wrap it in a newtype, `type Name = new Int`
+  docs: agl explain syntax-impl-block-forbidden
+```
+
+The first two blocks are gone, and the third is as it was:
+
+```text title="src/main.agl"
+module app
+
+pub type Money = { cents: Int }
+
+/// The sum of both.
+pub fn Money.plus(self, other: Money) -> Money {
+  Money(self.cents + other.cents)
+}
+
+pub fn Money.show(self) -> String { f"{self.cents}c" }
+
+impl Show for Money
+
+impl Int {
+  fn doubled(self) -> Int {
+    self * 2
+  }
+}
+```
+
+`show` is now `pub`, because `Show` and `Money` both are. Comments, doc
+comments and attributes stay with their item. A block is left when its members
+have no top-level form that means the same, and the message says why:
+
+| Left as it was | What the writer does |
+| --- | --- |
+| A block for a type of another module, a built-in type, a tuple or a function type | Declares a newtype and gives it the methods |
+| A block for one instance of a generic type, such as `impl Pair<Int>` | Writes a function that takes a `Pair<Int>` |
+| Blocks that give one type two items of one name, or a refinement a method that its base has | Renames one, or moves it to a newtype |
+| An `impl Interface for Type` block with a member that the interface does not declare | Removes the member, or gives it a place outside the block |
+| A block with a member that is or must become `pub` and would show a private type or bound | Makes that type `pub`, or the interface or the type private |
+
+Another syntax error in the package holds every block back until it is
+corrected.
+
 ## What it applies and what it leaves
 
 | Diagnostic has | `agl fix` | `agl fix --review` |

@@ -6,21 +6,21 @@ pub type A =
 pub type B =
   | High(n: Int)
 
-impl Show for A {
-  fn show(self) -> String {
-    match self {
-      Low(n) => f"low {n}",
-    }
+pub fn A.show(self) -> String {
+  match self {
+    Low(n) => f"low {n}",
   }
 }
 
-impl Show for B {
-  fn show(self) -> String {
-    match self {
-      High(n) => f"high {n}",
-    }
+impl Show for A
+
+pub fn B.show(self) -> String {
+  match self {
+    High(n) => f"high {n}",
   }
 }
+
+impl Show for B
 
 fn c(n: Int) -> Result<Int, A | B> {
   if n > 2 {

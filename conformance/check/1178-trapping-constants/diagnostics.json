@@ -41,7 +41,7 @@
     "code": "type-constant-traps",
     "docs": "agl explain type-constant-traps",
     "fixes": [],
-    "message": "the initializer of `checked` traps with Assertion: n must be positive, at src/main.agl:35:3",
+    "message": "the initializer of `checked` traps with Assertion: n must be positive, at src/main.agl:33:3",
     "related": [],
     "severity": "error",
     "span": {
@@ -79,7 +79,7 @@
     "code": "type-constant-traps",
     "docs": "agl explain type-constant-traps",
     "fixes": [],
-    "message": "the initializer of `runaway` traps with StackOverflow: more than 2000 calls deep, at src/main.agl:52:3",
+    "message": "the initializer of `runaway` traps with StackOverflow: more than 2000 calls deep, at src/main.agl:50:3",
     "related": [],
     "severity": "error",
     "span": {
@@ -117,7 +117,7 @@
     "code": "type-constant-traps",
     "docs": "agl explain type-constant-traps",
     "fixes": [],
-    "message": "the initializer of `grown` traps with OutOfMemory: the heap passed its limit of 16 MiB, at src/main.agl:58:9",
+    "message": "the initializer of `grown` traps with OutOfMemory: the heap passed its limit of 16 MiB, at src/main.agl:56:9",
     "related": [],
     "severity": "error",
     "span": {
@@ -136,18 +136,18 @@
     "code": "type-constant-traps",
     "docs": "agl explain type-constant-traps",
     "fixes": [],
-    "message": "the initializer of `Grid.side` traps with Assertion: n must be positive, at src/main.agl:35:3",
+    "message": "the initializer of `Grid.side` traps with Assertion: n must be positive, at src/main.agl:33:3",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
-        "line": 25
+        "col": 33,
+        "line": 24
       },
       "file": "src/main.agl",
       "start": {
-        "col": 19,
-        "line": 25
+        "col": 22,
+        "line": 24
       }
     }
   },
@@ -155,18 +155,18 @@
     "code": "type-constant-traps",
     "docs": "agl explain type-constant-traps",
     "fixes": [],
-    "message": "the initializer of `big` traps with Overflow: the result does not fit `Int`, at src/main.agl:64:3",
+    "message": "the initializer of `big` traps with Overflow: the result does not fit `Int`, at src/main.agl:62:3",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 26,
-        "line": 32
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 32
+        "line": 30
       }
     }
   }

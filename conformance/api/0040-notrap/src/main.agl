@@ -14,9 +14,9 @@ pub fn limited() -> Int { limit }
 
 pub type Money = { cents: Int }
 
-impl Show for Money {
-  fn show(self) -> String { f"{checked(self.cents)}" }
-}
+pub fn Money.show(self) -> String { f"{checked(self.cents)}" }
+
+impl Show for Money
 
 @notrap
 pub fn same<T: Show>(x: T) -> T { x }
@@ -32,12 +32,10 @@ pub fn caller() -> Int {
   limited()
 }
 
-impl Money {
-  @deprecated
-  @notrap
-  pub fn whole(self) -> Int {
-    self.cents
-  }
+@deprecated
+@notrap
+pub fn Money.whole(self) -> Int {
+  self.cents
 }
 
 pub foreign resource type Stream = "ZSTD_freeCStream"

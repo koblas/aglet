@@ -1,77 +1,259 @@
 [
   {
-    "code": "call-type-argument-mismatch",
-    "docs": "agl explain call-type-argument-mismatch",
-    "fixes": [],
-    "message": "`Ord.cmp` takes no type arguments, and this gives 1",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "a.cmp",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 25
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 25
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "call `cmp` on its receiver"
+      }
+    ],
+    "message": "`cmp` is a method of `Grade`: call it on its receiver, `x.cmp(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 25,
-        "line": 37
+        "col": 18,
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
-        "col": 18,
-        "line": 37
+        "col": 15,
+        "line": 25
       }
     }
   },
   {
-    "code": "call-type-argument-mismatch",
-    "docs": "agl explain call-type-argument-mismatch",
-    "fixes": [],
-    "message": "`Ord.cmp` takes no type arguments, and this gives 2",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "a.cmp",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 26
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 36,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 26
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "call `cmp` on its receiver"
+      }
+    ],
+    "message": "`cmp` is a method of `Grade`: call it on its receiver, `x.cmp(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
-        "line": 38
+        "col": 18,
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
-        "col": 18,
-        "line": 38
+        "col": 15,
+        "line": 26
       }
     }
   },
   {
-    "code": "call-type-argument-mismatch",
-    "docs": "agl explain call-type-argument-mismatch",
-    "fixes": [],
-    "message": "`Conv.conv` takes no type arguments, and this gives 1",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b.conv",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 34
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 34
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "call `conv` on its receiver"
+      }
+    ],
+    "message": "`conv` is a method of `Box`: call it on its receiver, `x.conv(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 46
-      },
-      "file": "src/main.agl",
-      "start": {
         "col": 12,
-        "line": 46
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 34
       }
     }
   },
   {
-    "code": "call-type-argument-mismatch",
-    "docs": "agl explain call-type-argument-mismatch",
-    "fixes": [],
-    "message": "`Labeled.labeled` takes no type arguments, and this gives 1",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Pack.labeled",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 52
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 48,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 37,
+                "line": 52
+              }
+            }
+          }
+        ],
+        "title": "write `Pack.labeled`"
+      }
+    ],
+    "message": "`Labeled.labeled` here is `Pack.labeled`: write it through the type",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 48,
-        "line": 65
+        "col": 37,
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
-        "col": 37,
-        "line": 65
+        "col": 30,
+        "line": 52
       }
     }
   },
@@ -87,12 +269,12 @@
             "span": {
               "end": {
                 "col": 12,
-                "line": 75
+                "line": 62
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 75
+                "line": 62
               }
             }
           },
@@ -101,12 +283,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 75
+                "line": 62
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 75
+                "line": 62
               }
             }
           }
@@ -120,12 +302,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 75
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 75
+        "line": 62
       }
     }
   }

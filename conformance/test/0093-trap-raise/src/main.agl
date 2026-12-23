@@ -23,11 +23,13 @@ pub fn present(n: Option<Int>, trap: Trap) -> Int {
   return v + 1
 }
 
-// A package interface on `Trap` stands beside `raise` and the fields.
-pub interface Brief {
-  fn brief(self) -> String
+// A package interface that `Trap`'s own `raise` meets.
+pub interface Raise {
+  fn raise(self) -> Never
 }
 
-impl Brief for Trap {
-  fn brief(self) -> String { f"{self.message.len()} at {self.location}" }
+impl Raise for Trap
+
+pub fn end<T: Raise>(x: T) -> Int {
+  x.raise()
 }

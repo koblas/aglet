@@ -6,23 +6,23 @@ module app
 // implements the interface.
 type Tag = String len 1..=10
 
-impl Add for Tag {
-  fn add(self, other: Tag) -> Tag { self }
-}
+fn Tag.add(self, other: Tag) -> Tag { self }
 
-impl Sub for Tag {
-  fn sub(self, other: Tag) -> Tag { self }
-}
+impl Add for Tag
 
-impl Mul for Tag {
-  fn mul(self, other: Tag) -> Tag { self }
-}
+fn Tag.sub(self, other: Tag) -> Tag { self }
+
+impl Sub for Tag
+
+fn Tag.mul(self, other: Tag) -> Tag { self }
+
+impl Mul for Tag
 
 type Batch = List<Int> len 1..=3
 
-impl Ord for Batch {
-  fn cmp(self, other: Batch) -> Ordering { Equal }
-}
+fn Batch.cmp(self, other: Batch) -> Ordering { Equal }
+
+impl Ord for Batch
 
 // The use has one root cause, the impl: no second diagnostic here.
 fn joined(a: Tag; b: Tag) -> String { f"{a + b}" }
@@ -33,18 +33,17 @@ interface Weigh {
   fn weight(self) -> Int
 }
 
-impl Weigh for Batch {
-  fn weight(self) -> Int {
-    self.len()
-  }
+fn Batch.weight(self) -> Int {
+  self.len()
 }
 
-// A refinement of a refinement is a refinement too.
+impl Weigh for Batch
+
+// A refinement of a refinement is a refinement too, and the methods of its
+// base do not make its line right.
 type Short = Tag len 1..=5
 
-impl Mul for Short {
-  fn mul(self, other: Short) -> Short { self }
-}
+impl Mul for Short
 
 // Every use of a rejected impl's interface at the refinement has the
 // same root cause: operators, the interface's methods and its bounds at
@@ -65,16 +64,16 @@ fn shorter(s: Short; t: Short) -> String { f"{s + t}{s.add(t)}" }
 // A refinement whose base does not resolve has that one error.
 type W = Missing len 1..=3
 
-impl Add for W {
-  fn add(self, other: W) -> W { self }
-}
+fn W.add(self, other: W) -> W { self }
+
+impl Add for W
 
 // A generic refinement: the newtype keeps its parameters.
 type NE<T> = List<T> len 1..=3
 
-impl<T> Ord for NE<T> {
-  fn cmp(self, other: NE<T>) -> Ordering { Equal }
-}
+fn NE<T>.cmp(self, other: NE<T>) -> Ordering { Equal }
+
+impl<T> Ord for NE<T>
 
 // Only the rejected impl's interface is quiet: `Batch` has no `Add`, and
 // `Tag` no `nope`.

@@ -1,7 +1,7 @@
 # Generics
 
-A function, a type or an `impl` block takes type parameters, written in
-`<...>` after its name. A bound on a parameter states what the body may do
+A function or a type takes type parameters, written in `<...>` after its
+name. A bound on a parameter states what the body may do
 with a value of that type.
 
 ```rust title="AGL"
@@ -23,16 +23,15 @@ fn index_of<T: Data>(items: List<T>, target: T) -> Option<Natural> {
 // A type takes type parameters too.
 type Stack<T> = { items: List<T> }
 
-// So does an `impl`. These methods exist for every `Stack<T>`. `T` has no
-// bound, so the bodies can only copy, store and pass on a `T`.
-impl<T> Stack<T> {
-  fn push(mut self, item: T) {
-    self.items.push(item)
-  }
+// A method lists the parameters of its type after the type's name. These
+// exist for every `Stack<T>`. `T` has no bound, so the bodies can only
+// copy, store and pass on a `T`.
+fn Stack<T>.push(mut self, item: T) {
+  self.items.push(item)
+}
 
-  fn pop(mut self) -> Option<T> {
-    self.items.pop()
-  }
+fn Stack<T>.pop(mut self) -> Option<T> {
+  self.items.pop()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

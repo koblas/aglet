@@ -1,0 +1,42 @@
+module app
+
+// A refinement has the methods of every level of its base chain, those of
+// the library's `String` included (DOC-SPEC 5), so an `impl` line on `Word`
+// may rely on `String.len`: no `len` of its own is needed, and none is
+// allowed. Two interfaces that ask for `len` are served by the one method,
+// at `Word` and at the refinement below it.
+interface Lenny {
+  fn len(self) -> Natural
+}
+
+interface Measure {
+  fn len(self) -> Natural
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Lenny for Word
+
+impl Measure for Word
+
+fn base_len(w: Word) -> Int {
+  w.len()
+}
+
+fn base_len_two_levels(w: LongWord) -> Int {
+  w.len()
+}
+
+fn bounded<T: Lenny>(x: T) -> Int {
+  x.len()
+}
+
+fn measured<T: Lenny + Measure>(x: T) -> Int {
+  x.len()
+}
+
+fn through_bound(w: Word, l: LongWord) -> Int {
+  bounded(w) + bounded(l) + measured(l)
+}

@@ -3,11 +3,9 @@ module app
 // Declares `requires`, so E0500 applies (design 043).
 resource type Handle requires close = { fd: Int }
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) { todo }
-}
+fn Handle.close(take self) { todo }
 
 fn open() -> Handle { todo }
 
@@ -90,24 +88,24 @@ fn firsts(hs: List<Handle>) -> Int {
 // (decision MC-11).
 type Bundle = { handle: Handle, size: Int }
 
-impl Bundle {
-  fn release(take self) -> Int {
-    self.handle.close()
-    return self.size
-  }
+fn Bundle.release(take self) -> Int {
+  self.handle.close()
+  return self.size
 }
 
 type Shape =
   | Held(h: Handle)
   | Bare
 
-impl Shape {
-  fn finish(take self) -> Int { 1 }
+fn Shape.finish(take self) -> Int { 1 }
+
+interface Shut {
+  fn shut(self) -> Int
 }
 
-impl Box<Box<Handle>> {
-  fn shut(take self) -> Int { todo }
-}
+fn Box<T>.shut(self) -> Int { 0 }
+
+impl Shut for Box<Box<Handle>>
 
 // One report each: written beside its constructor, in a `var`, and a
 // tuple field of a plain type.

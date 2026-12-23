@@ -9,15 +9,15 @@ type Entry = { count: Int, tags: List<String> }
 // Ordered by `rank` first, highest first, then by name: not field order.
 type Card = { name: String, rank: Int }
 
-impl Ord for Card {
-  fn cmp(self, other: Card) -> Ordering {
-    let by_rank = other.rank.cmp(self.rank)
-    if by_rank != Equal {
-      return by_rank
-    }
-    return self.name.cmp(other.name)
+fn Card.cmp(self, other: Card) -> Ordering {
+  let by_rank = other.rank.cmp(self.rank)
+  if by_rank != Equal {
+    return by_rank
   }
+  return self.name.cmp(other.name)
 }
+
+impl Ord for Card
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let z = args.len()

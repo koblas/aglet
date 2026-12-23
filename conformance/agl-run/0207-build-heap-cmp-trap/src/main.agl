@@ -7,15 +7,15 @@ import std.task
 // heap stays as it was (decision LNK-15), and nothing it held is lost.
 type Key = { n: Int, name: String, bad: Bool }
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    if self.bad || other.bad {
-      let edge = 9223372036854775807
-      return (edge + self.n + other.n + 1).cmp(0)
-    }
-    return self.n.cmp(other.n)
+fn Key.cmp(self, other: Key) -> Ordering {
+  if self.bad || other.bad {
+    let edge = 9223372036854775807
+    return (edge + self.n + other.n + 1).cmp(0)
   }
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Key
 
 fn good(n: Int) -> Key {
   Key(n: n, name: f"k{n}", bad: false)

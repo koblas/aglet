@@ -8,14 +8,14 @@ import std.stream
 
 pub resource type Cancels = { n: Int }
 
-impl stream.Sink for Cancels {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return Err(Cancelled)
-  }
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
+pub fn Cancels.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return Err(Cancelled)
 }
+pub fn Cancels.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
+}
+
+impl stream.Sink for Cancels
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let w = stream.Writer.over(take Cancels(0))

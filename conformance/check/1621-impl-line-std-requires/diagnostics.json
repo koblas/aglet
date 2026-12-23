@@ -1,0 +1,40 @@
+[
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`rand.Seeded.int` has a `requires` clause that `Draw.int` does not have: a caller through `Draw` cannot see the clause, so wrap `rand.Seeded` in a newtype whose own `int` checks the condition",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`rand.Secure.int` has a `requires` clause that `Pick.int` does not have: a caller through `Pick` cannot see the clause, so wrap `rand.Secure` in a newtype whose own `int` checks the condition",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 20
+      }
+    }
+  }
+]

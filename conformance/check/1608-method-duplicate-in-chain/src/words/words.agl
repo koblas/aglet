@@ -1,0 +1,9 @@
+module app.words
+
+pub type Word = String len 1..=9
+
+pub fn Word.first(self) -> Int {
+  self.inner()
+}
+
+fn Word.inner(self) -> Int { 1 }

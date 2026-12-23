@@ -123,12 +123,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 63
+        "line": 61
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 63
+        "line": 61
       }
     }
   },
@@ -136,18 +136,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Pct` does not implement `Add`, which the `impl` behind `total` needs of its `T`: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
+    "message": "`Pct` does not implement `Add`, which `Pair<T>.total` needs of `T`: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 17,
-        "line": 64
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 64
+        "line": 62
       }
     }
   },
@@ -158,12 +158,12 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 70
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 70
+            "line": 68
           }
         }
       }
@@ -179,12 +179,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -199,12 +199,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -228,12 +228,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 70
+        "line": 68
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 70
+        "line": 68
       }
     }
   },
@@ -244,12 +244,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 76
+            "line": 74
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 76
+            "line": 74
           }
         }
       }
@@ -265,12 +265,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 76
+                "line": 74
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 76
+                "line": 74
               }
             }
           }
@@ -285,12 +285,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 76
+                "line": 74
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 76
+                "line": 74
               }
             }
           }
@@ -314,98 +314,66 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 76
+        "line": 74
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 76
+        "line": 74
       }
     }
   },
   {
-    "because": [
-      {
-        "message": "`Sub.sub` returns `Int`",
-        "span": {
-          "end": {
-            "col": 16,
-            "line": 80
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 3,
-            "line": 80
-          }
-        }
-      }
-    ],
-    "code": "contract-refinement-not-proved",
-    "docs": "agl explain contract-refinement-not-proved",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
-            "replace": "Neg.of(Sub.sub(n, n))",
+            "replace": "n.sub",
             "span": {
               "end": {
-                "col": 16,
-                "line": 80
+                "col": 10,
+                "line": 79
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 80
+                "line": 79
               }
             }
-          }
-        ],
-        "title": "check it with `Neg.of`, which returns an `Option<Neg>`"
-      },
-      {
-        "applicability": "review",
-        "edits": [
+          },
           {
-            "replace": "Sub.sub(n, n).clamp(low: -5, high: -1)",
+            "replace": "",
             "span": {
               "end": {
-                "col": 16,
-                "line": 80
+                "col": 14,
+                "line": 79
               },
               "file": "src/main.agl",
               "start": {
-                "col": 3,
-                "line": 80
+                "col": 11,
+                "line": 79
               }
             }
           }
         ],
-        "title": "clamp it into `Neg`"
+        "title": "call `sub` on its receiver"
       }
     ],
-    "known": [
-      {
-        "expr": "Sub.sub(n, n)",
-        "range": ".."
-      }
-    ],
-    "message": "`Sub.sub(n, n)` may lie outside -5..=-1",
-    "needed": {
-      "for": "`Neg`",
-      "range": "-5..=-1"
-    },
+    "message": "`sub` is a method of `Neg`: call it on its receiver, `x.sub(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 80
+        "col": 10,
+        "line": 79
       },
       "file": "src/main.agl",
       "start": {
-        "col": 3,
-        "line": 80
+        "col": 7,
+        "line": 79
       }
     }
   },
@@ -419,12 +387,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 87
+        "line": 86
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 87
+        "line": 86
       }
     }
   }

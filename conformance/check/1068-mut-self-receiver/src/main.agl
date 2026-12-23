@@ -8,22 +8,20 @@ type Holder = { counter: Counter }
 
 let start: Counter = Counter(0)
 
-impl Counter {
-  let zero: Counter = Counter(0)
+let Counter.zero: Counter = Counter(0)
 
-  fn bump(mut self) {
-    self.count = self.count + 1
-  }
+fn Counter.bump(mut self) {
+  self.count = self.count + 1
+}
 
-  fn finish(take self) -> Int {
-    self.bump()
-    return self.count
-  }
+fn Counter.finish(take self) -> Int {
+  self.bump()
+  return self.count
+}
 
-  fn peek(self) -> Int {
-    self.bump()
-    return self.count
-  }
+fn Counter.peek(self) -> Int {
+  self.bump()
+  return self.count
 }
 
 fn make() -> Counter {
@@ -84,20 +82,16 @@ fn captured_let() -> Int {
 
 type Light = | Red | Green
 
-impl Light {
-  fn toggle(mut self) {
-    self = Green
-  }
+fn Light.toggle(mut self) {
+  self = Green
 }
 
-impl Holder {
-  fn later(self) -> Int {
-    let f = fn(x: Int) -> Int {
-      self.counter.bump()
-      return x
-    }
-    return f(1)
+fn Holder.later(self) -> Int {
+  let f = fn(x: Int) -> Int {
+    self.counter.bump()
+    return x
   }
+  return f(1)
 }
 
 fn lit() -> Int {

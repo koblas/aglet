@@ -1,0 +1,138 @@
+[
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "interface `Hid` is private to this module, but function `name` is `pub` and shows it to modules that cannot name it: mark `Hid` `pub`, or make function `name` private",
+    "related": [
+      {
+        "message": "`Hid` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "interface `Lost` is private to this module, but function `count` is `pub` and shows it to modules that cannot name it: mark `Lost` `pub`, or make function `count` private",
+    "related": [
+      {
+        "message": "`Lost` is declared here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "type `Own` is private to this module, but function `count` is `pub` and shows it to modules that cannot name it: mark `Own` `pub`, or make function `count` private",
+    "related": [
+      {
+        "message": "`Own` is declared here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "interface `Hid` is private to this module, but function `show` is `pub` and shows it to modules that cannot name it: mark `Hid` `pub`, or make function `show` private",
+    "related": [
+      {
+        "message": "`Hid` is declared here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 51
+      }
+    }
+  }
+]

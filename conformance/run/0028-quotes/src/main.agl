@@ -10,37 +10,33 @@ import quotes.pricing
 
 pub type Money = { cents: Int }
 
-impl Money {
-  fn usd(dollars: Int) -> Money {
-    Money(dollars * 100)
-  }
-
-  fn percent(self, pct: Int) -> Money {
-    Money(self.cents * pct / 100)
-  }
+fn Money.usd(dollars: Int) -> Money {
+  Money(dollars * 100)
 }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering {
-    self.cents.cmp(other.cents)
-  }
+fn Money.percent(self, pct: Int) -> Money {
+  Money(self.cents * pct / 100)
 }
 
-impl Show for Money {
-  fn show(self) -> String { f"{self.cents} cents" }
+pub fn Money.cmp(self, other: Money) -> Ordering {
+  self.cents.cmp(other.cents)
 }
+
+impl Ord for Money
+
+pub fn Money.show(self) -> String { f"{self.cents} cents" }
+
+impl Show for Money
 
 pub type Sku = { code: String }
 
 pub type BadSku = | BadSku
 
-impl Sku {
-  fn parse(text: String) -> Result<Sku, BadSku> {
-    if text.starts_with("A-") {
-      return Ok(Sku(text))
-    }
-    return Err(BadSku)
+fn Sku.parse(text: String) -> Result<Sku, BadSku> {
+  if text.starts_with("A-") {
+    return Ok(Sku(text))
   }
+  return Err(BadSku)
 }
 
 pub type Deps = { inventory: inventory.Service, pricing: pricing.Service<Money> }

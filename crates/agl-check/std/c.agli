@@ -6,5 +6,4 @@ module std.c
 pub type Size = new UInt64
 pub opaque type Str
 
-impl Str
 Str.of(text: String) -> Option<Str>

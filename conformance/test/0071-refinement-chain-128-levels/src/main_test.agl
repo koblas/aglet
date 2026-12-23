@@ -5,7 +5,7 @@ import std.json
 fn test_member_calls(t: Test) {
   let w: T127 = 21
   t.equal(w.name(), want: "t0 21")
-  t.equal(w.twice(), want: 42)
+  t.equal(w.abs(), want: 21)
   t.equal(w.show(), want: "21")
 }
 
@@ -17,7 +17,7 @@ fn test_of(t: Test) {
 fn test_bounds(t: Test) {
   let w: T127 = 21
   t.equal(g(w), want: "t0 21")
-  t.equal(h(w), want: 42)
+  t.equal(h(w), want: 21)
 }
 
 fn test_codec(t: Test) {

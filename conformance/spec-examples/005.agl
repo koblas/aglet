@@ -10,6 +10,6 @@ pub interface Ord {
   }
 }
 
-impl Ord for Version {
-  fn cmp(self, other: Version) -> Ordering { todo }
-}
+pub fn Version.cmp(self, other: Version) -> Ordering { todo }
+
+impl Ord for Version

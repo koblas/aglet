@@ -4,8 +4,8 @@ import std.json
 
 pub type K<T> = new T
 
-impl<T: Json> Show for K<T> {
-  fn show(self) -> String {
-    json.encode(self.value)
-  }
+pub fn K<T: Json>.show(self) -> String {
+  json.encode(self.value)
 }
+
+impl<T: Json> Show for K<T>

@@ -15,19 +15,19 @@ type Pair = { a: Id, b: Name }
 
 pub type Rank = new Int
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.value.cmp(self.value)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.value.cmp(self.value)
 }
+
+impl Ord for Rank
 
 pub type Money = new Int
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money {
-    Money(self.value + other.value)
-  }
+pub fn Money.add(self, other: Money) -> Money {
+  Money(self.value + other.value)
 }
+
+impl Add for Money
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let i = Id(7 + args.len())

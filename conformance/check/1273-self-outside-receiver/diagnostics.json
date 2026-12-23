@@ -3,7 +3,7 @@
     "code": "name-self-misplaced",
     "docs": "agl explain name-self-misplaced",
     "fixes": [],
-    "message": "`self` is a receiver only in a method of an `impl` or an interface: give this parameter a name and a type",
+    "message": "`self` is a receiver only in a method, as in `fn Order.total(self)`: name the type before the function, or give this parameter a name and a type",
     "related": [],
     "severity": "error",
     "span": {
@@ -27,13 +27,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 28,
-        "line": 13
+        "col": 32,
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
-        "line": 13
+        "col": 28,
+        "line": 12
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 31,
-        "line": 19
+        "line": 17
       },
       "file": "src/main.agl",
       "start": {
         "col": 27,
-        "line": 19
+        "line": 17
       }
     }
   }

@@ -6241,7 +6241,7 @@ mod tests {
     #[test]
     fn a_literal_that_takes_a_resource_sets_taken_before_anything_unwinds() {
         let (_, ir) = emit(
-            "resource type Up requires finish = { name: String, parts: List<String> }\n\nimpl Up {\n  fn finish(take self) -> Int {\n    self.name.len()\n  }\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let u = Up(name: f\"a{args.len()}\", parts: [])\n  let n = io.group(fn(g) { u.finish() })\n  io.console.print(f\"{n}\")?\n  return Ok(())\n}\n",
+            "resource type Up requires finish = { name: String, parts: List<String> }\n\nfn Up.finish(take self) -> Int {\n  self.name.len()\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  let u = Up(name: f\"a{args.len()}\", parts: [])\n  let n = io.group(fn(g) { u.finish() })\n  io.console.print(f\"{n}\")?\n  return Ok(())\n}\n",
         );
         let ir = ir.unwrap();
         let lam = ir
@@ -6608,30 +6608,30 @@ mod tests {
 
 pub resource type Src = { n: Int, tag: String }
 
-impl stream.Source for Src {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.n = self.n + 1
-    if self.n > 2 {
-      return Ok(None)
-    }
-    buffer = f"{self.tag}\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Src.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.n = self.n + 1
+  if self.n > 2 {
+    return Ok(None)
   }
+  buffer = f"{self.tag}\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Src
 
 pub resource type Snk = { n: Int }
 
-impl stream.Sink for Snk {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
+pub fn Snk.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
 }
+
+pub fn Snk.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
+}
+
+impl stream.Sink for Snk
 
 fn count<S: stream.Source>(r: stream.Reader<S>) -> Int {
   match r.read_line() {

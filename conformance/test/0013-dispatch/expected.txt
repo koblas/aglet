@@ -1,5 +1,5 @@
 ok    app.test_calls_through_a_bound
-ok    app.test_interface_paths_pick_the_interface
+ok    app.test_two_bounds_order_apart
 ok    app.test_conditional_impls
 ok    app.test_show_through_a_bound
 ok    app.test_user_operators

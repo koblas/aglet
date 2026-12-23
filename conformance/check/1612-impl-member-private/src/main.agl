@@ -1,0 +1,58 @@
+module app
+
+import app.shapes
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub interface Titled {
+  fn name(self) -> String
+}
+
+interface Hidden {
+  fn secret(self) -> Int
+}
+
+// Both are `pub`: one report at each line that relies on the method.
+pub type Dog = { tag: String }
+
+fn Dog.name(self) -> String {
+  self.tag
+}
+
+impl Named for Dog
+
+// The interface is private, so a private method of the type's own module is
+// enough, but not one of another module.
+fn Dog.secret(self) -> Int { 1 }
+
+impl Hidden for Dog
+
+impl Hidden for shapes.Square
+
+// The type is private.
+type Cat = { tag: String }
+
+fn Cat.name(self) -> String {
+  self.tag
+}
+
+impl Titled for Cat
+
+impl Named for Cat
+
+impl Named for shapes.Square
+
+// A `pub` method is a `pub` item, so its signature shows no private type.
+pub interface Conv<A> {
+  fn conv(self) -> A
+}
+
+pub fn Dog.conv(self) -> Cat {
+  Cat(self.tag)
+}
+
+impl Conv<Cat> for Dog
+
+fn main() -> Int { 1 }

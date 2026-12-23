@@ -124,11 +124,11 @@ import std.string
 type Job = { due: Int, name: String }
 
 // `Heap` orders its items by `Ord`: here the smallest `due` leaves first.
-impl Ord for Job {
-  fn cmp(self, other: Job) -> Ordering {
-    self.due.cmp(other.due)
-  }
+fn Job.cmp(self, other: Job) -> Ordering {
+  self.due.cmp(other.due)
 }
+
+impl Ord for Job
 
 // The largest sum of `size` readings in a row. The window is a queue: a
 // reading enters at the back and leaves at the front.

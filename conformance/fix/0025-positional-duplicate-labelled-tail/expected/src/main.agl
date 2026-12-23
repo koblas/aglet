@@ -2,10 +2,8 @@ module app
 
 pub type Grid = { cols: Int }
 
-impl Grid {
-  pub fn cell(self, row: Int; col: Int) -> Int {
-    row * self.cols + col
-  }
+pub fn Grid.cell(self, row: Int; col: Int) -> Int {
+  row * self.cols + col
 }
 
 pub fn window(

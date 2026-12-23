@@ -2,7 +2,7 @@
 
 # `syntax` diagnostics
 
-The `syntax` area covers the grammar: delimiters, ranges, loop labels, declarations. It has 29 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `syntax` area covers the grammar: delimiters, ranges, loop labels, declarations. It has 30 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `syntax-token-unexpected` { #syntax-token-unexpected }
 
@@ -181,6 +181,20 @@ A `guard let Some(...)` has no error to name, so its `else` takes a block only.
 **Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
 
 **Look it up.** `agl explain syntax-guard-error-forbidden`
+
+## `syntax-impl-block-forbidden` { #syntax-impl-block-forbidden }
+
+`impl` with a block, or with no interface
+
+An `impl` is one line, `impl Interface for Type`: it says that the type has the interface, and holds no code. A method, an associated function or a constant of a type is a top-level item that names the type before the dot, `fn Money.usd(self)` or `let Money.zero: Money`. On a generic type the owner lists the parameters, `fn Pair<T: Show>.show(self)`.
+
+**Example.** `impl Show for Money { fn show(self) -> String { ... } }`, or `impl Money { ... }`.
+
+**Fix.** `fn Money.show(self) -> String { ... }`, then `impl Show for Money` on its own line. The safe fix rewrites a block whose meaning stays the same; for any other the message says why it is left.
+
+**Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
+
+**Look it up.** `agl explain syntax-impl-block-forbidden`
 
 ## `syntax-delimiter-not-closed` { #syntax-delimiter-not-closed }
 

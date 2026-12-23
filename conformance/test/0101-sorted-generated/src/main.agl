@@ -5,11 +5,11 @@ import std.collections
 pub type Rank = { n: Int, label: String }
 
 // The largest first, and the label left out.
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.n.cmp(self.n)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.n.cmp(self.n)
 }
+
+impl Ord for Rank
 
 pub type Book = {
   pages: collections.SortedMap<Int, List<String>>,

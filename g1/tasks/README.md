@@ -83,7 +83,7 @@ and checks that it compiles against the hidden tests and fails all of them.
   before `->`; `g1/check.py` finds where a signature ends from that.
 - **Band 4.** Every function the hidden tests call takes three or more parameters where the task
   allows, with several of one type, and the reference calls it from more than one place. A
-  method goes in the AGL block inside its `impl` block, one signature per line. The prose of a band 4
+  method goes in the AGL block as `fn Type.name(self, …)`, one signature per line. The prose of a band 4
   prompt names each function with its parameters unlabelled, for both languages, so a call
   quoted there (`to_minutes(9, 30)`) is not always AGL's call form: the signature block is.
 - **Band 3.** AGL code takes `io: Io` (or one part: `console: Console`, `clock: Clock`) and the

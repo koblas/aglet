@@ -8,10 +8,8 @@ import std.time
 // its resource on the `?` exit. A cancelled task cannot print, so it logs.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 fn hold(io: Io, u: take Upload, wait: Int) -> Result<Int, Cancelled> {

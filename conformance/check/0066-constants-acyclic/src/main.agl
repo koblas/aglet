@@ -11,11 +11,9 @@ let extra: Int = base * limits.cap
 
 type Grid = { w: Int }
 
-impl Grid {
-  let side: Int = base + 1
+let Grid.side: Int = base + 1
 
-  let area: Int = Grid.side * Grid.side
-}
+let Grid.area: Int = Grid.side * Grid.side
 
 // A function the initializer calls may read other constants, recurse,
 // and call a function that reads the constant, so long as nothing it

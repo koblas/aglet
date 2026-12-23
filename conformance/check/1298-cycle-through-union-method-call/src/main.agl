@@ -12,17 +12,17 @@ type Crate = { n: Int }
 
 type Bag = { n: Int }
 
-impl Sized for Crate {
-  fn size(self) -> Int {
-    stacked + self.n
-  }
+fn Crate.size(self) -> Int {
+  stacked + self.n
 }
 
-impl Sized for Bag {
-  fn size(self) -> Int {
-    self.n
-  }
+impl Sized for Crate
+
+fn Bag.size(self) -> Int {
+  self.n
 }
+
+impl Sized for Bag
 
 fn measure(r: Result<Int, Crate | Bag>) -> Int {
   match r {

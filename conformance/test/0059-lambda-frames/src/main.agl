@@ -100,11 +100,9 @@ pub fn three_levels(k: Int) -> Int {
 
 pub type Box = { n: Int }
 
-impl Box {
-  // `self` read inside a method's lambda.
-  pub fn scaled(self, xs: List<Int>) -> List<Int> {
-    xs.map(fn(x) { x * self.n })
-  }
+// `self` read inside a method's lambda.
+pub fn Box.scaled(self, xs: List<Int>) -> List<Int> {
+  xs.map(fn(x) { x * self.n })
 }
 
 pub type Missing = { at: Int }
@@ -115,17 +113,17 @@ pub interface Code {
   fn code(self, base: Int) -> Int
 }
 
-impl Code for Missing {
-  fn code(self, base: Int) -> Int {
-    base + self.at
-  }
+pub fn Missing.code(self, base: Int) -> Int {
+  base + self.at
 }
 
-impl Code for Denied {
-  fn code(self, base: Int) -> Int {
-    base * self.by
-  }
+impl Code for Missing
+
+pub fn Denied.code(self, base: Int) -> Int {
+  base * self.by
 }
+
+impl Code for Denied
 
 // A call through an error union, with an argument, inside a lambda.
 pub fn codes(rs: List<Result<Int, Missing | Denied>>) -> List<Int> {

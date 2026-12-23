@@ -22,7 +22,7 @@ FAIL  app.test_a_deferred_check_fails
           got:  1
           want: 2
 FAIL  app.test_a_source_that_traps
-      src/main.agl:16:20: trap Overflow: the result does not fit `Int`
+      src/main.agl:15:18: trap Overflow: the result does not fit `Int`
 FAIL  app.test_a_source_that_lies
       returned Err(Failed("fill broke its contract"))
         return trace:

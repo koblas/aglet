@@ -24,12 +24,10 @@ pub fn decoded(s: String) -> Result<Set<Thing>, json.Error> {
 }
 
 interface Tag {
-  fn tag(self) -> Int
+  fn len(self) -> Natural
 }
 
-impl Tag for Set<Thing> {
-  fn tag(self) -> Int { 0 }
-}
+impl Tag for Set<Thing>
 
 // A capability or a resource as an element has its own E0440 or E0422,
 // and no E0240 besides.

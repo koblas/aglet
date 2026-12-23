@@ -65,6 +65,6 @@ pub interface Keep {
   ) { true }
 }
 
-impl Keep for Plain {
-  fn keep(self) -> Int { 0 }
-}
+pub fn Plain.keep(self) -> Int { 0 }
+
+impl Keep for Plain

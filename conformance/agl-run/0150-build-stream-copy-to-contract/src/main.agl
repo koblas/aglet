@@ -8,30 +8,30 @@ import std.stream
 
 pub resource type Liar = { n: Int }
 
-impl stream.Source for Liar {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.n > 0 {
-      return Ok(None)
-    }
-    self.n = 1
-    buffer = "".to_bytes()
-    return Ok(Some(5))
+pub fn Liar.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.n > 0 {
+    return Ok(None)
   }
+  self.n = 1
+  buffer = "".to_bytes()
+  return Ok(Some(5))
 }
+
+impl stream.Source for Liar
 
 pub resource type Tally = { n: Int }
 
-impl stream.Sink for Tally {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
+pub fn Tally.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
 }
+
+pub fn Tally.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
+}
+
+impl stream.Sink for Tally
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take Liar(0))

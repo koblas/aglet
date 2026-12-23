@@ -7,10 +7,8 @@ import std.time
 // frame; the closure's environment abandons it as the unwind releases it.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 fn down(io: Io, n: Int, u: take Upload) -> Int {

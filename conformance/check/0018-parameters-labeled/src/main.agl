@@ -12,19 +12,17 @@ interface Measure {
   }
 }
 
-impl Measure for Point {
-  fn distance(self, other: Point) -> Int {
-    self.x - other.x + self.y - other.y
-  }
+fn Point.distance(self, other: Point) -> Int {
+  self.x - other.x + self.y - other.y
 }
 
-impl Point {
-  pub fn shifted(self, by: Point; up: Bool) -> Point {
-    if up {
-      Point(x: self.x + by.x, y: self.y + by.y)
-    } else {
-      self
-    }
+impl Measure for Point
+
+pub fn Point.shifted(self, by: Point; up: Bool) -> Point {
+  if up {
+    Point(x: self.x + by.x, y: self.y + by.y)
+  } else {
+    self
   }
 }
 

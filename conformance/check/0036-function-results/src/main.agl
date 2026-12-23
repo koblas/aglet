@@ -6,12 +6,12 @@ interface Area {
   fn area(self) -> Int
 }
 
-impl Area for Point {
-  // A method with one expression returns it.
-  fn area(self) -> Int {
-    self.x * self.y
-  }
+// A method with one expression returns it.
+fn Point.area(self) -> Int {
+  self.x * self.y
 }
+
+impl Area for Point
 
 // One expression: its value is the result.
 fn double(n: Int) -> Int {

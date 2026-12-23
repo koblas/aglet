@@ -38,15 +38,11 @@ pub interface Keeper {
 // A `pub` method of a `pub` type.
 pub type Vault = { size: Int }
 
-impl Vault {
-  pub fn open(self) -> Secret {
-    Secret(self.size)
-  }
+pub fn Vault.open(self) -> Secret {
+  Secret(self.size)
 }
 
-impl Vault {
-  pub let empty: Secret = Secret(0)
-}
+pub let Vault.empty: Secret = Secret(0)
 
 // A bound's type arguments are part of the signature (decision GN-26),
 // an opaque type's included.

@@ -8,47 +8,47 @@ import std.stream
 // size in the error its `finish` gives, so both builds print the same.
 pub resource type Tally = { seen: String }
 
-impl stream.Sink for Tally {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.seen = f"{self.seen}{data.len()},"
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Err(stream.Failed(f"drains {self.seen}"))
-  }
+pub fn Tally.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.seen = f"{self.seen}{data.len()},"
+  return Ok(())
 }
+
+pub fn Tally.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Err(stream.Failed(f"drains {self.seen}"))
+}
+
+impl stream.Sink for Tally
 
 // A package sink holding a boxed writer, which it writes through and
 // finishes.
 pub resource type Relay requires finish = { out: stream.Writer<stream.Boxed>, n: Int }
 
-impl stream.Sink for Relay {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.n = self.n + 1
-    return self.out.write(data)
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return self.out.finish()
-  }
+pub fn Relay.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.n = self.n + 1
+  return self.out.write(data)
 }
+
+pub fn Relay.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return self.out.finish()
+}
+
+impl stream.Sink for Relay
 
 // Refuses a drain of exactly 8,192 bytes.
 pub resource type Picky = { n: Int }
 
-impl stream.Sink for Picky {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    if data.len() == 8192 {
-      return Err(stream.Failed("refused 8192"))
-    }
-    return Ok(())
+pub fn Picky.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  if data.len() == 8192 {
+    return Err(stream.Failed("refused 8192"))
   }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
+  return Ok(())
 }
+
+pub fn Picky.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
+}
+
+impl stream.Sink for Picky
 
 // Generic code over the sink of a writer it borrows.
 fn put<K: stream.Sink>(w: stream.Writer<K>, data: Bytes) -> Result<(), stream.Error | Cancelled> {

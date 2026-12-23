@@ -1878,6 +1878,8 @@ interface Named {
 }
 
 // At an `impl … for` slot.
+fn W<T>.name(self) -> String { "deep" }
+
 impl Named for W<
   W<
     W<
@@ -2136,14 +2138,13 @@ impl Named for W<
       >,
     >,
   >,
-> {
-  fn name(self) -> String { "deep" }
-}
+>
 
-// `Self` is the `impl`'s target: `W<Self>` over 128 nested `W`s is 129
+// `Self` is the owner, `W<T>`: `Self` under 128 nested `W`s is 129
 // levels, E0254 there, nothing at `y`.
-impl W<
-  W<
+fn W<T>.bad(
+  self,
+  y: W<
     W<
       W<
         W<
@@ -2270,7 +2271,9 @@ impl W<
                                                                                                                                                                                                                                                           W<
                                                                                                                                                                                                                                                             W<
                                                                                                                                                                                                                                                               W<
-                                                                                                                                                                                                                                                                Int,
+                                                                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                                                                  Self,
+                                                                                                                                                                                                                                                                >,
                                                                                                                                                                                                                                                               >,
                                                                                                                                                                                                                                                             >,
                                                                                                                                                                                                                                                           >,
@@ -2398,12 +2401,12 @@ impl W<
       >,
     >,
   >,
-> {
-  fn bad(self, y: W<Self>) -> String { y }
-}
+)
+  -> String
+{ y }
 
-impl Named for W<
-  W<
+fn W<T>.local(self) -> String {
+  let y: W<
     W<
       W<
         W<
@@ -2530,7 +2533,9 @@ impl Named for W<
                                                                                                                                                                                                                                                           W<
                                                                                                                                                                                                                                                             W<
                                                                                                                                                                                                                                                               W<
-                                                                                                                                                                                                                                                                Int,
+                                                                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                                                                  Self,
+                                                                                                                                                                                                                                                                >,
                                                                                                                                                                                                                                                               >,
                                                                                                                                                                                                                                                             >,
                                                                                                                                                                                                                                                           >,
@@ -2657,12 +2662,8 @@ impl Named for W<
         >,
       >,
     >,
-  >,
-> {
-  fn name(self) -> String {
-    let y: W<Self> = self
-    return y
-  }
+  > = self
+  return y
 }
 
 interface Conv<U> {
@@ -2670,6 +2671,8 @@ interface Conv<U> {
 }
 
 // In the `impl`'s header too.
+fn W<T>.conv(self) -> String { "x" }
+
 impl Conv<W<Self>> for W<
   W<
     W<
@@ -2926,9 +2929,7 @@ impl Conv<W<Self>> for W<
       >,
     >,
   >,
-> {
-  fn conv(self) -> String { "x" }
-}
+>
 
 // A type parameter written only inside a type too deep is not taken
 // for a resource: E0254 alone.

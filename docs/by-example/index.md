@@ -42,8 +42,8 @@ and every line of output here comes from running `agl`.
 ## Types
 
 - [Records](records.md): what Go writes as a struct.
-- [Methods](methods.md): `impl` and `self`.
-- [Interfaces](interfaces.md): a set of methods, provided by an `impl`.
+- [Methods](methods.md): `fn Type.name` and `self`.
+- [Interfaces](interfaces.md): a set of methods, declared with an `impl` line.
 - [Sum types](sum-types.md): a closed set of variants that carry data.
 - [Newtypes](newtypes.md): a distinct type over an existing one.
 - [Generics](generics.md): type parameters and bounds.

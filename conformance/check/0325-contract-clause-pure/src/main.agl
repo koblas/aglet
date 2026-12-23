@@ -5,13 +5,11 @@ module app
 // function values are pure.
 pub type Gauge = { level: Int }
 
-impl Gauge {
-  pub fn lower(self, by: Int) -> Gauge
-    requires by >= 0 && self.level > by
-    ensures result.level == old(self.level) - by
-  {
-    Gauge(self.level - by)
-  }
+pub fn Gauge.lower(self, by: Int) -> Gauge
+  requires by >= 0 && self.level > by
+  ensures result.level == old(self.level) - by
+{
+  Gauge(self.level - by)
 }
 
 pub fn apply(f: fn(Int) -> Int, x: Int) -> Int
@@ -49,11 +47,9 @@ pub fn keep<T>(x: T, n: Int) -> Int
 // lists finishing methods and is no contract clause.
 resource type Enc requires finish = { n: Int }
 
-impl Enc {
-  fn finish(take self) -> Int {
-    let Enc(n) = self
-    return n
-  }
+fn Enc.finish(take self) -> Int {
+  let Enc(n) = self
+  return n
 }
 
 // A resource made inside the clause by a pure call is not a name of one
@@ -68,10 +64,8 @@ pub fn opened(n: Int) -> Int
   requires open_tx(n).n > 0
 { n }
 
-impl Tx {
-  fn size(self) -> Int {
-    self.n
-  }
+fn Tx.size(self) -> Int {
+  self.n
 }
 
 pub fn opened_method(n: Int) -> Int

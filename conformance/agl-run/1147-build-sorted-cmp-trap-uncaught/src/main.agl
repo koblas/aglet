@@ -6,11 +6,11 @@ import std.collections
 // `cmp` it runs names the place the entries are walked.
 type Key = { n: Int }
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    (self.n + other.n).cmp(0)
-  }
+fn Key.cmp(self, other: Key) -> Ordering {
+  (self.n + other.n).cmp(0)
 }
+
+impl Ord for Key
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let s = collections.SortedSet.from([Key(9223372036854775807)])

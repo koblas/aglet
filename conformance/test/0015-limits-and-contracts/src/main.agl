@@ -181,14 +181,12 @@ fn parse_small(n: Int) -> Result<Int, Short>
 
 type Meter = { reading: Int }
 
-impl Meter {
-  fn advance(self, by: Int) -> Meter
-    requires by >= 0
-    requires self.reading < 1_000_000 && by < 1_000_000
-    ensures result.reading >= self.reading
-  {
-    Meter(self.reading + by)
-  }
+fn Meter.advance(self, by: Int) -> Meter
+  requires by >= 0
+  requires self.reading < 1_000_000 && by < 1_000_000
+  ensures result.reading >= self.reading
+{
+  Meter(self.reading + by)
 }
 
 // A constant is evaluated before any test, so no test's heap pays for it.

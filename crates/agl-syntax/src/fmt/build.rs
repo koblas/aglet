@@ -848,7 +848,7 @@ impl<'a> Builder<'a> {
                 close: Punct::RBrace,
                 spaced: true,
             },
-            K::ImplDecl | K::InterfaceDecl => Layout::Braced { blank: true },
+            K::InterfaceDecl => Layout::Braced { blank: true },
             K::MatchExpr | K::SelectExpr => Layout::Braced { blank: false },
             K::FnDecl => Layout::FnDecl,
             K::Lambda => Layout::Lambda,

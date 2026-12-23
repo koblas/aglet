@@ -2,9 +2,9 @@ module app
 
 pub type Bad = | Bad
 
-impl Show for Bad {
-  fn show(self) -> String { "bad" }
-}
+pub fn Bad.show(self) -> String { "bad" }
+
+impl Show for Bad
 
 fn base(n: Int) -> Result<Int, Bad> {
   if n == 0 {

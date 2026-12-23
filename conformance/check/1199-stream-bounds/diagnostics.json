@@ -22,7 +22,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Int` does not implement `stream.Source`, which the `impl` behind `stream.Reader.over` needs of its `S`: pass a type that implements `stream.Source`",
+    "message": "`Int` does not implement `stream.Source`, which `stream.Reader<S>.over` needs of `S`: pass a type that implements `stream.Source`",
     "related": [],
     "severity": "error",
     "span": {
@@ -79,37 +79,18 @@
     "code": "type-impl-member-missing",
     "docs": "agl explain type-impl-member-missing",
     "fixes": [],
-    "message": "`impl stream.Source for Empty` lacks `fill` that `stream.Source` declares",
+    "message": "`Empty` lacks `fill`, which `stream.Source` declares: a type implements an interface with its own methods, so add `fn Empty.fill`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 19,
-        "line": 23
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 23
-      }
-    }
-  },
-  {
-    "code": "type-impl-member-unknown",
-    "docs": "agl explain type-impl-member-unknown",
-    "fixes": [],
-    "message": "`stream.Source` declares no function `other`; an `impl stream.Source for …` holds only those it declares: move `other` to an inherent `impl`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
-        "line": 24
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 24
+        "line": 27
       }
     }
   }

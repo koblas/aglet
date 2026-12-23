@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 198
+        "line": 194
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 198
+        "line": 194
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 334
+        "line": 330
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 334
+        "line": 330
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 30,
-        "line": 469
+        "line": 465
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 469
+        "line": 465
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 604
+        "line": 600
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 604
+        "line": 600
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 740
+        "line": 736
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 740
+        "line": 736
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 880
+        "line": 876
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 880
+        "line": 876
       }
     }
   },
@@ -123,12 +123,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 1013
+        "line": 1009
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 1013
+        "line": 1009
       }
     }
   },
@@ -142,12 +142,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 1146
+        "line": 1142
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 1146
+        "line": 1142
       }
     }
   },
@@ -161,12 +161,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 1147
+        "line": 1143
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 1147
+        "line": 1143
       }
     }
   },
@@ -180,12 +180,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 1283
+        "line": 1279
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 1283
+        "line": 1279
       }
     }
   },
@@ -199,12 +199,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 1419
+        "line": 1415
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 1419
+        "line": 1415
       }
     }
   },
@@ -218,12 +218,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 1553
+        "line": 1549
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 1553
+        "line": 1549
       }
     }
   },
@@ -237,11 +237,30 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 1580
+        "line": 1576
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
+        "line": 1576
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 1580
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
         "line": 1580
       }
     }
@@ -256,31 +275,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 1584
+        "line": 1583
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 1584
-      }
-    }
-  },
-  {
-    "code": "type-refinement-chain-excessive",
-    "docs": "agl explain type-refinement-chain-excessive",
-    "fixes": [],
-    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 25,
-        "line": 1587
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 15,
-        "line": 1587
+        "line": 1583
       }
     }
   },
@@ -294,12 +294,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 1588
+        "line": 1584
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 1588
+        "line": 1584
       }
     }
   },
@@ -312,13 +312,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 1589
+        "col": 23,
+        "line": 1585
       },
       "file": "src/main.agl",
       "start": {
-        "col": 11,
-        "line": 1589
+        "col": 15,
+        "line": 1585
       }
     }
   },
@@ -332,12 +332,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 1591
+        "line": 1587
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 1591
+        "line": 1587
       }
     }
   },
@@ -351,12 +351,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 1593
+        "line": 1589
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 1593
+        "line": 1589
       }
     }
   },
@@ -370,12 +370,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 1593
+        "line": 1589
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 1593
+        "line": 1589
       }
     }
   },
@@ -389,12 +389,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 1730
+        "line": 1726
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 1730
+        "line": 1726
       }
     }
   },
@@ -408,12 +408,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 1731
+        "line": 1727
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 1731
+        "line": 1727
       }
     }
   },
@@ -427,12 +427,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 1732
+        "line": 1728
       },
       "file": "src/main.agl",
       "start": {
         "col": 27,
-        "line": 1732
+        "line": 1728
       }
     }
   },
@@ -446,50 +446,50 @@
     "span": {
       "end": {
         "col": 57,
-        "line": 1732
+        "line": 1728
       },
       "file": "src/main.agl",
       "start": {
         "col": 47,
+        "line": 1728
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 1731
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 1731
+      }
+    }
+  },
+  {
+    "code": "type-refinement-chain-excessive",
+    "docs": "agl explain type-refinement-chain-excessive",
+    "fixes": [],
+    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
         "line": 1732
-      }
-    }
-  },
-  {
-    "code": "type-refinement-chain-excessive",
-    "docs": "agl explain type-refinement-chain-excessive",
-    "fixes": [],
-    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 22,
-        "line": 1735
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 1735
-      }
-    }
-  },
-  {
-    "code": "type-refinement-chain-excessive",
-    "docs": "agl explain type-refinement-chain-excessive",
-    "fixes": [],
-    "message": "this type's chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 22,
-        "line": 1736
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 12,
-        "line": 1736
+        "line": 1732
       }
     }
   }

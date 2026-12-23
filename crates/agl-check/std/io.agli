@@ -1,43 +1,36 @@
 // The capabilities' methods that no std module holds: DOC-SPEC 11 (`Io`,
 // `Group`, `Task`) and 13 (`Console`, `Rand`, `Log`), in the notation of
-// `api.agli`. Each `impl` header line names the owner of the `fn` lines
-// after it. `Log`'s prose line is spelled out (decision SL-18). The
+// `api.agli`. `Log`'s prose line is spelled out (decision SL-18). The
 // accessors `io.fs`, `io.clock`, … and `g.io` are fields, not listed here
 // (decision SL-15). The other capabilities' methods sit in the file of the
 // module their listing is under (`Clock` in time.agli, `Fs` in fs.agli).
 
-impl Io
-fn group<T>(self, body: fn(Group) -> T) -> T
-fn within<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
-fn shielded<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
-fn isolate<T>(self, body: fn(Io) -> T) -> Result<T, Trap>
-fn checkpoint(self) -> Result<(), Cancelled>
-fn now(self) -> time.Instant
-fn elapsed(self) -> time.Duration
+fn Io.group<T>(self, body: fn(Group) -> T) -> T
+fn Io.within<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
+fn Io.shielded<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
+fn Io.isolate<T>(self, body: fn(Io) -> T) -> Result<T, Trap>
+fn Io.checkpoint(self) -> Result<(), Cancelled>
+fn Io.now(self) -> time.Instant
+fn Io.elapsed(self) -> time.Duration
 
-impl Group
-fn spawn<T>(self, body: fn(Io) -> T) -> Task<T>
-fn lines<S: stream.Source>(self, source: take stream.Reader<S>) -> Receiver<Result<String, stream.Error>>
-fn chunks<S: stream.Source>(self, source: take stream.Reader<S>; max: Positive) -> Receiver<Result<Bytes, stream.Error>>
+fn Group.spawn<T>(self, body: fn(Io) -> T) -> Task<T>
+fn Group.lines<S: stream.Source>(self, source: take stream.Reader<S>) -> Receiver<Result<String, stream.Error>>
+fn Group.chunks<S: stream.Source>(self, source: take stream.Reader<S>; max: Positive) -> Receiver<Result<Bytes, stream.Error>>
 
-impl<T> Task<T>
-fn join(take self) -> T
-fn cancel(take self)
+fn Task<T>.join(take self) -> T
+fn Task<T>.cancel(take self)
 
-impl Console
-fn print(self, line: String) -> Result<(), Cancelled>
-fn read_line(self) -> Result<Option<String>, stream.Error | Cancelled>
+fn Console.print(self, line: String) -> Result<(), Cancelled>
+fn Console.read_line(self) -> Result<Option<String>, stream.Error | Cancelled>
 
 // `Rand` has one method; `std.rand` builds the draws on it.
-impl Rand
-fn bytes(self, count: Natural) -> Bytes
+fn Rand.bytes(self, count: Natural) -> Bytes
 
-impl Log
-fn debug(self, message: String)
-fn debug_with(self, message: String; fields: List<(String, String)>)
-fn info(self, message: String)
-fn info_with(self, message: String; fields: List<(String, String)>)
-fn warn(self, message: String)
-fn warn_with(self, message: String; fields: List<(String, String)>)
-fn error(self, message: String)
-fn error_with(self, message: String; fields: List<(String, String)>)
+fn Log.debug(self, message: String)
+fn Log.debug_with(self, message: String; fields: List<(String, String)>)
+fn Log.info(self, message: String)
+fn Log.info_with(self, message: String; fields: List<(String, String)>)
+fn Log.warn(self, message: String)
+fn Log.warn_with(self, message: String; fields: List<(String, String)>)
+fn Log.error(self, message: String)
+fn Log.error_with(self, message: String; fields: List<(String, String)>)

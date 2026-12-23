@@ -13,9 +13,9 @@ pub type Via = | Direct | Value | Dispatch
 
 pub type W<T> = { value: T }
 
-impl<T> Show for W<T> {
-  fn show(self) -> String { "w" }
-}
+pub fn W<T>.show(self) -> String { "w" }
+
+impl<T> Show for W<T>
 
 pub fn f0<T>(x: T, via: Via) -> Int {
   f1(Some(x), via) + f1([x], via)

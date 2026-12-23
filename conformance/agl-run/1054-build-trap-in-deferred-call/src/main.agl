@@ -6,10 +6,8 @@ module app
 // 5, DOC-SPEC 15 `defer` row).
 resource type Sink requires finish = { name: String, lines: List<String> }
 
-impl Sink {
-  fn finish(take self) -> Int {
-    self.lines.len()
-  }
+fn Sink.finish(take self) -> Int {
+  self.lines.len()
 }
 
 fn bump(a: Int) -> Int {

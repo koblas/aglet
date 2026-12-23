@@ -2,7 +2,7 @@
 
 # `type` diagnostics
 
-The `type` area covers types, bounds, `impl`s, refinements and constants. It has 43 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `type` area covers types, bounds, `impl`s, refinements and constants. It has 42 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `type-main-signature-invalid` { #type-main-signature-invalid }
 
@@ -70,9 +70,9 @@ bound or `impl` names something that is not an interface
 
 A bound after a type parameter, and the first name of an `impl I for T` header, name an interface. A type, a variant or any other name there is not one.
 
-**Example.** `fn show_all<T: Money>(xs: List<T>)` where `Money` is a type, or `impl Money for Quote { … }`.
+**Example.** `fn show_all<T: Money>(xs: List<T>)` where `Money` is a type, or `impl Money for Quote`.
 
-**Fix.** name an interface; to give a type methods of its own, write `impl Money { … }`.
+**Fix.** name an interface; to give a type a method of its own, write `fn Money.half(self)`.
 
 **Look it up.** `agl explain type-interface-mismatch`
 
@@ -232,65 +232,29 @@ A value that fits more than one member of a union, such as an integer literal bo
 
 **Look it up.** `agl explain type-union-member-ambiguous`
 
-## `type-associated-function-ambiguous` { #type-associated-function-ambiguous }
-
-associated functions of two interfaces clash
-
-Two interfaces implemented for one type must not both declare an associated function (one without `self`) of the same name: no call could choose between them, so the second `impl` is the error.
-
-**Example.** `impl Named for Sheep` and `impl Titled for Sheep`, each with `fn named(name: String) -> Self`.
-
-**Fix.** rename one of the associated functions.
-
-**Look it up.** `agl explain type-associated-function-ambiguous`
-
 ## `type-impl-member-missing` { #type-impl-member-missing }
 
-`impl` lacks members its interface declares
+type lacks a function that the interface of an `impl` declares
 
-An `impl Interface for Type` gives every function the interface declares. One that leaves a function out would leave a call through the interface with nothing to run.
+An `impl Interface for Type` says that the type has each function the interface declares, as a method or an associated function of its own. A type that lacks one would leave a call through the interface with nothing to run. A function that is there only under a bound the `impl` does not state, or only in a test file, is missing too.
 
-**Example.** `impl Ord for Version {}`.
+**Example.** `impl Ord for Version` where no `fn Version.cmp` is declared, or `impl<T> Show for Pair<T>` beside `fn Pair<T: Show>.show(self)`.
 
-**Fix.** add the missing functions, each with the interface's signature.
+**Fix.** add the function to the type, or the bound to the `impl`.
 
 **Look it up.** `agl explain type-impl-member-missing`
 
 ## `type-impl-signature-mismatch` { #type-impl-signature-mismatch }
 
-`impl` member does not match the interface's signature
+type's method does not match the signature the interface declares
 
-Each function in an `impl Interface for Type` has the interface's signature: the same receiver and mode, the same parameters in number, side of `;`, mode and type (a label keeps its name; positional names are free), and the same result, with `Self` read as the type. A function is not replaced by a constant of the same name.
+The function that an `impl Interface for Type` relies on has the interface's signature: the same receiver and mode, the same parameters in number, side of `;`, mode and type (a label keeps its name; positional names are free), and the same result, with `Self` read as the type. A constant of the same name is not a function.
 
-**Example.** `fn cmp(self, other: Int) -> Ordering` where `Ord` declares `other: Self`.
+**Example.** `impl Ord for Version` beside `fn Version.cmp(self, other: Int) -> Ordering`, where `Ord` declares `other: Self`.
 
-**Fix.** give the function the interface's signature, as the message shows it.
+**Fix.** give the function the interface's signature, as the message shows it, or remove the `impl`.
 
 **Look it up.** `agl explain type-impl-signature-mismatch`
-
-## `type-impl-law-forbidden` { #type-impl-law-forbidden }
-
-`impl` gives a law of its interface
-
-A law is part of an interface, and the test runner checks it for each implementing type. An `impl` gives only the functions the interface declares, so it does not restate or override a law.
-
-**Example.** an `impl Ord for Version` that includes the law `total`.
-
-**Fix.** remove the law from the `impl`.
-
-**Look it up.** `agl explain type-impl-law-forbidden`
-
-## `type-impl-member-unknown` { #type-impl-member-unknown }
-
-`impl` gives a function its interface does not declare
-
-An `impl Interface for Type` holds only the functions the interface declares. An extra function is not reachable through the interface.
-
-**Example.** `impl Show for Version` with an added `fn bump(self) -> Version`.
-
-**Fix.** move the function to an inherent `impl Version`.
-
-**Look it up.** `agl explain type-impl-member-unknown`
 
 ## `type-json-impl-forbidden` { #type-json-impl-forbidden }
 
@@ -298,19 +262,55 @@ hand-written `impl Json` or `impl Data`
 
 `Json` and `Data` cannot be implemented by hand: the compiler implements `Data` for every type whose values hold no function, handle or resource, and `Json` for every `Data` type with a JSON codec.
 
-**Example.** `impl Json for Version {}`.
+**Example.** `impl Json for Version`.
 
 **Fix.** remove the `impl`; the compiler supplies it where the type allows.
 
 **Look it up.** `agl explain type-json-impl-forbidden`
 
+## `type-impl-member-private` { #type-impl-member-private }
+
+`impl` relies on a method that is not `pub`
+
+When an interface and a type are both `pub`, the methods that `impl Interface for Type` relies on are `pub` too: a caller that sees the type and the interface may call them. Where either is private, a private method is enough, but only in the module that defines the type.
+
+**Example.** `impl Show for Money` beside `fn Money.show(self) -> String`, where `Money` is `pub`.
+
+**Fix.** mark the method `pub`. The safe fix does so when the method is in the same file.
+
+**Look it up.** `agl explain type-impl-member-private`
+
+## `type-method-misplaced` { #type-method-misplaced }
+
+method on a type of another module
+
+A method, an associated function or a constant of a type, `fn Order.total(self)`, is declared in the module that defines the type. No other module adds to a type, and none adds to a type the language or the library defines.
+
+**Example.** `fn Int.double(self) -> Int`, or `fn shapes.Square.area(self) -> Int` outside `app.shapes`.
+
+**Fix.** write a plain function, `fn double(n: Int) -> Int`, or wrap the value in a newtype of your own.
+
+**Look it up.** `agl explain type-method-misplaced`
+
+## `type-method-duplicate` { #type-method-duplicate }
+
+second item of one name on a type
+
+A type has one method, associated function or constant of each name, in all the files of its module, whatever the bounds or the parameters. A refinement also has every method of its base, so it does not declare one of the same name, and it does not declare `of`, which every refinement has.
+
+**Example.** two `fn Box.get`, or `fn Low.clamp(self)` where `type Low = Int in 0..=9`.
+
+**Fix.** give one of them another name; for behaviour of its own, declare a newtype, as in `type Low = new Int`.
+
+**Look it up.** `agl explain type-method-duplicate`
+
 ## `type-impl-misplaced` { #type-impl-misplaced }
 
 `impl` outside the interface's or the type's module
 
-An `impl Interface for Type` lives in the module that defines the interface or the one that defines the type (the type's head: `List<Money>` is `List`'s). An `impl` that covers every type must be in the interface's module. An inherent `impl Type` must be in the module that defines the type.
+An `impl Interface for Type` lives in the module that defines the interface or the one that defines the type (the type's head: `List<Money>` is `List`'s). An `impl` that covers every type must be in the interface's module.
 
-**Example.** `impl Show for Int` in a package module, or an inherent `impl List<Int>`.
+**Example.** `impl Show for Int` in a package module.
 
 **Fix.** move the `impl` to the interface's or the type's module, or define a type or an interface of your own.
 
@@ -332,25 +332,13 @@ A type implements an interface at most once, whatever the interface's arguments,
 
 `impl` type parameter that does not appear in the target type
 
-Every type parameter of an `impl` appears in the type the `impl` is for. One that does not would implement the interface once for every type, and in an inherent `impl` nothing decides what it is.
+Every type parameter of an `impl` appears in the type the `impl` is for. One that does not would implement the interface once for every type.
 
 **Example.** `impl<T> Show for Box`.
 
-**Fix.** remove the parameter, or use it in the target type; declare it on the functions that need it.
+**Fix.** remove the parameter, or use it in the target type.
 
 **Look it up.** `agl explain type-impl-parameter-unused`
-
-## `type-impl-pub-forbidden` { #type-impl-pub-forbidden }
-
-`pub` on a member of an `impl Interface for Type`
-
-The interface decides the visibility of the members of `impl Interface for Type`: they are visible wherever the interface and the type both are. A `pub` there would be a second spelling of that.
-
-**Example.** `impl Show for Money { pub fn show(self) -> String { … } }`.
-
-**Fix.** remove `pub`. To make the method visible, make the interface `pub`.
-
-**Look it up.** `agl explain type-impl-pub-forbidden`
 
 ## `type-operator-not-pure` { #type-operator-not-pure }
 
@@ -358,9 +346,9 @@ operator method on a resource type
 
 The methods of the operator interfaces, `Ord`, `Add`, `Sub` and `Mul`, must be pure, and a function is pure only when none of its parameters, the receiver included, is a resource. An `impl` of one of them for a resource type gives a method whose receiver is that resource, so it cannot be pure.
 
-**Example.** `impl Add for Tally { fn add(self, other: Tally) -> Tally { … } }` where `Tally` is a `resource type`.
+**Example.** `impl Add for Tally` where `Tally` is a `resource type`.
 
-**Fix.** remove the `impl` and give the type a plain method instead, as in `impl Tally { fn plus(self, other: Tally) -> Tally { … } }`, called as `a.plus(b)`.
+**Fix.** remove the `impl` and give the type a plain method instead, as in `fn Tally.plus(self, other: Tally) -> Tally`, called as `a.plus(b)`.
 
 **Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
 
@@ -370,11 +358,11 @@ The methods of the operator interfaces, `Ord`, `Add`, `Sub` and `Mul`, must be p
 
 type does not implement the interface
 
-A type argument must implement every interface its bound names. Through an interface path, `I.m(a)`, the type of `Self` (the receiver's, or the one the arguments and the expected type decide) must implement `I`.
+A type argument must implement every interface its bound names.
 
-**Example.** `Walk.walk("s")` where nothing implements `Walk` for `String`.
+**Example.** `stroll(3)` where `fn stroll<T: Walk>(x: T)` and nothing implements `Walk` for `Int`.
 
-**Fix.** write `impl Walk for String` in the interface's module, or pass a value of a type that implements it.
+**Fix.** write `impl Walk for T` where the type has the interface's methods, or pass a value of a type that implements it.
 
 **Look it up.** `agl explain type-bound-not-satisfied`
 

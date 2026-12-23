@@ -1,0 +1,10 @@
+module app
+
+// A method in a test file does not ship, so the shipped line lacks it.
+fn Bare.name(self) -> String { "x" }
+
+fn Bare.rank(self; by: Int) -> Int { by }
+
+fn test_bare(t: Test) {
+  t.equal(Bare(1).name(), want: "x")
+}

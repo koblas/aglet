@@ -57,16 +57,14 @@ pub fn both(p: Point) -> Int {
   area(Box(w: p.x, h: p.y)) + fact(3)
 }
 
-impl Point {
-  @noalloc
-  pub fn sum(self) -> Int {
-    self.x + self.y
-  }
+@noalloc
+pub fn Point.sum(self) -> Int {
+  self.x + self.y
+}
 
-  @noalloc
-  pub fn twice(self) -> Int {
-    self.sum() * 2
-  }
+@noalloc
+pub fn Point.twice(self) -> Int {
+  self.sum() * 2
 }
 
 // Iterating a list or a range allocates nothing (decision NA-9).

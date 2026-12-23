@@ -1,18 +1,17 @@
 module app
 
-// A refinement is closed through its root (SB-1), so `Named.name(w)` is
-// a second spelling of `w.name()` when nothing forces it: E0199 with the
-// fix, at one, two and three levels, over a `String`, a `List` and an
-// `Int` root, with the impl on the refinement or on its root.
+// `Named.name(w)` is a second spelling of `w.name()` on a refinement too:
+// E0199 with the fix, at one, two and three levels, over a `String`, a
+// `List` and an `Int` root, with the impl on the refinement or on its root.
 interface Named {
   fn name(self) -> String
 }
 
 type Word = String matching "[a-z]+"
 
-impl Named for Word {
-  fn name(self) -> String { f"n {self}" }
-}
+fn Word.name(self) -> String { f"n {self}" }
+
+impl Named for Word
 
 type LongWord = Word len 3..=8
 
@@ -20,9 +19,9 @@ type L3 = LongWord len 4..=8
 
 type Few = List<Int> len 0..=3
 
-impl Named for Few {
-  fn name(self) -> String { "few" }
-}
+fn Few.name(self) -> String { "few" }
+
+impl Named for Few
 
 fn one(w: Word) -> String {
   Named.name(w)
@@ -41,29 +40,25 @@ fn few(w: Few) -> String {
 }
 
 interface Labeled {
-  fn label(self) -> String
+  fn len(self) -> Natural
 }
 
-impl<T> Labeled for List<T> {
-  fn label(self) -> String { "list" }
-}
+impl<T> Labeled for List<T>
 
-fn few_root(w: Few) -> String {
-  Labeled.label(w)
+fn few_root(w: Few) -> Int {
+  Labeled.len(w)
 }
 
 interface Counted {
-  fn count(self) -> Int
+  fn abs(self) -> Natural
 }
 
-impl Counted for Int {
-  fn count(self) -> Int { self }
-}
+impl Counted for Int
 
 type Small = Int in 0..=10
 
 fn small_root(s: Small) -> Int {
-  Counted.count(s)
+  Counted.abs(s)
 }
 
 // `add` names a prelude method, but neither a `List` nor a `String` root
@@ -72,13 +67,13 @@ interface Plus {
   fn add(self, n: Int) -> Int
 }
 
-impl Plus for Few {
-  fn add(self, n: Int) -> Int { n }
-}
+fn Few.add(self, n: Int) -> Int { n }
 
-impl Plus for Word {
-  fn add(self, n: Int) -> Int { n }
-}
+impl Plus for Few
+
+fn Word.add(self, n: Int) -> Int { n }
+
+impl Plus for Word
 
 fn plus_list(w: Few) -> Int {
   Plus.add(w, 1)
@@ -94,11 +89,11 @@ interface Grow {
   fn grow(mut self)
 }
 
-impl Grow for Word {
-  fn grow(mut self) {
-    self = "a"
-  }
+fn Word.grow(mut self) {
+  self = "a"
 }
+
+impl Grow for Word
 
 fn grown() -> Word {
   var w: Word = "ab"
@@ -111,26 +106,24 @@ interface Make {
   fn make() -> Self
 }
 
-impl Make for Word {
-  fn make() -> Word { "a" }
-}
+fn Word.make() -> Word { "a" }
+
+impl Make for Word
 
 fn made() -> Word {
   let w: Word = Make.make()
   return w
 }
 
-// `Named` on `Word` and `Tell` on `Shout` both declare `name`, but
-// `w.name()` reaches the nearer, `Tell`'s: the path is its second spelling.
+// `Named` on `Word` and `Tell` on `Shout` both ask for `name`, and one
+// method serves them: each path is its second spelling.
 interface Tell {
   fn name(self) -> String
 }
 
 type Shout = Word len 1..=4
 
-impl Tell for Shout {
-  fn name(self) -> String { "tell" }
-}
+impl Tell for Shout
 
 fn tell(w: Shout) -> String {
   Tell.name(w)

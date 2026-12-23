@@ -36,9 +36,9 @@
   ["ImplDecl",
     "keyword impl",
     ["TypeParams", "punct <", "punct >"],
-    ["PathType", "upper Foo"],
-    "punct {",
-    "punct }"
+    ["PathType", "upper Show"],
+    "keyword for",
+    ["PathType", "upper Foo"]
   ],
   "newline \n"
 ]

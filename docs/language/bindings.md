@@ -155,16 +155,15 @@ reuse one.
 
 ## Constants
 
-A `let` at module level, or inside an `impl` block, is a constant.
+A `let` at module level is a constant. One that names a type, such as
+`let Money.zero`, is a constant of that type.
 
 ```rust title="AGL"
 module app
 
 type Money = new Int
 
-impl Money {
-  let zero: Money = Money(0)
-}
+let Money.zero: Money = Money(0)
 
 pub let max_retries: Int = 3
 
@@ -195,8 +194,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   constants, is `type-constant-cycle-forbidden`.
 - There is no module-level `var`. A program has no global mutable state:
   state that changes is a `var` in a function, passed to whoever needs it.
-- `pub` makes a constant visible outside its module. A constant in an `impl`
-  is read through the type, `Money.zero`.
+- `pub` makes a constant visible outside its module. A constant of a type is
+  read through the type, `Money.zero`.
 
 ## What the compiler rejects
 

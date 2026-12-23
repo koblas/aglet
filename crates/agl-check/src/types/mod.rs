@@ -7,7 +7,6 @@
 //! never the subject of a diagnostic.
 
 mod bounds;
-mod clash;
 pub(crate) mod consts;
 pub(crate) mod deep_uses;
 mod env;
@@ -17,27 +16,31 @@ mod infer;
 pub(crate) mod inst_cycle;
 pub(crate) mod invariant;
 mod kinds;
+pub(crate) mod methods;
 mod receivers;
 pub(crate) mod refine_decl;
 mod requires;
+pub(crate) mod serve;
 mod sig;
 pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
+pub(crate) use bounds::std_method_level;
 pub(crate) use env::is_io_member;
 pub(crate) use env::{
-    Env, IfaceMember, ImplEntry, Param, STD_RESOURCES, Sig, TEST, fit, prelude_ctor, result_type,
-    trap_fields,
+    Env, IfaceMember, ImplEntry, PRELUDE_IFACE_METHODS, Param, STD_RESOURCES, Sig, TEST, fit,
+    prelude_ctor, result_type, trap_fields,
 };
 #[cfg(test)]
 pub(crate) use env::{HOPS_CAPPED, LOOKUP_WORK};
-pub(crate) use impls::{LawInfo, Laws, law_data, mismatched};
+pub(crate) use impls::{LawInfo, Laws, law_data};
 pub(crate) use infer::{
     Dispatch, Facts, How, Reach, RefineOf, StdFact, noalloc_instances, notrap_unknowns,
-    std_may_overflow,
+    std_contract, std_may_overflow,
 };
 pub(crate) use kinds::main_entry;
+pub(crate) use serve::Served;
 pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Bound, Def, Mode, ParamId, Ty, plain, subst};
 pub(crate) use ty::{MAX_DEPTH, Prim, Tri, has_unknown};
@@ -122,10 +125,11 @@ pub(crate) fn check_file(
 
 fn check_unit(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) -> FileTypes {
     sig::check_file(env, unit, out);
-    clash::check_file(env, unit, out);
-    impls::check_file(env, unit, out);
-    exposed::check_file(env, unit, out);
+    methods::check_file(env, unit, out);
+    let types = out.len();
     kinds::check_file(env, unit, out);
+    impls::check_file(env, unit, types, out);
+    exposed::check_file(env, unit, out);
     receivers::check_file(env, unit, out);
     requires::check_file(env, unit, out);
     test_impls::check_file(env, unit, out);

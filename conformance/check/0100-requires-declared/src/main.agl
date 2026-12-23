@@ -7,11 +7,9 @@ import std.stream
 // finished declares `requires` itself (E0506; decision RS-11).
 resource type Upload requires finish = { out: stream.Writer<fs.File>, name: String }
 
-impl Upload {
-  fn finish(take self) -> Result<String, stream.Error | Cancelled> {
-    self.out.finish()?
-    return Ok(self.name)
-  }
+fn Upload.finish(take self) -> Result<String, stream.Error | Cancelled> {
+  self.out.finish()?
+  return Ok(self.name)
 }
 
 // A variant carrying one counts too.
@@ -19,12 +17,10 @@ resource type Slot requires close =
   | Open(out: stream.Writer<fs.File>)
   | Shut
 
-impl Slot {
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    match self {
-      Open(w) => w.finish(),
-      Shut => Ok(()),
-    }
+fn Slot.close(take self) -> Result<(), stream.Error | Cancelled> {
+  match self {
+    Open(w) => w.finish(),
+    Shut => Ok(()),
   }
 }
 
@@ -48,32 +44,28 @@ fn pair(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
 // A source whose own type requires `close`.
 resource type Src requires close = { left: Int }
 
-impl Src {
-  fn close(take self) -> Int {
-    self.left
-  }
+fn Src.close(take self) -> Int {
+  self.left
 }
 
-impl stream.Source for Src {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    Ok(None)
-  }
+fn Src.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  Ok(None)
 }
+
+impl stream.Source for Src
 
 // A holder in a variant's payload declares `requires` (#197).
 resource type Pending requires settle =
   | Waiting(out: Option<stream.Writer<fs.File>>)
   | Idle
 
-impl Pending {
-  fn settle(take self) -> Result<(), stream.Error | Cancelled> {
-    match self {
-      Waiting(Some(w)) => w.finish(),
-      Waiting(None) => Ok(()),
-      Idle => Ok(()),
-    }
+fn Pending.settle(take self) -> Result<(), stream.Error | Cancelled> {
+  match self {
+    Waiting(Some(w)) => w.finish(),
+    Waiting(None) => Ok(()),
+    Idle => Ok(()),
   }
 }
 
@@ -83,10 +75,8 @@ impl Pending {
 // finish (#292).
 resource type Carry<T> requires done = { x: T }
 
-impl<T> Carry<T> {
-  fn done(take self) -> T {
-    self.x
-  }
+fn Carry<T>.done(take self) -> T {
+  self.x
 }
 
 fn unload(c: take Carry<Src>) -> Int {

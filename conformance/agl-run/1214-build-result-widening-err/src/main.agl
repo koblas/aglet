@@ -8,17 +8,17 @@ pub type A =
 
 pub type B = | B
 
-impl Show for A {
-  fn show(self) -> String {
-    match self {
-      A(s) => f"A {s}",
-    }
+pub fn A.show(self) -> String {
+  match self {
+    A(s) => f"A {s}",
   }
 }
 
-impl Show for B {
-  fn show(self) -> String { "B" }
-}
+impl Show for A
+
+pub fn B.show(self) -> String { "B" }
+
+impl Show for B
 
 fn lift<T>(r: Result<T, A>) -> Result<T, A | B> {
   return r

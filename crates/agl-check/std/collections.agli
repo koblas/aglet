@@ -23,112 +23,102 @@ pub opaque type SortedMap<K: Ord, V>
 // A set walked in order.
 pub opaque type SortedSet<T: Ord>
 
-impl<T> Slots<T>
-Slots.empty() -> Slots<T>
-fn insert(mut self, item: T) -> Id<T>
+Slots<T>.empty() -> Slots<T>
+fn Slots<T>.insert(mut self, item: T) -> Id<T>
 @noalloc
-fn get(self, id: Id<T>) -> Option<T>
+fn Slots<T>.get(self, id: Id<T>) -> Option<T>
 @noalloc
-fn has(self, id: Id<T>) -> Bool
-fn replace(mut self, id: Id<T>, item: T) -> Option<T>
-fn remove(mut self, id: Id<T>) -> Option<T>
+fn Slots<T>.has(self, id: Id<T>) -> Bool
+fn Slots<T>.replace(mut self, id: Id<T>, item: T) -> Option<T>
+fn Slots<T>.remove(mut self, id: Id<T>) -> Option<T>
 @noalloc
-fn len(self) -> Natural
+fn Slots<T>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
-fn seq(self) -> Seq<(Id<T>, T)>
+fn Slots<T>.is_empty(self) -> Bool
+fn Slots<T>.seq(self) -> Seq<(Id<T>, T)>
 
-impl<T> Deque<T>
-Deque.empty() -> Deque<T>
-Deque.from(items: List<T>) -> Deque<T>
-fn push_front(mut self, item: T)
-fn push_back(mut self, item: T)
-fn pop_front(mut self) -> Option<T>
-fn pop_back(mut self) -> Option<T>
+Deque<T>.empty() -> Deque<T>
+Deque<T>.from(items: List<T>) -> Deque<T>
+fn Deque<T>.push_front(mut self, item: T)
+fn Deque<T>.push_back(mut self, item: T)
+fn Deque<T>.pop_front(mut self) -> Option<T>
+fn Deque<T>.pop_back(mut self) -> Option<T>
 @noalloc
-fn first(self) -> Option<T>
+fn Deque<T>.first(self) -> Option<T>
 @noalloc
-fn last(self) -> Option<T>
+fn Deque<T>.last(self) -> Option<T>
 @noalloc
-fn len(self) -> Natural
+fn Deque<T>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
-fn seq(self) -> Seq<T>
+fn Deque<T>.is_empty(self) -> Bool
+fn Deque<T>.seq(self) -> Seq<T>
 
-impl<T: Ord> Heap<T>
-Heap.empty() -> Heap<T>
-Heap.from(items: List<T>) -> Heap<T>
+Heap<T: Ord>.empty() -> Heap<T>
+Heap<T: Ord>.from(items: List<T>) -> Heap<T>
 
 // As for `Set`, the type's own bound covers the methods.
-impl<T> Heap<T>
-fn push(mut self, item: T)
-fn pop(mut self) -> Option<T>
+fn Heap<T>.push(mut self, item: T)
+fn Heap<T>.pop(mut self) -> Option<T>
 @noalloc
-fn peek(self) -> Option<T>
+fn Heap<T>.peek(self) -> Option<T>
 @noalloc
-fn len(self) -> Natural
+fn Heap<T>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
+fn Heap<T>.is_empty(self) -> Bool
 
-impl<K: Data, V> Lru<K, V>
-Lru.sized(capacity: Positive) -> Lru<K, V>
+Lru<K: Data, V>.sized(capacity: Positive) -> Lru<K, V>
 
 // As for `Heap`, the type's own bound covers the methods. `get` counts as a
 // use, so it changes the value; `peek` and `has` do not.
-impl<K, V> Lru<K, V>
-fn get(mut self, key: K) -> Option<V>
+fn Lru<K, V>.get(mut self, key: K) -> Option<V>
 @noalloc
-fn peek(self, key: K) -> Option<V>
-fn insert(mut self, key: K, value: V) -> Option<(K, V)>
-fn remove(mut self, key: K) -> Option<V>
+fn Lru<K, V>.peek(self, key: K) -> Option<V>
+fn Lru<K, V>.insert(mut self, key: K, value: V) -> Option<(K, V)>
+fn Lru<K, V>.remove(mut self, key: K) -> Option<V>
 @noalloc
-fn has(self, key: K) -> Bool
+fn Lru<K, V>.has(self, key: K) -> Bool
 @noalloc
-fn len(self) -> Natural
+fn Lru<K, V>.len(self) -> Natural
 
-impl<K: Ord, V> SortedMap<K, V>
-SortedMap.empty() -> SortedMap<K, V>
-SortedMap.from(pairs: List<(K, V)>) -> SortedMap<K, V>
+SortedMap<K: Ord, V>.empty() -> SortedMap<K, V>
+SortedMap<K: Ord, V>.from(pairs: List<(K, V)>) -> SortedMap<K, V>
 
 // As for `Heap`, the type's own bound covers the methods.
-impl<K, V> SortedMap<K, V>
 @noalloc
-fn len(self) -> Natural
+fn SortedMap<K, V>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
+fn SortedMap<K, V>.is_empty(self) -> Bool
 @noalloc
-fn get(self, key: K) -> Option<V>
+fn SortedMap<K, V>.get(self, key: K) -> Option<V>
 @noalloc
-fn has(self, key: K) -> Bool
-fn insert(mut self, key: K, value: V)
-fn remove(mut self, key: K) -> Option<V>
+fn SortedMap<K, V>.has(self, key: K) -> Bool
+fn SortedMap<K, V>.insert(mut self, key: K, value: V)
+fn SortedMap<K, V>.remove(mut self, key: K) -> Option<V>
 @noalloc
-fn first(self) -> Option<(K, V)>
+fn SortedMap<K, V>.first(self) -> Option<(K, V)>
 @noalloc
-fn last(self) -> Option<(K, V)>
-fn between(self; low: K, high: K) -> Seq<(K, V)>
-fn keys(self) -> List<K>
-fn values(self) -> List<V>
-fn entries(self) -> List<(K, V)>
-fn seq(self) -> Seq<(K, V)>
+fn SortedMap<K, V>.last(self) -> Option<(K, V)>
+fn SortedMap<K, V>.between(self; low: K, high: K) -> Seq<(K, V)>
+fn SortedMap<K, V>.keys(self) -> List<K>
+fn SortedMap<K, V>.values(self) -> List<V>
+fn SortedMap<K, V>.entries(self) -> List<(K, V)>
+fn SortedMap<K, V>.seq(self) -> Seq<(K, V)>
 
-impl<T: Ord> SortedSet<T>
-SortedSet.empty() -> SortedSet<T>
-SortedSet.from(items: List<T>) -> SortedSet<T>
+SortedSet<T: Ord>.empty() -> SortedSet<T>
+SortedSet<T: Ord>.from(items: List<T>) -> SortedSet<T>
 
-impl<T> SortedSet<T>
 @noalloc
-fn len(self) -> Natural
+fn SortedSet<T>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
+fn SortedSet<T>.is_empty(self) -> Bool
 @noalloc
-fn has(self, item: T) -> Bool
-fn insert(mut self, item: T)
-fn remove(mut self, item: T)
+fn SortedSet<T>.has(self, item: T) -> Bool
+fn SortedSet<T>.insert(mut self, item: T)
+fn SortedSet<T>.remove(mut self, item: T)
 @noalloc
-fn first(self) -> Option<T>
+fn SortedSet<T>.first(self) -> Option<T>
 @noalloc
-fn last(self) -> Option<T>
-fn between(self; low: T, high: T) -> Seq<T>
-fn to_list(self) -> List<T>
-fn seq(self) -> Seq<T>
+fn SortedSet<T>.last(self) -> Option<T>
+fn SortedSet<T>.between(self; low: T, high: T) -> Seq<T>
+fn SortedSet<T>.to_list(self) -> List<T>
+fn SortedSet<T>.seq(self) -> Seq<T>

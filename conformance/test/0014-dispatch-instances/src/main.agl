@@ -12,78 +12,96 @@ pub interface Into<U> {
   fn into(self) -> U
 }
 
-/// Implemented for every type: a blanket impl.
+/// Implemented for every type with a `Describe`: a blanket impl.
 pub interface Tagged {
-  fn tag(self) -> String
+  fn describe(self) -> String
 }
 
-impl<T> Tagged for T {
-  fn tag(self) -> String { "tagged" }
+impl<T: Describe> Tagged for T
+
+/// What a `Bag` holds, known from the type alone.
+pub interface Kind {
+  fn kind() -> String
 }
 
 pub type Box<T> = { v: T, w: Int }
 
-impl Describe for Box<Int> {
-  fn describe(self) -> String { f"box of int {self.v}" }
-}
+pub fn Box<T: Show>.describe(self) -> String { f"box of {self.v}" }
 
-impl Describe for Box<String> {
-  fn describe(self) -> String { f"box of string {self.v}" }
-}
+impl Describe for Box<Int>
+
+impl Describe for Box<String>
 
 /// Two instances whose values look the same at run time when empty.
 pub type Bag<T> = { items: List<T> }
 
-impl Describe for Bag<Int> {
-  fn describe(self) -> String { "bag of ints" }
+pub fn Bag<T: Kind>.describe(self) -> String { f"bag of {T.kind()}" }
+
+impl Describe for Bag<Num>
+
+impl Describe for Bag<Text>
+
+pub type Num = new Int
+
+pub fn Num.kind() -> String { "nums" }
+
+impl Kind for Num
+
+pub type Text = new String
+
+pub fn Text.kind() -> String { "texts" }
+
+impl Kind for Text
+
+pub fn Box<T: Show>.show(self) -> String { f"{self.v} in a box" }
+
+impl Show for Box<Int>
+
+impl Show for Box<String>
+
+/// Newtypes of a tuple, of `()` and of a function type.
+pub type Two = new (Int, Int)
+
+pub fn Two.describe(self) -> String {
+  let (a, b) = self.value
+  return f"two: {a} {b}"
 }
 
-impl Describe for Bag<String> {
-  fn describe(self) -> String { "bag of strings" }
+impl Describe for Two
+
+pub type Unit = new ()
+
+pub fn Unit.describe(self) -> String { "unit" }
+
+impl Describe for Unit
+
+pub type Apply = new fn(Int) -> Int
+
+pub fn Apply.describe(self) -> String {
+  let f = self.value
+  return f"function giving {f(1)}"
 }
 
-impl Show for Box<Int> {
-  fn show(self) -> String { "int box" }
-}
-
-impl Show for Box<String> {
-  fn show(self) -> String { "string box" }
-}
-
-impl Describe for (Int, Int) {
-  fn describe(self) -> String { "two ints" }
-}
-
-impl Describe for (String, String) {
-  fn describe(self) -> String { "two strings" }
-}
-
-impl Describe for () {
-  fn describe(self) -> String { "unit" }
-}
-
-impl Describe for fn(Int) -> Int {
-  fn describe(self) -> String { f"function giving {self(1)}" }
-}
+impl Describe for Apply
 
 pub type Coin = { cents: Int }
 
-impl Zero for Coin {
-  fn zero() -> Coin {
-    Coin(0)
-  }
+pub fn Coin.zero() -> Coin {
+  Coin(0)
 }
 
-impl Into<String> for Coin {
-  fn into(self) -> String { f"{self.cents} cents" }
-}
+impl Zero for Coin
+
+pub fn Coin.into(self) -> String { f"{self.cents} cents" }
+
+impl Into<String> for Coin
 
 pub type Pct = Int in 0..=100
 
 /// `Int` has no `Describe`, so this is `Pct`'s own.
-impl Describe for Pct {
-  fn describe(self) -> String { f"{self} percent" }
-}
+pub fn Pct.describe(self) -> String { f"{self} percent" }
+
+impl Describe for Pct
 
 pub type Holder = { cause: Box<String>, other: Box<Int> }
 
@@ -103,8 +121,12 @@ pub fn text<T: Into<String>>(x: T) -> String {
 
 pub fn shown<T: Show>(x: T) -> String { f"<{x}>" }
 
-pub fn tags<T>(x: T) -> String {
-  x.tag()
+fn tagged<T: Tagged>(x: T) -> String {
+  x.describe()
+}
+
+pub fn tags<T: Describe>(x: T) -> String {
+  tagged(x)
 }
 
 pub fn bigger<T: Ord>(a: T; b: T) -> T {
@@ -157,18 +179,18 @@ pub fn widened(n: Int) -> Result<Int, Box<Int> | Box<String>> {
 /// An order the other way round from `Int`'s.
 pub type Rank = new Int
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.value.cmp(self.value)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.value.cmp(self.value)
 }
+
+impl Ord for Rank
 
 pub type Tin<T> = { item: T }
 
 /// A conditional impl: each union member below uses its own instance.
-impl<T: Show> Show for Tin<T> {
-  fn show(self) -> String { f"tin of {self.item}" }
-}
+pub fn Tin<T: Show>.show(self) -> String { f"tin of {self.item}" }
+
+impl<T: Show> Show for Tin<T>
 
 pub fn opened(r: Result<Int, Tin<Int> | Tin<String>>) -> String {
   match r {
@@ -177,10 +199,8 @@ pub fn opened(r: Result<Int, Tin<Int> | Tin<String>>) -> String {
   }
 }
 
-impl Coin {
-  pub fn with<T>(self, x: T) -> (Int, T) {
-    (self.cents, x)
-  }
+pub fn Coin.with<T>(self, x: T) -> (Int, T) {
+  (self.cents, x)
 }
 
 /// `Box<Pct>` and `Box<Int>` are two members: type arguments are

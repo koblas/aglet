@@ -8,18 +8,14 @@ import std.stream
 // (#390, decision RS-25b): E0500 at the value, once.
 resource type Inner requires finish = { id: Int }
 
-impl Inner {
-  fn finish(take self) -> Int {
-    self.id
-  }
+fn Inner.finish(take self) -> Int {
+  self.id
 }
 
 resource type Outer requires close = { w: Inner }
 
-impl Outer {
-  fn close(take self) -> Int {
-    self.w.finish()
-  }
+fn Outer.close(take self) -> Int {
+  self.w.finish()
 }
 
 fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }

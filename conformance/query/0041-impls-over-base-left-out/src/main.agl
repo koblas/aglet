@@ -1,16 +1,12 @@
 module app
 
-interface Describe {
-  fn describe(self) -> String
+interface Sized {
+  fn abs(self) -> Natural
 }
 
 type Digit = Int in 0..=9
 
-impl Describe for Int {
-  fn describe(self) -> String { "int" }
-}
+impl Sized for Int
 
 // Over its base: no row.
-impl Describe for Digit {
-  fn describe(self) -> String { "digit" }
-}
+impl Sized for Digit

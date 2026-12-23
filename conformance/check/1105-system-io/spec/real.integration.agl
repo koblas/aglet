@@ -2,23 +2,22 @@ module app.spec
 
 type Real = { n: Int }
 
-impl Real {
-  fn io(self, t: Test) -> Io {
-    t.system()
-  }
+fn Real.io(self, t: Test) -> Io {
+  t.system()
 }
 
 type Mode =
   | Fake
   | Live(n: Int)
 
-// An interface declared here is not enough: a method call never names it.
+// An interface declared here is not enough: a call of the method never names
+// it.
 interface Reach {
   fn reach(self, t: Test) -> Io
 }
 
-impl Reach for Int {
-  fn reach(self, t: Test) -> Io {
-    t.system()
-  }
+fn Plain.reach(self, t: Test) -> Io {
+  t.system()
 }
+
+impl Reach for Plain

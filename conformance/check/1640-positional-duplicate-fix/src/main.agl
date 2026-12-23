@@ -29,10 +29,8 @@ foreign fn c_max(a: Int, b: Int) -> Int = "max"
 type Blend = { level: Int }
 
 // Fixed: a member of an inherent impl; the receiver does not count.
-impl Blend {
-  fn mixed(self, a: Int, b: Int) -> Int {
-    self.level + a + b
-  }
+fn Blend.mixed(self, a: Int, b: Int) -> Int {
+  self.level + a + b
 }
 
 // No fix: moving `b` would shift `name` to `b`'s position.

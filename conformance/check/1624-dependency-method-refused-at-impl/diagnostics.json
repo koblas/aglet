@@ -1,0 +1,40 @@
+[
+  {
+    "code": "name-impl-deprecation-forbidden",
+    "docs": "agl explain name-impl-deprecation-forbidden",
+    "fixes": [],
+    "message": "an `impl` relies on `Invoice.price`, so it cannot be deprecated: callers also reach it through the interface, where no migration applies; remove this `impl`, or wrap the type in a newtype with a method of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`discount` has a `requires` clause that `Discounted.discount` does not have, and an `impl` of `Discounted` relies on it: a caller through `Discounted` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 23
+      }
+    }
+  }
+]

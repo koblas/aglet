@@ -2,14 +2,12 @@ module app
 
 type Pair = { a: Int, b: Int }
 
-impl Pair {
-  fn merge(mut self, other: Pair) {
-    self.a = self.a + other.a
-  }
+fn Pair.merge(mut self, other: Pair) {
+  self.a = self.a + other.a
+}
 
-  fn copy_into(self, target: mut Pair) {
-    target.b = self.b
-  }
+fn Pair.copy_into(self, target: mut Pair) {
+  target.b = self.b
 }
 
 fn swap(x: mut Int; y: mut Int) {
@@ -68,13 +66,11 @@ fn inside() -> Int {
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) { todo }
+fn Handle.close(take self) { todo }
 
-  fn swap_into(take self, other: Handle) { todo }
-}
+fn Handle.swap_into(take self, other: Handle) { todo }
 
 fn pair(a: Handle; b: take Handle) { todo }
 

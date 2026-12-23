@@ -1,0 +1,16 @@
+module billing
+
+pub type Invoice = { cents: Int }
+
+@deprecated("use cents")
+pub fn Invoice.price(self) -> Int {
+  self.cents
+}
+
+pub fn Invoice.discount(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
+
+pub fn Invoice.name(self) -> String { "invoice" }

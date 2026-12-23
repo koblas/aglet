@@ -103,13 +103,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
-        "line": 45
+        "col": 16,
+        "line": 44
       },
       "file": "src/main.agl",
       "start": {
-        "col": 14,
-        "line": 45
+        "col": 12,
+        "line": 44
       }
     }
   },
@@ -123,12 +123,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 52
+        "line": 50
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 52
+        "line": 50
       }
     }
   },
@@ -143,12 +143,12 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 59
+            "line": 57
           },
           "file": "src/main.agl",
           "start": {
             "col": 20,
-            "line": 59
+            "line": 57
           }
         }
       }
@@ -157,12 +157,12 @@
     "span": {
       "end": {
         "col": 39,
-        "line": 59
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 37,
-        "line": 59
+        "line": 57
       }
     }
   },
@@ -170,18 +170,18 @@
     "code": "contract-impl-requires-forbidden",
     "docs": "agl explain contract-impl-requires-forbidden",
     "fixes": [],
-    "message": "`read` adds a `requires` clause that `Read.read` does not have, and a caller through `Read` cannot see it: check the condition in the body",
+    "message": "`read` has a `requires` clause that `Read.read` does not have, and an `impl` of `Read` relies on it: a caller through `Read` cannot see the clause, so check the condition in the body",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 45,
-        "line": 73
+        "col": 43,
+        "line": 70
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 73
+        "col": 3,
+        "line": 70
       }
     }
   },
@@ -194,13 +194,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 15,
-        "line": 81
+        "col": 13,
+        "line": 78
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 81
+        "col": 11,
+        "line": 78
       }
     }
   },
@@ -214,12 +214,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 89
+        "line": 87
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 89
+        "line": 87
       }
     }
   },
@@ -233,12 +233,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 105
+        "line": 101
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 105
+        "line": 101
       }
     }
   },
@@ -252,12 +252,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 112
+        "line": 108
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 112
+        "line": 108
       }
     }
   }

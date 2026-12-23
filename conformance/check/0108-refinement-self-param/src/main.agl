@@ -1,0 +1,49 @@
+module app
+
+// An associated function that takes `Self` is written through the type
+// that defines it (DOC-SPEC 5, 12). Its `Self` arguments may be refinements
+// of that type, in either order, and so through a bound: `T` is the level
+// that both arguments share.
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Mk {
+  fn mk(x: Self, y: Self) -> Int
+}
+
+type Small = Int in 0..=99
+
+type Tiny = Small in 0..=10
+
+fn Small.tag(x: Small) -> Int { 1 }
+
+impl Tag for Small
+
+fn Small.mk(x: Small, y: Small) -> Int { 2 }
+
+impl Mk for Small
+
+fn root_level(t: Tiny) -> Int {
+  Small.tag(t)
+}
+
+fn refined_first(t: Tiny, i: Small) -> Int {
+  Small.mk(t, i)
+}
+
+fn refined_second(t: Tiny, i: Small) -> Int {
+  Small.mk(i, t)
+}
+
+fn tagged<T: Tag>(x: T) -> Int {
+  T.tag(x)
+}
+
+fn both<T: Mk>(x: T; y: T) -> Int {
+  T.mk(x, y)
+}
+
+fn through_bound(t: Tiny, i: Small) -> Int {
+  tagged(t) + both(t, y: i) + both(i, y: t)
+}

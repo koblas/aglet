@@ -20,11 +20,11 @@ pub type Nested = { items: List<Item>, by: Map<String, List<Int>> }
 /// Names equal when they have the same length.
 pub type Loose = { n: String }
 
-impl Ord for Loose {
-  fn cmp(self, other: Loose) -> Ordering {
-    self.n.len().cmp(other.n.len())
-  }
+pub fn Loose.cmp(self, other: Loose) -> Ordering {
+  self.n.len().cmp(other.n.len())
 }
+
+impl Ord for Loose
 
 fn show<T>(r: Result<T, json.Error>) -> String {
   match r {

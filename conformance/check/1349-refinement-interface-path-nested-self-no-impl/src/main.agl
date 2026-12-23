@@ -9,11 +9,13 @@ interface Many {
 
 type Word = String matching "[a-z]+"
 
-impl Many for Int {
-  fn many(xs: List<Int>) -> Int {
-    xs.len()
-  }
+type Coin = { n: Int }
+
+fn Coin.many(xs: List<Coin>) -> Int {
+  xs.len()
 }
+
+impl Many for Coin
 
 fn none(w: Word) -> Int {
   Many.many([w])

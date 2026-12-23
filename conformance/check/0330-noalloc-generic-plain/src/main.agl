@@ -7,11 +7,9 @@ pub type Point = { x: Int, y: Int }
 
 pub type Cell<T> = { item: T }
 
-impl<T> Cell<T> {
-  @noalloc
-  pub fn peek(self) -> Option<T> {
-    Some(self.item)
-  }
+@noalloc
+pub fn Cell<T>.peek(self) -> Option<T> {
+  Some(self.item)
 }
 
 @noalloc

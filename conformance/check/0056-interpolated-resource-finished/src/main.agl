@@ -6,10 +6,8 @@ import std.fs
 // tracked there (DOC-SPEC 10 rules 1 and 4, #408).
 resource type Outer requires close = { id: Int }
 
-impl Outer {
-  fn close(take self) -> Int {
-    self.id
-  }
+fn Outer.close(take self) -> Int {
+  self.id
 }
 
 fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }

@@ -27,13 +27,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 11
+        "col": 21,
+        "line": 10
       },
       "file": "src/main_test.agl",
       "start": {
-        "col": 6,
-        "line": 11
+        "col": 10,
+        "line": 10
       }
     }
   }

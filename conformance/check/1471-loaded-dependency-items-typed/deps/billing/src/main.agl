@@ -4,10 +4,8 @@ pub type Config = { n: Int }
 
 pub type Money = { cents: Int }
 
-impl Money {
-  pub fn total(self) -> Int {
-    self.cents
-  }
+pub fn Money.total(self) -> Int {
+  self.cents
 }
 
 pub fn one() -> Int {

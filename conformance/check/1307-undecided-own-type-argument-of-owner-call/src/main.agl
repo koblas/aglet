@@ -6,9 +6,7 @@ module app
 
 pub type Foo<T> = { v: Int }
 
-impl<T> Foo<T> {
-  pub fn zero<U: Data>() -> Int { 0 }
-}
+pub fn Foo<T>.zero<U: Data>() -> Int { 0 }
 
 fn use_it() -> Int {
   Foo.zero()

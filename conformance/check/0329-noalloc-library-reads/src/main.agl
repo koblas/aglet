@@ -48,18 +48,18 @@ pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
 // (NA-17).
 pub type Rank = { n: Int }
 
-impl Ord for Rank {
-  @noalloc
-  fn cmp(self, other: Rank) -> Ordering {
-    if self.n < other.n {
-      return Less
-    }
-    if self.n > other.n {
-      return Greater
-    }
-    return Equal
+@noalloc
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  if self.n < other.n {
+    return Less
   }
+  if self.n > other.n {
+    return Greater
+  }
+  return Equal
 }
+
+impl Ord for Rank
 
 @noalloc
 pub fn ranked(m: Map<Rank, Int>, r: Rank) -> Int {

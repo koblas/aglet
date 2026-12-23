@@ -17,6 +17,8 @@ pub interface Named {
   fn name(self) -> String
 }
 
+pub fn Pair.name(self) -> String { "pair" }
+
 pub fn seeded() -> Int {
   fixtures.seed()
 }

@@ -14,17 +14,15 @@ pub type P = { x: Int, y: Int }
 
 pub type Pt = new P
 
-impl Id {
-  fn next(self) -> Id {
-    return Id(self.value + 1)
-  }
+fn Id.next(self) -> Id {
+  return Id(self.value + 1)
 }
 
-impl Show for Id {
-  fn show(self) -> String {
-    return f"#{self.value}"
-  }
+pub fn Id.show(self) -> String {
+  return f"#{self.value}"
 }
+
+impl Show for Id
 
 fn unwrap<T>(w: Wrap<T>) -> T {
   return w.value

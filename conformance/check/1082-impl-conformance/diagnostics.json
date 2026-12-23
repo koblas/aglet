@@ -3,18 +3,18 @@
     "code": "type-impl-member-missing",
     "docs": "agl explain type-impl-member-missing",
     "fixes": [],
-    "message": "`impl Area for (Int, Int)` lacks both `perimeter` and `scale` that `Area` declares",
+    "message": "`Sheet` lacks both `perimeter` and `scale`, which `Area` declares: a type implements an interface with its own methods, so add both `fn Sheet.perimeter` and `fn Sheet.scale`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 10,
-        "line": 12
+        "line": 16
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 12
+        "line": 16
       }
     }
   },
@@ -22,19 +22,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`width` does not match `Shape.width`: its receiver is `mut self`, and `self` is declared",
+    "message": "`Plate.width` does not match `Shape.width`: its receiver is `mut self`, and `self` is declared",
     "related": [
+      {
+        "message": "`width` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 39
+          }
+        }
+      },
       {
         "message": "`width` is declared here",
         "span": {
           "end": {
             "col": 24,
-            "line": 19
+            "line": 21
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 19
+            "line": 21
           }
         }
       }
@@ -43,12 +57,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 38
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 38
+        "line": 62
       }
     }
   },
@@ -56,19 +70,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`grow` does not match `Shape.grow`: `by` is `String`, and `Int` is declared",
+    "message": "`Plate.grow` does not match `Shape.grow`: `by` is `String`, and `Int` is declared",
     "related": [
+      {
+        "message": "`grow` is here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 44
+          }
+        }
+      },
       {
         "message": "`grow` is declared here",
         "span": {
           "end": {
             "col": 29,
-            "line": 21
+            "line": 23
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 21
+            "line": 23
           }
         }
       }
@@ -76,13 +104,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
-        "line": 43
+        "col": 11,
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 43
+        "line": 62
       }
     }
   },
@@ -90,19 +118,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`split` does not match `Shape.split`: `even` is positional here, and `even` is declared labeled",
+    "message": "`Plate.split` does not match `Shape.split`: `even` is positional here, and `even` is declared labeled",
     "related": [
+      {
+        "message": "`split` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 49
+          }
+        }
+      },
       {
         "message": "`split` is declared here",
         "span": {
           "end": {
             "col": 54,
-            "line": 23
+            "line": 25
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 23
+            "line": 25
           }
         }
       }
@@ -111,12 +153,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 48
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 48
+        "line": 62
       }
     }
   },
@@ -124,19 +166,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`named` does not match `Shape.named`: the label `tag` is declared `label`, and a label is part of the call",
+    "message": "`Plate.named` does not match `Shape.named`: the label `tag` is declared `label`, and a label is part of the call",
     "related": [
+      {
+        "message": "`named` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 54
+          }
+        }
+      },
       {
         "message": "`named` is declared here",
         "span": {
           "end": {
             "col": 42,
-            "line": 25
+            "line": 27
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 25
+            "line": 27
           }
         }
       }
@@ -145,12 +201,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 53
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 53
+        "line": 62
       }
     }
   },
@@ -158,19 +214,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`make` does not match `Shape.make`: it takes a receiver, and the interface's takes none",
+    "message": "`Plate.make` does not match `Shape.make`: it takes a receiver, and the interface's takes none",
     "related": [
+      {
+        "message": "`make` is here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 57
+          }
+        }
+      },
       {
         "message": "`make` is declared here",
         "span": {
           "end": {
             "col": 26,
-            "line": 27
+            "line": 29
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 27
+            "line": 29
           }
         }
       }
@@ -178,13 +248,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
-        "line": 56
+        "col": 11,
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 56
+        "line": 62
       }
     }
   },
@@ -192,19 +262,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`total` does not match `Shape.total`: it returns `String`, and `Int` is declared",
+    "message": "`Plate.total` does not match `Shape.total`: it returns `String`, and `Int` is declared",
     "related": [
+      {
+        "message": "`total` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 60
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 60
+          }
+        }
+      },
       {
         "message": "`total` is declared here",
         "span": {
           "end": {
             "col": 24,
-            "line": 29
+            "line": 31
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 29
+            "line": 31
           }
         }
       }
@@ -213,50 +297,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 59
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 59
-      }
-    }
-  },
-  {
-    "code": "type-impl-member-unknown",
-    "docs": "agl explain type-impl-member-unknown",
-    "fixes": [],
-    "message": "`Shape` declares no function `extra`; an `impl Shape for …` holds only those it declares: move `extra` to an inherent `impl`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
         "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
         "line": 62
-      }
-    }
-  },
-  {
-    "code": "type-impl-law-forbidden",
-    "docs": "agl explain type-impl-law-forbidden",
-    "fixes": [],
-    "message": "`wide` is a law of `Shape`, which the test runner checks; an `impl` gives only the functions `Shape` declares: remove `wide`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 10,
-        "line": 65
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 65
       }
     }
   },
@@ -264,19 +310,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`pick` does not match `Pick.pick`: it declares type parameters, and an interface's functions take none",
+    "message": "`Plate.pick` does not match `Pick.pick`: it declares type parameters, and an interface's functions take none",
     "related": [
+      {
+        "message": "`pick` is here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 71
+          }
+        }
+      },
       {
         "message": "`pick` is declared here",
         "span": {
           "end": {
             "col": 37,
-            "line": 69
+            "line": 65
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 69
+            "line": 65
           }
         }
       }
@@ -298,19 +358,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`count` does not match `Pick.count`: it takes 0 parameters besides the receiver, and 1 are declared",
+    "message": "`Plate.count` does not match `Pick.count`: it takes 0 parameters besides the receiver, and 1 are declared",
     "related": [
+      {
+        "message": "`count` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 74
+          }
+        }
+      },
       {
         "message": "`count` is declared here",
         "span": {
           "end": {
             "col": 32,
-            "line": 71
+            "line": 67
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 71
+            "line": 67
           }
         }
       }
@@ -318,13 +392,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 79
+        "col": 10,
+        "line": 76
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 79
+        "line": 76
       }
     }
   },
@@ -332,19 +406,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`close` does not match `Close.close`: its receiver is `self`, and `take self` is declared",
+    "message": "`Plate.close` does not match `Close.close`: its receiver is `self`, and `take self` is declared",
     "related": [
+      {
+        "message": "`close` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 85
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 85
+          }
+        }
+      },
       {
         "message": "`close` is declared here",
         "span": {
           "end": {
             "col": 29,
-            "line": 86
+            "line": 82
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 86
+            "line": 82
           }
         }
       }
@@ -353,12 +441,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 90
+        "line": 87
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 90
+        "line": 87
       }
     }
   },
@@ -371,91 +459,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 97
+        "col": 18,
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 97
-      }
-    }
-  },
-  {
-    "code": "type-impl-pub-forbidden",
-    "docs": "agl explain type-impl-pub-forbidden",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "",
-            "span": {
-              "end": {
-                "col": 7,
-                "line": 108
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 3,
-                "line": 108
-              }
-            }
-          }
-        ],
-        "title": "remove `pub`"
-      }
-    ],
-    "message": "`more` takes no `pub`: the interface decides the visibility of its members in an `impl`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 6,
-        "line": 108
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 3,
-        "line": 108
-      }
-    }
-  },
-  {
-    "code": "type-impl-member-unknown",
-    "docs": "agl explain type-impl-member-unknown",
-    "fixes": [],
-    "message": "`Step` declares no function `more`; an `impl Step for …` holds only those it declares: move `more` to an inherent `impl`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
         "col": 14,
-        "line": 108
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 10,
-        "line": 108
-      }
-    }
-  },
-  {
-    "code": "type-impl-member-unknown",
-    "docs": "agl explain type-impl-member-unknown",
-    "fixes": [],
-    "message": "`Step` declares no function `zero`; an `impl Step for …` holds only those it declares: move `zero` to an inherent `impl`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
-        "line": 110
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 7,
-        "line": 110
+        "line": 92
       }
     }
   },
@@ -469,12 +479,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 114
+        "line": 97
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 114
+        "line": 97
       }
     }
   },
@@ -482,18 +492,18 @@
     "code": "contract-impl-requires-forbidden",
     "docs": "agl explain contract-impl-requires-forbidden",
     "fixes": [],
-    "message": "`read` adds a `requires` clause that `Read.read` does not have, and a caller through `Read` cannot see it: check the condition in the body",
+    "message": "`read` has a `requires` clause that `Read.read` does not have, and an `impl` of `Read` relies on it: a caller through `Read` cannot see the clause, so check the condition in the body",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 28,
-        "line": 125
+        "col": 26,
+        "line": 107
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 125
+        "col": 3,
+        "line": 107
       }
     }
   },
@@ -501,18 +511,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`add` does not match `Add.add`: it takes 2 parameters besides the receiver, and 1 are declared",
-    "related": [],
+    "message": "`Gauge.add` does not match `Add.add`: it takes 2 parameters besides the receiver, and 1 are declared",
+    "related": [
+      {
+        "message": "`add` is here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 116
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 116
+          }
+        }
+      }
+    ],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 134
+        "line": 118
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 134
+        "line": 118
       }
     }
   },
@@ -520,19 +545,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`check` does not match `Check.check`: it returns `Result<Int, Low>`, and `Result<Int, High | Low>` is declared",
+    "message": "`Gauge.check` does not match `Check.check`: it returns `Result<Int, Low>`, and `Result<Int, High | Low>` is declared",
     "related": [
+      {
+        "message": "`check` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 129
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 129
+          }
+        }
+      },
       {
         "message": "`check` is declared here",
         "span": {
           "end": {
             "col": 44,
-            "line": 143
+            "line": 126
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 143
+            "line": 126
           }
         }
       }
@@ -541,12 +580,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 147
+        "line": 133
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 147
+        "line": 133
       }
     }
   },
@@ -554,18 +593,18 @@
     "code": "type-impl-member-missing",
     "docs": "agl explain type-impl-member-missing",
     "fixes": [],
-    "message": "`impl Run for fn(Int) -> Int` lacks `run` that `Run` declares",
+    "message": "`fn(Int) -> Int` lacks `run`, which `Run` declares, and only the module that defines `fn(Int) -> Int` could add it: wrap `fn(Int) -> Int` in a newtype, `type Name = new fn(Int) -> Int`, and give that the method",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 158
+        "line": 141
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 158
+        "line": 141
       }
     }
   },
@@ -573,19 +612,33 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`size` does not match `Size.size`: it returns `String`, and `Int` is declared",
+    "message": "`Low.size` does not match `Size.size`: it returns `String`, and `Int` is declared",
     "related": [
+      {
+        "message": "`size` is here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 147
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 147
+          }
+        }
+      },
       {
         "message": "`size` is declared here",
         "span": {
           "end": {
             "col": 23,
-            "line": 161
+            "line": 144
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 161
+            "line": 144
           }
         }
       }
@@ -594,12 +647,31 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 165
+        "line": 149
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 165
+        "line": 149
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 152
       }
     }
   },
@@ -613,12 +685,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 174
+        "line": 157
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 174
+        "line": 157
       }
     }
   },
@@ -626,18 +698,47 @@
     "code": "type-impl-signature-mismatch",
     "docs": "agl explain type-impl-signature-mismatch",
     "fixes": [],
-    "message": "`Size.size` is a function, and this `let` is a constant: write `fn size` with `Size`'s signature",
-    "related": [],
+    "message": "`Gauge.size` does not match `Size.size`: it is a constant, and a function is declared",
+    "related": [
+      {
+        "message": "`size` is here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 160
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 160
+          }
+        }
+      },
+      {
+        "message": "`size` is declared here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 144
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 144
+          }
+        }
+      }
+    ],
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 178
+        "col": 10,
+        "line": 162
       },
       "file": "src/main.agl",
       "start": {
-        "col": 7,
-        "line": 178
+        "col": 6,
+        "line": 162
       }
     }
   }

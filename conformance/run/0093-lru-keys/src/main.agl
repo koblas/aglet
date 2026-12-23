@@ -8,9 +8,9 @@ import std.time
 // made them. A package `Ord` is not asked (decision LNK-25).
 type Loose = { name: String }
 
-impl Ord for Loose {
-  fn cmp(self, other: Loose) -> Ordering { Equal }
-}
+fn Loose.cmp(self, other: Loose) -> Ordering { Equal }
+
+impl Ord for Loose
 
 type Tree =
   | Leaf(n: Int)

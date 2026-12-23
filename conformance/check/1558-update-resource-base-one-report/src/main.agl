@@ -19,16 +19,12 @@ pub type Config = { port: Int, host: String }
 
 pub resource type Holder = { r: stream.Reader<stream.Memory>, cfg: Config }
 
-impl Conn {
-  pub fn renamed(self) -> Conn {
-    Conn(name: "n", ..self)
-  }
+pub fn Conn.renamed(self) -> Conn {
+  Conn(name: "n", ..self)
 }
 
-impl Sink {
-  pub fn finish(take self) -> Int {
-    self.size
-  }
+pub fn Sink.finish(take self) -> Int {
+  self.size
 }
 
 fn close(c: take Conn) -> String {

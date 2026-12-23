@@ -165,9 +165,11 @@ impl Walk<'_, '_> {
                 }
                 Ty::Named(d, args) => {
                     for i in here {
-                        let methods = self.env.impl_for(&t, i).map(|e| e.methods);
-                        for it in methods.into_iter().flat_map(|ms| ms.values()) {
-                            self.push_reach(span, Reach::Dispatch(*it));
+                        for m in self.env.iface_fn_names(i) {
+                            let found = self.env.served(&t, i, &m);
+                            if let Some(it) = found.and_then(|s| s.item()) {
+                                self.push_reach(span, Reach::Dispatch(it));
+                            }
                         }
                     }
                     // A map orders its keys, a set and a `Heap` their items.

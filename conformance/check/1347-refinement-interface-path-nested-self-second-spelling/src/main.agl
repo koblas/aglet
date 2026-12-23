@@ -17,15 +17,15 @@ type Word = String matching "[a-z]+"
 
 type LongWord = Word len 3..=8
 
-impl Many for Word {
-  fn many(xs: List<Word>) -> Int {
-    xs.len()
-  }
+fn Word.many(xs: List<Word>) -> Int {
+  xs.len()
 }
 
-impl Opt for Word {
-  fn opt(o: Option<Word>) -> Int { 0 }
-}
+impl Many for Word
+
+fn Word.opt(o: Option<Word>) -> Int { 0 }
+
+impl Opt for Word
 
 fn one(w: Word) -> Int {
   Many.many([w])
@@ -62,13 +62,13 @@ interface Mix {
   fn mix(x: Self, xs: List<Self>) -> Int
 }
 
-impl Xim for Word {
-  fn xim(xs: List<Word>, x: Word) -> Int { 0 }
-}
+fn Word.xim(xs: List<Word>, x: Word) -> Int { 0 }
 
-impl Mix for Word {
-  fn mix(x: Word, xs: List<Word>) -> Int { 0 }
-}
+impl Xim for Word
+
+fn Word.mix(x: Word, xs: List<Word>) -> Int { 0 }
+
+impl Mix for Word
 
 fn built_then_plain(lw: LongWord, w: Word) -> Int {
   Xim.xim([lw], w)
@@ -84,9 +84,9 @@ fn value_then_plain(xs: List<Word>, lw: LongWord) -> Int {
   Xim.xim(xs, lw)
 }
 
-// `ys` pins `Self` at `LongWord` wherever it stands, and `Word`'s impl
-// takes the plain `w`: accepted, the interface path the one spelling
-// (decision IV-22n).
+// `ys` pins `Self` at `LongWord`, but the method that runs is `Word`'s, and
+// a `List<LongWord>` is no `List<Word>`: E0199 with no fix, as the type path
+// would not check either.
 fn plain_then_nearer_value(w: Word, ys: List<LongWord>) -> Int {
   Mix.mix(w, ys)
 }

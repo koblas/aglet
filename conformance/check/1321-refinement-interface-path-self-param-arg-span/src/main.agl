@@ -15,9 +15,9 @@ type A = new Int
 
 type B = new Int
 
-impl Put for A {
-  fn put(n: Int, x: A) -> Int { n }
-}
+fn A.put(n: Int, x: A) -> Int { n }
+
+impl Put for A
 
 fn union_arg(r: Result<Int, A | B>) -> Int {
   match r {

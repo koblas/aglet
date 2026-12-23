@@ -135,21 +135,19 @@ import std.stream
 
 resource type Journal requires close = { out: stream.Writer<fs.File>, entries: Int }
 
-impl Journal {
-  fn start(files: Fs, path: String) -> Result<Journal, fs.Error | Cancelled> {
-    Ok(Journal(out: files.create(path)?, entries: 0))
-  }
+fn Journal.start(files: Fs, path: String) -> Result<Journal, fs.Error | Cancelled> {
+  Ok(Journal(out: files.create(path)?, entries: 0))
+}
 
-  fn add(mut self, line: String) -> Result<(), stream.Error | Cancelled> {
-    self.out.write_string(f"{line}\n")?
-    self.entries = self.entries + 1
-    return Ok(())
-  }
+fn Journal.add(mut self, line: String) -> Result<(), stream.Error | Cancelled> {
+  self.out.write_string(f"{line}\n")?
+  self.entries = self.entries + 1
+  return Ok(())
+}
 
-  fn close(take self) -> Result<Int, stream.Error | Cancelled> {
-    self.out.finish()?
-    return Ok(self.entries)
-  }
+fn Journal.close(take self) -> Result<Int, stream.Error | Cancelled> {
+  self.out.finish()?
+  return Ok(self.entries)
 }
 
 fn is_empty(journal: Journal) -> Bool {
@@ -199,8 +197,8 @@ ok    app.test_journal_counts_and_writes
 | --- | --- |
 | `requires close` | Names the finishing methods. A value must be finished by one of them, returned or given away on every path that leaves normally. Several are written `requires commit \| rollback` |
 | A field whose type declares `requires` | The holding type must declare `requires` too (`resource-requires-missing`): `Journal` holds a writer |
-| `fn close(take self)` | A finishing method. It finishes each resource field |
-| `fn add(mut self, …)` | Changes the type's own fields. A `let` binding of a resource may call it, because a resource has one owner |
+| `fn Journal.close(take self)` | A finishing method. It finishes each resource field |
+| `fn Journal.add(mut self, …)` | Changes the type's own fields. A `let` binding of a resource may call it, because a resource has one owner |
 | No `requires` | The value may be left unfinished: it releases itself |
 
 `write_all` owns the journal, lends it to `add`, and gives it to `seal`,

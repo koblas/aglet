@@ -1,0 +1,42 @@
+[
+  {
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `}`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 20,
+        "line": 5
+      }
+    }
+  }
+]

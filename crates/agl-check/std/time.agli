@@ -1,8 +1,7 @@
 module std.time
 
 // DOC-SPEC 13, "Time and JSON". `pub fn` lines are the module's
-// functions; `fn` lines belong to the `impl` header above them (decision
-// SL-16). Type bodies are written but not lowered (decision SL-19). The
+// functions; other lines name the type they belong to (decision SL-16). Type bodies are written but not lowered (decision SL-19). The
 // `impl X for T` lines are T's whole impl list (decision SL-21).
 
 pub opaque type Duration
@@ -17,22 +16,19 @@ pub fn seconds(count: Int) -> Duration
 pub fn minutes(count: Int) -> Duration
 pub fn hours(count: Int) -> Duration
 
-impl Duration
-fn times(self, count: Int) -> Duration
-fn to_ms(self) -> Int
-fn to_seconds(self) -> Float
+fn Duration.times(self, count: Int) -> Duration
+fn Duration.to_ms(self) -> Int
+fn Duration.to_seconds(self) -> Float
 
 pub opaque type Instant
 impl Ord for Instant
 pub fn parse_rfc3339(text: String) -> Option<Instant>
 
-impl Instant
-fn plus(self, span: Duration) -> Instant
-fn minus(self, span: Duration) -> Instant
-fn since(self, earlier: Instant) -> Duration
-fn to_rfc3339(self) -> String
+fn Instant.plus(self, span: Duration) -> Instant
+fn Instant.minus(self, span: Duration) -> Instant
+fn Instant.since(self, earlier: Instant) -> Duration
+fn Instant.to_rfc3339(self) -> String
 
-impl Clock
-fn now(self) -> Instant
-fn sleep(self, span: Duration) -> Result<(), Cancelled>
-fn after(self, span: Duration) -> Receiver<Instant>
+fn Clock.now(self) -> Instant
+fn Clock.sleep(self, span: Duration) -> Result<(), Cancelled>
+fn Clock.after(self, span: Duration) -> Receiver<Instant>

@@ -3,7 +3,7 @@
     "code": "foreign-class-inheritance",
     "docs": "agl explain foreign-class-inheritance",
     "fixes": [],
-    "message": "there are no classes or inheritance: declare data with `type` and methods with `impl`",
+    "message": "there are no classes or inheritance: declare data with `type`, and a method as a function that names the type, `fn Point.area(self)`",
     "related": [],
     "severity": "error",
     "span": {

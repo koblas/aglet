@@ -1,0 +1,40 @@
+module app
+
+type Box = { n: Int }
+
+fn Box.get(self) -> Int {
+  self.n
+}
+
+// Another signature does not make another method.
+fn Box.get(self, extra: Int) -> Int {
+  self.n + extra
+}
+
+// A function without `self` and a constant share the one space.
+fn Box.make() -> Box {
+  Box(1)
+}
+
+let Box.make: Int = 3
+
+type Pair<T> = { left: T, right: T }
+
+fn Pair<T: Ord>.top(self) -> T {
+  self.left
+}
+
+fn Pair<T: Show>.top(self) -> T {
+  self.right
+}
+
+interface Got {
+  fn get(self) -> Int
+}
+
+// The first `get` serves, so the line has nothing to report.
+impl Got for Box
+
+fn main() -> Int {
+  Box.make().get() + Pair(left: 1, right: 2).top() + Box(2).later()
+}

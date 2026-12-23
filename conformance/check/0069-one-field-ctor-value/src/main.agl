@@ -28,10 +28,8 @@ fn sized() -> Size {
 
 // A type path through a two-field type names an associated function, not
 // the constructor.
-impl Size {
-  fn square(n: Int) -> Size {
-    Size(width: n, height: n)
-  }
+fn Size.square(n: Int) -> Size {
+  Size(width: n, height: n)
 }
 
 fn squared() -> Size {

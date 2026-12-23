@@ -61,11 +61,9 @@ pub fn listed(n: Int) -> List<Int> {
 @notrap
 pub fn text(n: Int, s: String) -> String { f"{s}: {n}" }
 
-impl Point {
-  @notrap
-  pub fn sum(self) -> Int {
-    self.x + self.y
-  }
+@notrap
+pub fn Point.sum(self) -> Int {
+  self.x + self.y
 }
 
 @notrap
@@ -76,23 +74,23 @@ pub fn called(p: Point) -> Bool {
 // Operators and placeholders whose `impl` method is marked.
 pub type Flag = { on: Bool }
 
-impl Add for Flag {
-  @notrap
-  fn add(self, other: Flag) -> Flag {
-    Flag(self.on || other.on)
+@notrap
+pub fn Flag.add(self, other: Flag) -> Flag {
+  Flag(self.on || other.on)
+}
+
+impl Add for Flag
+
+@notrap
+pub fn Flag.show(self) -> String {
+  if self.on {
+    "on"
+  } else {
+    "off"
   }
 }
 
-impl Show for Flag {
-  @notrap
-  fn show(self) -> String {
-    if self.on {
-      "on"
-    } else {
-      "off"
-    }
-  }
-}
+impl Show for Flag
 
 @notrap
 pub fn joined(a: Flag; b: Flag) -> String { f"{a + b}" }
@@ -106,30 +104,30 @@ pub fn summed(a: Flag; b: Flag) -> Flag {
 // The function called is `Box.show`, which is marked; `Loud.show` never runs.
 pub type Loud = { n: Int }
 
-impl Show for Loud {
-  fn show(self) -> String {
-    assert self.n > 0, "loud"
-    return "loud"
-  }
+pub fn Loud.show(self) -> String {
+  assert self.n > 0, "loud"
+  return "loud"
 }
+
+impl Show for Loud
 
 pub type Box<T> = { item: T }
 
-impl<T> Show for Box<T> {
-  @notrap
-  fn show(self) -> String { "box" }
-}
+@notrap
+pub fn Box<T>.show(self) -> String { "box" }
+
+impl<T> Show for Box<T>
 
 @notrap
 pub fn boxed(b: Box<Loud>) -> String { f"{b}" }
 
 // `==` is structural: a `Set` never runs its item's `cmp` for it.
-impl Ord for Loud {
-  fn cmp(self, other: Loud) -> Ordering {
-    assert self.n > 0, "loud"
-    return Equal
-  }
+pub fn Loud.cmp(self, other: Loud) -> Ordering {
+  assert self.n > 0, "loud"
+  return Equal
 }
+
+impl Ord for Loud
 
 @notrap
 pub fn equal(a: Set<Loud>; b: Set<Loud>) -> Bool {

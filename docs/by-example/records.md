@@ -61,8 +61,8 @@ Bob leads tools
 - A record with one field takes its value without a label.
 - Assigning to a field of a `let` is `name-binding-immutable`.
 - A record has `==` from the start, and no text form: `f"{bob}"` is
-  `type-bound-not-satisfied` until the program writes `impl Show for
-  Person`.
+  `type-bound-not-satisfied` until the program writes a `Person.show` method
+  and `impl Show for Person`.
 - In Go a struct literal may leave fields out, and each gets its zero
   value; `&person` gives a pointer that shares one struct. AGL has no zero
   values and no pointers: a record is whole when built, and a function

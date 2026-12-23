@@ -6,12 +6,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 57
+            "line": 55
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 57
+            "line": 55
           }
         }
       }
@@ -35,12 +35,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 57
+        "line": 55
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 57
+        "line": 55
       }
     }
   },
@@ -51,12 +51,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 61
+            "line": 59
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 61
+            "line": 59
           }
         }
       }
@@ -80,12 +80,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 61
+        "line": 59
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 61
+        "line": 59
       }
     }
   },
@@ -96,12 +96,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 64
+            "line": 62
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 64
+            "line": 62
           }
         }
       }
@@ -125,12 +125,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -141,26 +141,26 @@
         "span": {
           "end": {
             "col": 19,
-            "line": 69
+            "line": 67
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 69
+            "line": 67
           }
         }
       },
       {
-        "message": "the `else` of the guard on line 70 proved at most 0",
+        "message": "the `else` of the guard on line 68 proved at most 0",
         "span": {
           "end": {
             "col": 11,
-            "line": 70
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 70
+            "line": 68
           }
         }
       }
@@ -184,12 +184,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 73
+        "line": 71
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 73
+        "line": 71
       }
     }
   },
@@ -200,12 +200,12 @@
         "span": {
           "end": {
             "col": 10,
-            "line": 78
+            "line": 76
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 78
+            "line": 76
           }
         }
       }
@@ -229,12 +229,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 78
+        "line": 76
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 78
+        "line": 76
       }
     }
   },
@@ -245,12 +245,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 82
+            "line": 80
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 82
+            "line": 80
           }
         }
       }
@@ -274,12 +274,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 82
+        "line": 80
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 82
+        "line": 80
       }
     }
   },
@@ -290,12 +290,12 @@
         "span": {
           "end": {
             "col": 20,
-            "line": 85
+            "line": 83
           },
           "file": "src/main.agl",
           "start": {
             "col": 14,
-            "line": 85
+            "line": 83
           }
         }
       }
@@ -319,12 +319,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 86
+        "line": 84
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 86
+        "line": 84
       }
     }
   },
@@ -335,12 +335,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 90
+            "line": 88
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 90
+            "line": 88
           }
         }
       }
@@ -364,12 +364,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 90
+        "line": 88
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 90
+        "line": 88
       }
     }
   },
@@ -380,26 +380,26 @@
         "span": {
           "end": {
             "col": 19,
-            "line": 95
+            "line": 93
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 95
+            "line": 93
           }
         }
       },
       {
-        "message": "the guard on line 96 proved 50 to 60",
+        "message": "the guard on line 94 proved 50 to 60",
         "span": {
           "end": {
             "col": 35,
-            "line": 96
+            "line": 94
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 96
+            "line": 94
           }
         }
       },
@@ -408,26 +408,26 @@
         "span": {
           "end": {
             "col": 27,
-            "line": 95
+            "line": 93
           },
           "file": "src/main.agl",
           "start": {
             "col": 21,
-            "line": 95
+            "line": 93
           }
         }
       },
       {
-        "message": "the guard on line 96 proved 0 to 10",
+        "message": "the guard on line 94 proved 0 to 10",
         "span": {
           "end": {
             "col": 35,
-            "line": 96
+            "line": 94
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 96
+            "line": 94
           }
         }
       }
@@ -455,12 +455,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 97
+        "line": 95
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 97
+        "line": 95
       }
     }
   },
@@ -471,12 +471,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 105
+            "line": 103
           },
           "file": "src/main.agl",
           "start": {
             "col": 8,
-            "line": 105
+            "line": 103
           }
         }
       }
@@ -500,12 +500,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 105
+        "line": 103
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 105
+        "line": 103
       }
     }
   },
@@ -516,12 +516,12 @@
         "span": {
           "end": {
             "col": 15,
-            "line": 109
+            "line": 107
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 109
+            "line": 107
           }
         }
       }
@@ -545,12 +545,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 109
+        "line": 107
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 109
+        "line": 107
       }
     }
   },
@@ -561,12 +561,12 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 114
+            "line": 112
           },
           "file": "src/main.agl",
           "start": {
             "col": 21,
-            "line": 114
+            "line": 112
           }
         }
       }
@@ -590,12 +590,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 114
+        "line": 112
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 114
+        "line": 112
       }
     }
   },
@@ -606,12 +606,12 @@
         "span": {
           "end": {
             "col": 21,
-            "line": 150
+            "line": 148
           },
           "file": "src/main.agl",
           "start": {
             "col": 20,
-            "line": 150
+            "line": 148
           }
         }
       }
@@ -635,12 +635,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 150
+        "line": 148
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 150
+        "line": 148
       }
     }
   },
@@ -654,12 +654,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 160
+        "line": 158
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 160
+        "line": 158
       }
     }
   },
@@ -670,12 +670,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 164
+            "line": 162
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 164
+            "line": 162
           }
         }
       }
@@ -699,12 +699,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 164
+        "line": 162
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 164
+        "line": 162
       }
     }
   },
@@ -715,12 +715,12 @@
         "span": {
           "end": {
             "col": 29,
-            "line": 164
+            "line": 162
           },
           "file": "src/main.agl",
           "start": {
             "col": 28,
-            "line": 164
+            "line": 162
           }
         }
       }
@@ -744,12 +744,12 @@
     "span": {
       "end": {
         "col": 30,
-        "line": 164
+        "line": 162
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 164
+        "line": 162
       }
     }
   },
@@ -760,12 +760,12 @@
         "span": {
           "end": {
             "col": 43,
-            "line": 164
+            "line": 162
           },
           "file": "src/main.agl",
           "start": {
             "col": 42,
-            "line": 164
+            "line": 162
           }
         }
       }
@@ -789,12 +789,12 @@
     "span": {
       "end": {
         "col": 44,
-        "line": 164
+        "line": 162
       },
       "file": "src/main.agl",
       "start": {
         "col": 33,
-        "line": 164
+        "line": 162
       }
     }
   },
@@ -805,12 +805,12 @@
         "span": {
           "end": {
             "col": 56,
-            "line": 164
+            "line": 162
           },
           "file": "src/main.agl",
           "start": {
             "col": 55,
-            "line": 164
+            "line": 162
           }
         }
       }
@@ -834,12 +834,12 @@
     "span": {
       "end": {
         "col": 57,
-        "line": 164
+        "line": 162
       },
       "file": "src/main.agl",
       "start": {
         "col": 47,
-        "line": 164
+        "line": 162
       }
     }
   },
@@ -850,12 +850,12 @@
         "span": {
           "end": {
             "col": 83,
-            "line": 164
+            "line": 162
           },
           "file": "src/main.agl",
           "start": {
             "col": 70,
-            "line": 164
+            "line": 162
           }
         }
       }
@@ -879,12 +879,12 @@
     "span": {
       "end": {
         "col": 84,
-        "line": 164
+        "line": 162
       },
       "file": "src/main.agl",
       "start": {
         "col": 60,
-        "line": 164
+        "line": 162
       }
     }
   },
@@ -895,26 +895,26 @@
         "span": {
           "end": {
             "col": 21,
-            "line": 168
+            "line": 166
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 168
+            "line": 166
           }
         }
       },
       {
-        "message": "the guard on line 169 proved 51 to 100",
+        "message": "the guard on line 167 proved 51 to 100",
         "span": {
           "end": {
             "col": 12,
-            "line": 169
+            "line": 167
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 169
+            "line": 167
           }
         }
       }
@@ -938,12 +938,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 170
+        "line": 168
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 170
+        "line": 168
       }
     }
   },
@@ -954,12 +954,12 @@
         "span": {
           "end": {
             "col": 24,
-            "line": 170
+            "line": 168
           },
           "file": "src/main.agl",
           "start": {
             "col": 23,
-            "line": 170
+            "line": 168
           }
         }
       }
@@ -983,12 +983,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 170
+        "line": 168
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 170
+        "line": 168
       }
     }
   },
@@ -999,12 +999,12 @@
         "span": {
           "end": {
             "col": 20,
-            "line": 177
+            "line": 175
           },
           "file": "src/main.agl",
           "start": {
             "col": 19,
-            "line": 177
+            "line": 175
           }
         }
       }
@@ -1028,12 +1028,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 177
+        "line": 175
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 177
+        "line": 175
       }
     }
   },
@@ -1044,12 +1044,12 @@
         "span": {
           "end": {
             "col": 12,
-            "line": 182
+            "line": 180
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 182
+            "line": 180
           }
         }
       }
@@ -1065,12 +1065,12 @@
             "span": {
               "end": {
                 "col": 19,
-                "line": 183
+                "line": 181
               },
               "file": "src/main.agl",
               "start": {
                 "col": 18,
-                "line": 183
+                "line": 181
               }
             }
           }
@@ -1085,12 +1085,12 @@
             "span": {
               "end": {
                 "col": 19,
-                "line": 183
+                "line": 181
               },
               "file": "src/main.agl",
               "start": {
                 "col": 18,
-                "line": 183
+                "line": 181
               }
             }
           }
@@ -1114,12 +1114,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 183
+        "line": 181
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 183
+        "line": 181
       }
     }
   },
@@ -1130,12 +1130,12 @@
         "span": {
           "end": {
             "col": 27,
-            "line": 192
+            "line": 190
           },
           "file": "src/main.agl",
           "start": {
             "col": 21,
-            "line": 192
+            "line": 190
           }
         }
       }
@@ -1159,12 +1159,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 193
+        "line": 191
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 193
+        "line": 191
       }
     }
   },
@@ -1175,12 +1175,12 @@
         "span": {
           "end": {
             "col": 10,
-            "line": 202
+            "line": 200
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 202
+            "line": 200
           }
         }
       }
@@ -1199,12 +1199,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 202
+        "line": 200
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 202
+        "line": 200
       }
     }
   },
@@ -1215,12 +1215,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 213
+            "line": 209
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 213
+            "line": 209
           }
         }
       }
@@ -1244,12 +1244,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 214
+        "line": 210
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 214
+        "line": 210
       }
     }
   },
@@ -1257,18 +1257,18 @@
     "code": "contract-impl-requires-forbidden",
     "docs": "agl explain contract-impl-requires-forbidden",
     "fixes": [],
-    "message": "`size` adds a `requires` clause that `Sized.size` does not have, and a caller through `Sized` cannot see it: check the condition in the body",
+    "message": "`size` has a `requires` clause that `Sized.size` does not have, and an `impl` of `Sized` relies on it: a caller through `Sized` cannot see the clause, so check the condition in the body",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 225
+        "col": 17,
+        "line": 220
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 225
+        "col": 3,
+        "line": 220
       }
     }
   },
@@ -1279,12 +1279,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 239
+            "line": 235
           },
           "file": "src/main.agl",
           "start": {
             "col": 14,
-            "line": 239
+            "line": 235
           }
         }
       }
@@ -1308,12 +1308,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 239
+        "line": 235
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 239
+        "line": 235
       }
     }
   },

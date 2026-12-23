@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 45
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 45
+        "line": 43
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 45,
-        "line": 49
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
         "col": 42,
-        "line": 49
+        "line": 47
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 53
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 53
+        "line": 51
       }
     }
   }

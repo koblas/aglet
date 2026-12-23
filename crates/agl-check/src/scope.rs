@@ -277,7 +277,7 @@ pub(crate) struct Frozen {
 
 /// Where a pattern's names go once the pattern is read.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Owner {
+enum When {
     /// Into the current scope now (match arms, lambda patterns).
     Now,
     /// Held until the given node is left or its body is entered.
@@ -348,6 +348,8 @@ struct Walk<'a, 'b> {
     unknown_upper: Vec<(String, Vec<(Span, Want)>)>,
     /// Index into `unknown_upper` by name.
     unknown_upper_at: HashMap<String, usize>,
+    /// The names of `unknown_upper` that own an item.
+    unknown_owners: HashSet<String>,
     /// For an unresolved upper-case name, the imports a local hides at one
     /// of its value uses: qualifying through one there would name the
     /// local (design 615).
@@ -398,6 +400,7 @@ pub(crate) fn check_file(
         in_test: cx.pkg.is_test(unit),
         unknown_upper: Vec::new(),
         unknown_upper_at: HashMap::new(),
+        unknown_owners: HashSet::new(),
         upper_hidden: HashMap::new(),
         renamed: Vec::new(),
         res: Resolved::default(),
@@ -476,18 +479,12 @@ impl Walk<'_, '_> {
         name == "Test"
             && !self.table.types.contains_key(name)
             && self.parent().is_some_and(|p| {
-                self.ast.kind(p) == Some(SyntaxKind::ImplDecl)
-                    && self
-                        .ast
-                        .nodes(p)
-                        .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
-                        .last()
-                        == Some(n)
+                self.ast.kind(p) == Some(SyntaxKind::ImplDecl) && self.ast.impl_target(p) == Some(n)
             })
     }
 
-    /// `Self` as type node `n` outside an `impl` or an interface, where it
-    /// names no type (decision SF-1): one `name-type-unknown` per item, at
+    /// `Self` as type node `n` outside an item that names its type, an
+    /// interface or an `impl`, where it names no type (decision SF-1): one `name-type-unknown` per item, at
     /// its first such `Self`. The checker types it as unknown, so its uses
     /// add nothing. A foreign function reports its own
     /// `foreign-signature-type-invalid` instead.
@@ -495,27 +492,20 @@ impl Walk<'_, '_> {
         let Some(at) = self.ast.self_type(n) else {
             return;
         };
-        // Inside an `impl` or an interface. In an `impl`'s header the target
-        // (its last type) is what gives `Self` its meaning, so `Self` may not
-        // be in it or be the interface itself; in the interface's type
-        // arguments it names the target, `impl Conv<Self> for T`.
+        // In an `impl` line the target (its last type) is what gives `Self`
+        // its meaning, so `Self` may not be in it or be the interface
+        // itself; in the interface's type arguments it names the target,
+        // `impl Conv<Self> for T`.
         let allowed = self
             .open
             .iter()
             .enumerate()
             .any(|(i, &o)| match self.ast.kind(o) {
                 Some(SyntaxKind::ForeignDecl | SyntaxKind::InterfaceDecl) => true,
+                Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl) => self.ast.owner(o).is_some(),
                 Some(SyntaxKind::ImplDecl) => {
                     let child = self.open.get(i + 1).copied().unwrap_or(n);
-                    if !self.ast.kind(child).is_some_and(SyntaxKind::is_type) {
-                        return true;
-                    }
-                    let target = self
-                        .ast
-                        .nodes(o)
-                        .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
-                        .last();
-                    child != n && target != Some(child)
+                    child != n && self.ast.impl_target(o) != Some(child)
                 }
                 _ => false,
             });
@@ -530,7 +520,7 @@ impl Walk<'_, '_> {
         self.out.push(Diagnostic::error(
             "name-type-unknown",
             self.ast.token_span(at),
-            "`Self` names a type only in an `impl` or an interface: name the type".to_string(),
+            "`Self` names a type only in a method, as in `fn Order.total(self)`, or in an interface: name the type".to_string(),
         ));
     }
 
@@ -541,24 +531,91 @@ impl Walk<'_, '_> {
         })
     }
 
+    /// Opens the type parameters that `decl` lists, until item `n` ends.
+    fn open_type_params(&mut self, n: u32, decl: u32) {
+        let mut names: Vec<String> = Vec::new();
+        let params = self.ast.node_of(decl, SyntaxKind::TypeParams);
+        let mut instance = self.owner_instance(decl);
+        for t in params
+            .into_iter()
+            .flat_map(|tp| self.ast.nodes(tp))
+            .filter_map(|p| self.ast.upper(p))
+        {
+            let name = self.ast.text(t).to_string();
+            if !self.table.names_type(&name) || self.ast.kind(decl) != Some(SyntaxKind::Owner) {
+                self.type_param_clash(t, &name, &names);
+            } else if let Some(message) = instance.take() {
+                self.out.push(Diagnostic::error(
+                    "name-shadowing-forbidden",
+                    self.ast.token_span(t),
+                    message,
+                ));
+            }
+            names.push(name);
+        }
+        self.tparams.push((n, names));
+    }
+
+    /// What an `Owner` that lists a type where a parameter goes is told, as
+    /// in `fn Box<Int>.c(self)`: it reads as one instance of the type.
+    fn owner_instance(&self, owner: u32) -> Option<String> {
+        if self.ast.kind(owner) != Some(SyntaxKind::Owner) {
+            return None;
+        }
+        let ty = self.ast.text(self.ast.upper(owner)?);
+        let params = self.ast.node_of(owner, SyntaxKind::TypeParams)?;
+        let param = self
+            .ast
+            .nodes(params)
+            .filter_map(|p| self.ast.upper(p))
+            .map(|t| self.ast.text(t))
+            .find(|n| self.table.names_type(n))?;
+        let shown = self.ast.one_line(self.ast.span(owner));
+        Some(format!(
+            "`{param}` is a type, and an owner lists the type parameters of `{ty}`: a method belongs to every `{ty}`, not to `{shown}` alone; name the parameter, as in `T`"
+        ))
+    }
+
+    /// Resolves the type an `Owner` names. A type that exists but takes no
+    /// item here is the type pass's `type-method-misplaced`.
+    fn owner(&mut self, owner: u32) {
+        let Some(t) = self.ast.upper(owner) else {
+            return;
+        };
+        let name = self.ast.text(t);
+        match self.ast.qualifier(owner) {
+            Some(q) => {
+                let known = matches!(self.import_target(self.ast.text(q)), Some(Target::Module(m))
+                    if self.tables.get(m).is_some_and(|tb| tb.types.contains_key(name)));
+                if self.use_qualifier(q) && !known {
+                    self.member(q, t, Want::Type);
+                }
+            }
+            None if !self.type_known(name) => {
+                self.unknown_owners.insert(name.to_string());
+                self.unknown_upper(t, Want::Type);
+            }
+            None => {
+                // The owner is no use of a deprecated type.
+                if let Some(&it) = self.table.types.get(name) {
+                    self.test_item(&it, name, self.ast.token_span(t));
+                }
+            }
+        }
+    }
+
     fn enter(&mut self, n: u32) {
         let Some(kind) = self.ast.kind(n) else { return };
         if opens_scope(kind) {
             self.scopes.push(Vec::new());
         }
+        // An owner's parameters are in scope for the whole item.
+        if let Some(owner) = self.ast.owner(n) {
+            self.owner(owner);
+            self.open_type_params(n, owner);
+        }
         if has_type_params(kind) {
-            let mut names: Vec<String> = Vec::new();
-            let params = self.ast.node_of(n, SyntaxKind::TypeParams);
-            for t in params
-                .into_iter()
-                .flat_map(|tp| self.ast.nodes(tp))
-                .filter_map(|p| self.ast.upper(p))
-            {
-                let name = self.ast.text(t).to_string();
-                self.type_param_clash(t, &name, &names);
-                names.push(name);
-            }
-            self.tparams.push((n, names));
+            self.open_type_params(n, n);
         }
         if let Some(arm) = self.parent()
             && self.ast.kind(arm) == Some(SyntaxKind::SelectArm)
@@ -783,7 +840,7 @@ impl Walk<'_, '_> {
             }
             _ => {}
         }
-        if has_type_params(kind) && self.tparams.last().is_some_and(|(o, _)| *o == n) {
+        while self.tparams.last().is_some_and(|(o, _)| *o == n) {
             self.tparams.pop();
         }
         if opens_scope(kind) {
@@ -858,25 +915,26 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// The owner of a pattern name: the nearest enclosing binding form.
-    fn owner(&self) -> Owner {
+    /// When a pattern's name enters scope, by the nearest enclosing binding
+    /// form.
+    fn when(&self) -> When {
         for &n in self.open.iter().rev() {
             match self.ast.kind(n) {
-                Some(SyntaxKind::MatchArm | SyntaxKind::LamParam) => return Owner::Now,
+                Some(SyntaxKind::MatchArm | SyntaxKind::LamParam) => return When::Now,
                 // A select arm's channel expression and guard run before
                 // anything is bound: the name is seen by the body only.
-                Some(SyntaxKind::SelectArm) => return Owner::Later(n),
+                Some(SyntaxKind::SelectArm) => return When::Later(n),
                 Some(
                     SyntaxKind::LetStmt
                     | SyntaxKind::ForStmt
                     | SyntaxKind::WhileLetStmt
                     | SyntaxKind::GuardStmt
                     | SyntaxKind::GuardElse,
-                ) => return Owner::Later(n),
+                ) => return When::Later(n),
                 _ => {}
             }
         }
-        Owner::Now
+        When::Now
     }
 
     /// The binding form a pattern name at `node` belongs to: the nearest
@@ -909,9 +967,9 @@ impl Walk<'_, '_> {
         if let Some(b) = self.bindings.get_mut(id) {
             b.whole = whole;
         }
-        match self.owner() {
-            Owner::Now => self.activate(id),
-            Owner::Later(n) => self.pending.entry(n).or_default().push(id),
+        match self.when() {
+            When::Now => self.activate(id),
+            When::Later(n) => self.pending.entry(n).or_default().push(id),
         }
     }
 
@@ -2152,6 +2210,16 @@ impl Walk<'_, '_> {
                     continue;
                 }
                 self.imports.use_name(&seg);
+                // Qualified, the owner would still be another module's type.
+                if self.unknown_owners.contains(&name) {
+                    let message = format!(
+                        "unknown name `{name}`: `{seg}.{name}` is a type of another module, and \
+                         only the module that defines a type gives it a method"
+                    );
+                    self.out
+                        .push(Diagnostic::error("name-type-unknown", first, message));
+                    continue;
+                }
                 let edits = uses
                     .iter()
                     .map(|(s, _)| insert(s.start as usize, &format!("{seg}.")))
@@ -2335,12 +2403,12 @@ impl Walk<'_, '_> {
                 Some(SyntaxKind::TypeDecl) => {
                     self.ast.upper(o).is_some_and(|t| self.ast.text(t) == name)
                 }
-                // `impl T` and `impl I for T`: the target is the last type.
+                Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl) => {
+                    self.ast.owner_name(o) == Some(name)
+                }
                 Some(SyntaxKind::ImplDecl) => self
                     .ast
-                    .nodes(o)
-                    .filter(|&c| self.ast.kind(c) == Some(SyntaxKind::PathType))
-                    .last()
+                    .impl_target(o)
                     .filter(|&p| self.ast.qualifier(p).is_none())
                     .and_then(|p| self.ast.upper(p))
                     .is_some_and(|t| self.ast.text(t) == name),
@@ -2796,8 +2864,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Whether `n` is a stale `deprecated use` clause of a function in an
-    /// `impl I for T`, whose path is left unresolved (decision MD-1).
+    /// Whether `n` is a stale `deprecated use` clause of a function that an
+    /// `impl` line relies on, whose path is left unresolved (decision MD-1).
     fn rejected_clause(&self, n: u32) -> bool {
         self.ast.kind(n) == Some(SyntaxKind::Clause)
             && self
@@ -2805,10 +2873,11 @@ impl Walk<'_, '_> {
                 .tokens(n)
                 .next()
                 .is_some_and(|t| self.ast.text(t) == "deprecated")
-            && self.open.iter().rev().any(|&o| {
-                self.ast.kind(o) == Some(SyntaxKind::ImplDecl)
-                    && self.ast.has_keyword(o, Keyword::For)
-            })
+            && self
+                .open
+                .iter()
+                .rev()
+                .any(|&o| matches!(self.deps.by_decl.get(&(self.unit, o)), Some(None)))
     }
 
     /// Whether the innermost open function's receiver is `take self`.

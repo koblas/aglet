@@ -11,18 +11,18 @@ import std.string
 pub resource type Asks = { left: Int }
 
 // Prints the `max` it is asked for; fails on its last fill.
-impl stream.Source for Asks {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.left = self.left - 1
-    if self.left == 0 {
-      return Err(stream.Failed("done"))
-    }
-    buffer = f"<{max}>".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Asks.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.left = self.left - 1
+  if self.left == 0 {
+    return Err(stream.Failed("done"))
   }
+  buffer = f"<{max}>".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Asks
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.sized(take stream.memory("abcde".to_bytes()), buffer: 2)

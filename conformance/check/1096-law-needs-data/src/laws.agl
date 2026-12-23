@@ -1,6 +1,6 @@
 module app
 
-// Laws in one file, the impls in another: checked once every file is
+// Laws in one file, the `impl` lines in another: checked once every file is
 // typed.
 interface Same {
   fn same(self) -> Self

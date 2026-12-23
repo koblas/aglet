@@ -21,9 +21,7 @@ let grown: Int = grow_forever()
 
 type Grid = { w: Int }
 
-impl Grid {
-  let side: Int = positive(0)
-}
+let Grid.side: Int = positive(0)
 
 // One report per root cause: `doubled` only reads the constant that
 // trapped.

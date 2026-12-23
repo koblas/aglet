@@ -6,11 +6,11 @@ import std.collections
 // live, whatever the source, so a walk by head and rest frees all it held.
 type Key = { n: Int, name: String }
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    self.n.cmp(other.n)
-  }
+fn Key.cmp(self, other: Key) -> Ordering {
+  self.n.cmp(other.n)
 }
+
+impl Ord for Key
 
 fn key(n: Int) -> Key {
   Key(n: n, name: f"k{n}")

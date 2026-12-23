@@ -6,44 +6,40 @@ import std.stream
 // past `most` trips an assertion, so a test sees how far a reader ran.
 pub resource type Parts = { parts: List<String>, at: Natural, most: Int }
 
-impl stream.Source for Parts {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
-    guard let Some(part) = self.parts.get(self.at) else {
-      return Ok(None)
-    }
-    self.at = self.at + 1
-    buffer = part.to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Parts.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
+  guard let Some(part) = self.parts.get(self.at) else {
+    return Ok(None)
   }
+  self.at = self.at + 1
+  buffer = part.to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
 
-impl Parts {
-  pub fn over(parts: List<String>; most: Int) -> stream.Reader<Parts> {
-    stream.Reader.over(take Parts(parts: parts, at: 0, most: most))
-  }
+impl stream.Source for Parts
+
+pub fn Parts.over(parts: List<String>; most: Int) -> stream.Reader<Parts> {
+  stream.Reader.over(take Parts(parts: parts, at: 0, most: most))
 }
 
 // A source whose refills read six bytes each from text in memory: the
 // second, with too few left, fails with `Ended`.
 pub resource type Breaks = { inner: stream.Reader<stream.Memory>, calls: Int }
 
-impl stream.Source for Breaks {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.calls = self.calls + 1
-    buffer = self.inner.read_exact(6)?
-    return Ok(Positive.of(buffer.len()))
-  }
+pub fn Breaks.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.calls = self.calls + 1
+  buffer = self.inner.read_exact(6)?
+  return Ok(Positive.of(buffer.len()))
 }
 
-impl Breaks {
-  pub fn reader() -> stream.Reader<Breaks> {
-    stream.Reader.over(take Breaks(inner: memory("first\nxy"), calls: 0))
-  }
+impl stream.Source for Breaks
+
+pub fn Breaks.reader() -> stream.Reader<Breaks> {
+  stream.Reader.over(take Breaks(inner: memory("first\nxy"), calls: 0))
 }
 
 // Receives until the channel is closed and drained, each item as text.

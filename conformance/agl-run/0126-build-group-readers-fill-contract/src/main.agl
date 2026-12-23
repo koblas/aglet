@@ -10,41 +10,41 @@ import std.time
 // cannot be sent before the group ends is lost, and the group still ends.
 pub resource type Liar = { n: Int }
 
-impl stream.Source for Liar {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    buffer = Bytes.empty()
-    return Ok(Positive.of(self.n))
-  }
+pub fn Liar.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  buffer = Bytes.empty()
+  return Ok(Positive.of(self.n))
 }
+
+impl stream.Source for Liar
 
 pub resource type Long = { n: Int }
 
-impl stream.Source for Long {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.n = self.n + 1
-    buffer = "abcdef\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
-  }
+pub fn Long.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.n = self.n + 1
+  buffer = "abcdef\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Long
 
 pub resource type Fails = { calls: Int }
 
-impl stream.Source for Fails {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.calls = self.calls + 1
-    if self.calls == 2 {
-      return Err(stream.Ended)
-    }
-    buffer = "x\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Fails.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.calls = self.calls + 1
+  if self.calls == 2 {
+    return Err(stream.Ended)
   }
+  buffer = "x\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Fails
 
 fn show<T>(io: Io, name: String, inbox: Receiver<Result<T, stream.Error>>)
   -> Result<(), Cancelled>

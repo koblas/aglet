@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 23
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 23
+        "line": 25
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 51
+        "line": 53
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 51
+        "line": 53
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 71
+        "line": 75
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 71
+        "line": 75
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 89
+        "line": 91
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 89
+        "line": 91
       }
     }
   },
@@ -142,12 +142,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 140
+        "line": 144
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 140
+        "line": 144
       }
     }
   },
@@ -179,12 +179,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
+        "col": 15,
         "line": 175
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
+        "col": 11,
         "line": 175
       }
     }
@@ -199,12 +199,12 @@
     "span": {
       "end": {
         "col": 31,
-        "line": 181
+        "line": 183
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 181
+        "line": 183
       }
     }
   },
@@ -217,13 +217,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 202
+        "col": 28,
+        "line": 208
       },
       "file": "src/main.agl",
       "start": {
-        "col": 20,
-        "line": 202
+        "col": 27,
+        "line": 208
       }
     }
   }

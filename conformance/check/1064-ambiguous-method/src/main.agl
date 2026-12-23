@@ -1,78 +1,69 @@
 module app
 
+// Two bounds that declare one name with different signatures: a call on the
+// parameter cannot choose between them (DOC-SPEC 5).
 interface Rank {
-  fn cmp(self, other: Self) -> Ordering
-}
-
-type Version = { major: Int }
-
-impl Ord for Version {
-  fn cmp(self, other: Version) -> Ordering { Equal }
-}
-
-impl Rank for Version {
-  fn cmp(self, other: Version) -> Ordering { Less }
+  fn cmp(self, other: Self) -> Int
 }
 
 interface Weigh {
+  fn cmp(self; other: Self) -> Ordering
+}
+
+fn two<T: Ord + Rank>(a: T; b: T) -> Int {
+  let _ = a.cmp(b)
+  return b.cmp(a)
+}
+
+fn three<T: Ord + Rank + Weigh>(a: T; b: T) -> Int {
+  a.cmp(b)
+}
+
+// Equal signatures are one method, and a third bound still differs.
+interface Order {
   fn cmp(self, other: Self) -> Ordering
 }
 
-type Score = { points: Int }
-
-impl Ord for Score {
-  fn cmp(self, other: Score) -> Ordering { Equal }
+fn agreed<T: Ord + Order>(a: T; b: T) -> Ordering {
+  a.cmp(b)
 }
 
-impl Rank for Score {
-  fn cmp(self, other: Score) -> Ordering { Less }
+fn some_agree<T: Ord + Order + Rank>(a: T; b: T) -> Int {
+  a.cmp(b)
 }
 
-impl Weigh for Score {
-  fn cmp(self, other: Score) -> Ordering { Greater }
+// The signatures are compared with each bound's arguments put in.
+interface Conv<U> {
+  fn conv(self) -> U
 }
 
+interface Turn {
+  fn conv(self) -> Int
+}
+
+fn same_arguments<T: Conv<Int> + Turn>(x: T) -> Int {
+  x.conv()
+}
+
+fn other_arguments<T: Conv<String> + Turn>(x: T) -> Int {
+  x.conv()
+}
+
+// The interface path is no way out: `x.conv()` would not say which one
+// either, so there is no fix.
+fn by_path<T: Conv<String> + Turn>(x: T) -> String {
+  Conv.conv(x)
+}
+
+// An associated function through the parameter.
 interface Named {
   fn named(name: String) -> Self
 }
 
 interface Titled {
-  fn named(name: String) -> Self
+  fn named(name: String) -> Option<Self>
 }
 
-impl Named for Score {
-  fn named(name: String) -> Score {
-    Score(0)
-  }
-}
-
-impl Titled for Score {
-  fn named(name: String) -> Score {
-    Score(1)
-  }
-}
-
-fn made() -> Int {
-  let s = Score.named("x")
-  let t: Score = Named.named("y")
-  return s.points + t.points
-}
-
-fn three(a: Score; b: Score) -> Ordering {
-  a.cmp(b)
-}
-
-fn compare(a: Version; b: Version) -> Ordering {
-  let first = a.cmp(b)
-  let second = b.cmp(a)
-  let chosen = Ord.cmp(a, b)
-  let through_type = Version.cmp(a, b)
-  match through_type {
-    _ => (),
-  }
-  return match first {
-    Equal => second,
-    Greater => chosen,
-    other => other,
-  }
+fn made<T: Named + Titled>() -> T {
+  T.named("x")
 }

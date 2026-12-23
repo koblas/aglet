@@ -6,11 +6,11 @@ module app
 // design 712). 0054 is the same program at its limit.
 type Rank = { n: Int }
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    return self.n.cmp(other.n)
-  }
+fn Rank.cmp(self, other: Rank) -> Ordering {
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Rank
 
 fn sorted(xs: List<Rank>) -> Int {
   let ys = xs.sort()

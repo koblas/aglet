@@ -1,0 +1,90 @@
+module app
+
+import app.shapes
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+interface Hidden {
+  fn secret(self) -> Int
+}
+
+pub type Version = { major: Int, minor: Int }
+
+// What a version can do.
+impl Version { // the basics
+  /// The first version.
+  pub let first: Version = Version(major: 1, minor: 0)
+
+  // Kept with `next`.
+  @noalloc
+  pub fn next(self) -> Version {
+    // Inside the body.
+    Version(major: self.major + 1, minor: 0)
+  }
+
+  @deprecated("use `next`")
+  pub fn bump(self) -> Version { self.next() }
+
+  pub fn make(major: Int) -> Self { Version(major: major, minor: 0) }
+
+  fn note(self) -> String {
+    let text = """
+      first
+        second"""
+    return text
+  }
+  // The last word.
+}
+
+// By major, then minor.
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering {
+    match self.major.cmp(other.major) {
+      Equal => self.minor.cmp(other.minor),
+      o => o,
+    }
+  }
+} // after
+
+// A private interface leaves the method private.
+impl Hidden for Version {
+  fn secret(self) -> Int { self.minor }
+}
+
+impl shapes.Shape for Version {
+  fn area(self) -> Int { self.major * self.minor }
+
+  fn sides(self) -> Int { 4 }
+}
+
+type Pair<A, B> = { left: A, right: B }
+
+impl<X, Y> Pair<X, Y> {
+  fn swap(self) -> Pair<Y, X> { Pair(left: self.right, right: self.left) }
+
+  fn with<Z>(self, z: Z) -> (X, Z) { (self.left, z) }
+}
+
+// The type is private, so `name` stays private.
+impl<A: Named, B: Named + Show> Named for Pair<A, B> {
+  fn name(self) -> String { f"{self.left.name()} {self.right}" }
+}
+
+pub type Crate<T> = { item: T }
+
+// `Named` is private, and so is `peek`: nothing shows it.
+impl<T: Named> Crate<T> {
+  fn peek(self) -> String { self.item.name() }
+}
+
+interface Marker {}
+
+impl Marker for Version {}
+
+impl Version {
+  // Kept from an empty block.
+}
+
+fn main() -> Int { Version.first.next().secret() }

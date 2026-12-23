@@ -1,0 +1,46 @@
+module app
+
+import app.words
+
+// A refinement has the methods of every level of its base chain, so one name
+// at two levels is a duplicate, at the refinement.
+type Level = Int in 0..=9
+
+fn Level.rank(self) -> Int { 1 }
+
+type Low = Level in 0..=4
+
+type Least = Low in 0..=1
+
+fn Least.rank(self) -> Int { 2 }
+
+// The base's own methods count when the library declares them.
+fn Low.clamp(self) -> Int { 3 }
+
+fn Low.show(self) -> String { "low" }
+
+// The duplicate is the one report: nothing at the line.
+impl Show for Low
+
+// `of` is built in for every refinement.
+fn Low.of(n: Int) -> Low { 1 }
+
+// A base in another module counts too, its private methods included.
+type Short = words.Word len 1..=3
+
+fn Short.first(self) -> Int { 1 }
+
+fn Short.inner(self) -> Int { 1 }
+
+// A newtype starts with none of its base's methods.
+type Rank = new Level
+
+fn Rank.rank(self) -> Int {
+  self.value.rank()
+}
+
+fn Rank.clamp(self) -> Int { 1 }
+
+fn main() -> Int {
+  Rank(3).rank() + Rank(3).clamp()
+}

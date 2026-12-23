@@ -10,11 +10,11 @@ import std.string
 // and held by a value dropped full.
 type Name = { rank: Int, parts: List<String> }
 
-impl Ord for Name {
-  fn cmp(self, other: Name) -> Ordering {
-    self.rank.cmp(other.rank)
-  }
+fn Name.cmp(self, other: Name) -> Ordering {
+  self.rank.cmp(other.rank)
 }
+
+impl Ord for Name
 
 type Page = { title: String, sub: Option<collections.SortedMap<Name, Page>> }
 

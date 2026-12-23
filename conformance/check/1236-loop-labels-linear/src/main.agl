@@ -4,9 +4,7 @@ module app
 // finished is E0500 (DOC-SPEC 7, 10; design 049).
 resource type Handle requires close = { fd: Int }
 
-impl Handle {
-  fn close(take self) -> Int { 1 }
-}
+fn Handle.close(take self) -> Int { 1 }
 
 fn make() -> Handle {
   Handle(0)

@@ -2,9 +2,7 @@ module app
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
-}
+fn Handle.size(self) -> Int { 0 }
 
 type Point = { x: Int, y: Int }
 

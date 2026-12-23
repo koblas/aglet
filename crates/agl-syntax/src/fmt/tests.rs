@@ -117,3 +117,14 @@ fn statement_roots_keep_one_blank_line() {
     );
     assert_eq!(out, "let a = 1\n\nlet b = 2\nf(a, b)\n");
 }
+
+/// A comment between an owner and its `.` keeps its place.
+#[test]
+fn a_comment_after_an_owner_is_stable() {
+    let src = "fn Pair<T> // c\n  .show(self) -> Int { 1 }\n\nlet Money\n  .zero: Int = 1\n";
+    let out = stable("owner", src, Root::Items);
+    assert_eq!(
+        out,
+        "fn Pair<T> // c\n  .show(self)\n  -> Int\n{ 1 }\n\nlet Money.zero: Int = 1\n"
+    );
+}

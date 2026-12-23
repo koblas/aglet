@@ -73,9 +73,7 @@ fn tiny() -> Tiny { 1 }
 
 type Gate = { open: Bool }
 
-impl Gate {
-  let most: Int8 = 9
-}
+let Gate.most: Int8 = 9
 
 type ByGate = Int in 0..=Gate.most + 1
 

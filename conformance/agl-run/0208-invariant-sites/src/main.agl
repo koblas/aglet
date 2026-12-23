@@ -25,16 +25,14 @@ interface Widen {
   fn widen(mut self, by: Int)
 }
 
-impl Widen for Span {
-  fn widen(mut self, by: Int) {
-    self.high = self.high + by
-  }
+fn Span.widen(mut self, by: Int) {
+  self.high = self.high + by
 }
 
-impl Span {
-  fn slide(mut self, by: Int) {
-    self = Span(low: self.low + by, high: self.high + by)
-  }
+impl Widen for Span
+
+fn Span.slide(mut self, by: Int) {
+  self = Span(low: self.low + by, high: self.high + by)
 }
 
 fn add(n: mut Int; by: Int) {

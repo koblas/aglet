@@ -12,19 +12,19 @@ interface Make<U> {
 
 type Coin = { cents: Int }
 
-impl Into<String> for Coin {
-  fn into(self) -> String { "coin" }
+fn Coin.into(self) -> String { "coin" }
+
+impl Into<String> for Coin
+
+fn Coin.show(self) -> String { "coin" }
+
+impl Show for Coin
+
+fn Coin.make(seed: Int) -> Coin {
+  Coin(seed)
 }
 
-impl Show for Coin {
-  fn show(self) -> String { "coin" }
-}
-
-impl Make<Int> for Coin {
-  fn make(seed: Int) -> Coin {
-    Coin(seed)
-  }
-}
+impl Make<Int> for Coin
 
 // The bound's argument types the method: `x.into()` is a `String`.
 fn text<T: Into<String>>(x: T) -> String {
@@ -36,7 +36,7 @@ fn minted<T: Make<Int>>() -> T {
   T.make(1)
 }
 
-// A matching impl meets the bound at a call.
+// A matching `impl` line meets the bound at a call.
 fn call_site(c: Coin) -> String {
   let m: Coin = minted()
   return f"{text(c)}{text(m)}"
@@ -78,40 +78,31 @@ fn build(c: Coin) -> Labelled<Coin> {
   Labelled(c)
 }
 
-// A conditional impl whose bound has arguments.
+// A conditional `impl` line whose bound has arguments.
 type Pair<T> = { left: T, right: T }
 
-impl<T: Into<String>> Show for Pair<T> {
-  fn show(self) -> String { f"{self.left.into()}{self.right.into()}" }
-}
+fn Pair<T: Into<String>>.show(self) -> String { f"{self.left.into()}{self.right.into()}" }
+
+impl<T: Into<String>> Show for Pair<T>
 
 fn pair_text(p: Pair<Coin>) -> String {
   p.show()
 }
 
-// A blanket impl with arguments meets the bound.
+// An `impl` line with arguments, for every type with a bound, meets the
+// bound.
 interface Wrap<U> {
-  fn wrap(self) -> U
+  fn show(self) -> U
 }
 
-impl<T: Show> Wrap<String> for T {
-  fn wrap(self) -> String {
-    self.show()
-  }
-}
+impl<T: Show> Wrap<String> for T
 
 fn wrapped<T: Wrap<String>>(x: T) -> String {
-  x.wrap()
+  x.show()
 }
 
 fn blanket(c: Coin) -> String {
   wrapped(c)
-}
-
-// The bound wins over a blanket impl of the same interface (decision
-// GN-25): `x.wrap()` is the bound's `Int`.
-fn bound_first<T: Wrap<Int> + Show>(x: T) -> Int {
-  x.wrap()
 }
 
 // An interface parameter's own bound met by the argument.
@@ -130,9 +121,9 @@ fn shows_param<T: Shows<V>, V: Show>(x: T) -> String {
 // A union whose members all meet the bound.
 type Bill = { cents: Int }
 
-impl Into<String> for Bill {
-  fn into(self) -> String { "bill" }
-}
+fn Bill.into(self) -> String { "bill" }
+
+impl Into<String> for Bill
 
 fn either(r: Result<Int, Coin | Bill>) -> String {
   match r {
@@ -155,11 +146,11 @@ fn tried<T: Attempt<Result<Int, Lost | Late>>>(x: T) -> Result<Int, Lost | Late>
 }
 
 // Another module's generic interface as a bound.
-impl conv.Conv<Int> for Coin {
-  fn conv(self) -> Int {
-    self.cents
-  }
+fn Coin.conv(self) -> Int {
+  self.cents
 }
+
+impl conv.Conv<Int> for Coin
 
 fn converted<T: conv.Conv<Int>>(x: T) -> Int {
   x.conv() + 1
@@ -169,13 +160,11 @@ fn converted_coin(c: Coin) -> Int {
   converted(c)
 }
 
-// A method's bound naming its `impl`'s parameter.
+// A method's bound naming its owner's parameter.
 type Box<A> = { item: A }
 
-impl<A> Box<A> {
-  fn put<V: Into<A>>(self, v: V) -> A {
-    v.into()
-  }
+fn Box<A>.put<V: Into<A>>(self, v: V) -> A {
+  v.into()
 }
 
 fn boxed(b: Box<String>, c: Coin) -> String {
@@ -191,25 +180,27 @@ interface Count<U: Ord> {
   }
 }
 
-// An associated function of a blanket impl, reached through `T`.
+// An associated function through such a line.
 interface Fresh<U> {
-  fn fresh(seed: U) -> Self
+  fn make(seed: U) -> Self
 }
 
-impl<T: Show> Fresh<Int> for T {
-  fn fresh(seed: Int) -> T { todo }
+impl<T: Make<Int>> Fresh<Int> for T
+
+fn fresh<T: Fresh<Int>>() -> T {
+  T.make(1)
 }
 
-fn renewed<T: Show>() -> T {
-  T.fresh(1)
+fn renewed<T: Make<Int>>() -> T {
+  fresh()
 }
 
 // Another module's type as a bound's argument.
-impl conv.Conv<conv.Unit> for Bill {
-  fn conv(self) -> conv.Unit {
-    conv.Unit(self.cents)
-  }
+fn Bill.conv(self) -> conv.Unit {
+  conv.Unit(self.cents)
 }
+
+impl conv.Conv<conv.Unit> for Bill
 
 fn unit_of<T: conv.Conv<conv.Unit>>(x: T) -> Int {
   x.conv().size
@@ -236,11 +227,12 @@ fn either_into(r: Result<Int, Coin | Bill>) -> String {
   }
 }
 
-// Where E0220 forces the interface path, the bound types it.
+// Two bounds whose signatures are equal once the arguments are put in are
+// one method.
 interface Other {
-  fn into(self) -> Int
+  fn into(self) -> String
 }
 
-fn forced<T: Into<String> + Other>(x: T) -> String {
-  Into.into(x)
+fn agreed<T: Into<String> + Other>(x: T) -> String {
+  x.into()
 }

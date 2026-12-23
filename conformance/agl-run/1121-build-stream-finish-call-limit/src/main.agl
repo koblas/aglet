@@ -8,15 +8,15 @@ import std.stream
 
 pub resource type Tally = { s: String }
 
-impl stream.Sink for Tally {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
+pub fn Tally.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
 }
+
+pub fn Tally.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
+}
+
+impl stream.Sink for Tally
 
 fn down(w: take stream.Writer<Tally>, k: Int) -> Result<(), stream.Error | Cancelled> {
   if k == 0 {

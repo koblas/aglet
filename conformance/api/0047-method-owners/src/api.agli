@@ -1,0 +1,34 @@
+module app
+
+pub interface HasLen {
+  fn len(self) -> Natural
+}
+
+pub type Money = { cents: Int }
+
+fn name(self) -> String
+
+Money.usd(n: Int) -> Money
+
+/// Nothing.
+Money.zero: Money
+
+impl Named for Money
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub type Pair<T> = { left: T, right: T }
+
+Pair.arity: Int
+
+fn Pair<T: Named>.name(self) -> String
+
+Pair<A>.of(left: A; right: A) -> Pair<A>
+
+fn Pair<T>.swap(self) -> Pair<T>
+
+impl<T: Named> Named for Pair<T>
+
+impl HasLen for String

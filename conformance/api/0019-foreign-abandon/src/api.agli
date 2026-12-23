@@ -8,11 +8,11 @@ fn close(take self)
 
 pub foreign resource type Stream = "ZSTD_freeCStream"
 
-impl stream.Source for Stream {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, Cancelled | stream.Error>
-    reaches Stream
-}
+fn fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, Cancelled | stream.Error>
+  reaches Stream
+
+impl stream.Source for Stream
 
 pub fn drop_holder(h: take Holder)
   reaches Holder

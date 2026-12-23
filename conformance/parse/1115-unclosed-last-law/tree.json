@@ -1,0 +1,78 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper P",
+    "punct {",
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower one",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower p",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        ["ExprStmt",
+          ["Literal", "keyword true"]
+        ],
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower get",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower p",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["BinExpr",
+            ["NameExpr", "lower p"],
+            "punct ==",
+            ["NameExpr", "lower p"]
+          ]
+        ]
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Q",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower b",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

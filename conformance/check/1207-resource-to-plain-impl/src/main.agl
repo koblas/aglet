@@ -7,9 +7,7 @@ import std.fs
 // decision SL-38c): E0422 at the callee.
 type Plain<V> = { v: Int }
 
-impl<V> Plain<V> {
-  fn wrap(x: take V) -> Int { 0 }
-}
+fn Plain<V>.wrap(x: take V) -> Int { 0 }
 
 fn file(files: Fs) -> Result<Int, fs.Error | Cancelled> {
   let r = files.open("a")?

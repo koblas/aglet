@@ -4,7 +4,6 @@
 //! name listed twice is E0504 too, and its fix deletes it (decision RS-15).
 
 use super::env::Env;
-use super::ty::{Def, Ty};
 use agl_syntax::diag::{Edit, Related};
 use agl_syntax::{Applicability, Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
 
@@ -49,10 +48,6 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     let Some(root) = ast.tree().root() else {
         return;
     };
-    let methods = env
-        .module_of(unit)
-        .and_then(|m| env.table(m))
-        .map(|tb| &tb.methods);
     for decl in ast.nodes(root) {
         if ast.kind(decl) != Some(SyntaxKind::TypeDecl) {
             continue;
@@ -88,20 +83,9 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             out.push(d);
             continue;
         }
-        let own = methods.and_then(|m| m.get(ty));
-        // A method an `impl I for T` gives the type counts too, as `finish`
-        // does for a package `stream.Sink`.
-        let module = env.module_of(unit);
-        let by_impl = |name: &str| {
-            env.impls.iter().find_map(|e| match &e.target {
-                Ty::Named(Def::Pkg { module: m, name: n }, _)
-                    if Some(*m) == module && &**n == ty =>
-                {
-                    e.methods.get(name).copied()
-                }
-                _ => None,
-            })
-        };
+        let own = env
+            .module_of(unit)
+            .and_then(|m| env.table(m)?.methods.get(ty));
         let names = names(ast, req);
         let mut seen: Vec<&str> = Vec::new();
         for (i, &t) in names.iter().enumerate() {
@@ -129,13 +113,10 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 continue;
             }
             seen.push(name);
-            let method = own
-                .and_then(|m| m.get(name).copied())
-                .or_else(|| by_impl(name))
-                .filter(|it| {
-                    env.ast(it.unit)
-                        .is_some_and(|a| a.kind(it.node) == Some(SyntaxKind::FnDecl))
-                });
+            let method = own.and_then(|m| m.get(name).copied()).filter(|it| {
+                env.ast(it.unit)
+                    .is_some_and(|a| a.kind(it.node) == Some(SyntaxKind::FnDecl))
+            });
             let Some(it) = method else {
                 out.push(Diagnostic::error(
                     "resource-requires-method-unknown",

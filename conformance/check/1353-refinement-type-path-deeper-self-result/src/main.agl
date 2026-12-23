@@ -11,9 +11,9 @@ type Word = String matching "[a-z]+"
 
 type LongWord = Word len 3..=8
 
-impl Mk for Word {
-  fn make() -> Word { todo }
-}
+fn Word.make() -> Word { todo }
+
+impl Mk for Word
 
 fn long() -> LongWord {
   LongWord.make()

@@ -1,3 +1,7 @@
 module app.lib
 
-pub opaque type Code = String matching "[A-Z]+"
+pub type Text = String len 1..=99
+
+pub fn Text.sx(a: Text, b: Text) -> Int { 0 }
+
+pub opaque type Code = Text matching "[A-Z]+"

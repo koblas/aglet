@@ -3,18 +3,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `collections.Heap.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Ord`, which `collections.Heap<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 24,
-        "line": 22
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 22
+        "line": 20
       }
     }
   },
@@ -22,18 +22,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 26
+        "line": 24
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 26
+        "line": 24
       }
     }
   },
@@ -41,18 +41,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `collections.Heap.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Ord`, which `collections.Heap<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 29,
-        "line": 30
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 30
+        "line": 28
       }
     }
   },
@@ -60,18 +60,18 @@
     "code": "type-data-not-satisfied",
     "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `Shelf.of` needs of its `K`: pass a type that implements `Data`",
+    "message": "`fn() -> Int` does not implement `Data`, which `Shelf<K>.of` needs of `K`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 34
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 34
+        "line": 32
       }
     }
   },
@@ -79,18 +79,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 26,
-        "line": 38
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 38
+        "line": 36
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 45
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 45
+        "line": 43
       }
     }
   },
@@ -117,18 +117,18 @@
     "code": "type-data-not-satisfied",
     "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "message": "`fn() -> Int` does not implement `Data`, which `collections.Lru<K, V>.sized` needs of `K`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 67,
-        "line": 45
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 46,
-        "line": 45
+        "line": 43
       }
     }
   }

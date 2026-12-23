@@ -6,9 +6,7 @@ module app
 // path leaves normally, so E0500 names the `select` as where it is held.
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pick(io: Io, a: Receiver<Int>) -> Result<Option<Sink>, Cancelled> {
   let s = Sink("s")
@@ -52,13 +50,11 @@ fn diverges(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
 // method (RS-25): one note names both.
 resource type Pair requires close = { a: Sink, b: Sink }
 
-impl Pair {
-  fn close(take self, io: Io, c: Receiver<Int>) -> Result<Int, Cancelled> {
-    select {
-      _ = c.recv(io) => {
-        let _ = self.a.finish()
-        self.b.finish()
-      },
-    }
+fn Pair.close(take self, io: Io, c: Receiver<Int>) -> Result<Int, Cancelled> {
+  select {
+    _ = c.recv(io) => {
+      let _ = self.a.finish()
+      self.b.finish()
+    },
   }
 }

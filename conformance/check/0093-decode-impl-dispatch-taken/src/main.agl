@@ -14,14 +14,14 @@ interface Loader {
 
 type Holder<T> = { item: Option<T> }
 
-impl<T: Json> Loader for Holder<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Loader for Holder<T>
 
 fn via<H: Loader>(h: H) -> Int {
   h.load()
@@ -78,14 +78,14 @@ interface Maker {
   fn make() -> Int
 }
 
-impl<T: Json> Maker for Holder<T> {
-  fn make() -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.make() -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Maker for Holder<T>
 
 type MakeCapped = Int in 0..=make_cap
 

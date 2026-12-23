@@ -29,8 +29,9 @@ use super::infer::decode_refines;
 use super::invariant::{Proof, clause_of, site_span};
 use super::std_sigs::is_std_param;
 use super::ty::{any_sub, subst};
-use super::{Def, Env, Facts, MAX_DEPTH, Ty, fit};
+use super::{Def, Env, Facts, MAX_DEPTH, ParamId, Served, Ty};
 use crate::Unit;
+use crate::items::Item;
 use agl_syntax::{Diagnostic, Span, SyntaxKind};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -151,31 +152,48 @@ impl Graph {
         if ps.is_empty() {
             return;
         }
-        for e in &env.impls {
-            if e.iface.as_ref() != Some(iface) || e.over_base.is_some() {
-                continue;
-            }
-            let mut binds = Vec::new();
-            if !fit(&e.target, e.node, t, 0, &mut binds) {
-                continue;
-            }
-            let mut names = Vec::new();
-            impl_params(&e.target, e.node, &mut names, 0);
-            for (i, b) in binds {
-                let name = names
-                    .iter()
-                    .find(|(j, _)| *j == i)
-                    .map(|(_, n)| n.as_str())
-                    .unwrap_or("T");
-                let into = e.methods.get(member).map(|it| (e.unit, it.node));
-                let site = Site {
-                    ctx: Ctx { body, into },
-                    ..site
-                };
-                self.give(env, site, (e.unit, e.node, i), name, &b);
+        let Some((into, binds)) = target(env, t, iface, member) else {
+            return;
+        };
+        for (p, b) in binds {
+            let site = Site {
+                ctx: Ctx {
+                    body,
+                    into: Some(into),
+                },
+                ..site
+            };
+            self.give(env, site, (p.unit, p.owner, p.index), &p.name, &b);
+        }
+    }
+}
+
+/// The package method that `iface.member` runs at `t`, and what each
+/// parameter of its owner stands for there.
+fn target(env: &Env<'_>, t: &Ty, iface: &Def, member: &str) -> Option<(Body, Vec<(ParamId, Ty)>)> {
+    match env.served(t, iface, member)? {
+        Served::Own(it, level) => Some(((it.unit, it.node), env.owner_binds(&it, &level))),
+        _ => None,
+    }
+}
+
+/// Every package item that some `impl` line gives `iface.member`, those of
+/// the bounds a blanket line reads it from included.
+fn serving(env: &Env<'_>, iface: &Def, member: &str) -> Vec<Item> {
+    let mut out: Vec<Item> = Vec::new();
+    let mut ifaces = vec![iface.clone()];
+    let mut at = 0;
+    while let Some(i) = ifaces.get(at).cloned() {
+        at += 1;
+        for e in env.live_impls().filter(|e| e.iface.as_ref() == Some(&i)) {
+            match env.serving(e, &e.target, member) {
+                Some(Served::Own(it, _)) => out.push(it),
+                Some(Served::Bound(b)) if !ifaces.contains(&b.iface) => ifaces.push(b.iface),
+                _ => {}
             }
         }
     }
+    out
 }
 
 impl Graph {
@@ -343,14 +361,9 @@ impl Graph {
         let mut extra: Vec<(usize, Key)> = Vec::new();
         for (from, calls) in self.bound.iter().enumerate() {
             for c in calls {
-                for e in env
-                    .impls
-                    .iter()
-                    .filter(|e| e.iface.as_ref() == Some(&c.iface) && e.over_base.is_none())
-                {
-                    let mut names = Vec::new();
-                    impl_params(&e.target, e.node, &mut names, 0);
-                    extra.extend(names.iter().map(|(i, _)| (from, (e.unit, e.node, *i))));
+                for it in serving(env, &c.iface, &c.member) {
+                    let ps = env.owner_params(&it);
+                    extra.extend(ps.iter().map(|p| (from, (p.unit, p.owner, p.index))));
                 }
             }
         }
@@ -547,33 +560,25 @@ impl Graph {
         }
         let calls = self.bound.get(node).into_iter().flatten();
         for c in calls.filter(|c| in_ctx(c.body)) {
-            for e in env
-                .impls
-                .iter()
-                .filter(|e| e.iface.as_ref() == Some(&c.iface) && e.over_base.is_none())
-            {
-                let mut binds = Vec::new();
-                if !fit(&e.target, e.node, term, 0, &mut binds) {
-                    continue;
-                }
-                let into = e.methods.get(&c.member).map(|it| (e.unit, it.node));
-                for (i, b) in binds {
-                    if let Some(&to) = self.ids.get(&(e.unit, e.node, i)) {
-                        out.push((to, b, into, None));
-                    }
+            let Some((into, binds)) = target(env, term, &c.iface, &c.member) else {
+                continue;
+            };
+            for (p, b) in binds {
+                if let Some(&to) = self.ids.get(&(p.unit, p.owner, p.index)) {
+                    out.push((to, b, Some(into), None));
                 }
             }
         }
         out
     }
 
-    /// Which nodes are an `impl`'s parameters.
+    /// Which nodes are an owner's parameters.
     fn impl_nodes(&self, env: &Env<'_>) -> Vec<bool> {
         self.keys
             .iter()
             .map(|&(u, owner, _)| {
                 env.ast(u)
-                    .is_some_and(|a| a.kind(owner) == Some(SyntaxKind::ImplDecl))
+                    .is_some_and(|a| a.kind(owner) == Some(SyntaxKind::Owner))
             })
             .collect()
     }
@@ -782,29 +787,6 @@ fn params(t: &Ty, out: &mut Vec<Key>, depth: usize) {
             params(r, out, depth + 1);
         }
         Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => {}
-    }
-}
-
-/// The names of `impl` `imp`'s own parameters in its target.
-fn impl_params(t: &Ty, imp: u32, out: &mut Vec<(usize, String)>, depth: usize) {
-    if depth > 64 {
-        return;
-    }
-    match t {
-        Ty::Param(p) if p.owner == imp => {
-            if !out.iter().any(|(i, _)| *i == p.index) {
-                out.push((p.index, p.name.to_string()));
-            }
-        }
-        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
-            xs.iter().for_each(|x| impl_params(x, imp, out, depth + 1));
-        }
-        Ty::Fn(xs, r) => {
-            xs.iter()
-                .for_each(|(_, x)| impl_params(x, imp, out, depth + 1));
-            impl_params(r, imp, out, depth + 1);
-        }
-        _ => {}
     }
 }
 

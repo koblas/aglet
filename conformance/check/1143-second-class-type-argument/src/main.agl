@@ -21,9 +21,7 @@ fn convert<T: Conv<Io>>(x: T) -> Int { 0 }
 
 type Wrap<T> = { item: T }
 
-impl<T> Wrap<T> {
-  fn size(self) -> Int { 1 }
-}
+fn Wrap<T>.size(self) -> Int { 1 }
 
 // The `impl`'s parameter is the written `Io`, reported once where written.
 fn wrapped(w: Wrap<Io>) -> Int {

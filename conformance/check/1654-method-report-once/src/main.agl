@@ -1,0 +1,108 @@
+module app
+
+import app.shapes
+
+// Each mistake about a method has one report: the calls and the lines that
+// meet it add nothing.
+interface Up {
+  fn up(self) -> Int
+}
+
+interface Down {
+  fn down(self) -> Int
+}
+
+type N = { n: Int }
+
+// The line lacks the method, so a call of it is not a second mistake.
+impl Up for N
+
+fn calls(n: N) -> Int {
+  n.up() + n.up()
+}
+
+type Few<T> = List<T> len 0..=3
+
+impl<T> Up for Few<T>
+
+fn on_few(f: Few<Int>) -> Int {
+  f.up()
+}
+
+// Another interface's method is.
+fn wrong(n: N) -> Int {
+  n.down()
+}
+
+// Nor is it one where the line's bound does not hold.
+type Pack<T> = { item: T }
+
+impl<T: Down> Up for Pack<T>
+
+fn on_pack(p: Pack<Int>) -> Int {
+  p.up()
+}
+
+// A line for every type takes its functions from its bounds and gives no
+// type a method, so a call of one is a mistake of its own.
+interface Loud {
+  fn loud(self) -> Int
+}
+
+impl<T: Up> Loud for T
+
+fn on_loud(n: N) -> Int {
+  n.loud()
+}
+
+// The owner's name is misspelled.
+type Money = { cents: Int }
+
+fn Mony.show2(self) -> String { "" }
+
+interface Show2 {
+  fn show2(self) -> String
+}
+
+impl Show2 for Money
+
+fn on_money(m: Money) -> String {
+  m.show2()
+}
+
+// The same through a refinement cycle, which is the one report.
+type Ring = Loop in 0..=9
+
+type Loop = Ring in 0..=9
+
+fn Ring.turn(self) -> Int { 1 }
+
+fn Loop.turn(self) -> Int { 1 }
+
+type Own = Own in 0..=9
+
+fn Own.turn(self) -> Int { 1 }
+
+// A test file repeats this method: that file has the report.
+type Level = Int in 0..=9
+
+fn Level.dup(self) -> Int { 1 }
+
+type Low = Level in 0..=3
+
+fn Low.twice(self) -> Int {
+  self.dup() + self.dup()
+}
+
+fn at_low(n: Low) -> Int {
+  n.dup()
+}
+
+// A method that is only in a test file is not for shipped code.
+fn at_only(n: Low) -> Int {
+  n.only()
+}
+
+fn main() -> Int {
+  shapes.side()
+}

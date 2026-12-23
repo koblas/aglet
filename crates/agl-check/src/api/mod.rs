@@ -248,10 +248,25 @@ impl Renderer<'_, '_> {
         };
         for n in ast.nodes(root) {
             let public = ast.has_keyword(n, Keyword::Pub);
+            // A member shows under its type, when that is `pub`.
+            if let Some(owner) = ast.owner_name(n) {
+                if public && self.local_types.get(owner) == Some(&true) {
+                    let name = self.lower_name(n);
+                    let text = if ast.kind(n) == Some(SyntaxKind::ConstDecl) {
+                        let mut ps = self.until(n, Punct::Eq);
+                        ps.retain(|p| p.text != "pub" && p.text != "let");
+                        join(&ps).trim_start().to_string()
+                    } else {
+                        self.function(n)
+                    };
+                    out.push(self.documented(n, entry(owner, 1, &name, text)));
+                }
+                continue;
+            }
             match ast.kind(n) {
                 Some(SyntaxKind::FnDecl) if public => {
                     let name = self.lower_name(n);
-                    let text = self.function(n, None);
+                    let text = self.function(n);
                     out.push(self.documented(n, entry(&name, 0, "", text)));
                 }
                 Some(SyntaxKind::ForeignDecl) if public => {
@@ -263,7 +278,7 @@ impl Renderer<'_, '_> {
                     };
                     let mut text = self.layout(&join(&self.pieces(n, &[])), "");
                     if is_fn {
-                        text.push_str(&self.derived(n, "  ", None));
+                        text.push_str(&self.derived(n));
                     }
                     out.push(self.documented(n, entry(&name, 0, "", text)));
                 }
@@ -288,7 +303,7 @@ impl Renderer<'_, '_> {
                         self.documented(n, entry(&self.upper_name(n), 0, "", self.interface(n))),
                     );
                 }
-                Some(SyntaxKind::ImplDecl) => self.impl_entries(n, out),
+                Some(SyntaxKind::ImplDecl) => out.extend(self.impl_line(n)),
                 _ => {}
             }
         }
@@ -331,35 +346,42 @@ impl Renderer<'_, '_> {
         self.faults.borrow_mut().push(m);
     }
 
-    /// A function's header and clauses, then its derived lines. With
-    /// `owner`, an associated function is written `Owner.name(…)` and a
-    /// method `fn name(self…)` (spec section 13's notation).
-    fn function(&self, n: u32, owner: Option<&str>) -> String {
+    /// A function's header and clauses, then its derived lines. A member of
+    /// a type with no parameters is in the notation of spec section 13: an
+    /// associated function is `Owner.name(…)` and a method `fn name(self…)`.
+    /// A generic type's names its owner in both (decision IL-9).
+    fn function(&self, n: u32) -> String {
         let ast = self.ast;
         let mut ps = self.header(n);
         let mut rename = None;
-        if let Some(owner) = owner {
+        if let Some(owner) = ast.owner(n) {
+            let shown = join(&self.pieces(owner, &[]));
+            let name = self.lower_name(n);
+            let generic = ast.node_of(owner, SyntaxKind::TypeParams).is_some();
+            let method = crate::relied::takes_self(&ast, n);
+            if !(method && generic) {
+                ps = self.walk(n, &[SyntaxKind::Owner], self.body_start(n));
+                if let Some(dot) = ps.iter().position(|p| p.text == ".") {
+                    ps.remove(dot);
+                }
+                if let Some(p) = ps.iter_mut().find(|p| p.text == name) {
+                    p.gap = true;
+                    if !method {
+                        // Padded so the header is as wide as `Owner.name`.
+                        let pad = "x".repeat((shown.len() + 1).saturating_sub(3));
+                        p.text = format!("{pad}{name}");
+                        rename = Some((format!("fn {pad}{name}"), format!("{shown}.{name}")));
+                    }
+                }
+            }
             ps.retain(|p| p.text != "pub");
             if let Some(first) = ps.first_mut() {
                 first.gap = false;
             }
-            let method = ast
-                .node_of(n, SyntaxKind::ParamList)
-                .and_then(|l| ast.nodes(l).next())
-                .is_some_and(|p| ast.has_keyword(p, Keyword::SelfValue));
-            if !method {
-                // Padded so the header is as wide as `Owner.name`.
-                let name = self.lower_name(n);
-                let pad = "x".repeat((owner.len() + 1).saturating_sub(3));
-                if let Some(p) = ps.iter_mut().find(|p| p.text == name) {
-                    p.text = format!("{pad}{name}");
-                }
-                rename = Some((format!("fn {pad}{name}"), format!("{owner}.{name}")));
-            }
         }
         let head = join(&ps);
         let mut text = self.layout(&format!("{head} {{}}"), " {}");
-        let derived = self.derived(n, "  ", owner);
+        let derived = self.derived(n);
         let body = self.shown_body(n).and_then(|b| {
             let whole = self.layout(&format!("{head} {b}"), "");
             let rest = whole.strip_prefix(&text).map(str::to_string);
@@ -507,30 +529,16 @@ impl Renderer<'_, '_> {
 
     /// The `reaches`, `traps` and `foreign` lines of function `n`, each
     /// on its own line after a newline.
-    /// `receiver` is the type `self` has, when the function is in an impl.
-    fn derived(&self, n: u32, indent: &str, receiver: Option<&str>) -> String {
+    fn derived(&self, n: u32) -> String {
         let ast = self.ast;
         let mut caps: Vec<String> = Vec::new();
         if let Some(list) = ast.node_of(n, SyntaxKind::ParamList) {
             for p in ast.nodes(list) {
+                // A method of a resource type reaches it (decision SL-30).
                 if ast.has_keyword(p, Keyword::SelfValue)
-                    && let Some(r) = receiver
+                    && let Some(owner) = ast.owner_name(n)
                 {
-                    if let Some(c) = CAPABILITIES.iter().find(|c| **c == r) {
-                        caps.push(c.to_string());
-                    }
-                    // A method of a resource type reaches it (decision
-                    // SL-30). `r` is the impl's type with no arguments.
-                    let (q, name) = r.split_once('.').map_or((None, r), |(q, x)| (Some(q), x));
-                    if let Some(res) = self.resource(q, name) {
-                        caps.push(res);
-                    }
-                    // `impl I for rand.Secure`: the receiver holds `Rand`.
-                    if let Some((q, name)) = r.split_once('.')
-                        && let Some(c) = self.held(q, name)
-                    {
-                        caps.push(c.to_string());
-                    }
+                    caps.extend(self.resource(None, owner));
                 }
                 let ty = ast
                     .nodes(p)
@@ -563,15 +571,15 @@ impl Renderer<'_, '_> {
         caps.dedup();
         let mut s = String::new();
         if !caps.is_empty() {
-            s.push_str(&format!("\n{indent}reaches {}", caps.join(", ")));
+            s.push_str(&format!("\n  reaches {}", caps.join(", ")));
         }
         let facts = self.graph.of((self.unit, n));
         let traps = facts.traps();
         if !traps.is_empty() {
-            s.push_str(&format!("\n{indent}traps {}", traps.join(", ")));
+            s.push_str(&format!("\n  traps {}", traps.join(", ")));
         }
         if facts.foreign {
-            s.push_str(&format!("\n{indent}foreign"));
+            s.push_str("\n  foreign");
         }
         s
     }
@@ -622,111 +630,30 @@ impl Renderer<'_, '_> {
             .join("\n")
     }
 
-    /// The entries an `impl` contributes: the `pub` members of an inherent
-    /// impl of a `pub` type, or one line for `impl I for T` when the
-    /// interface and the type are both visible outside the module.
-    fn impl_entries(&self, n: u32, out: &mut Vec<Entry>) {
+    /// The entry of an `impl I for T` line, when the interface and the type
+    /// are both visible outside the module.
+    fn impl_line(&self, n: u32) -> Option<Entry> {
         let ast = self.ast;
-        let types: Vec<u32> = ast
+        let target = ast.impl_target(n)?;
+        let iface = ast
             .nodes(n)
-            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .collect();
-        let has_for = ast.has_keyword(n, Keyword::For);
-        let target = if has_for { types.get(1) } else { types.first() };
-        let Some(&target) = target else { return };
-        let Some(tname) = self.type_name(target) else {
-            return;
+            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+        if !self.visible_type(iface) {
+            return None;
+        }
+        let tname = self.type_name(target)?;
+        // A blanket impl (`impl<T: Show> Describe for T`) sorts with its
+        // interface; any other with its type.
+        let group = if Env::tparam_names(&ast, n).contains(&tname) {
+            self.type_name(iface)?
+        } else if self.visible_type(target) {
+            tname
+        } else {
+            return None;
         };
-        let head = self.until(n, Punct::LBrace);
-        if has_for {
-            let Some(&iface) = types.first() else { return };
-            if !self.visible_type(iface) {
-                return;
-            }
-            // A blanket impl (`impl<T: Show> Describe for T`) sorts with its
-            // interface; any other with its type, when that is visible.
-            let blanket = Env::tparam_names(&ast, n).contains(&tname);
-            // A method's receiver is of the impl's type: `impl Fetch for Net`,
-            // `impl Describe for rand.Secure`.
-            let qualified = match ast.qualifier(target) {
-                Some(q) => format!("{}.{tname}", ast.text(q)),
-                None => tname.clone(),
-            };
-            let receiver = (!blanket).then_some(qualified.as_str());
-            let group = if blanket {
-                self.type_name(iface).unwrap_or_default()
-            } else if self.visible_type(target) {
-                tname.clone()
-            } else {
-                return;
-            };
-            out.push(self.documented(
-                n,
-                entry(&group, 3, &join(&head), self.impl_block(n, &head, receiver)),
-            ));
-            return;
-        }
-        if !self.visible_type(target) {
-            return;
-        }
-        if ast.node_of(n, SyntaxKind::TypeParams).is_some() {
-            out.push(self.documented(n, entry(&tname, 1, &join(&head), join(&head))));
-        }
-        for m in ast.nodes(n) {
-            if !ast.has_keyword(m, Keyword::Pub) {
-                continue;
-            }
-            match ast.kind(m) {
-                Some(SyntaxKind::FnDecl) => {
-                    let name = self.lower_name(m);
-                    out.push(
-                        self.documented(m, entry(&tname, 2, &name, self.function(m, Some(&tname)))),
-                    );
-                }
-                Some(SyntaxKind::ConstDecl) => {
-                    let name = self.lower_name(m);
-                    let mut ps = self.until(m, Punct::Eq);
-                    ps.retain(|p| p.text != "pub" && p.text != "let");
-                    let text = format!("{tname}.{}", join(&ps).trim_start());
-                    out.push(self.documented(m, entry(&tname, 2, &name, text)));
-                }
-                _ => {}
-            }
-        }
-    }
-
-    /// An `impl I for T` as a block: its header, then each function with
-    /// its clauses and derived lines, sorted by name.
-    fn impl_block(&self, n: u32, head: &[Piece], receiver: Option<&str>) -> String {
-        let ast = self.ast;
-        let mut fns: Vec<(String, u32)> = ast
-            .nodes(n)
-            .filter(|&m| ast.kind(m) == Some(SyntaxKind::FnDecl))
-            .map(|m| (self.lower_name(m), m))
-            .collect();
-        fns.sort();
-        let header = join(head);
-        // The formatted header, which may wrap over several lines.
-        let head_text = self.layout(&format!("{header} {{}}"), " {}");
-        let head_lines = head_text.lines().count();
-        let mut text = format!("{head_text} {{");
-        for (_, m) in fns {
-            let sig = join(&self.header(m));
-            let src = format!("{header} {{\n{sig} {{}}\n}}");
-            let formatted = self.layout(&src, "");
-            let inner: Vec<&str> = formatted
-                .lines()
-                .skip(head_lines)
-                .filter(|l| *l != "}" && l.trim() != "{}")
-                .map(|l| l.strip_suffix(" {}").unwrap_or(l))
-                .collect();
-            text.push('\n');
-            text.push_str(&self.docs(m, "  "));
-            text.push_str(&inner.join("\n"));
-            text.push_str(&self.derived(m, "    ", receiver));
-        }
-        text.push_str("\n}");
-        text
+        let head = join(&self.pieces(n, &[]));
+        let text = self.layout(&head, "");
+        Some(self.documented(n, entry(&group, 2, &head, text)))
     }
 
     /// The `///` lines that lead declaration `n`, each indented and ended
@@ -807,11 +734,14 @@ impl Renderer<'_, '_> {
     /// The significant tokens of declaration `n` before its own body. A
     /// block inside a clause (`requires if a { b } else { c }`) is kept.
     fn header(&self, n: u32) -> Vec<Piece> {
+        self.walk(n, &[], self.body_start(n))
+    }
+
+    /// The first token of declaration `n`'s own body.
+    fn body_start(&self, n: u32) -> Option<u32> {
         let ast = self.ast;
-        let open = ast
-            .node_of(n, SyntaxKind::Block)
-            .and_then(|b| ast.tokens(b).next());
-        self.walk(n, &[], open)
+        ast.node_of(n, SyntaxKind::Block)
+            .and_then(|b| ast.tokens(b).next())
     }
 
     /// The significant tokens of `n`, leaving out the subtrees of the

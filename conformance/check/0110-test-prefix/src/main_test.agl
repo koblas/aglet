@@ -45,10 +45,8 @@ fn test_names_its_parameter(check: Test) {
 // A method is not a helper: nothing needs to call it (TN-2).
 type Probe = { hits: Int }
 
-impl Probe {
-  fn never_called(self) -> Int {
-    self.hits + counted()
-  }
+fn Probe.never_called(self) -> Int {
+  self.hits + counted()
 }
 
 // A use from a method counts as a call (TN-2, TN-5).

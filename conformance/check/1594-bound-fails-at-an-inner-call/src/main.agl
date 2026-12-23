@@ -3,17 +3,15 @@ module app
 import std.collections
 
 // A call that makes a value of a bounded type is judged by the bound of its
-// `impl` wherever it stands, its type written nowhere.
+// owner wherever it stands, its type written nowhere.
 type Shelf<K: Data> = { keys: List<K> }
 
-impl<K: Data> Shelf<K> {
-  fn of(key: K) -> Shelf<K> {
-    Shelf([key])
-  }
+fn Shelf<K: Data>.of(key: K) -> Shelf<K> {
+  Shelf([key])
+}
 
-  fn size(self) -> Natural {
-    self.keys.len()
-  }
+fn Shelf<K: Data>.size(self) -> Natural {
+  self.keys.len()
 }
 
 fn same<T>(x: T) -> T { x }

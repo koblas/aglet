@@ -58,7 +58,7 @@ Passing a resource with `take`, calling a `take self` method on it, returning it
 
 A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.
 
-**Example.** `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.
+**Example.** `fn Counter.finish(take self) -> Int`, where `Counter` is a plain record.
 
 **Fix.** write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.
 
@@ -104,7 +104,7 @@ Only a resource type has `take self` methods that finish it, so only a resource 
 
 `requires` names a method the type does not have
 
-Each name after `requires` is a method of the type, declared in its methods or given by an `impl` for it.
+Each name after `requires` is a method of the type.
 
 **Example.** `resource type Tx requires commit | close` where `Tx` has no `close`.
 

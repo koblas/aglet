@@ -24,9 +24,7 @@ fn sub<T: Sub>(a: T; b: T) -> T {
 
 type Box = { n: Int }
 
-impl Box {
-  fn pick<T>(self, x: T; other: T) -> T { x }
-}
+fn Box.pick<T>(self, x: T; other: T) -> T { x }
 
 // Each `return` shows the join's type through its E0200 (decision RC-8b).
 fn named(p: Pct) -> String {

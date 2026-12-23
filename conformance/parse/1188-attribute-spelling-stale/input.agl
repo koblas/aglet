@@ -29,8 +29,6 @@ bench "e" budget(allocs: 0, time: time.ms(5)) { // error: syntax-attribute-spell
   let _ = 1
 }
 
-impl Money {
-  fn f(self) -> Int
-    deprecated use Money.g // error: syntax-attribute-spelling-stale (method)
-  { 1 }
-}
+fn Money.f(self) -> Int
+  deprecated use Money.g // error: syntax-attribute-spelling-stale (method)
+{ 1 }

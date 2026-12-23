@@ -1,0 +1,131 @@
+[
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Least` already has the method `rank` of its base `Level`: a refinement has every method of its base, and a method cannot be replaced; give this another name, or declare a newtype",
+    "related": [
+      {
+        "message": "the first is here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Low` already has the method `clamp` of its base `Int`: a refinement has every method of its base, and a method cannot be replaced; give this another name, or declare a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Low` already has the method `show` of its base `Int`: a refinement has every method of its base, and a method cannot be replaced; give this another name, or declare a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Low` is a refinement, so it already has `Low.of`, which checks a value against its constraint: give this another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Short` already has the method `first` of its base `words.Word`: a refinement has every method of its base, and a method cannot be replaced; give this another name, or declare a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Short` already has the method `inner` of its base `words.Word`: a refinement has every method of its base, and a method cannot be replaced; give this another name, or declare a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 33
+      }
+    }
+  }
+]

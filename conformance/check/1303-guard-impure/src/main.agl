@@ -38,15 +38,13 @@ fn impure(
 
 resource type Feed = { id: Int }
 
-impl Feed {
-  // A resource `self` is a resource too.
-  fn pick(self, io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
-    let got = select {
-      x = a.recv(io) if self.id > 0 => x.or(0),
-      else => 1,
-    }?
-    return Ok(got)
-  }
+// A resource `self` is a resource too.
+fn Feed.pick(self, io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
+  let got = select {
+    x = a.recv(io) if self.id > 0 => x.or(0),
+    else => 1,
+  }?
+  return Ok(got)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

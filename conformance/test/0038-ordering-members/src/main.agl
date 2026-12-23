@@ -5,11 +5,11 @@ module app
 // so each result below differs from the built-in order's.
 pub type Rev = new Int
 
-impl Ord for Rev {
-  fn cmp(self, other: Rev) -> Ordering {
-    other.value.cmp(self.value)
-  }
+pub fn Rev.cmp(self, other: Rev) -> Ordering {
+  other.value.cmp(self.value)
 }
+
+impl Ord for Rev
 
 pub fn values(xs: List<Rev>) -> List<Int> {
   xs.seq()

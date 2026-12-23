@@ -4,10 +4,8 @@ import std.bytes
 
 pub type Counter = { step: Int, name: String }
 
-impl Counter {
-  pub fn adder(self) -> fn(Int) -> Int {
-    fn(n) { n + self.step }
-  }
+pub fn Counter.adder(self) -> fn(Int) -> Int {
+  fn(n) { n + self.step }
 }
 
 pub type Wrapped = new Int

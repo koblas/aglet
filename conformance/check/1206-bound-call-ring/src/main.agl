@@ -47,122 +47,122 @@ pub type S18<T> = { v: T }
 
 pub type S19<T> = { v: T }
 
-impl<T: Show> Show for S0<T> {
-  fn show(self) -> String {
-    far(S1(self))
-  }
+pub fn S0<T: Show>.show(self) -> String {
+  far(S1(self))
 }
 
-impl<T: Show> Show for S1<T> {
-  fn show(self) -> String {
-    far(S2(self))
-  }
+impl<T: Show> Show for S0<T>
+
+pub fn S1<T: Show>.show(self) -> String {
+  far(S2(self))
 }
 
-impl<T: Show> Show for S2<T> {
-  fn show(self) -> String {
-    far(S3(self))
-  }
+impl<T: Show> Show for S1<T>
+
+pub fn S2<T: Show>.show(self) -> String {
+  far(S3(self))
 }
 
-impl<T: Show> Show for S3<T> {
-  fn show(self) -> String {
-    far(S4(self))
-  }
+impl<T: Show> Show for S2<T>
+
+pub fn S3<T: Show>.show(self) -> String {
+  far(S4(self))
 }
 
-impl<T: Show> Show for S4<T> {
-  fn show(self) -> String {
-    far(S5(self))
-  }
+impl<T: Show> Show for S3<T>
+
+pub fn S4<T: Show>.show(self) -> String {
+  far(S5(self))
 }
 
-impl<T: Show> Show for S5<T> {
-  fn show(self) -> String {
-    far(S6(self))
-  }
+impl<T: Show> Show for S4<T>
+
+pub fn S5<T: Show>.show(self) -> String {
+  far(S6(self))
 }
 
-impl<T: Show> Show for S6<T> {
-  fn show(self) -> String {
-    far(S7(self))
-  }
+impl<T: Show> Show for S5<T>
+
+pub fn S6<T: Show>.show(self) -> String {
+  far(S7(self))
 }
 
-impl<T: Show> Show for S7<T> {
-  fn show(self) -> String {
-    far(S8(self))
-  }
+impl<T: Show> Show for S6<T>
+
+pub fn S7<T: Show>.show(self) -> String {
+  far(S8(self))
 }
 
-impl<T: Show> Show for S8<T> {
-  fn show(self) -> String {
-    far(S9(self))
-  }
+impl<T: Show> Show for S7<T>
+
+pub fn S8<T: Show>.show(self) -> String {
+  far(S9(self))
 }
 
-impl<T: Show> Show for S9<T> {
-  fn show(self) -> String {
-    far(S10(self))
-  }
+impl<T: Show> Show for S8<T>
+
+pub fn S9<T: Show>.show(self) -> String {
+  far(S10(self))
 }
 
-impl<T: Show> Show for S10<T> {
-  fn show(self) -> String {
-    far(S11(self))
-  }
+impl<T: Show> Show for S9<T>
+
+pub fn S10<T: Show>.show(self) -> String {
+  far(S11(self))
 }
 
-impl<T: Show> Show for S11<T> {
-  fn show(self) -> String {
-    far(S12(self))
-  }
+impl<T: Show> Show for S10<T>
+
+pub fn S11<T: Show>.show(self) -> String {
+  far(S12(self))
 }
 
-impl<T: Show> Show for S12<T> {
-  fn show(self) -> String {
-    far(S13(self))
-  }
+impl<T: Show> Show for S11<T>
+
+pub fn S12<T: Show>.show(self) -> String {
+  far(S13(self))
 }
 
-impl<T: Show> Show for S13<T> {
-  fn show(self) -> String {
-    far(S14(self))
-  }
+impl<T: Show> Show for S12<T>
+
+pub fn S13<T: Show>.show(self) -> String {
+  far(S14(self))
 }
 
-impl<T: Show> Show for S14<T> {
-  fn show(self) -> String {
-    far(S15(self))
-  }
+impl<T: Show> Show for S13<T>
+
+pub fn S14<T: Show>.show(self) -> String {
+  far(S15(self))
 }
 
-impl<T: Show> Show for S15<T> {
-  fn show(self) -> String {
-    far(S16(self))
-  }
+impl<T: Show> Show for S14<T>
+
+pub fn S15<T: Show>.show(self) -> String {
+  far(S16(self))
 }
 
-impl<T: Show> Show for S16<T> {
-  fn show(self) -> String {
-    far(S17(self))
-  }
+impl<T: Show> Show for S15<T>
+
+pub fn S16<T: Show>.show(self) -> String {
+  far(S17(self))
 }
 
-impl<T: Show> Show for S17<T> {
-  fn show(self) -> String {
-    far(S18(self))
-  }
+impl<T: Show> Show for S16<T>
+
+pub fn S17<T: Show>.show(self) -> String {
+  far(S18(self))
 }
 
-impl<T: Show> Show for S18<T> {
-  fn show(self) -> String {
-    far(S19(self))
-  }
+impl<T: Show> Show for S17<T>
+
+pub fn S18<T: Show>.show(self) -> String {
+  far(S19(self))
 }
 
-impl<T: Show> Show for S19<T> {
-  fn show(self) -> String {
-    far(S0(self))
-  }
+impl<T: Show> Show for S18<T>
+
+pub fn S19<T: Show>.show(self) -> String {
+  far(S0(self))
 }
+
+impl<T: Show> Show for S19<T>

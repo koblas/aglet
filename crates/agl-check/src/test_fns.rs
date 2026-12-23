@@ -10,6 +10,7 @@
 use crate::Unit;
 use crate::items::ItemTable;
 use crate::modules::{Package, in_reserved_tree};
+use crate::relied::Relied;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::TEST;
@@ -117,10 +118,11 @@ pub(crate) fn check(
     pkg: &Package,
     tables: &[ItemTable],
     units: &[Unit],
+    relied: &Relied,
     resolved: &[Option<Resolved>],
     out: &mut [Vec<Diagnostic>],
 ) {
-    let decls = declarations(pkg, tables, units, out);
+    let decls = declarations(pkg, tables, units, relied, out);
     if decls.is_empty() {
         return;
     }
@@ -244,6 +246,22 @@ pub(crate) fn check(
     }
 }
 
+/// E0802 for method `f` when its name starts with `test_`.
+fn method_prefix(ast: &crate::syntax::Ast<'_>, f: u32, out: &mut Vec<Diagnostic>) {
+    let Some(t) = ast.lower(f) else { return };
+    let name = ast.text(t);
+    if name.starts_with(PREFIX) {
+        out.push(Diagnostic::error(
+            "test-method-prefix-forbidden",
+            ast.token_span(t),
+            format!(
+                "`{name}` is named as a test, but it is a method; a test is a top-level \
+                 `fn {name}(t: Test)`, and a method's name does not start with `test_`"
+            ),
+        ));
+    }
+}
+
 /// The top-level functions of every test file, with E0802 for a `test_`
 /// function that is not shaped like a test and for a `test_` method. A
 /// function the item table does not hold (a repeated name, E0196) is left
@@ -252,6 +270,7 @@ fn declarations(
     pkg: &Package,
     tables: &[ItemTable],
     units: &[Unit],
+    relied: &Relied,
     out: &mut [Vec<Diagnostic>],
 ) -> Vec<Decl> {
     let mut decls: Vec<Decl> = Vec::new();
@@ -268,31 +287,17 @@ fn declarations(
         let table = pkg.module_of.get(unit).and_then(|&m| tables.get(m));
         for n in ast.nodes(root) {
             match ast.kind(n) {
-                // An `impl I for T` method takes its name from `I`, so
-                // only inherent methods and interface members are named
-                // here.
-                Some(k @ (SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl)) => {
-                    if k == SyntaxKind::ImplDecl && ast.has_keyword(n, Keyword::For) {
-                        continue;
-                    }
+                Some(SyntaxKind::InterfaceDecl) => {
                     for f in ast.nodes(n) {
-                        let member =
-                            matches!(ast.kind(f), Some(SyntaxKind::FnDecl | SyntaxKind::FnSig));
-                        let Some(t) = ast.lower(f).filter(|_| member) else {
-                            continue;
-                        };
-                        let name = ast.text(t);
-                        if name.starts_with(PREFIX) {
-                            o.push(Diagnostic::error(
-                                "test-method-prefix-forbidden",
-                                ast.token_span(t),
-                                format!(
-                                    "`{name}` is named as a test, but it is a method; a test is \
-                                     a top-level `fn {name}(t: Test)`, and a method's name does \
-                                     not start with `test_`"
-                                ),
-                            ));
+                        if ast.kind(f) == Some(SyntaxKind::FnSig) {
+                            method_prefix(&ast, f, o);
                         }
+                    }
+                }
+                // An interface names the methods its `impl` lines rely on.
+                Some(SyntaxKind::FnDecl) if ast.owner(n).is_some() => {
+                    if relied.lines(unit, n).is_empty() {
+                        method_prefix(&ast, n, o);
                     }
                 }
                 Some(SyntaxKind::FnDecl) => {

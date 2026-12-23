@@ -14,16 +14,6 @@ type Color = | Red | Green
 
 type Few<T> = List<T> len 1..=3
 
-type Code = Int in 0..=9
-
-impl Code {
-  fn of(x: Int) -> Int { x }
-}
-
-fn own_of() -> Int {
-  Code.of(3)
-}
-
 fn checked(x: Int) -> Option<Pct> {
   Pct.of(x)
 }

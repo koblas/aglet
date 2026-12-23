@@ -10,10 +10,15 @@ pub fn pure(n: Int, s: String) -> Int { 0 }
 
 pub fn group(g: Group) -> Int { 0 }
 
-pub interface Fetch {
-  fn get(self) -> Int
+pub type Page = { size: Int }
+
+// A method reaches what its parameters hold.
+pub fn Page.fetch(self, net: Net) -> Int {
+  self.size
 }
 
-impl Fetch for Net {
-  fn get(self) -> Int { 0 }
+pub interface Fetch {
+  fn fetch(self, net: Net) -> Int
 }
+
+impl Fetch for Page

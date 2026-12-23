@@ -8,22 +8,20 @@ type Fixture = { n: Int, m: Int }
 // may not.
 fn helper() -> Int { 2 }
 
-// An inherent method: each use outside the tests is E0801.
-impl Order {
-  fn doubled(self) -> Int {
-    self.n * 2
-  }
+// A method: each use outside the tests is reported.
 
-  fn make() -> Order {
-    Order(3)
-  }
+fn Order.doubled(self) -> Int {
+  self.n * 2
 }
 
-// An interface impl for a type of an ordinary file: E0801 at the impl,
-// since `described` in `main.agl` would come to rely on it.
-impl Show for Order {
-  fn show(self) -> String { f"order {self.n}" }
+fn Order.make() -> Order {
+  Order(3)
 }
+
+// An `impl` line for a type of an ordinary file is reported, since `described` in `main.agl` would come to rely on it.
+fn Order.show(self) -> String { f"order {self.n}" }
+
+impl Show for Order
 
 interface Shape {
   fn area(self) -> Int
@@ -35,7 +33,5 @@ fn test_totals(t: Test) {
   t.equal(quotes.fake_price(), want: 2)
 }
 
-// Misplaced in any file: E0231 is the one report, with no E0801.
-impl Show for (Int, Int) {
-  fn show(self) -> String { "pair" }
-}
+// Misplaced in any file: that is the one report.
+impl Show for Int

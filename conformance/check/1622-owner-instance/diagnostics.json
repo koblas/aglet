@@ -1,0 +1,40 @@
+[
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`Int` is a type, and an owner lists the type parameters of `Box`: a method belongs to every `Box`, not to `Box<Int>` alone; name the parameter, as in `T`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "name-shadowing-forbidden",
+    "docs": "agl explain name-shadowing-forbidden",
+    "fixes": [],
+    "message": "`Coin` is a type, and an owner lists the type parameters of `Pair`: a method belongs to every `Pair`, not to `Pair<Coin, B>` alone; name the parameter, as in `T`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 16
+      }
+    }
+  }
+]

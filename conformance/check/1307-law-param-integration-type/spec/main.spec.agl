@@ -13,9 +13,9 @@ interface Probe {
 
 type Plain = { n: Int }
 
-impl Probe for Plain {
-  fn probe(self) -> Int { 0 }
-}
+fn Plain.probe(self) -> Int { 0 }
+
+impl Probe for Plain
 
 fn test_probe(t: Test) {
   t.equal(Plain(1).probe(), want: 0)

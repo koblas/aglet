@@ -14,10 +14,8 @@ fn int(n: Int) -> Int { n }
 
 type Box = { n: Int }
 
-impl Box {
-  fn apply<T>(self, x: T; f: fn(T) -> T, other: T) -> T {
-    f(x)
-  }
+fn Box.apply<T>(self, x: T; f: fn(T) -> T, other: T) -> T {
+  f(x)
 }
 
 // A type parameter held both bare and inside another type: the bare

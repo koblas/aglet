@@ -8,11 +8,11 @@ import std.string
 // reads never allocate (DOC-SPEC 10).
 pub type Job = { rank: Int, after: collections.Deque<Job> }
 
-impl Ord for Job {
-  fn cmp(self, other: Job) -> Ordering {
-    self.rank.cmp(other.rank)
-  }
+pub fn Job.cmp(self, other: Job) -> Ordering {
+  self.rank.cmp(other.rank)
 }
+
+impl Ord for Job
 
 pub type Plan = { jobs: collections.Heap<Job>, lines: Map<String, collections.Deque<Int>> }
 

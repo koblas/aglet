@@ -27,13 +27,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 12,
-        "line": 11
+        "col": 18,
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
-        "line": 11
+        "col": 15,
+        "line": 13
       }
     }
   },
@@ -57,25 +57,6 @@
     }
   },
   {
-    "code": "type-impl-member-missing",
-    "docs": "agl explain type-impl-member-missing",
-    "fixes": [],
-    "message": "`impl money.Priced for String` lacks `price` that `money.Priced` declares",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 18,
-        "line": 21
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 21
-      }
-    }
-  },
-  {
     "code": "type-impl-misplaced",
     "docs": "agl explain type-impl-misplaced",
     "fixes": [],
@@ -85,69 +66,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 21
+        "line": 19
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 21
-      }
-    }
-  },
-  {
-    "code": "type-impl-misplaced",
-    "docs": "agl explain type-impl-misplaced",
-    "fixes": [],
-    "message": "an inherent `impl Int` must be in the module that defines `Int`, and this module does not: declare a type of your own, or an interface",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 9,
-        "line": 28
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 28
-      }
-    }
-  },
-  {
-    "code": "type-impl-misplaced",
-    "docs": "agl explain type-impl-misplaced",
-    "fixes": [],
-    "message": "an inherent `impl List` must be in the module that defines `List`, and this module does not: declare a type of your own, or an interface",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 15,
-        "line": 34
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 34
-      }
-    }
-  },
-  {
-    "code": "type-impl-misplaced",
-    "docs": "agl explain type-impl-misplaced",
-    "fixes": [],
-    "message": "an inherent `impl money.Money` must be in the module that defines `money.Money`, and this module does not: declare a type of your own, or an interface",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 17,
-        "line": 38
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 38
+        "line": 19
       }
     }
   },
@@ -161,12 +85,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 43
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 43
+        "line": 26
       }
     }
   },
@@ -180,12 +104,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 10
+        "line": 20
       },
       "file": "src/money/money.agl",
       "start": {
         "col": 6,
-        "line": 10
+        "line": 20
       }
     }
   }

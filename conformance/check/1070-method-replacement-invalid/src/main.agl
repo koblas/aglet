@@ -5,26 +5,24 @@ import app.shapes
 
 type Pad = { n: Int }
 
-impl Pad {
-  @deprecated("use string.join")
-  fn joined(self) -> String {
-    string.join([], separator: "")
-  }
+@deprecated("use string.join")
+fn Pad.joined(self) -> String {
+  string.join([], separator: "")
+}
 
-  @deprecated("use Pad.step")
-  fn grow(self) -> Int {
-    self.n
-  }
+@deprecated("use Pad.step")
+fn Pad.grow(self) -> Int {
+  self.n
 }
 
 interface Step {
   fn step(self) -> Int
 }
 
-impl Step for Pad {
-  @deprecated("use ghost.f")
-  fn step(self) -> Int { 0 }
-}
+@deprecated("use ghost.f")
+fn Pad.step(self) -> Int { 0 }
+
+impl Step for Pad
 
 fn first(p: Pad) -> Int {
   p.step()

@@ -6,11 +6,11 @@ interface Hidden {
 
 pub type Thing = { size: Int }
 
-impl Hidden for Thing {
-  fn go(self) -> Int {
-    self.size
-  }
+fn Thing.go(self) -> Int {
+  self.size
 }
+
+impl Hidden for Thing
 
 pub fn use_it(t: Thing) -> Int {
   t.go()

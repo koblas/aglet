@@ -1,9 +1,7 @@
 module std.stream
 
 // DOC-SPEC 13, "Streams". The interfaces' functions are what each impl
-// line below gives its type (decision SL-28). `Reader.over` and friends
-// are the associated functions of the header above them. Nothing here
-// runs yet (#175).
+// line below gives its type (decision SL-28). Nothing here runs yet (#175).
 
 pub interface Source {
   fn fill(mut self, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
@@ -33,24 +31,22 @@ impl Source for Memory
 
 pub fn memory(data: Bytes) -> Memory
 
-impl<S: Source> Reader<S>
-Reader.over(source: take S) -> Reader<S>
-Reader.sized(source: take S; buffer: Positive) -> Reader<S>
-fn read(self; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
-fn read_into(self, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
-fn read_exact(self, count: Positive) -> Result<Bytes, Error | Cancelled>
-fn read_line(self) -> Result<Option<String>, Error | Cancelled>
-fn read_until(self, delimiter: Byte; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
-fn read_all(self; max: Positive) -> Result<Bytes, Error | Cancelled>
-fn peek(self, count: Positive) -> Result<Bytes, Error | Cancelled>
-fn copy_to<K: Sink>(self, writer: Writer<K>) -> Result<Natural, Error | Cancelled>
-fn boxed(take self) -> Reader<Boxed>
-fn close(take self)
+Reader<S: Source>.over(source: take S) -> Reader<S>
+Reader<S: Source>.sized(source: take S; buffer: Positive) -> Reader<S>
+fn Reader<S: Source>.read(self; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
+fn Reader<S: Source>.read_into(self, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
+fn Reader<S: Source>.read_exact(self, count: Positive) -> Result<Bytes, Error | Cancelled>
+fn Reader<S: Source>.read_line(self) -> Result<Option<String>, Error | Cancelled>
+fn Reader<S: Source>.read_until(self, delimiter: Byte; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
+fn Reader<S: Source>.read_all(self; max: Positive) -> Result<Bytes, Error | Cancelled>
+fn Reader<S: Source>.peek(self, count: Positive) -> Result<Bytes, Error | Cancelled>
+fn Reader<S: Source>.copy_to<K: Sink>(self, writer: Writer<K>) -> Result<Natural, Error | Cancelled>
+fn Reader<S: Source>.boxed(take self) -> Reader<Boxed>
+fn Reader<S: Source>.close(take self)
 
-impl<K: Sink> Writer<K>
-Writer.over(sink: take K) -> Writer<K>
-fn write(self, data: Bytes) -> Result<(), Error | Cancelled>
-fn write_string(self, text: String) -> Result<(), Error | Cancelled>
-fn flush(self) -> Result<(), Error | Cancelled>
-fn boxed(take self) -> Writer<Boxed>
-fn finish(take self) -> Result<(), Error | Cancelled>
+Writer<K: Sink>.over(sink: take K) -> Writer<K>
+fn Writer<K: Sink>.write(self, data: Bytes) -> Result<(), Error | Cancelled>
+fn Writer<K: Sink>.write_string(self, text: String) -> Result<(), Error | Cancelled>
+fn Writer<K: Sink>.flush(self) -> Result<(), Error | Cancelled>
+fn Writer<K: Sink>.boxed(take self) -> Writer<Boxed>
+fn Writer<K: Sink>.finish(take self) -> Result<(), Error | Cancelled>

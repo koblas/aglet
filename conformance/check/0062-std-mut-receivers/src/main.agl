@@ -2,10 +2,8 @@ module app
 
 type Bag = { items: List<Int> }
 
-impl Bag {
-  fn add(mut self, x: Int) {
-    self.items.push(x)
-  }
+fn Bag.add(mut self, x: Int) {
+  self.items.push(x)
 }
 
 fn grow(xs: mut List<Int>) {

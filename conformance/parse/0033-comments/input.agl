@@ -13,18 +13,18 @@ type Shape =
   /// The square one.
   | Square(side: Float)
 
-/// Money helpers.
-impl Money {
-  /// The zero amount.
-  pub let zero: Money = Money(cents: 0)
+/// The zero amount.
+pub let Money.zero: Money = Money(cents: 0)
 
-  /// Builds an amount.
-  pub fn usd(amount: Int) -> Money { // here
-    // inside
-    Money(cents: amount * 100) // after
-    // last
-  }
+/// Builds an amount.
+pub fn Money.usd(amount: Int) -> Money { // here
+  // inside
+  Money(cents: amount * 100) // after
+  // last
 }
+
+/// Money prints.
+impl Show for Money // on its line
 
 pub interface Show {
   /// Renders the value.

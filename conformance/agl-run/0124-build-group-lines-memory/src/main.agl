@@ -8,18 +8,18 @@ import std.stream
 // buffer. Decision TK-3: neither is a switch point, as `spawn` is not.
 pub resource type Parts = { parts: List<String>, at: Natural }
 
-impl stream.Source for Parts {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    guard let Some(part) = self.parts.get(self.at) else {
-      return Ok(None)
-    }
-    self.at = self.at + 1
-    buffer = part.to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Parts.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  guard let Some(part) = self.parts.get(self.at) else {
+    return Ok(None)
   }
+  self.at = self.at + 1
+  buffer = part.to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Parts
 
 fn memory(text: String) -> stream.Reader<stream.Memory> {
   stream.Reader.over(take stream.memory(text.to_bytes()))

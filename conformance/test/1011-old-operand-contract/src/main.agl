@@ -6,11 +6,11 @@ module app
 pub type Money = new Int
 
 // Adds one cent more than it is given, modulo 2^64 so its laws hold.
-impl Add for Money {
-  fn add(self, other: Money) -> Money {
-    Money(self.value.wrapping_add(other.value).wrapping_add(1))
-  }
+pub fn Money.add(self, other: Money) -> Money {
+  Money(self.value.wrapping_add(other.value).wrapping_add(1))
 }
+
+impl Add for Money
 
 pub fn double(m: mut Money)
   ensures m == old(m) + old(m)

@@ -8,13 +8,15 @@ interface Mk {
   fn mk(x: Self, y: Self) -> Int
 }
 
-impl Mk for Int {
-  fn mk(x: Int, y: Int) -> Int {
-    x + y
-  }
+type N = { n: Int }
+
+fn N.mk(x: N, y: N) -> Int {
+  x.n + y.n
 }
 
-fn too_few(a: Int) -> Int {
+impl Mk for N
+
+fn too_few(a: N) -> Int {
   Mk.mk(a)
 }
 
@@ -22,7 +24,7 @@ fn none() -> Int {
   Mk.mk()
 }
 
-fn too_many(a: Int) -> Int {
+fn too_many(a: N) -> Int {
   Mk.mk(a, a, a)
 }
 

@@ -1,0 +1,118 @@
+[
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [],
+    "message": "there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [],
+    "message": "an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [],
+    "message": "an `impl` line names an interface: `impl Interface for Type`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [],
+    "message": "there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "syntax-delimiter-not-closed",
+    "docs": "agl explain syntax-delimiter-not-closed",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 17
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 29,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `fn`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 17,
+        "line": 16
+      }
+    }
+  }
+]

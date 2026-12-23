@@ -5,9 +5,7 @@ module app
 // `match` and an `if` all carry it.
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pass(n: Int) -> Int { n }
 
@@ -123,11 +121,9 @@ fn parens(n: Int; leave: Bool) -> Option<Sink> {
 // A resource field given away with `take self` carries it.
 resource type Box requires close = { inner: Sink }
 
-impl Box {
-  fn close(take self; leave: Bool) -> Sink {
-    defer pass(if leave { return Sink("y") } else { 1 })
-    return self.inner
-  }
+fn Box.close(take self; leave: Bool) -> Sink {
+  defer pass(if leave { return Sink("y") } else { 1 })
+  return self.inner
 }
 
 fn done(o: take Option<Sink>) -> Int {

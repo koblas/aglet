@@ -12,26 +12,26 @@ pub type StockError =
 
 pub type PriceError = | Stale
 
-impl Retryable for StockError {
-  fn retry_after(self) -> Option<Int> {
-    match self {
-      RateLimited(w) => Some(w),
-      Gone => None,
-    }
+pub fn StockError.retry_after(self) -> Option<Int> {
+  match self {
+    RateLimited(w) => Some(w),
+    Gone => None,
   }
 }
 
-impl Retryable for PriceError {
-  fn retry_after(self) -> Option<Int> { None }
-}
+impl Retryable for StockError
 
-impl Show for StockError {
-  fn show(self) -> String { "stock" }
-}
+pub fn PriceError.retry_after(self) -> Option<Int> { None }
 
-impl Show for PriceError {
-  fn show(self) -> String { "price" }
-}
+impl Retryable for PriceError
+
+pub fn StockError.show(self) -> String { "stock" }
+
+impl Show for StockError
+
+pub fn PriceError.show(self) -> String { "price" }
+
+impl Show for PriceError
 
 // An interface method on a union value (DOC-SPEC 9).
 fn delay(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
@@ -320,8 +320,8 @@ fn walked(c: Chain, t: Top) -> Int {
   }
 }
 
-// Two interfaces declaring `code`: the interface path takes the union
-// (DOC-SPEC 5, 9).
+// Two interfaces declaring `code` with one signature: each member has one
+// `code`, and so has the union (DOC-SPEC 5, 9).
 interface Code1 {
   fn code(self) -> Int
 }
@@ -330,26 +330,22 @@ interface Code2 {
   fn code(self) -> Int
 }
 
-impl Code1 for StockError {
-  fn code(self) -> Int { 1 }
-}
+fn StockError.code(self) -> Int { 1 }
 
-impl Code2 for StockError {
-  fn code(self) -> Int { 2 }
-}
+impl Code1 for StockError
 
-impl Code1 for PriceError {
-  fn code(self) -> Int { 3 }
-}
+impl Code2 for StockError
 
-impl Code2 for PriceError {
-  fn code(self) -> Int { 4 }
-}
+fn PriceError.code(self) -> Int { 3 }
+
+impl Code1 for PriceError
+
+impl Code2 for PriceError
 
 fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
   match outcome {
     Ok(_) => 0,
-    Err(e) => Code1.code(e) + Code2.code(e),
+    Err(e) => e.code(),
   }
 }
 
@@ -363,38 +359,5 @@ fn rated(r: Rated, outcome: Result<Quote, StockError | PriceError>) -> String {
   return match (found, outcome) {
     (_, Err(e)) => f"{e}",
     _ => "",
-  }
-}
-
-// Members whose inherent `label` hides an interface's: a union has only
-// interface methods, so `e.label()` is `Labeled.label` (decision UN-4).
-interface Labeled {
-  fn label(self) -> String
-}
-
-type North = | North
-
-type South = | South
-
-impl North {
-  fn label(self) -> String { "n" }
-}
-
-impl South {
-  fn label(self) -> String { "s" }
-}
-
-impl Labeled for North {
-  fn label(self) -> String { "north" }
-}
-
-impl Labeled for South {
-  fn label(self) -> String { "south" }
-}
-
-fn labeled(r: Result<Int, North | South>) -> String {
-  match r {
-    Ok(_) => "",
-    Err(e) => e.label(),
   }
 }

@@ -1,0 +1,131 @@
+[
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Box` does not implement `I0`, which `need`'s parameter `T` needs: pass a type that implements `I0`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Empty` does not implement `I0`, which `need`'s parameter `T` needs: pass a type that implements `I0`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Int` does not implement `I0`, which `need`'s parameter `T` needs: pass a type that implements `I0`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Narrow` does not implement `P`, which `use_p`'s parameter `T` needs: pass a type that implements `P`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Few` does not implement `P`, which `use_p`'s parameter `T` needs: pass a type that implements `P`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "type-impl-duplicate",
+    "docs": "agl explain type-impl-duplicate",
+    "fixes": [],
+    "message": "`impl B for Dog` overlaps the earlier `impl B for T`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`B` is implemented here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 107
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 107
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 117
+      }
+    }
+  }
+]

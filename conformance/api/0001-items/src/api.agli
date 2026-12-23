@@ -9,7 +9,12 @@ pub type Meters = new Int
 /// Money in cents.
 pub type Money = { cents: Int }
 
+fn area(self) -> Int
+
 fn cents_of(self) -> Int
+
+/// As text.
+fn show(self) -> String
 
 /// From a count of cents.
 Money.usd(cents: Int) -> Money
@@ -17,14 +22,9 @@ Money.usd(cents: Int) -> Money
 /// No money.
 Money.zero: Money
 
-impl Shape for Money {
-  fn area(self) -> Int
-}
+impl Shape for Money
 
-impl Show for Money {
-  /// As text.
-  fn show(self) -> String
-}
+impl Show for Money
 
 pub opaque type Secret
 

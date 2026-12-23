@@ -14,29 +14,27 @@ interface Hidden {
   fn conjure() -> Self
 }
 
-impl Money {
-  let limit: Int = 3
+let Money.limit: Int = 3
 
-  fn secret(self) -> Int {
-    self.cents
-  }
-
-  fn assemble() -> Money {
-    Money(0)
-  }
-
-  pub fn shown(self) -> Int {
-    self.cents + Money.limit
-  }
+fn Money.secret(self) -> Int {
+  self.cents
 }
 
-impl Hidden for Money {
-  fn hide(self) -> Int { 0 }
-
-  fn conjure() -> Money {
-    Money(1)
-  }
+fn Money.assemble() -> Money {
+  Money(0)
 }
+
+pub fn Money.shown(self) -> Int {
+  self.cents + Money.limit
+}
+
+fn Money.hide(self) -> Int { 0 }
+
+fn Money.conjure() -> Money {
+  Money(1)
+}
+
+impl Hidden for Money
 
 pub fn token() -> Token {
   Token(1)

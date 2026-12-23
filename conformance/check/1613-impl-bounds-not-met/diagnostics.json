@@ -1,0 +1,142 @@
+[
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Pack` has `name` only where `T: Named`, and this `impl` states `Named` for every `Pack<T>` it covers: add the bound `T: Named` to the `impl`",
+    "related": [
+      {
+        "message": "`name` is here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Duo` has `name` only where `B: Show`, and this `impl` states `Named` for every `Duo<A, B>` it covers: add the bound `B: Show` to the `impl`",
+    "related": [
+      {
+        "message": "`name` is here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Trio` has `name` only where `Bool: Named`, and this `impl` states `Named` for every `Trio<Bool>` it covers: `Bool` does not implement `Named`",
+    "related": [
+      {
+        "message": "`name` is here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "no bound of `T` has `shout`, which `Loud` declares: add a bound whose interface declares it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "call-method-ambiguous",
+    "docs": "agl explain call-method-ambiguous",
+    "fixes": [],
+    "message": "`name` is a method of both `Named` and `Coded`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 44
+      }
+    }
+  }
+]

@@ -4,11 +4,9 @@ import std.sql
 
 type Point = { x: Int, y: Int }
 
-impl Point {
-  fn sum(self) -> Int {
-    let s = self.x + self.y
-    s
-  }
+fn Point.sum(self) -> Int {
+  let s = self.x + self.y
+  s
 }
 
 // The final expression of a body with statements is not returned.

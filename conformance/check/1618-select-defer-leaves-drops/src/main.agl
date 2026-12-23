@@ -4,9 +4,7 @@ module app
 // value is dropped unfinished (decision RS-26), through the `select`.
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pass(n: Int) -> Int { n }
 

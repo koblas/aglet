@@ -1,6 +1,6 @@
 module m
 
-impl app.shapes.Show for Dot {}
+impl app.shapes.Show for Dot
 
 fn a() -> Int {
   f<app.quotes.Money>(1)

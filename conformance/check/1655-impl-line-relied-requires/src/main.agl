@@ -1,0 +1,66 @@
+module app
+
+import billing
+
+// An `impl` line that relies on methods with a `requires` has one report for
+// each, in the order the methods are declared.
+interface All {
+  fn a(self, by: Int) -> Int
+
+  fn b(self, by: Int) -> Int
+
+  fn c(self, by: Int) -> Int
+
+  fn d(self, by: Int) -> Int
+
+  fn e(self, by: Int) -> Int
+
+  fn f(self, by: Int) -> Int
+}
+
+impl All for billing.Invoice
+
+// Parentheses hide neither the type, nor the interface, nor the base.
+interface Half {
+  fn half(self, by: Int) -> Int
+}
+
+type Even = { n: Int }
+
+fn Even.half(self, by: Int) -> Int
+  requires by > 0
+{
+  self.n / 2 + by
+}
+
+impl Half for (Even)
+
+interface Third {
+  fn third(self, by: Int) -> Int
+}
+
+type Odd = { n: Int }
+
+fn Odd.third(self, by: Int) -> Int
+  requires by > 0
+{
+  self.n + by
+}
+
+impl (Third) for Odd
+
+type Level = Int in 0..=9
+
+type Low = ((Level)) in 0..=4
+
+interface Rank {
+  fn rank(self, by: Int) -> Int
+}
+
+fn Level.rank(self, by: Int) -> Int
+  requires by > 0
+{
+  self + by
+}
+
+impl Rank for Low

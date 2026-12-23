@@ -8,9 +8,9 @@ import billing
 
 pub type H = { on: fn(Int) -> Int }
 
-impl Show for H {
-  fn show(self) -> String { "h" }
-}
+pub fn H.show(self) -> String { "h" }
+
+impl Show for H
 
 fn step(x: Int) -> Int {
   x + limit

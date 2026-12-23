@@ -6,18 +6,18 @@ pub type Money = { cents: Int }
 
 pub type Other = { n: Int }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering {
-    self.cents.cmp(other.cents)
-  }
+pub fn Money.cmp(self, other: Money) -> Ordering {
+  self.cents.cmp(other.cents)
 }
 
-impl Ord for Other {
-  fn cmp(self, other: Other) -> Ordering {
-    assert self.n >= 0, "counts are not negative"
-    return self.n.cmp(other.n)
-  }
+impl Ord for Money
+
+pub fn Other.cmp(self, other: Other) -> Ordering {
+  assert self.n >= 0, "counts are not negative"
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Other
 
 // A `Heap` orders its items: `push` runs `Other.cmp`.
 pub fn put(h: mut collections.Heap<Other>, x: Other) {

@@ -1,0 +1,43 @@
+module app
+
+// The safe fixes of paths at refinements apply, and the result checks clean:
+// an interface path to a method of a deeper level and a type path to a
+// method become the receiver's form, and an interface path to an associated
+// function of a generic deeper level becomes that level's type path.
+interface M {
+  fn m(self) -> Int
+}
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Few<T> = List<T> len 1..=9
+
+type Two<T> = Few<T> len 2..=2
+
+fn Word.m(self) -> Int { 1 }
+
+impl M for Word
+
+fn LongWord.n(self) -> Int { 2 }
+
+fn Few<T>.tag(x: Few<T>) -> Int { 0 }
+
+impl<T> Tag for Few<T>
+
+fn deeper_method(w: LongWord) -> Int {
+  M.m(w)
+}
+
+fn own_method(w: LongWord) -> Int {
+  LongWord.n(w)
+}
+
+fn generic(w: Two<Int>) -> Int {
+  Tag.tag(w)
+}

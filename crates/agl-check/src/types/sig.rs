@@ -2,7 +2,7 @@
 //! share a declared type (E0310), and a `Bool` parameter is labeled
 //! (E0311). Types are compared after resolution and before instantiation
 //! (IMP-9). The receiver is exempt, and so are laws and closures. The
-//! functions of an `impl I for T` are exempt too: the interface fixes
+//! functions an `impl` line relies on are exempt too: the interface fixes
 //! their signatures, so its own signature carries the diagnostic.
 
 use super::env::{Env, Param, Scope};
@@ -18,17 +18,11 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     };
     for item in ast.nodes(root) {
         match ast.kind(item) {
-            Some(SyntaxKind::FnDecl) => check(env, unit, item, None, out),
+            Some(SyntaxKind::FnDecl) if env.relied.lines(unit, item).is_empty() => {
+                check(env, unit, item, env.item_scope(unit, item).as_ref(), out);
+            }
             Some(SyntaxKind::ForeignDecl) if ast.has_keyword(item, Keyword::Fn) => {
                 check(env, unit, item, None, out);
-            }
-            Some(SyntaxKind::ImplDecl) if !ast.has_keyword(item, Keyword::For) => {
-                let sc = env.impl_scope(unit, item);
-                for f in ast.nodes(item) {
-                    if ast.kind(f) == Some(SyntaxKind::FnDecl) {
-                        check(env, unit, f, Some(&sc), out);
-                    }
-                }
             }
             Some(SyntaxKind::InterfaceDecl) => {
                 let sc = Scope {

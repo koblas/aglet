@@ -10,9 +10,9 @@ type Wrap = { inner: Option<Wrap>, table: collections.Slots<String> }
 
 type Box<T> = { value: T }
 
-impl<T: Show> Show for Box<T> {
-  fn show(self) -> String { f"<{self.value}>" }
-}
+fn Box<T: Show>.show(self) -> String { f"<{self.value}>" }
+
+impl<T: Show> Show for Box<T>
 
 fn made<T>(item: T) -> (collections.Slots<T>, collections.Id<T>) {
   let empty: fn() -> collections.Slots<T> = collections.Slots.empty

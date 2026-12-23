@@ -21,7 +21,7 @@ FAIL  app.even_small.contract
       src/main.agl:30:8: contract test: failed for 4 after 0 shrinks
 FAIL  app.Gauge.lower.contract
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:42:5: trap Contract: `ensures result.reading >= self.reading` is false; self = Gauge(0), by = 1, result = Gauge(-1)
-      src/main.agl:39:10: contract test: failed for (Gauge(0), 1) after 4 shrinks
+      src/main.agl:41:3: trap Contract: `ensures result.reading >= self.reading` is false; self = Gauge(0), by = 1, result = Gauge(-1)
+      src/main.agl:38:14: contract test: failed for (Gauge(0), 1) after 4 shrinks
 
 7 tests: 1 passed, 6 failed

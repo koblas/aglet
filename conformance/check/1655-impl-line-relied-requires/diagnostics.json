@@ -1,0 +1,213 @@
+[
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`f` has a `requires` clause that `All.f` does not have, and an `impl` of `All` relies on it: a caller through `All` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`b` has a `requires` clause that `All.b` does not have, and an `impl` of `All` relies on it: a caller through `All` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`e` has a `requires` clause that `All.e` does not have, and an `impl` of `All` relies on it: a caller through `All` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`a` has a `requires` clause that `All.a` does not have, and an `impl` of `All` relies on it: a caller through `All` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`d` has a `requires` clause that `All.d` does not have, and an `impl` of `All` relies on it: a caller through `All` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`c` has a `requires` clause that `All.c` does not have, and an `impl` of `All` relies on it: a caller through `All` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`half` has a `requires` clause that `Half.half` does not have, and an `impl` of `Half` relies on it: a caller through `Half` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Even\n\ninterface Third {\n  fn third(self, by: Int) -> Int\n}\n\ntype Odd = { n: Int }\n\nfn Odd.third(self, by: Int) -> Int\n  requires by > 0\n{\n  self.n + by\n}\n\nimpl Third for Odd\n\ntype Level = Int in 0..=9\n\ntype Low = Level",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 54
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`third` has a `requires` clause that `Third.third` does not have, and an `impl` of `Third` relies on it: a caller through `Third` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "contract-impl-requires-forbidden",
+    "docs": "agl explain contract-impl-requires-forbidden",
+    "fixes": [],
+    "message": "`rank` has a `requires` clause that `Rank.rank` does not have, and an `impl` of `Rank` relies on it: a caller through `Rank` cannot see the clause, so check the condition in the body",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 61
+      }
+    }
+  }
+]

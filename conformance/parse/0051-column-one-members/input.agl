@@ -2,15 +2,13 @@ module m
 
 type P = { a: Int }
 
-impl P {
-fn get(self) -> Int {
-  self.a
+fn P.get(self) -> Int {
+self.a
 }
-pub fn twice(self) -> Int {
-  self.a * 2
+pub fn P.twice(self) -> Int {
+self.a * 2
 }
-let zero: Int = 0
-}
+let P.zero: Int = 0
 
 interface Shape {
 fn area(self) -> Int

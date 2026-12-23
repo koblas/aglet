@@ -1,0 +1,78 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Rank` has no field or method `rank`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Price` has no field or method `half`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Price` has no associated function or constant `make`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Rank` has no field or method `max`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 27
+      }
+    }
+  }
+]

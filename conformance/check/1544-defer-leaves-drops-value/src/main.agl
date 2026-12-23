@@ -5,9 +5,7 @@ module app
 // finished on that path (decision RS-26).
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pass(n: Int) -> Int { n }
 

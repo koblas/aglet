@@ -57,10 +57,10 @@
     }
   },
   {
-    "code": "name-interface-private",
-    "docs": "agl explain name-interface-private",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
-    "message": "`conjure` comes from interface `money.Hidden`, which is private to module `app.money`",
+    "message": "`money.Money.conjure` is private to module `app.money`; mark the method `pub` there to use it here",
     "related": [],
     "severity": "error",
     "span": {
@@ -95,10 +95,10 @@
     }
   },
   {
-    "code": "name-interface-private",
-    "docs": "agl explain name-interface-private",
+    "code": "name-member-private",
+    "docs": "agl explain name-member-private",
     "fixes": [],
-    "message": "`hide` comes from interface `money.Hidden`, which is private to module `app.money`",
+    "message": "`money.Money.hide` is private to module `app.money`; mark the method `pub` there to use it here",
     "related": [],
     "severity": "error",
     "span": {
@@ -216,12 +216,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 45
+        "line": 43
       },
       "file": "src/money/money.agl",
       "start": {
         "col": 19,
-        "line": 45
+        "line": 43
       }
     }
   }

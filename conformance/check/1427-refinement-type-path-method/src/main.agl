@@ -1,0 +1,75 @@
+module app
+
+// A refinement's type path to a method, of its own level or of a deeper one,
+// is E0199: the advice is the receiver's form, which reaches every level.
+// The safe fix writes it where the argument's type is the one that declares
+// the method.
+interface M {
+  fn m(self) -> Int
+}
+
+interface P {
+  fn p(self) -> Int
+}
+
+// A refinement does not take an interface with a member that takes `Self`
+// inside a function type (DOC-SPEC 12, decision IV-22m).
+interface Each {
+  fn each(f: fn(Self) -> Int) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Longest = LongWord len 6..=8
+
+type Code = String matching "[A-Z]+"
+
+type LongCode = Code len 3..=8
+
+fn Word.m(self) -> Int { 1 }
+
+impl M for LongWord
+
+fn LongWord.p(self) -> Int { 4 }
+
+impl P for LongWord
+
+fn Word.each(f: fn(Word) -> Int) -> Int { 0 }
+
+impl Each for Word
+
+fn own_level(w: LongWord) -> Int {
+  LongWord.p(w)
+}
+
+fn deeper(w: LongWord) -> Int {
+  LongWord.m(w)
+}
+
+fn two_down(x: Longest) -> Int {
+  Longest.m(x)
+}
+
+fn each_at_refinement() -> Int {
+  Each.each(fn(x: LongWord) -> Int { 1 })
+}
+
+// A refinement does not take `B`, whose `fresh` returns `Self`, but it has
+// the method: the path of the level that declares it gets the same advice.
+interface B {
+  fn b(self) -> Int
+
+  fn fresh() -> Self
+}
+
+fn Code.b(self) -> Int { 1 }
+
+fn Code.fresh() -> Code { "ABC" }
+
+impl B for Code
+
+fn not_taken(lc: LongCode) -> Int {
+  Code.b(lc)
+}

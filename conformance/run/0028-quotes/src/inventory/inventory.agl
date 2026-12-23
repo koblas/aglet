@@ -9,9 +9,9 @@ pub type Stock = { available: Bool }
 
 pub type Error = | Interrupted
 
-impl Show for Error {
-  fn show(self) -> String { "inventory: interrupted" }
-}
+pub fn Error.show(self) -> String { "inventory: interrupted" }
+
+impl Show for Error
 
 pub fn check<S>(io: Io, service: Service, sku: S) -> Result<Stock, Error> {
   if io.clock.sleep(service.delay).is_err() {

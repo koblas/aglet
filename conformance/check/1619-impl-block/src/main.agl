@@ -1,0 +1,24 @@
+module app
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub type Money = { cents: Int }
+
+// One report for each block, and none for what is in it or uses it.
+impl Money {
+  pub let zero: Money = Money(0)
+
+  pub fn half(self) -> Money { Money(self.cents / 2) }
+
+  fn odd(self) -> Bool { nothing }
+}
+
+impl Named for Money {
+  fn name(self) -> String { f"{self.cents}" }
+}
+
+impl Named for Int {}
+
+fn main() -> Int { Money.zero.half().cents + 1.name().len() }

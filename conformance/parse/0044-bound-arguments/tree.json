@@ -178,6 +178,46 @@
   ],
   "newline \n",
   "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    ["Owner",
+      "upper Holder",
+      ["TypeParams",
+        "punct <",
+        ["TypeParam",
+          "upper T",
+          "punct :",
+          ["Bound",
+            "upper Into",
+            ["TypeArgs",
+              "punct <",
+              ["PathType", "upper String"],
+              "punct >"
+            ]
+          ]
+        ],
+        "punct >"
+      ]
+    ],
+    "punct .",
+    "lower show",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword self"],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper String"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["StringLit", "string_start \"", "string_end \""]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
   ["ImplDecl",
     "keyword impl",
     ["TypeParams",
@@ -205,29 +245,7 @@
         ["PathType", "upper T"],
         "punct >"
       ]
-    ],
-    "punct {",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower show",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper String"],
-      ["Block",
-        "punct {",
-        ["ExprStmt",
-          ["StringLit", "string_start \"", "string_end \""]
-        ],
-        "punct }"
-      ]
-    ],
-    "newline \n",
-    "punct }"
+    ]
   ],
   "newline \n"
 ]

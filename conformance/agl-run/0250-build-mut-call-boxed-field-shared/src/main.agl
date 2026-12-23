@@ -12,10 +12,8 @@ type A = { b: B, w: Int }
 
 type B = { a: Option<A>, items: List<Int>, m: Map<String, Int>, s: Set<Int> }
 
-impl B {
-  fn grow(mut self, n: Int) {
-    self.items.push(n)
-  }
+fn B.grow(mut self, n: Int) {
+  self.items.push(n)
 }
 
 type T = { t: U, n: Int }

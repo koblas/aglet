@@ -462,13 +462,10 @@ fn params(ast: &Ast<'_>, decl: u32) -> Vec<Param> {
     out
 }
 
-/// The type parameters `decl` and its `impl` declare.
+/// The type parameters `decl` and its owner declare.
 fn type_params(ast: &Ast<'_>, decl: u32) -> HashSet<String> {
     let mut out = HashSet::new();
-    let owners = ancestors(ast, decl)
-        .into_iter()
-        .filter(|&a| ast.kind(a) == Some(SyntaxKind::ImplDecl))
-        .chain([decl]);
+    let owners = ast.owner(decl).into_iter().chain([decl]);
     for o in owners {
         if let Some(list) = ast.node_of(o, SyntaxKind::TypeParams) {
             out.extend(
@@ -1411,8 +1408,8 @@ mod tests {
         assert_eq!(got, vec![Some((Applicability::Review, want))]);
         // A package one, of `impl<T>`; one whose parameter fixes `T` is not.
         let boxed = "pub type Box<T> = { items: List<T> }\n\n\
-                     impl<T> Box<T> {\n  pub fn make() -> Box<T> {\n    Box([])\n  }\n\n  \
-                     pub fn of(xs: List<T>) -> Box<T> {\n    Box(xs)\n  }\n}\n\n\
+                     pub fn Box<T>.make() -> Box<T> {\n  Box([])\n}\n\n\
+                     pub fn Box<T>.of(xs: List<T>) -> Box<T> {\n  Box(xs)\n}\n\n\
                      @deprecated\npub fn hold(b: Box<Int>) -> Box<Int> {\n  b\n}\n\n";
         for (arg, kind) in [
             ("Box.make()", Applicability::Review),

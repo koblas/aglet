@@ -79,11 +79,9 @@ pub fn held() -> fn(Int) -> Int {
   fn(k: Int) -> Int { k + 1 }
 }
 
-impl Pct {
-  @notrap
-  pub fn up(self, by: Int) -> Int {
-    self + by
-  }
+@notrap
+pub fn Pct.up(self, by: Int) -> Int {
+  self + by
 }
 
 // One report: contract-refinement-not-proved (decision NT-4).

@@ -30,16 +30,14 @@ fn save<T: Json>(x: T) -> String {
   json.encode(x)
 }
 
-impl<T: Json> Show for Holder<T> {
-  fn show(self) -> String {
-    json.encode(self.v)
-  }
+fn Holder<T: Json>.show(self) -> String {
+  json.encode(self.v)
 }
 
-impl<T: Json> Pack<T> {
-  fn dump(self) -> String {
-    json.encode(self.v)
-  }
+impl<T: Json> Show for Holder<T>
+
+fn Pack<T: Json>.dump(self) -> String {
+  json.encode(self.v)
 }
 
 pub fn run() -> List<String> {

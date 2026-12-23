@@ -1,0 +1,67 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper P",
+    "punct {",
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower get",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower p",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["BinExpr",
+            ["NameExpr", "lower p"],
+            "punct ==",
+            ["NameExpr", "lower p"]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n"
+  ],
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower g",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["Literal", "int 1"]
+      ],
+      ["Error", "int 2"],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower a"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

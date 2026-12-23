@@ -2,10 +2,8 @@ module app
 
 type Printer = { lines: Int }
 
-impl Printer {
-  fn print(self) -> Int {
-    self.lines
-  }
+fn Printer.print(self) -> Int {
+  self.lines
 }
 
 fn range(n: Int) -> Int { n }

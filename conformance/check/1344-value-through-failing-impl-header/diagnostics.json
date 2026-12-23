@@ -3,7 +3,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Int` does not implement `stream.Source`, which the `impl` behind `stream.Reader.over` needs of its `S`: pass a type that implements `stream.Source`",
+    "message": "`Int` does not implement `stream.Source`, which `stream.Reader<S>.over` needs of `S`: pass a type that implements `stream.Source`",
     "related": [],
     "severity": "error",
     "span": {
@@ -22,18 +22,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Plain` does not implement `Show`, which the `impl` behind `Box.make` needs of its `T`: pass a type that implements `Show`",
+    "message": "`Plain` does not implement `Show`, which `Box<T>.make` needs of `T`: pass a type that implements `Show`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 11,
-        "line": 34
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 34
+        "line": 30
       }
     }
   },
@@ -41,18 +41,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Plain` does not implement `Ord`, which the `impl` behind `least` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Plain` does not implement `Ord`, which `Box<T>.least` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 27,
-        "line": 34
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 34
+        "line": 30
       }
     }
   },
@@ -60,18 +60,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which the `impl` behind `min` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `Seq<T>.min` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 27,
-        "line": 40
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 40
+        "line": 36
       }
     }
   },
@@ -79,18 +79,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which the `impl` behind `max` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `Seq<T>.max` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 28,
-        "line": 41
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 41
+        "line": 37
       }
     }
   }

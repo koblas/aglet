@@ -77,18 +77,16 @@ pub fn relayed() -> Int {
 
 pub type Meter = { n: Int }
 
-impl Meter {
-  pub fn of(n: Int) -> Meter
-    requires n > 0
-  {
-    Meter(n)
-  }
+pub fn Meter.of(n: Int) -> Meter
+  requires n > 0
+{
+  Meter(n)
+}
 
-  pub fn add(self, k: Int) -> Int
-    requires k > 0
-  {
-    self.n + k
-  }
+pub fn Meter.add(self, k: Int) -> Int
+  requires k > 0
+{
+  self.n + k
 }
 
 pub fn proved_assoc() -> Meter {

@@ -544,44 +544,44 @@
   {
     "because": [
       {
-        "message": "`s` is a var of type `Int`",
+        "message": "`s` is a var of type `Level`",
         "span": {
           "end": {
             "col": 8,
-            "line": 71
+            "line": 73
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 71
+            "line": 73
           }
         }
       },
       {
-        "message": "the guard on line 72 proved 0 or more",
+        "message": "the guard on line 74 proved 0 to 100",
         "span": {
           "end": {
             "col": 12,
-            "line": 72
+            "line": 74
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 72
+            "line": 74
           }
         }
       },
       {
-        "message": "the `mut self` call on line 73 ended it",
+        "message": "the `mut self` call on line 75 ended it",
         "span": {
           "end": {
             "col": 6,
-            "line": 73
+            "line": 75
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 73
+            "line": 75
           }
         }
       }
@@ -597,12 +597,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 74
+                "line": 76
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 74
+                "line": 76
               }
             }
           }
@@ -617,12 +617,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 74
+                "line": 76
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 74
+                "line": 76
               }
             }
           }
@@ -633,7 +633,7 @@
     "known": [
       {
         "expr": "s",
-        "range": ".."
+        "range": "-100..=100"
       }
     ],
     "message": "`s` may be negative",
@@ -646,12 +646,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 74
+        "line": 76
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 74
+        "line": 76
       }
     }
   },
@@ -662,26 +662,26 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 86
+            "line": 88
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 86
+            "line": 88
           }
         }
       },
       {
-        "message": "the loop on line 89 changes `s`, so a fact from before it does not hold inside",
+        "message": "the loop on line 91 changes `s`, so a fact from before it does not hold inside",
         "span": {
           "end": {
             "col": 10,
-            "line": 89
+            "line": 91
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 89
+            "line": 91
           }
         }
       }
@@ -697,12 +697,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 90
+                "line": 92
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 90
+                "line": 92
               }
             }
           }
@@ -717,12 +717,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 90
+                "line": 92
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 90
+                "line": 92
               }
             }
           }
@@ -746,12 +746,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 90
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 90
+        "line": 92
       }
     }
   },
@@ -762,12 +762,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 98
+            "line": 100
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 98
+            "line": 100
           }
         }
       },
@@ -776,12 +776,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 100
+            "line": 102
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 100
+            "line": 102
           }
         }
       }
@@ -797,12 +797,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 100
+                "line": 102
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 100
+                "line": 102
               }
             }
           }
@@ -817,12 +817,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 100
+                "line": 102
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 100
+                "line": 102
               }
             }
           }
@@ -846,12 +846,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 100
+        "line": 102
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 100
+        "line": 102
       }
     }
   },
@@ -862,40 +862,40 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 107
+            "line": 109
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 107
+            "line": 109
           }
         }
       },
       {
-        "message": "the guard on line 108 proved 0 or more",
+        "message": "the guard on line 110 proved 0 or more",
         "span": {
           "end": {
             "col": 12,
-            "line": 108
+            "line": 110
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 108
+            "line": 110
           }
         }
       },
       {
-        "message": "the assignment on line 110 ended it",
+        "message": "the assignment on line 112 ended it",
         "span": {
           "end": {
             "col": 13,
-            "line": 110
+            "line": 112
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 110
+            "line": 112
           }
         }
       }
@@ -911,12 +911,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 112
+                "line": 114
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 112
+                "line": 114
               }
             }
           }
@@ -931,12 +931,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 112
+                "line": 114
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 112
+                "line": 114
               }
             }
           }
@@ -960,12 +960,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 112
+        "line": 114
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 112
+        "line": 114
       }
     }
   },
@@ -976,40 +976,40 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 119
+            "line": 121
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 119
+            "line": 121
           }
         }
       },
       {
-        "message": "the guard on line 120 proved 0 or more",
+        "message": "the guard on line 122 proved 0 or more",
         "span": {
           "end": {
             "col": 12,
-            "line": 120
+            "line": 122
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 120
+            "line": 122
           }
         }
       },
       {
-        "message": "the assignment on line 123 ended it",
+        "message": "the assignment on line 125 ended it",
         "span": {
           "end": {
             "col": 15,
-            "line": 123
+            "line": 125
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 123
+            "line": 125
           }
         }
       }
@@ -1025,12 +1025,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 127
+                "line": 129
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 127
+                "line": 129
               }
             }
           }
@@ -1045,12 +1045,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 127
+                "line": 129
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 127
+                "line": 129
               }
             }
           }
@@ -1074,12 +1074,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 127
+        "line": 129
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 127
+        "line": 129
       }
     }
   },
@@ -1090,26 +1090,26 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 134
+            "line": 136
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 134
+            "line": 136
           }
         }
       },
       {
-        "message": "the loop on line 137 changes `s`, so a fact from before it does not hold inside",
+        "message": "the loop on line 139 changes `s`, so a fact from before it does not hold inside",
         "span": {
           "end": {
             "col": 8,
-            "line": 137
+            "line": 139
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 137
+            "line": 139
           }
         }
       }
@@ -1125,12 +1125,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 138
+                "line": 140
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 138
+                "line": 140
               }
             }
           }
@@ -1145,12 +1145,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 138
+                "line": 140
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 138
+                "line": 140
               }
             }
           }
@@ -1174,12 +1174,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 138
+        "line": 140
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 138
+        "line": 140
       }
     }
   },
@@ -1190,26 +1190,26 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 146
+            "line": 148
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 146
+            "line": 148
           }
         }
       },
       {
-        "message": "the loop on line 149 changes `s`, so a fact from before it does not hold inside",
+        "message": "the loop on line 151 changes `s`, so a fact from before it does not hold inside",
         "span": {
           "end": {
             "col": 10,
-            "line": 149
+            "line": 151
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 149
+            "line": 151
           }
         }
       }
@@ -1225,12 +1225,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 150
+                "line": 152
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 150
+                "line": 152
               }
             }
           }
@@ -1245,12 +1245,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 150
+                "line": 152
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 150
+                "line": 152
               }
             }
           }
@@ -1274,12 +1274,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 150
+        "line": 152
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 150
+        "line": 152
       }
     }
   },
@@ -1290,26 +1290,26 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 158
+            "line": 160
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 158
+            "line": 160
           }
         }
       },
       {
-        "message": "the loop on line 161 changes `s`, so a fact from before it does not hold inside",
+        "message": "the loop on line 163 changes `s`, so a fact from before it does not hold inside",
         "span": {
           "end": {
             "col": 8,
-            "line": 161
+            "line": 163
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 161
+            "line": 163
           }
         }
       }
@@ -1325,12 +1325,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 162
+                "line": 164
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 162
+                "line": 164
               }
             }
           }
@@ -1345,12 +1345,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 162
+                "line": 164
               },
               "file": "src/main.agl",
               "start": {
                 "col": 28,
-                "line": 162
+                "line": 164
               }
             }
           }
@@ -1374,12 +1374,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 162
+        "line": 164
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 162
+        "line": 164
       }
     }
   },
@@ -1394,12 +1394,12 @@
         "span": {
           "end": {
             "col": 7,
-            "line": 176
+            "line": 178
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 176
+            "line": 178
           }
         }
       }
@@ -1408,12 +1408,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 176
+        "line": 178
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 176
+        "line": 178
       }
     }
   },
@@ -1424,40 +1424,40 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 175
+            "line": 177
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 175
+            "line": 177
           }
         }
       },
       {
-        "message": "the guard on line 176 proved 0 or more",
+        "message": "the guard on line 178 proved 0 or more",
         "span": {
           "end": {
             "col": 28,
-            "line": 176
+            "line": 178
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 176
+            "line": 178
           }
         }
       },
       {
-        "message": "passing `s` as `mut` on line 176 ended it",
+        "message": "passing `s` as `mut` on line 178 ended it",
         "span": {
           "end": {
             "col": 27,
-            "line": 176
+            "line": 178
           },
           "file": "src/main.agl",
           "start": {
             "col": 26,
-            "line": 176
+            "line": 178
           }
         }
       }
@@ -1473,12 +1473,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 179
+                "line": 181
               },
               "file": "src/main.agl",
               "start": {
                 "col": 15,
-                "line": 179
+                "line": 181
               }
             }
           }
@@ -1493,12 +1493,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 179
+                "line": 181
               },
               "file": "src/main.agl",
               "start": {
                 "col": 15,
-                "line": 179
+                "line": 181
               }
             }
           }
@@ -1522,12 +1522,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 179
+        "line": 181
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 179
+        "line": 181
       }
     }
   }

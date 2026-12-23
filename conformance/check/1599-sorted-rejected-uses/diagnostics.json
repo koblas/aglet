@@ -136,7 +136,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Color` does not implement `Ord`, which the `impl` behind `collections.SortedSet.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`Color` does not implement `Ord`, which `collections.SortedSet<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {

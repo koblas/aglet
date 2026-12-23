@@ -28,8 +28,8 @@ fn advice(code: &str) -> &'static str {
         }
         "foreign-let-mut" => "`let` bindings never change: a mutable variable is `var x = …`",
         "foreign-class-inheritance" => {
-            "there are no classes or inheritance: declare data with `type` and methods \
-             with `impl`"
+            "there are no classes or inheritance: declare data with `type`, and a method as \
+             a function that names the type, `fn Point.area(self)`"
         }
         "foreign-ternary-operator" => "there is no `c ? a : b`: write `if c { a } else { b }`",
         "foreign-async-await" => {

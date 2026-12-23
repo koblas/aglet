@@ -5,22 +5,20 @@ import app.ledger
 
 pub type Label = { text: String }
 
-impl Label {
-  pub fn make(text: String) -> Label
-    requires text.len() > 0
-  {
-    Label(text)
-  }
-
-  pub fn shout(self) -> String { todo }
+pub fn Label.make(text: String) -> Label
+  requires text.len() > 0
+{
+  Label(text)
 }
 
-impl Show for Label {
-  fn show(self) -> String {
-    assert self.text.len() > 0, "labels are not empty"
-    return self.text
-  }
+pub fn Label.shout(self) -> String { todo }
+
+pub fn Label.show(self) -> String {
+  assert self.text.len() > 0, "labels are not empty"
+  return self.text
 }
+
+impl Show for Label
 
 pub type Late = { by: Int }
 
@@ -30,21 +28,21 @@ pub interface Retry {
   fn retry_after(self) -> Int
 }
 
-impl Retry for Late {
-  fn retry_after(self) -> Int { todo }
-}
+pub fn Late.retry_after(self) -> Int { todo }
 
-impl Retry for Lost {
-  fn retry_after(self) -> Int { 0 }
-}
+impl Retry for Late
 
-impl Show for Late {
-  fn show(self) -> String { "late" }
-}
+pub fn Lost.retry_after(self) -> Int { 0 }
 
-impl Show for Lost {
-  fn show(self) -> String { "lost" }
-}
+impl Retry for Lost
+
+pub fn Late.show(self) -> String { "late" }
+
+impl Show for Late
+
+pub fn Lost.show(self) -> String { "lost" }
+
+impl Show for Lost
 
 pub let boom_ops: List<fn(Int) -> Int> = [boom]
 
@@ -68,16 +66,12 @@ pub fn roll(r: Rand; low: Int, high: Int) -> Int {
   rand.Secure.from(r).int(low: low, high: high)
 }
 
-pub interface Describe {
-  fn describe(self) -> String
+pub interface Ident {
+  fn uuid(self) -> String
 }
 
-// A method on a `rand.Secure` reaches `Rand` through its receiver.
-impl Describe for rand.Secure {
-  fn describe(self) -> String {
-    self.uuid()
-  }
-}
+// The method is the library's, so the line is all there is to list.
+impl Ident for rand.Secure
 
 // A `rand.Secure` holds `Rand`, so a function given one reaches it.
 pub fn session_key(s: rand.Secure) -> String {

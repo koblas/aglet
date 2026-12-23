@@ -7,16 +7,16 @@ import std.stream
 // ends the program with the same report and status under both builds.
 pub resource type Broken = { n: Int }
 
-impl stream.Sink for Broken {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.n = self.n + 9223372036854775807
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
+pub fn Broken.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.n = self.n + 9223372036854775807
+  return Ok(())
 }
+
+pub fn Broken.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
+}
+
+impl stream.Sink for Broken
 
 // `n` bytes of `x`.
 fn xs(n: Int) -> Bytes {

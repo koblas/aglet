@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 14
+        "line": 16
       },
       "file": "spec/helpers.agl",
       "start": {
         "col": 4,
-        "line": 14
+        "line": 16
       }
     }
   },
@@ -174,18 +174,37 @@
     "code": "test-integration-item-forbidden",
     "docs": "agl explain test-integration-item-forbidden",
     "fixes": [],
-    "message": "this `impl` is in an integration test file, which may use the real `Io`, but `Int` is not: other tests could reach the real `Io` through it; declare the type in an integration test file",
+    "message": "`reach` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 20
+        "col": 25,
+        "line": 27
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 20,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "test-integration-item-forbidden",
+    "docs": "agl explain test-integration-item-forbidden",
+    "fixes": [],
+    "message": "this `impl` is in an integration test file, which may use the real `Io`, but `Plain` is not: other tests could reach the real `Io` through it; declare the type in an integration test file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 23
       },
       "file": "spec/real.integration.agl",
       "start": {
         "col": 16,
-        "line": 20
+        "line": 23
       }
     }
   },
@@ -199,12 +218,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 6
+        "line": 10
       },
       "file": "spec/world.integration.agl",
       "start": {
         "col": 16,
-        "line": 6
+        "line": 10
       }
     }
   },

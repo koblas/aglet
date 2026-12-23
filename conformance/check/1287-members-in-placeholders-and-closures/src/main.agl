@@ -9,13 +9,11 @@ module app
 
 type Box = { width: Int }
 
-impl Box {
-  @deprecated("use Box.area")
-  fn size(self) -> Int { 0 }
+@deprecated("use Box.area")
+fn Box.size(self) -> Int { 0 }
 
-  fn area(self) -> Int {
-    self.width
-  }
+fn Box.area(self) -> Int {
+  self.width
 }
 
 fn apply<T>(xs: List<T>, f: fn(T) -> Int) -> Int { 0 }

@@ -46,13 +46,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 15
+        "col": 13,
+        "line": 14
       },
       "file": "src/main.agl",
       "start": {
-        "col": 7,
-        "line": 15
+        "col": 9,
+        "line": 14
       }
     }
   },
@@ -66,31 +66,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 26
+        "line": 24
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 26
-      }
-    }
-  },
-  {
-    "code": "resource-storage-forbidden",
-    "docs": "agl explain resource-storage-forbidden",
-    "fixes": [],
-    "message": "`Option<S>` holds a resource, which has one owner: a constant cannot hold one, since every read of it would hand out the same value; make it a function that builds a new one, as in `fn make() -> Option<S>`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
-        "line": 33
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 7,
-        "line": 33
+        "line": 24
       }
     }
   }

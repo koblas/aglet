@@ -13,25 +13,25 @@ pub type B = | B
 pub type C =
   | C(n: Int)
 
-impl Show for A {
-  fn show(self) -> String {
-    match self {
-      A(s) => f"A {s}",
-    }
+pub fn A.show(self) -> String {
+  match self {
+    A(s) => f"A {s}",
   }
 }
 
-impl Show for B {
-  fn show(self) -> String { "B" }
-}
+impl Show for A
 
-impl Show for C {
-  fn show(self) -> String {
-    match self {
-      C(n) => f"C {n}",
-    }
+pub fn B.show(self) -> String { "B" }
+
+impl Show for B
+
+pub fn C.show(self) -> String {
+  match self {
+    C(n) => f"C {n}",
   }
 }
+
+impl Show for C
 
 fn text(n: Int) -> Result<String, A> {
   if n == 0 {

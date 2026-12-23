@@ -4,4 +4,4 @@ fn f<>() {}
 
 fn g(x: List<>) {}
 
-impl<> Foo {}
+impl<> Show for Foo

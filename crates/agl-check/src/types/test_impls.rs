@@ -1,9 +1,9 @@
 //! Interface impls in test files (spec section 12, decision TS-10). Test
 //! files are left out of builds, so an `impl I for T` written in one must
 //! not change what other code can do: it is E0801 unless `T` or `I` is
-//! itself declared in a test file, which no other code can name. An
-//! inherent `impl T { … }` is fine: its methods are reached by name, and
-//! the member pass reports each such use.
+//! itself declared in a test file, which no other code can name. A method
+//! of a shipped type is fine: it is reached by name, and the member pass
+//! reports each such use.
 //!
 //! In the same way an `impl I for T` in an integration test file is E0821
 //! unless `T` is declared in an integration test file: otherwise a plain
@@ -13,7 +13,7 @@
 use super::env::Env;
 use super::impls::is_misplaced;
 use super::ty::{Def, Ty};
-use agl_syntax::{Diagnostic, SyntaxKind};
+use agl_syntax::Diagnostic;
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     if !env.pkg.is_test(unit) {
@@ -41,12 +41,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         } else {
             continue;
         };
-        // The target type: the last type child of the `ImplDecl`.
-        let Some(target) = ast
-            .nodes(e.node)
-            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .last()
-        else {
+        let Some(target) = ast.impl_target(e.node) else {
             continue;
         };
         let ty = env.show_ty(unit, &e.target);

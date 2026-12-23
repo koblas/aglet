@@ -14,11 +14,11 @@ interface Weigh {
   fn weight(self) -> Int
 }
 
-impl Weigh for Batch {
-  fn weight(self) -> Int {
-    self.len()
-  }
+fn Batch.weight(self) -> Int {
+  self.len()
 }
+
+impl Weigh for Batch
 
 fn ordered(a: Tag; b: Tag) -> Bool {
   a < b && a <= b || a > b || a >= b

@@ -1,0 +1,110 @@
+module app
+
+import app.shapes
+
+interface Named {
+  fn name(self) -> String
+}
+
+interface Coded {
+  fn name(self) -> String
+}
+
+type Money = { cents: Int }
+
+// Two methods of one name: neither block is rewritten.
+impl Named for Money {
+  fn name(self) -> String { "money" }
+}
+
+impl Coded for Money {
+  fn name(self) -> String { "code" }
+}
+
+// This one is on its own.
+fn Money.half(self) -> Int { self.cents / 2 }
+
+// Not this module's types.
+impl Named for Int {
+  fn name(self) -> String { "int" }
+}
+
+impl Named for (Int, Int) {
+  fn name(self) -> String { "pair" }
+}
+
+impl Named for shapes.Square {
+  fn name(self) -> String { "square" }
+}
+
+impl<T: Show> Coded for T {
+  fn name(self) -> String { self.show() }
+}
+
+// One instance of a generic type.
+type Pack<T> = { item: T }
+
+impl Named for Pack<Int> {
+  fn name(self) -> String { "ints" }
+}
+
+type Duo<A, B> = { a: A, b: B }
+
+impl<T> Named for Duo<T, T> {
+  fn name(self) -> String { "same" }
+}
+
+// The name of a method of the base.
+type Level = Int in 0..=9
+
+impl Level {
+  fn clamp(self) -> Int { 1 }
+}
+
+// A member that is not the interface's.
+type Dog = { n: Int }
+
+impl Named for Dog {
+  fn name(self) -> String { "dog" }
+
+  fn bark(self) -> Int { 1 }
+}
+
+// A name that is built in for every refinement.
+type Pct = Int in 0..=100
+
+impl Pct {
+  fn of(n: Int) -> Pct { 1 }
+}
+
+// A constant's owner has no parameters.
+type Bag<T> = { items: List<T> }
+
+impl<T> Bag<T> {
+  let empty: Self = Bag([])
+}
+
+// `conv` would have to be `pub`, and its signature names a private type.
+pub interface Conv<A> {
+  fn conv(self) -> A
+}
+
+pub type Coin = { n: Int }
+
+impl Conv<Money> for Coin {
+  fn conv(self) -> Money { Money(self.n) }
+}
+
+// `size` is `pub`, and its owner would show the private bound `Coded`.
+pub type Crate<T> = { item: T }
+
+impl<T: Coded> Crate<T> {
+  pub fn size(self) -> Int { 1 }
+}
+
+// An interface has no methods of its own.
+impl Coded {
+  fn twice(self) -> Int { 2 }
+}
+
+fn main() -> Int { 1 }

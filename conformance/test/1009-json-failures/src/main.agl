@@ -23,8 +23,8 @@ pub type Key = Bytes len 1..=2
 /// Names equal when they have the same length.
 pub type Loose = new String
 
-impl Ord for Loose {
-  fn cmp(self, other: Loose) -> Ordering {
-    self.value.len().cmp(other.value.len())
-  }
+pub fn Loose.cmp(self, other: Loose) -> Ordering {
+  self.value.len().cmp(other.value.len())
 }
+
+impl Ord for Loose

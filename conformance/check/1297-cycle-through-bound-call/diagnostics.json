@@ -1,0 +1,36 @@
+[
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `stacked` needs its own value: its initializer calls `measure`, which calls `Crate.size`, which reads `stacked`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 22
+      }
+    }
+  }
+]

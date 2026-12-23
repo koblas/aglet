@@ -14,10 +14,8 @@ pub fn direct(n: Int) -> Int {
 
 pub type Money = { cents: Int }
 
-impl Money {
-  pub fn whole(self) -> Int {
-    self.cents
-  }
+pub fn Money.whole(self) -> Int {
+  self.cents
 }
 
 @notrap
@@ -61,11 +59,11 @@ pub interface Sized {
   fn size(self) -> Int
 }
 
-impl Sized for Money {
-  fn size(self) -> Int {
-    self.cents
-  }
+pub fn Money.size(self) -> Int {
+  self.cents
 }
+
+impl Sized for Money
 
 @notrap
 pub fn bounded<T: Sized>(x: T) -> Int {
@@ -81,13 +79,13 @@ pub type Low = | Low
 
 pub type High = | High
 
-impl Sized for Low {
-  fn size(self) -> Int { 0 }
-}
+pub fn Low.size(self) -> Int { 0 }
 
-impl Sized for High {
-  fn size(self) -> Int { 1 }
-}
+impl Sized for Low
+
+pub fn High.size(self) -> Int { 1 }
+
+impl Sized for High
 
 @notrap
 pub fn union(r: Result<Int, High | Low>) -> Int {
@@ -97,17 +95,17 @@ pub fn union(r: Result<Int, High | Low>) -> Int {
   }
 }
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money { self }
-}
+pub fn Money.add(self, other: Money) -> Money { self }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering { Equal }
-}
+impl Add for Money
 
-impl Show for Money {
-  fn show(self) -> String { "money" }
-}
+pub fn Money.cmp(self, other: Money) -> Ordering { Equal }
+
+impl Ord for Money
+
+pub fn Money.show(self) -> String { "money" }
+
+impl Show for Money
 
 @notrap
 pub fn operators(a: Money; b: Money) -> Bool {
@@ -146,9 +144,9 @@ pub fn nested(n: Int) -> Int {
 // A refinement may have an `impl` of its own.
 pub type Names = List<Int> len 1..=3
 
-impl Show for Names {
-  fn show(self) -> String { "names" }
-}
+pub fn Names.show(self) -> String { "names" }
+
+impl Show for Names
 
 @notrap
 pub fn label(n: Names) -> String { f"{n}" }

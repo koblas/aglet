@@ -28,7 +28,7 @@ FAIL  app.test_map_by_package_order_drops_only
       src/main_test.agl:46:3: t.forall: failed for Map.from([(Rev(5), 0)]) after 3 shrinks
 FAIL  app.test_a_trapping_order_while_generating
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:23:5: trap Assertion: no order
+      src/main.agl:22:3: trap Assertion: no order
       src/main_test.agl:56:3: t.forall: trapped while generating a value
 FAIL  app.test_an_unmet_refinement
       seed 0: replay with `agl test --seed 0`
@@ -40,11 +40,11 @@ ok    app.Rev.Ord.antisymmetric.law
 ok    app.Rev.Ord.transitive.law
 FAIL  app.Boom.Ord.antisymmetric.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:23:5: trap Assertion: no order
-      src/main.agl:21:6: law test: failed for (Boom(0), Boom(0)) after 2 shrinks
+      src/main.agl:22:3: trap Assertion: no order
+      src/main.agl:26:6: law test: failed for (Boom(0), Boom(0)) after 2 shrinks
 FAIL  app.Boom.Ord.transitive.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:23:5: trap Assertion: no order
-      src/main.agl:21:6: law test: failed for (Boom(0), Boom(0), Boom(0)) after 3 shrinks
+      src/main.agl:22:3: trap Assertion: no order
+      src/main.agl:26:6: law test: failed for (Boom(0), Boom(0), Boom(0)) after 3 shrinks
 
 14 tests: 2 passed, 12 failed

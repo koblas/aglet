@@ -8,5 +8,4 @@ pub type Error =
   | Denied(program: String)
   | Failed(reason: String)
 
-impl Proc
-fn run(self, program: String; args: List<String>, stdin: Bytes) -> Result<Output, Error | Cancelled>
+fn Proc.run(self, program: String; args: List<String>, stdin: Bytes) -> Result<Output, Error | Cancelled>

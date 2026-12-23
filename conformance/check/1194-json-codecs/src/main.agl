@@ -29,7 +29,7 @@ fn loose<T: Data>(x: T) -> String {
 /// Nobody implements `Json` by hand.
 pub type Plain = { n: Int }
 
-impl Json for Plain {}
+impl Json for Plain
 
 pub fn demo() {
   let c = money.make(1)

@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 28
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 28
+        "line": 26
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 35,
-        "line": 30
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 30
+        "line": 28
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 33
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 33
+        "line": 31
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 39
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 39
+        "line": 37
       }
     }
   },
@@ -85,13 +85,13 @@
         "message": "`y` is given away here",
         "span": {
           "end": {
-            "col": 7,
-            "line": 50
+            "col": 5,
+            "line": 47
           },
           "file": "src/main.agl",
           "start": {
-            "col": 6,
-            "line": 50
+            "col": 4,
+            "line": 47
           }
         }
       }
@@ -99,13 +99,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
-        "line": 50
+        "col": 8,
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
-        "line": 50
+        "col": 7,
+        "line": 47
       }
     }
   },
@@ -120,13 +120,13 @@
             "replace": "take ",
             "span": {
               "end": {
-                "col": 20,
-                "line": 53
+                "col": 26,
+                "line": 50
               },
               "file": "src/main.agl",
               "start": {
-                "col": 20,
-                "line": 53
+                "col": 26,
+                "line": 50
               }
             }
           }
@@ -139,13 +139,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 31,
-        "line": 53
+        "col": 37,
+        "line": 50
       },
       "file": "src/main.agl",
       "start": {
-        "col": 30,
-        "line": 53
+        "col": 36,
+        "line": 50
       }
     }
   },
@@ -158,13 +158,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 15,
-        "line": 56
+        "col": 13,
+        "line": 53
       },
       "file": "src/main.agl",
       "start": {
-        "col": 14,
-        "line": 56
+        "col": 12,
+        "line": 53
       }
     }
   },
@@ -178,13 +178,13 @@
         "message": "`y` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 43,
-            "line": 69
+            "col": 50,
+            "line": 64
           },
           "file": "src/main.agl",
           "start": {
-            "col": 42,
-            "line": 69
+            "col": 49,
+            "line": 64
           }
         }
       }
@@ -192,13 +192,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 69
+        "col": 28,
+        "line": 64
       },
       "file": "src/main.agl",
       "start": {
-        "col": 20,
-        "line": 69
+        "col": 27,
+        "line": 64
       }
     }
   }

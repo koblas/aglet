@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 20
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 20
+        "line": 22
       }
     }
   },
@@ -27,12 +27,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
+        "col": 24,
         "line": 33
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
+        "col": 23,
         "line": 33
       }
     }
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 47
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 47
+        "line": 49
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 65
+        "line": 67
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 65
+        "line": 67
       }
     }
   },
@@ -142,12 +142,12 @@
     "span": {
       "end": {
         "col": 41,
-        "line": 102
+        "line": 100
       },
       "file": "src/main.agl",
       "start": {
         "col": 27,
-        "line": 102
+        "line": 100
       }
     }
   },
@@ -161,12 +161,12 @@
     "span": {
       "end": {
         "col": 39,
-        "line": 115
+        "line": 113
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 115
+        "line": 113
       }
     }
   },
@@ -275,13 +275,13 @@
         "message": "`Keep` is implemented here",
         "span": {
           "end": {
-            "col": 2,
+            "col": 20,
             "line": 22
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 20
+            "line": 22
           }
         }
       }
@@ -290,12 +290,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 183
+        "line": 181
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 183
+        "line": 181
       }
     }
   },
@@ -309,8 +309,8 @@
         "message": "`Tag` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 35
+            "col": 24,
+            "line": 33
           },
           "file": "src/main.agl",
           "start": {
@@ -343,8 +343,8 @@
         "message": "`Conv` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 76
+            "col": 25,
+            "line": 74
           },
           "file": "src/main.agl",
           "start": {
@@ -358,46 +358,31 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 191
+        "line": 189
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 191
+        "line": 189
       }
     }
   },
   {
-    "code": "type-associated-function-ambiguous",
-    "docs": "agl explain type-associated-function-ambiguous",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`make` is an associated function of both `Mk1` and `Mk2` here, and no call could choose between them: rename one",
-    "related": [
-      {
-        "message": "`Mk1` is implemented here",
-        "span": {
-          "end": {
-            "col": 2,
-            "line": 213
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 211
-          }
-        }
-      }
-    ],
+    "message": "`Mk2.made` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Thunk`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 9,
-        "line": 215
+        "col": 19,
+        "line": 210
       },
       "file": "src/main.agl",
       "start": {
-        "col": 6,
-        "line": 215
+        "col": 14,
+        "line": 210
       }
     }
   },
@@ -411,13 +396,13 @@
         "message": "`Mk2` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 217
+            "col": 19,
+            "line": 210
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 215
+            "line": 210
           }
         }
       }
@@ -426,12 +411,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 219
+        "line": 212
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 219
+        "line": 212
       }
     }
   },
@@ -445,12 +430,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 224
+        "line": 215
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 224
+        "line": 215
       }
     }
   },
@@ -464,12 +449,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 232
+        "line": 223
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 232
+        "line": 223
       }
     }
   },
@@ -483,12 +468,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 239
+        "line": 230
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 239
+        "line": 230
       }
     }
   },
@@ -502,12 +487,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 264
+        "line": 255
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 264
+        "line": 255
       }
     }
   }

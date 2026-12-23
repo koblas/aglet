@@ -1,0 +1,346 @@
+[
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Bare` lacks `name`, which `Named` declares: the one in `src/main_test.agl` is in a test file, which does not ship; move it, or the `impl`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Bare` lacks `rank`, which `Named` declares: the one in `src/main_test.agl` is in a test file, which does not ship; move it, or the `impl`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Off.name` does not match `Named.name`: it returns `Int`, and `String` is declared",
+    "related": [
+      {
+        "message": "`name` is here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 21
+          }
+        }
+      },
+      {
+        "message": "`name` is declared here",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Off.rank` does not match `Named.rank`: `by` is positional here, and `by` is declared labeled",
+    "related": [
+      {
+        "message": "`rank` is here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 23
+          }
+        }
+      },
+      {
+        "message": "`rank` is declared here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Off.make` does not match `Made.make`: it is a constant, and a function is declared",
+    "related": [
+      {
+        "message": "`make` is here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 28
+          }
+        }
+      },
+      {
+        "message": "`make` is declared here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Wide.rank` does not match `Named.rank`: it declares type parameters, and an interface's functions take none",
+    "related": [
+      {
+        "message": "`rank` is here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 37
+          }
+        }
+      },
+      {
+        "message": "`rank` is declared here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`(Int, Int)` lacks both `name` and `rank`, which `Named` declares, and only the module that defines `(Int, Int)` could add them: wrap `(Int, Int)` in a newtype, `type Name = new (Int, Int)`, and give that the methods",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` lacks `make`, which `Made` declares, and only the module that defines `fn(Int) -> Int` could add it: wrap `fn(Int) -> Int` in a newtype, `type Name = new fn(Int) -> Int`, and give that the method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`String` lacks `make`, which `Made` declares, and only the module that defines `String` could add it: wrap `String` in a newtype, `type Name = new String`, and give that the method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Quiet` does not implement `Made`, which `made`'s parameter `T` needs: pass a type that implements `Made`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Loud` has no field or method `make`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "type-impl-misplaced",
+    "docs": "agl explain type-impl-misplaced",
+    "fixes": [],
+    "message": "`impl Show for Int` must be in the module that defines `Show` or the one that defines `Int`, and this module defines neither",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 6
+      },
+      "file": "src/shapes/shapes.agl",
+      "start": {
+        "col": 6,
+        "line": 6
+      }
+    }
+  }
+]

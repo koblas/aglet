@@ -11,12 +11,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 49
+                "line": 43
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 49
+                "line": 43
               }
             }
           }
@@ -24,18 +24,18 @@
         "title": "write `Word.k`"
       }
     ],
-    "message": "type `LongWord` has no associated function or constant `k`: a refinement's type path reaches only `of` and its own items, and `k` is `Word`'s",
+    "message": "type `LongWord` has no associated function or constant `k`: a refinement's type path reaches only `of` and its own items, and `k` is `Word`'s, written `Word.k`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 13,
-        "line": 49
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 49
+        "line": 43
       }
     }
   },
@@ -43,18 +43,18 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "type `Tiny` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Int`'s; call it as `Tag.tag`",
+    "message": "type `Tiny` has no associated function or constant `parse`: a refinement's type path reaches only `of` and its own items, and `Int.parse` is its base's",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 53
+        "col": 13,
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 53
+        "line": 47
       }
     }
   },
@@ -70,12 +70,12 @@
             "span": {
               "end": {
                 "col": 15,
-                "line": 57
+                "line": 51
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 57
+                "line": 51
               }
             }
           }
@@ -83,18 +83,18 @@
         "title": "write `Word.tag`"
       }
     ],
-    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s",
+    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s, written `Word.tag`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 15,
-        "line": 57
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 57
+        "line": 51
       }
     }
   },
@@ -110,12 +110,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 61
+                "line": 55
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 61
+                "line": 55
               }
             }
           }
@@ -123,18 +123,18 @@
         "title": "write `Word.make`"
       }
     ],
-    "message": "type `LongWord` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Word`'s",
+    "message": "type `LongWord` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Word`'s, written `Word.make`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 61
+        "line": 55
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 61
+        "line": 55
       }
     }
   },
@@ -142,58 +142,37 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "type `LongWord` has no associated function or constant `many`: a refinement's type path reaches only `of` and its own items, and `many` is `Word`'s; call it as `Many.many`",
+    "message": "type `LongWord` has no associated function or constant `many`: a refinement's type path reaches only `of` and its own items, and `many` is `Word`'s, written `Word.many`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 16,
-        "line": 65
+        "line": 59
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 65
+        "line": 59
       }
     }
   },
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "Count.count",
-            "span": {
-              "end": {
-                "col": 14,
-                "line": 83
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 3,
-                "line": 83
-              }
-            }
-          }
-        ],
-        "title": "write `Count.count`"
-      }
-    ],
-    "message": "type `Fewer` has no associated function or constant `count`: a refinement's type path reaches only `of` and its own items, and `count` is `Few`'s; call it as `Count.count`",
+    "fixes": [],
+    "message": "type `Fewer` has no associated function or constant `count`: a refinement's type path reaches only `of` and its own items, and `count` is `Few`'s, written `Few.count`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 14,
-        "line": 83
+        "line": 77
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 83
+        "line": 77
       }
     }
   },
@@ -209,12 +188,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 91
+                "line": 83
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 91
+                "line": 83
               }
             }
           }
@@ -222,18 +201,18 @@
         "title": "write `lib.Name.tag`"
       }
     ],
-    "message": "type `lib.ShortName` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `lib.Name`'s",
+    "message": "type `lib.ShortName` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `lib.Name`'s, written `lib.Name.tag`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 20,
-        "line": 91
+        "line": 83
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 91
+        "line": 83
       }
     }
   },
@@ -247,12 +226,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 97
+        "line": 89
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 97
+        "line": 89
       }
     }
   },
@@ -266,12 +245,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 101
+        "line": 93
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 101
+        "line": 93
       }
     }
   },
@@ -285,12 +264,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 106
+        "line": 98
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 106
+        "line": 98
       }
     }
   }

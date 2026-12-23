@@ -11,9 +11,7 @@ let big: Float = 1.0e308 * 10.0
 
 type Lim = { a: Int }
 
-impl Lim {
-  let third: Float = 0.3
-}
+let Lim.third: Float = 0.3
 
 // `third * 3.0` rounds once to `0.89999998`, the `Float32` value of `0.9`.
 type Empty = Float32 in 0.9..<third * 3.0

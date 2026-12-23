@@ -8,18 +8,14 @@ module app
 // environment then releases only the lent capture.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 resource type Tok = { n: Int, m: Int }
 
-impl Tok {
-  fn done(take self) -> Int {
-    self.n + self.m
-  }
+fn Tok.done(take self) -> Int {
+  self.n + self.m
 }
 
 fn down(io: Io, n: Int, u: take Upload, tok: take Tok, s: String) -> Int {

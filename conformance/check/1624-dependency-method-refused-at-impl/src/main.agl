@@ -1,0 +1,25 @@
+module app
+
+import billing
+
+// An `impl` line may rely on a method of a type from another package only
+// where the method is what the interface promises: one that is deprecated,
+// or that has a `requires`, is refused at the line, the one place this
+// package can change (DOC-SPEC 6).
+interface Priced {
+  fn price(self) -> Int
+}
+
+interface Discounted {
+  fn discount(self, by: Int) -> Int
+}
+
+interface Named {
+  fn name(self) -> String
+}
+
+impl Priced for billing.Invoice
+
+impl Discounted for billing.Invoice
+
+impl Named for billing.Invoice

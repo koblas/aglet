@@ -5,10 +5,8 @@ module app
 // abandons it, the lease inside included (design 712).
 resource type Lease = { tag: String }
 
-impl Lease {
-  fn end(take self) -> Int {
-    self.tag.len()
-  }
+fn Lease.end(take self) -> Int {
+  self.tag.len()
 }
 
 resource type Holder<R> = { inner: R, names: List<String> }

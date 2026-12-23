@@ -2,10 +2,8 @@ module app
 
 type User = { name: String }
 
-impl User {
-  fn kind(self) -> String {
-    return "user"
-  }
+fn User.kind(self) -> String {
+  return "user"
 }
 
 // D-62: the fix of a body that is only `return e` leaves the layout the

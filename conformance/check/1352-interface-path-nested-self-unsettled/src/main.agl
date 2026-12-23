@@ -12,16 +12,6 @@ interface Opt {
   fn opt(o: Option<Self>) -> Int
 }
 
-impl Many for Int {
-  fn many(xs: List<Int>) -> Int {
-    xs.len()
-  }
-}
-
-impl Opt for Int {
-  fn opt(o: Option<Int>) -> Int { 0 }
-}
-
 fn empty() -> Int {
   Many.many([])
 }
@@ -34,11 +24,15 @@ type A = new Int
 
 type B = new Int
 
-impl Many for A {
-  fn many(xs: List<A>) -> Int {
-    xs.len()
-  }
+fn A.many(xs: List<A>) -> Int {
+  xs.len()
 }
+
+impl Many for A
+
+fn A.opt(o: Option<A>) -> Int { 0 }
+
+impl Opt for A
 
 // An argument whose shape differs from its `Self`-bearing parameter
 // settles nothing, and its E0200 is the one report: no E0210.
@@ -54,9 +48,9 @@ type Word = String matching "[a-z]+"
 
 type LongWord = Word len 3..=8
 
-impl Tup for Word {
-  fn tup(p: (Word, Word)) -> Int { 0 }
-}
+fn Word.tup(p: (Word, Word)) -> Int { 0 }
+
+impl Tup for Word
 
 fn tuple(p: (LongWord, Word)) -> Int {
   Tup.tup(p)

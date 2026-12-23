@@ -60,7 +60,7 @@
     "code": "call-method-ambiguous",
     "docs": "agl explain call-method-ambiguous",
     "fixes": [],
-    "message": "`grow` is a method of both `Grow` and `Rise`: call it as `Grow.grow(…)` to choose",
+    "message": "`grow` is a method of both `Grow` and `Rise`, with a signature of its own in each, so this call does not say which one it means: rename one of them, or drop a bound",
     "related": [],
     "severity": "error",
     "span": {

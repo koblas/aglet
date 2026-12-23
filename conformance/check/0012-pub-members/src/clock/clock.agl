@@ -2,10 +2,8 @@ module app.clock
 
 pub opaque type Stamp = { ticks: Int }
 
-impl Stamp {
-  pub fn zero() -> Stamp {
-    Stamp(0)
-  }
+pub fn Stamp.zero() -> Stamp {
+  Stamp(0)
 }
 
 pub fn quote() -> Int { 2 }

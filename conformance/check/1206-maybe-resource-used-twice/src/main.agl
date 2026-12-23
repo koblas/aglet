@@ -42,13 +42,11 @@ fn captured<S>(w: take Wrap<S>) -> Wrap<S> {
 // finish: dropped, it is E0500.
 resource type Box<S> requires close = { s: S }
 
-impl<S> Box<S> {
-  fn close(take self) -> Int { todo }
+fn Box<S>.close(take self) -> Int { todo }
 
-  fn out(take self) -> S { todo }
+fn Box<S>.out(take self) -> S { todo }
 
-  fn peek(x: S) -> Int { 0 }
-}
+fn Box<S>.peek(x: S) -> Int { 0 }
 
 fn dropped<S>(b: take Box<S>) -> Int {
   let s = b.out()

@@ -2,9 +2,7 @@ module app
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
-}
+fn Handle.size(self) -> Int { 0 }
 
 resource type Upload = { handle: Handle, name: String }
 
@@ -18,10 +16,8 @@ fn lent(h: Handle, u: Upload) -> Int {
 
 // `self` is captured like any binding: a resource method's closure
 // cannot use it.
-impl Handle {
-  fn spread(self) -> Int {
-    apply(fn(k) { self.size() + k })
-  }
+fn Handle.spread(self) -> Int {
+  apply(fn(k) { self.size() + k })
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

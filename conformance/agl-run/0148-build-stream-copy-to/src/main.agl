@@ -7,38 +7,38 @@ import std.stream
 // count (ST-12). The sink names its drains in the error `finish` gives.
 pub resource type Tally = { seen: String }
 
-impl stream.Sink for Tally {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.seen = f"{self.seen}{data.len()},"
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Err(stream.Failed(f"drains {self.seen}"))
-  }
+pub fn Tally.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.seen = f"{self.seen}{data.len()},"
+  return Ok(())
 }
+
+pub fn Tally.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Err(stream.Failed(f"drains {self.seen}"))
+}
+
+impl stream.Sink for Tally
 
 // Gives `left` chunks of 3,000 bytes of `y`.
 pub resource type Chunks = { left: Int }
 
-impl stream.Source for Chunks {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.left == 0 {
-      return Ok(None)
-    }
-    self.left = self.left - 1
-    var s = ""
-    var i = 0
-    while i < 3000 {
-      s = f"{s}y"
-      i = i + 1
-    }
-    buffer = s.to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Chunks.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.left == 0 {
+    return Ok(None)
   }
+  self.left = self.left - 1
+  var s = ""
+  var i = 0
+  while i < 3000 {
+    s = f"{s}y"
+    i = i + 1
+  }
+  buffer = s.to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Chunks
 
 fn text(r: Result<(), stream.Error | Cancelled>) -> String {
   match r {

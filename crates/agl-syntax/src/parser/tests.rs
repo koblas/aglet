@@ -4,7 +4,7 @@
 pub(crate) use super::region::MAX_DEPTH;
 use crate::syntax_kind::SyntaxKind;
 use crate::tree::{Child, WalkEvent};
-use crate::{Parsed, parse_file, parse_interface, parse_stmts};
+use crate::{Parsed, parse_file, parse_interface, parse_items, parse_stmts};
 
 fn codes(p: &Parsed) -> Vec<&'static str> {
     p.diagnostics.iter().map(|d| d.code).collect()
@@ -263,7 +263,36 @@ fn recovery_reports_one_cause() {
         ),
         (
             "module m\nimpl Foo\nfn f() {}\n@budget(time: 1)\nbench \"t\" {}\n",
+            &["syntax-impl-block-forbidden"],
+        ),
+        // An old block is one report, its `{` on the next line too.
+        (
+            "module m\nimpl Foo\n{\n  fn f() {}\n}\nfn g() {}\n",
+            &["syntax-impl-block-forbidden"],
+        ),
+        // An error in a member stands beside the block's.
+        (
+            "module m\nimpl I for Foo {\n  fn f() { 1 + }\n}\nfn g() {}\n",
+            &["syntax-impl-block-forbidden", "syntax-token-unexpected"],
+        ),
+        // A header that does not parse is the one report.
+        (
+            "module m\nimpl {\n  fn f() {}\n}\nfn g() {}\n",
             &["syntax-token-unexpected"],
+        ),
+        // An owner needs its `.`; a constant's takes no parameters.
+        (
+            "module m\nfn Foo<T>(x: T) {}\nfn g() {}\n",
+            &["syntax-token-unexpected"],
+        ),
+        (
+            "module m\nlet Foo<T>.zero: Int = 1\nfn g() {}\n",
+            &["syntax-token-unexpected"],
+        ),
+        // A method ends an unclosed body as any function does.
+        (
+            "module m\nfn f() {\n  g(1)\n\nfn Foo.h(self) {}\n",
+            &["syntax-delimiter-not-closed"],
         ),
         // Doc comments in skipped text add no E0060.
         (
@@ -538,11 +567,11 @@ fn interface_resource_requires() {
     assert_eq!(codes(&f), ["syntax-token-unexpected"]);
 }
 
-/// An interface file: bodiless functions, `impl` header lines and
-/// `Owner.name(…)` lines parse clean (design 027).
+/// An interface file: bodiless functions and `Owner.name(…)` lines parse
+/// clean (design 027).
 #[test]
 fn interface_file_items() {
-    let src = "module std.x\n\nimpl<T: Ord> List<T>\nfn sort(self) -> List<T>\nfn map<U>(self, f: fn(T) -> U) -> List<U>\nList.from(items: List<T>) -> List<T>\nSeq.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>\nSeq.range(; from: Int, to: Int) -> Seq<Int>\npub fn join(parts: List<String>; separator: String) -> String\npub let pi: Float\npub let e: Float = 2.7\n";
+    let src = "module std.x\n\nfn List<T: Ord>.sort(self) -> List<T>\nfn List<T>.map<U>(self, f: fn(T) -> U) -> List<U>\nList<T>.from(items: List<T>) -> List<T>\nSeq.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>\nSeq.range(; from: Int, to: Int) -> Seq<Int>\npub fn join(parts: List<String>; separator: String) -> String\npub let pi: Float\npub let e: Float = 2.7\n";
     let p = parse_interface(src);
     assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
     let kinds: Vec<SyntaxKind> = p
@@ -562,11 +591,11 @@ fn interface_file_items() {
             )
         })
         .collect();
-    use SyntaxKind::{AssocSig, ConstDecl, FnDecl, ImplDecl};
+    use SyntaxKind::{AssocSig, ConstDecl, FnDecl};
     assert_eq!(
         kinds,
         [
-            ImplDecl, FnDecl, FnDecl, AssocSig, AssocSig, AssocSig, FnDecl, ConstDecl, ConstDecl
+            FnDecl, FnDecl, AssocSig, AssocSig, AssocSig, FnDecl, ConstDecl, ConstDecl
         ]
     );
 }
@@ -626,8 +655,83 @@ fn interface_file_recovers() {
     }
     small_stack(|| {
         let p = parse_interface("impl Int {\n  fn abs(self) -> Int\n}\n");
-        assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
+        assert_eq!(codes(&p), ["syntax-impl-block-forbidden"]);
     });
+}
+
+/// The kinds of the items of a clean parse of `src`, each with the text of
+/// its `Owner`.
+fn owned_items(p: &Parsed, src: &str) -> Vec<(SyntaxKind, String)> {
+    assert!(p.diagnostics.is_empty(), "{:?}", codes(p));
+    let nodes = |n: u32| {
+        (p.tree.children(n).iter()).filter_map(|c| match c {
+            crate::tree::Child::Node(m) => Some(*m),
+            crate::tree::Child::Token(_) => None,
+        })
+    };
+    nodes(p.tree.root().expect("a root"))
+        .filter_map(|n| {
+            let owner = nodes(n)
+                .find(|&m| p.tree.kind(m) == Some(SyntaxKind::Owner))
+                .map(|m| p.tree.node(m).expect("a node").span.range())
+                .map_or("", |r| src.get(r).expect("in range"));
+            Some((p.tree.kind(n)?, owner.to_string()))
+        })
+        .collect()
+}
+
+/// Items that name their type (DOC-SPEC 2 `Owner`, 5): the type's
+/// parameters are the owner's, and a qualified owner is kept to report.
+#[test]
+fn owners_of_items() {
+    use SyntaxKind::{ConstDecl, FnDecl, ImplDecl};
+    let src = "fn Pair<T: Show + Conv<fn(Int) -> Int>, U>.show<V>(self) -> String { \"\" }\npub let Money.zero: Money = Money(0)\nfn other.Order.total(self) -> Int { 1 }\nimpl<T: Show> Show for Pair<T, Int>\nfn free() {}\n";
+    let p = parse_items(src);
+    let want = [
+        (FnDecl, "Pair<T: Show + Conv<fn(Int) -> Int>, U>"),
+        (ConstDecl, "Money"),
+        (FnDecl, "other.Order"),
+        (ImplDecl, ""),
+        (FnDecl, ""),
+    ];
+    assert_eq!(
+        owned_items(&p, src),
+        want.map(|(k, o)| (k, o.to_string())).to_vec()
+    );
+}
+
+/// An owner and its `.` may be on different lines, with a comment between.
+#[test]
+fn an_owner_may_end_its_line() {
+    let src = "fn Money\n  .half(self) -> Int { 1 }\nfn Pair<\n  T, // c\n> // d\n  .show(self) {}\nlet Money\n  .zero: Int = 1\nfn other\n  .Order // e\n  .total(self) {}\n";
+    let p = parse_items(src);
+    let owners: Vec<String> = owned_items(&p, src).into_iter().map(|i| i.1).collect();
+    assert_eq!(
+        owners,
+        ["Money", "Pair<\n  T, // c\n>", "Money", "other\n  .Order"]
+    );
+}
+
+/// The members of a type in an interface file, each naming its owner
+/// (DOC-SPEC 3, 13).
+#[test]
+fn interface_file_owners() {
+    use SyntaxKind::{AssocSig, ConstDecl, FnDecl, ImplDecl};
+    let src = "fn Pair<T: Show>.show(self) -> String\nPair<T>.of(left: T, right: T) -> Pair<T>\nPair.arity: Int\nimpl<T: Show> Show for Pair<T>\nfn percent(self) -> Int\nMoney.usd(n: Int) -> Money\nMoney.zero: Money\n";
+    let p = parse_interface(src);
+    let want = [
+        (FnDecl, "Pair<T: Show>"),
+        (AssocSig, "Pair<T>"),
+        (ConstDecl, "Pair"),
+        (ImplDecl, ""),
+        (FnDecl, ""),
+        (AssocSig, "Money"),
+        (ConstDecl, "Money"),
+    ];
+    assert_eq!(
+        owned_items(&p, src),
+        want.map(|(k, o)| (k, o.to_string())).to_vec()
+    );
 }
 
 /// The fuel message (P-19) has no input that reaches it: a parser that

@@ -1,0 +1,42 @@
+module app
+
+import app.shapes
+
+fn Int.double(self) -> Int {
+  self * 2
+}
+
+fn List<T>.second(self) -> Option<T> {
+  self.get(1)
+}
+
+let String.blank: String = ""
+
+fn Square.area(self) -> Int { 1 }
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+fn Named.shout(self) -> String { "x" }
+
+fn Nope.x(self) -> Int { 1 }
+
+// The item is dropped, so its body has no report of its own.
+fn Bool.flip(self) -> Bool {
+  self.nothing()
+}
+
+// Qualified, it is still another module's.
+fn shapes.Square.grow(self) -> Int { 1 }
+
+// The misplaced method is the one report: not its calls, nor a line on it.
+interface Doubled {
+  fn double(self) -> Int
+}
+
+impl Doubled for Int
+
+fn main() -> Int {
+  shapes.Square(1).side + 2.double()
+}

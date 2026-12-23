@@ -26,9 +26,7 @@ type Exclusive = Int in 0..<cap
 
 type Gate = { open: Bool }
 
-impl Gate {
-  let most: Int = 9
-}
+let Gate.most: Int = 9
 
 type ByImpl = Int in 0..=Gate.most
 
@@ -69,11 +67,9 @@ fn checked(n: Int) -> Option<Capped> {
 // An `impl` constant read through another.
 type Gate2 = { shut: Bool }
 
-impl Gate2 {
-  let most: Int = Gate2.base
+let Gate2.most: Int = Gate2.base
 
-  let base: Int = 3
-}
+let Gate2.base: Int = 3
 
 type ByImpl2 = Int in 0..=Gate2.most
 

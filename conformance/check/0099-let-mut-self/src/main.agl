@@ -7,14 +7,12 @@ import std.stream
 // method, because a resource has exactly one owner.
 resource type Counter = { n: Int }
 
-impl Counter {
-  fn bump(mut self) {
-    self.n = self.n + 1
-  }
+fn Counter.bump(mut self) {
+  self.n = self.n + 1
+}
 
-  fn count(self) -> Int {
-    self.n
-  }
+fn Counter.count(self) -> Int {
+  self.n
 }
 
 fn make() -> Counter {

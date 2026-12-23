@@ -1,0 +1,22 @@
+module app
+
+// A call through a bound runs the method of each type an `impl` line names:
+// it is a call, not a member named as a value, so the cycle through
+// `Crate.size` is found (decisions TL-6, TL-11k).
+interface Sized {
+  fn size(self) -> Int
+}
+
+type Crate = { n: Int }
+
+fn Crate.size(self) -> Int {
+  stacked + self.n
+}
+
+impl Sized for Crate
+
+fn measure<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+let stacked: Int = measure(Crate(1))

@@ -2,7 +2,7 @@ module app
 
 import std.stream
 
-// A value built through an `impl` whose bound fails has that one E0240:
+// A value built by a function whose owner's bound fails has that one E0240:
 // the methods called on it fail the same bound for the same cause
 // (#187, decision SL-D2).
 fn reader() -> Int {
@@ -20,21 +20,17 @@ pub type Box<T> = { v: T }
 
 pub type Plain = { n: Int }
 
-impl<T: Show> Box<T> {
-  pub fn make(v: T) -> Box<T> {
-    Box(v)
-  }
+pub fn Box<T: Show>.make(v: T) -> Box<T> {
+  Box(v)
 }
 
-impl<T: Ord> Box<T> {
-  pub fn least(self) -> Int { 0 }
-}
+pub fn Box<T: Ord>.least(self) -> Int { 0 }
 
 fn two_bounds() -> Int {
   Box.make(Plain(1)).least()
 }
 
-// A method whose own `impl` bound fails on a sound value is its own
+// A method whose owner's bound fails on a sound value is its own
 // cause, each time.
 fn sequences() -> Int {
   let _ = [true].seq().min()

@@ -267,9 +267,9 @@ type T128 = T127 in 0..=1000
 
 type T129 = T128 in 0..=1000
 
-impl Named for T0 {
-  fn name(self) -> String { "t" }
-}
+fn T0.name(self) -> String { "t" }
+
+impl Named for T0
 
 fn g<T: Named>(x: T) -> String {
   x.name()

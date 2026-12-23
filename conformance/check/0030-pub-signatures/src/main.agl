@@ -31,26 +31,24 @@ fn hidden<T: Hidden>(x: T) -> Int {
 }
 
 // The members of `impl I for T` take the interface's signature.
-impl Show for Secret {
-  fn show(self) -> String { "secret" }
+fn Secret.show(self) -> String { "secret" }
+
+impl Show for Secret
+
+fn Money.hide(self) -> Int {
+  self.cents
 }
 
-impl Hidden for Money {
-  fn hide(self) -> Int {
-    self.cents
-  }
-}
+impl Hidden for Money
 
 // A `pub` method of a private type is not reachable outside.
-impl Secret {
-  pub fn twice(self) -> Secret {
-    Secret(self.code * 2)
-  }
+pub fn Secret.twice(self) -> Secret {
+  Secret(self.code * 2)
 }
 
-impl Shown for Money {
-  fn shown(self) -> Money { self }
-}
+pub fn Money.shown(self) -> Money { self }
+
+impl Shown for Money
 
 pub fn run(m: Money) -> Int {
   let s = Secret(1)

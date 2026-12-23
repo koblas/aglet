@@ -103,13 +103,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 24,
-        "line": 9
+        "col": 22,
+        "line": 8
       },
       "file": "src/money/money.agl",
       "start": {
-        "col": 10,
-        "line": 9
+        "col": 8,
+        "line": 8
       }
     }
   }

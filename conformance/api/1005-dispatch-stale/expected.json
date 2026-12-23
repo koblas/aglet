@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "module app\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering\n    traps Assertion\n}\n\npub fn ranked(xs: List<Money>) -> List<Money>\n  traps Assertion\n",
+            "replace": "module app\n\npub type Money = { cents: Int }\n\nfn cmp(self, other: Money) -> Ordering\n  traps Assertion\n\nimpl Ord for Money\n\npub fn ranked(xs: List<Money>) -> List<Money>\n  traps Assertion\n",
             "span": {
               "end": {
                 "col": 1,

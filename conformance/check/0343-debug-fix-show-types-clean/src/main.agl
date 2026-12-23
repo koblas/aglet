@@ -4,8 +4,8 @@ module app
 // fix is offered for it (decision GN-31).
 type Point = { x: Int, y: Int }
 
-impl Show for Point {
-  fn show(self) -> String { f"({self.x}, {self.y})" }
-}
+fn Point.show(self) -> String { f"({self.x}, {self.y})" }
+
+impl Show for Point
 
 fn text(n: Int, s: String, p: Point) -> String { f"{n} {s} {p}" }

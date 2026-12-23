@@ -5,9 +5,7 @@ module app
 
 pub type Bar<T> = { v: Int }
 
-impl<T: Nope> Bar<T> {
-  pub fn get() -> Int { 1 }
-}
+pub fn Bar<T: Nope>.get() -> Int { 1 }
 
 fn use_it() -> Int {
   Bar.get()

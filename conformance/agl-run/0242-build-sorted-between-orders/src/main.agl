@@ -7,11 +7,11 @@ import std.collections
 // the other way, pulled by `min`, `max` and `to_set` of `Int`s.
 type Rank = new Int
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.value.cmp(self.value)
-  }
+fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.value.cmp(self.value)
 }
+
+impl Ord for Rank
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let up = collections.SortedSet.from([3, 1, 6, 2, 5, 4])

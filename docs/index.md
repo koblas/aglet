@@ -190,7 +190,7 @@ quiet for 200 ms, stopping
 | --- | --- | --- | --- |
 | D.01 | `null`, `nil`, `undefined` | `Option` | `foreign-null-value` |
 | D.02 | `try`, `catch`, `throw` | Return a `Result`; propagate with `?` | `foreign-try-catch` |
-| D.03 | `class`, `this`, inheritance | `type`, `impl` and `self` | `foreign-class-inheritance` |
+| D.03 | `class`, `this`, inheritance | `type`, `fn Type.name(self)` and `impl` | `foreign-class-inheritance` |
 | D.04 | `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
 | D.05 | References and pointers: `&x`, `*p` | Values. Mark `mut` at the parameter and at the call | `foreign-reference-pointer` |
 | D.06 | `async`, `await` | A plain call that is passed an `Io` | `foreign-async-await` |

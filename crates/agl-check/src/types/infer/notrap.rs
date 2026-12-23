@@ -436,11 +436,6 @@ impl Walk<'_, '_> {
                 };
             }
             if let Some(d) = f.dispatch.get(&callee) {
-                // `Add.add(a, b)`: a method called with no receiver is
-                // reported, and calls nothing.
-                if self.error_at(at) {
-                    return None;
-                }
                 let iface = self.name_of(&Ty::Named(d.iface.clone(), Vec::new()));
                 return unmarked(&format!("`{iface}.{}`", d.member));
             }
@@ -449,6 +444,11 @@ impl Walk<'_, '_> {
             }
             if self.unknown_at(callee) {
                 return unknown();
+            }
+            // `Add.add(a, b)`: a function called through its interface is
+            // reported, and calls nothing.
+            if self.error_at(at) {
+                return None;
             }
         }
         if constant || self.fn_value(callee) {

@@ -6,18 +6,18 @@ import std.stream
 // return trace at the `lines` call; `main`'s `?` reports it.
 pub resource type Fails = { n: Int }
 
-impl stream.Source for Fails {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.n = self.n + 1
-    if self.n > 1 {
-      return Err(stream.Failed("disk on fire"))
-    }
-    buffer = "ok\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Fails.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.n = self.n + 1
+  if self.n > 1 {
+    return Err(stream.Failed("disk on fire"))
   }
+  buffer = "ok\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Fails
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   io.group(fn(g) -> Result<(), stream.Error | Cancelled> {

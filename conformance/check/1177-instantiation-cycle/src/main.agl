@@ -2,9 +2,9 @@ module app
 
 pub type Wrap<T> = { inner: T }
 
-impl<T: Show> Show for Wrap<T> {
-  fn show(self) -> String { f"({self.inner})" }
-}
+pub fn Wrap<T: Show>.show(self) -> String { f"({self.inner})" }
+
+impl<T: Show> Show for Wrap<T>
 
 /// Each round needs `Wrap<T>`, `Wrap<Wrap<T>>`, …
 pub fn nest<T: Show>(x: T; depth: Int) -> String {
@@ -49,6 +49,6 @@ pub type Deep<T> = { v: T }
 
 /// The cycle runs through an `impl`: showing a `Deep<T>` shows a
 /// `Deep<Deep<T>>`.
-impl<T: Show> Show for Deep<T> {
-  fn show(self) -> String { f"{Deep(self)}" }
-}
+pub fn Deep<T: Show>.show(self) -> String { f"{Deep(self)}" }
+
+impl<T: Show> Show for Deep<T>

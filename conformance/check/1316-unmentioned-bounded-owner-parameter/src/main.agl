@@ -5,20 +5,18 @@ module app
 // it: E0210 at the call (DOC-SPEC 6 "Type arguments"; decision T-9g). One
 // diagnostic per call, naming the function's own undecided parameter too.
 
-interface Make {
+pub interface Make {
   fn make() -> Int
 }
 
 pub type Bar<T> = { v: Int }
 
-impl<T: Make> Bar<T> {
-  pub fn get() -> Int {
-    T.make()
-  }
+pub fn Bar<T: Make>.get() -> Int {
+  T.make()
+}
 
-  pub fn pick<U: Data>() -> Int {
-    T.make()
-  }
+pub fn Bar<T: Make>.pick<U: Data>() -> Int {
+  T.make()
 }
 
 fn use_it() -> Int {
@@ -31,9 +29,7 @@ fn use_both() -> Int {
 
 pub type Baz<T, V> = { v: Int }
 
-impl<T: Data, V> Baz<T, V> {
-  pub fn get() -> Int { 2 }
-}
+pub fn Baz<T: Data, V>.get() -> Int { 2 }
 
 fn use_data() -> Int {
   Baz.get()

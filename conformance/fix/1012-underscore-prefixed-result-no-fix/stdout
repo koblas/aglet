@@ -1,8 +1,8 @@
-src/main.agl:20:7-20:10: error[name-binding-unused] `_r1` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop a `Result`: handle it with `?` or `match`
+src/main.agl:18:7-18:10: error[name-binding-unused] `_r1` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop a `Result`: handle it with `?` or `match`
   docs: agl explain name-binding-unused
-src/main.agl:25:7-25:10: error[name-binding-unused] `_r2` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop a `Result`: handle it with `?` or `match`
+src/main.agl:23:7-23:10: error[name-binding-unused] `_r2` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop a `Result`: handle it with `?` or `match`
   docs: agl explain name-binding-unused
-src/main.agl:31:7-31:9: error[name-binding-unused] `_h` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop this value: use it
+src/main.agl:29:7-29:9: error[name-binding-unused] `_h` is never used: a leading `_` does not mark a binding unused, only `_` alone does, but `let _ =` cannot drop this value: use it
   docs: agl explain name-binding-unused
-src/main.agl:37:7-37:8: error[name-binding-unused] `r` is never used
+src/main.agl:35:7-35:8: error[name-binding-unused] `r` is never used
   docs: agl explain name-binding-unused

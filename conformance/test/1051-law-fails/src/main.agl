@@ -23,25 +23,25 @@ pub interface Sized {
 }
 
 // False for any negative `n`: shrinks to `Count(-1)`.
-impl Sized for Count {
-  fn size(self) -> Int {
-    self.n
-  }
+pub fn Count.size(self) -> Int {
+  self.n
 }
+
+impl Sized for Count
 
 // The same law holds here and passes.
-impl Sized for Gauge {
-  fn size(self) -> Int {
-    self.n
-  }
+pub fn Gauge.size(self) -> Int {
+  self.n
 }
 
+impl Sized for Gauge
+
 // Traps on the edge draw `Int.max`.
-impl Sized for Wide {
-  fn size(self) -> Int {
-    self.n + 1
-  }
+pub fn Wide.size(self) -> Int {
+  self.n + 1
 }
+
+impl Sized for Wide
 
 // A generic interface's law, false for the impl's type argument `Small`.
 pub interface Scale<N> {
@@ -52,11 +52,11 @@ pub interface Scale<N> {
   }
 }
 
-impl Scale<Small> for Count {
-  fn scale(self, by: Small) -> Count {
-    Count((self.n + by).clamp(low: -1000, high: 1000))
-  }
+pub fn Count.scale(self, by: Small) -> Count {
+  Count((self.n + by).clamp(low: -1000, high: 1000))
 }
+
+impl Scale<Small> for Count
 
 // No string matches both the pattern and the length: a generation failure.
 pub type OnlyA = String matching "a"
@@ -71,6 +71,6 @@ pub interface Named {
   }
 }
 
-impl Named for Count {
-  fn label(self) -> Int { 0 }
-}
+pub fn Count.label(self) -> Int { 0 }
+
+impl Named for Count

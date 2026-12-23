@@ -9,11 +9,30 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 31
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
         "line": 31
       }
     }
@@ -28,31 +47,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 35
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 35
-      }
-    }
-  },
-  {
-    "code": "resource-value-not-finished",
-    "docs": "agl explain resource-value-not-finished",
-    "fixes": [],
-    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 23,
-        "line": 41
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 11,
-        "line": 41
+        "line": 37
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 46
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 46
+        "line": 42
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 56
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 56
+        "line": 52
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 30,
-        "line": 60
+        "line": 56
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 60
+        "line": 56
       }
     }
   },
@@ -123,12 +123,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 69
+        "line": 65
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 69
+        "line": 65
       }
     }
   },
@@ -142,12 +142,12 @@
     "span": {
       "end": {
         "col": 40,
-        "line": 69
+        "line": 65
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 69
+        "line": 65
       }
     }
   },
@@ -161,12 +161,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 75
+        "line": 71
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 75
+        "line": 71
       }
     }
   },
@@ -180,12 +180,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 80
+        "line": 76
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 80
+        "line": 76
       }
     }
   },
@@ -199,12 +199,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 86
+        "line": 82
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 86
+        "line": 82
       }
     }
   },
@@ -218,12 +218,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 94
+        "line": 90
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 94
+        "line": 90
       }
     }
   }

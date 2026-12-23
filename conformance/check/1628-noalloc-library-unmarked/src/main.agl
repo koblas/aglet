@@ -45,11 +45,11 @@ pub fn fallback(o: Option<Int>) -> Result<Int, String> {
 // what it runs (NA-17).
 pub type Version = { major: Int }
 
-impl Ord for Version {
-  fn cmp(self, other: Version) -> Ordering {
-    self.major.cmp(other.major)
-  }
+pub fn Version.cmp(self, other: Version) -> Ordering {
+  self.major.cmp(other.major)
 }
+
+impl Ord for Version
 
 @noalloc
 pub fn looks(m: Map<Version, Int>, v: Version) -> Int {

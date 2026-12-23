@@ -1,7 +1,3 @@
 module app
 
-impl Ord for Test {
-  fn cmp(self, other: Self) -> Ordering {
-    Ordering.Equal
-  }
-}
+impl Ord for Test

@@ -2,11 +2,11 @@ FAIL  app.test_a_select_deadlocks
       src/main_test.agl:12:11: deadlock: no task can run
         the test waits at src/main_test.agl:12:11 to select: receive on channel 0, receive on channel 1
 FAIL  app.test_a_true_guard_runs_the_channel
-      src/main.agl:71:11: trap Overflow: the result does not fit `Int`
+      src/main.agl:67:11: trap Overflow: the result does not fit `Int`
 FAIL  app.test_a_trap_in_a_body
       src/main_test.agl:41:26: trap Overflow: the result does not fit `Int`
 FAIL  app.test_a_trap_in_the_reader_reaches_the_opener
-      src/main.agl:13:5: trap Assertion: refill 1 past 0
+      src/main.agl:12:3: trap Assertion: refill 1 past 0
 FAIL  app.test_a_cancelled_select_is_no_arm
       src/main_test.agl:77:3: t.equal: the values differ
           got:  ["\{\"level\":\"info\",\"message\":\"Err(cancelled)\"\}"]

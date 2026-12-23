@@ -17,9 +17,7 @@ type Sum =
 foreign fn raw2() -> Int = "raw2"
 
 @deprecated // error: syntax-attribute-forbidden (impl)
-impl Rec {
-  fn get(self) -> Int { self.n }
-}
+impl Show for Rec
 
 fn in_expr() -> Int {
   let x = @noalloc 1 // error: syntax-attribute-forbidden (expression position)

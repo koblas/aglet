@@ -2,10 +2,8 @@ module app
 
 type User = { name: String }
 
-impl User {
-  fn label(self) -> String {
-    return self.name
-  }
+fn User.label(self) -> String {
+  return self.name
 }
 
 // D-62: a body that is only `return e` is not canonical

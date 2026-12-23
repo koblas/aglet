@@ -3,13 +3,13 @@ module app
 pub type Problem =
   | Missing(name: String)
 
-impl Show for Problem {
-  fn show(self) -> String {
-    match self {
-      Missing(name) => f"missing {name}",
-    }
+pub fn Problem.show(self) -> String {
+  match self {
+    Missing(name) => f"missing {name}",
   }
 }
+
+impl Show for Problem
 
 fn find(name: String) -> Result<Int, Problem> {
   Err(Missing(name))

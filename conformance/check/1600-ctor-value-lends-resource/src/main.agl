@@ -11,11 +11,9 @@ resource type Wrap = { r: stream.Reader<stream.Memory> }
 
 resource type Hold<S> = { s: S }
 
-impl<S> Hold<S> {
-  pub fn wrap(s: take S) -> Option<S> {
-    let w: fn(S) -> Option<S> = Some
-    return w(s)
-  }
+pub fn Hold<S>.wrap(s: take S) -> Option<S> {
+  let w: fn(S) -> Option<S> = Some
+  return w(s)
 }
 
 fn reader() -> stream.Reader<stream.Memory> {

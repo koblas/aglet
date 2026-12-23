@@ -26,9 +26,7 @@ fn branches<S>(w: take Wrap<S>; c: Bool) -> Wrap<S> {
   return Wrap(s)
 }
 
-impl<S> Wrap<S> {
-  fn peek(x: S) -> Int { 0 }
-}
+fn Wrap<S>.peek(x: S) -> Int { 0 }
 
 // Under a head with no `requires`, a dropped value releases itself.
 fn dropped<S>(w: take Wrap<S>) -> Int {

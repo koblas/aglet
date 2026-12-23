@@ -60,7 +60,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Coin` does not implement `Into<String>`, which the `impl` behind `show` needs of its `T`: it implements `Into<Int>`, and a type implements an interface once",
+    "message": "`Coin` does not implement `Into<String>`, which `Pair<T>.show` needs of `T`: it implements `Into<Int>`, and a type implements an interface once",
     "related": [],
     "severity": "error",
     "span": {
@@ -218,12 +218,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 127
+        "line": 125
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 127
+        "line": 125
       }
     }
   },
@@ -237,12 +237,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 135
+        "line": 133
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 135
+        "line": 133
       }
     }
   },
@@ -256,12 +256,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 141
+        "line": 139
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 141
+        "line": 139
       }
     }
   },
@@ -275,12 +275,12 @@
     "span": {
       "end": {
         "col": 35,
-        "line": 143
+        "line": 141
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 143
+        "line": 141
       }
     }
   },
@@ -294,31 +294,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 155
+        "line": 153
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 155
-      }
-    }
-  },
-  {
-    "code": "type-value-mismatch",
-    "docs": "agl explain type-value-mismatch",
-    "fixes": [],
-    "message": "expected `Int`, found `String`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 12,
-        "line": 165
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 8,
-        "line": 165
+        "line": 153
       }
     }
   },
@@ -332,12 +313,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 186
+        "line": 171
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 186
+        "line": 171
       }
     }
   },
@@ -351,12 +332,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 193
+        "line": 178
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 193
+        "line": 178
       }
     }
   }

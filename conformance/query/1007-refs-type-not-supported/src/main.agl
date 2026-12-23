@@ -6,18 +6,16 @@ interface Shape {
   fn area(self) -> Int
 }
 
-impl Point {
-  fn norm(self) -> Int {
-    self.x * self.x + self.y * self.y
-  }
-
-  fn origin() -> Point {
-    Point(x: 0, y: 0)
-  }
+fn Point.norm(self) -> Int {
+  self.x * self.x + self.y * self.y
 }
 
-impl Shape for Point {
-  fn area(self) -> Int {
-    self.x * self.y
-  }
+fn Point.origin() -> Point {
+  Point(x: 0, y: 0)
 }
+
+fn Point.area(self) -> Int {
+  self.x * self.y
+}
+
+impl Shape for Point

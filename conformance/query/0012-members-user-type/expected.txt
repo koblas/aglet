@@ -2,6 +2,7 @@ Point
   x: Int
   y: Int
   fn norm(self) -> Int
+  fn area(self) -> Int
   Point.origin() -> Point
   impl Shape
   impl Data

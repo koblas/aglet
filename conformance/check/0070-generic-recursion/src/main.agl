@@ -2,9 +2,9 @@ module app
 
 pub type Wrap<T> = { inner: T }
 
-impl<T: Show> Show for Wrap<T> {
-  fn show(self) -> String { f"({self.inner})" }
-}
+pub fn Wrap<T: Show>.show(self) -> String { f"({self.inner})" }
+
+impl<T: Show> Show for Wrap<T>
 
 /// Recursion at the same type needs one copy per call from outside.
 pub fn count<T>(xs: List<T>; n: Int) -> Int {

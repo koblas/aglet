@@ -39,17 +39,20 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 | SyntaxKind::FnDecl
                 | SyntaxKind::FnSig
         );
+        let owner = ast.owner(n);
         if left {
-            if owns {
+            for _ in owner.into_iter().chain(owns.then_some(n)) {
                 sc.tparams.pop();
             }
             continue;
         }
-        if owns {
-            sc.tparams.push((n, Env::tparam_names(&ast, n)));
+        for o in owner.into_iter().chain(owns.then_some(n)) {
+            sc.tparams.push((o, Env::tparam_names(&ast, o)));
+        }
+        if owns || owner.is_some() {
             stack.push((n, true));
         }
-        let slot = (kind == SyntaxKind::ImplDecl && ast.has_keyword(n, Keyword::For))
+        let slot = (kind == SyntaxKind::ImplDecl)
             .then(|| {
                 ast.nodes(n)
                     .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
@@ -185,6 +188,7 @@ pub(super) fn root_mains(env: &Env<'_>, unit: usize) -> Vec<u32> {
         .filter(|&f| {
             ast.kind(f) == Some(SyntaxKind::FnDecl)
                 && ast.has_keyword(f, Keyword::Pub)
+                && ast.owner(f).is_none()
                 && ast.lower(f).map(|t| ast.text(t)) == Some("main")
         })
         .collect()
@@ -459,7 +463,7 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
 }
 
 /// E0200 for a wrong number of type arguments, at `n`.
-fn arity_error(span: Span, name: &str, taken: usize, given: usize) -> Diagnostic {
+pub(super) fn arity_error(span: Span, name: &str, taken: usize, given: usize) -> Diagnostic {
     let what = match taken {
         0 => format!("`{name}` takes no type arguments"),
         1 => format!("`{name}` takes 1 type argument"),
@@ -528,7 +532,7 @@ const PRELUDE_BOUNDS: &[(&str, usize, &str, &str)] =
 /// Each parameter of type or interface `d`: its name and its bounds,
 /// with a bound's own arguments read against `args` (they may name the
 /// declaration's other parameters).
-fn param_bounds(env: &Env<'_>, d: &Def, args: &[Ty]) -> Vec<(String, Vec<Bound>)> {
+pub(super) fn param_bounds(env: &Env<'_>, d: &Def, args: &[Ty]) -> Vec<(String, Vec<Bound>)> {
     let read = |params: &[ParamId]| -> Vec<(String, Vec<Bound>)> {
         let map = |q: &ParamId| {
             params
@@ -585,7 +589,7 @@ fn param_bounds(env: &Env<'_>, d: &Def, args: &[Ty]) -> Vec<(String, Vec<Bound>)
 
 /// E0240 or E0250 for each of `args`, written at `arg_nodes`, that fails a
 /// bound of type or interface `d`'s parameter.
-fn args_meet_bounds(
+pub(super) fn args_meet_bounds(
     env: &Env<'_>,
     sc: &Scope,
     d: &Def,
@@ -748,11 +752,19 @@ fn not_an_interface(env: &Env<'_>, sc: &Scope, s: u32, out: &mut Vec<Diagnostic>
         _ => super::ty::plain(&t),
     };
     let Some(ast) = env.ast(sc.unit) else { return };
+    // Only the module that defines a type gives it methods.
+    let own = matches!(&t, Ty::Named(Def::Pkg { module, .. }, _)
+        if Some(*module) == env.module_of(sc.unit));
+    let advice = if own {
+        format!("; a method of the type's own is written `fn {what}.name(self)`")
+    } else {
+        String::new()
+    };
     out.push(Diagnostic::error(
         "type-interface-mismatch",
         ast.span(s),
         format!(
-            "`{what}` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl {what} {{ … }}`"
+            "`{what}` is a type, not an interface: `impl I for T` names an interface first{advice}"
         ),
     ));
 }

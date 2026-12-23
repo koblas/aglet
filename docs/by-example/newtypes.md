@@ -27,11 +27,11 @@ fn warmer(temp: Celsius; by: Float) -> Celsius {
   Celsius(temp.value + by)
 }
 
-// A newtype belongs to this module, so it can take an `impl`. `Int` and
-// `Float` cannot.
-impl Show for Celsius {
-  fn show(self) -> String { f"{self.value} C" }
-}
+// A newtype belongs to this module, so it can have methods. `Int` and
+// `Float` take none from here.
+fn Celsius.show(self) -> String { f"{self.value} C" }
+
+impl Show for Celsius
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // The type's name builds one. The value takes no label.
@@ -84,7 +84,8 @@ Pass a `UserId`. Nothing converts one id into the other.
 - `UserId(7)` builds a value and `.value` reads the `Int` back. There is
   no other conversion in either direction.
 - A newtype does not take the operators of the type inside:
-  `temp.value + by` is written out.
+  `temp.value + by` is written out. It does not take its methods either:
+  `temp.value.round()`, not `temp.round()`.
 - AGL has no type alias. A newtype is what it offers in that place, and
   the cost is a `.value` wherever the value inside is needed.
 - In Go `type UserID int` is also a distinct type, and passing an

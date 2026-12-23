@@ -11,8 +11,8 @@
 //! type's `fn(take T)` whose `T` holds no resource are E0502 at the `take`
 //! (design 055, decision MC-13). A type parameter is not judged here.
 //!
-//! A receiver is only the first parameter of a function in an `impl` or an
-//! interface: `self` anywhere else is E0194 at `self` (DOC-SPEC 4, ruling
+//! A receiver is only the first parameter of a function that names its type
+//! or sits in an interface: `self` anywhere else is E0194 at `self` (DOC-SPEC 4, ruling
 //! #434). The root module's `pub fn main` has E0195 for it instead.
 
 use super::env::{Env, IfaceMember};
@@ -27,11 +27,13 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     let Some(root) = ast.tree().root() else {
         return;
     };
-    for imp in ast.nodes(root) {
-        if ast.kind(imp) != Some(SyntaxKind::ImplDecl) {
+    for f in ast.nodes(root) {
+        if ast.kind(f) != Some(SyntaxKind::FnDecl) {
             continue;
         }
-        let sc = env.impl_scope(unit, imp);
+        let Some(sc) = env.item_scope(unit, f) else {
+            continue;
+        };
         let Some(self_ty) = &sc.self_ty else {
             continue;
         };
@@ -40,66 +42,56 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         if env.holds_resource(self_ty) != Tri::No || env.requires_names(self_ty).is_some() {
             continue;
         }
-        let name = super::ty::plain(self_ty);
-        let iface = env
-            .impls
-            .iter()
-            .find(|e| e.unit == unit && e.node == imp)
-            .and_then(|e| e.iface.clone());
-        for f in ast.nodes(imp) {
-            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
-                continue;
-            }
-            let sig = env.sig(unit, f, Some(&sc));
-            if !matches!(sig.receiver, Some((Mode::Take, _))) {
-                continue;
-            }
-            let Some(take) = ast
-                .node_of(f, SyntaxKind::ParamList)
-                .and_then(|l| ast.nodes(l).next())
-                .and_then(|p| {
-                    ast.tokens(p).find(|&t| {
-                        ast.token(t)
-                            .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::Take))
-                    })
-                })
-            else {
-                continue;
-            };
-            let span = ast.token_span(take);
-            let member = ast.lower(f).map_or("", |t| ast.text(t));
-            // An interface that asks for `take self` fixes the receiver: the
-            // impl cannot write `self` (decision MC-10).
-            let wanted = iface.as_ref().is_some_and(|i| {
-                matches!(env.iface_member(i, member),
-                    IfaceMember::Fn(s) if matches!(s.receiver, Some((Mode::Take, _))))
-            });
-            let message = match (&iface, wanted) {
-                (Some(i), true) => format!(
-                    "`{name}` is not a resource type or a task, so it cannot implement `{}`, whose `{member}` takes `take self`",
-                    env.def_name(unit, i)
-                ),
-                _ => format!(
-                    "`{name}` is not a resource type or a task, so `{member}` cannot take `take self`: write `self`"
-                ),
-            };
-            let mut d = Diagnostic::error("resource-take-target-invalid", span, message);
-            let gap = ast
-                .src
-                .get(span.end as usize..)
-                .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
-            if !wanted {
-                d = d.with_fix(
-                    "write `self`",
-                    Applicability::Safe,
-                    vec![Edit {
-                        span: Span::new(span.start as usize, span.end as usize + gap),
-                        replace: String::new(),
-                    }],
-                );
-            }
-            out.push(d);
+        let sig = env.sig(unit, f, Some(&sc));
+        if !matches!(sig.receiver, Some((Mode::Take, _))) {
+            continue;
         }
+        let name = super::ty::plain(self_ty);
+        let Some(take) = ast
+            .node_of(f, SyntaxKind::ParamList)
+            .and_then(|l| ast.nodes(l).next())
+            .and_then(|p| {
+                ast.tokens(p).find(|&t| {
+                    ast.token(t)
+                        .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::Take))
+                })
+            })
+        else {
+            continue;
+        };
+        let span = ast.token_span(take);
+        let member = ast.lower(f).map_or("", |t| ast.text(t));
+        // An interface that asks for `take self` fixes the receiver: the
+        // method cannot write `self` (decision MC-10).
+        let wanted = env.relied.lines(unit, f).iter().find(|r| {
+            matches!(env.iface_member(&r.iface, member),
+                IfaceMember::Fn(s) if matches!(s.receiver, Some((Mode::Take, _))))
+        });
+        let message = match wanted {
+            Some(r) => format!(
+                "`{name}` is not a resource type or a task, so it cannot implement `{}`, whose `{member}` takes `take self`",
+                env.def_name(unit, &r.iface)
+            ),
+            None => format!(
+                "`{name}` is not a resource type or a task, so `{member}` cannot take `take self`: write `self`"
+            ),
+        };
+        let mut d = Diagnostic::error("resource-take-target-invalid", span, message);
+        let gap = ast
+            .src
+            .get(span.end as usize..)
+            .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
+        if wanted.is_none() {
+            d = d.with_fix(
+                "write `self`",
+                Applicability::Safe,
+                vec![Edit {
+                    span: Span::new(span.start as usize, span.end as usize + gap),
+                    replace: String::new(),
+                }],
+            );
+        }
+        out.push(d);
     }
 }
 
@@ -111,7 +103,6 @@ const OWNERS: &[SyntaxKind] = &[
     SyntaxKind::AssocSig,
     SyntaxKind::TypeDecl,
     SyntaxKind::LawDecl,
-    SyntaxKind::ImplDecl,
     SyntaxKind::InterfaceDecl,
 ];
 
@@ -211,36 +202,29 @@ fn fn_type_takes(ast: &crate::syntax::Ast<'_>, n: u32) -> Vec<(u32, u32)> {
     out
 }
 
-/// Whether parameter `p` of a method in `impl I for T` matches a `take`
-/// parameter of `I`'s method at a written type: `owners` is the stack of
-/// enclosing declarations. An interface's `take Self` or `take T` is not
-/// reported there (MC-14), so it is judged at each `impl`, where the type
-/// is known (decision MC-13).
+/// Whether parameter `p` of a method that an `impl` line relies on matches
+/// a `take` parameter of the interface's method at a written type: `owners`
+/// is the stack of enclosing declarations. An interface's `take Self` or
+/// `take T` is not reported there (MC-14), so it is judged at each method,
+/// where the type is known (decision MC-13).
 fn interface_takes(env: &Env<'_>, unit: usize, owners: &[u32], p: u32) -> bool {
-    let Some(ast) = env.ast(unit) else {
+    let (Some(ast), Some(&f)) = (env.ast(unit), owners.last()) else {
         return false;
     };
-    let [.., imp, f] = owners else { return false };
-    if ast.kind(*imp) != Some(SyntaxKind::ImplDecl) || ast.kind(*f) != Some(SyntaxKind::FnDecl) {
+    let lines = env.relied.lines(unit, f);
+    if lines.is_empty() {
         return false;
     }
-    let Some(iface) = env
-        .impls
-        .iter()
-        .find(|e| e.unit == unit && e.node == *imp)
-        .and_then(|e| e.iface.clone())
-    else {
-        return false;
-    };
-    let sc = env.impl_scope(unit, *imp);
-    let sig = env.sig(unit, *f, Some(&sc));
+    let sig = env.sig(unit, f, env.item_scope(unit, f).as_ref());
     let Some(i) = sig.params.iter().position(|q| q.node == p) else {
         return false;
     };
-    let member = ast.lower(*f).map_or("", |t| ast.text(t));
-    matches!(env.iface_member(&iface, member),
-        IfaceMember::Fn(s) if s.params.get(i).is_some_and(|q| q.mode == Mode::Take
-            && !matches!(&q.ty, Ty::Param(sp) if !env.data_bounded(sp))))
+    let member = ast.lower(f).map_or("", |t| ast.text(t));
+    lines.iter().any(|r| {
+        matches!(env.iface_member(&r.iface, member),
+            IfaceMember::Fn(s) if s.params.get(i).is_some_and(|q| q.mode == Mode::Take
+                && !matches!(&q.ty, Ty::Param(sp) if !env.data_bounded(sp))))
+    })
 }
 
 /// E0502 at `take` token `take`, with a fix that removes it: `review`,
@@ -263,7 +247,7 @@ fn take_not_resource(ast: &crate::syntax::Ast<'_>, take: u32, message: String) -
 }
 
 /// E0194 at each `self` parameter that is not the first parameter of a
-/// function in an `impl` or an interface (ruling #434, decision SELF-2).
+/// function that names its type or of an interface's (ruling #434, decision SELF-2).
 /// Its type is `Unknown`, which reports nothing further. A `foreign fn`
 /// has E0901 for it instead.
 fn misplaced_self(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
@@ -286,14 +270,10 @@ fn misplaced_self(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             // A foreign function's `self` is E0901's (decision SI-17).
             && !ast.has_keyword(owner, Keyword::Foreign)
         {
-            let method = matches!(
-                ast.kind(owner),
-                Some(SyntaxKind::FnDecl | SyntaxKind::FnSig)
-            ) && open.len() >= 2
-                && matches!(
-                    open.get(open.len() - 2).and_then(|&g| ast.kind(g)),
-                    Some(SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl)
-                );
+            let method = match ast.kind(owner) {
+                Some(SyntaxKind::FnDecl) => ast.owner(owner).is_some(),
+                k => k == Some(SyntaxKind::FnSig),
+            };
             let ps = ast
                 .nodes(n)
                 .filter(|&p| ast.kind(p) == Some(SyntaxKind::Param));
@@ -310,7 +290,7 @@ fn misplaced_self(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
                 let message = if method {
                     "`self` is a receiver only as a method's first parameter: move it first"
                 } else {
-                    "`self` is a receiver only in a method of an `impl` or an interface: give this parameter a name and a type"
+                    "`self` is a receiver only in a method, as in `fn Order.total(self)`: name the type before the function, or give this parameter a name and a type"
                 };
                 out.push(Diagnostic::error(
                     "name-self-misplaced",

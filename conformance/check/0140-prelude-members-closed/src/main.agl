@@ -1,47 +1,15 @@
 module app
 
 // A primitive or a listed prelude type is closed to members it lacks
-// (decision SB-1), but everything it has is still found: its listing,
-// the built-in interface methods, a package impl, a blanket impl and,
-// for a refinement, its base's members.
-
-interface Twice {
-  fn twice(self) -> Int
-}
-
-impl Twice for Int {
-  fn twice(self) -> Int {
-    self * 2
-  }
-}
-
-interface Make {
-  fn make() -> Self
-}
-
-impl Make for Int {
-  fn make() -> Int { 0 }
-}
-
-interface Blank {
-  fn blank(self) -> Int
-}
-
-impl<T: Show> Blank for T {
-  fn blank(self) -> Int { 0 }
-}
-
-interface Sized {
-  fn sized(self) -> Int
-}
-
-impl Sized for List<Int> {
-  fn sized(self) -> Int {
-    self.len()
-  }
-}
+// (decision SB-1), but everything it has is still found: its listing, the
+// built-in methods and, for a refinement, its base's members beside its
+// own.
 
 pub type Small = Int in 0..=9
+
+pub fn Small.twice(self) -> Int {
+  self * 2
+}
 
 pub fn listed(xs: List<Int>, x: Int, s: String, n: Natural, k: Small) -> Int {
   let shown = x.show()
@@ -61,8 +29,8 @@ pub fn listed(xs: List<Int>, x: Int, s: String, n: Natural, k: Small) -> Int {
     }
 }
 
-pub fn impls(xs: List<Int>, x: Int) -> Int {
-  x.twice() + 3.twice() + x.blank() + true.blank() + xs.sized()
+pub fn own(k: Small) -> Int {
+  k.twice() + k.max(3) + k.show().len()
 }
 
 pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
@@ -80,6 +48,5 @@ pub fn sized(i: Int8, u: UInt64, a: Int; b: Int) -> Ordering {
 }
 
 pub fn through_types() -> Option<Int> {
-  let _ = Int.make()
-  return Int.parse("3")
+  Int.parse("3")
 }

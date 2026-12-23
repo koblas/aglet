@@ -1,29 +1,30 @@
 module app
 
 fn test_one_head_instances(t: Test) {
-  t.equal(d(Box(v: 1, w: 0)), want: "box of int 1")
-  t.equal(d(Box(v: "s", w: 0)), want: "box of string s")
-  let ints: Bag<Int> = Bag([])
-  let strings: Bag<String> = Bag([])
-  t.equal(d(ints), want: "bag of ints")
-  t.equal(d(strings), want: "bag of strings")
-  t.equal(both(ints, b: ints), want: "bag of ints+bag of ints")
-  t.equal(shown(Box(v: 1, w: 0)), want: "<int box>")
-  t.equal(shown(Box(v: "s", w: 0)), want: "<string box>")
+  t.equal(d(Box(v: 1, w: 0)), want: "box of 1")
+  t.equal(d(Box(v: "s", w: 0)), want: "box of s")
+  let nums: Bag<Num> = Bag([])
+  let texts: Bag<Text> = Bag([])
+  t.equal(d(nums), want: "bag of nums")
+  t.equal(d(texts), want: "bag of texts")
+  t.equal(both(nums, b: nums), want: "bag of nums+bag of nums")
+  t.equal(shown(Box(v: 1, w: 0)), want: "<1 in a box>")
+  t.equal(shown(Box(v: "s", w: 0)), want: "<s in a box>")
 }
 
 fn test_tuples_unit_and_functions(t: Test) {
-  t.equal(d((1, 2)), want: "two ints")
-  t.equal(d(("a", "b")), want: "two strings")
-  t.equal(d(()), want: "unit")
-  let f = fn(n: Int) -> Int { n + 41 }
+  t.equal(d(Two((1, 2))), want: "two: 1 2")
+  t.equal(d(Unit(())), want: "unit")
+  let f = Apply(fn(n: Int) -> Int { n + 41 })
   t.equal(f.describe(), want: "function giving 42")
+  t.equal(d(f), want: "function giving 42")
 }
 
 fn test_blanket_impls(t: Test) {
-  t.equal(tags(1), want: "tagged")
-  t.equal(tags(Coin(1)), want: "tagged")
-  t.equal(Coin(1).tag(), want: "tagged")
+  t.equal(tags(Unit(())), want: "unit")
+  let p: Pct = 7
+  t.equal(tags(p), want: "7 percent")
+  t.equal(tags(Box(v: 1, w: 0)), want: "box of 1")
 }
 
 fn test_associated_functions_through_a_bound(t: Test) {
@@ -34,7 +35,7 @@ fn test_associated_functions_through_a_bound(t: Test) {
 
 fn test_functions_as_values(t: Test) {
   t.equal([1, 2].map(shown), want: ["<1>", "<2>"])
-  t.equal([Box(v: 1, w: 0)].map(d), want: ["box of int 1"])
+  t.equal([Box(v: 1, w: 0)].map(d), want: ["box of 1"])
   t.equal([5, 200].map(Pct.of), want: [Some(5), None])
 }
 
@@ -51,8 +52,8 @@ fn test_refinements_use_their_base(t: Test) {
 fn test_union_members_of_one_head(t: Test) {
   t.equal(which(Err(Box(v: "x", w: 0))), want: "string x")
   t.equal(which(Err(Box(v: 4, w: 0))), want: "int 4")
-  t.equal(told(Err(Box(v: 4, w: 0))), want: "box of int 4 / int box / box of int 4")
-  t.equal(told(Err(Box(v: "x", w: 0))), want: "box of string x / string box / box of string x")
+  t.equal(told(Err(Box(v: 4, w: 0))), want: "box of 4 / 4 in a box / box of 4")
+  t.equal(told(Err(Box(v: "x", w: 0))), want: "box of x / x in a box / box of x")
   t.equal(which(widened(-1)), want: "int -1")
   t.equal(which(widened(9)), want: "string big")
   t.equal(which(widened(2)), want: "ok 2")

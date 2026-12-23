@@ -10,12 +10,12 @@ pub interface DescribeWithAnUnusuallyLongInterfaceName {
 
 pub type PairOfThingsWithLongName<A, B> = { first: A, second: B }
 
+fn PairOfThingsWithLongName<A, B>.describe(self) -> String
+
 impl DescribeWithAnUnusuallyLongInterfaceName for PairOfThingsWithLongName<
   AnotherRatherLongTypeArgument,
   YetAnotherRatherLongTypeArgument,
-> {
-  fn describe(self) -> String
-}
+>
 
 pub type Quote = { total: Int }
 

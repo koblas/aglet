@@ -7,9 +7,9 @@ ok    app.Plain.Probe.probe_ok.law
 ok    app.V<Float>.Add.commutative.law
 ok    app.V<Int>.Add.associative.law
 ok    app.V<Int>.Add.commutative.law
-ok    app.Nest<Int>.Grow.grows.law
-ok    app.Nest<Nest<Int>>.Grow.grows.law
-ok    app.Int.Grow.grows.law
+ok    app.Nest<Leaf>.Grow.grows.law
+ok    app.Nest<Nest<Leaf>>.Grow.grows.law
+ok    app.Leaf.Grow.grows.law
 ok    app.Duo<Float, String>.Conv.stable.law
 ok    app.Duo<Int, Bool>.Conv.stable.law
 

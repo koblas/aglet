@@ -16,14 +16,14 @@ pub interface Sized {
   }
 }
 
-impl Sized for Count {
-  fn size(self) -> Int {
-    self.n
-  }
+pub fn Count.size(self) -> Int {
+  self.n
 }
 
-impl Sized for Gauge {
-  fn size(self) -> Int {
-    self.n
-  }
+impl Sized for Count
+
+pub fn Gauge.size(self) -> Int {
+  self.n
 }
+
+impl Sized for Gauge

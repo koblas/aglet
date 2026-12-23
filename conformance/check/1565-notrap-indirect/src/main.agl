@@ -8,15 +8,15 @@ pub type A = | A
 
 pub type B = | B
 
-impl Show for A {
-  @notrap
-  fn show(self) -> String { "a" }
-}
+@notrap
+pub fn A.show(self) -> String { "a" }
 
-impl Show for B {
-  @notrap
-  fn show(self) -> String { "b" }
-}
+impl Show for A
+
+@notrap
+pub fn B.show(self) -> String { "b" }
+
+impl Show for B
 
 // A placeholder of a union chooses its `show` when it runs, so it is a
 // site even when every member's is marked.
@@ -47,10 +47,10 @@ pub fn literal(n: Int) -> Int {
 }
 
 // Recovery: each is reported once, with no contract-trap-forbidden.
-impl Add for A {
-  @notrap
-  fn add(self, other: A) -> A { other }
-}
+@notrap
+pub fn A.add(self, other: A) -> A { other }
+
+impl Add for A
 
 @notrap
 pub fn receiver(a: A; b: A) -> A {

@@ -11,9 +11,9 @@ fn sender(s: Sender<Int>) -> String { f"{s}" }
 
 type Box<T> = { v: T }
 
-impl<T: Show> Show for Box<T> {
-  fn show(self) -> String { f"{self.v}" }
-}
+fn Box<T: Show>.show(self) -> String { f"{self.v}" }
+
+impl<T: Show> Show for Box<T>
 
 // The `impl Show` for `Box` needs `Timed<Int>: Show`, which fails.
 fn boxed(b: Box<Timed<Int>>) -> String { f"{b}" }

@@ -8,14 +8,14 @@ import std.stream
 // call under `agl build`, which changes no output.
 pub resource type Up = { inner: stream.Reader<stream.Memory>, fills: Int }
 
-impl stream.Source for Up {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.fills = self.fills + 1
-    return self.inner.fill(mut buffer, max: max)
-  }
+pub fn Up.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.fills = self.fills + 1
+  return self.inner.fill(mut buffer, max: max)
 }
+
+impl stream.Source for Up
 
 pub resource type Holder = { r: stream.Reader<stream.Boxed>, name: String }
 

@@ -8,18 +8,18 @@ import std.stream
 pub resource type Fails = { calls: Int, at: Int }
 
 // Gives "a;" until its `at`th fill, which fails.
-impl stream.Source for Fails {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.calls = self.calls + 1
-    if self.calls == self.at {
-      return Err(stream.Failed("boom"))
-    }
-    buffer = "a;".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Fails.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.calls = self.calls + 1
+  if self.calls == self.at {
+    return Err(stream.Failed("boom"))
   }
+  buffer = "a;".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Fails
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.sized(take Fails(calls: 0, at: 2), buffer: 2)

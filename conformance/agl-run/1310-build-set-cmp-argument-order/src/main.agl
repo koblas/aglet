@@ -6,12 +6,12 @@ module app
 // the same in both modes.
 pub type Key = new Int
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    assert other.value != -1, "the key came second"
-    return self.value.cmp(other.value)
-  }
+pub fn Key.cmp(self, other: Key) -> Ordering {
+  assert other.value != -1, "the key came second"
+  return self.value.cmp(other.value)
 }
+
+impl Ord for Key
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let s = Set.from([Key(5)])

@@ -63,9 +63,7 @@ fn via_call(n: Int) -> Int {
 // An `impl` constant in a bound.
 type Gate = { open: Bool }
 
-impl Gate {
-  let most: Int = through_impl(2)
-}
+let Gate.most: Int = through_impl(2)
 
 type ByImpl = Int in 0..=Gate.most
 

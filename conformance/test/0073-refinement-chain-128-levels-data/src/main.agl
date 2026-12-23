@@ -5,11 +5,11 @@ module app
 // `Ord` law tests generate values.
 type Key = new S127
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    self.value.cmp(other.value)
-  }
+fn Key.cmp(self, other: Key) -> Ordering {
+  self.value.cmp(other.value)
 }
+
+impl Ord for Key
 
 type S0 = String matching "[a-z]{1,8}"
 

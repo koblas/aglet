@@ -1,0 +1,39 @@
+module billing
+
+pub type Invoice = { cents: Int }
+
+pub fn Invoice.f(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
+
+pub fn Invoice.b(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
+
+pub fn Invoice.e(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
+
+pub fn Invoice.a(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
+
+pub fn Invoice.d(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
+
+pub fn Invoice.c(self, by: Int) -> Int
+  requires by >= 0
+{
+  self.cents - by
+}
