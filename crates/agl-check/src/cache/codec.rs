@@ -7,8 +7,9 @@
 
 use super::key::Places;
 use crate::items::{Item, ItemKind};
+use crate::types::invariant::Proof;
 use crate::types::{
-    Def, Dispatch, Facts, FileTypes, LawInfo, MAX_DEPTH, Mode, ParamId, Prim, Reach, RefineOf,
+    Def, Dispatch, Facts, FileTypes, How, LawInfo, MAX_DEPTH, Mode, ParamId, Prim, Reach, RefineOf,
     StdFact, Ty,
 };
 use agl_syntax::Span;
@@ -388,6 +389,16 @@ tags!(Prim {
     Bool = 10,
     String = 11,
     Bytes = 12,
+});
+tags!(How {
+    Checked = 0,
+    Taken = 1,
+    Decoded = 2,
+});
+tags!(Proof {
+    Proved = 0,
+    False = 1,
+    Checked = 2,
 });
 tags!(Mode {
     Read = 0,
@@ -778,8 +789,8 @@ impl Code for RefineOf {
     }
 }
 
-/// Codes [`Reach`]: a byte for the variant, then its fields. `Refine`,
-/// whose node a body edit moves, is written out by hand.
+/// Codes [`Reach`]: a byte for the variant, then its fields. `Refine` and
+/// `Record`, whose node a body edit moves, are written out by hand.
 macro_rules! reach {
     ($($n:literal $v:ident $(($x:ident))? $({ $($f:ident),* })?;)*) => {
         impl Code for Reach {
@@ -789,6 +800,11 @@ macro_rules! reach {
                         w.byte(0);
                         w.place(*unit, *decl);
                         taken.put(w);
+                    }
+                    Reach::Record { unit, decl, how } => {
+                        w.byte(20);
+                        w.place(*unit, *decl);
+                        how.put(w);
                     }
                     $(Reach::$v $(($x))? $({ $($f),* })? => {
                         w.byte($n);
@@ -802,6 +818,10 @@ macro_rules! reach {
                     0 => {
                         let (unit, decl) = r.place()?;
                         Reach::Refine { unit, decl, taken: Code::get(r)? }
+                    }
+                    20 => {
+                        let (unit, decl) = r.place()?;
+                        Reach::Record { unit, decl, how: Code::get(r)? }
                     }
                     $($n => {
                         $(let $x = Code::get(r)?;)?
@@ -861,9 +881,11 @@ facts!(
     std_ctors,
     test_methods,
     ctors,
+    ctor_values,
     lits,
     std,
     proved,
+    invariants,
     old_calls,
     clause_results,
     leading_io,

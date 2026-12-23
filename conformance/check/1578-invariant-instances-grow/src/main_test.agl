@@ -1,0 +1,20 @@
+module app
+
+// And through `t.forall`: the clause names a function that draws
+// `Vat<Vat<T>>`.
+type Vat<T: Data> = { v: T }
+  ensures drawn(v)
+
+fn drawn<T: Data>(v: T) -> Bool {
+  runs<T>(draw)
+}
+
+fn runs<T: Data>(f: fn(Test, T) -> ()) -> Bool { true }
+
+fn draw<T: Data>(t: Test, v: T) {
+  t.forall<Vat<Vat<T>>>(fn(each, x) {})
+}
+
+fn test_made(t: Test) {
+  t.equal(Vat(1).v, want: 1)
+}

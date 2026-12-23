@@ -1,0 +1,104 @@
+[
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `limit` needs its own value: its initializer checks a value against `Span`, which reads `limit`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 40,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer checks a value against `Cell`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
+    "fixes": [],
+    "message": "the constant `buffer` is evaluated at compile time, where no foreign code runs: its initializer checks a value against `Buffer`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 23
+      }
+    }
+  }
+]

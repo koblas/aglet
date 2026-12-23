@@ -11,6 +11,7 @@
 //! with a work list when their statement is reached.
 
 use super::env::{Ctor, Env, Param, Scope, Sig, prelude_ctor, result_type};
+use super::invariant::{Checks, clause_of};
 use super::ty::{
     Bound, Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
 };
@@ -37,6 +38,7 @@ mod deep_chain;
 mod diag_index;
 mod exhaust;
 mod interval;
+mod invariant;
 mod join;
 mod linear;
 mod marker;
@@ -594,6 +596,9 @@ pub(crate) enum Reach {
     /// node: it reads the constants in `R`'s bounds (decision TL-11).
     /// `taken` when named as a value rather than called.
     Refine { unit: usize, decl: u32, taken: bool },
+    /// The holder makes, changes or decodes a record whose type, by its
+    /// declaration's unit and node, has an invariant (design 937).
+    Record { unit: usize, decl: u32, how: How },
     /// A `json.decode` whose type holds type parameter `p` of the holder:
     /// each instance decodes `p`'s argument (decision TL-11e).
     DecodeParam(ParamId),
@@ -623,6 +628,18 @@ pub(crate) enum Reach {
     Proved(Option<crate::items::Item>),
 }
 
+/// How a [`Reach::Record`] runs the clause.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum How {
+    /// At a site not proved: a false clause traps `Contract`.
+    Checked,
+    /// In a call of the constructor, named as a value.
+    Taken,
+    /// In a decode or a generator: a false clause is an error, or another
+    /// draw, and only what the clause calls can trap.
+    Decoded,
+}
+
 impl Reach {
     /// Whether only `agl api` reads it: `agl check` reads the items,
     /// methods and function values for E0260, and lowering the items
@@ -637,6 +654,7 @@ impl Reach {
                 | Reach::EscapeCall { .. }
                 | Reach::Escaped { .. }
                 | Reach::EscapedAll { .. }
+                | Reach::Record { .. }
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
                 | Reach::BoundDispatch { .. }
@@ -890,6 +908,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.settle_dispatch_facts();
         let judged = self.out.len();
         self.settle_refine_sites();
+        self.invariant_reach();
         self.settle_api_reach();
         #[cfg(test)]
         tests::record_nones(&self.tab);
@@ -968,6 +987,9 @@ pub(crate) struct Facts {
     pub(crate) test_methods: HashMap<u32, String>,
     /// Each node that names a constructor: the type it builds.
     pub(crate) ctors: HashMap<u32, Ty>,
+    /// Each of those named as a value rather than called, of a type with an
+    /// invariant (design 937).
+    pub(crate) ctor_values: HashSet<u32>,
     /// Each integer and float literal's type, settled after the file.
     pub(crate) lits: HashMap<u32, Ty>,
     /// Each node that names a std member the checker types (design 031):
@@ -978,6 +1000,10 @@ pub(crate) struct Facts {
     /// its callee: one entry per `requires` clause, in declaration order,
     /// whether the call proves it, so its check is dropped (design 436).
     pub(crate) proved: HashMap<u32, Box<[bool]>>,
+    /// Each constructor call, record update, assignment and call with a
+    /// `mut` place that makes or changes a record with an invariant: what
+    /// it checks (design 937).
+    pub(crate) invariants: HashMap<u32, Checks>,
     /// Each `old(e)` call of an `ensures` clause, and each `result` there
     /// that names the result (DOC-SPEC 12; OL-2): lowering reads these.
     pub(crate) old_calls: HashSet<u32>,
@@ -1058,6 +1084,19 @@ impl Facts {
     /// `-`), a refinement as its base.
     pub(crate) fn arith_ty(&self, n: u32) -> Option<&Ty> {
         self.arith.get(&n).or_else(|| self.ops.get(&n))
+    }
+
+    /// Each callee of a call that makes a value of its type argument out of
+    /// JSON or by drawing it: `json.decode<T>` and `t.forall<T>`. In no
+    /// order.
+    pub(crate) fn makers(&self) -> impl Iterator<Item = u32> {
+        let decodes = (self.std.iter())
+            .filter(|(_, f)| f.owner == "json" && f.name == "decode" && !f.method)
+            .map(|(&n, _)| n);
+        let draws = (self.test_methods.iter())
+            .filter(|(_, m)| *m == "forall")
+            .map(|(&n, _)| n);
+        decodes.chain(draws)
     }
 
     /// Whether arithmetic expression `n` checks that its integer result
@@ -1617,6 +1656,7 @@ impl Walk<'_, '_> {
                 SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl if pk == SyntaxKind::File => {
                     Expect::None
                 }
+                SyntaxKind::TypeDecl if clause_of(&self.ast, n).is_some() => Expect::None,
                 SyntaxKind::FnDecl
                 | SyntaxKind::ConstDecl
                 | SyntaxKind::BenchDecl
@@ -1631,6 +1671,10 @@ impl Walk<'_, '_> {
                         _ => Expect::Discard,
                     }
                 }
+                SyntaxKind::Clause => Expect::None,
+                _ => return None,
+            },
+            SyntaxKind::TypeDecl => match kind {
                 SyntaxKind::Clause => Expect::None,
                 _ => return None,
             },
@@ -1968,10 +2012,26 @@ impl Walk<'_, '_> {
                 }
                 self.fns.push((n, FnCx::Other));
             }
+            // The clause of a type reads its fields (DOC-SPEC 12).
+            SyntaxKind::TypeDecl => {
+                if let Some(rec) = self.ast.node_of(n, SyntaxKind::RecordDef) {
+                    for p in self.ast.nodes(rec) {
+                        let written = self
+                            .ast
+                            .nodes(p)
+                            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type));
+                        let ty = written.map_or(Ty::Unknown, |c| self.env.lower(&self.scope, c));
+                        if let Some(&id) = self.res.binds.get(&p) {
+                            self.bindings.insert(id, ty);
+                        }
+                    }
+                }
+                self.fns.push((n, FnCx::Other));
+            }
             SyntaxKind::BenchDecl => self.fns.push((n, FnCx::Bench)),
             SyntaxKind::ConstDecl => self.fns.push((n, FnCx::Other)),
             SyntaxKind::Clause => {
-                if self.ast.has_keyword(n, Keyword::Ensures) {
+                if self.fn_ensures(n) {
                     self.ensures += 1;
                 }
             }
@@ -2182,6 +2242,17 @@ impl Walk<'_, '_> {
             }
         }
         None
+    }
+
+    /// Whether the clause `n` whose frame opens or closes is a function's
+    /// `ensures`, where `result` and `old` have a meaning: they have none
+    /// in a type's.
+    fn fn_ensures(&self, n: u32) -> bool {
+        self.ast.has_keyword(n, Keyword::Ensures)
+            && self
+                .frames
+                .last()
+                .is_none_or(|f| f.kind != Some(SyntaxKind::TypeDecl))
     }
 
     /// `contract-clause-not-pure` at the first name in `requires` or
@@ -2573,7 +2644,7 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::Clause => {
                 self.clause_purity(n);
-                if self.ast.has_keyword(n, Keyword::Ensures) {
+                if self.fn_ensures(n) {
                     self.ensures = self.ensures.saturating_sub(1);
                 }
                 self.default_lits();
@@ -7688,8 +7759,10 @@ impl Walk<'_, '_> {
             .env
             .interval_at
             .and_then(|(u, at)| (u == self.unit).then_some(at));
+        let sites = self.invariant_sites();
         // A file with nothing to prove builds no prover.
         if !proofs.is_empty()
+            || !sites.is_empty()
             || !self.div_sites.is_empty()
             || !self.req_sites.is_empty()
             || !self.arith_sites.is_empty()
@@ -7701,19 +7774,21 @@ impl Walk<'_, '_> {
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
             let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
+            let invariants = prover.invariants(sites, &mut found);
             let fits = prover.fits(&self.arith_sites, &abs_callees);
             let operands = prover.guarded(&self.div_sites, &shift_callees);
             let known = prover.known(&operands);
             let answer = query.map(|at| prover.query(at));
             self.facts.interval = answer;
             self.facts.proved.extend(proved);
+            self.facts.invariants = invariants;
             self.facts.fits.extend(fits);
             self.facts.known.extend(known);
             if self.env.api {
                 for (at, callee) in all_proved {
                     let item = match callee {
                         interval::Callee::Fn(it) => Some(it),
-                        interval::Callee::Std(_) => None,
+                        interval::Callee::Std(_) | interval::Callee::Record(..) => None,
                     };
                     self.push_reach(self.ast.span(at), Reach::Proved(item));
                 }

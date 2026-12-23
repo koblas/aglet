@@ -2470,6 +2470,15 @@ impl<'p> Interp<'p> {
         }
     }
 
+    /// Whether a record made of `fields` holds its invariant `h` (DOC-SPEC
+    /// 12, "Type invariants"). A trap in the clause passes on.
+    pub(crate) fn holds(&mut self, h: &agl_ir::Holds, fields: &[Value], loc: Loc) -> Eval<bool> {
+        match self.call(h.func, fields.to_vec(), &[], loc, &[])? {
+            Value::Bool(b) => Ok(b),
+            _ => internal("an invariant that is no `Bool`"),
+        }
+    }
+
     /// `Ok(v)` or `Err(e)`.
     pub(crate) fn result(&self, r: Result<Value, Value>) -> Value {
         let ty = self.prog.prelude.result;
@@ -2831,10 +2840,11 @@ fn broken(
     if let Some(r) = result {
         parts.push(format!("result = {r}"));
     }
+    let what = c.broken(clause);
     if parts.is_empty() {
-        format!("`{}` is false", clause.text)
+        what
     } else {
-        format!("`{}` is false; {}", clause.text, parts.join(", "))
+        format!("{what}; {}", parts.join(", "))
     }
 }
 

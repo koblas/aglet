@@ -1,0 +1,13 @@
+module app
+
+// A constant whose invariant is false only when it is evaluated.
+type Name = { text: String, len: Int }
+  ensures text.len() == len
+
+let good: Name = Name(text: "four", len: 4)
+
+let bad: Name = Name(text: "four", len: 5)
+
+pub fn total() -> Int {
+  good.len + bad.len
+}

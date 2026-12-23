@@ -10,7 +10,7 @@ use super::float::float_const;
 use super::helper::Helper;
 use super::{Fn, MAX_DEPTH, Module, R, Site, V, no, text_at};
 use agl_ir::pattern::{NfaInst, Pattern};
-use agl_ir::{Codec, CodecId, FloatTy, Loc, Refine, Shape, ValTy};
+use agl_ir::{Codec, CodecId, FloatTy, Holds, Loc, Refine, Shape, ValTy};
 
 /// The opcodes of a pattern table, as the table in `agl-rt`'s
 /// `pattern.rs` module docs names them (its `OP_*` constants).
@@ -202,7 +202,9 @@ impl Module<'_> {
                 ty: self.prog.prelude.option,
                 args: vec![at(some)?],
             },
-            Codec::Record { ty, targs, fields } => named(ty, targs, vec![fields], &mut at)?,
+            Codec::Record {
+                ty, targs, fields, ..
+            } => named(ty, targs, vec![fields], &mut at)?,
             Codec::Newtype { ty, targs, inner } => {
                 named(ty, targs, vec![std::slice::from_ref(inner)], &mut at)?
             }
@@ -1074,7 +1076,12 @@ impl Fn<'_, '_> {
                 self.br(&done);
                 self.start(&done);
             }
-            (Codec::Record { ty, fields, .. }, ValTy::Named { .. }) => {
+            (
+                Codec::Record {
+                    ty, fields, holds, ..
+                },
+                ValTy::Named { .. },
+            ) => {
                 let fields = fields.clone();
                 let info = self.m.type_info(*ty)?;
                 let Shape::Record(names) = &info.shape else {
@@ -1083,6 +1090,9 @@ impl Fn<'_, '_> {
                 self.jd_expect("%n", Want::Object, 0, fail)?;
                 let tys = self.m.fields(t, None)?;
                 let vals = self.jd_fields(names, &fields, &tys, fail)?;
+                if let Some(h) = holds {
+                    self.jd_holds(h, names, &vals, fail)?;
+                }
                 let v = self.build(t, None, &vals)?;
                 self.jd_store(&v)?;
             }
@@ -1147,6 +1157,101 @@ impl Fn<'_, '_> {
             }
             _ => return refuse(self),
         }
+        Ok(())
+    }
+
+    /// Runs invariant `h` over the decoded fields `vals` of a record,
+    /// named `names`: on a false clause fills `%err` with the values and
+    /// the clause; on that and on a trap in it, left pending for
+    /// [`Fn::json_read`] to raise, releases the fields and branches to
+    /// `fail` (design 937).
+    fn jd_holds(&mut self, h: &Holds, names: &[String], vals: &[V], fail: &str) -> R<()> {
+        self.m.func(h.func)?;
+        let mut args = Vec::with_capacity(vals.len());
+        for v in vals {
+            args.push(format!("{} {}", self.lty(&v.ty)?, v.op));
+        }
+        let (deep, go, ran) = (self.t(), self.label("jheld"), self.label("jran"));
+        let (caught, failed, broken, ok) = (
+            self.label("jcaught"),
+            self.label("jtrapped"),
+            self.label("jbroken"),
+            self.label("jholds"),
+        );
+        self.line(&format!("{deep} = call i1 @agl_rt_push(i32 %site)"));
+        self.line(&format!("br i1 {deep}, label %{failed}, label %{go}"));
+        self.start(&go);
+        let is = self.t();
+        self.line(&format!(
+            "{is} = invoke i1 @f{}({}) to label %{ran} unwind label %{caught}",
+            h.func,
+            args.join(", ")
+        ));
+        self.start(&caught);
+        let lp = self.t();
+        self.line(&format!("{lp} = landingpad {{ ptr, i32 }} catch ptr null"));
+        self.eh = true;
+        self.br(&failed);
+        self.start(&failed);
+        self.line("call void @agl_rt_set_pending()");
+        for v in vals {
+            self.release(v)?;
+        }
+        self.br(fail);
+        self.start(&ran);
+        self.line("call void @agl_rt_pop()");
+        self.line(&format!("br i1 {is}, label %{ok}, label %{broken}"));
+        self.start(&broken);
+        for (i, (name, v)) in names.iter().zip(vals).enumerate() {
+            let sep = if i == 0 { "" } else { ", " };
+            self.jd_say(&format!("{sep}{name} = "));
+            self.jd_show(v)?;
+        }
+        self.jd_say(&h.broken());
+        for v in vals {
+            self.release(v)?;
+        }
+        self.br(fail);
+        self.start(&ok);
+        Ok(())
+    }
+
+    /// Adds constant `s` to the message in `%err`.
+    fn jd_say(&mut self, s: &str) {
+        let (p, n) = self.jconst(s.as_bytes());
+        self.line(&format!(
+            "call void @agl_rt_je_msg(ptr %err, ptr {p}, i64 {n})"
+        ));
+    }
+
+    /// Adds `v`'s text to the message in `%err`, `the value` when it is
+    /// over 60 bytes; a collection of [`UNSHOWN_ITEMS`] is not rendered.
+    fn jd_show(&mut self, v: &V) -> R<()> {
+        let done = self.label("jsaid");
+        let items = match v.ty {
+            ValTy::List(_) => Some(self.list_len(&v.op)),
+            ValTy::Map(..) | ValTy::Set(_) => {
+                let n = self.t();
+                self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {})", v.op));
+                Some(n)
+            }
+            _ => None,
+        };
+        if let Some(n) = items {
+            let (many, big, shown) = (self.t(), self.label("jmany"), self.label("jshow"));
+            self.line(&format!("{many} = icmp sge i64 {n}, {UNSHOWN_ITEMS}"));
+            self.line(&format!("br i1 {many}, label %{big}, label %{shown}"));
+            self.start(&big);
+            self.jd_say("the value");
+            self.br(&done);
+            self.start(&shown);
+        }
+        let shown = self.printed(v)?;
+        let p = self.spill(&shown)?;
+        self.line(&format!("call void @agl_rt_je_shown(ptr %err, ptr {p})"));
+        self.release(&shown)?;
+        self.br(&done);
+        self.start(&done);
         Ok(())
     }
 

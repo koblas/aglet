@@ -395,6 +395,7 @@ matches the `format-` prefix.
 | E0400 | assignment to, or `mut self` call on, an immutable binding | `name-binding-immutable` | `agl-check/src/scope.rs:check_place`, `agl-check/src/types/infer/member.rs:mut_receiver_at` | yes |
 | E0400 | assignment to, or `mut self` call on, a temporary value | `name-temporary-immutable` | `agl-check/src/scope.rs:check_place`, `agl-check/src/types/infer/member.rs:mut_receiver_at` | yes |
 | E0410 | one variable passed twice where one may change or take it | `call-arguments-overlapping` | `agl-check/src/types/infer/capture.rs:overlapping_mut`, `agl-check/src/types/infer/capture.rs:report_nested` | yes |
+| — | a record update that writes every field, so its base gives nothing | `call-update-rest-unused` | `agl-check/src/types/infer/update.rs:rest_unused` | yes |
 | E0420 | closure assigns to, or calls `mut self` on, a captured variable | `closure-capture-immutable` | `agl-check/src/scope.rs:check_place`, `agl-check/src/types/infer/member.rs:mut_receiver_at` | yes |
 | E0421 | closure captures a resource | `closure-resource-capture-forbidden` | `agl-check/src/types/infer/capture.rs:report_capture` | yes |
 | E0422 | resource held in a `var`, a list, a message, a plain record field or a type argument | `resource-storage-forbidden` | `agl-check/src/types/infer/capture.rs:head_arg_error`, `agl-check/src/types/infer/capture.rs:var_second_class`, `agl-check/src/types/infer/capture.rs:field_resource`, `agl-check/src/types/infer/capture.rs:iface_arg_resource`, `agl-check/src/types/infer/capture.rs:written_resource`, `agl-check/src/types/infer/capture.rs:element_second_class`, `agl-check/src/types/infer/capture.rs:impl_param_resource`, `agl-check/src/types/infer/capture.rs:type_arg_resource`, `agl-check/src/types/env.rs:head_arg_code` | yes |
@@ -420,6 +421,7 @@ matches the `format-` prefix.
 | E0624 | `select` guard is not pure | `select-guard-not-pure` | `agl-check/src/types/infer/select.rs:guard_purity` | yes |
 | E0700 | value not proved to lie in its refinement | `contract-refinement-not-proved` | `agl-check/src/types/infer.rs:written_back`, `agl-check/src/types/infer/interval.rs:e0700` | yes |
 | E0701 | call makes a `requires` clause certainly false | `contract-requires-violated` | `agl-check/src/types/infer/interval.rs:e0701` | yes |
+| — | a record's `ensures` certainly false where its value is made or changed | `contract-invariant-violated` | `agl-check/src/types/infer/interval/invariant.rs:violated` | yes |
 | E0702 | `matching` pattern outside the subset or too large | `contract-matching-pattern-invalid` | `agl-check/src/types/refine_decl.rs:pattern` | yes |
 | E0710 | integer divisor may be zero | `contract-divisor-zero` | `agl-check/src/types/refine_decl.rs:fault_diagnostic`, `agl-check/src/types/infer/interval.rs:divisors` | yes |
 | E0720 | impure expression in a contract | `contract-clause-not-pure` | `agl-check/src/types/infer.rs:clause_purity` | yes |

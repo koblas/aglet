@@ -1,0 +1,22 @@
+module m
+
+// DOC-SPEC 2: `TypeDecl = … "=" TypeDef [ Invariant ]`, the clause on the
+// next line, after a comment, or on the same line.
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Same = { n: Int } ensures n > 0
+
+type Pair<T> = {
+  left: List<T>,
+  right: List<T>,
+}
+  // The two grow together.
+
+  ensures left.len() == right.len()
+    && left.len() < 100
+
+resource type Held = { n: Int }
+  ensures n >= 0
+
+fn after() -> Int { 1 }

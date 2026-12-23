@@ -243,7 +243,7 @@ A trap is a bug found at run time. This list of kinds is complete.
 | Kind | Raised when |
 | --- | --- |
 | `Assertion` | An `assert` condition is false |
-| `Contract` | A `requires` or `ensures` clause is false at run time |
+| `Contract` | A `requires` or `ensures` clause of a function, or the `ensures` of a record type, is false at run time |
 | `Todo` | A `todo` is reached |
 | `OutOfMemory` | An allocation fails or a configured heap limit is passed |
 | `StackOverflow` | Call depth passes the configured limit |

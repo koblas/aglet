@@ -68,6 +68,9 @@ does: you write `25` again, or check the value with `Percent.of` as
 `sale_price` does. A call with a negative price, `discounted(-200, 25)`, is
 `contract-requires-violated`.
 
+A record type takes an `ensures` clause too, over its fields:
+[A record's `ensures`](../language/contracts.md#a-records-ensures).
+
 The full rules are in [Contracts and refinements](../language/contracts.md).
 
 Next: [Tasks](11-tasks.md)

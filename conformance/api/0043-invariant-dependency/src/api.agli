@@ -1,0 +1,17 @@
+module app
+
+pub fn any<T: Json>(text: String, like: T) -> Bool
+  traps Assertion, Contract, Todo
+
+pub fn assigned(s: mut shapes.Span, n: Int)
+  traps Assertion, Contract, Todo
+
+pub fn built(a: Int; b: Int) -> shapes.Span
+  traps Assertion, Contract, Todo
+
+pub fn decoded(text: String) -> Bool
+  traps Assertion, Contract, Todo
+
+@notrap
+pub fn made() -> shapes.Span
+  traps Assertion, Contract, Todo

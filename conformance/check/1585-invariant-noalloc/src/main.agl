@@ -1,0 +1,93 @@
+module app
+
+// DOC-SPEC 10, "Allocation contract": a clause that is not proved runs in
+// the marked function.
+pub type Span = { low: Int, high: Int }
+  ensures ordered(low, than: high)
+
+fn ordered(n: Int; than: Int) -> Bool {
+  n <= than
+}
+
+pub type Even = { n: Int }
+  ensures n % 2 == 0
+
+pub type Names = { all: List<String>, first: String }
+  ensures all != [first]
+
+// The clause makes a record whose own clause allocates.
+pub type Pair = { names: List<String>, a: String }
+  ensures Names(all: names, first: a).first == a
+
+pub type Chain = { value: Int, next: Option<Chain> }
+
+@noalloc
+fn same<T>(x: T) -> Bool {
+  let kept = Some(x)
+  return kept.is_some()
+}
+
+// Allocates only where `T` makes a recursive value.
+pub type Held<T> = { v: T, on: Bool }
+  ensures on == same(v)
+
+@noalloc
+pub fn made(a: Int; b: Int) -> Span {
+  Span(low: a, high: b)
+}
+
+// Each record on the path is one report.
+@noalloc
+pub fn assigned(s: mut Names, name: String) {
+  s.first = name
+}
+
+@noalloc
+fn reset(n: mut Int) {
+  n = 0
+}
+
+@noalloc
+pub fn passed(s: mut Span) {
+  reset(mut s.low)
+}
+
+@noalloc
+pub fn nested(p: mut Pair, name: String) {
+  p.a = name
+}
+
+// A call that is not marked is one report, whatever it changes.
+fn plain(n: mut Int) {
+  n = 1
+}
+
+@noalloc
+pub fn once(s: mut Span) {
+  plain(mut s.low)
+}
+
+@noalloc
+pub fn held(n: Int; on: Bool) -> Held<Int> {
+  Held(v: n, on: on)
+}
+
+@noalloc
+pub fn chained(c: Chain; on: Bool) -> Held<Chain> {
+  Held(v: c, on: on)
+}
+
+// This clause allocates nothing.
+@noalloc
+pub fn even(n: Int) -> Even {
+  Even(n)
+}
+
+// The clause has its own report, and no site of it another.
+pub type Bad = { name: String }
+  ensures f"{name}!"
+
+@noalloc
+pub fn bad(name: String) -> Bad {
+  Bad(name)
+}

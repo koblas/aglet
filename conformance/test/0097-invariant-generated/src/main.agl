@@ -1,0 +1,61 @@
+module app
+
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Outer<T> = { items: List<T>, cap: Int, span: Span }
+  ensures items.len() <= cap
+
+pub fn width(s: Span) -> Bool
+  ensures result
+{
+  s.low <= s.high
+}
+
+// A clause that overflows for some values: no program can build those.
+pub type Near = { low: Int, high: Int }
+  ensures high - low >= 0
+
+// Few values of a large size satisfy it, many of a small one.
+pub type Window = { start: Natural, len: Natural }
+  ensures start + len <= 100
+
+// Ten records inside each other, each clause over its own field: a draw a
+// clause refuses keeps the record inside, or this would never end.
+pub type Chain0 = { n: Int, inner: Chain1 }
+  ensures n % 5 == 0
+
+pub type Chain1 = { n: Int, inner: Chain2 }
+  ensures n % 5 == 0
+
+pub type Chain2 = { n: Int, inner: Chain3 }
+  ensures n % 5 == 0
+
+pub type Chain3 = { n: Int, inner: Chain4 }
+  ensures n % 5 == 0
+
+pub type Chain4 = { n: Int, inner: Chain5 }
+  ensures n % 5 == 0
+
+pub type Chain5 = { n: Int, inner: Chain6 }
+  ensures n % 5 == 0
+
+pub type Chain6 = { n: Int, inner: Chain7 }
+  ensures n % 5 == 0
+
+pub type Chain7 = { n: Int, inner: Chain8 }
+  ensures n % 5 == 0
+
+pub type Chain8 = { n: Int, inner: Chain9 }
+  ensures n % 5 == 0
+
+pub type Chain9 = { n: Int, inner: Chain10 }
+  ensures n % 5 == 0
+
+pub type Chain10 = { n: Int }
+  ensures n % 5 == 0
+
+// The clause names the trees inside, so a refused draw makes those again: past
+// a number of nodes thrown away a tree gets no more of them.
+pub type Tree = { n: Int, kids: List<Tree> }
+  ensures n % 10 == 0 && kids.len() <= 8

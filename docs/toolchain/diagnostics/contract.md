@@ -2,7 +2,7 @@
 
 # `contract` diagnostics
 
-The `contract` area covers `requires`, `ensures` and interval proofs. It has 8 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `contract` area covers `requires`, `ensures` and interval proofs. It has 9 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `contract-impl-requires-forbidden` { #contract-impl-requires-forbidden }
 
@@ -52,6 +52,18 @@ At each call to a function of the package, the checker evaluates the callee's `r
 
 **Look it up.** `agl explain contract-requires-violated`
 
+## `contract-invariant-violated` { #contract-invariant-violated }
+
+a record's `ensures` clause is certainly false where the value is made or changed
+
+A record type may state a fact about its fields, `type Span = { low: Int, high: Int } ensures low <= high`. It is checked wherever a value of the type is made or changed: a constructor call, a record update, an assignment to a field at any depth, and a call that took the value, or part of it, as `mut`. At each of these the checker evaluates the clause under the interval rules: a field just written has its value's interval, and any other field has its type's range. A clause that no value the fields can hold makes true is an error. A clause that is proved is not run; any other is checked at run time, and a false one is a `Contract` trap.
+
+**Example.** `Span(low: 5, high: 1)`, or `s.count = -1` where the type of `s` ends in `ensures count >= 0`.
+
+**Fix.** pass values the clause allows, or guard the site, as in `if a <= 10 { Span(low: a, high: 10) } else { … }`. When two fields change together, write both at once, `s = Span(low: a, high: b)`, since each assignment is checked on its own.
+
+**Look it up.** `agl explain contract-invariant-violated`
+
 ## `contract-matching-pattern-invalid` { #contract-matching-pattern-invalid }
 
 `matching` pattern outside the subset
@@ -80,7 +92,7 @@ Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must
 
 `@noalloc` function allocates
 
-A function or method marked `@noalloc` does not allocate, in its body or its `requires` and `ensures` clauses. These allocate: a list literal, the empty one included; an f-string with a placeholder; a closure that captures a binding; a value of a recursive sum type, as built (`Some(c)` allocates when `c`'s type holds an `Option` of itself); a call of a function or method not marked `@noalloc`, and a call through a function value, an interface or a bound; an operator that runs an `impl` method not marked; and a `for` over a `Seq`. A call of a marked function allocates nothing here: its own body is checked. The library marks the reads that never allocate (`len`, `is_empty` and `get` on the collections and text, `abs`, `min`, `max` and `pow` on `Int` and `Float`, and `Option` and `Result` queries such as `is_some` and `or`); any other library call allocates. `todo` and an `assert`'s message are built only on the way to a trap, and are not checked.
+A function or method marked `@noalloc` does not allocate, in its body or its `requires` and `ensures` clauses. These allocate: a list literal, the empty one included; an f-string with a placeholder; a closure that captures a binding; a value of a recursive sum type, as built (`Some(c)` allocates when `c`'s type holds an `Option` of itself); a call of a function or method not marked `@noalloc`, and a call through a function value, an interface or a bound; an operator that runs an `impl` method not marked; a `for` over a `Seq`; and a record made or changed where its `ensures` is not proved, when that clause does one of these. A call of a marked function allocates nothing here: its own body is checked. The library marks the reads that never allocate (`len`, `is_empty` and `get` on the collections and text, `abs`, `min`, `max` and `pow` on `Int` and `Float`, and `Option` and `Result` queries such as `is_some` and `or`); any other library call allocates. `todo` and an `assert`'s message are built only on the way to a trap, and are not checked.
 
 **Example.** `@noalloc fn total(xs: List<Int>) -> Int { xs.reverse().len() }`, or `@noalloc fn show(n: Int) -> String { f"{n}" }`.
 
@@ -92,7 +104,7 @@ A function or method marked `@noalloc` does not allocate, in its body or its `re
 
 `@notrap` function can trap
 
-A function or method marked `@notrap` cannot raise an `Assertion`, `Contract`, `Todo` or `Overflow` trap, in itself or in anything it calls. These are errors in it: an `assert`; a `todo`; a `+`, `-`, `*`, `/` or negation on integers whose result is not proved to fit its type; a `requires` or `ensures` clause of its own; a call of a function or method not marked `@notrap`, and a call through a function value, an interface, a bound or a union; an operator or an f-string placeholder that runs an `impl` method not marked; a `for` over a `Seq`; and any use that may run code the compiler does not check, of a dependency that is not loaded or a library type it does not model. No library function is marked yet, so every library call is an error. A call of a marked function is accepted: its own body is checked. `OutOfMemory` and `StackOverflow` are outside the promise, so allocation and recursion are accepted.
+A function or method marked `@notrap` cannot raise an `Assertion`, `Contract`, `Todo` or `Overflow` trap, in itself or in anything it calls. These are errors in it: an `assert`; a `todo`; a `+`, `-`, `*`, `/` or negation on integers whose result is not proved to fit its type; a `requires` or `ensures` clause of its own; a record made or changed where its `ensures` is not proved; a call of a function or method not marked `@notrap`, and a call through a function value, an interface, a bound or a union; an operator or an f-string placeholder that runs an `impl` method not marked; a `for` over a `Seq`; and any use that may run code the compiler does not check, of a dependency that is not loaded or a library type it does not model. No library function is marked yet, so every library call is an error. A call of a marked function is accepted: its own body is checked. `OutOfMemory` and `StackOverflow` are outside the promise, so allocation and recursion are accepted.
 
 **Example.** `@notrap fn next(n: Int) -> Int { n + 1 }`.
 

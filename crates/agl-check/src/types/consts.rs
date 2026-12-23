@@ -3,7 +3,9 @@
 //! calls (spec section 5, "Constants"; designs 029 and 035).
 //!
 //! One node per constant of the package, module-level and `impl` ones
-//! alike, and one per function and method; an edge for each constant or
+//! alike, one per function and method, and one per type a value is checked
+//! against, a refinement or a record with an invariant; an edge for each
+//! such check that runs, for each constant or
 //! function a body names, each method a call dispatches to (every package
 //! impl's, through an interface), and each function named as a value, as
 //! the type pass recorded them. The check is static: a read on a branch
@@ -29,7 +31,8 @@
 //! constant's own E0263.
 
 use super::env::fit_params;
-use super::infer::decode_refines;
+use super::infer::{How, decode_refines};
+use super::invariant::clause_of;
 use super::{Def, Env, ParamId, Reach, Ty};
 use crate::items::ItemKind;
 use agl_syntax::diag::Related;
@@ -52,8 +55,10 @@ struct Node {
     constant: bool,
     /// A `foreign fn`: no body, so no edges of its own.
     foreign: bool,
-    /// A refinement's `TypeDecl`: its `R.of` reads the constants in its
-    /// bounds and its base's (decision TL-11).
+    /// A `TypeDecl` a value is checked against: a refinement's, whose `R.of`
+    /// reads the constants in its bounds and its base's (decision TL-11),
+    /// or a record's with an invariant, whose clause runs at each site not
+    /// proved, in the constructor as a value and in a decode (design 937).
     refine: bool,
 }
 
@@ -292,7 +297,8 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
                     (false, true)
                 }
                 Some(SyntaxKind::TypeDecl) => {
-                    if ast.node_of(n, SyntaxKind::RefineDef).is_some()
+                    if (ast.node_of(n, SyntaxKind::RefineDef).is_some()
+                        || clause_of(&ast, n).is_some())
                         && let Some(t) = ast.upper(n)
                     {
                         nodes.push(Node {
@@ -421,6 +427,16 @@ fn edges(
                     }
                     to.into_iter().collect()
                 }
+                // A call through a function value may run a constructor that
+                // is named as one, and so its type's clause.
+                Reach::Record { unit, decl, how } => {
+                    let to = index.get(&(*unit, *decl)).copied();
+                    if *how == How::Taken {
+                        taken_refines.extend(to);
+                        continue;
+                    }
+                    to.into_iter().collect()
+                }
                 // A member named as a value (`H.make`) runs only through a
                 // call through a function value (decision TL-11k).
                 Reach::Method {
@@ -532,8 +548,8 @@ struct Instance {
 }
 
 /// A type argument of an [`Instance`]: its parameter, and what a decode
-/// of it reaches: refinements, by declaration, and type parameters of
-/// the instance's holder.
+/// of it reaches: refinements and records with an invariant, by
+/// declaration, and type parameters of the instance's holder.
 struct InstanceArg {
     param: ParamId,
     refines: Vec<(usize, u32)>,
@@ -544,11 +560,13 @@ struct InstanceArg {
 
 impl InstanceArg {
     fn new(env: &Env<'_>, param: ParamId, ty: Ty) -> Self {
-        let (refines, params) = decode_refines(env, ty.clone());
+        let mut held = decode_refines(env, ty.clone());
+        let records = held.records.iter().filter_map(|t| env.invariant(t));
+        held.refines.extend(records.map(|i| (i.unit, i.decl)));
         InstanceArg {
             param,
-            refines,
-            params,
+            refines: held.refines,
+            params: held.params,
             ty,
         }
     }
@@ -1010,7 +1028,12 @@ fn foreign_path(nodes: &[Node], path: &[(usize, bool)]) -> String {
             }
         } else if named < PATH_NAMES {
             named += 1;
-            let (verb, then) = lead(before(i));
+            let (verb, then) = match lead(before(i)) {
+                ("calls", then) if nodes.get(k).is_some_and(|n| n.refine) => {
+                    ("checks a value against", then)
+                }
+                lead => lead,
+            };
             text.push_str(&format!("{verb} `{}`{then}, which ", name(k)));
         } else {
             more = true;

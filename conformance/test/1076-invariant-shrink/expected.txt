@@ -1,0 +1,16 @@
+FAIL  app.test_shrunk
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:5:32: t.check: too high
+      src/main_test.agl:5:3: t.forall: failed for Span(low: 0, high: 10) after 12 shrinks
+FAIL  app.test_none
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:10:3: t.forall: no value of `Never1` found
+FAIL  app.test_budget
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:16:38: t.check: too many
+      src/main_test.agl:16:3: t.forall: failed for [Big(5000), Big(5000), Big(5000), Big(18014398509481984), Big(5515), Big(7036), Big(9223372036854775807), Big(9223372036854775807)] after 27 shrinks
+FAIL  app.test_deep
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:20:3: t.forall: no value of `Deep0` found
+
+4 tests: 0 passed, 4 failed

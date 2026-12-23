@@ -1174,12 +1174,25 @@ pub extern "C" fn agl_rt_jd_refine_int(
 /// 60)` gives it (design 814, BK-85). `None` is a text known to be over
 /// 60 bytes without rendering it.
 fn refine_failed(me: &mut JErr, shown: Option<&[u8]>, name: &[u8]) {
+    put_shown(me, shown);
+    me.msg.extend(b" is not a ");
+    me.msg.extend(name);
+}
+
+/// Adds a value's `string.debug` text to the message, cut as
+/// [`refine_failed`] cuts it.
+fn put_shown(me: &mut JErr, shown: Option<&[u8]>) {
     match shown {
         Some(s) if s.len() <= 60 => me.msg.extend(s),
         _ => me.msg.extend(b"the value"),
     }
-    me.msg.extend(b" is not a ");
-    me.msg.extend(name);
+}
+
+/// Adds to the message of `e` a field's value, whose `string.debug` text is
+/// `shown`, for a record whose invariant is false (design 937).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_je_shown(e: *mut JErr, shown: *const Str) {
+    put_shown(jerr(e), Some(crate::sys::bytes(shown)));
 }
 
 /// A refinement check failed on a value whose `string.debug` text is

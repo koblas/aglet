@@ -1,0 +1,38 @@
+module app
+
+pub type Box<T> = { items: List<T>, cap: Int }
+  ensures items.len() <= cap
+
+pub opaque type Secret
+
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub fn assigned(s: mut Span, n: Int)
+  traps Contract
+
+pub fn built(a: Int; b: Int) -> Span
+  traps Contract
+
+pub fn decoded(text: String) -> Bool
+  traps Assertion
+
+pub fn pushed(b: mut Box<Int>, n: Int)
+  traps Contract
+
+pub fn secret(text: String) -> Bool
+
+pub fn spans(text: String) -> Bool
+
+pub fn strict(n: Int) -> Int
+  traps Assertion, Contract
+
+pub fn unit() -> Span
+
+wire
+
+pub opaque type Secret = { n: Int }
+  ensures n > 0
+
+type Strict = { n: Int }
+  ensures positive(n)

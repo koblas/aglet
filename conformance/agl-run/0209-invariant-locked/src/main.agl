@@ -1,0 +1,67 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11, "A trap inside `with`": the cell keeps the value as the body
+// left it, so a value whose invariant is false can be read there (decision
+// TI-1).
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+fn write_and_trap(n: mut Int; to: Int) {
+  n = to
+  assert to < 0, "after the change"
+}
+
+fn shown(io: Io, what: String, cell: task.Locked<Span>; r: Result<Result<(), Cancelled>, Trap>)
+  -> Result<(), Cancelled>
+{
+  let text = match r {
+    Ok(_) => "no trap",
+    Err(t) => t.message,
+  }
+  io.console.print(f"{what}: {text}")?
+  return io.console.print(f"  {string.debug(cell.read(io)?)}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+
+  // The assignment is made, and then judged.
+  let a = task.locked(io, Span(low: one, high: one + 1))
+  shown(
+    io,
+    "assigned",
+    a,
+    r: io.isolate(fn(inner) {
+      a.with(inner, fn(mut s) { s.low = one + 9 })
+    }),
+  )?
+
+  // The callee traps before the clause is judged.
+  let b = task.locked(io, Span(low: one, high: one + 1))
+  shown(
+    io,
+    "callee",
+    b,
+    r: io.isolate(fn(inner) {
+      b.with(inner, fn(mut s) { write_and_trap(mut s.low, to: one + 9) })
+    }),
+  )?
+
+  // A constructor that traps assigns nothing.
+  let c = task.locked(io, Span(low: one, high: one + 1))
+  shown(
+    io,
+    "constructor",
+    c,
+    r: io.isolate(fn(inner) {
+      c.with(inner, fn(mut s) { s = Span(low: one + 9, ..s) })
+    }),
+  )?
+
+  // A later change that makes the clause true again is accepted.
+  a.with(io, fn(mut s) { s.high = one + 20 })?
+  return io.console.print(string.debug(a.read(io)?))
+}

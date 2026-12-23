@@ -1,0 +1,4 @@
+module app.other
+
+pub type Bad = { n: Int }
+  ensures n > 0 && missing

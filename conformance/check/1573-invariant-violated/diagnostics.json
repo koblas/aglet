@@ -1,0 +1,422 @@
+[
+  {
+    "because": [
+      {
+        "message": "`5` is a literal",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 15
+          }
+        }
+      },
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "5",
+        "range": "5..=5"
+      },
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
+    "message": "this value makes `ensures low <= high` of `Span` false: `low` is 5 and `high` is 1 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `ensures` of `Span`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
+    "message": "this value makes `ensures n >= 1 && n <= 9` of `Level` false: `n` is 0 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "n >= 1 && n <= 9",
+      "for": "the `ensures` of `Level`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`10` is a literal",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "10",
+        "range": "10..=10"
+      }
+    ],
+    "message": "this assignment makes `ensures n >= 1 && n <= 9` of `Level` false: `n` is 10 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "n >= 1 && n <= 9",
+      "for": "the `ensures` of `Level`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 23
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
+    "message": "this assignment makes `ensures n >= 1 && n <= 9` of `Level` false: `n` is 0 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "n >= 1 && n <= 9",
+      "for": "the `ensures` of `Level`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`-1` is a literal",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "-1",
+        "range": "-1..=-1"
+      }
+    ],
+    "message": "this assignment makes `ensures top > 0` of `Outer` false: `top` is -1 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "top > 0",
+      "for": "the `ensures` of `Outer`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 31
+          }
+        }
+      },
+      {
+        "message": "the guard on line 32 proved 10 or more",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "n",
+        "range": "10.."
+      }
+    ],
+    "message": "this value makes `ensures n >= 1 && n <= 9` of `Level` false: `n` is 10.. here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "n >= 1 && n <= 9",
+      "for": "the `ensures` of `Level`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 33
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`2` is a literal",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 39
+          }
+        }
+      },
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 39,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 38,
+            "line": 39
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "2",
+        "range": "2..=2"
+      },
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
+    "message": "this value makes `ensures low <= high` of `Span` false: `low` is 2 and `high` is 1 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `ensures` of `Span`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 39
+      }
+    }
+  },
+  {
+    "because": [],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "n",
+        "range": "0.."
+      }
+    ],
+    "message": "this call makes `ensures n < 0` of `Below` false: `n` is 0.. here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "n < 0",
+      "for": "the `ensures` of `Below`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 52
+      }
+    }
+  },
+  {
+    "because": [],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [],
+    "message": "`ensures false` of `Nothing` is false for every value; fix the clause",
+    "needed": {
+      "clause": "false",
+      "for": "the `ensures` of `Nothing`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 62
+      }
+    }
+  }
+]

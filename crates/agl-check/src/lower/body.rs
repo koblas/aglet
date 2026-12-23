@@ -16,6 +16,10 @@ use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind}
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+mod invariant;
+
+pub(super) use invariant::{fields_read, record_fn};
+
 /// What every body of one file reads.
 pub(super) struct Cx<'a> {
     pub(super) ast: Ast<'a>,
@@ -1125,6 +1129,10 @@ impl<'c, 'a> Body<'c, 'a> {
             };
         }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&n)) {
+            // A record has a field, so its constructor here is a function.
+            if let Some(maker) = self.checked_maker(n, owner) {
+                return maker;
+            }
             return match self.construct(n, owner, Vec::new()) {
                 Expr::Construct {
                     ty, targs, variant, ..
@@ -1400,8 +1408,8 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The record update that writes the fields `args` over `base`, an
     /// `ArgRest`, by the record constructor at node `callee` (design 934).
-    /// The only maker of [`Expr::Update`]: what every new record owes, its
-    /// type's invariant among it, is checked on this result.
+    /// The only maker of [`Expr::Update`]. [`Self::call`] checks the type's
+    /// invariant on the result.
     fn record_update(&mut self, callee: u32, args: &[u32], base: u32) -> Expr {
         let facts = self.facts();
         let made = if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
@@ -1468,7 +1476,13 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// Call `n`, with the check of each record it makes or changes.
     fn call(&mut self, n: u32) -> Expr {
+        let value = self.bare_call(n);
+        self.checked_call(n, value)
+    }
+
+    fn bare_call(&mut self, n: u32) -> Expr {
         if let Some(e) = self.ensures_word(n) {
             return e;
         }
@@ -2305,7 +2319,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 };
                 let value = self.expr(v);
                 match self.place(p) {
-                    Some(place) => Stmt::Assign(place, value),
+                    Some(place) => self.checked_store(n, Stmt::Assign(place, value)),
                     None => Stmt::Expr(
                         self.unsupported(p, "internal error: an assignment place".into()),
                     ),

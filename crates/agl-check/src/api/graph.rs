@@ -16,22 +16,30 @@
 //! a dependency's type (a type parameter or an untyped value), can raise
 //! anything, and reaches foreign code when the manifest grants any
 //! package but the root. A constant is a node too: a function
-//! that names it reaches what its initializer names. A function marked
+//! that names it reaches what its initializer names. So is a record type
+//! with an invariant (design 937): a site that does not prove its clause can
+//! raise `Contract` and what the clause can; a decode, the latter. A decode
+//! of a type parameter reaches every such clause. A function marked
 //! `@notrap` raises nothing, by its own check (design 938), unless it uses
 //! code that check could not see, or calls one that does.
 
 use crate::Unit;
-use crate::types::{self, Def, Env, Reach};
+use crate::types::invariant::clause_of;
+use crate::types::{self, Def, Env, How, Reach};
 use agl_syntax::{Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
-/// A function or constant: its unit and its `FnDecl`, `ForeignDecl` or
-/// `ConstDecl` node.
+/// A function, a constant or a record type with an invariant: its unit and
+/// its `FnDecl`, `ForeignDecl`, `ConstDecl` or `TypeDecl` node.
 pub(crate) type FnId = (usize, u32);
 
 /// One node stands for every function taken as a value and every function
 /// holding a lambda: what a call through a function value may run.
 const VALUE_HUB: FnId = (usize::MAX, 1);
+
+/// One node stands for the clause of every record type with an invariant:
+/// what a decode of a type parameter may run.
+const DECODE_HUB: FnId = (usize::MAX, 2);
 
 /// The trap kinds a function can raise (spec section 9), as listed.
 /// `contract` is an `ensures`, a std contract, or what callees pass on;
@@ -124,6 +132,8 @@ pub(crate) fn build(
     // Calls that prove every `requires` clause of their callee.
     let mut proved: Edges = HashMap::new();
     let mut taken: HashSet<FnId> = HashSet::new();
+    // The record types with an invariant.
+    let mut clauses: Vec<FnId> = Vec::new();
     // The functions marked `@notrap`: the check accepted each, so none can
     // raise what the edges over-approximate (NT-8). `unsure` are those it
     // could not judge whole: a dependency they use is not loaded here.
@@ -172,6 +182,16 @@ pub(crate) fn build(
                     kind == Some(SyntaxKind::ForeignDecl) && ast.has_keyword(n, Keyword::Resource);
                 continue;
             }
+            // Its clause raises `Contract` as a `requires` does: at a site
+            // that does not prove it, and not in a decode.
+            if current.is_none() && clause_of(&ast, n).is_some() {
+                let id = (u, n);
+                fns.push((ast.span(n), id));
+                current = Some((n, id));
+                clauses.push(id);
+                own.entry(id).or_default().requires = true;
+                continue;
+            }
             let Some((_, id)) = current else { continue };
             let facts = own.entry(id).or_default();
             match kind {
@@ -185,7 +205,9 @@ pub(crate) fn build(
                 Some(SyntaxKind::Clause) if ast.has_keyword(n, Keyword::Requires) => {
                     facts.requires = true;
                 }
-                Some(SyntaxKind::Clause) if ast.has_keyword(n, Keyword::Ensures) => {
+                Some(SyntaxKind::Clause)
+                    if ast.has_keyword(n, Keyword::Ensures) && clauses.last() != Some(&id) =>
+                {
                     facts.contract = true;
                 }
                 _ => {}
@@ -247,6 +269,28 @@ pub(crate) fn build(
                     own.entry(VALUE_HUB).or_default().join(&dependency);
                     continue;
                 }
+                Reach::Record {
+                    unit,
+                    decl,
+                    how: How::Decoded,
+                } => {
+                    proved.entry(from).or_default().insert((*unit, *decl));
+                    continue;
+                }
+                Reach::Record { unit, decl, how } => {
+                    if *how == How::Taken {
+                        taken.insert((*unit, *decl));
+                    }
+                    vec![(*unit, *decl)]
+                }
+                // Each instance decodes its own type argument: any type of
+                // the package, or of a dependency.
+                Reach::DecodeParam(_) => {
+                    if deps {
+                        own.entry(from).or_default().join(&dependency);
+                    }
+                    vec![DECODE_HUB]
+                }
                 Reach::Open => {
                     if deps {
                         own.entry(from).or_default().join(&dependency);
@@ -259,13 +303,12 @@ pub(crate) fn build(
                     }
                     continue;
                 }
-                // `R.of` and a decode run no package code; an instance's
+                // `R.of` runs no package code; an instance's
                 // call is its `Item` site, and a proof qualifies one.
                 // The escaped set is the constant pass's (decision TL-11p).
                 Reach::Escaped { .. }
                 | Reach::EscapedAll { .. }
                 | Reach::Refine { .. }
-                | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
                 | Reach::BoundDispatch { .. }
                 | Reach::Proved(_) => continue,
@@ -274,6 +317,7 @@ pub(crate) fn build(
         }
     }
     edges.entry(VALUE_HUB).or_default().extend(taken);
+    proved.entry(DECODE_HUB).or_default().extend(clauses);
     for (i, iface) in hubs.iter().enumerate() {
         let targets: Vec<FnId> = env
             .live_impls()

@@ -343,8 +343,9 @@ covers, and `@notrap` has [a section of its own](#functions-that-cannot-trap).
 `@noalloc` sits above a function or a method and states that it does
 not allocate, directly or through anything it calls. Building a `List`, an
 f-string, a closure that captures, a value of a recursive sum type and a call
-to a function not marked `@noalloc` all allocate. Each is
-`contract-allocation-forbidden`:
+to a function not marked `@noalloc` all allocate. A record whose
+[`ensures`](contracts.md#a-records-ensures) allocates does too, where the clause
+is not proved. Each is `contract-allocation-forbidden`:
 
 ```rust title="AGL, rejected"
 module app
@@ -481,9 +482,10 @@ A refined parameter or an `if` takes the place of the `assert`, and `next` is
 marked once its own addition is proved.
 
 A marked function has no `requires` or `ensures` clause: a caller can break the
-first, and the second is checked as the function returns. A call through a
-function value, an interface or a bound counts as able to trap, as does a `for`
-over a `Seq`. An operator or an f-string placeholder on a package type runs that
+first, and the second is checked as the function returns. A record made or
+changed in it needs its [`ensures`](contracts.md#a-records-ensures) proved
+there. A call through a function value, an interface or a bound counts as able
+to trap, as does a `for` over a `Seq`. An operator or an f-string placeholder on a package type runs that
 type's `impl` method, so the method is marked too. No library function is marked
 `@notrap` yet: every library call in a marked body is reported. Arithmetic on
 values of unknown size rarely passes, and that is the cost of the promise.

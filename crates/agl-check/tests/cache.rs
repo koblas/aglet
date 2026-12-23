@@ -513,6 +513,87 @@ fn an_edit_in_a_dependency_checks_as_from_scratch() {
     });
 }
 
+/// What a site proves of an invariant rests on the clause, in another file:
+/// a kept proof must not outlive an edit of it (design 937).
+#[test]
+fn an_edit_of_an_invariant_judges_its_sites_again() {
+    deep(|| {
+        let mut files = small(&[
+            (
+                "src/spans/spans.agl",
+                "module app.spans\n\npub type Span = { low: Int, high: Int }\n  ensures low <= high\n",
+            ),
+            (
+                "src/main.agl",
+                "module app\n\nimport app.spans\n\npub fn unit() -> spans.Span {\n  spans.Span(low: 0, high: 1)\n}\n\npub fn moved(s: mut spans.Span; to: Int) {\n  s.low = to\n}\n",
+            ),
+        ]);
+        let mut saved = Vec::new();
+        same("the start", &|| build(&files), &mut saved);
+        assert_eq!(same("no edit", &|| build(&files), &mut saved).0, 0);
+        let spans = "src/spans/spans.agl";
+        edit(
+            &mut files,
+            spans,
+            "low <= high",
+            "low + 1 < high || low == high * high",
+        );
+        same("no longer proved", &|| build(&files), &mut saved);
+        edit(
+            &mut files,
+            spans,
+            "low + 1 < high || low == high * high",
+            "low > high",
+        );
+        same("now false", &|| build(&files), &mut saved);
+        edit(&mut files, spans, "low > high", "low > missing");
+        same("an error in the clause", &|| build(&files), &mut saved);
+        edit(&mut files, spans, "low > missing", "low <= high");
+        same("fixed", &|| build(&files), &mut saved);
+        assert!(lower_build(build(&files)).1.is_some());
+    });
+}
+
+/// What a clause reads or allocates is an error in the kept file of a
+/// constant or a marked function that runs it.
+#[test]
+fn an_edit_of_an_invariant_reaches_errors_in_kept_files() {
+    deep(|| {
+        far_error(
+            &[
+                (
+                    "src/span.agl",
+                    "module app\n\npub type Span = { low: Int, high: Int }\n  ensures low <= high\n",
+                ),
+                (
+                    "src/main.agl",
+                    "module app\n\nfn made(n: Int) -> Span {\n  Span(low: n, high: 9)\n}\n\nlet nested: Int = made(3).low\n",
+                ),
+            ],
+            "src/span.agl",
+            "low <= high",
+            "low <= high + nested",
+            "type-constant-cycle-forbidden",
+        );
+        far_error(
+            &[
+                (
+                    "src/spans/spans.agl",
+                    "module app.spans\n\npub type Names = { first: String, last: String }\n  ensures first != last\n",
+                ),
+                (
+                    "src/main.agl",
+                    "module app\n\nimport app.spans\n\n@noalloc\npub fn made(first: String; last: String) -> spans.Names {\n  spans.Names(first: first, last: last)\n}\n",
+                ),
+            ],
+            "src/spans/spans.agl",
+            "first != last",
+            "f\"{first}.\" != last",
+            "contract-allocation-forbidden",
+        );
+    });
+}
+
 /// A dependency that stops at its syntax says nothing of the root's
 /// results: those a signature edit left behind still go.
 #[test]

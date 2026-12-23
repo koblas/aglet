@@ -1,0 +1,21 @@
+module m
+
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Pair<T> = { left: List<T>, right: List<T> }
+  // They grow together.
+  ensures left.len() == right.len() // checked
+
+type Config = {
+  host: String,
+  port: Int,
+  retries: Int,
+  timeout: Int,
+  name: String,
+  path: String,
+  x: Int,
+}
+  ensures port > 0 && retries >= 0 && timeout > 0 && retries * timeout < 100000 && host.len() > 0
+
+fn f() -> Int { 1 }

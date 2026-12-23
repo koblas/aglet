@@ -1,0 +1,22 @@
+module m
+
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Pair<T> = { left: List<T>, right: List<T> }
+  // They grow together.
+  ensures left.len() == right.len() // checked
+
+// A clause past the line width breaks as a function's clause does.
+type Config = { port: Int, retries: Int, timeout: Int, name: String, path: String }
+  ensures port > 0 &&
+    retries >= 0 &&
+    timeout > 0 &&
+    retries * timeout < 100000 &&
+    name.len() > 0 &&
+    path.len() > 0
+
+resource type Held = { n: Int }
+  ensures n >= 0
+
+fn f() -> Int { 1 }

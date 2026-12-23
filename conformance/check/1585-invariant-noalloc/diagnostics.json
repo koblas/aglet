@@ -1,0 +1,225 @@
+[
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Span(…)` runs the `ensures ordered(low, than: high)` of `Span`, which is not proved here: it calls `ordered`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`made` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this assignment runs the `ensures all != [first]` of `Names`, which is not proved here: its list literal allocates, and `assigned` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`assigned` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call runs the `ensures ordered(low, than: high)` of `Span`, which is not proved here: it calls `ordered`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`passed` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this assignment runs the `ensures Names(all: names, first: a).first == a` of `Pair`, which is not proved here: it runs `ensures all != [first]`, and there its list literal allocates, and `nested` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`nested` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `plain`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`once` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 65
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 65
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Held(…)` builds, in `same`, a value of the recursive type `Option<Chain>`, which allocates, and `chained` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`chained` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 75
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 75
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Bool`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 88
+      }
+    }
+  }
+]

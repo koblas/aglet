@@ -1,0 +1,45 @@
+module app
+
+pub type Span = { low: Int, high: Int }
+  ensures low < high
+
+pub type Never1 = { n: Int }
+  ensures n != n
+
+pub type Big = { n: Int }
+  ensures n >= 5_000
+
+// Ten records inside each other, each clause over the next one as well: each
+// is drawn again with the one around it, so the search gives up.
+pub type Deep0 = { n: Int, inner: Deep1 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep1 = { n: Int, inner: Deep2 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep2 = { n: Int, inner: Deep3 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep3 = { n: Int, inner: Deep4 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep4 = { n: Int, inner: Deep5 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep5 = { n: Int, inner: Deep6 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep6 = { n: Int, inner: Deep7 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep7 = { n: Int, inner: Deep8 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep8 = { n: Int, inner: Deep9 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep9 = { n: Int, inner: Deep10 }
+  ensures n % 5 == 0 && inner.n % 5 == 0
+
+pub type Deep10 = { n: Int }
+  ensures n % 5 == 0

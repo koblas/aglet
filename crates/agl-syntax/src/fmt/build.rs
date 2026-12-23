@@ -1015,6 +1015,12 @@ impl<'a> Builder<'a> {
                 self.push(if f.fields { Doc::HardLine } else { Doc::Line });
             }
             Layout::FnDecl => self.fn_child(f, kind),
+            // A record's invariant: its own line, indented once as a
+            // function's clause is; `leave` closes the indent.
+            Layout::Generic if f.kind == SyntaxKind::TypeDecl && kind == SyntaxKind::Clause => {
+                self.push(Doc::IndentOpen);
+                self.push(Doc::HardLine);
+            }
             Layout::Lambda if kind == SyntaxKind::Block => {
                 if f.arrow {
                     self.push(Doc::IndentClose);
@@ -1444,6 +1450,14 @@ impl<'a> Builder<'a> {
                 }
             }
             _ => {}
+        }
+        if f.kind == SyntaxKind::Clause
+            && self
+                .frames
+                .last()
+                .is_some_and(|p| p.kind == SyntaxKind::TypeDecl)
+        {
+            self.push(Doc::IndentClose);
         }
         if f.kind == SyntaxKind::Attribute {
             self.push(Doc::HardLine);

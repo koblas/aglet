@@ -1,0 +1,26 @@
+module app
+
+// An error beside the clause that leaves every field's type known: the
+// site is judged, and both are reported.
+type Priv = { n: Int }
+
+pub type Span = { low: Int, high: Int, x: Priv }
+  ensures low <= high
+
+pub fn beside() -> Int {
+  Span(low: 5, high: 1, x: Priv(1)).low
+}
+
+// One that leaves a field's type unknown: no site is judged.
+pub type Lost = { low: Int, high: Int, x: Missing }
+  ensures low <= high
+
+pub fn lost(l: mut Lost) {
+  l.low = 5
+  l.high = 1
+}
+
+@notrap
+pub fn lost_notrap(l: mut Lost, n: Int) {
+  l.low = n
+}
