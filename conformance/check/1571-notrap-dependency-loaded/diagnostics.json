@@ -1,0 +1,144 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "td.sql\nimport safe.ops\n\n@notrap\npub fn imported(b: Byte) -> Int {\n  ops.low(b)\n}\n\n// A dependency that loads hides nothing, and neither does a file that is\n// not in canonical form: the use of a value of unknown type is\n// contract-trap-forbidden (decision NT-11).\n@notrap\npub fn added(a: sql.Row; b: sql.Row) -> sql.Row {\n  a +",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` takes a value whose type the compiler does not know, so it can trap, and `added` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`added` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `<` takes a value whose type the compiler does not know, so it can trap, and `wider` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`wider` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `wider` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`wider` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 24
+      }
+    }
+  }
+]

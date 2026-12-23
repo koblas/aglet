@@ -1,0 +1,186 @@
+module app
+
+import std.time
+import safe.ops
+
+// DOC-SPEC 5, "No-trap contract": every function a `@notrap` function
+// calls is marked too, or the call is contract-trap-forbidden.
+fn plain(n: Int) -> Int { n }
+
+@notrap
+pub fn direct(n: Int) -> Int {
+  plain(n)
+}
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn whole(self) -> Int {
+    self.cents
+  }
+}
+
+@notrap
+pub fn method(m: Money) -> Int {
+  m.whole()
+}
+
+@notrap
+pub fn imported(n: Int) -> Int {
+  ops.plain(n)
+}
+
+// No library function is marked until #933 is ruled (decision NT-2).
+@notrap
+pub fn library(xs: List<Int>, n: Int8) -> Bool {
+  xs.len() == 0 && n.abs() == 0
+}
+
+// `raise` raises whatever kind it is given.
+@notrap
+pub fn again(trap: Trap) -> Int {
+  trap.raise()
+}
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+@notrap
+pub fn foreigner(n: Int) -> Int {
+  bound(n)
+}
+
+// A call through a function value counts as able to trap.
+pub type Ops = { run: fn(Int) -> Int }
+
+@notrap
+pub fn values(f: fn(Int) -> Int, o: Ops, n: Int) -> Bool {
+  f(n) == (o.run)(n)
+}
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+impl Sized for Money {
+  fn size(self) -> Int {
+    self.cents
+  }
+}
+
+@notrap
+pub fn bounded<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+@notrap
+pub fn through(m: Money) -> Int {
+  m.size()
+}
+
+pub type Low = | Low
+
+pub type High = | High
+
+impl Sized for Low {
+  fn size(self) -> Int { 0 }
+}
+
+impl Sized for High {
+  fn size(self) -> Int { 1 }
+}
+
+@notrap
+pub fn union(r: Result<Int, High | Low>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => e.size(),
+  }
+}
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money { self }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering { Equal }
+}
+
+impl Show for Money {
+  fn show(self) -> String { "money" }
+}
+
+@notrap
+pub fn operators(a: Money; b: Money) -> Bool {
+  a + b < b
+}
+
+@notrap
+pub fn added<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+@notrap
+pub fn later(a: time.Duration; b: time.Duration) -> time.Duration {
+  a + b
+}
+
+@notrap
+pub fn shown<T: Show>(m: Money, x: T, d: time.Duration) -> String { f"{m} {x} {d}" }
+
+// Pulling a `Seq` runs its closures.
+@notrap
+pub fn walked(xs: Seq<Int>) -> Int {
+  var last = 0
+  for x in xs {
+    last = x
+  }
+  return last
+}
+
+// The argument of an unmarked call is its own site.
+@notrap
+pub fn nested(n: Int) -> Int {
+  plain(n + 1)
+}
+
+// A refinement may have an `impl` of its own.
+pub type Names = List<Int> len 1..=3
+
+impl Show for Names {
+  fn show(self) -> String { "names" }
+}
+
+@notrap
+pub fn label(n: Names) -> String { f"{n}" }
+
+// A method form of an operator is a library call.
+@notrap
+pub fn summed(a: Int) -> Int {
+  a.add(1)
+}
+
+// A constant of function type is a function value.
+pub let run: fn(Int) -> Int = plain
+
+@notrap
+pub fn constant(n: Int) -> Int {
+  run(n)
+}
+
+fn done() {}
+
+@notrap
+pub fn deferred(n: Int) -> Int {
+  defer done()
+  return n
+}
+
+// `find_cause` is built in, and a call all the same.
+pub type Wrapped =
+  | Upstream(cause: Low)
+  | Plain
+
+@notrap
+pub fn causes(w: Wrapped) -> Option<Low> {
+  w.find_cause<Low>()
+}

@@ -871,6 +871,7 @@ facts!(
     refine_of,
     targs,
     noalloc,
+    notrap,
     dispatch,
     ops,
     arith,

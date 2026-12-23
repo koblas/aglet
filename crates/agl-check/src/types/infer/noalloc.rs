@@ -30,14 +30,16 @@
 
 use super::super::env::Env;
 use super::super::ty::{MAX_DEPTH, ParamId, find_param, has_unknown, subst};
+use super::marker::{Runs, operator_method, report};
 use super::{Facts, Walk, is_expr};
 use crate::items::Item;
 use crate::types::ty::{Def, Ty};
-use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind, WalkEvent};
+use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
 const CODE: &str = "contract-allocation-forbidden";
+
+const ATTR: &str = "noalloc";
 
 /// How deep [`instances`] follows calls of marked generic functions.
 const MAX_CALL_DEPTH: usize = 32;
@@ -148,18 +150,11 @@ pub(crate) fn instances(env: &Env<'_>, facts: &[Facts], out: &mut [Vec<Diagnosti
                 };
                 let tn = env.show_ty(u, &t);
                 let caller = &s.name;
-                let mut d = Diagnostic::error(
-                    CODE,
-                    c.at,
-                    format!(
-                        "this call builds, in `{by}`, a value of the recursive type `{tn}`, \
-                         which allocates, and `{caller}` is marked `@noalloc`"
-                    ),
+                let what = format!(
+                    "this call builds, in `{by}`, a value of the recursive type `{tn}`, \
+                     which allocates, and `{caller}` is marked `@noalloc`"
                 );
-                d.related.push(Related {
-                    span: s.attr,
-                    message: format!("`{caller}` is marked `@noalloc` here"),
-                });
+                let d = report(CODE, c.at, what, ATTR, (caller, s.attr));
                 if let Some(o) = out.get_mut(u) {
                     o.push(d);
                 }
@@ -300,18 +295,7 @@ impl Walk<'_, '_> {
     /// Reports each allocation site of every `@noalloc` function or method
     /// of the file. Runs once the file is typed.
     pub(super) fn noalloc(&mut self) {
-        let ast = self.ast;
-        let Some(root) = ast.tree().root() else {
-            return;
-        };
-        let marked: Vec<(u32, u32)> = (ast.tree().preorder_from(root))
-            .filter_map(|e| match e {
-                WalkEvent::Enter(n) if ast.kind(n) == Some(SyntaxKind::FnDecl) => {
-                    ast.attribute(n, "noalloc").map(|a| (n, a))
-                }
-                _ => None,
-            })
-            .collect();
+        let marked = self.marked_fns(ATTR);
         if marked.is_empty() {
             return;
         }
@@ -367,12 +351,8 @@ impl Walk<'_, '_> {
             } else {
                 format!("{}, and `{name}` is marked `@noalloc`", s.what)
             };
-            let mut d = Diagnostic::error(CODE, s.span, what);
-            d.related.push(Related {
-                span: attr_span,
-                message: format!("`{name}` is marked `@noalloc` here"),
-            });
-            self.out.push(d);
+            self.out
+                .push(report(CODE, s.span, what, ATTR, (&name, attr_span)));
         }
     }
 
@@ -485,7 +465,7 @@ impl Walk<'_, '_> {
             return None;
         }
         let name = if let Some(it) = f.items.get(&callee) {
-            if self.marked(it) {
+            if self.marked(it, ATTR) {
                 if let Some(targs) = f.targs.get(&callee).filter(|t| !t.is_empty()) {
                     sum.calls.push(Inst {
                         callee: *it,
@@ -551,55 +531,15 @@ impl Walk<'_, '_> {
         let Ty::Named(Def::Prelude("Map" | "Set"), args) = self.env.root(&t) else {
             return None;
         };
-        let by = self.unmarked_member(args.first()?, "Ord", "cmp")?;
+        let Runs::Unmarked(by) = self.runs(args.first()?, "Ord", "cmp", ATTR) else {
+            return None;
+        };
         Site::calls(
             at,
             format!(
                 "this `{owner}.{name}` compares keys with {by}, which is not marked `@noalloc`"
             ),
         )
-    }
-
-    /// The method `iface.member` that a value of `t` runs when it is not
-    /// marked `@noalloc`, named: through a bound, a package type's `impl`
-    /// method not marked, or a library type's, which no marker covers
-    /// (NA-5). `None` when it is built in or marked.
-    fn unmarked_member(&self, t: &Ty, iface: &'static str, member: &str) -> Option<String> {
-        let t = self.tab.settle(t);
-        match self.env.root(&t) {
-            Ty::Param(_) => {
-                let tn = self.name_of(&t);
-                Some(format!("`{iface}.{member}` through the bound on `{tn}`"))
-            }
-            Ty::Named(Def::Pkg { .. }, _) => {
-                let imp = self.env.impl_for(&t, &Def::Prelude(iface))?;
-                let it = imp.methods.get(member)?;
-                (!self.marked(it)).then(|| format!("`{}.{member}`", self.name_of(&t)))
-            }
-            Ty::Named(Def::Std(..), _) => Some(format!("`{}.{member}`", self.name_of(&t))),
-            _ => None,
-        }
-    }
-
-    /// Whether `callee` is a function value: a local, or an expression of
-    /// function type that names no item.
-    fn fn_value(&self, callee: u32) -> bool {
-        self.res.locals.contains_key(&callee)
-            || self
-                .resolved_ty_of(callee)
-                .is_some_and(|t| matches!(self.tab.settle(&t), Ty::Fn(..)))
-    }
-
-    /// Where a call is reported: a method's or a qualified name's last
-    /// name, so the report does not hold its receiver's own.
-    fn callee_span(&self, callee: u32) -> Span {
-        let ast = self.ast;
-        if ast.kind(callee) == Some(SyntaxKind::FieldExpr)
-            && let Some(t) = ast.tokens(callee).last()
-        {
-            return ast.token_span(t);
-        }
-        ast.span(callee)
     }
 
     /// Constructor `ctor`, whose value is node `value`'s: a site when that
@@ -629,19 +569,12 @@ impl Walk<'_, '_> {
     fn operator_site(&self, n: u32) -> Option<Site> {
         let t = self.facts.ops.get(&n)?;
         let op = self.punct(n)?;
-        let (iface, member) = match op {
-            Punct::Plus => ("Add", "add"),
-            Punct::Minus => ("Sub", "sub"),
-            Punct::Star => ("Mul", "mul"),
-            Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => ("Ord", "cmp"),
-            _ => return None,
+        let (iface, member) = operator_method(op)?;
+        let at = self.operator_span(n);
+        let sym = self.ast.one_line(at);
+        let Runs::Unmarked(name) = self.runs(t, iface, member, ATTR) else {
+            return None;
         };
-        let ast = self.ast;
-        let at = (ast.tokens(n))
-            .find(|&k| matches!(ast.token(k).map(|k| k.kind), Some(TokenKind::Punct(_))))
-            .map_or(ast.span(n), |k| ast.token_span(k));
-        let sym = ast.one_line(at);
-        let name = self.unmarked_member(t, iface, member)?;
         Site::calls(
             at,
             format!("this `{sym}` calls {name}, which is not marked `@noalloc`"),
@@ -652,20 +585,12 @@ impl Walk<'_, '_> {
     fn seq_for_site(&self, n: u32) -> Option<Site> {
         let ast = self.ast;
         let iter = ast.nodes(n).find(|&c| ast.kind(c).is_some_and(is_expr))?;
-        let t = self.tab.settle(&self.resolved_ty_of(iter)?);
-        if !matches!(self.env.root(&t), Ty::Named(Def::Prelude("Seq"), _)) {
+        if !self.is_seq(iter) {
             return None;
         }
-        let at = ast
-            .tokens(n)
-            .next()
-            .map_or(ast.span(n), |k| ast.token_span(k));
-        Site::allocates(at, "this `for` over a `Seq` allocates".into())
-    }
-
-    /// Whether package function or method `it` is declared `@noalloc`, in
-    /// this package or a dependency (NA-11).
-    fn marked(&self, it: &Item) -> bool {
-        (self.env.ast(it.unit)).is_some_and(|a| a.attribute(it.node, "noalloc").is_some())
+        Site::allocates(
+            self.first_token_span(n),
+            "this `for` over a `Seq` allocates".into(),
+        )
     }
 }

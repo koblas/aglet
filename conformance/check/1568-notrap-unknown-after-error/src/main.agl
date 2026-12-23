@@ -1,0 +1,10 @@
+module app
+
+import app.a
+
+// The type of `p.x` is unknown because of the error in the other file, which
+// is the only report (decision NT-11).
+@notrap
+pub fn next(p: a.Pair) -> Int {
+  p.x + 1
+}

@@ -47,3 +47,9 @@ bench "k" {
 bench "l" { // error: call-attribute-arguments-mismatch (AT-3: a bench without @budget)
   let _ = 1
 }
+
+@notrap(1) // error: call-attribute-arguments-mismatch (notrap takes nothing)
+fn m() -> Int { 1 }
+
+@notrap() // error: call-attribute-arguments-mismatch (empty parens)
+fn n() -> Int { 1 }

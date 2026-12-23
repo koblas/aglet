@@ -17,7 +17,7 @@ that covers it in full.
 | [Contracts and tests](#contracts-and-tests) | [`requires`](#kw-requires) [`ensures`](#kw-ensures) [`assert`](#kw-assert) [`todo`](#kw-todo) [`law`](#kw-law) [`bench`](#kw-bench) |
 | [Values](#values) | [`true`](#kw-true) [`false`](#kw-false) [`self`](#kw-self) [`Self`](#kw-Self) |
 | [Contextual words](#contextual-words) | [`result`](#kw-result) [`old`](#kw-old) [`len`](#kw-len) [`matching`](#kw-matching) |
-| [Attributes](#attributes) | [`@deprecated`](#kw-deprecated) [`@noalloc`](#kw-noalloc) [`@budget`](#kw-budget) |
+| [Attributes](#attributes) | [`@deprecated`](#kw-deprecated) [`@noalloc`](#kw-noalloc) [`@budget`](#kw-budget) [`@notrap`](#kw-notrap) |
 
 ## A reserved word is not a name
 
@@ -1730,6 +1730,37 @@ sits in the source beside the code it limits. Measuring against it is not
 built yet, as [`bench`](#kw-bench) says.
 
 In full: [Tests](tests.md#benches).
+
+### `@notrap` { #kw-notrap }
+
+`@notrap` sits above a function or a method and states that it cannot raise an
+`Assertion`, `Contract`, `Todo` or `Overflow` trap, in itself or in anything it
+calls.
+
+```rust title="AGL, rejected"
+module app
+
+@notrap
+pub fn sum(a: Int; b: Int) -> Int {
+  a + b
+}
+```
+
+```text title="agl check"
+src/main.agl:5:5-5:6: error[contract-trap-forbidden] this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `sum` is marked `@notrap`
+  related 3:1-3:8: `sum` is marked `@notrap` here
+  docs: agl explain contract-trap-forbidden
+```
+
+Parameters of a refined type, such as `type Percent = Int in 0..=100`, prove
+the sum. An `assert`, a
+`todo`, a `requires` or `ensures` clause, and a call of a function not marked
+`@notrap` are
+[`contract-trap-forbidden`](../toolchain/diagnostics/contract.md#contract-trap-forbidden)
+too. It does not catch a trap, as Go's `recover` does: it promises that there
+is none. `OutOfMemory` and `StackOverflow` are outside the promise.
+
+In full: [Functions](functions.md#functions-that-cannot-trap).
 
 ## Look it up
 

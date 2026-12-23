@@ -33,7 +33,7 @@ pub(crate) use env::{
 pub(crate) use env::{HOPS_CAPPED, LOOKUP_WORK};
 pub(crate) use impls::{LawInfo, Laws, law_data, mismatched};
 pub(crate) use infer::{
-    Dispatch, Facts, Reach, RefineOf, StdFact, noalloc_instances, std_may_overflow,
+    Dispatch, Facts, Reach, RefineOf, StdFact, noalloc_instances, notrap_unknowns, std_may_overflow,
 };
 pub(crate) use kinds::main_entry;
 pub(crate) use std_sigs::{StdShape, StdSigs};

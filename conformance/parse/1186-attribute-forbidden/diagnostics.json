@@ -150,5 +150,62 @@
         "line": 35
       }
     }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@notrap` cannot sit on a type; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 41
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@notrap` cannot sit on an interface member; it sits above a function or a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 45
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@notrap` is written twice on one declaration; keep one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 50
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 50
+      }
+    }
   }
 ]

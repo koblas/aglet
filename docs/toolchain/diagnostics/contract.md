@@ -2,7 +2,7 @@
 
 # `contract` diagnostics
 
-The `contract` area covers `requires`, `ensures` and interval proofs. It has 7 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `contract` area covers `requires`, `ensures` and interval proofs. It has 8 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `contract-impl-requires-forbidden` { #contract-impl-requires-forbidden }
 
@@ -87,3 +87,15 @@ A function or method marked `@noalloc` does not allocate, in its body or its `re
 **Fix.** compute the value without allocating, as with a `for` over the list, or remove `@noalloc`.
 
 **Look it up.** `agl explain contract-allocation-forbidden`
+
+## `contract-trap-forbidden` { #contract-trap-forbidden }
+
+`@notrap` function can trap
+
+A function or method marked `@notrap` cannot raise an `Assertion`, `Contract`, `Todo` or `Overflow` trap, in itself or in anything it calls. These are errors in it: an `assert`; a `todo`; a `+`, `-`, `*`, `/` or negation on integers whose result is not proved to fit its type; a `requires` or `ensures` clause of its own; a call of a function or method not marked `@notrap`, and a call through a function value, an interface, a bound or a union; an operator or an f-string placeholder that runs an `impl` method not marked; a `for` over a `Seq`; and any use that may run code the compiler does not check, of a dependency that is not loaded or a library type it does not model. No library function is marked yet, so every library call is an error. A call of a marked function is accepted: its own body is checked. `OutOfMemory` and `StackOverflow` are outside the promise, so allocation and recursion are accepted.
+
+**Example.** `@notrap fn next(n: Int) -> Int { n + 1 }`.
+
+**Fix.** give the parameters refined types, or guard the value, as in `if n < 1000 { n + 1 } else { n }`; mark the function called; or remove `@notrap`.
+
+**Look it up.** `agl explain contract-trap-forbidden`

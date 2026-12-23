@@ -16,10 +16,12 @@
 //! a dependency's type (a type parameter or an untyped value), can raise
 //! anything, and reaches foreign code when the manifest grants any
 //! package but the root. A constant is a node too: a function
-//! that names it reaches what its initializer names.
+//! that names it reaches what its initializer names. A function marked
+//! `@notrap` raises nothing, by its own check (design 938), unless it uses
+//! code that check could not see, or calls one that does.
 
 use crate::Unit;
-use crate::types::{Def, Env, Reach};
+use crate::types::{self, Def, Env, Reach};
 use agl_syntax::{Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
@@ -60,6 +62,14 @@ impl Facts {
         *self != before
     }
 
+    /// What a `@notrap` function keeps of these (NT-8).
+    fn foreign_only(self) -> Facts {
+        Facts {
+            foreign: self.foreign,
+            ..Facts::default()
+        }
+    }
+
     /// The `traps` line's kinds, sorted.
     pub(crate) fn traps(&self) -> Vec<&'static str> {
         [
@@ -95,6 +105,7 @@ pub(crate) fn build(
     env: &Env<'_>,
     units: &[Unit],
     reach: &[Vec<(Span, Reach)>],
+    types: &[types::Facts],
     deps: bool,
     dep_foreign: bool,
 ) -> Graph {
@@ -113,6 +124,13 @@ pub(crate) fn build(
     // Calls that prove every `requires` clause of their callee.
     let mut proved: Edges = HashMap::new();
     let mut taken: HashSet<FnId> = HashSet::new();
+    // The functions marked `@notrap`: the check accepted each, so none can
+    // raise what the edges over-approximate (NT-8). `unsure` are those it
+    // could not judge whole: a dependency they use is not loaded here.
+    let unsure: Vec<FnId> = (types.iter().enumerate())
+        .flat_map(|(u, f)| f.notrap.iter().map(move |x| (u, x.f)))
+        .collect();
+    let mut notrap: HashSet<FnId> = HashSet::new();
     // One node per interface stands for every package impl of it that
     // dispatch on an unknown type can run, so each site adds one edge,
     // not one per impl.
@@ -145,6 +163,9 @@ pub(crate) fn build(
                 let id = (u, n);
                 fns.push((ast.span(n), id));
                 current = Some((n, id));
+                if kind == Some(SyntaxKind::FnDecl) && ast.attribute(n, "notrap").is_some() {
+                    notrap.insert(id);
+                }
                 let facts = own.entry(id).or_default();
                 facts.foreign |= kind == Some(SyntaxKind::ForeignDecl);
                 maybe_foreign |=
@@ -267,7 +288,27 @@ pub(crate) fn build(
             own.entry(f).or_default().foreign = true;
         }
     }
-    solve(own, &edges, &proved)
+    solve(own, &edges, &proved, sure(notrap, unsure, &edges))
+}
+
+/// The functions of `notrap` but those in `unsure` and those that reach one
+/// through marked functions alone; any other callee's facts are its own.
+fn sure(mut notrap: HashSet<FnId>, unsure: Vec<FnId>, edges: &Edges) -> HashSet<FnId> {
+    let mut callers: HashMap<FnId, Vec<FnId>> = HashMap::new();
+    if !unsure.is_empty() {
+        for (from, tos) in edges {
+            for to in tos {
+                callers.entry(*to).or_default().push(*from);
+            }
+        }
+    }
+    let mut work = unsure;
+    while let Some(f) = work.pop() {
+        if notrap.remove(&f) {
+            work.extend(callers.get(&f).into_iter().flatten());
+        }
+    }
+    notrap
 }
 
 /// The hub node of the `i`th interface dispatch reached on an unknown type.
@@ -295,8 +336,19 @@ pub(crate) fn methods_of(env: &Env<'_>, iface: &Def, member: &str) -> Vec<FnId> 
 /// Propagates facts from callees to callers until nothing changes. A
 /// callee's own `requires` reaches a caller as `Contract` through an
 /// ordinary edge, not through one in `proved` alone: any ordinary edge
-/// wins (decision API-6).
-fn solve(mut facts: HashMap<FnId, Facts>, edges: &Edges, proved: &Edges) -> Graph {
+/// wins (decision API-6). A function in `notrap` raises nothing, whatever
+/// it reaches: only `foreign` is its own or joins.
+fn solve(
+    mut facts: HashMap<FnId, Facts>,
+    edges: &Edges,
+    proved: &Edges,
+    notrap: HashSet<FnId>,
+) -> Graph {
+    for f in &notrap {
+        if let Some(own) = facts.get_mut(f) {
+            *own = own.foreign_only();
+        }
+    }
     let mut callers: HashMap<FnId, Vec<(FnId, bool)>> = HashMap::new();
     for (from, tos) in edges {
         for to in tos {
@@ -312,9 +364,13 @@ fn solve(mut facts: HashMap<FnId, Facts>, edges: &Edges, proved: &Edges) -> Grap
     while let Some(f) = work.pop() {
         let mine = facts.get(&f).copied().unwrap_or_default();
         for &(c, proved) in callers.get(&f).map(Vec::as_slice).unwrap_or_default() {
-            let passed = Facts {
-                contract: mine.contract || (mine.requires && !proved),
-                ..mine
+            let passed = if notrap.contains(&c) {
+                mine.foreign_only()
+            } else {
+                Facts {
+                    contract: mine.contract || (mine.requires && !proved),
+                    ..mine
+                }
             };
             if facts.entry(c).or_default().join(&passed) {
                 work.push(c);
@@ -345,7 +401,7 @@ mod tests {
         edges.entry(a).or_default().insert(b);
         edges.entry(b).or_default().insert(a);
         edges.entry(b).or_default().insert(c);
-        let g = solve(own, &edges, &HashMap::new());
+        let g = solve(own, &edges, &HashMap::new(), HashSet::new());
         assert!(g.of(a).todo && g.of(b).todo && g.of(c).todo);
         assert!(!g.of(a).assertion);
     }
@@ -368,7 +424,7 @@ mod tests {
         proved.entry(a).or_default().insert(r);
         proved.entry(b).or_default().insert(r);
         edges.entry(b).or_default().insert(r);
-        let g = solve(own.clone(), &edges, &proved);
+        let g = solve(own.clone(), &edges, &proved, HashSet::new());
         assert!(g.of(r).traps() == ["Contract"] && !g.of(r).contract);
         assert!(g.of(a).traps().is_empty());
         assert!(g.of(b).contract && !g.of(b).requires);
@@ -380,7 +436,38 @@ mod tests {
             },
         );
         edges.entry(r).or_default().insert(e);
-        assert!(solve(own, &edges, &proved).of(a).contract);
+        let g = solve(own, &edges, &proved, HashSet::new());
+        assert!(g.of(a).contract);
+    }
+
+    #[test]
+    fn a_notrap_function_takes_and_passes_on_only_foreign() {
+        // `caller` calls `marked`, which has a `requires` of its own and
+        // reaches `all`, which can do anything.
+        let (caller, marked, all) = ((0, 1), (0, 2), (0, 3));
+        let any = Facts {
+            assertion: true,
+            contract: true,
+            requires: true,
+            todo: true,
+            foreign: true,
+        };
+        // `marked` gets `foreign` from `all` alone.
+        let raises = Facts {
+            foreign: false,
+            ..any
+        };
+        let own = HashMap::from([(caller, Facts::default()), (marked, raises), (all, any)]);
+        let edges: Edges = HashMap::from([
+            (caller, HashSet::from([marked])),
+            (marked, HashSet::from([all])),
+        ]);
+        let notrap = HashSet::from([marked]);
+        let g = solve(own, &edges, &HashMap::new(), notrap);
+        for f in [marked, caller] {
+            assert!(g.of(f).traps().is_empty() && g.of(f).foreign);
+        }
+        assert_eq!(g.of(all).traps(), ["Assertion", "Contract", "Todo"]);
     }
 
     #[test]
@@ -399,6 +486,7 @@ mod tests {
                 ..Facts::default()
             },
         );
-        assert!(solve(own, &edges, &HashMap::new()).of((0, 0)).assertion);
+        let g = solve(own, &edges, &HashMap::new(), HashSet::new());
+        assert!(g.of((0, 0)).assertion);
     }
 }

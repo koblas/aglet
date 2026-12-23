@@ -1,0 +1,7 @@
+module app
+
+// `Test`'s methods are library calls.
+@notrap
+fn test_generated(t: Test) {
+  t.forall<Int>(fn(each, n) { each.check(that: n == n, reason: "equal") })
+}

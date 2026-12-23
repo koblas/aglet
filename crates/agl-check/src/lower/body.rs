@@ -2011,17 +2011,9 @@ impl<'c, 'a> Body<'c, 'a> {
     /// on a built-in integer operand, `Proved` when the checker proved the
     /// result fits, `None` on any other (design 437).
     fn overflow(&self, n: u32) -> Overflow {
-        let Some(f) = self.facts() else {
-            return Overflow::None;
-        };
-        let int = f
-            .arith_ty(n)
-            .is_some_and(|t| matches!(self.cx.env.root(&self.ty(t)), Ty::Prim(p) if p.is_int()));
-        match (int, f.fits.contains(&n)) {
-            (false, _) => Overflow::None,
-            (true, false) => Overflow::Checked,
-            (true, true) => Overflow::Proved,
-        }
+        self.facts().map_or(Overflow::None, |f| {
+            f.overflow(n, |t| self.cx.env.root(&self.ty(t)))
+        })
     }
 
     fn prefix(&mut self, n: u32) -> Expr {

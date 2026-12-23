@@ -18,6 +18,7 @@ use crate::imports::Target;
 use crate::items::Shape;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
+use agl_ir::Overflow;
 use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{
     Applicability, Diagnostic, Keyword, Punct, Span, StrForm, SyntaxKind, TokenKind, WalkEvent,
@@ -38,8 +39,11 @@ mod exhaust;
 mod interval;
 mod join;
 mod linear;
+mod marker;
 mod noalloc;
+mod notrap;
 pub(crate) use noalloc::instances as noalloc_instances;
+pub(crate) use notrap::unknowns as notrap_unknowns;
 mod old;
 mod pattern;
 mod reach;
@@ -678,6 +682,7 @@ pub(crate) fn check_file(
         drive(&mut w, ast.tree(), root);
     }
     w.finish();
+    w.notrap();
     w.noalloc();
     w.facts.bindings = (w.bindings.iter())
         .map(|(&id, t)| (id, w.tab.settle(t)))
@@ -995,6 +1000,9 @@ pub(crate) struct Facts {
     /// over type parameters and the marked generic functions it calls
     /// (design 842).
     pub(crate) noalloc: HashMap<u32, noalloc::Summary>,
+    /// What each `@notrap` function does with a value of unknown type, in
+    /// source order (design 938).
+    pub(crate) notrap: Vec<notrap::Unknown>,
     /// Each callee the checker resolved through an interface rather than
     /// to one function: a bound, a union, an interface path, `T.f()`, or
     /// a built-in implementation (design 034).
@@ -1050,6 +1058,21 @@ impl Facts {
     /// `-`), a refinement as its base.
     pub(crate) fn arith_ty(&self, n: u32) -> Option<&Ty> {
         self.arith.get(&n).or_else(|| self.ops.get(&n))
+    }
+
+    /// Whether arithmetic expression `n` checks that its integer result
+    /// fits its type: the one answer that lowering drops the check on and
+    /// `@notrap` accepts (design 938). `root` brings a recorded type to the
+    /// caller's view of it, its refinements stripped.
+    pub(crate) fn overflow(&self, n: u32, root: impl Fn(&Ty) -> Ty) -> Overflow {
+        let int = self
+            .arith_ty(n)
+            .is_some_and(|t| matches!(root(t), Ty::Prim(p) if p.is_int()));
+        match (int, self.fits.contains(&n)) {
+            (false, _) => Overflow::None,
+            (true, false) => Overflow::Checked,
+            (true, true) => Overflow::Proved,
+        }
     }
 
     /// The member of an error union that constructor pattern `p` matches:

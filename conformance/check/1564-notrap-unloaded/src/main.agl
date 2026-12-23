@@ -1,0 +1,36 @@
+module app
+
+import safe.ops
+
+// A dependency that is not loaded is not checked, so nothing says that its
+// code cannot trap: each use that runs it is contract-trap-forbidden.
+@notrap
+pub fn called(n: Int) -> Int {
+  ops.build(n)
+}
+
+@notrap
+pub fn method(b: ops.Box) -> Int {
+  b.size()
+}
+
+@notrap
+pub fn added(a: ops.Box; b: ops.Box) -> ops.Box {
+  a + b
+}
+
+@notrap
+pub fn shown(b: ops.Box) -> String { f"{b}" }
+
+@notrap
+pub fn walked(b: ops.Box) -> Int {
+  var last = 0
+  for x in b.items {
+    last = x
+  }
+  return last
+}
+
+// Passing a value on runs nothing.
+@notrap
+pub fn kept(b: ops.Box) -> ops.Box { b }

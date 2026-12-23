@@ -1,0 +1,54 @@
+module app
+
+import safe.ops
+
+// Each use that may run code of a dependency that is not loaded is
+// contract-trap-forbidden. Its upper-case member may be a constructor or
+// anything else: nothing says which.
+@notrap
+pub fn built(n: Int) -> ops.Box {
+  ops.Box(n)
+}
+
+@notrap
+pub fn associated(n: Int) -> ops.Box {
+  ops.Box.make(n)
+}
+
+// The other operand's type is known, and does not decide.
+@notrap
+pub fn added(b: ops.Box) -> Int {
+  b.n + 1
+}
+
+@notrap
+pub fn negated(b: ops.Box) -> ops.Box {
+  -b
+}
+
+@notrap
+pub fn halved(b: ops.Box) -> Int {
+  b.n / 2
+}
+
+@notrap
+pub fn less(a: ops.Box; b: ops.Box) -> Bool {
+  a < b
+}
+
+@notrap
+pub fn stored(b: ops.Box) -> Int {
+  (b.run)(1)
+}
+
+// None of these runs the dependency's code.
+@notrap
+pub fn quiet(a: ops.Box; b: ops.Box, xs: List<ops.Box>) -> Bool {
+  for x in xs {
+    let _ = x
+  }
+  for i in 0..<a.n {
+    let _ = i
+  }
+  return a == b || a != b
+}

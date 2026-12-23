@@ -1,0 +1,172 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `ops.build`, from a dependency that is not loaded, so it can trap, and `called` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`called` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `b.size`, which the compiler does not know, so it can trap, and `method` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`method` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` takes a value whose type the compiler does not know, so it can trap, and `added` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`added` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this placeholder shows a value whose type the compiler does not know, so it can trap, and `shown` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`shown` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `for` iterates a value whose type the compiler does not know, so it can trap, and `walked` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`walked` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  }
+]

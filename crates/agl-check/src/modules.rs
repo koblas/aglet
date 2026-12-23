@@ -28,6 +28,9 @@ pub(crate) struct Member {
     /// Its directory relative to the root, which names its files in a
     /// report; empty for the package being checked.
     pub(crate) dir: String,
+    /// Whether a dependency it gives by a path did not load: a report at
+    /// the root's entry, or `agl api`, which loads none.
+    pub(crate) path_unloaded: bool,
 }
 
 /// The modules of a program: the package being checked and the
