@@ -923,8 +923,14 @@ impl Walk<'_, '_> {
                 var_ids(p, &mut vars, 0);
             }
         }
+        self.sc_args.extend(vars.iter().copied());
         if self.reported(e) || self.reported_resource(e) {
-            var_ids(result, &mut vars, 0);
+            let mut written = Vec::new();
+            var_ids(result, &mut written, 0);
+            for v in &written {
+                self.sc_args.remove(v);
+            }
+            vars.extend(written);
         }
         self.sc_vars.extend(vars);
     }
@@ -1044,7 +1050,9 @@ impl Walk<'_, '_> {
 
     /// E0440 when a call's type argument is second-class: `Some(io)`,
     /// `identity(io)` (spec section 6). A type parameter of an `impl` is
-    /// decided by the receiver's type, which is reported where written.
+    /// decided by the receiver's type, which is reported where written or
+    /// made; a call with no receiver (`Box.of(io)`) decides it itself, so
+    /// it is judged as a function's is (decision FL-26).
     /// A resource may stand for a parameter whose every use in the
     /// signature is a resource type's argument, which is that type's field
     /// (decision SL-29): `count_lines<S: stream.Source>` over a file. A
@@ -1065,8 +1073,8 @@ impl Walk<'_, '_> {
         span: Span,
         built: Option<&Ty>,
     ) -> bool {
-        if owner_kind == Some(SyntaxKind::ImplDecl) {
-            if received || wrapped || second_class(t) || !self.plain_impl_param(param) {
+        if owner_kind == Some(SyntaxKind::ImplDecl) && (received || !second_class(t)) {
+            if received || wrapped || !self.plain_impl_param(param) {
                 return self.head_arg(t, span, built);
             }
             return self.type_arg_resource(var, t, callee, &param.name, span);
@@ -1084,7 +1092,8 @@ impl Walk<'_, '_> {
         if matches!(var, Ty::Var(v) if self.sc_vars.contains(v) || self.closure_vars.contains(v))
             || self.sc_written.contains(&span)
         {
-            return true;
+            return owner_kind != Some(SyntaxKind::ImplDecl)
+                || !matches!(var, Ty::Var(v) if self.sc_args.contains(v));
         }
         let tn = self.name_of(t);
         self.error(

@@ -306,6 +306,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// Type variables of calls decided by a type that already stores a
     /// second-class type, reported where it is written: no E0440 for them.
     sc_vars: HashSet<u32>,
+    /// Those of `sc_vars` that only an argument's type decides. An empty
+    /// list is such an argument and reports nothing (#964), so an `impl`'s
+    /// bounds are still judged on them.
+    sc_args: HashSet<u32>,
     /// The type variables a closure's result decides, as `T` in
     /// `io.group(fn(g) { … })`: a second-class one is reported at the
     /// closure (E0440, `closure_results`), not again at the call.
@@ -680,6 +684,8 @@ struct BoundUse {
     recv: Option<Ty>,
     /// The type a call with no receiver returns (`stream.Reader.over`).
     built: Option<Ty>,
+    /// The type the call returns, with a receiver or without one.
+    result: Ty,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -804,6 +810,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             never_calls: Vec::new(),
             closures: Vec::new(),
             sc_vars: HashSet::new(),
+            sc_args: HashSet::new(),
             closure_vars: HashSet::new(),
             never_results: Vec::new(),
             lin: linear::Facts::default(),
@@ -3887,7 +3894,7 @@ impl Walk<'_, '_> {
         callee: &str,
         vars: &[(ParamId, Ty)],
         wrapped: &dyn Fn(&ParamId) -> bool,
-        (recv, built): (Option<&Ty>, Option<&Ty>),
+        (recv, built, result): (Option<&Ty>, Option<&Ty>, &Ty),
     ) {
         if !vars.is_empty() {
             self.facts.targs.insert(n, vars.to_vec());
@@ -3905,6 +3912,7 @@ impl Walk<'_, '_> {
             vars: Rc::clone(&all),
             recv: recv.cloned(),
             built: built.cloned(),
+            result: result.clone(),
         }));
     }
 
@@ -3941,7 +3949,7 @@ impl Walk<'_, '_> {
             &name,
             &vars,
             &|p| capture::only_in_resources(env, sig, p),
-            (receiver, built),
+            (receiver, built, &result),
         );
         let params: Vec<Param> = sig
             .params
@@ -4025,7 +4033,7 @@ impl Walk<'_, '_> {
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         let built = resource.then_some(&owner);
-        self.record_bound_uses(n, name, &vars, &|_| resource, (None, built));
+        self.record_bound_uses(n, name, &vars, &|_| resource, (None, built, &owner));
         // `Box` of `Box.make(…)` names the type, not a value.
         if c.fields.is_empty() || !self.is_member_base(n) {
             self.targ_site(n, name, Vec::new(), Vec::new());
@@ -6015,6 +6023,10 @@ impl Walk<'_, '_> {
         // on such a value fails the same bound for the same cause (decision
         // SL-D2). Another bound failing there is a cause of its own.
         let mut failed: HashSet<(Ty, Ty)> = HashSet::new();
+        // The types returned by a call that has an E0440: a bound failing on
+        // the capability at a method called on such a value has that cause
+        // (decision FL-26).
+        let mut stored: HashSet<Ty> = HashSet::new();
         let [reported, given] = self.impl_params_to_ifaces(&uses);
         let mut excused: Vec<(u32, Vec<Ty>)> = Vec::new();
         for BoundUse {
@@ -6027,6 +6039,7 @@ impl Walk<'_, '_> {
             vars,
             recv,
             built,
+            result,
         } in uses
         {
             if seen.contains(&(span, p.clone())) || reported.contains(&(span, p.clone())) {
@@ -6044,6 +6057,7 @@ impl Walk<'_, '_> {
                 continue;
             }
             let built_ty = built.as_ref().map(|b| self.tab.resolve(b));
+            let errs = self.out.len();
             if self.type_arg_second_class(
                 &var,
                 &t,
@@ -6056,6 +6070,16 @@ impl Walk<'_, '_> {
             ) {
                 seen.insert((span, p.clone()));
                 self.targ_reported.entry(node).or_default().push(p.clone());
+                if capture::second_class(&t) && self.out.len() > errs {
+                    stored.insert(self.tab.resolve(&result));
+                }
+                continue;
+            }
+            if capture::second_class(&t)
+                && recv
+                    .as_ref()
+                    .is_some_and(|r| stored.contains(&self.tab.resolve(r)))
+            {
                 continue;
             }
             let who = match owner_kind {

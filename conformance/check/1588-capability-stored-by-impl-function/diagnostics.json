@@ -1,0 +1,572 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`wrap`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 117
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 121
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 121
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`swap`'s type argument `U` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 127
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.pick`'s type argument `U` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.deep`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.maybe`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 140
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 140
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.many`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.count`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 142
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 142
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Console`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `rand.Secure`, a value that holds a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 148
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 148
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Task<Int>`, a task, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 150
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 150
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 157
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 157
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.empty`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 159
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 159
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 160
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 160
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 160
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 160
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Bag.fresh`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 161
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 161
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 162
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 162
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`named`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 163
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 163
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 169
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 169
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 170
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 170
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "this closure returns `Io`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 171
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 171
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 172
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 172
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Pair.of`'s type argument `A` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 181
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`N` does not implement `Show`, which the `impl` behind `show` needs of its `B`: pass a type that implements `Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 181
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`swap`'s type argument `U` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 181
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Io` does not implement `Show`, which the `impl` behind `Box.all` needs of its `T`: pass a type that implements `Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 187
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 187
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 191
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 191
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`stream.Reader.over`'s type argument `S` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 197
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 197
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.count`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 202
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 202
+      }
+    }
+  }
+]
