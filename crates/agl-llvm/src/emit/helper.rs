@@ -726,6 +726,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("store i1 {q}, ptr %r"));
                 self.br(&done);
             }
+            _ if let Some(ts) = self.m.deque(t) => self.deque_eq(t, &ts, &done)?,
             _ => {
                 let (tag_a, va) = self.parts("%a", t, true)?;
                 let (tag_b, vb) = self.parts("%b", t, true)?;

@@ -1,0 +1,38 @@
+module app
+
+import std.collections
+
+// A member that orders its items, used as a function value: a trap in the
+// package `cmp` it runs ends the call, what was made so far is freed, and
+// the report names the call through the value.
+type Key = { n: Int, name: String }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    (self.n + other.n).cmp(0)
+  }
+}
+
+fn key(n: Int) -> Key {
+  Key(n: n, name: f"k{n}")
+}
+
+fn trapped(r: Result<Int, Trap>) -> String {
+  match r {
+    Ok(n) => f"{n}",
+    Err(trap) => trap.message,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let heap_of: fn(List<Key>) -> collections.Heap<Key> = collections.Heap.from
+  let set_of: fn(List<Key>) -> Set<Key> = Set.from
+  let edge = 9223372036854775807
+  let keys = [key(0), key(0 - 1), key(edge), key(1)]
+  io.console.print(trapped(io.isolate(fn(inner) { heap_of(keys).len() })))?
+  io.console.print(trapped(io.isolate(fn(inner) { set_of(keys).len() })))?
+  io.console.print(trapped(io.isolate(fn(inner) { Set.from(keys).len() })))?
+  io.console.print(f"{heap_of([key(edge)]).len()} {set_of([key(edge)]).len()}")?
+  io.console.print(f"{heap_of([key(edge), key(1)]).len()}")?
+  return Ok(())
+}

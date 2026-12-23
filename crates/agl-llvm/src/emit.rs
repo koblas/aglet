@@ -13,8 +13,10 @@
 mod cap;
 mod chan;
 mod closure;
+mod deque;
 mod float;
 mod fs;
+mod heap;
 mod helper;
 mod http;
 mod json;
@@ -1175,6 +1177,11 @@ declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
 declare i1 @agl_rt_slots_live(ptr, i64, i64, i64)
 declare i64 @agl_rt_slots_insert(ptr, i64, ptr)
 declare void @agl_rt_slots_unlink(ptr, i64, i64)
+declare i64 @agl_rt_deque_push(ptr, i64, i1 zeroext, ptr, ptr)
+declare i64 @agl_rt_deque_pop(ptr, i64, i1 zeroext, ptr, ptr)
+declare ptr @agl_rt_heap_from(ptr, ptr)
+declare void @agl_rt_heap_push(ptr, ptr, ptr)
+declare i1 @agl_rt_heap_pop(ptr, ptr, ptr)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
 declare i1 @agl_rt_str_eq(ptr, ptr)
@@ -2185,6 +2192,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 if let Some(ts) = self.m.slots(&ty) {
                     return self.print_slots(v, &ts);
                 }
+                if let Some(ts) = self.m.deque(&ty) {
+                    return self.print_deque(v, &ts);
+                }
+                if let Some(item) = self.m.heap(&ty) {
+                    return self.print_heap(v, item);
+                }
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
                     Shape::Record(_) | Shape::Newtype => {
@@ -2294,12 +2307,16 @@ impl<'m, 'p> Fn<'m, 'p> {
             "{l} = call ptr @agl_rt_tree_list(ptr {}, i64 0, i64 {size}, ptr null)",
             v.op
         ));
+        self.print_from(&l, e, open)
+    }
+
+    /// `open`, the list `l` of `e`, `)`; frees the list. Its elements are
+    /// bit copies another value still owns, so the buffer alone goes.
+    fn print_from(&mut self, l: &str, e: ValTy, open: &[u8]) -> R<V> {
         let items = self.printed(&V {
-            op: l.clone(),
+            op: l.to_string(),
             ty: ValTy::List(Box::new(e)),
         })?;
-        // The list's elements are bit copies the tree still owns: the
-        // buffer alone is freed.
         self.line(&format!("call void @agl_rt_release(ptr {l}, ptr null)"));
         let open = self.lit(open);
         let s = self.concat(&open, &items)?;
@@ -5007,13 +5024,21 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         let (owner, name) = (r.owner.as_str(), r.name.as_str());
         let v = if owner == "Seq"
-            || (name == "seq" && matches!(owner, "List" | "Map" | "Set" | "Slots"))
+            || (name == "seq" && matches!(owner, "List" | "Map" | "Set" | "Slots" | "Deque"))
         {
             Some(self.seq_member(owner, name, args, loc, ord, want)?)
         } else if (owner, name) == ("Slots", "empty") {
             Some(self.slots_empty(r.targs, loc)?)
         } else if owner == "Slots" && matches!(args.first(), Some(Arg::Mut(_))) {
             Some(self.slots_write(name, args, loc)?)
+        } else if owner == "Deque" && matches!(name, "empty" | "from") {
+            Some(self.deque_new(args, r.targs, loc)?)
+        } else if owner == "Deque" && matches!(args.first(), Some(Arg::Mut(_))) {
+            Some(self.deque_write(name, args, loc)?)
+        } else if owner == "Heap" && matches!(name, "empty" | "from") {
+            Some(self.heap_new(args, r.targs, loc, ord)?)
+        } else if owner == "Heap" && matches!(args.first(), Some(Arg::Mut(_))) {
+            Some(self.heap_write(name, args, loc, ord)?)
         } else if matches!(owner, "List" | "list") {
             Some(self.list_member(owner, name, args, loc, ord, want)?)
         } else if matches!(owner, "Map" | "Set") {
@@ -5160,6 +5185,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             ("Rand" | "Secure" | "Seeded", _) => self.rand_member(owner, name, vals, loc),
             ("Slots", _) => self.slots_read(name, vals, loc),
+            ("Deque", _) => self.deque_read(name, vals, loc),
+            ("Heap", _) => self.heap_read(name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }
@@ -5864,6 +5891,30 @@ mod tests {
         assert_eq!(marks("String", "f\"{n}\"", "x.s"), 1);
         assert_eq!(marks("Int", "n", "x.b.s"), 1);
         assert_eq!(marks("Int", "n", "x.s"), 0);
+    }
+
+    #[test]
+    fn a_queue_write_marks_its_item_and_the_place_under_a_box() {
+        // `{on}.push…({item})`: the item of a `Deque` is marked when the ring
+        // is, that of a `Heap` by `agl_rt_heap_push`, and either value when
+        // its box is.
+        let marks = |queue: &str, push: &str, t: &str, item: &str, on: &str| {
+            let q = format!("collections.{queue}<{t}>");
+            let empty = format!("collections.{queue}.empty()");
+            let (_, ir) = emit(&format!(
+                "import std.collections\n\ntype A = {{ b: B, s: {q} }}\n\ntype B = {{ a: Option<A>, s: {q} }}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, s: {empty}), s: {empty})\n  {on}.{push}({item})\n  return x.b.s.len() + x.s.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        let text = "f\"{n}\"";
+        for push in ["push_back", "push_front"] {
+            assert_eq!(marks("Deque", push, "String", text, "x.b.s"), 2);
+            assert_eq!(marks("Deque", push, "String", text, "x.s"), 1);
+            assert_eq!(marks("Deque", push, "Int", "n", "x.b.s"), 1);
+            assert_eq!(marks("Deque", push, "Int", "n", "x.s"), 0);
+        }
+        assert_eq!(marks("Heap", "push", "String", text, "x.b.s"), 1);
+        assert_eq!(marks("Heap", "push", "String", text, "x.s"), 0);
     }
 
     #[test]

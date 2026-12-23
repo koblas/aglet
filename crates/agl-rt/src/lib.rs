@@ -30,6 +30,7 @@ mod arch;
 mod cap;
 mod chan;
 mod count;
+mod deque;
 mod fiber;
 mod float;
 mod grow;

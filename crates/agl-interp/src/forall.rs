@@ -1702,7 +1702,7 @@ mod tests {
                 None => break,
             }
         }
-        assert!(value::equal(&v, &ints(&[0])), "{v:?}");
+        assert!(value::equal(&v, &ints(&[0]), None), "{v:?}");
         assert!(steps >= 3);
     }
 

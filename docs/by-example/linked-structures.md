@@ -110,6 +110,75 @@ src/main.agl:10:13-10:15: error[type-value-mismatch] expected `collections.Id<No
   docs: agl explain type-value-mismatch
 ```
 
+## Queues
+
+A `collections.Deque<T>` is a queue with two ends, and a `collections.Heap<T>`
+is a priority queue that gives its smallest item first.
+
+```rust title="AGL"
+module app
+
+import std.collections
+import std.string
+
+type Job = { due: Int, name: String }
+
+// `Heap` orders its items by `Ord`: here the smallest `due` leaves first.
+impl Ord for Job {
+  fn cmp(self, other: Job) -> Ordering {
+    self.due.cmp(other.due)
+  }
+}
+
+// The largest sum of `size` readings in a row. The window is a queue: a
+// reading enters at the back and leaves at the front.
+fn best(readings: List<Int>, size: Int) -> Int {
+  var window: collections.Deque<Int> = collections.Deque.empty()
+  var sum = 0
+  var top = 0
+  for n in readings {
+    window.push_back(n)
+    sum = sum + n
+    if window.len() > size {
+      sum = sum - window.pop_front().or(0)
+    }
+    top = top.max(sum)
+  }
+  return top
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{best([3, 1, 4, 1, 5, 9, 2, 6], 3)}")?
+
+  // Both ends take and give items.
+  var line = collections.Deque.from(["b", "c"])
+  line.push_front("a")
+  line.push_back("d")
+  let _ = line.pop_back()
+  io.console.print(string.debug(line))?
+
+  var jobs: collections.Heap<Job> = collections.Heap.empty()
+  jobs.push(Job(due: 5, name: "report"))
+  jobs.push(Job(due: 2, name: "backup"))
+  jobs.push(Job(due: 5, name: "email"))
+  jobs.push(Job(due: 1, name: "wake"))
+  // `report` and `email` are equal under `cmp`, so they leave as pushed.
+  while let Some(job) = jobs.pop() {
+    io.console.print(f"{job.due} {job.name}")?
+  }
+  return Ok(())
+}
+```
+
+```text title="agl run"
+17
+Deque.from(["a", "b", "c"])
+1 wake
+2 backup
+5 report
+5 email
+```
+
 ## Notes
 
 - `get`, `replace` and `remove` return `None` for the id of a removed item,
@@ -120,9 +189,17 @@ src/main.agl:10:13-10:15: error[type-value-mismatch] expected `collections.Id<No
   the size of the table. The first change to a table that shares its storage
   with a copy copies the table.
 - `Id` has `==` and no order, so it is not a `Map` key or a `Set` item.
-  Neither type has a JSON form.
-- `std.collections` is provisional: its names may change. `Deque`, `Heap`
-  and `Lru` are not built yet.
+  No type of `std.collections` has a JSON form.
+- `Deque` pushes, pops and reads at either end in the same time whatever its
+  length, but for a push that grows its storage. `Heap` takes a time that grows
+  with the logarithm of its length to push and to pop.
+- Two `Deque`s are equal when they hold equal items front to back. Two `Heap`s
+  are equal when they give equal items in the same order.
+- `Heap` needs an item type with `Ord`, and gives the smallest first. For the
+  largest first, wrap the item in a type whose `cmp` compares the other way.
+  `Heap` has no `seq`: `pop` on a copy walks it in order.
+- `std.collections` is provisional: its names may change. `Lru` is not built
+  yet.
 - In Go or Java the nodes hold pointers to each other. In Rust the same
   shape is a slot map from a library, or indexes into a `Vec`, where an old
   index can reach a new item.

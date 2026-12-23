@@ -52,8 +52,8 @@ impl<T> Default for Ordered<T> {
 }
 
 impl<T> Ordered<T> {
-    /// `xs`, which must be sorted with no two equal, cut into chunks of
-    /// [`B`].
+    /// `xs`, which must be sorted, and for a `Map` or `Set` with no two
+    /// equal, cut into chunks of [`B`].
     pub(crate) fn from_sorted(xs: Vec<T>) -> Self {
         let mut out = Ordered {
             chunks: Vec::with_capacity(xs.len().div_ceil(B)),
@@ -183,6 +183,29 @@ impl<T> Ordered<T> {
             }
         }
         Ok(Err(lo))
+    }
+
+    /// The flat index after every item that goes before `k` or that `cmp`
+    /// calls equal to it, where a `Heap` puts a later equal: the bisection
+    /// of [`Ordered::find`], but an equal item goes the way of a lesser
+    /// one. At most `len`.
+    pub(crate) fn upper<K: ?Sized, E>(
+        &self,
+        k: &K,
+        mut cmp: impl FnMut(&T, &K) -> Result<Ordering, E>,
+    ) -> Result<usize, E> {
+        let (mut lo, mut hi) = (0, self.len);
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let Some(x) = self.get(mid) else {
+                break;
+            };
+            match cmp(x, k)? {
+                Ordering::Less | Ordering::Equal => lo = mid + 1,
+                Ordering::Greater => hi = mid,
+            }
+        }
+        Ok(lo)
     }
 
     /// Puts `x` at flat index `index`; past `len`, no change. Into a full
@@ -472,6 +495,18 @@ mod tests {
             })
             .unwrap();
         (r, seen)
+    }
+
+    #[test]
+    fn upper_is_past_every_equal_item() {
+        // Runs of 0 to 80 equal items, so some fill whole chunks.
+        let xs: Vec<i64> = (0..9).flat_map(|k| vec![k * 2; k as usize * 10]).collect();
+        let o = Ordered::from_sorted(xs.clone());
+        for k in -1..18 {
+            let want = xs.iter().filter(|x| **x <= k).count();
+            assert_eq!(o.upper(&k, |x, k| Ok::<_, ()>(x.cmp(k))), Ok(want));
+        }
+        assert_eq!(o.upper(&4, |_, _| Err("trap")), Err("trap"));
     }
 
     /// A cursor copied in the middle of a walk goes on from its position in

@@ -1,0 +1,48 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// DOC-SPEC 13, "Linked structures": a `Deque` and a `Heap` cross tasks as a
+// capture, a message and a result, and are changed in place in a `Locked`.
+type Work = { line: collections.Deque<String>, heap: collections.Heap<String> }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let work = Work(
+    line: collections.Deque.from(["one", "two"]),
+    heap: collections.Heap.from(["pear", "fig"]),
+  )
+  let (tx, rx) = task.channel<Work>(io, capacity: 1)
+  let cell = task.locked(io, work)
+
+  let back = io.group(fn(g) -> Result<Work, task.Closed | Cancelled> {
+    let reader = g.spawn(fn(t) -> Result<Work, Cancelled> {
+      guard let Some(got) = rx.recv(t)? else {
+        return Ok(work)
+      }
+      var mine = got
+      mine.line.push_front("zero")
+      let _ = mine.heap.pop()
+      return Ok(mine)
+    })
+    let writer = g.spawn(fn(t) -> Result<(), task.Closed | Cancelled> {
+      tx.send(t, work)?
+      for n in 0..<6 {
+        cell.with(t, fn(mut w) {
+          w.line.push_back(f"n{n}")
+          w.line.push_front(f"m{n}")
+          let _ = w.line.pop_front()
+          w.heap.push(f"kiwi {n}")
+        })?
+      }
+      return Ok(())
+    })
+    writer.join()?
+    return Ok(reader.join()?)
+  })?
+  io.console.print(string.debug(back))?
+  io.console.print(string.debug(cell.read(io)?))?
+  io.console.print(string.debug(work))?
+  return Ok(())
+}

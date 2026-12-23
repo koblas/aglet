@@ -57,6 +57,6 @@ fn pipe(io: Io) {
   let _ = task.channel<collections.Slots<Receiver<Int>>>(io, capacity: 1)
 }
 
-fn heap(h: collections.Heap<Int>) -> Natural { 0 }
+fn cache(c: collections.Lru<Int, Int>) -> Natural { 0 }
 
 fn bare(s: Slots<Int>) -> Natural { 0 }

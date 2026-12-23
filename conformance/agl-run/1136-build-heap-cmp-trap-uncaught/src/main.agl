@@ -1,0 +1,21 @@
+module app
+
+import std.collections
+
+// The report of a trap in the `cmp` that `push` runs names the call.
+type Key = { n: Int }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    (self.n + other.n).cmp(0)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var h: collections.Heap<Key> = collections.Heap.empty()
+  h.push(Key(9223372036854775807))
+  io.console.print(f"{h.len()}")?
+  h.push(Key(1))
+  io.console.print(f"{h.len()}")?
+  return Ok(())
+}

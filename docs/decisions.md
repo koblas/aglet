@@ -1914,7 +1914,7 @@ DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name
 | MS-5 | The heap limit in the interpreter that always copies | Lifted: the limit counts bytes this mode spends by design. No `run` case expects `OutOfMemory` | `run/0051-task-charge-given-back-while-blocked` under `agl/tests/copy_suite.rs` |
 | MS-6 | Whether a case the compiler refuses counts for requirement 1 | No: a case `build-skip` lists has no program to run, and joins once it builds | `.claude/scripts/sanitize.sh` runs `agl/tests/build_suite.rs` |
 
-## `std.collections`: `Slots` and `Id` (design 939; #939, DOC-SPEC 13 "Linked structures", rev 858)
+## `std.collections`: `Slots`, `Id`, `Deque` and `Heap` (design 939; #939, DOC-SPEC 13 "Linked structures", rev 858)
 
 | Id | Question | Choice | Pinned by |
 | --- | --- | --- | --- |
@@ -1928,6 +1928,14 @@ DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name
 | LNK-8 | The module before it is whole | `Deque`, `Heap` and `Lru` are unknown names until they are built, not "not built" refusals | `check/1561-slots-rejected-uses` |
 | LNK-9 | **Spec defect.** The `path` example writes `Slots` and `Id` unqualified | No import form allows it. A program writes `collections.Slots`; a bare `Slots` is `name-type-unknown` | `run/0071-slots-tree-path`, `check/1561-slots-rejected-uses` |
 | LNK-10 | A union of one type at two arguments, in the build | The member is picked by type and arguments (DI-1), for `Id<Node> \| Id<Edge>` and for package types. Where the build cannot tell the arguments apart, as in `Box<Pct> \| Box<Int>` with `Pct` a refinement of `Int`, it refuses the pattern, and refuses to put a value in the union, since `==` would call two members equal; `agl run` tells them apart | `run/0076-slots-id-unions`, `agl-run/0203-build-is-refined-args-not-built`, `agl-run/0204-build-union-refined-args-not-built` |
+| LNK-11 | When two `Deque`s are equal | When they hold equal items front to back, whatever pushes and pops made them | `run/0086-queues-data`, `test/0096-queues-equality` |
+| LNK-12 | When two `Heap`s are equal | When they give equal items, by `==`, in the same order. Items that tie under `cmp` and differ under `==` leave in the order pushed, so two heaps given them in other orders are not equal | `run/0086-queues-data`, `test/0096-queues-equality` |
+| LNK-13 | What `string.debug` prints of the two | `Deque.from([a, b])` front to back, and `Heap.from([a, b])` in the order the items leave: an expression that builds an equal value (SR-12), under the unqualified name (IN-10) | `run/0086-queues-data`, `agl-run/1137-build-queues-contract-report` |
+| LNK-14 | The order of equal items in `Heap.from` | The order of the list. Under a `cmp` that breaks the `Ord` laws, `from` and a push of each item may order differently; `agl run` and `agl build` still agree | `run/0079-heap-members`; unit tests in `agl-rt/src/tree.rs` and `agl-interp/src/natives/order.rs` |
+| LNK-15 | A trap in the `cmp` of a `Heap`'s item | `push` changes nothing, as `Set.insert` (TK-28), and `from` makes nothing | `agl-run/0207-build-heap-cmp-trap`, `agl-run/1138-build-ordered-value-cmp-trap` |
+| LNK-16 | JSON, `Ord`, `Show` and generated values of the two | None, as LNK-6 and LNK-7: the listing gives only `Data`. Generation by contract tests is owed and not built (#948) | `check/1562-queues-rejected-uses`, `test/1072-queues-not-generated` |
+| LNK-17 | Amends LNK-8: which types are still unknown names | Only `Lru` | `check/1561-slots-rejected-uses` |
+| LNK-18 | The cost and the storage of a `Deque` | O(1) at both ends, amortised for a push. Popping keeps the storage, as `List` does; a copy made by a change has room for the items, and for growth when the change is a push | `agl-run/0206-build-queues-copies-stats`; unit tests in `agl-rt/src/deque.rs` and `agl-interp/src/natives/queues.rs` |
 
 ## `@notrap` bodies (design 938; #938, DOC-SPEC 5 "No-trap contract", rev 858)
 

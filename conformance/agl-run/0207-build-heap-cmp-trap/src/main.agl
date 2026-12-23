@@ -1,0 +1,59 @@
+module app
+
+import std.collections
+import std.task
+
+// A package `cmp` that traps while a `Heap` finds the place of an item: the
+// heap stays as it was (decision LNK-15), and nothing it held is lost.
+type Key = { n: Int, name: String, bad: Bool }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    if self.bad || other.bad {
+      let edge = 9223372036854775807
+      return (edge + self.n + other.n + 1).cmp(0)
+    }
+    return self.n.cmp(other.n)
+  }
+}
+
+fn good(n: Int) -> Key {
+  Key(n: n, name: f"k{n}", bad: false)
+}
+
+fn trapped(r: Result<Result<(), Cancelled>, Trap>) -> String {
+  match r {
+    Ok(_) => "no trap",
+    Err(trap) => trap.message,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let bad = Key(n: args.len(), name: f"bad {args.len()}", bad: true)
+  let start = collections.Heap.from([5, 3, 1, 4, 2].map(good))
+  let cell = task.locked(io, start)
+  let put = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut h) {
+      h.push(good(0))
+      h.push(bad)
+      h.push(good(9))
+    })
+  })
+  io.console.print(trapped(put))?
+  let made = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut h) { h = collections.Heap.from([good(8), bad, good(7), good(6)]) })
+  })
+  io.console.print(trapped(made))?
+
+  var h = cell.read(io)?
+  io.console.print(f"{h.len()} {start.len()}")?
+  while let Some(k) = h.pop() {
+    io.console.print(k.name)?
+  }
+
+  // One item compares with nothing, so it never traps.
+  var alone: collections.Heap<Key> = collections.Heap.empty()
+  alone.push(bad)
+  io.console.print(f"{alone.len()} {collections.Heap.from([bad]) == alone}")?
+  return Ok(())
+}

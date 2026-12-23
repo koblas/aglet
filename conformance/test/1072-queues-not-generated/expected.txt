@@ -1,0 +1,8 @@
+FAIL  app.size.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:7:8: not built yet in the bootstrap interpreter: the JSON codec of `collections.Deque` (#149)
+FAIL  app.left.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:13:8: not built yet in the bootstrap interpreter: the JSON codec of `collections.Heap` (#149)
+
+2 tests: 0 passed, 2 failed

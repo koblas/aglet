@@ -1,0 +1,80 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": a `Deque` and a `Heap` are ordinary
+// values, so a change to one leaves its copies as they were.
+type Wrap = { line: collections.Deque<String>, heap: collections.Heap<Int>, inner: Option<Wrap> }
+
+fn grown(w: mut Wrap) {
+  w.line.push_front("front")
+  w.line.push_back("back")
+  w.heap.push(0)
+  w.heap.push(9)
+}
+
+fn shrunk(heap: mut collections.Heap<Int>) {
+  let _ = heap.pop()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let line = collections.Deque.from(["a", "b", "c", "d"])
+  let heap = collections.Heap.from([4, 2, 6])
+
+  var one = line
+  var two = line
+  var three = line
+  var four = line
+  one.push_front("z")
+  two.push_back("e")
+  let _ = three.pop_front()
+  let _ = four.pop_back()
+  for d in [line, one, two, three, four] {
+    io.console.print(string.debug(d))?
+  }
+  var more = heap
+  var less = heap
+  more.push(5)
+  let _ = less.pop()
+  for h in [heap, more, less] {
+    io.console.print(string.debug(h))?
+  }
+
+  // In place in a record that is shared, and through `mut`.
+  var w = Wrap(line: line, heap: heap, inner: Some(Wrap(line: line, heap: heap, inner: None)))
+  let before = w
+  grown(mut w)
+  shrunk(mut w.heap)
+  io.console.print(string.debug(w))?
+  io.console.print(string.debug(before))?
+  io.console.print(f"{w == before} {before.line == line} {before.heap == heap}")?
+
+  // A walk is over the value as it was when it began.
+  var walked = line
+  var seen = ""
+  for x in walked.seq() {
+    let _ = walked.pop_front()
+    walked.push_back(f"{x}{x}")
+    seen = f"{seen}{x}"
+  }
+  io.console.print(f"{seen} {string.debug(walked)}")?
+
+  // One copy changed at each step, with every step kept.
+  var kept: List<collections.Deque<String>> = []
+  var tops: List<collections.Heap<Int>> = []
+  var d = line
+  var h = heap
+  for n in 0..<3 {
+    kept.push(d)
+    tops.push(h)
+    d.push_back(f"{n}")
+    let _ = d.pop_front()
+    h.push(n + 3)
+    let _ = h.pop()
+  }
+  io.console.print(string.debug(kept))?
+  io.console.print(string.debug(tops))?
+  io.console.print(f"{string.debug(d)} {string.debug(h)}")?
+  return Ok(())
+}

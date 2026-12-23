@@ -44,6 +44,15 @@ impl Types {
 }
 
 impl Module<'_> {
+    /// Std type `name` at the type arguments `targs`, as lowering gives
+    /// them to a member that makes one.
+    pub(super) fn collection(&self, name: &str, targs: TypeArgs) -> Option<ValTy> {
+        Some(ValTy::Named {
+            ty: self.prog.std_type(name)?,
+            args: self.prog.type_arg_tys.get(targs as usize)?.clone(),
+        })
+    }
+
     /// The types in `t`; `None` when it is no `Slots`.
     pub(super) fn slots(&self, t: &ValTy) -> Option<Types> {
         let ValTy::Named { ty, args } = t else {
@@ -75,15 +84,7 @@ impl Module<'_> {
 impl Fn<'_, '_> {
     /// `Slots.empty()`, its type arguments those lowering gave the member.
     pub(super) fn slots_empty(&mut self, targs: TypeArgs, loc: Loc) -> R<V> {
-        let made = self
-            .m
-            .prog
-            .std_type("collections.Slots")
-            .zip(self.m.prog.type_arg_tys.get(targs as usize))
-            .map(|(ty, args)| ValTy::Named {
-                ty,
-                args: args.clone(),
-            });
+        let made = self.m.collection("collections.Slots", targs);
         let Some((t, ts)) = made.and_then(|t| self.m.slots(&t).map(|ts| (t, ts))) else {
             return no("a `Slots` whose item type is not known here", Some(loc));
         };
@@ -123,7 +124,7 @@ impl Fn<'_, '_> {
             ("get", [_, id]) => {
                 let l = self.part(s, ENTRIES)?;
                 let (ok, slot) = self.live(&l, &ts, id)?;
-                self.when_live(&ok, &ts, |me| {
+                self.option_when(&ok, &ts.option, |me| {
                     let at = me.entry_part(&l, &ts, &slot, ITEM)?;
                     let x = me.load(ts.option.clone(), &at)?;
                     me.retain(&x)?;
@@ -207,7 +208,7 @@ impl Fn<'_, '_> {
         self.release(x)?;
         self.br(&go);
         self.start(&go);
-        self.when_live(&ok, ts, |me| {
+        self.option_when(&ok, &ts.option, |me| {
             let l = me.unique(at, &ts.entry, None)?;
             let p = me.entry_part(&l, ts, &slot, ITEM)?;
             let old = me.load(ts.option.clone(), &p)?;
@@ -222,7 +223,7 @@ impl Fn<'_, '_> {
         let l = self.t();
         self.line(&format!("{l} = load ptr, ptr {at}"));
         let (ok, slot) = self.live(&l, ts, id)?;
-        self.when_live(&ok, ts, |me| {
+        self.option_when(&ok, &ts.option, |me| {
             let l = me.unique(at, &ts.entry, None)?;
             let p = me.entry_part(&l, ts, &slot, ITEM)?;
             let old = me.load(ts.option.clone(), &p)?;
@@ -236,9 +237,15 @@ impl Fn<'_, '_> {
         })
     }
 
-    /// The `Option` that `yes` gives when `ok`, else `None`.
-    fn when_live(&mut self, ok: &str, ts: &Types, yes: impl FnOnce(&mut Self) -> R<V>) -> R<V> {
-        let ol = self.lty(&ts.option)?;
+    /// The `Option`, of type `option`, that `yes` gives when `ok`, else
+    /// `None`.
+    pub(super) fn option_when(
+        &mut self,
+        ok: &str,
+        option: &ValTy,
+        yes: impl FnOnce(&mut Self) -> R<V>,
+    ) -> R<V> {
+        let ol = self.lty(option)?;
         let out = self.alloca(&ol);
         let (live, dead, end) = (self.label("live"), self.label("gone"), self.label("got"));
         self.line(&format!("br i1 {ok}, label %{live}, label %{dead}"));
@@ -247,11 +254,11 @@ impl Fn<'_, '_> {
         self.line(&format!("store {ol} {}, ptr {out}", x.op));
         self.br(&end);
         self.start(&dead);
-        let none = self.build(&ts.option, Some(1), &[])?;
+        let none = self.build(option, Some(1), &[])?;
         self.line(&format!("store {ol} {}, ptr {out}", none.op));
         self.br(&end);
         self.start(&end);
-        self.load(ts.option.clone(), &out)
+        self.load(option.clone(), &out)
     }
 
     /// Whether `id` names an item of the entries `l`, and its slot.
@@ -265,8 +272,8 @@ impl Fn<'_, '_> {
         Ok((ok, slot))
     }
 
-    /// Part `i` of record `v`, a `Slots` or an `Id`.
-    fn part(&mut self, v: &V, i: usize) -> R<String> {
+    /// Part `i` of record `v`, of a type of `std.collections`.
+    pub(super) fn part(&mut self, v: &V, i: usize) -> R<String> {
         let l = self.lty(&v.ty)?;
         let t = self.t();
         self.line(&format!("{t} = extractvalue {l} {}, {i}", v.op));
@@ -406,7 +413,7 @@ impl Fn<'_, '_> {
 }
 
 /// The `Int` whose operand is `op`.
-fn int(op: &str) -> V {
+pub(super) fn int(op: &str) -> V {
     V {
         op: op.to_string(),
         ty: INT,

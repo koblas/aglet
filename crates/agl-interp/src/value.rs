@@ -5,6 +5,7 @@
 
 use crate::counted::{self, Counted};
 use crate::natives::collections::{self, Table};
+use crate::natives::queues::{self, Ring};
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
 use crate::world::WorldRef;
@@ -635,8 +636,10 @@ pub(crate) fn field_index(prog: &Program, d: &Data, name: &str) -> Option<usize>
 
 /// Data equality (DOC-SPEC 4): structural, with floats compared by the
 /// total order, so NaN equals NaN and `-0.0` equals `0.0`. It walks with a
-/// worklist, so a deep value cannot exhaust the host stack.
-pub(crate) fn equal(a: &Value, b: &Value) -> bool {
+/// worklist, so a deep value cannot exhaust the host stack. `deque` is the
+/// program's `collections.Deque`: two of those are equal by their items,
+/// wherever their rings hold them (LNK-11).
+pub(crate) fn equal(a: &Value, b: &Value, deque: Option<TypeId>) -> bool {
     let mut work = vec![(a, b)];
     while let Some((a, b)) = work.pop() {
         let same = match (a, b) {
@@ -704,8 +707,18 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                     && x.variant == y.variant
                     && x.fields.len() == y.fields.len()
                 {
-                    work.extend(x.fields.iter().zip(&y.fields));
-                    true
+                    if deque == Some(x.ty)
+                        && let (Some(x), Some(y)) = (Ring::of(x), Ring::of(y))
+                    {
+                        let same = x.len() == y.len();
+                        if same {
+                            work.extend(x.items().zip(y.items()));
+                        }
+                        same
+                    } else {
+                        work.extend(x.fields.iter().zip(&y.fields));
+                        true
+                    }
                 } else {
                     false
                 }
@@ -827,6 +840,8 @@ fn push_slots<'a>(work: &mut Vec<Piece<'a>>, t: Table<'a>) {
 /// once the text passes it: `false` then.
 fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) -> bool {
     let slots = prog.std_type(collections::SLOTS);
+    let deque = prog.std_type(queues::DEQUE);
+    let heap = prog.std_type(queues::HEAP);
     let mut work = vec![Piece::Value(v)];
     while let Some(p) = work.pop() {
         if cap.is_some_and(|c| out.len() > c) {
@@ -892,6 +907,24 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                     && let Some(t) = Table::of(d)
                 {
                     push_slots(&mut work, t);
+                    continue;
+                }
+                // An expression that builds it, its items in the order they
+                // leave (LNK-13).
+                if deque == Some(d.ty)
+                    && let Some(r) = Ring::of(d)
+                {
+                    out.push_str("Deque.from([");
+                    work.push(Piece::Text("])"));
+                    push_items(&mut work, r.items().map(Piece::Value));
+                    continue;
+                }
+                if heap == Some(d.ty)
+                    && let Some(Value::Set(items)) = d.fields.first()
+                {
+                    out.push_str("Heap.from([");
+                    work.push(Piece::Text("])"));
+                    push_items(&mut work, items.iter().map(Piece::Value));
                     continue;
                 }
                 out.push_str(data_name(prog, d));
@@ -1054,11 +1087,13 @@ mod tests {
         assert_eq!(float_debug(2.5, FloatTy::Float), "2.5");
         assert!(equal(
             &Value::Float(f64::NAN, FloatTy::Float),
-            &Value::Float(f64::NAN, FloatTy::Float)
+            &Value::Float(f64::NAN, FloatTy::Float),
+            None
         ));
         assert!(equal(
             &Value::Float(-0.0, FloatTy::Float),
-            &Value::Float(0.0, FloatTy::Float)
+            &Value::Float(0.0, FloatTy::Float),
+            None
         ));
     }
 
@@ -1073,7 +1108,7 @@ mod tests {
     #[test]
     fn deep_values_drop_compare_and_print() {
         let (a, b) = (deep(), deep());
-        assert!(equal(&a, &b));
+        assert!(equal(&a, &b, None));
         let prog = Program::default();
         let text = debug(&prog, &a);
         assert!(text.ends_with('…'));

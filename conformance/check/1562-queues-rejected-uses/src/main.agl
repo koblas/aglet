@@ -1,0 +1,81 @@
+module app
+
+import std.collections
+import std.fs
+import std.json
+
+// Decision LNK-16, the bound `Heap` puts on its item, and the rules both
+// share with every other std type: no resource inside, no `==` on
+// functions, no codec, no `Show`, no constructor or field, and a change
+// allocates.
+type Plain = { n: Int }
+
+fn wrong(d: mut collections.Deque<Int>) {
+  d.push_back("one")
+}
+
+fn wrong_first(h: mut collections.Heap<Int>) {
+  h.push("one")
+}
+
+fn unordered(h: collections.Heap<Plain>) -> Natural { 0 }
+
+fn unbounded<T>(h: collections.Heap<T>) -> Natural { 0 }
+
+fn made(items: List<fn(Int) -> Int>) {
+  let _ = collections.Heap.from(items)
+}
+
+fn files(d: collections.Deque<fs.File>) -> Natural {
+  d.len()
+}
+
+fn file_heap(h: collections.Heap<fs.File>) -> Natural {
+  h.len()
+}
+
+fn equal(a: collections.Deque<fn(Int) -> Int>; other: collections.Deque<fn(Int) -> Int>) -> Bool {
+  a == other
+}
+
+fn encode_line(d: collections.Deque<Int>) -> String {
+  json.encode(d)
+}
+
+fn encode_heap(h: collections.Heap<Int>) -> String {
+  json.encode(h)
+}
+
+fn keyed(m: Map<collections.Deque<Int>, Int>) -> Natural {
+  m.len()
+}
+
+fn text(d: collections.Deque<Int>) -> String { f"{d}" }
+
+@noalloc
+fn add(d: mut collections.Deque<Int>) {
+  d.push_front(3)
+}
+
+@noalloc
+fn put(h: mut collections.Heap<Int>) {
+  h.push(3)
+}
+
+fn walk(h: collections.Heap<Int>) -> List<Int> {
+  h.seq().to_list()
+}
+
+fn forge() -> collections.Deque<Int> {
+  collections.Deque(ring: [], head: 0, len: 0)
+}
+
+fn held(h: collections.Heap<Int>) -> Natural {
+  h.items.len()
+}
+
+fn keyed_heap(m: Map<collections.Heap<Int>, Int>) -> Natural {
+  m.len()
+}
+
+fn heap_text(h: collections.Heap<Int>) -> String { f"{h}" }

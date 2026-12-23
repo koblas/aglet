@@ -1,0 +1,92 @@
+module app
+
+import std.collections
+import std.string
+
+// Decisions LNK-11 to LNK-13: two `Deque`s are equal when they hold equal
+// items front to back, two `Heap`s when they give equal items in the same
+// order, however either was made; and `string.debug` shows just that.
+type Job = { rank: Int, name: String }
+
+impl Ord for Job {
+  fn cmp(self, other: Job) -> Ordering {
+    self.rank.cmp(other.rank)
+  }
+}
+
+type Office = { name: String, line: collections.Deque<Job>, next: Option<Office> }
+
+// The same items, from a queue that went round its storage and grew.
+fn turned(items: List<Int>) -> collections.Deque<Int> {
+  var d: collections.Deque<Int> = collections.Deque.empty()
+  for n in 0..<11 {
+    d.push_back(n)
+    let _ = d.pop_front()
+  }
+  for x in items {
+    d.push_back(x)
+  }
+  return d
+}
+
+// And from its front.
+fn backwards(items: List<Int>) -> collections.Deque<Int> {
+  var d: collections.Deque<Int> = collections.Deque.empty()
+  for x in items.reverse() {
+    d.push_front(x)
+  }
+  return d
+}
+
+fn same<T: Data>(a: T; other: T) -> Bool {
+  a == other
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let lists: List<List<Int>> = [[], [1], [1, 2, 3], [4, 3, 2, 1, 0]]
+  for items in lists {
+    let plain = collections.Deque.from(items)
+    let (a, b) = (turned(items), backwards(items))
+    io.console.print(f"{plain == a} {a == b} {same(b, other: plain)} {string.debug(a)}")?
+  }
+  let d = turned([1, 2])
+  io.console.print(f"{d == turned([2, 1])} {d == turned([1])} {d == turned([1, 2, 3])}")?
+  io.console.print(f"{Some([d]) == Some([backwards([1, 2])])}")?
+
+  let (low, high) = (Job(rank: 1, name: "low"), Job(rank: 2, name: "high"))
+  let also = Job(rank: 1, name: "also")
+  var up: collections.Heap<Job> = collections.Heap.empty()
+  up.push(low)
+  up.push(also)
+  up.push(high)
+  var down: collections.Heap<Job> = collections.Heap.empty()
+  down.push(high)
+  down.push(high)
+  down.push(low)
+  down.push(also)
+  io.console.print(f"{up == down}")?
+  let first = down.pop()
+  let second = down.pop()
+  let last = down.pop()
+  io.console.print(f"{string.debug((first, second))} {down.len()} {last == Some(high)}")?
+  down.push(low)
+  down.push(also)
+  io.console.print(f"{up == down} {same(up, other: down)}")?
+  io.console.print(string.debug(up))?
+  io.console.print(string.debug(down))?
+
+  // Equal under `cmp` and pushed the other way round: not equal.
+  let tied = collections.Heap.from([also, low, high])
+  io.console.print(f"{up == tied} {up == collections.Heap.from([high, low, also])}")?
+
+  let office = Office(name: "a", line: collections.Deque.from([low, high]), next: None)
+  var other = Office(name: "a", line: collections.Deque.from([also, low]), next: None)
+  other.line.push_back(high)
+  let _ = other.line.pop_front()
+  io.console.print(f"{office == other}")?
+  io.console.print(string.debug(other))?
+  let texts: collections.Heap<String> = collections.Heap.from(["b", "a"])
+  let empty: collections.Heap<String> = collections.Heap.empty()
+  io.console.print(f"{string.debug(texts)} {string.debug(empty)}")?
+  return Ok(())
+}

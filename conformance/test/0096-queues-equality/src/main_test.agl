@@ -1,0 +1,20 @@
+module app
+
+import std.collections
+
+// Decision LNK-11 wherever values are compared: `t.equal`, `t.not_equal`
+// and `List.contains` ask for equal items front to back, as `==` does.
+fn test_a_deque_is_compared_by_its_items(t: Test) {
+  let plain = collections.Deque.from([1, 2, 3])
+  t.equal(turned([1, 2, 3]), want: plain)
+  t.not_equal(turned([1, 2]), unwanted: plain)
+  t.equal([plain].contains(turned([1, 2, 3])), want: true)
+  t.equal([plain].contains(turned([3, 2, 1])), want: false)
+}
+
+fn test_a_heap_is_compared_by_its_items(t: Test) {
+  var h = collections.Heap.from([4, 3, 1])
+  let _ = h.pop()
+  t.equal(h, want: collections.Heap.from([3, 4]))
+  t.not_equal(h, unwanted: collections.Heap.from([3]))
+}

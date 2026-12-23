@@ -192,9 +192,12 @@ pub(crate) struct Interp<'p> {
     /// How many constant initializers are being evaluated: a constant is a
     /// compile-time value, so it never sees a test's stand-ins.
     in_const: u32,
-    /// The running native's reference: what `testing.handle` makes and
-    /// the form a `testing.stand_in` replacement takes (design 275).
+    /// The running native's reference: what `testing.handle` makes, the
+    /// form a `testing.stand_in` replacement takes (design 275), and the
+    /// type arguments of a `collections` value it makes (design 939).
     std_ref: Option<&'p agl_ir::StdRef>,
+    /// The program's `collections.Deque`, which `==` reads by its items.
+    pub(crate) deque: Option<agl_ir::TypeId>,
     /// How many `requires` clauses this interpreter has evaluated: one a
     /// call proves is not (design 436). A spawned task counts its own.
     pub(crate) requires_checked: u64,
@@ -268,6 +271,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
+            deque: prog.std_type(natives::queues::DEQUE),
             requires_checked: 0,
             overflow_checked: 0,
         }
@@ -299,6 +303,7 @@ impl<'p> Interp<'p> {
             stack_peak: crate::sched::STACK_FLOOR,
             in_const: 0,
             std_ref: None,
+            deque: prog.std_type(natives::queues::DEQUE),
             requires_checked: 0,
             overflow_checked: 0,
         }
@@ -329,6 +334,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
+            deque: prog.std_type(natives::queues::DEQUE),
             requires_checked: 0,
             overflow_checked: 0,
         }
@@ -358,6 +364,7 @@ impl<'p> Interp<'p> {
             stack_peak: self.stack_peak,
             in_const: self.in_const,
             std_ref: None,
+            deque: self.deque,
             requires_checked: self.requires_checked,
             overflow_checked: self.overflow_checked,
         }
@@ -800,7 +807,8 @@ impl<'p> Interp<'p> {
         self.std_ref.is_some_and(|r| r.leading_io)
     }
 
-    /// The type arguments of what the running `Slots.empty` makes.
+    /// The type arguments of the `collections` value the running native
+    /// makes.
     pub(crate) fn made_targs(&self) -> agl_ir::TypeArgs {
         self.std_ref.map_or(0, |r| r.targs)
     }
@@ -1539,7 +1547,8 @@ impl<'p> Interp<'p> {
             } => {
                 let a = self.eval(lhs)?;
                 let b = self.eval(rhs)?;
-                binary(*op, a, b, *loc, *overflow, &mut self.overflow_checked)
+                let checked = &mut self.overflow_checked;
+                binary(*op, a, b, *loc, *overflow, self.deque, checked)
             }
             Expr::And(a, b) => {
                 if self.truth(a)? {
@@ -2173,9 +2182,8 @@ impl<'p> Interp<'p> {
             Value::Cap(c) if !c.world.is_test() => Some(c.world.clone()),
             _ => None,
         });
-        self.std_ref = prog.std.get(op as usize);
         let out = match world {
-            None => f(self, owner, values, loc)?,
+            None => self.run_native(f, op, owner, values, loc)?,
             Some(k) => {
                 let name = prog.std.get(op as usize).map_or("", |r| r.name.as_str());
                 if SPAWNS.contains(&(owner, name)) {
@@ -2187,7 +2195,7 @@ impl<'p> Interp<'p> {
                     );
                 }
                 let was = self.world.switch(k);
-                let out = f(self, owner, values, loc);
+                let out = self.run_native(f, op, owner, values, loc);
                 self.world.switch(was);
                 out?
             }
@@ -2196,6 +2204,23 @@ impl<'p> Interp<'p> {
             Some(base) => trace::continue_from(prog, out, Some(&*base), site),
             None => trace::start_if_missing(prog, out, site),
         })
+    }
+
+    /// Calls `f`, the native of std member `op`. A native may run a package
+    /// function that calls others, a `cmp` say, and read [`Self::std_ref`]
+    /// after it, so each call puts back the reference it found.
+    fn run_native(
+        &mut self,
+        f: Native,
+        op: u32,
+        owner: &str,
+        values: &mut [Value],
+        loc: Loc,
+    ) -> Eval<Value> {
+        let outer = std::mem::replace(&mut self.std_ref, self.prog.std.get(op as usize));
+        let out = f(self, owner, values, loc);
+        self.std_ref = outer;
+        out
     }
 
     /// Moves the value out of place `p`, leaving `()` there.
@@ -2588,7 +2613,7 @@ impl<'p> Interp<'p> {
         match op {
             TestOp::Equal => {
                 let (got, want) = (arg(0), arg(1));
-                if !equal(&got, &want) {
+                if !equal(&got, &want, self.deque) {
                     self.reports.push(Report {
                         loc,
                         lines: vec![
@@ -2602,7 +2627,7 @@ impl<'p> Interp<'p> {
             }
             TestOp::NotEqual => {
                 let (got, unwanted) = (arg(0), arg(1));
-                if equal(&got, &unwanted) {
+                if equal(&got, &unwanted, self.deque) {
                     self.reports.push(Report {
                         loc,
                         lines: vec![
@@ -2990,19 +3015,21 @@ fn holds(op: BinOp, o: Ordering) -> bool {
     }
 }
 
-/// `a op b`; `checked` counts the range checks run, as in [`unary`].
+/// `a op b`; `deque` is what [`equal`] takes, and `checked` counts the
+/// range checks run, as in [`unary`].
 fn binary(
     op: BinOp,
     a: Value,
     b: Value,
     loc: Loc,
     overflow: Overflow,
+    deque: Option<agl_ir::TypeId>,
     checked: &mut u64,
 ) -> Eval<Value> {
     count(overflow, checked);
     match op {
-        BinOp::Eq => return Ok(Value::Bool(equal(&a, &b))),
-        BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b))),
+        BinOp::Eq => return Ok(Value::Bool(equal(&a, &b, deque))),
+        BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b, deque))),
         BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
             // Lowering sends a package `cmp` through `OrdTest` (design 034).
             let Some(ord) = compare(&a, &b) else {

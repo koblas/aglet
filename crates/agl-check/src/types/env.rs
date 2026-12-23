@@ -308,13 +308,15 @@ pub(crate) enum Leaf {
 /// The opaque std types with no JSON codec: every other opaque std type
 /// is a handle, or `time.Instant` or `time.Duration`, which have one.
 /// `rand.Seeded` is Data, but an opaque std type has no codec outside its
-/// module (DOC-SPEC 4, design 040), and nor have `collections.Slots` and
-/// `collections.Id`: a decoded id would be a forged one (design 939).
+/// module (DOC-SPEC 4, design 040), and nor have the types of
+/// `collections`: a decoded id would be a forged one (design 939).
 const STD_NO_CODEC: &[(&str, &str)] = &[
     ("c", "Str"),
     ("rand", "Seeded"),
     ("collections", "Slots"),
     ("collections", "Id"),
+    ("collections", "Deque"),
+    ("collections", "Heap"),
 ];
 
 /// The prelude types that are capabilities or handles, never `Data`

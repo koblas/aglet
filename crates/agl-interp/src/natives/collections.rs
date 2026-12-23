@@ -85,11 +85,11 @@ fn remove(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
     Ok(old)
 }
 
-fn int(n: i128) -> Value {
+pub(super) fn int(n: i128) -> Value {
     Value::Int(n, IntTy::Int)
 }
 
-fn read(v: Option<&Value>) -> Option<i128> {
+pub(super) fn read(v: Option<&Value>) -> Option<i128> {
     match v {
         Some(Value::Int(n, _)) => Some(*n),
         _ => None,

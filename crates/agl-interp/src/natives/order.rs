@@ -18,6 +18,16 @@ pub(super) fn sort<T: Clone>(
     key: impl Fn(&T) -> &Value,
     loc: Loc,
 ) -> Eval<Vec<T>> {
+    merge(xs, |y, x| {
+        Ok(i.order(key(y), key(x), loc)? == Ordering::Less)
+    })
+}
+
+/// [`sort`] by `first(y, x)`: whether `y`, the later of the two, goes first.
+fn merge<T: Clone, E>(
+    xs: Vec<T>,
+    mut first: impl FnMut(&T, &T) -> Result<bool, E>,
+) -> Result<Vec<T>, E> {
     let n = xs.len();
     let mut src = xs;
     let mut width = 1usize;
@@ -33,7 +43,7 @@ pub(super) fn sort<T: Clone>(
                     break;
                 };
                 // The right item goes first only when it is strictly less.
-                if i.order(key(y), key(x), loc)? == Ordering::Less {
+                if first(y, x)? {
                     dst.push(y.clone());
                     b += 1;
                 } else {
@@ -65,6 +75,12 @@ pub(super) fn search<T>(
     xs.find(k, |x, k| i.order(key(x), k, loc))
 }
 
+/// Where `k` goes in `xs`, the items of a `Heap`: after its equals
+/// ([`Ordered::upper`], each step `cmp(stored, k)`).
+pub(super) fn upper(i: &mut Interp<'_>, xs: &Ordered<Value>, k: &Value, loc: Loc) -> Eval<usize> {
+    xs.upper(k, |x, k| i.order(x, k, loc))
+}
+
 /// The sorted `xs` with each run of items `cmp` calls equal cut to its
 /// first (DOC-SPEC 13, SR-13).
 pub(super) fn dedup(i: &mut Interp<'_>, xs: Vec<Value>, loc: Loc) -> Eval<Vec<Value>> {
@@ -79,4 +95,60 @@ pub(super) fn dedup(i: &mut Interp<'_>, xs: Vec<Value>, loc: Loc) -> Eval<Vec<Va
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `agl-rt`'s `tree.rs` has the same two lists: a `cmp` sees the same
+    /// pairs in the same order in both.
+    #[test]
+    fn a_heap_compares_the_pairs_the_build_compares() {
+        let mut seen = Vec::new();
+        let xs = merge(vec![5, 3, 5, 1, 4, 5], |y: &i64, x| {
+            seen.push((*y, *x));
+            Ok::<_, ()>(y < x)
+        });
+        let mut heap = Ordered::from_sorted(xs.unwrap());
+        assert_eq!(
+            seen,
+            [
+                (3, 5),
+                (1, 5),
+                (5, 4),
+                (1, 3),
+                (5, 3),
+                (5, 5),
+                (4, 1),
+                (4, 3),
+                (4, 5),
+                (5, 5),
+                (5, 5),
+            ]
+        );
+        seen.clear();
+        for (k, want) in [(5, 6), (4, 3), (0, 0)] {
+            let at = heap.upper(&k, |x, k| {
+                seen.push((*x, *k));
+                Ok::<_, ()>(x.cmp(k))
+            });
+            assert_eq!(at, Ok(want));
+            heap.insert_at(want, k);
+        }
+        assert_eq!(
+            seen,
+            [
+                (5, 5),
+                (5, 5),
+                (5, 4),
+                (3, 4),
+                (4, 4),
+                (5, 0),
+                (4, 0),
+                (3, 0),
+                (1, 0),
+            ]
+        );
+    }
 }

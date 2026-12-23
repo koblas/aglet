@@ -1,0 +1,4 @@
+ok    app.test_a_deque_is_compared_by_its_items
+ok    app.test_a_heap_is_compared_by_its_items
+
+2 tests: 2 passed, 0 failed

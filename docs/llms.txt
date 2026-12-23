@@ -104,6 +104,8 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 
 For a graph, or a tree with parent links, keep the nodes in a `collections.Slots<Node>` (`import std.collections`) and link them by `collections.Id<Node>`: `insert` returns the id, `get(id)` an `Option`.
 
+For a queue, use `collections.Deque<T>`: `push_back`, `push_front`, `pop_front`, `pop_back`. For a priority queue, use `collections.Heap<T>` with `T: Ord`: `push`, and `pop` gives the smallest. Each `pop` returns an `Option`. Do not use `List` with `remove(0)`.
+
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
