@@ -1,0 +1,4 @@
+src/main.agl:20:23: trap Contract: `requires c.has("a")` is false; c = Lru(capacity: 2, entries: [("c", 3), ("b", 2)])
+  src/main.agl:20:23
+  src/main.agl:20:23
+  src/main.agl:13:1

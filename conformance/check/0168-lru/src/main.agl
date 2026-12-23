@@ -1,0 +1,56 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": `Lru` in fields, in a type that names
+// itself, as a type argument, and where `Data` is wanted. The reads never
+// allocate (DOC-SPEC 10).
+pub type Point = { x: Int, y: Int }
+
+pub type Page = { title: String, links: collections.Lru<Point, Page> }
+
+pub type Site = { pages: Map<String, collections.Lru<String, Page>> }
+
+fn equal<K: Data, V: Data>(a: collections.Lru<K, V>; other: collections.Lru<K, V>) -> Bool {
+  a == other
+}
+
+fn text(c: collections.Lru<Point, Page>) -> String {
+  string.debug(c)
+}
+
+// The key type states its bound; the value needs none.
+fn cached<K: Data, V>(c: mut collections.Lru<K, V>, key: K, make: fn(K) -> V) -> V {
+  let held = c.get(key)
+  if held.is_some() {
+    return held.or(make(key))
+  }
+  let v = make(key)
+  let _ = c.insert(key, v)
+  return v
+}
+
+fn steps() -> Option<(Point, fn(Int) -> Int)> {
+  var c: collections.Lru<Point, fn(Int) -> Int> = collections.Lru.sized(1)
+  let _ = c.insert(Point(x: 1, y: 2), fn(n) { n + 1 })
+  return c.insert(Point(x: 2, y: 1), fn(n) { n + 2 })
+}
+
+fn page(title: String) -> Page {
+  Page(title: title, links: collections.Lru.sized(4))
+}
+
+@noalloc
+fn reads(c: collections.Lru<Point, Int>, at: Point) -> Int {
+  if c.has(at) {
+    return c.peek(at).or(0)
+  }
+  return c.len()
+}
+
+// Holding one and comparing it calls nothing that can trap.
+@notrap
+fn same(a: collections.Lru<Point, Int>; b: collections.Lru<Point, Int>) -> Bool {
+  a == b
+}

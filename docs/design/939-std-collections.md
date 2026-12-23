@@ -1,6 +1,6 @@
-# 939: `std.collections`: `Slots`, `Id`, `Deque` and `Heap`
+# 939: `std.collections`: `Slots`, `Id`, `Deque`, `Heap` and `Lru`
 
-**Implements:** DOC-SPEC 13, module table and "Linked structures" (rev 858); D-86. **Pitfalls:** IMP-23 (`Data` decided by structure). **Status:** part 1 (`Slots`, `Id`) built in #950; part 2 (`Deque`, `Heap`) built, below; part 3 (`Lru`) to come
+**Implements:** DOC-SPEC 13, module table and "Linked structures" (rev 858; part 3 rev 862); D-86. **Pitfalls:** IMP-23 (`Data` decided by structure). **Status:** part 1 (`Slots`, `Id`) built in #950; part 2 (`Deque`, `Heap`) built in #954; part 3 (`Lru`) built, below
 
 ## Scope
 
@@ -54,7 +54,7 @@ An entry is `(generation, prev, next, item)`. `first`/`last`/`prev`/`next` chain
 `Env::holds` gets one arm: `Id` holds nothing, for every leaf but `NotJson` (it has no codec) and `Discard` (std types answer as before). `STD_NO_CODEC` gets both types.
 `get`, `has`, `len` and `is_empty` never allocate and are marked `@noalloc` (DOC-SPEC 10); the rest are not.
 
-**Part 3, so the shape is known now.** `Lru`: needs a structural order or hash over `Data` keys, which neither back end has yet; that is why it is last.
+**Part 3.** `Lru` needs a structural hash over `Data` keys, which neither back end had; that is why it is last. Its section is below.
 
 ## Errors and recovery
 
@@ -180,6 +180,79 @@ Unit tests, in both crates: 10,000 `push_back`/`pop_front` at a steady length le
 
 Docs: `docs/by-example/linked-structures.md`, `docs/toolchain/build.md`, `docs/llms.txt`.
 
+## Part 3: `Lru`
+
+Every member, in `agl run` and `agl build`. Rev 862 left `Lru` as it was, and made `Map` and `Set` hash tables over `Data` keys, with new `SortedMap` and `SortedSet`; those are other slices, and the two new types stay unknown names.
+
+**A hash, not an order.** The listing asks only `K: Data`, so a package `Ord` is never called, even for a key that has one: its `cmp` may tie keys that `==` tells apart. A structural order would do today, but a key may hold a `Set`, and one without an order (rev 862) could be put in order only by sorting it. The `Map` slice needs the hash too.
+
+**The rule: `a == b` gives equal hashes.** Nothing a program sees depends on a hash, so the two back ends need not agree on one, and it has no seed (LNK-25).
+
+- Build: `Helper::Hash`, `i64 (ptr a)`, beside `Helper::Eq` and with `eq_body`'s arms: scalars mixed in; a float with NaN and zero each made one value; `String` and `Bytes` by `agl_rt_str_hash`; a list by its length and items; a `Map` or `Set` by `agl_rt_tree_hash` over its entries; a `Deque` and an `Lru` by what their `==` reads; else the tag, then the fields. What `==` refuses to build, the hash refuses with the same words. It nests as `==` does, so a deep key does to the native stack what comparing it does.
+- Interpreter: `value::hash`, a worklist beside `value::equal`, with its arms. It leaves type arguments out: `same_args` takes an unknown one as equal to any.
+- `Map` and `Set` are walked in key order, which today's `==` compares in. The slice that makes them hash tables must make both arms blind to order.
+
+**One more hidden record**, pushed by `linked_types`:
+
+```
+Lru<K, V> = { entries: List<(Int, Int, Int, Int, Option<(K, V)>)>, index: Map<Int, Int>,
+              first: Int, last: Int, free: Int, len: Int, capacity: Int }
+```
+
+An entry is `(hash, same, prev, next, item)`. `first`/`last`/`prev`/`next` chain the live entries from the one used longest ago to the latest; `free` heads the free ones, linked by `next`; `-1` ends a chain. `index` gives the first entry of a hash, and `same` the next one with that hash. No generation: no id leaves an `Lru`, so this is not a `Slots`. `agl-rt/src/lru.rs` keeps the links, type-erased as `slots.rs` is: `find` (hash, key and a key test in: `Helper::SameKey`, since a pair with an `Option` in it may be boxed, so the runtime cannot reach the key by an offset), `touch`, `add`, `unlink`. It drives the `index` through `tree.rs` with its own `Int` compare. `agl-llvm/src/emit/lru.rs` reads and writes the items. In the interpreter, `natives/lru.rs`.
+
+| Member | Steps | Copies a shared value |
+| --- | --- | --- |
+| `sized` | empty; keeps the capacity, reserves nothing for it | - |
+| `peek`, `has`, `len` | `find`; reads. `@noalloc` | never |
+| `get` | `find`; a hit moves the entry to the end | on a hit that is not already the latest |
+| `insert`, key present | the stored key stays, its value is replaced, the entry moves to the end; `None` | yes |
+| `insert`, new key | when full, first unlink the entry at `first` and move its pair out; then `add` | yes |
+| `remove` | `find`; unlink, move the value out, release the stored key | on a hit |
+
+A new key at the full length takes the entry just freed, so `entries` never passes `capacity`. All are O(log n) in the build, for the `index`, but for the first change to a shared value, O(n). `find` runs before anything is owned; no member runs the program's code, so none can trap but at the heap limit. Arguments are evaluated before the place is walked (BK-77); one that never returns releases those held.
+
+**`==`** asks the type arguments, as a record does, then the capacity, the length, and the entries from the one used longest ago, key and value. The record's own would see slots and the free chain. `value::equal` takes the ids of both types it knows, in one small struct that replaces its `Option<TypeId>`. **Debug text** gets an arm in `write_debug` and `printed`.
+
+**Checker and lowering.** `Lru<K: Data, V>` on the type and on the `impl` of `sized`; the methods under a plain `impl<K, V>`, as `Heap`'s. `args_meet_bounds` treats `Lru` as `Heap`, so a resource key gives its one report where the type is written. The bound on the `impl` of `sized` reports it a second time in `let c: collections.Lru<fs.File, Int> = collections.Lru.sized(2)`, as `Heap.empty` and `Map.from` do today. Both stand: a written type and a bounded call are two sites (SB-3). `STD_NO_CODEC` gets it. `std_op_at` gives `sized` its type arguments. It joins neither `ORDERS` nor `reach.rs`. No library function is marked `@notrap` (NT-2), so a call of any member in a marked body is reported.
+
+| Id | Question | Choice |
+| --- | --- | --- |
+| LNK-19 | What `insert` does with a key already there | Replaces the value, counts as a use, drops nothing and gives `None`: the result is "the entry dropped to make room". The stored key stays, as in `Map` (visible with `-0.0` and `0.0`) |
+| LNK-20 | What counts as a use | `get` that finds the key, and `insert`. Not `peek` (the listing) nor `has`, which takes `self` |
+| LNK-21 | When two `Lru`s are equal | When no operation can tell them apart: equal capacities, and equal entries in the same order of use (as LNK-2) |
+| LNK-22 | Debug text | `Lru(capacity: 2, entries: [(k, v), …])`, the entry used longest ago first. No expression builds one, as for `Slots`; default until #949 is ruled |
+| LNK-23 | JSON, `Ord`, `Show`, generation | None, as LNK-16. Generation is owed (#948) |
+| LNK-24 | Amends LNK-17: what is still unknown | `Lru` is built. `SortedMap` and `SortedSet`, new in rev 862, are unknown names |
+| LNK-25 | How keys are found | By a structural hash and `==`, never by a package `Ord`. The hash has no seed: no program can see it, but keys chosen to share a hash make a lookup O(n). The seed comes with hashed `Map` (rev 862) |
+| LNK-26 | Members the listing lacks | `is_empty`, `seq` and a constructor from a list are not added: an unknown member is reported as on any type |
+
+| Case | Accepts / rejects | Pins |
+| --- | --- | --- |
+| `run/0092-lru-members` | accepts | every member; hits and misses; LNK-19, LNK-20; capacity 1; the largest capacity; refill after `remove` of the first, a middle and the last entry; `sized` as a function value; a module-level constant; a long run of mixed calls against a plain list that does the same |
+| `run/0093-lru-keys` | accepts | keys found by `==`: NaN, `-0.0`, strings, tuples, sums, a `Result` whose error is a union (one passed on by `?` too), a recursive type, `Bytes` (a slice against a fresh buffer), `()`, `Float32` and the sized integers, `time.Duration`, `time.Instant`, `rand.Seeded`, `Map` and `Set` built in different orders, `Deque` wrapped or not, `Heap`, `Id`, `Slots`, an `Lru`; near misses not found; a package `Ord` that calls every key equal is not asked (LNK-25); `K: Data` generic code |
+| `run/0094-lru-data` | accepts | LNK-21, LNK-22: `==` and debug text; equal by different histories; unequal by order of use, by capacity, by a value; nested in records and lists |
+| `run/0095-lru-copies` | accepts | a change to a copy leaves the original, for `get`, `insert` with and without a drop, and `remove` |
+| `run/0096-lru-cross-tasks` | accepts | a message, a capture, `Locked` contents changed in place |
+| `run/0097-lru-unions` | accepts | `Lru<Int, Int> \| Lru<String, Int>` told apart by `is`; empty ones of different types are not equal |
+| `run/0098-lru-typed-keys` | accepts | keys written as `[]`, `None` and `Err(…)`; a receiver made for the call; a constant; pairs stored behind a box |
+| `agl-run/0231-build-lru-counts` | accepts | counted keys and values: every member on hits and misses, a drop, a shared write, values dropped full; nothing live at the end |
+| `agl-run/0232-build-lru-copies-stats` | accepts | `build-stats`: `peek`, a missed `get` and `remove`, and a `get` of the latest entry copy nothing on a shared value |
+| `agl-run/1143-build-lru-contract-report` | rejects at run time | LNK-22's text in a contract report |
+| `agl-run/1144-build-lru-argument-never` | rejects at run time | an argument that never returns, to `sized` and to `insert` after a counted key |
+| `test/0100-lru-equality` | accepts | LNK-21 in `t.equal`, `t.not_equal` and `List.contains` |
+| `test/1077-lru-not-generated` | rejects | LNK-23: the "not built yet" report |
+| `check/0168-lru` | accepts | types in fields, a recursive type, `@noalloc` on `peek`, `has` and `len`, inference, a `K: Data` bound met, a function as value, a `@notrap` body that holds one and calls nothing |
+| `check/1588-lru-rejected-uses` | rejects | a key and a value of another type; a function, an unbounded `K` and a `Sender` as key; a resource as key (one report) and as value; a resource key and a function key in `let c: … = sized(…)` (two reports each, SB-3), and a function key inferred; `sized(0)`; `==` with functions as values; `json.encode`; a `Set` of them; interpolation; `get`, `insert`, `remove` and `sized` in `@noalloc`; `get` on a `let`; a constructor, a field, `is_empty` |
+| `check/1589-lru-notrap` | rejects | each member called in a `@notrap` body (NT-2) |
+| `check/1594-bound-fails-at-an-inner-call` | rejects | a call of a bounded `impl` with a bad argument as a receiver, inside `Some(…)`, as an argument of an unbounded generic, for a package type and as a closure's result; a written type and its call (SB-3) |
+| `api/0045-lru-dispatch` | accepts | an `Lru` keyed by a type with a package `Ord` does not reach its `cmp` |
+| `check/1561-slots-rejected-uses` | rejects | now names `SortedMap` and `SortedSet` (LNK-24) |
+
+Unit tests, in both crates: keys forced to one hash, found, replaced and removed at the head, middle and end of their `same` chain, and dropped for room; the chains and the `index` against a plain model over random calls. In the interpreter, `value::hash` over pairs that `equal` calls equal, one for each arm. In `agl-llvm`, the `Hash` helper takes each type the `Eq` helper takes, and an item stored in marked storage is marked (GT-7).
+
+Docs: `docs/by-example/linked-structures.md`, `docs/toolchain/build.md`, `docs/llms.txt`.
+
 ## Seen, not filed
 
 - `agl build` refuses `for items in [[], [1]]`: an empty list literal inside a list literal with no written type. `agl run` takes it.
@@ -193,3 +266,6 @@ Docs: `docs/by-example/linked-structures.md`, `docs/toolchain/build.md`, `docs/l
 - spec-reviewer (design, part 2, c529531d): fix-then-ship. 4 MAJOR and 3 MINOR taken: type arguments in `Deque` equality and after a `cmp` that calls std members, one diagnostic for `Heap<fs.File>`, the `api` case, the capacity rule, the `ORDERS` test, LNK-14's wording.
 - spec-reviewer (review, part 2, 14c00aa5): ship. 1 MINOR taken: `check/1562` rejects a `Heap` as a key and in text too.
 - rust-reviewer (review, part 2, 14c00aa5): ship. 3 MINOR taken: an unlawful `cmp` in `run/0079`, `test/0096`, and lengths compared before the items in `value::equal`.
+- spec-reviewer (design, part 3, 2600617b): fix-then-ship. 2 MAJOR and 3 MINOR taken: one report for a bad key under a written type, keys of every scalar kind in `run/0093`, two rows' wording, a key passed on by `?`, `SortedSet` in `check/1561`.
+- spec-reviewer (review, part 3, 8ea92615): fix-then-ship. 2 BLOCKER, both in the rule that dropped a call's bound report under a written type (an unmet bound inside `Some(…)` or behind an opaque type had no report at all). The rule is gone and SB-3 stands as it was; `check/1594` pins the inner calls.
+- rust-reviewer (review, part 3, 8ea92615): fix-then-ship. 2 MAJOR: the same rule repeated a report at every later call, gone with it; no case for `has` and `peek` with a key that never gives a value, added to `agl-run/1144`. 1 MINOR fixed: the unit tests left the index live.

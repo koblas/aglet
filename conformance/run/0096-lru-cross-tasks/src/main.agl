@@ -1,0 +1,54 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// DOC-SPEC 13: an `Lru` crosses tasks as a capture, a message and a result,
+// and is changed in place in a `Locked`.
+fn named(names: List<String>) -> collections.Lru<String, List<String>> {
+  var c: collections.Lru<String, List<String>> = collections.Lru.sized(2)
+  for n in names {
+    let _ = c.insert(n, [n, f"{n}!"])
+  }
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let work = named(["one", "two"])
+  let (tx, rx) = task.channel<collections.Lru<String, List<String>>>(io, capacity: 1)
+  let cell = task.locked(io, work)
+
+  let back = io.group(
+    fn(g) -> Result<collections.Lru<String, List<String>>, task.Closed | Cancelled> {
+      let reader = g.spawn(fn(t) -> Result<collections.Lru<String, List<String>>, Cancelled> {
+        guard let Some(got) = rx.recv(t)? else {
+          return Ok(work)
+        }
+        var mine = got
+        let _ = mine.get("one")
+        let _ = mine.insert("three", [])
+        return Ok(mine)
+      })
+      let writer = g.spawn(fn(t) -> Result<(), task.Closed | Cancelled> {
+        tx.send(t, work)?
+        for n in 0..<6 {
+          cell.with(t, fn(mut c) {
+            let _ = c.insert(f"k{n}", [f"v{n}"])
+            let _ = c.get(f"k{n - 1}")
+            if n == 3 {
+              let _ = c.remove("k3")
+            }
+          })?
+        }
+        return Ok(())
+      })
+      writer.join()?
+      return Ok(reader.join()?)
+    },
+  )?
+  io.console.print(string.debug(back))?
+  io.console.print(string.debug(cell.read(io)?))?
+  io.console.print(string.debug(work))?
+  return Ok(())
+}

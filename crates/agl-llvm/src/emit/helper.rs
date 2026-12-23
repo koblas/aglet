@@ -50,6 +50,13 @@ pub(super) enum Helper {
     /// `void (ptr box)`: a box `{ count, payload }`'s payload of the type.
     BoxDrop,
     Eq,
+    /// `i64 (ptr value)`: a hash that is one for two values `Eq` calls
+    /// equal ([`Fn::hash_body`]; design 939).
+    Hash,
+    /// `i1 (ptr entry, ptr key)`: whether the key of a live entry of a
+    /// `collections.Lru`, the type an entry's, equals `key`
+    /// ([`Fn::same_key_body`]; design 939).
+    SameKey,
     Cmp(OrdBy),
     /// `i64 (ptr value, ptr out, i64 max, ptr err, i32 site)`: the fill
     /// thunk of a package source type, its `fill` the function
@@ -727,6 +734,7 @@ impl Fn<'_, '_> {
                 self.br(&done);
             }
             _ if let Some(ts) = self.m.deque(t) => self.deque_eq(t, &ts, &done)?,
+            _ if let Some(ts) = self.m.lru(t) => self.lru_eq(t, &ts, &done)?,
             _ => {
                 let (tag_a, va) = self.parts("%a", t, true)?;
                 let (tag_b, vb) = self.parts("%b", t, true)?;
@@ -770,6 +778,134 @@ impl Fn<'_, '_> {
         }
         self.line("store i1 true, ptr %r");
         self.br(done);
+        Ok(())
+    }
+
+    /// The hash of the value of type `t` at `a`, an `i64`: one for two
+    /// values [`Fn::eq_at`] calls equal.
+    pub(super) fn hash_at(&mut self, a: &str, t: &ValTy) -> R<String> {
+        let l = self.lty(t)?;
+        let word = |me: &mut Self, l: &str, x: &str| {
+            if l == "i64" {
+                return x.to_string();
+            }
+            let r = me.t();
+            me.line(&format!("{r} = zext {l} {x} to i64"));
+            r
+        };
+        Ok(match t {
+            ValTy::Unit | ValTy::Never => "0".into(),
+            ValTy::Int(_) | ValTy::Bool | ValTy::Instant | ValTy::Duration | ValTy::Seeded => {
+                let x = self.t();
+                self.line(&format!("{x} = load {l}, ptr {a}"));
+                word(self, &l, &x)
+            }
+            ValTy::Float(f) => {
+                let x = self.t();
+                self.line(&format!("{x} = load {l}, ptr {a}"));
+                let one = self.float_one(&l, &x);
+                let bits = self.t();
+                let il = match f {
+                    agl_ir::FloatTy::Float => "i64",
+                    agl_ir::FloatTy::Float32 => "i32",
+                };
+                self.line(&format!("{bits} = bitcast {l} {one} to {il}"));
+                word(self, il, &bits)
+            }
+            ValTy::Str | ValTy::Bytes => {
+                let r = self.t();
+                self.line(&format!("{r} = call i64 @agl_rt_str_hash(ptr {a})"));
+                r
+            }
+            _ => {
+                let h = self.m.helper(Helper::Hash, t);
+                let r = self.t();
+                self.line(&format!("{r} = call i64 {h}(ptr {a})"));
+                r
+            }
+        })
+    }
+
+    /// Adds the `i64` `x` to the hash in `%r`, as `agl-rt`'s `list::mix`.
+    pub(super) fn mix(&mut self, x: &str) {
+        let [h, a, m, s, r] = std::array::from_fn(|_| self.t());
+        self.line(&format!("{h} = load i64, ptr %r"));
+        self.line(&format!("{a} = xor i64 {h}, {x}"));
+        self.line(&format!("{m} = mul i64 {a}, -7046029254386353131"));
+        self.line(&format!("{s} = lshr i64 {m}, 32"));
+        self.line(&format!("{r} = xor i64 {m}, {s}"));
+        self.line(&format!("store i64 {r}, ptr %r"));
+    }
+
+    /// Adds the hash of the value of type `t` at `a` to the one in `%r`.
+    pub(super) fn mix_at(&mut self, a: &str, t: &ValTy) -> R<()> {
+        let x = self.hash_at(a, t)?;
+        self.mix(&x);
+        Ok(())
+    }
+
+    /// The body of hash helper for `t`: `%a` to `%r`, an `i64` slot. Each
+    /// arm reads what its arm in [`Fn::eq_body`] compares, and what that
+    /// refuses to build it refuses in the same words.
+    fn hash_body(&mut self, t: &ValTy) -> R<()> {
+        self.line("store i64 0, ptr %r");
+        match t {
+            ValTy::List(e) => {
+                let l = self.t();
+                self.line(&format!("{l} = load ptr, ptr %a"));
+                let n = self.list_len(&l);
+                self.mix(&n);
+                let e = (**e).clone();
+                self.each(&l, &e, None, |me, _, i, _| {
+                    let p = me.elem_ptr_of(&l, &e, i)?;
+                    me.mix_at(&p, &e)
+                })?;
+            }
+            ValTy::Map(..) | ValTy::Set(_) => {
+                let e = match t {
+                    ValTy::Map(k, v) => ValTy::Tuple(vec![(**k).clone(), (**v).clone()]),
+                    ValTy::Set(x) => ValTy::Tuple(vec![(**x).clone()]),
+                    _ => return no("a tree that is no Map or Set", None),
+                };
+                let h = self.m.helper(Helper::Hash, &e);
+                let (l, x) = (self.t(), self.t());
+                self.line(&format!("{l} = load ptr, ptr %a"));
+                self.line(&format!(
+                    "{x} = call i64 @agl_rt_tree_hash(ptr {l}, ptr {h})"
+                ));
+                self.mix(&x);
+            }
+            _ if let Some(ts) = self.m.deque(t) => self.deque_hash(t, &ts)?,
+            _ if let Some(ts) = self.m.lru(t) => self.lru_hash(t, &ts)?,
+            _ => {
+                let (tag, vs) = self.parts("%a", t, true)?;
+                let Some(tp) = tag else {
+                    for (p, ft) in vs.first().into_iter().flatten() {
+                        self.mix_at(p, ft)?;
+                    }
+                    return Ok(());
+                };
+                let (tag, word) = (self.t(), self.t());
+                self.line(&format!("{tag} = load i32, ptr {tp}"));
+                self.line(&format!("{word} = zext i32 {tag} to i64"));
+                self.mix(&word);
+                let done = self.label("hashdone");
+                for (i, fs) in vs.iter().enumerate() {
+                    let (this, next) = (self.label("hashv"), self.label("hashnext"));
+                    let is = self.t();
+                    self.line(&format!("{is} = icmp eq i32 {tag}, {i}"));
+                    self.line(&format!("br i1 {is}, label %{this}, label %{next}"));
+                    self.start(&this);
+                    for (p, ft) in fs {
+                        self.mix_at(p, ft)?;
+                    }
+                    self.br(&done);
+                    self.start(&next);
+                }
+                self.br(&done);
+                self.start(&done);
+            }
+        }
         Ok(())
     }
 
@@ -962,6 +1098,14 @@ impl Fn<'_, '_> {
             }
             Helper::Eq => {
                 me.eq_body(&t)?;
+                ("i1 @h{k}(ptr %a, ptr %b)", Some("i1"), String::new())
+            }
+            Helper::Hash => {
+                me.hash_body(&t)?;
+                ("i64 @h{k}(ptr %a)", Some("i64"), String::new())
+            }
+            Helper::SameKey => {
+                me.same_key_body(&t)?;
                 ("i1 @h{k}(ptr %a, ptr %b)", Some("i1"), String::new())
             }
             Helper::Cmp(ord) => {

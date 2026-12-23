@@ -5,6 +5,7 @@
 
 use crate::counted::{self, Counted};
 use crate::natives::collections::{self, Table};
+use crate::natives::lru::{self, Cache};
 use crate::natives::queues::{self, Ring};
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
@@ -12,6 +13,7 @@ use crate::world::WorldRef;
 use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Default)]
@@ -634,12 +636,38 @@ pub(crate) fn field_index(prog: &Program, d: &Data, name: &str) -> Option<usize>
     field_names(prog, d).iter().position(|f| f == name)
 }
 
+/// The program's `std.collections` types that are not compared as the
+/// records they are, looked up once: a value does not say what it is.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Linked {
+    pub(crate) deque: Option<TypeId>,
+    pub(crate) lru: Option<TypeId>,
+}
+
+impl Linked {
+    pub(crate) fn of(prog: &Program) -> Self {
+        Linked {
+            deque: prog.std_type(queues::DEQUE),
+            lru: prog.std_type(lru::LRU),
+        }
+    }
+
+    fn ring<'a>(&self, d: &'a Data) -> Option<Ring<'a>> {
+        (self.deque == Some(d.ty)).then(|| Ring::of(d)).flatten()
+    }
+
+    fn cache<'a>(&self, d: &'a Data) -> Option<Cache<'a>> {
+        (self.lru == Some(d.ty)).then(|| Cache::of(d)).flatten()
+    }
+}
+
 /// Data equality (DOC-SPEC 4): structural, with floats compared by the
 /// total order, so NaN equals NaN and `-0.0` equals `0.0`. It walks with a
-/// worklist, so a deep value cannot exhaust the host stack. `deque` is the
-/// program's `collections.Deque`: two of those are equal by their items,
-/// wherever their rings hold them (LNK-11).
-pub(crate) fn equal(a: &Value, b: &Value, deque: Option<TypeId>) -> bool {
+/// worklist, so a deep value cannot exhaust the host stack. Two `Deque`s
+/// are equal by their items, wherever their rings hold them (LNK-11), and
+/// two `Lru`s by capacity and by entries in order of use (LNK-21). What it
+/// calls equal [`hash`] gives one hash.
+pub(crate) fn equal(a: &Value, b: &Value, linked: Linked) -> bool {
     let mut work = vec![(a, b)];
     while let Some((a, b)) = work.pop() {
         let same = match (a, b) {
@@ -707,12 +735,19 @@ pub(crate) fn equal(a: &Value, b: &Value, deque: Option<TypeId>) -> bool {
                     && x.variant == y.variant
                     && x.fields.len() == y.fields.len()
                 {
-                    if deque == Some(x.ty)
-                        && let (Some(x), Some(y)) = (Ring::of(x), Ring::of(y))
-                    {
+                    if let (Some(x), Some(y)) = (linked.ring(x), linked.ring(y)) {
                         let same = x.len() == y.len();
                         if same {
                             work.extend(x.items().zip(y.items()));
+                        }
+                        same
+                    } else if let (Some(x), Some(y)) = (linked.cache(x), linked.cache(y)) {
+                        let same = x.capacity() == y.capacity() && x.len() == y.len();
+                        if same {
+                            for ((k1, v1), (k2, v2)) in x.items().zip(y.items()) {
+                                work.push((k1, k2));
+                                work.push((v1, v2));
+                            }
                         }
                         same
                     } else {
@@ -731,6 +766,60 @@ pub(crate) fn equal(a: &Value, b: &Value, deque: Option<TypeId>) -> bool {
         }
     }
     true
+}
+
+/// The hash an `Lru` finds its keys by (LNK-25): two values [`equal`] calls
+/// equal have one hash, so each arm reads no more than its arm there does.
+/// A value's type arguments are left out, since unknown ones equal any.
+pub(crate) fn hash(v: &Value, linked: Linked) -> i64 {
+    let mut h = DefaultHasher::new();
+    let mut work = vec![v];
+    while let Some(v) = work.pop() {
+        match v {
+            Value::Duration(n) | Value::Instant(n) | Value::Int(n, _) => n.hash(&mut h),
+            Value::Seeded(n) => n.hash(&mut h),
+            Value::Bool(b) => b.hash(&mut h),
+            Value::Float(f, _) => {
+                let one = if f.is_nan() {
+                    f64::NAN
+                } else if *f == 0.0 {
+                    0.0
+                } else {
+                    *f
+                };
+                one.to_bits().hash(&mut h);
+            }
+            Value::Str(s) | Value::Bytes(s) => s.bytes().hash(&mut h),
+            Value::Tuple(xs) => work.extend(xs.iter()),
+            Value::List(xs) => {
+                xs.len().hash(&mut h);
+                work.extend(xs.iter());
+            }
+            Value::Set(xs) => {
+                xs.len().hash(&mut h);
+                work.extend(xs.iter());
+            }
+            Value::Map(es) => {
+                es.len().hash(&mut h);
+                work.extend(es.iter().flat_map(|(k, v)| [k, v]));
+            }
+            Value::Data(d) => {
+                (d.ty, d.variant).hash(&mut h);
+                if let Some(r) = linked.ring(d) {
+                    r.len().hash(&mut h);
+                    work.extend(r.items());
+                } else if let Some(c) = linked.cache(d) {
+                    (c.capacity(), c.len()).hash(&mut h);
+                    work.extend(c.items().flat_map(|(k, v)| [k, v]));
+                } else {
+                    work.extend(&d.fields);
+                }
+            }
+            // One value, or none that `equal` compares.
+            _ => {}
+        }
+    }
+    h.finish().cast_signed()
 }
 
 /// Whether two values of one type were built with the same type
@@ -840,7 +929,7 @@ fn push_slots<'a>(work: &mut Vec<Piece<'a>>, t: Table<'a>) {
 /// once the text passes it: `false` then.
 fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) -> bool {
     let slots = prog.std_type(collections::SLOTS);
-    let deque = prog.std_type(queues::DEQUE);
+    let linked = Linked::of(prog);
     let heap = prog.std_type(queues::HEAP);
     let mut work = vec![Piece::Value(v)];
     while let Some(p) = work.pop() {
@@ -891,16 +980,7 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             Value::Map(entries) => {
                 out.push_str("Map.from([");
                 work.push(Piece::Text("])"));
-                for (i, (k, v)) in entries.iter().enumerate().rev() {
-                    work.push(Piece::Text(")"));
-                    work.push(Piece::Value(v));
-                    work.push(Piece::Text(", "));
-                    work.push(Piece::Value(k));
-                    work.push(Piece::Text("("));
-                    if i > 0 {
-                        work.push(Piece::Text(", "));
-                    }
-                }
+                push_pairs(&mut work, entries.iter().map(|(k, v)| (k, v)));
             }
             Value::Data(d) => {
                 if slots == Some(d.ty)
@@ -911,9 +991,7 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                 }
                 // An expression that builds it, its items in the order they
                 // leave (LNK-13).
-                if deque == Some(d.ty)
-                    && let Some(r) = Ring::of(d)
-                {
+                if let Some(r) = linked.ring(d) {
                     out.push_str("Deque.from([");
                     work.push(Piece::Text("])"));
                     push_items(&mut work, r.items().map(Piece::Value));
@@ -925,6 +1003,15 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                     out.push_str("Heap.from([");
                     work.push(Piece::Text("])"));
                     push_items(&mut work, items.iter().map(Piece::Value));
+                    continue;
+                }
+                // No expression builds one: its entries from the one used
+                // longest ago (LNK-22).
+                if let Some(c) = linked.cache(d) {
+                    let _ = write!(out, "Lru(capacity: {}, entries: [", c.capacity());
+                    work.push(Piece::Text("])"));
+                    let pairs: Vec<_> = c.items().collect();
+                    push_pairs(&mut work, pairs.into_iter());
                     continue;
                 }
                 out.push_str(data_name(prog, d));
@@ -985,6 +1072,21 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
     }
     // The last piece may cross the cap too.
     !cap.is_some_and(|c| out.len() > c)
+}
+
+/// Pushes `pairs` so they pop in order, each as `(k, v)`, separated by
+/// `, `.
+fn push_pairs<'a>(
+    work: &mut Vec<Piece<'a>>,
+    pairs: impl DoubleEndedIterator<Item = (&'a Value, &'a Value)> + ExactSizeIterator,
+) {
+    for (i, (k, v)) in pairs.enumerate().rev() {
+        work.push(Piece::Text(")"));
+        work.push(Piece::Value(v));
+        work.push(Piece::Text(", "));
+        work.push(Piece::Value(k));
+        work.push(Piece::Text(if i > 0 { ", (" } else { "(" }));
+    }
 }
 
 /// Pushes `items` so they pop in order, separated by `, `.
@@ -1085,16 +1187,106 @@ mod tests {
             "-math.inf"
         );
         assert_eq!(float_debug(2.5, FloatTy::Float), "2.5");
-        assert!(equal(
-            &Value::Float(f64::NAN, FloatTy::Float),
-            &Value::Float(f64::NAN, FloatTy::Float),
-            None
-        ));
-        assert!(equal(
-            &Value::Float(-0.0, FloatTy::Float),
-            &Value::Float(0.0, FloatTy::Float),
-            None
-        ));
+    }
+
+    /// One pair for each arm of [`equal`] whose two values it calls equal
+    /// though they are not made alike.
+    #[test]
+    fn equal_values_have_one_hash() {
+        const DEQUE: TypeId = 10;
+        const LRU: TypeId = 11;
+        let linked = Linked {
+            deque: Some(DEQUE),
+            lru: Some(LRU),
+        };
+        let int = |n| Value::Int(n, IntTy::Int);
+        let ints = |ns: &[i128]| ns.iter().map(|n| int(*n)).collect::<Vec<_>>();
+        let float = |f| Value::Float(f, FloatTy::Float);
+        let some = |v| Value::data(1, Some(0), vec![v]);
+        let none = || Value::data(1, Some(1), Vec::new());
+        let set = |ns: &[i128]| Value::Set(Counted::new(Ordered::from_sorted(ints(ns))));
+        // Built one at a time, from the back, so its chunks differ.
+        let piled = |ns: std::ops::Range<i128>| {
+            let mut s = Ordered::default();
+            ns.rev().for_each(|n| s.insert_at(0, int(n)));
+            Value::Set(Counted::new(s))
+        };
+        let map = |ns: &[i128]| {
+            let es = ns.iter().map(|n| (int(*n), some(int(*n)))).collect();
+            Value::Map(Counted::new(Ordered::from_sorted(es)))
+        };
+        let deque = |cells: Vec<Value>, head| {
+            Value::data(DEQUE, None, vec![Value::list(cells), int(head), int(2)])
+        };
+        // Keys 1 and 2, used in that order, in the slots `at`.
+        let lru = |at: [i128; 2], free: i128| {
+            let mut entries = vec![none(); 3];
+            let mut slots = at;
+            slots.sort_unstable();
+            let index = slots.map(|n| (int(n), int(n))).to_vec();
+            let ends = [(at[0], [-1, at[1]], 1), (at[1], [at[0], -1], 2)];
+            for (slot, [prev, next], k) in ends {
+                let item = some(Value::Tuple(Arc::new(ints(&[k, k * 10]))));
+                let mut e = ints(&[slot, -1, prev, next]);
+                e.push(item);
+                entries[slot as usize] = Value::Tuple(Arc::new(e));
+            }
+            let mut fields = vec![
+                Value::list(entries),
+                Value::Map(Counted::new(Ordered::from_sorted(index))),
+            ];
+            fields.extend(ints(&[at[0], at[1], free, 2, 5]));
+            Value::data(LRU, None, fields)
+        };
+        let text = |s: &str| Value::string(s);
+        let many: Vec<i128> = (0..1000).collect();
+        let quiet_nan = f64::from_bits(f64::NAN.to_bits() ^ (1 << 63) ^ 1);
+        for (a, b) in [
+            (Value::Unit, Value::Unit),
+            (Value::Bool(true), Value::Bool(true)),
+            (int(-1), Value::Int(-1, IntTy::Int8)),
+            (float(f64::NAN), float(quiet_nan)),
+            (float(-0.0), float(0.0)),
+            (float(1.5), Value::Float(1.5, FloatTy::Float32)),
+            (Value::Duration(7), Value::Duration(7)),
+            (Value::Instant(7), Value::Instant(7)),
+            (Value::Seeded(7), Value::Seeded(7)),
+            (text("ab"), text("ab")),
+            (
+                Value::Tuple(Arc::new(vec![int(1), float(0.0)])),
+                Value::Tuple(Arc::new(vec![int(1), float(-0.0)])),
+            ),
+            (Value::list(ints(&[1, 2])), Value::list(ints(&[1, 2]))),
+            (set(&many), piled(0..1000)),
+            (map(&many), map(&many)),
+            (
+                Value::built(3, 0, Some(1), ints(&[1])),
+                Value::built(3, 4, Some(1), ints(&[1])),
+            ),
+            (
+                deque(vec![some(int(1)), some(int(2))], 0),
+                deque(vec![some(int(2)), none(), some(int(1))], 2),
+            ),
+            (lru([0, 1], 2), lru([2, 0], 1)),
+        ] {
+            assert!(equal(&a, &b, linked), "{a:?} {b:?}");
+            assert_eq!(hash(&a, linked), hash(&b, linked), "{a:?} {b:?}");
+        }
+        // Near misses, told apart by a hash too, or an `Lru` would be slow.
+        for (a, b) in [
+            (int(1), int(2)),
+            (text(""), text("a")),
+            (Value::list(ints(&[1, 2])), Value::list(ints(&[2, 1]))),
+            (
+                Value::list(vec![Value::list(ints(&[1])), Value::list(vec![])]),
+                Value::list(vec![Value::list(vec![]), Value::list(ints(&[1]))]),
+            ),
+            (none(), some(Value::Unit)),
+            (lru([0, 1], 2), lru([0, 1], -1)),
+        ] {
+            let same = equal(&a, &b, linked);
+            assert_eq!(hash(&a, linked) == hash(&b, linked), same, "{a:?} {b:?}");
+        }
     }
 
     fn deep() -> Value {
@@ -1108,7 +1300,9 @@ mod tests {
     #[test]
     fn deep_values_drop_compare_and_print() {
         let (a, b) = (deep(), deep());
-        assert!(equal(&a, &b, None));
+        let linked = Linked::default();
+        assert!(equal(&a, &b, linked));
+        assert_eq!(hash(&a, linked), hash(&b, linked));
         let prog = Program::default();
         let text = debug(&prog, &a);
         assert!(text.ends_with('…'));

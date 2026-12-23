@@ -1,0 +1,11 @@
+module app
+
+import std.collections
+
+pub fn filled(keys: List<Int>) -> collections.Lru<Int, String> {
+  var c: collections.Lru<Int, String> = collections.Lru.sized(2)
+  for k in keys {
+    let _ = c.insert(k, f"{k}")
+  }
+  return c
+}

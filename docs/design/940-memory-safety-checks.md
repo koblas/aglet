@@ -204,7 +204,7 @@ share the storage and hide their races.
 **It must be able to fail.** `AGL_SANITIZE_BUG` names the fault, and an argument the route, in a new case,
 `agl-run/0205-build-storage-crosses-every-way`; without arguments it takes every route. Each must be reported, and the case with no fault must not:
 1. `unmarked`: nothing gets a shared mark, the bug DOC-SPEC 15 names. Once per route: `spawned`, `sent`, `locked`, `each`; `nested`, a list moved with one owner whose
-   items have two; `written`, storage pushed into a list that is marked already, and `queued` and `heaped`, into such a `Deque` and `Heap`; `copied`, a copy that replaces marked storage (`carry`).
+   items have two; `written`, storage pushed into a list that is marked already, and `queued`, `heaped` and `cached`, into such a `Deque`, `Heap` and `Lru`; `copied`, a copy that replaces marked storage (`carry`).
    A task's result needs no route: an ended task holds nothing, so what another task shares with a result crossed some other way.
 2. `no-hand-over`: a send the sanitizer is not told of. Were a switch taken for a hand-over, this would be silent.
 3. `written-shared`: `owners` says 1 for storage two tasks hold, so it is written in place. The report must name a function of the
@@ -315,7 +315,7 @@ the others of their binary under `cargo test`.
   mark in place. `copied` goes through a box inside a box: elsewhere the emitted code marks the copy again, and leaving out `carry` alone shows nothing.
 - Found when `main` brought in `Heap` (`run/0088-queues-cross-tasks`, Linux only): a shared tree node was copied with its count word, which its other
   owner changes atomically, and the copy's count then written over it. `Map` and `Set` had it too. The copy now starts after the count, as for lists and
-  boxes. Fault `copied-count` puts it back, on route `heaped`. macOS missed it: its sanitizer ignores a `memcpy` unless `ignore_interceptors_accesses=0`,
+  boxes. Fault `copied-count` puts it back, on route `heaped`, and on `cached` for the index of an `Lru`. macOS missed it: its sanitizer ignores a `memcpy` unless `ignore_interceptors_accesses=0`,
   now set, so the control holds that too.
 - `free-shared` makes the release of a marked count order nothing, and reports the free of the items alone, so the count word cannot be what races.
 - Each mechanism was broken once to see its control go silent: a fiber destroyed at once (`forgotten`), a decision that hands over (`timer`), a switch that orders

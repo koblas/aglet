@@ -1,0 +1,240 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.sized`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`made` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.has`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.peek`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.len`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.insert`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.get`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.remove`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 21
+      }
+    }
+  }
+]

@@ -355,7 +355,7 @@ impl Interp<'_> {
                     entries: es.clone(),
                     at: Pos::START,
                 },
-                Value::Data(d) if self.deque == Some(d.ty) => Cursor::Deque {
+                Value::Data(d) if self.linked.deque == Some(d.ty) => Cursor::Deque {
                     queue: d.clone(),
                     at: 0,
                 },

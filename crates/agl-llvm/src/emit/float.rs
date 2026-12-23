@@ -71,6 +71,19 @@ impl Fn<'_, '_> {
         self.i1("or", &oeq, &both)
     }
 
+    /// `x`, but one value for the two zeros and one for every NaN: bits that
+    /// are the same exactly when [`Fn::float_eq`] holds.
+    pub(super) fn float_one(&mut self, l: &str, x: &str) -> String {
+        let zero = self.fcmp("oeq", l, x, "0.0");
+        let nan = self.fcmp("uno", l, x, x);
+        let (y, z) = (self.t(), self.t());
+        self.line(&format!("{y} = select i1 {zero}, {l} 0.0, {l} {x}"));
+        self.line(&format!(
+            "{z} = select i1 {nan}, {l} 0x7FF8000000000000, {l} {y}"
+        ));
+        z
+    }
+
     /// `a < b` in the total order.
     pub(super) fn float_lt(&mut self, l: &str, a: &str, b: &str) -> String {
         let olt = self.fcmp("olt", l, a, b);

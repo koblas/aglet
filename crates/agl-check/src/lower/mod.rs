@@ -373,12 +373,21 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
 /// is -2. Item `i` of a `Deque` is in cell `head + i` of `ring`, less its
 /// length when that is past its end; every other cell is `None`. The
 /// `Set` of a `Heap` holds equal items too, in the order they leave.
+///
+/// An entry of an `Lru` is `(hash, same, prev, next, item)`; `prev` and
+/// `next` chain the live ones from the one used longest ago to the latest,
+/// and the free ones are as those of a `Slots`. `index` gives the first
+/// entry of each hash of a key, and `same` the next one of that hash.
 fn linked_types(prog: &mut Program, ids: &mut Ids) {
     let int = || ir::ValTy::Int(ir::IntTy::Int);
-    let item = ir::ValTy::Named {
-        ty: prog.prelude.option,
-        args: vec![ir::ValTy::Param(0)],
+    let option = prog.prelude.option;
+    let optional = |t| ir::ValTy::Named {
+        ty: option,
+        args: vec![t],
     };
+    let item = optional(ir::ValTy::Param(0));
+    let pair = ir::ValTy::Tuple(vec![ir::ValTy::Param(0), ir::ValTy::Param(1)]);
+    let used = ir::ValTy::Tuple(vec![int(), int(), int(), int(), optional(pair)]);
     let ring = ir::ValTy::List(Box::new(item.clone()));
     let items = ir::ValTy::Set(Box::new(ir::ValTy::Param(0)));
     let entry = ir::ValTy::Tuple(vec![int(), int(), int(), item]);
@@ -400,6 +409,18 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
             vec![("ring", ring), ("head", int()), ("len", int())],
         ),
         ("Heap", vec![("items", items)]),
+        (
+            "Lru",
+            vec![
+                ("entries", ir::ValTy::List(Box::new(used))),
+                ("index", ir::ValTy::Map(Box::new(int()), Box::new(int()))),
+                ("first", int()),
+                ("last", int()),
+                ("free", int()),
+                ("len", int()),
+                ("capacity", int()),
+            ],
+        ),
     ] {
         let (names, tys) = fields.into_iter().map(|(n, t)| (n.to_string(), t)).unzip();
         let id = push_type(prog, name.to_string(), Shape::Record(names));

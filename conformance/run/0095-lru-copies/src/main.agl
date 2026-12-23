@@ -1,0 +1,50 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13: an `Lru` is an ordinary value, so a change to a copy, a
+// `get` included, leaves the original alone.
+type Shelf = { name: String, cache: collections.Lru<String, Int> }
+
+fn use_it(c: mut collections.Lru<String, Int>, key: String) -> Option<Int> {
+  c.get(key)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var c: collections.Lru<String, Int> = collections.Lru.sized(3)
+  for (i, k) in ["a", "b", "c"].enumerate() {
+    let _ = c.insert(k, i)
+  }
+  let first = c
+
+  var got = first
+  let _ = got.get("a")
+  var replaced = first
+  let _ = replaced.insert("b", 10)
+  var dropped = first
+  let out = dropped.insert("d", 3)
+  var removed = first
+  let _ = removed.remove("b")
+  for x in [first, got, replaced, dropped, removed] {
+    io.console.print(string.debug(x))?
+  }
+  io.console.print(f"{c == first} {string.debug(out)}")?
+
+  // Two copies of a copy go their own ways.
+  var left = removed
+  var right = removed
+  let _ = left.insert("l", 1)
+  let _ = right.insert("r", 2)
+  let _ = right.insert("s", 3)
+  io.console.print(f"{string.debug(left)} {string.debug(right)} {removed.len()}")?
+
+  // Through a record field and a `mut` argument.
+  var shelf = Shelf(name: "s", cache: first)
+  let before = shelf
+  let _ = shelf.cache.insert("e", 5)
+  let b = use_it(mut shelf.cache, "b")
+  io.console.print(f"{string.debug(b)} {shelf == before}")?
+  io.console.print(f"{string.debug(shelf.cache)} {before.cache == first}")?
+  return Ok(())
+}

@@ -1,0 +1,22 @@
+module app
+
+import std.collections
+
+// No library function is marked `@notrap` until #933 is ruled (decision
+// NT-2), so each member of `Lru` is reported in a marked body.
+@notrap
+fn made() -> collections.Lru<Int, Int> {
+  collections.Lru.sized(1)
+}
+
+@notrap
+fn reads(c: collections.Lru<Int, Int>) -> Bool {
+  c.has(1) || c.peek(1) == None || c.len() == 0
+}
+
+@notrap
+fn changes(c: mut collections.Lru<Int, Int>) {
+  let _ = c.insert(1, 1)
+  let _ = c.get(1)
+  let _ = c.remove(1)
+}

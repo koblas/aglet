@@ -1,0 +1,23 @@
+module app
+
+import std.collections
+
+pub type Other = { n: Int }
+
+impl Ord for Other {
+  fn cmp(self, other: Other) -> Ordering {
+    assert self.n >= 0, "counts are not negative"
+    return self.n.cmp(other.n)
+  }
+}
+
+// An `Lru` finds its keys by `==`: no member runs `Other.cmp`.
+pub fn put(c: mut collections.Lru<Other, Int>, x: Other) -> Option<Int> {
+  let _ = c.insert(x, 1)
+  let _ = c.remove(x)
+  return c.get(x)
+}
+
+pub fn made() -> collections.Lru<Other, Int> {
+  collections.Lru.sized(3)
+}

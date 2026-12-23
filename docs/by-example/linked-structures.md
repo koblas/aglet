@@ -179,6 +179,63 @@ Deque.from(["a", "b", "c"])
 5 email
 ```
 
+## Caches
+
+A `collections.Lru<K, V>` holds at most the number of entries it is made with.
+An `insert` into a full one drops the entry used longest ago, and returns it.
+
+```rust title="AGL"
+module app
+
+import std.collections
+import std.string
+
+type Point = { x: Int, y: Int }
+
+// The number of steps from `p` to the origin, kept for the next call. `get`
+// counts as a use, so it changes the cache: the parameter is `mut`.
+fn steps(cache: mut collections.Lru<Point, Int>, p: Point) -> Int {
+  guard let Some(known) = cache.get(p) else {
+    let n = p.x.abs() + p.y.abs()
+    let _ = cache.insert(p, n)
+    return n
+  }
+  return known
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // The capacity is a `Positive`, and the type is stated.
+  var cache: collections.Lru<Point, Int> = collections.Lru.sized(2)
+  let a = Point(x: 1, y: 1)
+  let b = Point(x: 2, y: 2)
+  for p in [a, b, a] {
+    io.console.print(f"{steps(mut cache, p)}")?
+  }
+
+  // `b` was used longest ago, so it makes room. `peek` is not a use.
+  let dropped = cache.insert(Point(x: 3, y: 3), 6)
+  io.console.print(string.debug(dropped))?
+  io.console.print(f"{cache.has(a)} {cache.has(b)} {cache.len()}")?
+  io.console.print(string.debug(cache.peek(a)))?
+
+  // A key already there gets the new value, and nothing is dropped.
+  io.console.print(string.debug(cache.insert(a, 0)))?
+  io.console.print(string.debug(cache))?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+2
+4
+2
+Some((Point(x: 2, y: 2), 4))
+true false 2
+Some(2)
+None
+Lru(capacity: 2, entries: [(Point(x: 3, y: 3), 6), (Point(x: 1, y: 1), 0)])
+```
+
 ## Notes
 
 - `get`, `replace` and `remove` return `None` for the id of a removed item,
@@ -198,8 +255,11 @@ Deque.from(["a", "b", "c"])
 - `Heap` needs an item type with `Ord`, and gives the smallest first. For the
   largest first, wrap the item in a type whose `cmp` compares the other way.
   `Heap` has no `seq`: `pop` on a copy walks it in order.
-- `std.collections` is provisional: its names may change. `Lru` is not built
-  yet.
+- `Lru` needs a key type with `==`, and never asks for an order. Two `Lru`s are
+  equal when they have the same capacity and hold equal entries in the same
+  order of use. It has no `seq`.
+- `std.collections` is provisional: its names may change. `SortedMap` and
+  `SortedSet` are not built yet.
 - In Go or Java the nodes hold pointers to each other. In Rust the same
   shape is a slot map from a library, or indexes into a `Vec`, where an old
   index can reach a new item.

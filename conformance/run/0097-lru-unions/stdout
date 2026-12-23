@@ -1,0 +1,5 @@
+Int Lru(capacity: 1, entries: [(1, 1)])
+String Lru(capacity: 1, entries: [("a", 1)])
+Int Lru(capacity: 1, entries: [])
+String Lru(capacity: 1, entries: [])
+false true true

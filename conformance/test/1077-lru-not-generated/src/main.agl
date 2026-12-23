@@ -1,0 +1,11 @@
+module app
+
+import std.collections
+
+// Decision LNK-23: an `Lru` is `Data`, so a contract test should generate
+// one, and the bootstrap does not build that yet.
+pub fn size(cache: collections.Lru<Int, Int>) -> Natural
+  ensures result >= 0
+{
+  cache.len()
+}

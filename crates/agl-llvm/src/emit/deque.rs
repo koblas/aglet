@@ -330,6 +330,15 @@ impl Fn<'_, '_> {
         Ok(())
     }
 
+    /// The body of the hash helper of a `Deque`, over what
+    /// [`Fn::deque_eq`] compares.
+    pub(super) fn deque_hash(&mut self, t: &ValTy, ts: &Types) -> R<()> {
+        let a = self.load(t.clone(), "%a")?;
+        let n = self.part(&a, LEN)?;
+        self.mix(&n);
+        self.each_cell(&a, ts, |me, p, _| me.mix_at(p, &ts.option))
+    }
+
     /// `Deque` `d` as `string.debug` writes it (LNK-13).
     pub(super) fn print_deque(&mut self, d: &V, ts: &Types) -> R<V> {
         let n = self.part(d, LEN)?;

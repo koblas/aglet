@@ -1,0 +1,83 @@
+module app
+
+import std.collections
+import std.string
+
+// Keys and values that take their type from the `Lru`, and ones whose own
+// type reaches `Option`, as the item an entry holds does.
+type Dog = { name: String }
+
+type Cat = { name: String }
+
+type Slot = { at: Option<Int>, note: Option<String> }
+
+let words: collections.Lru<String, Option<Int>> = made_words()
+
+fn made_words() -> collections.Lru<String, Option<Int>> {
+  var c: collections.Lru<String, Option<Int>> = collections.Lru.sized(3)
+  let _ = c.insert("one", Some(1))
+  let _ = c.insert("none", None)
+  return c
+}
+
+fn lists() -> collections.Lru<List<Int>, String> {
+  var c: collections.Lru<List<Int>, String> = collections.Lru.sized(3)
+  let _ = c.insert([], "empty")
+  let _ = c.insert([1], "one")
+  return c
+}
+
+fn options() -> collections.Lru<Option<Int>, Option<String>> {
+  var c: collections.Lru<Option<Int>, Option<String>> = collections.Lru.sized(2)
+  let _ = c.insert(None, Some(f"{1}st"))
+  let _ = c.insert(Some(2), None)
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // A receiver and a key made for the call.
+  let e = "e"
+  io.console.print(string.debug((lists().peek([]), lists().has([2]), lists().len())))?
+  io.console.print(string.debug((words.peek(f"on{e}"), words.peek("none"), words.peek("two"))))?
+
+  // A copy of a constant is changed; the constant is not.
+  var copy = words
+  let _ = copy.insert("two", Some(2))
+  io.console.print(string.debug((copy.insert("three", Some(3)), words == made_words())))?
+
+  // A key and a value that hold an `Option`.
+  var c = options()
+  let before = c
+  let hit = c.get(None)
+  io.console.print(string.debug((hit, c.get(Some(3)))))?
+  io.console.print(string.debug(c))?
+  let replaced = c.insert(None, None)
+  io.console.print(string.debug((replaced, c == before, c.len())))?
+  io.console.print(string.debug(c.insert(Some(4), Some(f"{4}th"))))?
+  let removed = c.remove(None)
+  io.console.print(string.debug((removed, c.remove(None))))?
+  io.console.print(string.debug((c, before)))?
+  var slots: collections.Lru<Slot, Slot> = collections.Lru.sized(1)
+  let a = Slot(at: Some(1), note: Some(f"{e}f"))
+  let b = Slot(at: None, note: None)
+  let _ = slots.insert(a, b)
+  io.console.print(string.debug((slots.has(Slot(at: Some(1), note: Some("ef"))), slots.has(b))))?
+  io.console.print(string.debug(slots.insert(b, a)))?
+
+  // A member of a union as the key, and an `Err` of one.
+  var pets: collections.Lru<Result<Int, Dog | Cat>, Int> = collections.Lru.sized(4)
+  io.console.print(string.debug(pets.insert(Err(Dog("x")), 1)))?
+  io.console.print(string.debug(pets.insert(Err(Cat("x")), 2)))?
+  io.console.print(string.debug(pets.insert(Ok(1), 3)))?
+  let dog = pets.get(Err(Dog("x")))
+  io.console.print(string.debug((dog, pets.peek(Err(Cat("y"))))))?
+  let cat = pets.remove(Err(Cat("x")))
+  io.console.print(string.debug((cat, pets.has(Ok(1)), pets.len())))?
+
+  // An `Lru` with such items as a key itself.
+  var deep: collections.Lru<collections.Lru<Option<Int>, Option<String>>, Int> = collections.Lru
+    .sized(2)
+  let _ = deep.insert(options(), 1)
+  io.console.print(string.debug((deep.has(before), deep.has(c))))?
+  return Ok(())
+}

@@ -11,7 +11,7 @@ use crate::natives::{self, Native};
 use crate::ordered::{Ordered, Pos};
 use crate::trace::{self, Site, SiteKind};
 use crate::value::{
-    self, Callable, Cap, CapKind, Closure, Value, compare, data_name, equal, field_index,
+    self, Callable, Cap, CapKind, Closure, Linked, Value, compare, data_name, equal, field_index,
 };
 use crate::world::{World, WorldRef};
 use agl_ir::{
@@ -196,8 +196,8 @@ pub(crate) struct Interp<'p> {
     /// form a `testing.stand_in` replacement takes (design 275), and the
     /// type arguments of a `collections` value it makes (design 939).
     std_ref: Option<&'p agl_ir::StdRef>,
-    /// The program's `collections.Deque`, which `==` reads by its items.
-    pub(crate) deque: Option<agl_ir::TypeId>,
+    /// The program's types `==` does not compare as the records they are.
+    pub(crate) linked: Linked,
     /// How many `requires` clauses this interpreter has evaluated: one a
     /// call proves is not (design 436). A spawned task counts its own.
     pub(crate) requires_checked: u64,
@@ -271,7 +271,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
-            deque: prog.std_type(natives::queues::DEQUE),
+            linked: Linked::of(prog),
             requires_checked: 0,
             overflow_checked: 0,
         }
@@ -303,7 +303,7 @@ impl<'p> Interp<'p> {
             stack_peak: crate::sched::STACK_FLOOR,
             in_const: 0,
             std_ref: None,
-            deque: prog.std_type(natives::queues::DEQUE),
+            linked: Linked::of(prog),
             requires_checked: 0,
             overflow_checked: 0,
         }
@@ -334,7 +334,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
-            deque: prog.std_type(natives::queues::DEQUE),
+            linked: Linked::of(prog),
             requires_checked: 0,
             overflow_checked: 0,
         }
@@ -364,7 +364,7 @@ impl<'p> Interp<'p> {
             stack_peak: self.stack_peak,
             in_const: self.in_const,
             std_ref: None,
-            deque: self.deque,
+            linked: self.linked,
             requires_checked: self.requires_checked,
             overflow_checked: self.overflow_checked,
         }
@@ -1548,7 +1548,7 @@ impl<'p> Interp<'p> {
                 let a = self.eval(lhs)?;
                 let b = self.eval(rhs)?;
                 let checked = &mut self.overflow_checked;
-                binary(*op, a, b, *loc, *overflow, self.deque, checked)
+                binary(*op, a, b, *loc, *overflow, self.linked, checked)
             }
             Expr::And(a, b) => {
                 if self.truth(a)? {
@@ -2622,7 +2622,7 @@ impl<'p> Interp<'p> {
         match op {
             TestOp::Equal => {
                 let (got, want) = (arg(0), arg(1));
-                if !equal(&got, &want, self.deque) {
+                if !equal(&got, &want, self.linked) {
                     self.reports.push(Report {
                         loc,
                         lines: vec![
@@ -2636,7 +2636,7 @@ impl<'p> Interp<'p> {
             }
             TestOp::NotEqual => {
                 let (got, unwanted) = (arg(0), arg(1));
-                if equal(&got, &unwanted, self.deque) {
+                if equal(&got, &unwanted, self.linked) {
                     self.reports.push(Report {
                         loc,
                         lines: vec![
@@ -3025,7 +3025,7 @@ fn holds(op: BinOp, o: Ordering) -> bool {
     }
 }
 
-/// `a op b`; `deque` is what [`equal`] takes, and `checked` counts the
+/// `a op b`; `linked` is what [`equal`] takes, and `checked` counts the
 /// range checks run, as in [`unary`].
 fn binary(
     op: BinOp,
@@ -3033,13 +3033,13 @@ fn binary(
     b: Value,
     loc: Loc,
     overflow: Overflow,
-    deque: Option<agl_ir::TypeId>,
+    linked: Linked,
     checked: &mut u64,
 ) -> Eval<Value> {
     count(overflow, checked);
     match op {
-        BinOp::Eq => return Ok(Value::Bool(equal(&a, &b, deque))),
-        BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b, deque))),
+        BinOp::Eq => return Ok(Value::Bool(equal(&a, &b, linked))),
+        BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b, linked))),
         BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
             // Lowering sends a package `cmp` through `OrdTest` (design 034).
             let Some(ord) = compare(&a, &b) else {

@@ -57,6 +57,8 @@ fn pipe(io: Io) {
   let _ = task.channel<collections.Slots<Receiver<Int>>>(io, capacity: 1)
 }
 
-fn cache(c: collections.Lru<Int, Int>) -> Natural { 0 }
+fn sorted(m: collections.SortedMap<Int, Int>) -> Natural { 0 }
+
+fn sorted_set(s: collections.SortedSet<Int>) -> Natural { 0 }
 
 fn bare(s: Slots<Int>) -> Natural { 0 }

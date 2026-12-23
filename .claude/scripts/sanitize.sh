@@ -388,12 +388,12 @@ END
 	compiled agl-run/1068-build-locked-trap-in-task trap
 	control no-bug none seeded none routes
 	control no-bug-trap none trapped seeded none trap
-	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped; do
+	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached; do
 		control "no-bug-$name" none seeded none routes "$name"
 	done
 
 	# 1. Storage that crosses with no shared mark: by each route, by a push into
-	# marked storage (a list, a `Deque`, a `Heap`), and by a copy that takes the
+	# marked storage (a list, a `Deque`, a `Heap`, an `Lru`), and by a copy that takes the
 	# place of marked storage.
 	for name in spawned sent locked nested; do
 		route unmarked "$name"
@@ -403,6 +403,7 @@ END
 	route unmarked-into written
 	route unmarked-into queued
 	route unmarked-into heaped
+	route unmarked-into cached
 	route unmarked-copy copied
 	# 6 and 7. What a dead task did is remembered, and a timer orders nothing.
 	route unmarked forgotten
@@ -421,6 +422,7 @@ END
 	# 11. A shared node copied with its count, which its other owner changes. A
 	# memcpy reads it, which macOS checks only with the options above.
 	route copied-count heaped "#[0-9]+ [^ ]*writable & $(frame heaped_there)"
+	route copied-count cached "#[0-9]+ [^ ]*writable & $(frame cached_there)"
 	# 4. The last owner writes in place, after an unordered read of the count.
 	control relaxed-owner 'data race' seeded relaxed-owner trap
 }

@@ -47,6 +47,7 @@ mod host_fs;
 mod http1;
 mod json;
 mod list;
+mod lru;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod net;
 mod pattern;

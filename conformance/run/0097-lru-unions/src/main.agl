@@ -1,0 +1,40 @@
+module app
+
+import std.collections
+import std.string
+
+// An `Lru` records its key and value types, so a union of two tells them
+// apart, empty or not (decision DI-1).
+fn show(r: Result<(), collections.Lru<Int, Int> | collections.Lru<String, Int>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(n is collections.Lru<Int, Int>) => f"Int {string.debug(n)}",
+    Err(s is collections.Lru<String, Int>) => f"String {string.debug(s)}",
+  }
+}
+
+fn single<K: Data>(key: K) -> collections.Lru<K, Int> {
+  var c: collections.Lru<K, Int> = collections.Lru.sized(1)
+  let _ = c.insert(key, 1)
+  return c
+}
+
+fn empty<K: Data>(like: K) -> collections.Lru<K, Int> {
+  var c = single(like)
+  let _ = c.remove(like)
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(show(Err(single(1))))?
+  io.console.print(show(Err(single("a"))))?
+  io.console.print(show(Err(empty(1))))?
+  io.console.print(show(Err(empty("a"))))?
+
+  let a: Result<(), collections.Lru<Int, Int> | collections.Lru<String, Int>> = Err(empty(1))
+  let b: Result<(), collections.Lru<Int, Int> | collections.Lru<String, Int>> = Err(empty("a"))
+  let fresh: collections.Lru<Int, Int> = collections.Lru.sized(1)
+  let c: Result<(), collections.Lru<Int, Int> | collections.Lru<String, Int>> = Err(fresh)
+  io.console.print(f"{a == b} {a == c} {a == a}")?
+  return Ok(())
+}

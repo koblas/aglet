@@ -14,6 +14,9 @@ pub opaque type Deque<T>
 // A priority queue, smallest first.
 pub opaque type Heap<T: Ord>
 
+// A bounded map that drops the entry used longest ago.
+pub opaque type Lru<K: Data, V>
+
 impl<T> Slots<T>
 Slots.empty() -> Slots<T>
 fn insert(mut self, item: T) -> Id<T>
@@ -60,3 +63,19 @@ fn peek(self) -> Option<T>
 fn len(self) -> Natural
 @noalloc
 fn is_empty(self) -> Bool
+
+impl<K: Data, V> Lru<K, V>
+Lru.sized(capacity: Positive) -> Lru<K, V>
+
+// As for `Heap`, the type's own bound covers the methods. `get` counts as a
+// use, so it changes the value; `peek` and `has` do not.
+impl<K, V> Lru<K, V>
+fn get(mut self, key: K) -> Option<V>
+@noalloc
+fn peek(self, key: K) -> Option<V>
+fn insert(mut self, key: K, value: V) -> Option<(K, V)>
+fn remove(mut self, key: K) -> Option<V>
+@noalloc
+fn has(self, key: K) -> Bool
+@noalloc
+fn len(self) -> Natural

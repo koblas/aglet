@@ -99,7 +99,7 @@ enum End {
 
 /// The `Deque` whose ring is `cells`, every one an item.
 fn new_deque(i: &Interp<'_>, cells: Vec<Value>) -> Eval<Value> {
-    let Some(ty) = i.deque else {
+    let Some(ty) = i.linked.deque else {
         return internal("a program without `collections.Deque`");
     };
     let len = size(cells.len());
