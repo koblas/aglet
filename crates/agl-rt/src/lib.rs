@@ -23,15 +23,22 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 // reason: unit tests build without the entry points, which use the state.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
+#![cfg_attr(agl_sanitize_thread, feature(sanitize))]
 
 use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
+// Those marked `sanitize(thread = "off")` keep the worker's own records,
+// which every task touches by design (design 940).
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod arch;
 mod cap;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod chan;
 mod count;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod fiber;
 mod float;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod grow;
 mod host_fs;
 // reason: some of it only `agl-interp` calls.
@@ -39,15 +46,22 @@ mod host_fs;
 mod http1;
 mod json;
 mod list;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod net;
 mod pattern;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod poll;
 mod proc;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
+mod races;
 mod rand;
 mod real_http;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod sched;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod sim;
 mod slots;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod stdin;
 mod stream;
 mod testing;
@@ -58,6 +72,7 @@ mod tree;
 mod unwind;
 #[cfg(not(test))]
 mod view;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod wake;
 
 /// Whether `main` runs under the simulated `Io` (design 715): the virtual
@@ -292,6 +307,7 @@ mod sys {
             // SAFETY: an emitted constant.
             crate::trace::write(unsafe { agl_trace_path });
         }
+        races::exits();
         // SAFETY: libc `exit`; no unwinding (IMP-29).
         unsafe { exit(code) }
     }
@@ -334,7 +350,11 @@ mod sys {
         }
     }
 
+    // The three below are the worker's for the thread sanitizer: a block
+    // starts with no history, and what is a use after a free is told by
+    // `races::freed`.
     pub(super) fn alloc(n: usize) -> *mut u8 {
+        let _mine = races::mine();
         // SAFETY: libc `malloc`.
         let p = unsafe { malloc(n.max(1)) };
         if p.is_null() {
@@ -351,6 +371,7 @@ mod sys {
 
     /// Returns block `p`, from [`alloc`] or [`grow_raw`], to libc.
     pub(super) fn free_raw(p: *mut u8) {
+        let _mine = races::mine();
         // SAFETY: libc `free` of a block `malloc` or `realloc` returned.
         unsafe { free(p) }
     }
@@ -368,6 +389,7 @@ mod sys {
 
     /// Block `p` of `_old` bytes (null for none) grown to `n` bytes.
     pub(super) fn grow_raw(p: *mut u8, _old: usize, n: usize) -> *mut u8 {
+        let _mine = races::mine();
         // SAFETY: libc `realloc` of null or a block it returned.
         let q = unsafe { realloc(p, n.max(1)) };
         if q.is_null() {
@@ -1510,6 +1532,7 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
     fiber::never_freed(ss.sp);
     // SAFETY: an emitted constant.
     fiber::main_stack(stack_size(unsafe { agl_stack_bytes }));
+    races::starts();
     #[cfg(agl_sanitize_bug)]
     fiber::bug::at_start();
     // SAFETY: `ss` names a live block of `ALT_STACK` bytes, never freed;
@@ -1525,6 +1548,7 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
     };
     write_report();
     STATUS.store(i64::from(status), Ordering::Relaxed);
+    races::ends();
     core::ptr::null_mut()
 }
 

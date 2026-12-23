@@ -1,7 +1,7 @@
 # 940: the four memory safety checks for compiled programs
 
 **Implements:** DOC-SPEC 15, "Memory safety is a property of the runtime", requirements 1 to 4 (rev 858).
-**Pitfalls:** IMP-20, IMP-27, IMP-28. **Status:** PRs 1 (#944) and 2 built
+**Pitfalls:** IMP-20, IMP-27, IMP-28. **Status:** PRs 1 (#944) and 2 (#951) built, PR 3 designed
 
 ## Scope
 The whole of #940, as five pull requests, each based on `main` and opened after the one before it merged:
@@ -15,7 +15,7 @@ The whole of #940, as five pull requests, each based on `main` and opened after 
 | 5 | Requirement 3, the generator, on every change to the backend or the runtime | 1, 2, 3 |
 
 Requirement 2 goes first: it touches only `agl-interp` and a new test, needs no change to the
-emitter, the runtime or CI, and gives the generator its reference. PRs 1 and 2 are designed in full
+emitter, the runtime or CI, and gives the generator its reference. PRs 1 to 3 are designed in full
 here; the rest fix the approach and each may amend this note.
 
 ## Design: PR 1
@@ -156,17 +156,93 @@ CI's own clang and x86-64 are first tried by the PR.
 - A read past a literal that stays in its alignment padding, at most 7 bytes.
 - Cases `build-skip` lists: there is no program to run.
 
-## Requirement 1: the thread sanitizer (PR 3)
-- It needs `-Cunsafe-allow-abi-mismatch=sanitizer`, as `core` is not instrumented.
-- All tasks run on one worker thread, so it can find no race between tasks until `fiber.rs` also tells it of
-  each task (`__tsan_switch_to_fiber`, without its synchronising default). 31 `agl-run` cases pass without
-  that, which is therefore no evidence. A switch by itself must not count as a hand-over, or every task is ordered after the
-  last and no race can show: only a channel transfer, a join, a spawn and a lock do.
-- It cannot see a missing shared mark as the counts stand: an unmarked count is an atomic load then an atomic store, and
-  atomics never race. Under the thread cfg the unmarked path uses plain accesses. The seeded race is a dropped
-  shared mark, the bug DOC-SPEC 15 names.
-- It does not model `fence(Acquire)`, which `release` uses: expect false reports there and replace it with an
-  acquiring load under the cfg.
+## Design: PR 3, the thread sanitizer
+`.claude/scripts/sanitize.sh thread` runs `sim_suite` and `build_suite` with the runtime and the compiled module under the thread
+sanitizer. It runs every case, and counts the programs that started a task. The toolchain, the wrapper, the report files and the
+rule that controls run first are PR 2's. New are `-Cunsafe-allow-abi-mismatch=sanitizer` (the prebuilt `core` is not
+instrumented), `sanitize_thread` and rustc's `tsan` runtime. The unit tests start no task, so they are not run. CI runs it as a second entry of the
+`sanitize` job.
+
+**What a race is here.** All tasks run on one worker, so no two accesses ever overlap. The check is that the program would stay
+right if they did: two tasks may touch the same bytes only when one handed them to the other. `races.rs` (cfg
+`agl_sanitize_thread`; empty and inlined otherwise) shows each task as a fiber, and passes the flag that says a switch orders nothing. Otherwise every task
+would be ordered after the last and no race could show. What orders two tasks (MS-7):
+
+| Hand-over | From | To |
+| --- | --- | --- |
+| Spawn, `task.each`, `net.serve` | the spawner, once the environment and the item are marked and stored | the task's first instruction |
+| End | the task's end | its `join`; whoever drops its result untaken; the end of its group, through the group's record, as an ended task may have left the list |
+| Channel | the send of a message | the `recv`, `select` or drop that takes that message out. Not the slot, which moves when the ring grows, and nothing goes back to the sender |
+| `Locked` | `with` putting the value back, a `read` | the next `read` or `with`. Not the drop of a handle, so the key is not the cell's count word |
+| Count | the release of an owner of marked storage | whoever then frees it, or finds itself the one owner left |
+| Helper thread | the task that submits a job, and the helper when it is done | the helper; the task that takes the result |
+
+Nothing else does. In particular each task ignores the ordering the sanitizer takes from system calls: two tasks that print are not ordered.
+A decision runs on the pausing task's fiber, so while one runs no hand-over is made: a timer that fires, or a helper's result read off the pipe, would
+otherwise order the task that receives it after whichever task happened to pause. The task that takes the result acquires it.
+
+**The runtime, under `--cfg agl_sanitize_thread` only:**
+- **An unmarked count is a plain access.** It is an atomic load and store in the code, and atomics never race, so a missing
+  shared mark could not show. `retain`, `release`, `reach` and `owners` tell the sanitizer of a plain read or write there. A marked count stays atomic.
+- **`free_obj` reports a write** of the whole block, before the quarantine the suites' stats turn on, so a free races with a use that nothing orders.
+- **The worker's own records are not checked**: the scheduler, wait lists, timers, channel records, the poller, sockets, the simulated
+  network and files, the release worklist. Every task touches them by design, on one worker. Their modules are compiled with `sanitize(thread = "off")`.
+  That does not reach generic functions of `core` used there, so those run inside `quiet`, which turns checking off for the
+  call. `quiet` never wraps a retain, a release or a drop of an AGL value, but for the drop of an abandoned job in the poller.
+  A channel's count of holders is a plain integer; giving one up is a hand-over, as for a count.
+- **The fiber** is kept in the task's record and in `Zombie`, and passed on when the stack goes. It is destroyed late: the sanitizer forgets a destroyed fiber's accesses
+  once about 32 more have come and gone, so ended ones are kept until live and kept together pass 6,000 (the sanitizer allows 8,128). The switch to it is inlined into the function that
+  switches stacks. LLVM records a function's exit on the fiber then current, so a helper of its own took a frame off the next task's
+  empty record, which crashed the program.
+
+**A race it found.** `owners`, the test that lets storage be written in place, read a marked count with no ordering. A task that finds itself
+the last owner then writes with nothing ordering it after the other task's last read. One worker hides it; several would not.
+`agl-run/1068-build-locked-trap-in-task` reports it. Fixed for every build: a marked count of one is read again, acquiring (MS-8, amends GT-7). Acquiring at any count would order tasks that still
+share the storage and hide their races.
+`release` reads the count again, acquiring, where it had a fence, which the sanitizer does not model. So the code checked is the code shipped.
+
+**It must be able to fail.** `AGL_SANITIZE_BUG` names the fault, and an argument the route, in a new case,
+`agl-run/0205-build-storage-crosses-every-way`; without arguments it takes every route. Each must be reported, and the case with no fault must not:
+1. `unmarked`: nothing gets a shared mark, the bug DOC-SPEC 15 names. Once per route: `spawned`, `sent`, `locked`, `each`; `nested`, a list moved with one owner whose
+   items have two; `written`, storage pushed into a list that is marked already; `copied`, a copy that replaces marked storage (`carry`).
+   A task's result needs no route: an ended task holds nothing, so what another task shares with a result crossed some other way.
+2. `no-hand-over`: a send the sanitizer is not told of. Were a switch taken for a hand-over, this would be silent.
+3. `written-shared`: `owners` says 1 for storage two tasks hold, so it is written in place. The report must name a function of the
+   compiled module as the place of an access.
+4. `relaxed-owner`: the race above, in `1068`.
+5. `free-shared`: storage freed while another task reads its items, not its count.
+6. `forgotten`: an unordered pair of accesses with 100 tasks started and ended between them.
+7. `timer`: an unordered pair where one task's pause fires the timer the other waits for.
+8. `handles`: an unordered pair where the first task then drops handles of a `Locked`, and the second reads it before its access.
+9. `worked`: an unordered pair where the first task then pushes and pops 20,000 times on a list of its own.
+10. A module of a few lines, two system threads that store to one global: reported through the wrapper, and *not* without the attribute.
+
+The case also sends five fresh lists into a channel of capacity 8 before one is received, which grows the ring and must not be reported.
+
+The script also fails when no program of a suite started a task, and prints how many did. The runtime appends to a file, compiled in, when the first task of a program starts.
+
+**Tried first**, as a prototype at `e6bf5a2b`. On macOS arm64 the first run gave 41 kinds of report; all but the race above were the worker's
+own records or a hand-over not yet marked. Linux arm64 had four kinds left after macOS had none: the standard-input record, a socket's close, and
+a deadlock's exit while its fiber ignored accesses. As built, both suites pass on both systems with no report: 620 programs, 160 runs of which started a task,
+and every control does what it should. CI's own clang and x86-64 are first tried by the PR.
+
+**Not covered:**
+- An order of events the run did not take. A race shows only if both accesses happen in the run and nothing in that run ordered them: a `Locked` that
+  one task used and the other then read orders all that came before, though another schedule might not.
+- What a task did long before. The sanitizer keeps a bounded record of each task, set to its largest (`history_size=7`). A pair where the first task then
+  pushed and popped a list 30,000 times is reported, one with 50,000 is not.
+- An access followed by more than about 250 later task starts, once the second task has taken anything from one of those later tasks. The sanitizer has some
+  255 numbers for tasks and gives a used one to a later task, whose hand-over then seems to cover the first task's work too. Measured with a first task that
+  had ended and later ones that were joined: reported after 250, silent from 255. A living first task and other hand-overs were not measured.
+- The worker's own records, above. Several workers would need them guarded; this check will not say where. Two known: the plain holder counts of a channel and a
+  socket, and an abort that closes a socket the other half is reading.
+- Helper threads: the poller and the lookup jobs are not checked, and their hand-over is told, not observed.
+- Memory the runtime frees and gives out again: the new block starts with no history.
+- A read inside rustc's prebuilt `core`, as in PR 2.
+- A task's use of another's stack is seen only while both stacks are mapped.
+- Cases `build-skip` lists.
+- `Slots`, by both sanitizers: `remove` leaves the entry in the table's live block, and a later `add` uses it again. A stale typed id is refused by its
+  generation, which is a check of the program, but a stale pointer into the entry reads the next value with no report.
 
 ## Requirement 3
 A seeded generator in the test crate emits well-typed AGL source from the shapes the spec names
@@ -176,7 +252,7 @@ interpreter, the always-copy interpreter and both sanitizer builds. CI runs a fi
 within a time budget when `agl-llvm`, `agl-rt` or `agl-interp` changes; a failing seed becomes a case.
 
 ## Errors and recovery
-PRs 1 and 2 emit no diagnostic and change no output.
+PRs 1 to 3 emit no diagnostic and change no output.
 
 ## Spec gaps
 | Id | Question | Choice |
@@ -187,6 +263,8 @@ PRs 1 and 2 emit no diagnostic and change no output.
 | MS-4 | A rejecting case for the loop and view rules | None: both are legal, with no code. Their `run` cases pin what the program sees |
 | MS-6 | Whether a case the compiler refuses counts for requirement 1 | No: a case `build-skip` lists has no program to run, and joins once it builds |
 | MS-5 | The heap limit in the always-copy mode | Lifted. The limit counts bytes this mode spends by design, and no `run` case expects `OutOfMemory`; one that did would have to be judged by the other two modes alone |
+| MS-7 | What orders two tasks, so that an access by each is no race | Spawn, end (to a join, the drop of an untaken result, or the group's end), a channel transfer, `Locked`, and the release of a marked count. Not a switch, a cancellation or output, which carry no storage |
+| MS-8 | Whether the test for in-place writing must order (GT-7 is silent) | Yes: a marked count of one is read acquiring, so a write in place comes after every other owner's last use |
 
 ## Conformance plan
 | Rule | Accepts, `run` (new) | Rejects (exists) |
@@ -225,6 +303,23 @@ the others of their binary under `cargo test`.
   (`agl-run/1134-build-main-error-show-traps`). Its release moved to a block after the pad.
 - The script builds one options string for every program; the runtime's has it compiled in, the symbolizer's path included.
 
+## Departures (PR 3)
+- One guard, `races::mine()`, in place of `quiet`: until it is dropped nothing is checked and no hand-over is made. A decision holds it, and so does
+  `Stdin::step`. It raises the sanitizer's own count of ignores, which each fiber and thread has, so a helper thread that runs meanwhile still hands over.
+- A task's end is also handed to whoever drops the value it left: `cancel` after the end, or the last handle's release. The table names only `join` and the
+  group. Route `dropped` of `0205`, which no fault goes with, reports a race without it.
+- A socket's count of holders gives and takes nothing: its record, watch and close are the worker's and unchecked, so an order there could only hide a race.
+- A process exits on a fresh fiber, which ignores nothing, so an exit from anywhere needs no balancing.
+- `unmarked` as a control asks for one report that names both functions of the route. The closure's own count races on every route, so "a race" proved nothing.
+  For the same reason `written` and `copied` have faults of their own, `unmarked-into` (`agl_rt_mark_into`) and `unmarked-copy` (`carry`), with every other
+  mark in place. `copied` goes through a box inside a box: elsewhere the emitted code marks the copy again, and leaving out `carry` alone shows nothing.
+- `free-shared` makes the release of a marked count order nothing, and reports the free of the items alone, so the count word cannot be what races.
+- Each mechanism was broken once to see its control go silent: a fiber destroyed at once (`forgotten`), a decision that hands over (`timer`), a switch that orders
+  (`no-hand-over`). The last needed two changes: a task that ignores ordering ignores the switch's too, so the flag is a second guard.
+- The wrapper names the file for started tasks in the compiled module, not in the runtime, so one archive serves both suites. It counts runs, not programs.
+  It also makes private functions internal: with no symbol, a report gave a closure the name of the function before it.
+- 5,000 live tasks (`0184`) take 1.8 GB, against 90 MB without the sanitizer; 20,000 tasks one after another, 6,000 of them kept, 360 MB. So the bound stays.
+
 ## Seen, not filed
 None yet.
 
@@ -239,3 +334,7 @@ None yet.
 - spec-reviewer (review, PR 2, 0b726ce2): fix-then-ship. 1 MAJOR (reads in the prebuilt `core`) and 2 MINOR, all fixed.
 - rust-reviewer (review, PR 2, 0b726ce2): fix-then-ship. 1 MAJOR (CI kept no logs) and 3 MINOR, all fixed.
 - spec-reviewer (review, PR 2, round 2, 67f2a0a5): ship. One more pad misread in a sanitizer build only, fixed.
+- spec-reviewer (design, PR 3, 6256d1e0): fix-then-ship. 6 MAJOR and 1 MINOR, all taken into the note.
+- spec-reviewer (review, PR 3, 00285dfe): fix-then-ship. 3 MAJOR: the drop of a `Locked` handle ordered tasks, fixed with control `handles`; too short a
+  record of what a task did, fixed with control `worked`; the reach past ended tasks was overstated, now as measured. 1 MINOR fixed (MS-8 names the fence).
+- rust-reviewer (review, PR 3, 00285dfe): fix-then-ship. 1 MINOR fixed (a control's pattern for a function that is not there matched any report).

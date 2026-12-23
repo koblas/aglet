@@ -116,6 +116,9 @@ impl Stdin {
     /// readiness token only to `read` once, and a finished job only to
     /// keep what it read.
     pub(crate) fn step(&mut self, p: &mut Poller, line: &mut Grow<u8>) -> Step {
+        // The program has one, which every task that reads a line uses. The
+        // hand-over of a job is not made then, nor is `read_job` checked.
+        let _mine = crate::races::mine();
         if p.broken {
             return Step::Fail;
         }

@@ -93,6 +93,7 @@ impl Waiters {
     /// ready at the next decision, which draws among them (TK-2). They
     /// stay in the list until made ready.
     pub(crate) fn wake(&self) {
+        let _mine = crate::races::mine();
         let mut l = self.first;
         while !l.is_null() {
             // SAFETY: a listed link, its node and the node's queue are

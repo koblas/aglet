@@ -641,6 +641,7 @@ impl Poller {
                 arg,
             });
         }
+        crate::races::give(arg);
         let mut thread = 0usize;
         // SAFETY: libc `pthread_create` with default attributes.
         if unsafe { pthread_create(&mut thread, null(), helper, job.cast()) } != 0 {
@@ -779,9 +780,12 @@ impl Poller {
     /// Job `j`'s record once it finished, holding its result.
     pub(crate) fn take(&mut self, j: u64) -> Option<*mut u8> {
         let at = self.done.as_slice().iter().position(|f| f.id == j)?;
-        let arg = self.done.as_slice().get(at).map(|f| f.arg);
+        let arg = self.done.as_slice().get(at).map(|f| f.arg)?;
         remove(&mut self.done, at);
-        arg
+        // From the helper, here and not in `drain`: that runs in another
+        // task's decision.
+        crate::races::take(arg);
+        Some(arg)
     }
 
     /// Whether host wait `h` can go on: the poller reported it, or broke.
@@ -883,8 +887,15 @@ extern "C" fn helper(p: *mut u8) -> *mut u8 {
     // SAFETY: the record `submit` made, this thread's alone until the
     // write hands it back.
     unsafe {
-        ((*job).run)((*job).arg);
+        let arg = (*job).arg;
+        crate::races::starts();
+        crate::races::take(arg);
+        ((*job).run)(arg);
+        crate::races::give(arg);
+        crate::races::ends();
         let wake = (*job).wake;
+        // The pipe is the poller's, and what orders the job is above.
+        let _mine = crate::races::mine();
         while write(
             wake,
             (&raw const word).cast(),

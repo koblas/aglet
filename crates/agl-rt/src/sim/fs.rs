@@ -290,10 +290,12 @@ impl Table {
     }
 
     fn find(&self, key: &[u8]) -> Result<usize, usize> {
+        let _mine = crate::races::mine();
         self.nodes().binary_search_by(|n| n.key.get().cmp(key))
     }
 
     fn get(&self, key: &[u8]) -> Option<Node> {
+        let _mine = crate::races::mine();
         let i = self.find(key).ok()?;
         self.nodes().get(i).copied()
     }
@@ -303,6 +305,7 @@ impl Table {
     }
 
     fn insert_at(&mut self, i: usize, n: Node) {
+        let _mine = crate::races::mine();
         let i = i.min(self.len);
         if self.len == self.cap {
             let cap = self.cap.saturating_mul(2).max(8);
@@ -327,6 +330,7 @@ impl Table {
 
     /// Takes node `i` out; its blocks are the caller's.
     fn take_at(&mut self, i: usize) -> Option<Node> {
+        let _mine = crate::races::mine();
         let n = self.nodes().get(i).copied()?;
         // SAFETY: `i < len`: nodes `i + 1..len` move down one.
         unsafe {

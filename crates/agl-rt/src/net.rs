@@ -769,6 +769,8 @@ pub(crate) mod run {
     /// Aborts `s` at once: the peer reads the bytes it has, then `Reset`,
     /// and so does a reader still held here, parked on it or not.
     pub(crate) fn abort(s: *mut Sock) {
+        // The other half may be reading: the worker's record, and its socket.
+        let _mine = crate::races::mine();
         // SAFETY: a live socket record.
         unsafe {
             if core::mem::replace(&mut (*s).aborted, true) {
@@ -782,6 +784,8 @@ pub(crate) mod run {
     /// Drops a holder of `s`; the last closes it, as an abort when a
     /// reader went before its end, and frees the record.
     pub(crate) fn release_sock(s: *mut Sock) {
+        // As in `abort`: the other half may have been the last to use it.
+        let _mine = crate::races::mine();
         // SAFETY: a live socket record.
         unsafe {
             (*s).holders = (*s).holders.saturating_sub(1);
