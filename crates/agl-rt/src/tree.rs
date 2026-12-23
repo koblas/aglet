@@ -231,8 +231,14 @@ fn writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     }
     let size = NODE + esize(d);
     let c = count::new_obj(size);
-    // SAFETY: both hold `size` bytes.
-    unsafe { core::ptr::copy_nonoverlapping(n, c, size) };
+    // All but the count, which another owner may be changing (GT-7).
+    let from = if crate::races::seeded(b"copied-count") {
+        0
+    } else {
+        core::mem::size_of::<i64>()
+    };
+    // SAFETY: both hold `size` bytes, the count first.
+    unsafe { core::ptr::copy_nonoverlapping(n.add(from), c.add(from), size - from) };
     let nc = node(c);
     nc.count = one(marked);
     inc(nc.left);
@@ -460,7 +466,7 @@ fn put(slot: *mut *mut u8, d: &Desc, e: *const u8) {
 fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Result<i64, i64>) {
     let h = unique(slot);
     let marked = count::marked(h);
-    if marked {
+    if marked && !crate::races::seeded(b"unmarked-into") {
         // Stored into marked storage, the entry is marked (GT-7).
         count::cross(true, || visit(d, e));
     }

@@ -14,7 +14,7 @@
 
 use crate::count::{self, Drop};
 use crate::wake::{Heap, NOWHERE, Timed, Waiters};
-use crate::{fiber, sys};
+use crate::{fiber, races, sys};
 
 /// A channel (`agl-interp` `sched.rs` `Chan`). What may end a wait on it
 /// changes only here, where each change wakes the tasks it may let go on
@@ -51,6 +51,8 @@ pub(crate) struct Chan {
     refs: usize,
     /// Releases one buffered message, given a pointer to it.
     release: Drop,
+    /// What hands each queued message over, in a sanitizer build.
+    keys: races::Keys,
 }
 
 /// A `Sender` or `Receiver`: a counted object its copies share. When its
@@ -131,6 +133,7 @@ impl Chan {
                 to_send: Waiters::new(),
                 refs: 0,
                 release,
+                keys: races::Keys::new(),
             });
         }
         c
@@ -190,6 +193,7 @@ impl Chan {
     /// Doubles the buffer, at most to `cap`, with the queued messages
     /// moved to its start in order. A size past memory is out of memory.
     fn grow(&mut self) {
+        let _mine = races::mine();
         let room = self.room.saturating_mul(2).min(self.cap);
         let Some(bytes) = room.checked_mul(self.size.max(1)) else {
             sys::out_of_memory();
@@ -224,6 +228,8 @@ impl Chan {
     /// Queues the `size`-byte message at `m`; the channel owns it now.
     /// The caller has checked `len < cap`.
     pub(crate) fn push(&mut self, m: *const u8) {
+        self.keys.give();
+        let _mine = races::mine();
         if self.len == self.room {
             self.grow();
         }
@@ -245,6 +251,8 @@ impl Chan {
         if self.len == 0 {
             return false;
         }
+        self.keys.take();
+        let _mine = races::mine();
         let from = self.at(self.head);
         // SAFETY: a queued message of `size` bytes; `out` holds as many.
         unsafe { core::ptr::copy_nonoverlapping(from, out, self.size) };
@@ -262,6 +270,7 @@ impl Chan {
             self.head = (self.head + 1) % self.room;
             self.len -= 1;
             self.to_send.wake();
+            self.keys.take();
             if let Some(r) = self.release {
                 r(m);
             }
@@ -308,9 +317,11 @@ pub(crate) fn unhold(c: *mut Chan) {
     // SAFETY: a live record, freed only here.
     unsafe {
         (*c).refs = (*c).refs.saturating_sub(1);
+        races::give(c.cast());
         if (*c).refs > 0 {
             return;
         }
+        races::take(c.cast());
         (*c).drop_queued();
         (*c).free_buf();
         count::free_obj(c.cast());
@@ -386,7 +397,11 @@ fn stop_timer(c: *mut Chan) {
     // SAFETY: a live record, and the heap its timer is in; the reference
     // dropped is the heap's.
     unsafe {
-        if (*c).timer.take().is_some() && (*(*c).timers).remove(c) {
+        let stopped = {
+            let _mine = races::mine();
+            (*c).timer.take().is_some() && (*(*c).timers).remove(c)
+        };
+        if stopped {
             unhold(c);
         }
     }
@@ -510,6 +525,13 @@ fn value_of(c: *mut Cell) -> *mut u8 {
     unsafe { c.cast::<u8>().add(core::mem::size_of::<Cell>()) }
 }
 
+/// What hands cell `c`'s value from one task to the next. Not its count
+/// word, to which the drop of any handle hands over too.
+fn hand_over(c: *mut Cell) -> *const u8 {
+    // SAFETY: a live cell.
+    unsafe { (&raw const (*c).size).cast() }
+}
+
 /// Stores the `size`-byte value at `v` into cell `c`'s empty slot, and
 /// marks it: it can be read by any task (GT-17, GT-19).
 fn put_value(c: *mut Cell, v: *const u8) {
@@ -518,6 +540,7 @@ fn put_value(c: *mut Cell, v: *const u8) {
         core::ptr::copy_nonoverlapping(v, value_of(c), (*c).size);
         (*c).full = true;
         count::agl_rt_mark_into(value_of(c), (*c).release);
+        races::give(hand_over(c));
     }
 }
 
@@ -546,8 +569,10 @@ pub(crate) fn read(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
     if cancelled {
         return CANCELLED;
     }
+    races::take(hand_over(c));
     // SAFETY: a full slot of `size` bytes; `out` holds as many.
     unsafe { core::ptr::copy_nonoverlapping(value_of(c), out, (*c).size) };
+    races::give(hand_over(c));
     OK
 }
 

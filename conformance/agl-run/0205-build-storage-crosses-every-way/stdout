@@ -1,0 +1,18 @@
+spawned 75 a0bx0-a0bc0-c0 a0bx1-a0bc0-c0 45 a0by0-a0bc0-c0 a0by1-a0bc0-c0 3
+sent 93 63
+locked 111 81
+each 99
+each 129
+each 159
+nested  d0x0-d0e0-e0 d0x1-d0e0-e0  d0y0-d0e0-e0 d0y1-d0e0-e0
+written  g0x0-g0h0-h0 g0x1-g0h0-h0  g0y0-g0h0-h0 g0y1-g0h0-h0
+copied  i0j0x0-i0j0k0-k0 i0j0x1-i0j0k0-k0 true  i0j0y0-i0j0k0-k0 i0j0y1-i0j0k0-k0 true 2
+freed
+dropped
+forgotten 24 25
+timer 28 29
+handles 34 38
+worked 39 37
+grown 30
+queued  r0x0-r0s0-s0 r0x1-r0s0-s0  r0y0-r0s0-s0 r0y1-r0s0-s0
+heaped  x0-t0-t0 x1-t0-t0 t022 t022 t022   y0-t0-t0 y1-t0-t0 t022 t022 t022 

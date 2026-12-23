@@ -1,0 +1,557 @@
+module app
+
+import std.collections
+import std.task
+import std.time
+
+// Storage that two tasks hold at once, having crossed by each route there
+// is (DOC-SPEC 10 "Sharing between tasks", GT-7, GT-8). Both sides copy,
+// read and write it while the other still holds it, and neither sees the
+// other's write. An argument names the one route to take; with none, all.
+//
+// `.claude/scripts/sanitize.sh thread` leaves out what makes each route
+// right, and looks for a race whose report names the route's functions: a
+// `_here` runs in the task that made the storage, a `_there` in another.
+fn chosen(args: List<String>, name: String) -> Bool {
+  for a in args {
+    if a == name {
+      return true
+    }
+  }
+  return args.len() == 0
+}
+
+fn total(xs: List<Int>) -> Int {
+  var sum = 0
+  for x in xs {
+    sum = sum + x
+  }
+  return sum
+}
+
+fn joined(xs: List<String>) -> String {
+  var all = ""
+  for x in xs {
+    all = f"{all}{x}"
+  }
+  return all
+}
+
+// Writes copies of `xs`, with a switch point between each two.
+fn work(io: Io, xs: List<Int>, add: Int) -> Result<Int, Cancelled> {
+  var seen = 0
+  for i in 0..<3 {
+    var mine = xs
+    let _ = mine.pop()
+    mine.push(add + i)
+    io.checkpoint()?
+    seen = seen + total(mine) + total(xs)
+  }
+  return Ok(seen)
+}
+
+// As `work`, of storage that holds counted items.
+fn words(io: Io, xs: List<String>, add: String) -> Result<String, Cancelled> {
+  var seen = ""
+  for i in 0..<2 {
+    var mine = xs
+    let last = mine.pop()
+    mine.push(f"{add}{i}")
+    io.checkpoint()?
+    let ours = joined(mine)
+    let theirs = joined(xs)
+    seen = f"{seen} {ours}-{theirs}-{last.or(add)}"
+  }
+  return Ok(seen)
+}
+
+// Captured by a spawned task.
+fn spawned(io: Io, n: Int) -> Result<(), Cancelled> {
+  let xs = [n, 1, 2]
+  let ws = [f"a{n}", "b", f"c{n}"]
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { spawned_there(t, xs, ws) })
+    let here = spawned_here(g.io, xs, ws)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"spawned {a} {b} {total(xs)}")?
+  return Ok(())
+}
+
+fn spawned_here(io: Io, xs: List<Int>, ws: List<String>) -> Result<String, Cancelled> {
+  let words = words(io, ws, "x")?
+  return Ok(f"{work(io, xs, 20)?}{words}")
+}
+
+fn spawned_there(io: Io, xs: List<Int>, ws: List<String>) -> Result<String, Cancelled> {
+  let words = words(io, ws, "y")?
+  return Ok(f"{work(io, xs, 10)?}{words}")
+}
+
+// Sent on a channel, made once the receiver runs.
+fn sent(io: Io, n: Int) -> Result<(), Cancelled> {
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), Cancelled> {
+    let (tx, rx) = task.channel<List<Int>>(g.io, capacity: 1)
+    let t = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      match rx.recv(t)? {
+        Some(xs) => sent_there(t, xs),
+        None => Ok(0),
+      }
+    })
+    let xs = sent_made(n)
+    match tx.send(g.io, xs) {
+      Ok(_) => {},
+      Err(_) => g.io.console.print("not sent")?,
+    }
+    let here = sent_here(g.io, xs)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"sent {a} {b}")?
+  return Ok(())
+}
+
+fn sent_made(n: Int) -> List<Int> {
+  [n, 3, 4]
+}
+
+fn sent_here(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  work(io, xs, 20)
+}
+
+fn sent_there(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  work(io, xs, 10)
+}
+
+// Put in a `Locked` and read from it.
+fn locked(io: Io, n: Int) -> Result<(), Cancelled> {
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), Cancelled> {
+    let cell = task.locked(g.io, [0])
+    let t = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      while cell.read(t)?.len() < 3 {
+        t.checkpoint()?
+      }
+      return locked_there(t, cell.read(t)?)
+    })
+    let xs = [n, 5, 6]
+    cell.with(g.io, fn(mut v) { v = xs })?
+    let here = locked_here(g.io, xs)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"locked {a} {b}")?
+  return Ok(())
+}
+
+fn locked_here(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  work(io, xs, 20)
+}
+
+fn locked_there(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  work(io, xs, 10)
+}
+
+// Captured by the bodies of one `task.each`.
+fn each(io: Io, n: Int) -> Result<(), Cancelled> {
+  let xs = [n, 7, 8]
+  let sums = task.each(io, [10, 20, 30], fn(t, add) { each_there(t, xs, add) }, limit: 3)
+  for s in sums {
+    io.console.print(f"each {s?}")?
+  }
+  return Ok(())
+}
+
+fn each_there(io: Io, xs: List<Int>, add: Int) -> Result<Int, Cancelled> {
+  work(io, xs, add)
+}
+
+// Inside a list that has one owner and moves, but whose item has more.
+fn nested(io: Io, n: Int) -> Result<(), Cancelled> {
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let (tx, rx) = task.channel<List<List<String>>>(g.io, capacity: 1)
+    let t = g.spawn(fn(t) -> Result<String, Cancelled> {
+      match rx.recv(t)? {
+        Some(rows) => nested_there(t, rows),
+        None => Ok(""),
+      }
+    })
+    let row = [f"d{n}", f"e{n}"]
+    match tx.send(g.io, [row]) {
+      Ok(_) => {},
+      Err(_) => g.io.console.print("not sent")?,
+    }
+    let here = nested_here(g.io, row)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"nested {a} {b}")?
+  return Ok(())
+}
+
+fn nested_here(io: Io, row: List<String>) -> Result<String, Cancelled> {
+  words(io, row, "x")
+}
+
+fn nested_there(io: Io, rows: List<List<String>>) -> Result<String, Cancelled> {
+  words(io, rows.get(0).or([]), "y")
+}
+
+// Has another task hold `rows` for a while: from then on it is marked
+// shared, though this task alone holds it again.
+fn cross(io: Io, rows: List<List<String>>) -> Result<Int, Cancelled> {
+  io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { rows.len() })
+    return Ok(rows.len() + t.join())
+  })
+}
+
+// Pushed into a list that crossed before.
+fn written(io: Io, n: Int) -> Result<(), Cancelled> {
+  var rows = [[f"f{n}"]]
+  let _ = cross(io, rows)?
+  rows.push([f"g{n}", f"h{n}"])
+  let all = rows
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { written_there(t, all) })
+    let here = written_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"written {a} {b}")?
+  return Ok(())
+}
+
+fn written_here(io: Io, rows: List<List<String>>) -> Result<String, Cancelled> {
+  words(io, rows.get(1).or([]), "x")
+}
+
+fn written_there(io: Io, rows: List<List<String>>) -> Result<String, Cancelled> {
+  words(io, rows.get(1).or([]), "y")
+}
+
+type Outer = { mid: Mid }
+
+type Mid = { leaf: Leaf, label: String }
+
+// Recursive, so that a `Mid` and a `Leaf` are storage of their own (BK-12).
+type Leaf = { back: Option<Outer>, row: List<String> }
+
+// The copy that takes the place of storage held twice, inside storage that
+// crossed before and that this task alone holds again.
+fn copied(io: Io, n: Int) -> Result<(), Cancelled> {
+  var held = Outer(Mid(leaf: Leaf(back: None, row: [f"i{n}", f"j{n}"]), label: f"l{n}"))
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { held.mid.leaf.row.len() })
+    return Ok(t.join())
+  })?
+  let before = held.mid
+  held.mid.leaf.row.push(f"k{n}")
+  let all = held
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { copied_there(t, all) })
+    let here = copied_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"copied {a} {b} {before.leaf.row.len()}")?
+  return Ok(())
+}
+
+fn copied_here(io: Io, held: Outer) -> Result<String, Cancelled> {
+  let leaf = held.mid.leaf
+  let seen = words(io, leaf.row, "x")?
+  return Ok(f"{seen} {leaf.back.is_none()}")
+}
+
+fn copied_there(io: Io, held: Outer) -> Result<String, Cancelled> {
+  let leaf = held.mid.leaf
+  let seen = words(io, leaf.row, "y")?
+  return Ok(f"{seen} {leaf.back.is_none()}")
+}
+
+// Freed by whichever of two tasks ends last, after the other read it.
+fn freed(io: Io, n: Int) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let xs = [n, 9, 10]
+    let a = g.spawn(fn(t) { freed_there(xs) })
+    let b = g.spawn(fn(t) { freed_there(xs) })
+    a.cancel()
+    b.cancel()
+    return Ok(())
+  })?
+  io.console.print("freed")?
+  return Ok(())
+}
+
+fn freed_there(xs: List<Int>) -> Int {
+  var sum = 0
+  for x in xs {
+    sum = sum + x
+  }
+  return sum
+}
+
+// A task's result that nobody took: `cancel` releases what the ended task
+// made and counted.
+fn dropped(io: Io, n: Int) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) { dropped_there(n) })
+    g.io.clock.sleep(time.ms(1))?
+    t.cancel()
+    return Ok(())
+  })?
+  io.console.print("dropped")?
+  return Ok(())
+}
+
+fn dropped_there(n: Int) -> List<List<String>> {
+  let row = [f"l{n}", f"m{n}"]
+  return [row, row]
+}
+
+// Used by a task that has ended, then 100 more have, before it is used
+// here: no `join` came between.
+fn forgotten(io: Io, n: Int) -> Result<(), Cancelled> {
+  let xs = [n, 11, 12]
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), Cancelled> {
+    let t = g.spawn(fn(t) { forgotten_there(xs) })
+    g.io.clock.sleep(time.ms(1))?
+    for i in 0..<100 {
+      let _ = g.io
+        .group(fn(h) -> Result<Int, Cancelled> {
+          let u = h.spawn(fn(u) { i })
+          return Ok(u.join())
+        })?
+    }
+    let here = forgotten_here(xs)
+    return Ok((here, t.join()))
+  })?
+  io.console.print(f"forgotten {a} {b}")?
+  return Ok(())
+}
+
+fn forgotten_here(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(1)
+  return total(mine)
+}
+
+fn forgotten_there(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(2)
+  return total(mine)
+}
+
+// Used by one task, whose pause then fires the timer another waits for
+// before it uses it.
+fn timer(io: Io, n: Int) -> Result<(), Cancelled> {
+  let xs = [n, 13, 14]
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), Cancelled> {
+    let t = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      let _ = t.clock.after(time.ms(40)).recv(t)?
+      return Ok(timer_there(xs))
+    })
+    g.io.clock.sleep(time.ms(10))?
+    let here = timer_here(xs)
+    g.io.clock.sleep(time.ms(60))?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"timer {a} {b}")?
+  return Ok(())
+}
+
+fn timer_here(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(1)
+  return total(mine)
+}
+
+fn timer_there(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(2)
+  return total(mine)
+}
+
+// Used by a task that then drops handles of a `Locked` it never reads,
+// and by one that reads the `Locked` first.
+fn handles(io: Io, n: Int) -> Result<(), Cancelled> {
+  let xs = [n, 15, 16]
+  let cell = task.locked(io, 5)
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), Cancelled> {
+    let t = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      t.clock.sleep(time.ms(10))?
+      let five = cell.read(t)?
+      return Ok(five + handles_there(xs))
+    })
+    let here = handles_here(xs)
+    let held = [cell, cell].len()
+    return Ok((here + held, t.join()?))
+  })?
+  io.console.print(f"handles {a} {b}")?
+  return Ok(())
+}
+
+fn handles_here(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(1)
+  return total(mine)
+}
+
+fn handles_there(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(2)
+  return total(mine)
+}
+
+// Used by a task that then works on storage of its own for a while.
+fn worked(io: Io, n: Int) -> Result<(), Cancelled> {
+  let xs = [n, 17, 18]
+  let (a, b) = io.group(fn(g) -> Result<(Int, Int), Cancelled> {
+    let t = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      t.clock.sleep(time.ms(1))?
+      return Ok(worked_there(xs))
+    })
+    let here = worked_here(xs)
+    var own = [1, 2, 3]
+    for i in 0..<20000 {
+      own.push(i)
+      let _ = own.pop()
+    }
+    return Ok((here + own.len(), t.join()?))
+  })?
+  io.console.print(f"worked {a} {b}")?
+  return Ok(())
+}
+
+fn worked_here(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(1)
+  return total(mine)
+}
+
+fn worked_there(xs: List<Int>) -> Int {
+  var mine = xs
+  mine.push(2)
+  return total(mine)
+}
+
+// Five lists sent before the first is received: the channel's buffer has
+// room for four at first, and grows.
+fn grown(io: Io, n: Int) -> Result<(), Cancelled> {
+  let sum = io.group(fn(g) -> Result<Int, Cancelled> {
+    let (tx, rx) = task.channel<List<Int>>(g.io, capacity: 8)
+    let t = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      t.clock.sleep(time.ms(10))?
+      var sum = 0
+      for _ in 0..<5 {
+        match rx.recv(t)? {
+          Some(xs) => {
+            sum = sum + total(xs)
+          },
+          None => {},
+        }
+      }
+      return Ok(sum)
+    })
+    for i in 0..<5 {
+      match tx.send(g.io, [n, i, i * 2]) {
+        Ok(_) => {},
+        Err(_) => g.io.console.print("not sent")?,
+      }
+    }
+    return t.join()
+  })?
+  io.console.print(f"grown {sum}")?
+  return Ok(())
+}
+
+// Pushed into a `Deque` that crossed before.
+fn queued(io: Io, n: Int) -> Result<(), Cancelled> {
+  var line = collections.Deque.from([[f"q{n}"]])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { line.len() })
+    return Ok(line.len() + t.join())
+  })?
+  line.push_back([f"r{n}", f"s{n}"])
+  let all = line
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { queued_there(t, all) })
+    let here = queued_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"queued {a} {b}")?
+  return Ok(())
+}
+
+fn queued_here(io: Io, line: collections.Deque<List<String>>) -> Result<String, Cancelled> {
+  words(io, line.last().or([]), "x")
+}
+
+fn queued_there(io: Io, line: collections.Deque<List<String>>) -> Result<String, Cancelled> {
+  words(io, line.last().or([]), "y")
+}
+
+// Pushed into a `Heap` that crossed before; then each task writes a copy,
+// while the count of the item they share is the other's to change.
+fn heaped(io: Io, n: Int) -> Result<(), Cancelled> {
+  var heap = collections.Heap.from([f"u{n}"])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { heap.len() })
+    return Ok(heap.len() + t.join())
+  })?
+  heap.push(f"t{n}")
+  let all = heap
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { heaped_there(t, all) })
+    let here = heaped_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"heaped {a} {b}")?
+  return Ok(())
+}
+
+fn changed(io: Io, heap: collections.Heap<String>, add: String) -> Result<String, Cancelled> {
+  var seen = ""
+  for i in 0..<3 {
+    var mine = heap
+    mine.push(f"{add}{i}")
+    let first = mine.pop().or("")
+    io.checkpoint()?
+    seen = f"{seen}{first}{mine.len()}{heap.len()} "
+  }
+  return Ok(seen)
+}
+
+fn heaped_here(io: Io, heap: collections.Heap<String>) -> Result<String, Cancelled> {
+  let seen = words(io, [heap.peek().or("")], "x")?
+  let ours = changed(io, heap, "x")?
+  return Ok(f"{seen} {ours}")
+}
+
+fn heaped_there(io: Io, heap: collections.Heap<String>) -> Result<String, Cancelled> {
+  let seen = words(io, [heap.peek().or("")], "y")?
+  let ours = changed(io, heap, "y")?
+  return Ok(f"{seen} {ours}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let routes = [
+    ("spawned", spawned),
+    ("sent", sent),
+    ("locked", locked),
+    ("each", each),
+    ("nested", nested),
+    ("written", written),
+    ("copied", copied),
+    ("freed", freed),
+    ("dropped", dropped),
+    ("forgotten", forgotten),
+    ("timer", timer),
+    ("handles", handles),
+    ("worked", worked),
+    ("grown", grown),
+    ("queued", queued),
+    ("heaped", heaped),
+  ]
+  for (name, route) in routes {
+    if chosen(args, name) {
+      route(io, 0)?
+    }
+  }
+  return Ok(())
+}

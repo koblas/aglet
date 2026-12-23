@@ -393,7 +393,7 @@ pub(crate) mod run {
     use crate::view::View;
     use crate::wake::{Board, Heap, Node, Siblings, Waiters};
     use crate::{
-        Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, fiber, free, stack_size, trap_with,
+        Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, fiber, free, races, stack_size, trap_with,
     };
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
@@ -488,6 +488,8 @@ pub(crate) mod run {
         sp: *mut u8,
         stack: *mut u8,
         stack_len: usize,
+        /// Of no size but in a thread sanitizer build.
+        fiber: races::Fiber,
         regs: Regs,
         entry: Option<Entry>,
         func: *mut u8,
@@ -544,6 +546,7 @@ pub(crate) mod run {
     struct Zombie {
         stack: *mut u8,
         len: usize,
+        fiber: races::Fiber,
         task: *mut Task,
     }
 
@@ -551,6 +554,7 @@ pub(crate) mod run {
         const NONE: Zombie = Zombie {
             stack: null_mut(),
             len: 0,
+            fiber: races::Fiber::NONE,
             task: null_mut(),
         };
     }
@@ -605,6 +609,7 @@ pub(crate) mod run {
                 });
                 (*w).running = &raw mut (*w).main;
                 (*w).main.state = State::Running;
+                (*w).main.fiber = races::Fiber::running();
                 (*w).board.add(&raw mut (*w).main.node);
             }
             WORLD.store(w, Ordering::Relaxed);
@@ -625,6 +630,7 @@ pub(crate) mod run {
             sp: null_mut(),
             stack: null_mut(),
             stack_len: 0,
+            fiber: races::Fiber::NONE,
             regs: Regs::EMPTY,
             entry: None,
             func: null_mut(),
@@ -813,6 +819,7 @@ pub(crate) mod run {
             if (*t).outcome == Outcome::Value {
                 (*t).outcome = Outcome::Taken;
                 if let Some(d) = (*t).drop {
+                    races::take(t.cast());
                     d((*t).slot);
                 }
             }
@@ -839,6 +846,7 @@ pub(crate) mod run {
     /// # Safety
     /// `t` is a live record, not used after.
     unsafe fn forget(t: *mut Task) {
+        let _mine = races::mine();
         // SAFETY: the caller's.
         unsafe {
             if cfg!(agl_audit) && !world().board.forgot(&raw mut (*t).node) {
@@ -1018,6 +1026,9 @@ pub(crate) mod run {
     /// not at each decision, since each look is a system call and every
     /// I/O call is a decision (AR-82).
     fn decide() -> *mut Task {
+        // It runs in whichever task paused, which hands nothing to those
+        // whose timer or host wait it sees end.
+        let _mine = races::mine();
         loop {
             let mut now = cap::agl_rt_clock_now();
             let due = {
@@ -1077,6 +1088,8 @@ pub(crate) mod run {
     /// Delivers each `after` timer due at `now` (`World::fire_timers`;
     /// TK-4). One whose last `Receiver` went left the heap then (TK-18).
     fn fire_timers(now: i64) {
+        // As in `decide`.
+        let _mine = races::mine();
         chan::fire_due(&mut world().timers, now);
         #[cfg(agl_audit)]
         if seen_timer() != next_timer() {
@@ -1213,9 +1226,15 @@ pub(crate) mod run {
     /// Unmaps the stack of a task that ended, now that it no longer runs,
     /// and frees its record if nothing can reach it.
     fn reap() {
-        let z = core::mem::replace(&mut world().zombie, Zombie::NONE);
-        if !z.stack.is_null() && !super::unmap_stack(z.stack, z.len) {
-            internal(b"a task's stack could not be unmapped");
+        let z = {
+            let _mine = races::mine();
+            core::mem::replace(&mut world().zombie, Zombie::NONE)
+        };
+        if !z.stack.is_null() {
+            z.fiber.gone();
+            if !super::unmap_stack(z.stack, z.len) {
+                internal(b"a task's stack could not be unmapped");
+            }
         }
         if !z.task.is_null() {
             // SAFETY: [`finish`] took the record out of its group.
@@ -1234,11 +1253,15 @@ pub(crate) mod run {
         // SAFETY: `me` and `next` are live records; `next.sp` was saved by
         // `switch` or made by `init_stack`.
         unsafe {
-            (*me).regs = Regs::save();
-            (*next).regs.load();
+            {
+                let _mine = races::mine();
+                (*me).regs = Regs::save();
+                (*next).regs.load();
+            }
             (*next).state = State::Running;
             world().running = next;
             fiber::leave((*next).stack, (*next).stack_len);
+            (*next).fiber.switch();
             arch::switch(&raw mut (*me).sp, (*next).sp);
         }
         fiber::arrive();
@@ -1254,6 +1277,7 @@ pub(crate) mod run {
         unsafe {
             (*me).state = state;
             (*me).waits_in = waits_in;
+            let _mine = races::mine();
             let n = &raw mut (*me).node;
             if state == State::Ready {
                 world().board.go(n);
@@ -1416,12 +1440,14 @@ pub(crate) mod run {
             if raise {
                 (*failure).regs.move_report();
             }
+            races::take(g.cast());
             for t in (*g).records() {
                 if cfg!(agl_audit) && t != failure {
                     internal(b"a task was left in a group that ended");
                 }
                 forget(t);
             }
+            let _mine = races::mine();
             free(g.cast());
             raise
         }
@@ -1447,6 +1473,7 @@ pub(crate) mod run {
         if !t.is_null() {
             // The environment crosses to the task (GT-8).
             crate::count::cross_env(env);
+            races::give(t.cast());
         }
         t
     }
@@ -1489,6 +1516,7 @@ pub(crate) mod run {
         if !t.is_null() {
             // SAFETY: a fresh record with an 8-byte slot.
             unsafe { (*t).slot.cast::<*mut u8>().write(conn) };
+            races::give(t.cast());
         }
         t
     }
@@ -1528,6 +1556,7 @@ pub(crate) mod run {
             t.write(task(&raw mut (*g).scope, g));
             (*t).stack = stack;
             (*t).stack_len = len;
+            (*t).fiber = races::Fiber::made();
             (*t).entry = Some(entry);
             (*t).func = func;
             (*t).env = env;
@@ -1606,6 +1635,7 @@ pub(crate) mod run {
                         break;
                     }
                     core::ptr::copy_nonoverlapping(items.add(next * item), (*t).slot, item);
+                    races::give(t.cast());
                     next += 1;
                 }
                 if oom {
@@ -1629,6 +1659,7 @@ pub(crate) mod run {
             let failed = oom || !failure.is_null();
             // Every body has ended; task `k` ran item `k`: the call holds
             // each task's handle, so none left before.
+            races::take(g.cast());
             for (k, t) in (*g).records().enumerate() {
                 if failed {
                     drop_value(t);
@@ -1640,6 +1671,7 @@ pub(crate) mod run {
                 }
                 forget(t);
             }
+            let _mine = races::mine();
             free(g.cast());
             failed
         };
@@ -1650,6 +1682,8 @@ pub(crate) mod run {
     /// The first code a spawned task runs, on its own stack.
     extern "C" fn start(arg: *mut u8) -> ! {
         fiber::arrive();
+        races::starts();
+        races::take(arg);
         reap();
         let t: *mut Task = arg.cast();
         // SAFETY: the record `agl_rt_spawn` made.
@@ -1675,8 +1709,10 @@ pub(crate) mod run {
         let w = world();
         // Those a trap left; a body that returned has freed its own.
         crate::view::agl_rt_views_free(0);
+        races::give(t.cast());
         // SAFETY: the running task's record and its group's.
         unsafe {
+            races::give((*t).group.cast());
             let mut regs = Regs::save();
             regs.drop_stack();
             (*t).regs = regs;
@@ -1694,10 +1730,14 @@ pub(crate) mod run {
             (*g).ended += 1;
             (*t).joiner.wake();
             (*g).waiter.wake();
-            w.board.end(&raw mut (*t).node);
+            {
+                let _mine = races::mine();
+                w.board.end(&raw mut (*t).node);
+            }
             w.zombie = Zombie {
                 stack: (*t).stack,
                 len: (*t).stack_len,
+                fiber: (*t).fiber,
                 task: null_mut(),
             };
             (*t).stack = null_mut();
@@ -1712,10 +1752,15 @@ pub(crate) mod run {
         let mut gone = null_mut();
         // SAFETY: `next` is a live record whose `sp` was saved or made.
         unsafe {
-            (*next).regs.load();
+            {
+                let _mine = races::mine();
+                (*next).regs.load();
+            }
             (*next).state = State::Running;
             world().running = next;
             fiber::leave((*next).stack, (*next).stack_len);
+            races::ends();
+            (*next).fiber.switch();
             arch::switch(&raw mut gone, (*next).sp);
         }
         internal(b"an ended task ran again")
@@ -1740,6 +1785,7 @@ pub(crate) mod run {
                 // (BK-48): a `within` literal may capture the task.
                 pause(State::Join(t), running_scope());
             }
+            races::take(t.cast());
             let code = match (*t).outcome {
                 Outcome::Value => {
                     core::ptr::copy_nonoverlapping((*t).slot, out, (*t).size);

@@ -71,13 +71,17 @@ jobs:
       # comparing against them.
       - run: cargo nextest run --workspace --locked --no-fail-fast
 
-  # The runtime's unit tests and the compiled conformance programs under the
-  # address sanitizer (design 940). A front-end change can alter the retains and
-  # releases a program has, so it runs on every change. Not in verify.sh, which
-  # it would make minutes longer.
+  # The compiled conformance programs under the address and the thread sanitizer,
+  # and the runtime's unit tests under the first (design 940). A front-end change
+  # can alter the retains and releases a program has, so it runs on every change.
+  # Not in verify.sh, which it would make minutes longer.
   sanitize:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread]
     steps:
       - uses: actions/checkout@v5
       - id: pin
@@ -88,13 +92,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: clang --version
       # Shorter than the job's limit, which would cancel the upload too.
-      - run: .claude/scripts/sanitize.sh address
+      - run: .claude/scripts/sanitize.sh ${{ matrix.sanitizer }}
         timeout-minutes: 45
       # The logs, the reports and the controls' output, not the binaries.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: sanitize-logs
+          name: sanitize-logs-${{ matrix.sanitizer }}
           path: |
             target/sanitize/run.*/*.log
             target/sanitize/run.*/log/

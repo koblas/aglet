@@ -13,8 +13,8 @@
 //! poisoned and its memory never reused, so a retain or release of it is
 //! a count error rather than a write into reused memory.
 
-use crate::sys;
-use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering, fence};
+use crate::{races, sys};
+use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
 /// The count bit of a static object.
 pub(crate) const STATIC: i64 = 1 << 62;
@@ -129,6 +129,7 @@ pub(crate) fn free_obj(p: *mut u8) {
     #[cfg(test)]
     held();
     LIVE.fetch_sub(1, Ordering::Relaxed);
+    races::freed(p);
     // The sanitizer's own quarantine also sees a read of what is freed.
     if CHECKED.load(Ordering::Relaxed) && !cfg!(agl_sanitize) {
         // SAFETY: `p` is a live object; its count word is dead now.
@@ -205,9 +206,23 @@ fn word<'a>(p: *mut u8) -> &'a AtomicI64 {
 }
 
 /// How many owners object `p` has, for a uniqueness test: the mark is
-/// masked, and a static object has as many as bit 62 says.
+/// masked, and a static object has as many as bit 62 says. The one owner
+/// left of a marked object may write it in place, so its count is then
+/// read acquiring: the write comes after the last use of every owner that
+/// went (GT-7, MS-8).
 pub(crate) fn owners(p: *mut u8) -> i64 {
-    word(p).load(Ordering::Relaxed) & !SHARED
+    let c = word(p).load(Ordering::Relaxed);
+    if c & TOP != SHARED {
+        races::read(p);
+        return c & !SHARED;
+    }
+    if races::seeded(b"written-shared") {
+        return 1;
+    }
+    if c & OWNERS == 1 && !races::seeded(b"relaxed-owner") {
+        return races::atomic(|| word(p).load(Ordering::Acquire)) & OWNERS;
+    }
+    c & OWNERS
 }
 
 /// Whether object `p` is marked: it has crossed tasks (GT-7).
@@ -218,7 +233,7 @@ pub(crate) fn marked(p: *mut u8) -> bool {
 /// Marks new object `p`, one owner, when `from` is marked: a buffer
 /// that replaces marked storage stays marked.
 pub(crate) fn carry(from: *mut u8, p: *mut u8) {
-    if marked(from) {
+    if marked(from) && !races::seeded(b"unmarked-copy") {
         word(p).fetch_or(SHARED, Ordering::Relaxed);
     }
 }
@@ -232,7 +247,10 @@ pub(crate) fn retain(p: *mut u8) {
     let w = word(p);
     let c = w.load(Ordering::Relaxed);
     match c & TOP {
-        0 if c > 0 => w.store(c + 1, Ordering::Relaxed),
+        0 if c > 0 => {
+            races::write(p);
+            w.store(c + 1, Ordering::Relaxed);
+        }
         STATIC => {}
         SHARED if c & OWNERS > 0 => {
             w.fetch_add(1, Ordering::Relaxed);
@@ -245,7 +263,7 @@ pub(crate) fn retain(p: *mut u8) {
 /// Drops an owner of object `p`; at the last, `drop` then free, through
 /// the worklist. Null and static objects are skipped. A marked object's
 /// count is taken from atomically, released, and the free waits on an
-/// acquire fence (GT-7). In a crossing walk ([`cross`]) it drops nothing
+/// acquiring read of it (GT-7). In a crossing walk ([`cross`]) it drops nothing
 /// and reaches `p` instead.
 pub(crate) fn release(p: *mut u8, drop: Drop) {
     if p.is_null() {
@@ -258,12 +276,25 @@ pub(crate) fn release(p: *mut u8, drop: Drop) {
     let w = word(p);
     let c = w.load(Ordering::Relaxed);
     match c & TOP {
-        0 if c > 1 => w.store(c - 1, Ordering::Relaxed),
-        0 if c == 1 => free_later(p, drop),
+        0 if c > 1 => {
+            races::write(p);
+            w.store(c - 1, Ordering::Relaxed);
+        }
+        0 if c == 1 => {
+            races::read(p);
+            free_later(p, drop);
+        }
         STATIC => {}
         SHARED if c & OWNERS > 0 => {
-            if w.fetch_sub(1, Ordering::Release) & OWNERS == 1 {
-                fence(Ordering::Acquire);
+            let give_up = || w.fetch_sub(1, Ordering::Release);
+            let had = if races::seeded(b"free-shared") {
+                give_up()
+            } else {
+                races::atomic(give_up)
+            };
+            if had & OWNERS == 1 {
+                // A read, not a fence, which the sanitizer does not see.
+                races::atomic(|| w.load(Ordering::Acquire));
                 free_later(p, drop);
             }
         }
@@ -317,8 +348,10 @@ fn reach(p: *mut u8, walk: Drop) {
         0 if c > 0 => {}
         _ => sys::count_error(),
     }
-    let whole = WHOLE.load(Ordering::Relaxed) || c > 1;
+    let whole = (WHOLE.load(Ordering::Relaxed) || c > 1) && !races::seeded(b"unmarked");
+    races::read(p);
     if whole {
+        races::write(p);
         w.store(c | SHARED, Ordering::Relaxed);
     }
     if walk.is_some() {
@@ -354,7 +387,9 @@ pub(crate) fn cross_value(v: *mut u8, release: Drop) {
 /// that reaches (GT-7).
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_mark_into(v: *mut u8, release: Drop) {
-    if let Some(r) = release {
+    if let Some(r) = release
+        && !races::seeded(b"unmarked-into")
+    {
         cross(true, || r(v));
     }
 }
@@ -387,7 +422,9 @@ pub(crate) fn free_later(p: *mut u8, drop: Drop) {
     DRAINING.store(false, Ordering::Relaxed);
 }
 
-/// A growable stack of `T` in a static, `len` of `cap` items at `ptr`.
+/// A growable stack of `T` in a static, `len` of `cap` items at `ptr`: the
+/// worker's, for what a release or a crossing walk has yet to do, so every
+/// task writes it and the thread sanitizer checks none of that.
 struct Stack<T> {
     ptr: AtomicPtr<T>,
     len: AtomicUsize,
@@ -419,6 +456,7 @@ impl<T: Copy> Stack<T> {
             self.ptr.store(p.cast(), Ordering::Relaxed);
             self.cap.store(grown, Ordering::Relaxed);
         }
+        let _mine = races::mine();
         // SAFETY: the stack holds `cap > len` items.
         unsafe { self.ptr.load(Ordering::Relaxed).add(len).write(it) };
         self.len.store(len + 1, Ordering::Relaxed);
@@ -427,6 +465,7 @@ impl<T: Copy> Stack<T> {
     fn pop(&self) -> Option<T> {
         let len = self.len.load(Ordering::Relaxed).checked_sub(1)?;
         self.len.store(len, Ordering::Relaxed);
+        let _mine = races::mine();
         // SAFETY: item `len` was pushed and not yet popped.
         Some(unsafe { self.ptr.load(Ordering::Relaxed).add(len).read() })
     }
