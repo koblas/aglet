@@ -11,6 +11,10 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "common/shard.rs"]
+mod shard;
+
+use shard::{Shard, shards};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -191,6 +195,13 @@ fn has_safe_fix(d: &serde_json::Value) -> bool {
         .is_some_and(|fs| fs.iter().any(|f| f["applicability"] == "safe"))
 }
 
+shards!(safe_fixes_remove_their_diagnostics:
+    safe_fixes_remove_their_diagnostics_across_the_check_suite_1
+    safe_fixes_remove_their_diagnostics_across_the_check_suite_2
+    safe_fixes_remove_their_diagnostics_across_the_check_suite_3
+    safe_fixes_remove_their_diagnostics_across_the_check_suite_4
+);
+
 /// DOC-SPEC 14: "A `safe` fix removes its diagnostic and cannot change the
 /// meaning of code that already compiled." Over every `conformance/check/`
 /// package that has a safe fix: after `agl fix`, no safe fix is left, and
@@ -199,10 +210,9 @@ fn has_safe_fix(d: &serde_json::Value) -> bool {
 /// not checked until the block is gone, so there only the codes
 /// reported before are counted. (Meaning is not compared: running the code is the `test/`
 /// suite's.)
-#[test]
-fn safe_fixes_remove_their_diagnostics_across_the_check_suite() {
+fn safe_fixes_remove_their_diagnostics(shard: Shard) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/check");
-    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fix_property");
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("fix_property_{}", shard.n));
     let _ = std::fs::remove_dir_all(&scratch);
     let mut cases: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -213,7 +223,7 @@ fn safe_fixes_remove_their_diagnostics_across_the_check_suite() {
     cases.sort();
     let mut tried = 0;
     let mut failures = Vec::new();
-    for case in cases {
+    for case in shard.take(cases) {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
         let work = scratch.join(&name);
         copy_tree(&case, &work, &["diagnostics.json"]);

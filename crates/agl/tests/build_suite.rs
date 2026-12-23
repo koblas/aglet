@@ -24,14 +24,22 @@
 //! stale. A listed case with a `build-stderr` file must print exactly
 //! that; an unlisted case must have none. clang (`$AGL_CLANG`, else `clang`) must be present: without it
 //! the test fails rather than skips (BK-8).
+//!
+//! The cases are split over `build_suite_1` and on, but for those that use
+//! the host's network: `build_suite_net` runs them one at a time, since some
+//! listen again on a port they have just let go, which another case
+//! listening on port 0 could be given.
 
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
 mod common;
+#[path = "common/shard.rs"]
+mod shard;
 
 use common::counts::count_failure;
 use common::{DEADLINE, Scratch, output_within};
+use shard::{Shard, shards};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -114,8 +122,76 @@ fn a_run_with_a_wrong_count_fails() {
     );
 }
 
+shards!(build_suite:
+    build_suite_1 build_suite_2 build_suite_3 build_suite_4
+    build_suite_5 build_suite_6 build_suite_7 build_suite_8
+);
+
 #[test]
-fn build_suite() {
+fn build_suite_net() {
+    let (net, _) = cases();
+    assert!(!net.is_empty(), "no case uses the host's network");
+    let failures = check_all(&net);
+    report(&failures);
+}
+
+/// The cases that can use the host's network, by what they import, and the
+/// others, each sorted.
+fn cases() -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut all: Vec<PathBuf> = std::fs::read_dir(root())
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    all.sort();
+    all.into_iter().partition(|p| {
+        let main = std::fs::read_to_string(p.join("src/main.agl")).unwrap_or_default();
+        p.join("tls").exists()
+            || main.contains("import std.net")
+            || main.contains("import std.http")
+    })
+}
+
+fn build_suite(shard: Shard) {
+    let (net, others) = cases();
+    let mut failures = Vec::new();
+    if shard.n == 0 {
+        for name in skip_list().keys() {
+            if !net
+                .iter()
+                .chain(&others)
+                .any(|c| c.file_name().is_some_and(|n| n == name.as_str()))
+            {
+                failures.push(format!("build-skip: no case `{name}`"));
+            }
+        }
+    }
+    let mine = shard.take(others);
+    assert!(!mine.is_empty(), "no cases in shard {}", shard.n);
+    failures.extend(check_all(&mine));
+    for name in shard.take(NAIVE.to_vec()) {
+        check(
+            &root().join(name),
+            &format!("{name} (naive)"),
+            &out_dir(),
+            None,
+            true,
+            &mut failures,
+        );
+    }
+    report(&failures);
+}
+
+/// Where the built programs go, each named for its case.
+fn out_dir() -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("build_suite");
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Builds and runs each of `cases`; what is wrong.
+fn check_all(cases: &[PathBuf]) -> Vec<String> {
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let present = Command::new(&clang)
         .arg("--version")
@@ -126,46 +202,16 @@ fn build_suite() {
         "`{clang} --version` failed: the compiled mode needs clang (BK-8)"
     );
     let skip = skip_list();
-    let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("build_suite");
-    std::fs::create_dir_all(&out_dir).unwrap();
-    let mut cases: Vec<PathBuf> = std::fs::read_dir(root())
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
-    cases.sort();
+    let out_dir = out_dir();
     let mut failures = Vec::new();
-    for name in skip.keys() {
-        if !cases
-            .iter()
-            .any(|c| c.file_name().is_some_and(|n| n == name.as_str()))
-        {
-            failures.push(format!("build-skip: no case `{name}`"));
-        }
-    }
     for case in cases {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
-        check(
-            &case,
-            &name,
-            &out_dir,
-            skip.get(&name),
-            false,
-            &mut failures,
-        );
+        check(case, &name, &out_dir, skip.get(&name), false, &mut failures);
     }
-    for name in NAIVE {
-        let case = root().join(name);
-        check(
-            &case,
-            &format!("{name} (naive)"),
-            &out_dir,
-            None,
-            true,
-            &mut failures,
-        );
-    }
+    failures
+}
+
+fn report(failures: &[String]) {
     assert!(
         failures.is_empty(),
         "{} compiled agl-run failures:\n{}",

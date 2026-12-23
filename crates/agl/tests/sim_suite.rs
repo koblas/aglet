@@ -26,8 +26,11 @@
 // reason: the other suites share more of it.
 #[allow(dead_code)]
 mod common;
+#[path = "common/shard.rs"]
+mod shard;
 
 use common::counts::count_failure;
+use shard::{Shard, shards};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -141,8 +144,9 @@ fn compare(case: &Path, name: &str, who: &str, got: &[String; 4], failures: &mut
     }
 }
 
-#[test]
-fn sim_suite() {
+shards!(sim_suite: sim_suite_1 sim_suite_2 sim_suite_3 sim_suite_4);
+
+fn sim_suite(shard: Shard) {
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let present = Command::new(&clang)
         .arg("--version")
@@ -165,7 +169,7 @@ fn sim_suite() {
     cases.sort();
     assert!(!cases.is_empty(), "no conformance/run cases");
     let mut failures = Vec::new();
-    for name in skip.keys() {
+    for name in skip.keys().filter(|_| shard.n == 0) {
         if !cases
             .iter()
             .any(|c| c.file_name().is_some_and(|n| n == name.as_str()))
@@ -173,7 +177,7 @@ fn sim_suite() {
             failures.push(format!("build-skip: no case `{name}`"));
         }
     }
-    for case in cases {
+    for case in shard.take(cases) {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
         // Lowering and the evaluator recurse: the stack `agl` gives them.
         let job = {

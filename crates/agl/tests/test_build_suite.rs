@@ -31,13 +31,15 @@
 // reason: the TLS server and scratch copies are for the run suites.
 #[allow(dead_code)]
 mod common;
+#[path = "common/shard.rs"]
+mod shard;
 
 use common::{DEADLINE, output_within};
+use shard::{Shard, shards};
 use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agl::driver;
@@ -258,13 +260,15 @@ fn check(
         };
     };
     let tests: Vec<&agl_ir::TestFn> = prog.unit_tests().collect();
-    let run = agl_interp::run_tests(&prog, None);
     let built = driver::link_tests(&prog, exe, driver::options(Limits::DEFAULT));
     match judge_build(name, built, listed) {
         Ok(true) => {}
         Ok(false) => return Vec::new(),
         Err(wrong) => return vec![wrong],
     }
+    // After the build: a root it refuses has nothing to compare, and its
+    // tests may be slow, as the package's own limits do not apply here.
+    let run = agl_interp::run_tests(&prog, None);
     let mut failures = Vec::new();
     for (i, t) in tests.iter().enumerate() {
         // The tests run first, in order (decision TG-4).
@@ -300,13 +304,18 @@ fn check(
     failures
 }
 
-/// Checks every root `<parent>/<name>/<sub>` against the skip list at
-/// `skip`, and the roots named in `unchecked` as not checking, on a quarter as
-/// many threads as the machine has: the runner runs other tests beside it,
-/// some of which time themselves (the checker's linear-time tests).
-/// Unfiltered, a suite that compared no test
-/// fails.
-fn suite(parent: &Path, sub: &str, skip: &Path, unchecked: &[(&str, &str)], suite: &str) {
+/// Checks `shard`'s part of the roots `<parent>/<name>/<sub>` against the
+/// skip list at `skip`, and the roots named in `unchecked` as not checking.
+/// The first shard checks the lists themselves. Unfiltered, a shard that
+/// compared no test fails.
+fn suite(
+    parent: &Path,
+    sub: &str,
+    skip: &Path,
+    unchecked: &[(&str, &str)],
+    suite: &str,
+    shard: Shard,
+) {
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let present = Command::new(&clang)
         .arg("--version")
@@ -332,12 +341,16 @@ fn suite(parent: &Path, sub: &str, skip: &Path, unchecked: &[(&str, &str)], suit
         .collect();
     roots.sort();
     assert!(!roots.is_empty(), "no roots under {}", parent.display());
-    for name in listed.keys() {
+    if shard.n != 0 {
+        // What the lists themselves have wrong is the first shard's to say.
+        failures.clear();
+    }
+    for name in listed.keys().filter(|_| shard.n == 0) {
         if !roots.iter().any(|(n, _)| n == name) {
             failures.push(format!("{}: no root `{name}`", skip.display()));
         }
     }
-    for (name, _) in unchecked {
+    for (name, _) in unchecked.iter().filter(|_| shard.n == 0) {
         if !roots.iter().any(|(n, _)| n == name) {
             failures.push(format!("NOT_CHECKING: no root `{name}`"));
         }
@@ -345,34 +358,25 @@ fn suite(parent: &Path, sub: &str, skip: &Path, unchecked: &[(&str, &str)], suit
     roots.retain(|(n, _)| n.contains(&filter));
     let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(suite);
     std::fs::create_dir_all(&out_dir).unwrap();
-    let queue = Mutex::new(roots);
-    let found = Mutex::new(failures);
     let ran = AtomicUsize::new(0);
-    let workers = std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).max(1));
+    // Lowering and the evaluator recurse: the stack `agl` gives them.
     std::thread::scope(|s| {
-        for _ in 0..workers {
-            // Lowering and the evaluator recurse: the stack `agl` gives them.
-            std::thread::Builder::new()
-                .stack_size(agl_interp::STACK_SIZE)
-                .spawn_scoped(s, || {
-                    loop {
-                        let Some((name, dir)) = queue.lock().unwrap().pop() else {
-                            break;
-                        };
-                        let exe = out_dir.join(&name);
-                        let skip = listed.get(&name).map(String::as_str);
-                        let not_checking = unchecked.iter().any(|(n, _)| *n == name);
-                        let got = std::panic::catch_unwind(|| {
-                            check(&dir, &name, &exe, skip, not_checking, &ran)
-                        })
-                        .unwrap_or_else(|_| vec![format!("{name}: panicked")]);
-                        found.lock().unwrap().extend(got);
-                    }
-                })
-                .unwrap();
-        }
+        std::thread::Builder::new()
+            .stack_size(agl_interp::STACK_SIZE)
+            .spawn_scoped(s, || {
+                for (name, dir) in shard.take(roots) {
+                    let exe = out_dir.join(&name);
+                    let skip = listed.get(&name).map(String::as_str);
+                    let not_checking = unchecked.iter().any(|(n, _)| *n == name);
+                    let got = std::panic::catch_unwind(|| {
+                        check(&dir, &name, &exe, skip, not_checking, &ran)
+                    })
+                    .unwrap_or_else(|_| vec![format!("{name}: panicked")]);
+                    failures.extend(got);
+                }
+            })
+            .unwrap();
     });
-    let mut failures = found.into_inner().unwrap();
     failures.sort();
     let ran = ran.into_inner();
     eprintln!("{suite}: {ran} tests compared");
@@ -387,8 +391,14 @@ fn suite(parent: &Path, sub: &str, skip: &Path, unchecked: &[(&str, &str)], suit
     );
 }
 
-#[test]
-fn conformance_tests_run_compiled() {
+shards!(conformance_tests_run_compiled:
+    conformance_tests_run_compiled_1 conformance_tests_run_compiled_2
+    conformance_tests_run_compiled_3 conformance_tests_run_compiled_4
+    conformance_tests_run_compiled_5 conformance_tests_run_compiled_6
+    conformance_tests_run_compiled_7 conformance_tests_run_compiled_8
+);
+
+fn conformance_tests_run_compiled(shard: Shard) {
     let root = repo().join("conformance/test");
     suite(
         &root,
@@ -396,6 +406,7 @@ fn conformance_tests_run_compiled() {
         &root.join("build-skip"),
         &NOT_CHECKING,
         "test_build_suite",
+        shard,
     );
 }
 
@@ -409,6 +420,7 @@ fn g1_tasks_run_compiled() {
         &g1.join("build-skip"),
         &[],
         "test_build_suite_g1",
+        Shard { n: 0, of: 1 },
     );
 }
 
