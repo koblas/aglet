@@ -1,0 +1,22 @@
+module app
+
+import std.collections
+
+// A `requires` failure reports its arguments' debug text: both types as an
+// expression that builds them, in order (decision LNK-34).
+fn f(m: collections.SortedMap<String, Int>, s: collections.SortedSet<Int>) -> Natural
+  requires m.has("a") && s.has(1)
+{
+  m.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m = collections.SortedMap.from([("b", 2), ("a", 1)])
+  var s = collections.SortedSet.from([3, 1, 2])
+  io.console.print(f"{f(m, s)}")?
+  let _ = m.remove("a")
+  m.insert("c", 3)
+  s.insert(0)
+  io.console.print(f"{f(m, s)}")?
+  return Ok(())
+}

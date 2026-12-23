@@ -1,0 +1,11 @@
+Int SortedMap.from([(1, 1), (2, 0)])
+String SortedMap.from([("a", 1), ("b", 0)])
+Int SortedMap.from([(1, 1)])
+Int SortedMap.from([])
+String SortedMap.from([])
+Int SortedSet.from([1, 2])
+String SortedSet.from([])
+Int SortedSet.from([])
+true false false true
+Dog SortedSet.from([Dog("bo"), Dog("rex")])
+Cat SortedSet.from([Cat(["o"]), Cat(["m", "n"])])

@@ -17,6 +17,12 @@ pub opaque type Heap<T: Ord>
 // A bounded map that drops the entry used longest ago.
 pub opaque type Lru<K: Data, V>
 
+// A map walked in the order of its keys.
+pub opaque type SortedMap<K: Ord, V>
+
+// A set walked in order.
+pub opaque type SortedSet<T: Ord>
+
 impl<T> Slots<T>
 Slots.empty() -> Slots<T>
 fn insert(mut self, item: T) -> Id<T>
@@ -79,3 +85,50 @@ fn remove(mut self, key: K) -> Option<V>
 fn has(self, key: K) -> Bool
 @noalloc
 fn len(self) -> Natural
+
+impl<K: Ord, V> SortedMap<K, V>
+SortedMap.empty() -> SortedMap<K, V>
+SortedMap.from(pairs: List<(K, V)>) -> SortedMap<K, V>
+
+// As for `Heap`, the type's own bound covers the methods.
+impl<K, V> SortedMap<K, V>
+@noalloc
+fn len(self) -> Natural
+@noalloc
+fn is_empty(self) -> Bool
+@noalloc
+fn get(self, key: K) -> Option<V>
+@noalloc
+fn has(self, key: K) -> Bool
+fn insert(mut self, key: K, value: V)
+fn remove(mut self, key: K) -> Option<V>
+@noalloc
+fn first(self) -> Option<(K, V)>
+@noalloc
+fn last(self) -> Option<(K, V)>
+fn between(self; low: K, high: K) -> Seq<(K, V)>
+fn keys(self) -> List<K>
+fn values(self) -> List<V>
+fn entries(self) -> List<(K, V)>
+fn seq(self) -> Seq<(K, V)>
+
+impl<T: Ord> SortedSet<T>
+SortedSet.empty() -> SortedSet<T>
+SortedSet.from(items: List<T>) -> SortedSet<T>
+
+impl<T> SortedSet<T>
+@noalloc
+fn len(self) -> Natural
+@noalloc
+fn is_empty(self) -> Bool
+@noalloc
+fn has(self, item: T) -> Bool
+fn insert(mut self, item: T)
+fn remove(mut self, item: T)
+@noalloc
+fn first(self) -> Option<T>
+@noalloc
+fn last(self) -> Option<T>
+fn between(self; low: T, high: T) -> Seq<T>
+fn to_list(self) -> List<T>
+fn seq(self) -> Seq<T>

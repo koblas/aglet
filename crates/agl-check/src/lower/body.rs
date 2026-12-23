@@ -1038,9 +1038,9 @@ impl<'c, 'a> Body<'c, 'a> {
                 && name == "stand_in"
                 && self.facts().is_some_and(|f| f.leading_io.contains(&callee)),
             targs: match (owner, name) {
-                ("Slots", "empty") | ("Deque" | "Heap", "empty" | "from") | ("Lru", "sized") => {
-                    self.targs_at(callee)
-                }
+                ("Slots", "empty")
+                | ("Deque" | "Heap" | "SortedMap" | "SortedSet", "empty" | "from")
+                | ("Lru", "sized") => self.targs_at(callee),
                 _ => 0,
             },
         })

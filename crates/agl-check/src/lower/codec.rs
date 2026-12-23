@@ -147,6 +147,8 @@ fn build(cx: &Cx<'_>, t: &Ty) -> Codec {
         Ty::Prim(p) => prim(*p),
         Ty::Tuple(ts) => Codec::Tuple(ts.iter().map(|x| codec(cx, x)).collect()),
         Ty::Named(Def::Prelude(n), args) => prelude(cx, n, args),
+        Ty::Named(Def::Std("collections", n @ "SortedMap"), args) => sorted(cx, n, "Map", args),
+        Ty::Named(Def::Std("collections", n @ "SortedSet"), args) => sorted(cx, n, "Set", args),
         Ty::Named(Def::Std(m, n), _) => std_type(cx, m, n),
         Ty::Named(Def::Pkg { module, name }, args) => package(cx, *module, name, args, t),
         // Generated only: the checker refuses one in JSON (E0253).
@@ -405,6 +407,21 @@ fn package(cx: &Cx<'_>, module: usize, name: &str, args: &[Ty], t: &Ty) -> Codec
         targs,
         fields,
         holds,
+    }
+}
+
+/// The codec of `collections` type `n`: the record it is, whose one field
+/// is a `tree` over the same type arguments (design 961). It generates and
+/// shrinks values; the checker refuses the JSON of these types.
+fn sorted(cx: &Cx<'_>, n: &'static str, tree: &'static str, args: &[Ty]) -> Codec {
+    let Some(&ty) = cx.ids.std.get(&("collections", n.to_string())) else {
+        return unsupported("a `collections` type with no id");
+    };
+    Codec::Record {
+        ty,
+        targs: mono::type_args(cx, args),
+        fields: vec![codec(cx, &Ty::prelude(tree, args.to_vec()))],
+        holds: None,
     }
 }
 

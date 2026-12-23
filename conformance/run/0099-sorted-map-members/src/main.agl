@@ -1,0 +1,139 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": each member of `SortedMap`, on hits and
+// misses. It is walked in key order.
+let ages: collections.SortedMap<String, Int> = collections.SortedMap.from([("bo", 41), ("al", 35)])
+
+fn build(
+  pairs: List<(Int, String)>,
+  f: fn(List<(Int, String)>) -> collections.SortedMap<Int, String>,
+)
+  -> collections.SortedMap<Int, String>
+{
+  f(pairs)
+}
+
+// The entries a plain list gives after the same calls.
+fn put(xs: mut List<(Int, Int)>, key: Int; value: Int) {
+  var out: List<(Int, Int)> = []
+  var placed = false
+  for (k, v) in xs {
+    if !placed && key <= k {
+      out.push((key, value))
+      placed = true
+    }
+    if k != key {
+      out.push((k, v))
+    }
+  }
+  if !placed {
+    out.push((key, value))
+  }
+  xs = out
+}
+
+fn drop(xs: mut List<(Int, Int)>, key: Int) -> Option<Int> {
+  var old: Option<Int> = None
+  var out: List<(Int, Int)> = []
+  for (k, v) in xs {
+    if k == key {
+      old = Some(v)
+    } else {
+      out.push((k, v))
+    }
+  }
+  xs = out
+  return old
+}
+
+// A long run of mixed calls against a plain list that does the same.
+fn agrees(steps: Int) -> Bool {
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.empty()
+  var xs: List<(Int, Int)> = []
+  var n = 7
+  for step in 0..<steps {
+    n = (n * 137 + 29) % 1009
+    let key = n % 97
+    if step % 3 == 2 {
+      if m.remove(key) != drop(mut xs, key) {
+        return false
+      }
+    } else {
+      m.insert(key, step)
+      put(mut xs, key, value: step)
+    }
+    if m.len() != xs.len() || m.first() != xs.get(0) || m.last() != xs.get(xs.len() - 1) {
+      return false
+    }
+    if m.entries() != xs || m.seq().to_list() != xs {
+      return false
+    }
+  }
+  return true
+}
+
+fn key_of<K, V>(entry: (K, V)) -> K {
+  let (key, _) = entry
+  return key
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for (name, age) in ages.seq() {
+    io.console.print(f"{name} {age}")?
+  }
+
+  var m: collections.SortedMap<Int, String> = collections.SortedMap.empty()
+  io.console.print(f"{m.len()} {m.is_empty()} {string.debug(m.first())} {string.debug(m.last())}")?
+  let absent = m.remove(1)
+  io.console.print(f"{string.debug(m.get(1))} {m.has(1)} {string.debug(absent)}")?
+  io.console.print(f"{string.debug(m.keys())} {string.debug(m.seq().to_list())}")?
+
+  m.insert(5, "five")
+  io.console.print(f"{m.len()} {m.is_empty()} {string.debug(m.first())} {string.debug(m.last())}")?
+  for n in [3, 9, 1, 7] {
+    m.insert(n, f"n{n}")
+  }
+  m.insert(5, "FIVE")
+  io.console.print(f"{m.len()} {string.debug(m.first())} {string.debug(m.last())}")?
+  io.console.print(f"{string.debug(m.get(5))} {string.debug(m.get(4))} {m.has(9)} {m.has(10)}")?
+  io.console.print(string.debug(m.keys()))?
+  io.console.print(string.debug(m.values()))?
+  io.console.print(string.debug(m.entries()))?
+  io.console
+    .print(
+      string.debug(
+        m.seq()
+          .map(fn(e) { key_of(e) * 10 })
+          .to_list(),
+      ),
+    )?
+  let once = m.remove(5)
+  let twice = m.remove(5)
+  io.console.print(f"{string.debug(once)} {string.debug(twice)} {m.len()}")?
+  let low = m.remove(1)
+  io.console.print(f"{string.debug(low)} {string.debug(m.first())}")?
+  let high = m.remove(9)
+  io.console.print(f"{string.debug(high)} {string.debug(m.last())}")?
+
+  // Of equal keys the later pair's value wins.
+  let pairs = [(2, "b"), (1, "a"), (2, "c"), (3, "d"), (1, "e"), (2, "f")]
+  io.console.print(string.debug(collections.SortedMap.from(pairs)))?
+  io.console.print(string.debug(build(pairs, collections.SortedMap.from)))?
+  io.console.print(string.debug(build([], collections.SortedMap.from)))?
+  let start: fn() -> collections.SortedMap<Int, String> = collections.SortedMap.empty
+  io.console.print(f"{start().len()}")?
+
+  // A value that is itself an `Option`.
+  let odd = collections.SortedMap.from([(1, None), (2, Some(4))])
+  io.console
+    .print(f"{string.debug(odd.get(1))} {string.debug(odd.get(2))} {string.debug(odd.get(3))}")?
+  io.console.print(f"{string.debug(odd.first())} {string.debug(odd.last())}")?
+
+  // A receiver made for the call.
+  io.console.print(string.debug(build(pairs, collections.SortedMap.from).get(3)))?
+  io.console.print(f"{agrees(600)}")?
+  return Ok(())
+}

@@ -23,6 +23,8 @@
 //!
 //! A `collections.Heap` (design 939) is a tree too, of items that may be
 //! equal: it goes by rank alone, so only its search, [`upper`], differs.
+//! `collections.SortedMap` and `SortedSet` (design 961) are trees made by
+//! [`agl_rt_sorted_from`], changed and read as the rest.
 
 use crate::count;
 use crate::grow::Grow;
@@ -572,18 +574,17 @@ pub extern "C" fn agl_rt_tree_from(l: *mut u8, d: *const Desc) -> *mut u8 {
     h
 }
 
-/// A balanced subtree of entries `es`, already in key order, each copied
-/// into a fresh node; no comparisons. Recursion is as deep as the tree.
-fn from_sorted(d: &Desc, es: &[*mut u8]) -> *mut u8 {
-    let Some((left, rest)) = es.split_at_checked(es.len() / 2) else {
+/// A balanced subtree of the fresh nodes `ns`, already in key order; no
+/// comparisons. Recursion is as deep as the tree.
+fn from_sorted(ns: &[*mut u8]) -> *mut u8 {
+    let Some((left, rest)) = ns.split_at_checked(ns.len() / 2) else {
         return core::ptr::null_mut();
     };
-    let Some((&mid, right)) = rest.split_first() else {
+    let Some((&n, right)) = rest.split_first() else {
         return core::ptr::null_mut();
     };
-    let n = fresh(d, mid, false);
-    let l = from_sorted(d, left);
-    let r = from_sorted(d, right);
+    let l = from_sorted(left);
+    let r = from_sorted(right);
     let nn = node(n);
     nn.left = l;
     nn.right = r;
@@ -630,17 +631,94 @@ fn sorted(l: *mut u8, d: &Desc) -> Grow<usize> {
 /// A new tree of the entries of list `l` at `ranks`, already in key order,
 /// each retained.
 fn tree_of(l: *mut u8, d: &Desc, ranks: &[usize]) -> *mut u8 {
-    let mut ps: Grow<*mut u8> = Grow::new();
-    for &i in ranks {
-        let e = list::at(l, esize(d), i);
-        if let Some(r) = d.retain {
-            r(e);
+    joined(l, d, ranks, ranks)
+}
+
+/// [`tree_of`] for entries that each have the key of the entry of `l` at
+/// one of `keys` and the value of the one at the same place in `values`.
+fn joined(l: *mut u8, d: &Desc, keys: &[usize], values: &[usize]) -> *mut u8 {
+    let size = esize(d);
+    let voff = d.voff.clamp(0, d.esize.max(0)) as usize;
+    let mut ns: Grow<*mut u8> = Grow::new();
+    for (&k, &v) in keys.iter().zip(values) {
+        let n = fresh(d, list::at(l, size, k), false);
+        // SAFETY: both entries hold `size` bytes, the value from `voff`.
+        unsafe {
+            let from = list::at(l, size, v).add(voff);
+            core::ptr::copy_nonoverlapping(from, entry(n).add(voff), size - voff);
         }
-        ps.push(e);
+        if let Some(r) = d.retain {
+            r(entry(n));
+        }
+        ns.push(n);
     }
-    let root = from_sorted(d, ps.as_slice());
-    ps.free();
-    new_tree(root, ranks.len() as i64)
+    let root = from_sorted(ns.as_slice());
+    ns.free();
+    new_tree(root, keys.len() as i64)
+}
+
+/// `SortedMap.from` and `SortedSet.from` (DOC-SPEC 13, "Linked structures";
+/// design 961): a tree of the entries of list `l`, each retained; of equal
+/// keys the first stays and the last value wins. It compares the pairs
+/// `agl-interp` compares: a sort, then each entry with the one kept last.
+/// Empty when `cmp` trapped, for the caller to raise.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_sorted_from(l: *mut u8, d: *const Desc) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let at = |i: usize| list::at(l, esize(d), i);
+    let mut ranks = sorted(l, d);
+    let (mut keys, mut values): (Grow<usize>, Grow<usize>) = (Grow::new(), Grow::new());
+    for &i in ranks.as_slice() {
+        let kept = keys.as_slice().last().copied();
+        if kept.is_some_and(|k| order(d, at(k), at(i)) == 0) {
+            if let Some(v) = values.as_mut_slice().last_mut() {
+                *v = i;
+            }
+        } else {
+            keys.push(i);
+            values.push(i);
+        }
+    }
+    if crate::unwind::pending() {
+        keys.truncate(0);
+        values.truncate(0);
+    }
+    let h = joined(l, d, keys.as_slice(), values.as_slice());
+    ranks.free();
+    keys.free();
+    values.free();
+    h
+}
+
+/// The ranks a `between` of tree `h` walks (design 961): gives that of the
+/// first entry not less than the key at `low`, and in `end` that of the
+/// first not less than the key at `high`, or the same rank when that comes
+/// before. `low` is searched for first; when its `cmp` trapped, `high` is
+/// not. After a trap neither rank means anything.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_sorted_between(
+    h: *mut u8,
+    d: *const Desc,
+    low: *const u8,
+    high: *const u8,
+    end: *mut i64,
+) -> i64 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    // No two keys are equal, so an equal one is the first not less.
+    let rank = |key| match search(h, d, key) {
+        Ok(i) | Err(i) => i,
+    };
+    let from = rank(low);
+    let to = if crate::unwind::pending() {
+        from
+    } else {
+        rank(high)
+    };
+    // SAFETY: the emitted code passes a slot for the rank.
+    unsafe { end.write(to.max(from)) };
+    from
 }
 
 /// `json.decode`'s `Set` or `Map` of the entries of list `l`, in text
@@ -1054,6 +1132,149 @@ mod tests {
         // The same merge, then each adjacent pair once for a duplicate.
         assert_eq!(decoding.get(..sorting.len()), Some(&sorting[..]));
         assert_eq!(decoding.len(), sorting.len() + keys.len() - 1);
+    }
+
+    fn pairs(h: *mut u8) -> Vec<(i64, i64)> {
+        entries(h)
+            // SAFETY: the entries are `[i64; 2]`.
+            .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
+            .collect()
+    }
+
+    /// `agl-interp`'s `order.rs` has the same list: the merge of the `Heap`
+    /// test below, then each entry against the one kept last.
+    #[test]
+    fn a_sorted_type_compares_the_pairs_the_interpreter_compares() {
+        let _g = count::serial();
+        let l = entries_list(&[(5, 0), (3, 1), (5, 2), (1, 3), (4, 4), (5, 5)]);
+        let d = Desc {
+            cmp: by_key_logged,
+            ..int_map()
+        };
+        let heap = agl_rt_heap_from(l, &d);
+        let sorting = CALLS.take();
+        let h = agl_rt_sorted_from(l, &d);
+        let mut calls = CALLS.take();
+        let last = calls.split_off(sorting.len());
+        assert_eq!(calls, sorting);
+        assert_eq!(last, [(1, 3), (3, 4), (4, 5), (5, 5), (5, 5)]);
+        assert_eq!(pairs(h), [(1, 3), (3, 1), (4, 4), (5, 5)]);
+        assert_eq!(agl_rt_tree_len(heap), 6);
+    }
+
+    /// By the tens of the key, so keys tie.
+    extern "C" fn by_tens(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        // SAFETY: the entries are `[i64; 2]`, the key first.
+        let (a, b) = unsafe { (*a.cast::<i64>(), *b.cast::<i64>()) };
+        (a / 10).cmp(&(b / 10)) as i32
+    }
+
+    #[test]
+    fn a_sorted_type_made_with_ties_is_balanced_and_keeps_the_first_key() {
+        let _g = count::serial();
+        let d = Desc {
+            cmp: by_tens,
+            ..int_map()
+        };
+        for n in [0, 1, 2, 3, 7, 100, 1000i64] {
+            let items: Vec<(i64, i64)> = (0..n).map(|i| ((i * 37) % (n * 3 + 1), i)).collect();
+            let mut want: BTreeMap<i64, (i64, i64)> = BTreeMap::new();
+            for &(k, v) in &items {
+                want.entry(k / 10).or_insert((k, v)).1 = v;
+            }
+            let h = agl_rt_sorted_from(entries_list(&items), &d);
+            let mut got = Vec::new();
+            check_shape(head(h).root, &mut got);
+            assert_eq!(got, want.into_values().collect::<Vec<_>>());
+            assert_eq!(agl_rt_tree_len(h), got.len() as i64);
+        }
+    }
+
+    #[test]
+    fn a_between_gives_the_ranks_a_plain_list_gives() {
+        let _g = count::serial();
+        let d = int_map();
+        for n in [0, 1, 2, 9, 40i64] {
+            // The even numbers below `2n`.
+            let items: Vec<(i64, i64)> = (0..n).map(|i| (i * 2, i)).collect();
+            let h = agl_rt_sorted_from(entries_list(&items), &d);
+            for low in -1..=2 * n {
+                for high in -1..=2 * n {
+                    let rank = |k| items.iter().filter(|e| e.0 < k).count() as i64;
+                    let mut end = -1;
+                    let from = agl_rt_sorted_between(
+                        h,
+                        &d,
+                        [low].as_ptr().cast(),
+                        [high].as_ptr().cast(),
+                        &mut end,
+                    );
+                    assert_eq!((from, end), (rank(low), rank(low).max(rank(high))));
+                }
+            }
+        }
+    }
+
+    /// `by_key_logged`, trapping as it compares with 99.
+    extern "C" fn by_key_trapping_at_99(ctx: *mut u8, a: *const u8, b: *const u8) -> i32 {
+        // SAFETY: the entries are `[i64; 2]`, the key first.
+        if unsafe { *b.cast::<i64>() } == 99 {
+            crate::unwind::put_pending(true);
+        }
+        by_key_logged(ctx, a, b)
+    }
+
+    #[test]
+    fn a_trap_in_the_first_search_of_a_between_skips_the_second() {
+        let _g = count::serial();
+        let d = Desc {
+            cmp: by_key_trapping_at_99,
+            ..int_map()
+        };
+        let h = agl_rt_sorted_from(entries_list(&[(1, 0), (2, 0), (3, 0)]), &d);
+        for (low, high, calls) in [
+            (99i64, 1i64, vec![(2, 99)]),
+            (99, 99, vec![(2, 99)]),
+            (1, 99, vec![(2, 1), (1, 1), (2, 99)]),
+        ] {
+            CALLS.take();
+            let mut end = 0;
+            let (low, high) = ([low], [high]);
+            agl_rt_sorted_between(h, &d, low.as_ptr().cast(), high.as_ptr().cast(), &mut end);
+            assert!(crate::unwind::pending());
+            crate::unwind::put_pending(false);
+            assert_eq!(CALLS.take(), calls);
+        }
+    }
+
+    #[test]
+    fn a_sorted_type_owns_what_it_keeps_and_nothing_after_a_trap() {
+        let _g = count::serial();
+        let d = Desc {
+            retain: Some(retain_entry_box),
+            ..box_map()
+        };
+        let boxes = [0; 3].map(|_| boxed());
+        let [a, b, c] = boxes.map(|b| b as i64);
+        let owners = || boxes.map(count::owners);
+        // The value of the first 5 goes: its key alone is kept.
+        let h = agl_rt_sorted_from(entries_list(&[(5, a), (1, b), (5, c)]), &d);
+        assert_eq!(pairs(h), [(1, b), (5, c)]);
+        assert_eq!(owners(), [1, 2, 2]);
+
+        let d = Desc {
+            cmp: by_key_trapping,
+            ..d
+        };
+        let live = crate::sys::counts().1;
+        // `cmp(5, 99)` is the first pair of the sort.
+        let made = agl_rt_sorted_from(entries_list(&[(99, a), (5, b)]), &d);
+        assert!(crate::unwind::pending());
+        crate::unwind::put_pending(false);
+        assert_eq!(agl_rt_tree_len(made), 0);
+        assert_eq!(owners(), [1, 2, 2]);
+        // The list given and the empty tree.
+        assert_eq!(crate::sys::counts().1, live + 2);
     }
 
     /// `agl-interp`'s `order.rs` has the same two lists: a `cmp` sees the

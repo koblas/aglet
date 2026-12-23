@@ -1,0 +1,97 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": `SortedMap` and `SortedSet` in fields,
+// in a type that names itself, as type arguments, and where `Data` is
+// wanted. The reads never allocate (decision LNK-36).
+pub type Job = { rank: Int, after: collections.SortedMap<String, Job> }
+
+impl Ord for Job {
+  @noalloc
+  fn cmp(self, other: Job) -> Ordering {
+    if self.rank < other.rank {
+      return Less
+    }
+    return if self.rank == other.rank { Equal } else { Greater }
+  }
+}
+
+pub type Plan = {
+  jobs: collections.SortedSet<Job>,
+  lines: Map<String, collections.SortedMap<Int, collections.SortedSet<Int>>>,
+}
+
+fn add(p: mut Plan, rank: Int) -> Option<Job> {
+  p.jobs.insert(Job(rank: rank, after: collections.SortedMap.empty()))
+  return p.jobs.first()
+}
+
+fn equal<K: Ord + Data, V: Data>(a: collections.SortedMap<K, V>; other: collections.SortedMap<K, V>)
+  -> Bool
+{
+  a == other
+}
+
+fn text<T: Ord + Data>(s: collections.SortedSet<T>) -> String {
+  string.debug(s)
+}
+
+fn tally<K: Ord>(keys: List<K>) -> collections.SortedMap<K, Int> {
+  var m: collections.SortedMap<K, Int> = collections.SortedMap.empty()
+  for k in keys {
+    m.insert(k, m.get(k).or(0) + 1)
+  }
+  return m
+}
+
+fn within<T: Ord>(s: collections.SortedSet<T>; low: T, high: T) -> List<T> {
+  s.between(low: low, high: high).to_list()
+}
+
+// A value may be a type that is not `Data`.
+fn hooks(names: List<String>) -> collections.SortedMap<String, fn(Int) -> Int> {
+  collections.SortedMap
+    .from(
+      names.map(fn(name) {
+        (name, fn(n: Int) -> Int { n })
+      }),
+    )
+}
+
+@noalloc
+fn ends(m: collections.SortedMap<Int, Int>) -> Int {
+  if m.is_empty() {
+    return m.len()
+  }
+  if m.has(3) {
+    return m.get(3).or(0)
+  }
+  return match (m.first(), m.last()) {
+    (Some((low, _)), Some((_, high))) => low.min(high),
+    _ => 0,
+  }
+}
+
+@noalloc
+fn top(s: collections.SortedSet<Int>) -> Bool {
+  s.first() == s.last() || s.has(2) || s.is_empty() || s.len() > 3
+}
+
+// The key's own `cmp` is marked.
+@noalloc
+fn known(s: collections.SortedSet<Job>, j: Job) -> Bool {
+  s.has(j)
+}
+
+@notrap
+fn held(p: Plan) -> collections.SortedSet<Job> {
+  p.jobs
+}
+
+// `==` runs no `cmp`.
+@notrap
+fn same(a: Plan; b: Plan) -> Bool {
+  a.jobs == b.jobs
+}

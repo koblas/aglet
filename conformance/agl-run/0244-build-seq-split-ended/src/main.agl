@@ -1,0 +1,51 @@
+module app
+
+import std.collections
+
+// `split_first` on a `Seq` that has ended gives `None` and leaves nothing
+// live, whatever the source, so a walk by head and rest frees all it held.
+type Key = { n: Int, name: String }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    self.n.cmp(other.n)
+  }
+}
+
+fn key(n: Int) -> Key {
+  Key(n: n, name: f"k{n}")
+}
+
+fn head(s: Seq<Key>) -> String {
+  match s.split_first() {
+    Some((k, _)) => k.name,
+    None => "none",
+  }
+}
+
+fn walk(s: Seq<Key>) -> String {
+  match s.split_first() {
+    Some((k, rest)) => f"{k.name} {walk(rest)}",
+    None => "end",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  let none: List<Key> = []
+  let keys = [key(n + 3), key(n + 1), key(n + 2)]
+  let set = collections.SortedSet.from(keys)
+  io.console.print(head(none.seq()))?
+  io.console.print(head(set.between(low: key(9), high: key(0))))?
+  io.console
+    .print(
+      head(
+        keys.seq()
+          .filter(fn(k) { k.n > 9 }),
+      ),
+    )?
+  io.console.print(walk(keys.seq()))?
+  io.console.print(walk(set.between(low: key(2), high: key(9))))?
+  io.console.print(walk(keys.seq().chain(set.seq())))?
+  return Ok(())
+}

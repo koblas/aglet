@@ -1,0 +1,784 @@
+[
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.insert`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`put` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.remove`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`taken` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.insert`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`added` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.remove`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`dropped` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.from`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`made` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.keys`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`keys` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.seq`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walk` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.between`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`part` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedMap.get` compares keys with `Version.cmp`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`found` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedMap.has` compares keys with `Version.cmp`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`known` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 60
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 60
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedSet.has` compares keys with `Version.cmp`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`member` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 65
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 65
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedMap.has` compares keys with `Ord.cmp` through the bound on `K`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`through` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedMap.first` builds a value of the recursive type `Option<(Int, Chain)>`, which allocates, and `lowest` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`lowest` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedMap.last` builds a value of the recursive type `Option<(Int, Chain)>`, which allocates, and `highest` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`highest` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 83
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 83
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `SortedMap.get` builds a value of the recursive type `Option<Chain>`, which allocates, and `chained` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`chained` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 88
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 88
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this call builds, in `start`, a value of the recursive type `Option<(Int, Chain)>`, which allocates, and `started` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`started` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 98
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 98
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.values`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`values` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 103
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 103
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.entries`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`entries` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 108
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 108
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 110
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.to_list`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`listed` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 113
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 113
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.empty`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`fresh` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 118
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 118
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 120
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.from`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`built` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 123
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 123
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.between`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`range` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 128
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 128
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 130
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.seq`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`items` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 133
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 133
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 135
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 135
+      }
+    }
+  }
+]

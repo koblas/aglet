@@ -18,7 +18,7 @@ const DESC: &str = "{ i64, i64, ptr, ptr, ptr, ptr, ptr }";
 
 /// A `Map` or `Set` type's entry type, key type, and value type (`None`
 /// for a `Set`).
-fn parts(t: &ValTy) -> Option<(ValTy, ValTy, Option<ValTy>)> {
+pub(super) fn parts(t: &ValTy) -> Option<(ValTy, ValTy, Option<ValTy>)> {
     match t {
         ValTy::Map(k, v) => Some((
             ValTy::Tuple(vec![(**k).clone(), (**v).clone()]),
@@ -218,7 +218,7 @@ impl Fn<'_, '_> {
         self.option(vt.clone(), ok, &x)
     }
 
-    /// A `Map` or `Set` member. A reading member's arguments are read: one
+    /// A member of `Map`, `Set` or a sorted type. A reading member's arguments are read: one
     /// the member made is held until it is done, then released.
     pub(super) fn tree_member(
         &mut self,
@@ -283,6 +283,7 @@ impl Fn<'_, '_> {
             if self.made(x, &v) {
                 held.push(self.hold(&v)?);
             }
+            let v = if k == 0 { self.tree_in(v)? } else { v };
             vals.push(v);
         }
         let Some(a) = vals.first().cloned() else {
@@ -326,6 +327,7 @@ impl Fn<'_, '_> {
                     ty: ValTy::Bool,
                 })
             }
+            ("first" | "last", _) => self.tree_end(&a, name == "last"),
             ("get" | "has", Some(k)) => {
                 let d = self.tree_desc(&a.ty, ord, loc)?;
                 let kp = self.spill(k)?;
@@ -397,7 +399,10 @@ impl Fn<'_, '_> {
             return refuse();
         };
         let path = self.mut_path(recv, loc)?;
-        let t = path.ty.clone();
+        // The place of a sorted type is the place of the tree in it.
+        let Some(t) = self.m.tree_ty(&path.ty) else {
+            return refuse();
+        };
         let Some((_, key, v)) = parts(&t) else {
             return refuse();
         };
@@ -436,7 +441,7 @@ impl Fn<'_, '_> {
         let (slot, last) = self.place_at(&path);
         let r = self.tree_put(owner, name, (&slot, &t), &vals, loc, ord);
         if r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never)) {
-            self.mark_place(last.as_deref(), &slot, &t);
+            self.mark_place(last.as_deref(), &slot, &path.ty);
         }
         // What `insert` took is the tree's; a key `remove` read goes.
         let live = name == "remove" && r.as_ref().is_ok_and(|v| !matches!(v.ty, ValTy::Never));

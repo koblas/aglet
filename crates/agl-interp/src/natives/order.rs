@@ -81,17 +81,32 @@ pub(super) fn upper(i: &mut Interp<'_>, xs: &Ordered<Value>, k: &Value, loc: Loc
     xs.upper(k, |x, k| i.order(x, k, loc))
 }
 
-/// The sorted `xs` with each run of items `cmp` calls equal cut to its
-/// first (DOC-SPEC 13, SR-13).
-pub(super) fn dedup(i: &mut Interp<'_>, xs: Vec<Value>, loc: Loc) -> Eval<Vec<Value>> {
-    let mut out: Vec<Value> = Vec::with_capacity(xs.len());
+/// The sorted `xs` with each run of items whose keys `cmp` calls equal cut
+/// to its first, which `join` gives each of the others (DOC-SPEC 13,
+/// SR-13).
+pub(super) fn dedup<T>(
+    i: &mut Interp<'_>,
+    xs: Vec<T>,
+    key: impl Fn(&T) -> &Value,
+    join: impl FnMut(&mut T, T),
+    loc: Loc,
+) -> Eval<Vec<T>> {
+    let same = |kept: &T, x: &T| Ok(i.order(key(kept), key(x), loc)? == Ordering::Equal);
+    collapse(xs, same, join)
+}
+
+/// [`dedup`] by `same(kept, x)`: whether `x` is equal to the item kept
+/// last.
+fn collapse<T, E>(
+    xs: Vec<T>,
+    mut same: impl FnMut(&T, &T) -> Result<bool, E>,
+    mut join: impl FnMut(&mut T, T),
+) -> Result<Vec<T>, E> {
+    let mut out: Vec<T> = Vec::with_capacity(xs.len());
     for x in xs {
-        let same = match out.last() {
-            Some(kept) => i.order(kept, &x, loc)? == Ordering::Equal,
-            None => false,
-        };
-        if !same {
-            out.push(x);
+        match out.last_mut() {
+            Some(kept) if same(kept, &x)? => join(kept, x),
+            _ => out.push(x),
         }
     }
     Ok(out)
@@ -100,6 +115,25 @@ pub(super) fn dedup(i: &mut Interp<'_>, xs: Vec<Value>, loc: Loc) -> Eval<Vec<Va
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `agl-rt`'s `tree.rs` has the same list: the merge of the `Heap` test
+    /// below, then each item against the one kept last.
+    #[test]
+    fn a_sorted_type_compares_the_pairs_the_build_compares() {
+        let xs = [(5, 'a'), (3, 'b'), (5, 'c'), (1, 'd'), (4, 'e'), (5, 'f')];
+        let xs = merge(xs.to_vec(), |y: &(i64, char), x| Ok::<_, ()>(y.0 < x.0));
+        let mut seen = Vec::new();
+        let out = collapse(
+            xs.unwrap(),
+            |kept, x| {
+                seen.push((kept.0, x.0));
+                Ok::<_, ()>(kept.0 == x.0)
+            },
+            |kept, x| kept.1 = x.1,
+        );
+        assert_eq!(out, Ok(vec![(1, 'd'), (3, 'b'), (4, 'e'), (5, 'f')]));
+        assert_eq!(seen, [(1, 3), (3, 4), (4, 5), (5, 5), (5, 5)]);
+    }
 
     /// `agl-rt`'s `tree.rs` has the same two lists: a `cmp` sees the same
     /// pairs in the same order in both.

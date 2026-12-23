@@ -3,6 +3,7 @@
 //! a cursor and pulls only what it needs, so a bounded consumer ends on
 //! an unbounded source.
 
+use super::coll::set_from;
 use super::{Entry, arg, int_arg, natural};
 use crate::counted::Counted;
 use crate::eval::{Eval, Interp};
@@ -173,11 +174,8 @@ pub(super) const ENTRIES: &[Entry] = &[
 pub(super) const ORDERED: &[Entry] = &[
     Entry(&["Seq"], "to_set", |i, _, a, loc| {
         let xs = all(i, a, loc)?;
-        // Stable, so of equal items the first stays (decision SE-3).
-        let xs = super::order::sort(i, xs, |x| x, loc)?;
-        Ok(Value::Set(Counted::new(
-            crate::ordered::Ordered::from_sorted(super::order::dedup(i, xs, loc)?),
-        )))
+        // Of equal items the first stays (decision SE-3).
+        Ok(Value::Set(Counted::new(set_from(i, xs, loc)?)))
     }),
     Entry(&["Seq"], "min", |i, _, a, loc| {
         extreme(i, a, Ordering::Less, loc)

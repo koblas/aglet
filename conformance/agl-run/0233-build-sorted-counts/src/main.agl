@@ -1,0 +1,114 @@
+module app
+
+import std.collections
+import std.list
+import std.string
+
+// A built program frees every key and value of a `SortedMap` and every item
+// of a `SortedSet`: those replaced, removed, handed out, copied for a shared
+// value, given as a key it holds already, left in a walk that ends early,
+// and held by a value dropped full.
+type Name = { rank: Int, parts: List<String> }
+
+impl Ord for Name {
+  fn cmp(self, other: Name) -> Ordering {
+    self.rank.cmp(other.rank)
+  }
+}
+
+type Page = { title: String, sub: Option<collections.SortedMap<Name, Page>> }
+
+fn name(n: Int) -> Name {
+  Name(rank: n, parts: [f"n{n}", f"m{n}"])
+}
+
+fn page(n: Int) -> Page {
+  Page(title: f"page {n}", sub: None)
+}
+
+fn title(p: Option<Page>) -> String {
+  p.map(fn(x) { x.title })
+    .or("none")
+}
+
+fn entry_title(e: Option<(Name, Page)>) -> String {
+  e.map(fn(x) {
+      let (_, p) = x
+      return p.title
+    })
+    .or("none")
+}
+
+fn first_from(m: collections.SortedMap<Name, Page>, low: Int) -> String {
+  for (_, p) in m.between(low: name(low), high: name(1000)) {
+    return p.title
+  }
+  return "none"
+}
+
+fn nested(depth: Int) -> collections.SortedMap<Name, Page> {
+  var m: collections.SortedMap<Name, Page> = collections.SortedMap.empty()
+  for n in 0..<3 {
+    let sub = if depth > 0 { Some(nested(depth - 1)) } else { None }
+    m.insert(name(n), Page(title: f"{depth}.{n}", sub: sub))
+  }
+  return m
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: collections.SortedMap<Name, Page> = collections.SortedMap.empty()
+  for n in 0..<60 {
+    m.insert(name(n * 7 % 31), page(n))
+    let _ = m.get(name(n % 4))
+    let _ = m.remove(name(100))
+    if n % 5 == 0 {
+      let _ = m.remove(name(n % 31))
+    }
+  }
+  let kept = m
+  for n in 0..<10 {
+    m.insert(name(n), page(100 + n))
+    m.insert(name(50 + n), page(200 + n))
+    let _ = m.remove(name(10 + n))
+  }
+  io.console.print(f"{m.len()} {kept.len()} {m == kept}")?
+  io.console
+    .print(f"{title(m.get(name(3)))}, {title(kept.get(name(3)))}, {title(m.get(name(99)))}")?
+  io.console
+    .print(f"{entry_title(m.first())}, {entry_title(m.last())}, {entry_title(kept.last())}")?
+  io.console.print(f"{first_from(m, 12)}, {first_from(kept, 12)}, {first_from(m, 500)}")?
+  io.console.print(f"{m.keys().len()} {m.values().len()} {m.entries().len()}")?
+
+  let again = collections.SortedMap.from(list.concat([kept.entries(), m.entries()]))
+  io.console.print(f"{again.len()} {title(again.get(name(3)))} {string.debug(again).len() > 100}")?
+
+  // The walks outlive the name they began from, and are never finished.
+  let part = m.between(low: name(5), high: name(55))
+  let whole = m.seq()
+  m = collections.SortedMap.empty()
+  let some = part.skip(2)
+    .limit(2)
+    .map(fn(e) { entry_title(Some(e)) })
+    .to_list()
+  io.console.print(f"{m.len()} {string.debug(some)} {entry_title(whole.first())}")?
+
+  var set = collections.SortedSet.from(list.concat([kept.keys(), kept.keys()]))
+  let all = set
+  set.insert(name(3))
+  set.insert(name(77))
+  set.remove(name(4))
+  set.remove(name(400))
+  let ranks = set.between(low: name(70), high: name(80))
+    .map(fn(k) { k.rank })
+    .to_list()
+  let lost = all.to_list().len() - set.seq().count()
+  io.console.print(f"{set.len()} {all.len()} {lost} {string.debug(ranks)}")?
+
+  var tree = nested(2)
+  let copy = tree
+  let gone = tree.remove(name(2))
+  io.console.print(f"{title(gone)} {tree.len()} {copy.len()} {copy == nested(2)}")?
+  tree = nested(1)
+  io.console.print(f"{tree == copy}")?
+  return Ok(())
+}

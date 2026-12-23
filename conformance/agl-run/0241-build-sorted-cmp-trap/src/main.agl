@@ -1,0 +1,129 @@
+module app
+
+import std.collections
+import std.task
+
+// A package `cmp` that traps while a member of `SortedMap` or `SortedSet`
+// searches: the value stays as it was, and nothing it held is lost. The
+// two searches of `between` run at the first pull (decision LNK-31).
+type Key = { n: Int, name: String, bad: Bool }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    if self.bad || other.bad {
+      let edge = 9223372036854775807
+      return (edge + self.n + other.n + 1).cmp(0)
+    }
+    return self.n.cmp(other.n)
+  }
+}
+
+// Tells which bound a search compares.
+type Bound = { n: Int }
+
+impl Ord for Bound {
+  fn cmp(self, other: Bound) -> Ordering {
+    assert self.n != 100 && other.n != 100, "low"
+    assert self.n != 200 && other.n != 200, "high"
+    return self.n.cmp(other.n)
+  }
+}
+
+fn good(n: Int) -> Key {
+  Key(n: n, name: f"k{n}", bad: false)
+}
+
+fn trapped(r: Result<Result<(), Cancelled>, Trap>) -> String {
+  match r {
+    Ok(_) => "no trap",
+    Err(trap) => trap.message,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let bad = Key(n: args.len(), name: f"bad {args.len()}", bad: true)
+  let pairs = [5, 3, 1, 4, 2].map(fn(n) { (good(n), f"v{n}") })
+  let start = collections.SortedMap.from(pairs)
+  let cell = task.locked(io, start)
+  let put = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut m) {
+      m.insert(good(0), "v0")
+      m.insert(bad, f"v{bad.name}")
+      m.insert(good(9), "v9")
+    })
+  })
+  io.console.print(trapped(put))?
+  let gone = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut m) {
+      let _ = m.remove(good(2))
+      let _ = m.remove(bad)
+      let _ = m.remove(good(3))
+    })
+  })
+  io.console.print(trapped(gone))?
+  let made = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut m) {
+      m = collections.SortedMap.from([(good(8), "v8"), (bad, "b"), (good(7), "v7")])
+    })
+  })
+  io.console.print(trapped(made))?
+  let as_value: fn(List<Key>) -> collections.SortedSet<Key> = collections.SortedSet.from
+  let called = io.isolate(fn(inner) {
+    inner.console.print(f"{as_value([good(8), bad, good(7)]).len()}")
+  })
+  io.console.print(trapped(called))?
+  let read = io.isolate(fn(inner) { inner.console.print(start.get(bad).or("none")) })
+  io.console.print(trapped(read))?
+  let low = io.isolate(fn(inner) {
+    let part = start.between(low: bad, high: good(4))
+    inner.console.print("made")?
+    return inner.console.print(f"{part.count()}")
+  })
+  io.console.print(trapped(low))?
+  let high = io.isolate(fn(inner) {
+    let part = start.between(low: good(2), high: bad)
+    inner.console.print("made")?
+    return inner.console.print(f"{part.count()}")
+  })
+  io.console.print(trapped(high))?
+
+  let unused = io.isolate(fn(inner) {
+    let part = start.between(low: bad, high: bad)
+    return inner.console.print(f"{part.limit(0).count()}")
+  })
+  io.console.print(trapped(unused))?
+
+  // Both would trap: `low` is searched for first.
+  let bounds = collections.SortedSet.from([Bound(1), Bound(2)])
+  let first = io.isolate(fn(inner) {
+    let part = bounds.between(low: Bound(100), high: Bound(200))
+    return inner.console.print(f"{part.count()}")
+  })
+  io.console.print(trapped(first))?
+  let second = io.isolate(fn(inner) {
+    let part = bounds.between(low: Bound(0), high: Bound(200))
+    return inner.console.print(f"{part.count()}")
+  })
+  io.console.print(trapped(second))?
+
+  let set = collections.SortedSet.from([good(2), good(1)])
+  let held = task.locked(io, set)
+  let grown = io.isolate(fn(inner) {
+    held.with(inner, fn(mut s) {
+      s.insert(good(3))
+      s.insert(bad)
+    })
+  })
+  io.console.print(trapped(grown))?
+
+  for (k, v) in cell.read(io)?.seq() {
+    io.console.print(f"{k.name} {v}")?
+  }
+  io.console.print(f"{start.len()} {set.len()} {held.read(io)?.len()}")?
+
+  // One key compares with nothing, so it never traps.
+  var alone: collections.SortedSet<Key> = collections.SortedSet.empty()
+  alone.insert(bad)
+  io.console.print(f"{alone.len()} {collections.SortedSet.from([bad]) == alone}")?
+  return Ok(())
+}

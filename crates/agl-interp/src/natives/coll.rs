@@ -141,27 +141,10 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .collect(),
         ))
     }),
-    Entry(&["Map"], "keys", |_, _, a, _| {
-        Ok(Value::list(
-            entries(a)?.iter().map(|e| e.0.clone()).collect(),
-        ))
-    }),
-    Entry(&["Map"], "values", |_, _, a, _| {
-        Ok(Value::list(
-            entries(a)?.iter().map(|e| e.1.clone()).collect(),
-        ))
-    }),
-    Entry(&["Map"], "entries", |_, _, a, _| {
-        Ok(Value::list(
-            entries(a)?
-                .iter()
-                .map(|(k, v)| pair(k.clone(), v.clone()))
-                .collect(),
-        ))
-    }),
-    Entry(&["Set"], "to_list", |_, _, a, _| {
-        Ok(Value::list(set(a, 0)?.iter().cloned().collect()))
-    }),
+    Entry(&["Map"], "keys", |_, _, a, _| Ok(map_keys(entries(a)?))),
+    Entry(&["Map"], "values", |_, _, a, _| Ok(map_values(entries(a)?))),
+    Entry(&["Map"], "entries", |_, _, a, _| Ok(map_pairs(entries(a)?))),
+    Entry(&["Set"], "to_list", |_, _, a, _| Ok(set_items(set(a, 0)?))),
     Entry(&["list"], "repeat", |i, _, a, loc| {
         let n = size(i, a, 1, std::mem::size_of::<Value>(), loc)?;
         let item = arg(a, 0)?;
@@ -207,33 +190,10 @@ pub(super) const ORDERED: &[Entry] = &[
     }),
     Entry(&["List"], "sort_by", sort_by),
     Entry(&["Map"], "from", |i, _, a, loc| {
-        let mut es = Vec::new();
-        for p in list(a, 0)?.iter() {
-            es.push(unpair(p)?);
-        }
-        let es = sort(i, es, by_key, loc)?;
-        // Of equal keys the first stays and a later pair's value wins
-        // (DOC-SPEC 13, SR-13).
-        let mut out: Vec<(Value, Value)> = Vec::with_capacity(es.len());
-        for (k, v) in es {
-            let same = match out.last() {
-                Some(last) => i.order(&last.0, &k, loc)? == Ordering::Equal,
-                None => false,
-            };
-            match out.last_mut() {
-                Some(last) if same => last.1 = v,
-                _ => out.push((k, v)),
-            }
-        }
-        Ok(Value::Map(Counted::new(Ordered::from_sorted(out))))
+        Ok(Value::Map(Counted::new(map_from(i, list(a, 0)?, loc)?)))
     }),
     Entry(&["Map"], "get", |i, _, a, loc| {
-        let (es, k) = (entries(a)?, arg(a, 1)?);
-        let v = search(i, es, by_key, k, loc)?
-            .ok()
-            .and_then(|at| es.get(at))
-            .map(|e| e.1.clone());
-        Ok(i.option(v))
+        map_get(i, entries(a)?, arg(a, 1)?, loc)
     }),
     Entry(&["Map"], "has", |i, _, a, loc| {
         let (es, k) = (entries(a)?, arg(a, 1)?);
@@ -241,7 +201,8 @@ pub(super) const ORDERED: &[Entry] = &[
     }),
     Entry(&["Map"], "insert", |i, _, a, loc| {
         let (k, v) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
-        map_insert(i, map_mut(a)?, k, v, loc)?;
+        let found = search(i, entries(a)?, by_key, &k, loc)?;
+        map_put(map_mut(a)?, found, k, v);
         Ok(Value::Unit)
     }),
     Entry(&["Map"], "remove", |i, _, a, loc| {
@@ -253,11 +214,8 @@ pub(super) const ORDERED: &[Entry] = &[
         Ok(i.option(v))
     }),
     Entry(&["Set"], "from", |i, _, a, loc| {
-        let xs = sort(i, list(a, 0)?.to_vec(), itself, loc)?;
-        // Of equal items the first stays (SR-13).
-        Ok(Value::Set(Counted::new(Ordered::from_sorted(dedup(
-            i, xs, loc,
-        )?))))
+        let xs = set_from(i, list(a, 0)?.to_vec(), loc)?;
+        Ok(Value::Set(Counted::new(xs)))
     }),
     Entry(&["Set"], "has", |i, _, a, loc| {
         let (xs, x) = (set(a, 0)?, arg(a, 1)?);
@@ -265,7 +223,12 @@ pub(super) const ORDERED: &[Entry] = &[
     }),
     Entry(&["Set"], "insert", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();
-        set_insert(i, set_mut(a)?, x, loc)?;
+        let found = search(i, set(a, 0)?, itself, &x, loc)?;
+        let xs = set_mut(a)?;
+        // Of an equal item the stored one stays.
+        if let Err(at) = found {
+            xs.insert_at(at, x);
+        }
         Ok(Value::Unit)
     }),
     Entry(&["Set"], "remove", |i, _, a, loc| {
@@ -291,7 +254,7 @@ fn truth(v: Value) -> Eval<bool> {
     }
 }
 
-fn pair(a: Value, b: Value) -> Value {
+pub(super) fn pair(a: Value, b: Value) -> Value {
     Value::Tuple(Arc::new(vec![a, b]))
 }
 
@@ -397,7 +360,7 @@ fn set(a: &[Value], i: usize) -> Eval<&Ordered<Value>> {
     }
 }
 
-fn by_key(e: &(Value, Value)) -> &Value {
+pub(super) fn by_key(e: &(Value, Value)) -> &Value {
     &e.0
 }
 
@@ -405,15 +368,48 @@ pub(super) fn itself(v: &Value) -> &Value {
     v
 }
 
-/// Of an equal key the stored one stays and takes `v` (DOC-SPEC 13).
-fn map_insert(
+// ---- bodies `natives/sorted.rs` shares: over the tree, not the type ----
+
+/// The entries of the list of pairs `ps`: of equal keys the first stays
+/// and a later pair's value wins (DOC-SPEC 13, SR-13).
+pub(super) fn map_from(
     i: &mut Interp<'_>,
+    ps: &[Value],
+    loc: Loc,
+) -> Eval<Ordered<(Value, Value)>> {
+    let es = ps.iter().map(unpair).collect::<Eval<Vec<_>>>()?;
+    let es = sort(i, es, by_key, loc)?;
+    let es = dedup(i, es, by_key, |kept, e| kept.1 = e.1, loc)?;
+    Ok(Ordered::from_sorted(es))
+}
+
+/// The items `xs`: of equal ones the first stays (SR-13).
+pub(super) fn set_from(i: &mut Interp<'_>, xs: Vec<Value>, loc: Loc) -> Eval<Ordered<Value>> {
+    let xs = sort(i, xs, itself, loc)?;
+    Ok(Ordered::from_sorted(dedup(i, xs, itself, |_, _| (), loc)?))
+}
+
+/// The value of key `k`, as an `Option`.
+pub(super) fn map_get(
+    i: &mut Interp<'_>,
+    es: &Ordered<(Value, Value)>,
+    k: &Value,
+    loc: Loc,
+) -> Eval<Value> {
+    let at = search(i, es, by_key, k, loc)?.ok();
+    Ok(i.option(at.and_then(|at| es.get(at)).map(|e| e.1.clone())))
+}
+
+/// Puts `v` at key `k`, which a search `found` in `es` or found the place
+/// of: of an equal key the stored one stays (DOC-SPEC 13). The search is
+/// the caller's, made before it takes the entries to change (LNK-15).
+pub(super) fn map_put(
     es: &mut Ordered<(Value, Value)>,
+    found: Result<usize, usize>,
     k: Value,
     v: Value,
-    loc: Loc,
-) -> Eval<()> {
-    match search(i, es, by_key, &k, loc)? {
+) {
+    match found {
         Ok(at) => {
             if let Some(e) = es.get_mut(at) {
                 e.1 = v;
@@ -421,15 +417,22 @@ fn map_insert(
         }
         Err(at) => es.insert_at(at, (k, v)),
     }
-    Ok(())
 }
 
-/// Of an equal item the stored one stays.
-fn set_insert(i: &mut Interp<'_>, xs: &mut Ordered<Value>, x: Value, loc: Loc) -> Eval<()> {
-    if let Err(at) = search(i, xs, itself, &x, loc)? {
-        xs.insert_at(at, x);
-    }
-    Ok(())
+pub(super) fn map_keys(es: &Ordered<(Value, Value)>) -> Value {
+    Value::list(es.iter().map(|e| e.0.clone()).collect())
+}
+
+pub(super) fn map_values(es: &Ordered<(Value, Value)>) -> Value {
+    Value::list(es.iter().map(|e| e.1.clone()).collect())
+}
+
+pub(super) fn map_pairs(es: &Ordered<(Value, Value)>) -> Value {
+    Value::list(es.iter().map(|(k, v)| pair(k.clone(), v.clone())).collect())
+}
+
+pub(super) fn set_items(xs: &Ordered<Value>) -> Value {
+    Value::list(xs.iter().cloned().collect())
 }
 
 /// A merge of two sorted sets; of equal items the receiver's stays.

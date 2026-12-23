@@ -1,0 +1,4 @@
+src/main.agl:20:23: trap Contract: `requires m.has("a") && s.has(1)` is false; m = SortedMap.from([("b", 2), ("c", 3)]), s = SortedSet.from([0, 1, 2, 3])
+  src/main.agl:20:23
+  src/main.agl:20:23
+  src/main.agl:13:1

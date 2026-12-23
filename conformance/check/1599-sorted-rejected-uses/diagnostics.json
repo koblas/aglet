@@ -1,0 +1,584 @@
+[
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Color` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Color` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`(Int, Int)` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`K` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: add the bound `K: Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Color` does not implement `Ord`, which the `impl` behind `collections.SortedSet.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.SortedMap<fs.File, Int>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.SortedMap<Int, fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.SortedSet<fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "low: ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 48
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 48
+              }
+            }
+          },
+          {
+            "replace": "high: ",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 48
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 48
+              }
+            }
+          }
+        ],
+        "title": "label the arguments"
+      }
+    ],
+    "message": "this call does not match `between(; low: Int, high: Int)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `collections.SortedMap<Int, fn() -> Int>` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [],
+    "message": "`<` is not defined for `collections.SortedSet<Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
+    "fixes": [],
+    "message": "`collections.SortedMap<Int, Int>` does not implement `Json`, which `json.encode`'s parameter `T` needs: `collections.SortedMap<Int, Int>` is an opaque type of another module, which only its own module can encode or decode",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
+    "fixes": [],
+    "message": "`collections.SortedSet<Int>` does not implement `Json`, which `json.decode`'s parameter `T` needs: `collections.SortedSet<Int>` is an opaque type of another module, which only its own module can encode or decode",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`collections.SortedMap<Int, Int>` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 61,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 60,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedMap<Int, Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `union`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`m` cannot be changed by `insert`, which takes `mut self`: `m` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`m` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 88
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 88
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
+    "fixes": [],
+    "message": "`collections.SortedMap` cannot be built here: module `std.collections` exports the type `SortedMap` but no constructor for it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `items`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `collections.SortedMap<Int, Int>`, found `Map<Int, Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 69,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 68,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `intersect`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `minus`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 111
+      }
+    }
+  }
+]

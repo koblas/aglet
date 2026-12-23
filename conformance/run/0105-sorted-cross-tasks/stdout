@@ -1,0 +1,4 @@
+Work(ages: SortedMap.from([("al", 1), ("bo", 2), ("cy", 2)]), names: SortedSet.from(["pear"]))
+Work(ages: SortedMap.from([("al", 1), ("bo", 2), ("n4", 4), ("n5", 5)]), names: SortedSet.from(["fig", "kiwi 0", "kiwi 1", "kiwi 2", "kiwi 3", "kiwi 4", "kiwi 5", "pear"]))
+[("bo", 2), ("n4", 4)]
+Work(ages: SortedMap.from([("al", 1), ("bo", 2)]), names: SortedSet.from(["fig", "pear"]))

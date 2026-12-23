@@ -7,6 +7,7 @@ use crate::counted::{self, Counted};
 use crate::natives::collections::{self, Table};
 use crate::natives::lru::{self, Cache};
 use crate::natives::queues::{self, Ring};
+use crate::natives::sorted;
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
 use crate::world::WorldRef;
@@ -931,6 +932,7 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
     let slots = prog.std_type(collections::SLOTS);
     let linked = Linked::of(prog);
     let heap = prog.std_type(queues::HEAP);
+    let sorted = [sorted::SORTED_MAP, sorted::SORTED_SET].map(|n| prog.std_type(n));
     let mut work = vec![Piece::Value(v)];
     while let Some(p) = work.pop() {
         if cap.is_some_and(|c| out.len() > c) {
@@ -1003,6 +1005,22 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                     out.push_str("Heap.from([");
                     work.push(Piece::Text("])"));
                     push_items(&mut work, items.iter().map(Piece::Value));
+                    continue;
+                }
+                if sorted.contains(&Some(d.ty)) {
+                    match d.fields.first() {
+                        Some(Value::Map(entries)) => {
+                            out.push_str("SortedMap.from([");
+                            work.push(Piece::Text("])"));
+                            push_pairs(&mut work, entries.iter().map(|(k, v)| (k, v)));
+                        }
+                        Some(Value::Set(items)) => {
+                            out.push_str("SortedSet.from([");
+                            work.push(Piece::Text("])"));
+                            push_items(&mut work, items.iter().map(Piece::Value));
+                        }
+                        _ => {}
+                    }
                     continue;
                 }
                 // No expression builds one: its entries from the one used

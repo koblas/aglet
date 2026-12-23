@@ -1,0 +1,40 @@
+module app
+
+import std.collections
+
+// What a shared `SortedMap` copies: nothing for a read, for a walk of all or
+// some of it, or for a `remove` that finds no key; and for one change, the
+// nodes on the way to the entry and no more.
+fn filled() -> collections.SortedMap<Int, Int> {
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.empty()
+  for n in 0..<1000 {
+    m.insert(n * 387 % 1000, n)
+  }
+  return m
+}
+
+fn sum(items: Seq<(Int, Int)>) -> Int {
+  var total = 0
+  for (k, _) in items {
+    total = total + k
+  }
+  return total
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m = filled()
+  let kept = m
+  var seen = 0
+  for n in 0..<20 {
+    let _ = m.get(n)
+    let _ = m.has(n)
+    let _ = m.first()
+    let _ = m.last()
+    let _ = m.remove(5000 + n)
+    seen = seen + sum(m.between(low: n, high: n + 10)) + sum(m.seq())
+  }
+  io.console.print(f"{seen} {m == kept}")?
+  m.insert(500, 0)
+  io.console.print(f"{m.len()} {kept.len()} {m == kept}")?
+  return Ok(())
+}

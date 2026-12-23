@@ -1,0 +1,103 @@
+module app
+
+import std.collections
+import std.string
+
+// `between` gives the entries with `low <= key < high`, and nothing when
+// `low` is not below `high` (decision LNK-30).
+fn keys(m: collections.SortedMap<Int, String>; low: Int, high: Int) -> String {
+  let found = m.between(low: low, high: high)
+    .map(fn(e) { key_of(e) })
+    .to_list()
+  return f"{low}..{high} {string.debug(found)}"
+}
+
+fn plain(xs: List<Int>; low: Int, high: Int) -> List<Int> {
+  xs.filter(fn(x) { low <= x && x < high })
+}
+
+// Every pair of bounds over sets of every small length.
+fn agrees(longest: Int) -> Bool {
+  for size in 0..=longest {
+    let xs = Seq.range(from: 0, to: size)
+      .to_list()
+      .map(fn(n) { n * 2 })
+    let s = collections.SortedSet.from(xs)
+    for low in -1..=size * 2 + 1 {
+      for high in -1..=size * 2 + 1 {
+        if s.between(low: low, high: high).to_list() != plain(xs, low: low, high: high) {
+          return false
+        }
+      }
+    }
+  }
+  return true
+}
+
+fn key_of<K, V>(entry: (K, V)) -> K {
+  let (key, _) = entry
+  return key
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let none: collections.SortedMap<Int, String> = collections.SortedMap.empty()
+  let one = collections.SortedMap.from([(5, "five")])
+  let some = collections.SortedMap.from([(1, "a"), (3, "b"), (5, "c"), (7, "d"), (9, "e")])
+  for (low, high) in [(1, 9), (9, 1), (5, 5)] {
+    io.console.print(keys(none, low: low, high: high))?
+  }
+  for (low, high) in [(5, 6), (4, 5), (5, 5), (6, 5), (1, 9), (6, 9), (1, 4)] {
+    io.console.print(keys(one, low: low, high: high))?
+  }
+  // On a key, between keys, below the first, above the last, reversed.
+  for (low, high) in [
+    (3, 7),
+    (2, 6),
+    (3, 8),
+    (4, 7),
+    (-5, 3),
+    (7, 50),
+    (-5, 50),
+    (10, 50),
+    (-5, 1),
+    (4, 5),
+    (3, 3),
+    (4, 4),
+    (7, 3),
+    (6, 2),
+  ] {
+    io.console.print(keys(some, low: low, high: high))?
+  }
+  io.console.print(string.debug(some.between(low: 3, high: 6).to_list()))?
+  io.console.print(f"{agrees(9)}")?
+
+  // The walk is over the value as it was at the call, and may be repeated.
+  var m = some
+  let middle = m.between(low: 3, high: 9)
+  m.insert(4, "new")
+  let _ = m.remove(5)
+  io.console.print(f"{middle.count()} {string.debug(middle.to_list())}")?
+  var seen = ""
+  for (k, v) in m.between(low: 3, high: 9) {
+    let _ = m.remove(7)
+    m.insert(k, f"{v}{v}")
+    seen = f"{seen}{k}{v} "
+  }
+  io.console.print(f"{seen}{string.debug(m)}")?
+
+  // A walk left early, and adapters over one.
+  for (k, _) in some.between(low: 2, high: 100) {
+    if k > 4 {
+      io.console.print(f"stopped at {k}")?
+      break
+    }
+  }
+  let large = collections.SortedSet.from(Seq.range(from: 0, to: 5000).to_list())
+  io.console.print(string.debug(large.between(low: 2498, high: 4000).limit(4).to_list()))?
+  io.console.print(f"{large.between(low: 1234, high: 4321).count()}")?
+  io.console.print(string.debug(large.between(low: 4998, high: 9000).to_list()))?
+  let zipped = large.between(low: 7, high: 9).zip(some.between(low: 6, high: 10)).to_list()
+  io.console.print(string.debug(zipped))?
+  io.console.print(f"{string.debug(some.between(low: 6, high: 8).first())}")?
+  return Ok(())
+}

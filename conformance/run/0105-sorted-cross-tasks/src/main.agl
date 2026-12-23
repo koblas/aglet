@@ -1,0 +1,49 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// DOC-SPEC 13, "Linked structures": both types cross tasks as a capture, a
+// message and a result, and are changed in place in a `Locked`.
+type Work = { ages: collections.SortedMap<String, Int>, names: collections.SortedSet<String> }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let work = Work(
+    ages: collections.SortedMap.from([("bo", 2), ("al", 1)]),
+    names: collections.SortedSet.from(["pear", "fig"]),
+  )
+  let (tx, rx) = task.channel<Work>(io, capacity: 1)
+  let cell = task.locked(io, work)
+
+  let back = io.group(fn(g) -> Result<Work, task.Closed | Cancelled> {
+    let reader = g.spawn(fn(t) -> Result<Work, Cancelled> {
+      guard let Some(got) = rx.recv(t)? else {
+        return Ok(work)
+      }
+      var mine = got
+      mine.ages.insert("cy", work.ages.len())
+      mine.names.remove("fig")
+      return Ok(mine)
+    })
+    let writer = g.spawn(fn(t) -> Result<(), task.Closed | Cancelled> {
+      tx.send(t, work)?
+      for n in 0..<6 {
+        cell.with(t, fn(mut w) {
+          w.ages.insert(f"n{n}", n)
+          let _ = w.ages.remove(f"n{n - 2}")
+          w.names.insert(f"kiwi {n}")
+        })?
+      }
+      return Ok(())
+    })
+    writer.join()?
+    return Ok(reader.join()?)
+  })?
+  io.console.print(string.debug(back))?
+  let held = cell.read(io)?
+  io.console.print(string.debug(held))?
+  io.console.print(string.debug(held.ages.between(low: "bo", high: "n5").to_list()))?
+  io.console.print(string.debug(work))?
+  return Ok(())
+}
