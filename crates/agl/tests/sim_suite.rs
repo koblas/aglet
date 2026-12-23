@@ -24,11 +24,14 @@
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
 // reason: the other suites share more of it.
+#[path = "common/alone.rs"]
+mod alone;
 #[allow(dead_code)]
 mod common;
 #[path = "common/shard.rs"]
 mod shard;
 
+use alone::alone;
 use common::counts::count_failure;
 use shard::{Shard, shards};
 use std::collections::HashMap;
@@ -147,6 +150,7 @@ fn compare(case: &Path, name: &str, who: &str, got: &[String; 4], failures: &mut
 shards!(sim_suite: sim_suite_1 sim_suite_2 sim_suite_3 sim_suite_4);
 
 fn sim_suite(shard: Shard) {
+    let _turn = alone();
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let present = Command::new(&clang)
         .arg("--version")
@@ -352,6 +356,7 @@ fn a_native_stack_fault_in_a_task_writes_the_trace() {
 /// Builds a program with 1 MiB of stack whose `main` is `body`, which
 /// must run out of it: the message, the status and the trace.
 fn native_stack_fault(name: &str, body: &str) {
+    let _turn = alone();
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(
@@ -399,6 +404,7 @@ fn native_stack_fault(name: &str, body: &str) {
 /// manifest's `stdout` and `exit`.
 #[test]
 fn simulated_examples() {
+    let _turn = alone();
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/examples");
     let text = std::fs::read_to_string(dir.join("manifest.json")).unwrap();
     let manifest: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).unwrap();

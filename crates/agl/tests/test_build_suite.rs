@@ -29,11 +29,14 @@
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
 // reason: the TLS server and scratch copies are for the run suites.
+#[path = "common/alone.rs"]
+mod alone;
 #[allow(dead_code)]
 mod common;
 #[path = "common/shard.rs"]
 mod shard;
 
+use alone::alone;
 use common::{DEADLINE, output_within};
 use shard::{Shard, shards};
 use std::collections::HashMap;
@@ -316,6 +319,7 @@ fn suite(
     suite: &str,
     shard: Shard,
 ) {
+    let _turn = alone();
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let present = Command::new(&clang)
         .arg("--version")
@@ -428,6 +432,7 @@ fn g1_tasks_run_compiled() {
 /// that compared nothing cannot pass for one that agreed.
 #[test]
 fn each_test_of_a_root_runs_compiled() {
+    let _turn = alone();
     let case = repo().join("conformance/test/1068-compiled-test-failures");
     let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("test_build_one");
     std::fs::create_dir_all(&out_dir).unwrap();
