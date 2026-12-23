@@ -46,8 +46,9 @@ bench/compare.py ab.json
 The programs of both run in turn, round by round, so load on the machine hits them alike. The
 runtime is linked into `agl` itself (`agl-llvm`'s `RUNTIME`), so the binary decides which runtime a
 program gets. `compare.py` prints what moved and exits 1 when a metric passed its bound (the table
-is in its docstring): CPU time 15% higher, peak memory 20% higher, build or check 25% higher,
-requests per second 30% lower, or host calls per request 10% higher. `compare.py NEW.json --base
+is in its docstring): CPU time 15% higher, peak memory 20% higher, requests per second
+30% lower, or host calls per request 10% higher. Builds and checks are timed once, so they never
+fail it: the table marks one over 25% higher as `slower`. `compare.py NEW.json --base
 OLD.json` compares two separate runs, for example two CI artifacts, though less sharply.
 
 It judges medians, and shows the lowest and highest round behind each. In an A/B run, ranges that do
