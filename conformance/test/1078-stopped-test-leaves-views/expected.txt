@@ -1,0 +1,7 @@
+FAIL  app.test_trap_leaves_a_view
+      src/main_test.agl:9:3: trap Assertion: no file
+FAIL  app.test_fail_leaves_a_view
+      src/main_test.agl:15:3: t.fail: stopped here
+ok    app.test_return_leaves_none
+
+3 tests: 1 passed, 2 failed

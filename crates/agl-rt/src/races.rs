@@ -339,10 +339,10 @@ mod on {
 
     /// Object `p` is freed: a write of all of it.
     pub(crate) fn freed(p: *mut u8) {
-        let n = crate::sys::block_size(p);
+        let n = crate::count::size(p);
         // The fault is to be seen by a read of the items, not of the count.
         let skip = if super::seeded(b"free-shared") { 8 } else { 0 };
-        // SAFETY: a live block of `n` bytes, of which the count is 8.
+        // SAFETY: a live object of `n` bytes, of which the count is 8.
         unsafe { __tsan_write_range(p.add(skip), n - skip) }
     }
 
@@ -357,6 +357,20 @@ mod on {
     pub(crate) fn take(p: *const u8) {
         // SAFETY: as above.
         atomic(|| unsafe { __tsan_acquire(p) });
+    }
+
+    /// The flag of a module constant at `p` is about to be stored, releasing.
+    /// The wrapper of `sanitize.sh` calls this beside the store, which alone
+    /// orders nothing here, as a task ignores ordering.
+    #[unsafe(no_mangle)]
+    extern "C" fn agl_rt_race_give(p: *const u8) {
+        give(p);
+    }
+
+    /// As [`agl_rt_race_give`], after an acquiring load of the flag.
+    #[unsafe(no_mangle)]
+    extern "C" fn agl_rt_race_take(p: *const u8) {
+        take(p);
     }
 
     /// A task's, `main`'s or a helper's first act: from here on nothing

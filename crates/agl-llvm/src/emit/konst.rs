@@ -5,7 +5,13 @@
 //! output: `@c<id>` evaluates `@ci<id>` once, keeps the value in a
 //! global, and returns it. A read is a place read: its owning position
 //! retains it (BK-15). Glue, so it pushes no call site.
+//!
+//! Any task may be the first to read one, and others read it with no order
+//! between them. So the value is marked as one that crosses tasks (GT-7)
+//! before the flag `@cd<id>` is stored releasing, and the flag is loaded
+//! acquiring (design 940, PR 4).
 
+use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
 use agl_ir::{Func, Program, ValTy};
 
@@ -54,10 +60,18 @@ impl Module<'_> {
         // Its lambdas are not looked up under any function's.
         me.owner = u32::MAX;
         let init = me.emit().map_err(|e| super::located(e, f.loc))?;
+        let mark = if self.counted(&ty) {
+            let rel = self.helper(Helper::Release, &ty);
+            format!("  call void @agl_rt_mark_into(ptr @cv{id}, ptr {rel})\n")
+        } else {
+            String::new()
+        };
         Ok(format!(
-            "{init}@cv{id} = internal global {rl} zeroinitializer\n@cd{id} = internal global i1 false\n\
-define private {rl} @c{id}() #0 {{\nentry:\n  %d = load i1, ptr @cd{id}\n  br i1 %d, label %done, label %init\n\
-init:\n  %v = call {rl} @ci{id}()\n  store {rl} %v, ptr @cv{id}\n  store i1 true, ptr @cd{id}\n  br label %done\n\
+            "{init}@cv{id} = internal global {rl} zeroinitializer\n@cd{id} = internal global i8 0\n\
+define private {rl} @c{id}() #0 {{\nentry:\n  %f = load atomic i8, ptr @cd{id} acquire, align 1\n  \
+%d = icmp ne i8 %f, 0\n  br i1 %d, label %done, label %init\n\
+init:\n  %v = call {rl} @ci{id}()\n  store {rl} %v, ptr @cv{id}\n{mark}  \
+store atomic i8 1, ptr @cd{id} release, align 1\n  br label %done\n\
 done:\n  %r = load {rl}, ptr @cv{id}\n  ret {rl} %r\n}}\n\n"
         ))
     }

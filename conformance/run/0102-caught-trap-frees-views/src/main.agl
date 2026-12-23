@@ -1,0 +1,76 @@
+module app
+
+import std.http
+import std.net
+import std.task
+import std.time
+
+// A trap caught before its task ends leaves the narrowed capabilities of
+// the frames it crossed: in a handler of `net.serve` and of `http.serve`,
+// whose task then returns, in the body of an `io.isolate`, and in a body
+// of `task.each` whose trap goes on to one. A build frees them there
+// (design 926, Part E; design 940, MS-9).
+fn narrow(io: Io, n: Int) -> Int {
+  let d = io.fs.dir(f"d{n}").read_only()
+  let only = io.net.only(hosts: ["a.test"])
+  let there = d.stat("f").is_ok()
+  match only.connect(host: "a.test", port: 1) {
+    Ok(c) => c.reader().close(),
+    Err(_) => {},
+  }
+  assert there, "narrow"
+  return n
+}
+
+fn on_conn(io: Io, c: take net.Conn) {
+  let r = c.reader()
+  io.log.info(f"{narrow(io, 1)}")
+  r.close()
+}
+
+fn on_request(io: Io, req: http.Request) -> http.Response {
+  http.text(200, f"{req.url} {narrow(io, 2)}")
+}
+
+fn connects(io: Io) -> Result<(), net.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  return io.group(fn(g) -> Result<(), net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, on_conn) })
+    for _ in 0..<2 {
+      let c = g.io.net.connect(host: "svc.test", port: 7000)?
+      c.reader().close()
+      g.io.clock.sleep(time.ms(1))?
+    }
+    server.cancel()
+    return Ok(())
+  })
+}
+
+fn requests(io: Io) -> Result<String, Cancelled> {
+  io.group(fn(g) -> Result<String, Cancelled> {
+    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: on_request) })
+    g.io.clock.sleep(time.ms(1))?
+    let got = match http.get(g.io.net, "http://api.test/x") {
+      Err(http.Connect(net.Reset)) => "reset",
+      _ => "other",
+    }
+    server.cancel()
+    return Ok(got)
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  connects(io)?
+  io.console.print(requests(io)?)?
+  match io.isolate(fn(w) { narrow(w, 3) }) {
+    Ok(_) => {},
+    Err(trap) => io.console.print(f"isolate {trap.message}")?,
+  }
+  match io.isolate(fn(w) {
+    task.each(w, [4, 5], fn(t, n) { narrow(t, n) }, limit: 2)
+  }) {
+    Ok(_) => {},
+    Err(trap) => io.console.print(f"each {trap.message}")?,
+  }
+  return Ok(())
+}

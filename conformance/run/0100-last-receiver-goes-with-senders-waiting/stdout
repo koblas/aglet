@@ -1,0 +1,5 @@
+send Err(Closed)
+select Err(Closed)
+cancelled None
+dies
+trapped None

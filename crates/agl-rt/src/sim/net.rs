@@ -210,14 +210,6 @@ pub(crate) mod run {
         }
     }
 
-    /// A new counted object of `n` bytes, one owner, marked.
-    pub(crate) fn marked_obj(n: usize) -> *mut u8 {
-        let p = count::new_obj(n);
-        // SAFETY: a fresh block of at least 8 bytes.
-        unsafe { p.cast::<i64>().write(1 | count::SHARED) };
-        p
-    }
-
     /// Drops an owner of channel end `e`; null-safe.
     fn release_end(e: *mut End) {
         count::release(e.cast(), Some(agl_rt_end_drop));
@@ -372,7 +364,7 @@ pub(crate) mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_box(v: *const u8, size: i64, release: Drop) -> *mut u8 {
         let n = usize::try_from(size).unwrap_or(0);
-        let b = marked_obj(BOX_HEAD + n);
+        let b = count::new_marked(BOX_HEAD + n);
         // SAFETY: a fresh block of a `Boxed` and `n` bytes; `v` holds `n`.
         unsafe {
             (*b.cast::<Boxed>()).release = release;
@@ -427,12 +419,17 @@ pub(crate) mod run {
     }
 
     /// Queues boxed response `b`, which the reply channel takes, as item
-    /// `i`'s reply (`agl-interp` `served`): not a switch point.
+    /// `i`'s reply (`agl-interp` `served`), or releases it when the client
+    /// was cancelled and no one can take it: not a switch point.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_http_reply(i: *mut u8, b: *mut u8) {
         // SAFETY: a live item holds its reply's sender, so the record.
         unsafe {
             let c = chan::chan_of((*i.cast::<Item>()).reply);
+            if (*c).no_receiver() {
+                count::release(b, Some(agl_rt_box_drop));
+                return;
+            }
             (*c).push((&raw const b).cast());
         }
     }
@@ -499,7 +496,7 @@ pub(crate) mod run {
         };
         let c = Chan::make(new_chan_id(), 1, 8, Some(reply_drop));
         let rx = chan::end(c, false);
-        let i: *mut Item = marked_obj(core::mem::size_of::<Item>()).cast();
+        let i: *mut Item = count::new_marked(core::mem::size_of::<Item>()).cast();
         // SAFETY: a fresh block the size of an `Item`, its count written;
         // a listed backlog is live.
         unsafe {
@@ -537,7 +534,7 @@ pub(crate) mod run {
     }
 
     fn new_conn(incoming: *mut End, outgoing: *mut End) -> *mut Conn {
-        let c: *mut Conn = marked_obj(core::mem::size_of::<Conn>()).cast();
+        let c: *mut Conn = count::new_marked(core::mem::size_of::<Conn>()).cast();
         // SAFETY: a fresh block the size of a `Conn`, its count written.
         unsafe {
             (*c).incoming = incoming;
@@ -591,8 +588,7 @@ pub(crate) mod run {
         }
         let c = chan::chan_of(rx);
         remove(c);
-        // SAFETY: the backlog's record lives while its end does.
-        unsafe { (*c).drop_queued() };
+        // The backlog's one `Receiver`, so what is queued goes with it.
         release_end(rx);
     }
 
@@ -661,7 +657,7 @@ pub(crate) mod run {
         let c = Chan::make(new_chan_id(), usize::MAX, 8, Some(drop));
         let rx = chan::end(c, false);
         add(h, port, c, http);
-        let l: *mut Listener = marked_obj(core::mem::size_of::<Listener>()).cast();
+        let l: *mut Listener = count::new_marked(core::mem::size_of::<Listener>()).cast();
         // SAFETY: a fresh block the size of a `Listener`; `out` is a slot.
         unsafe {
             (*l).backlog = rx;
@@ -778,7 +774,7 @@ pub(crate) mod run {
     pub(crate) fn boxed<T>(head: T, reset: *const u8, stopped: *const u8, eb: i64) -> *mut u8 {
         let eb = usize::try_from(eb).unwrap_or(0);
         let size = core::mem::size_of::<T>();
-        let b = marked_obj(8 + size + 2 * eb);
+        let b = count::new_marked(8 + size + 2 * eb);
         // SAFETY: a fresh block of the count, `head` and both errors.
         unsafe {
             b.add(8).cast::<T>().write(head);

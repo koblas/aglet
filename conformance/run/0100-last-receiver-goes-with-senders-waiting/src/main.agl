@@ -1,0 +1,116 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// The last `Receiver` goes while a `send` waits for room, and because its
+// task was cancelled or trapped (design 940, MS-12). The queue it empties
+// is no room for the `send`, which gives `Err(Closed)`. What was queued
+// goes too, though it holds a `Sender` of its own channel, so whoever
+// waits on a `reply` in it gets `None`.
+type Req =
+  | Ask(reply: Sender<String>)
+  | Again(to: Sender<Req>)
+
+// Lets its `Receiver` go after `wait` milliseconds, with no `recv`.
+fn keep(io: Io, wait: Int, inbox: Receiver<Req>) -> Result<(), task.Closed | Cancelled> {
+  io.clock.sleep(time.ms(wait))?
+  if wait < 0 {
+    let _ = inbox.recv(io)?
+  }
+  return Ok(())
+}
+
+// Hands out a channel whose queue is full, and stops with no `recv`.
+fn full(io: Io, out: Sender<Sender<Req>>) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Req>(io, capacity: 1)
+  tx.send(io, Again(tx))?
+  out.send(io, tx)?
+  return keep(io, 5, rx)
+}
+
+fn blocked_send(io: Io) -> Result<(), task.Closed | Cancelled> {
+  io.group(fn(g) -> Result<(), task.Closed | Cancelled> {
+    let (out, address) = task.channel<Sender<Req>>(g.io, capacity: 1)
+    let s = g.spawn(fn(t) { full(t, out) })
+    guard let Some(to) = address.recv(g.io)? else {
+      return s.join()
+    }
+    let r = to.send(g.io, Again(to))
+    g.io.console.print(f"send {string.debug(r)}")?
+    return s.join()
+  })
+}
+
+fn blocked_select(io: Io) -> Result<(), task.Closed | Cancelled> {
+  io.group(fn(g) -> Result<(), task.Closed | Cancelled> {
+    let (out, address) = task.channel<Sender<Req>>(g.io, capacity: 1)
+    let (never, none) = task.channel<Int>(g.io, capacity: 1)
+    let s = g.spawn(fn(t) { full(t, out) })
+    guard let Some(to) = address.recv(g.io)? else {
+      return s.join()
+    }
+    let what = select {
+      r = to.send(g.io, Again(to)) => f"select {string.debug(r)}",
+      m = none.recv(g.io) => f"recv {string.debug(m)}",
+    }?
+    g.io.console.print(what)?
+    never.close(g.io)
+    return s.join()
+  })
+}
+
+// Queues a request that holds its own channel, and `reply`, which goes
+// only with the queue.
+fn holds(io: Io, wait: Int, reply: Sender<String>) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Req>(io, capacity: 4)
+  tx.send(io, Again(tx))?
+  tx.send(io, Ask(reply))?
+  keep(io, wait, rx)?
+  return Ok(())
+}
+
+fn dies(io: Io, n: Int, reply: Sender<String>) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Req>(io, capacity: 4)
+  tx.send(io, Again(tx))?
+  tx.send(io, Ask(reply))?
+  assert n < 0, "dies"
+  return keep(io, 0, rx)
+}
+
+fn cancelled(io: Io) -> Result<Receiver<String>, task.Closed | Cancelled> {
+  let (reply, rx) = task.channel<String>(io, capacity: 1)
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let t = g.spawn(fn(t) { holds(t, 3600000, reply) })
+    g.io.clock.sleep(time.ms(1))?
+    t.cancel()
+    return Ok(())
+  })?
+  return Ok(rx)
+}
+
+fn trapped(io: Io, n: Int) -> Result<Receiver<String>, task.Closed | Cancelled> {
+  let (reply, rx) = task.channel<String>(io, capacity: 1)
+  io.group(fn(g) -> Result<(), task.Closed | Cancelled> {
+    let t = g.spawn(fn(t) -> String {
+      match t.isolate(fn(w) { dies(w, n, reply) }) {
+        Ok(_) => "no trap",
+        Err(trap) => trap.message,
+      }
+    })
+    g.io.console.print(t.join())?
+    return Ok(())
+  })?
+  return Ok(rx)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  blocked_send(io)?
+  blocked_select(io)?
+  let first = cancelled(io)?.recv(io)?
+  io.console.print(f"cancelled {string.debug(first)}")?
+  let second = trapped(io, args.len())?.recv(io)?
+  io.console.print(f"trapped {string.debug(second)}")?
+  return Ok(())
+}

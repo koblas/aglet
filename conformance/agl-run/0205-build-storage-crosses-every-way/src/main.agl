@@ -629,6 +629,33 @@ fn sorted_there(io: Io, tree: collections.SortedMap<Int, List<String>>)
   return Ok(f"{seen} {ours}")
 }
 
+// A module constant: the first task to read it builds it (its flag and its
+// storage are both read by the other), and no hand-over comes between.
+let base: Int = 21
+
+let stored: List<String> = [f"v{base}", f"w{base}"]
+
+fn constant(io: Io, n: Int) -> Result<(), Cancelled> {
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) -> Result<String, Cancelled> {
+      t.clock.sleep(time.ms(10))?
+      return constant_there(t)
+    })
+    let here = constant_here(g.io)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"constant {a} {b} {n}")?
+  return Ok(())
+}
+
+fn constant_here(io: Io) -> Result<String, Cancelled> {
+  words(io, stored, "x")
+}
+
+fn constant_there(io: Io) -> Result<String, Cancelled> {
+  words(io, stored, "y")
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let routes = [
     ("spawned", spawned),
@@ -649,6 +676,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     ("heaped", heaped),
     ("cached", cached),
     ("sorted", sorted),
+    ("constant", constant),
   ]
   for (name, route) in routes {
     if chosen(args, name) {

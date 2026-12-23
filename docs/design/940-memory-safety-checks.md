@@ -70,13 +70,71 @@ normal mode's copies are what they were.
 | Released twice | exit 3, only with the stats on | a trap |
 | Not seen | direct exits (out of memory, native stack, deadlock); #813's raw allocations; a task's leak that another path frees later | direct exits |
 
-So `leak` is not requirement 4. It stays, as a second count kept apart from the ledger. PR 4
-adds a ledger to the runtime of a debug build: each counted object is in the ledger of the task that
-allocated it, a crossing (send, spawn capture, join result, `Locked`) moves what it reaches to the
-program's ledger (MS-3), and an object still in a task's ledger when the task ends is a trap that
-names the task. `main` is a task: its end checks its own ledger and the program's.
-#636 has no release build yet, so until it does every `agl build` is a debug build; the ledger's
-cost is measured in PR 4 before it is on by default.
+So `leak` is not requirement 4. It stays, as a second count kept apart from the ledger.
+
+## Design: PR 4, counts per task (requirement 4, #813)
+**The ledger.** Each counted object belongs to one ledger, and a ledger is a number: how many objects it has. A task's record
+holds the task's; one static is the program's. `count::new_obj` puts an object in the running task's ledger and `count::free_obj` takes it out, so both
+are the only places that change the number, and every counted object passes through both already. The object names its ledger in a 16-byte head before
+its count word (`new_obj` gives the address after the head), so no layout the emitted code or the runtime knows changes.
+
+**What a task's own value is (MS-3, kept).** What it allocated and no other task has been able to reach. An object moves to the program's ledger, for good,
+at the first of these:
+- a crossing walk reaches it (`count::reach`): a spawn's environment, a message, a result, a value put in a `Locked`. The walk already visits all of a
+  crossing value, objects with one owner included, which it leaves unmarked;
+- it gets the shared mark: a copy that replaces marked storage (`carry`, a tree's node), a channel end, a `Locked`, a socket's or file's box. So "marked"
+  implies "the program's", and the walk may still stop at a marked object. A marked reader or writer later holds buffers with no mark, which stay
+  the task's: right, as a resource cannot leave its task (`resource-storage-forbidden`);
+- it is made to outlive its task: a channel's record, which a timer may hold, and the storage of a module constant.
+
+**When it is checked.** In `finish`, for every spawned task, after its frames are gone, its environment and views released and its result crossed. The number
+must be 0. `main`'s is checked where the program ends, after the globals go, and the program's with it: by then nothing may be left.
+
+| A task that | Its check |
+| --- | --- |
+| returns, its result taken, or left and dropped later | the same: the result crossed before the check |
+| is cancelled | the same: it returns `Err(Cancelled)` or a value like any other |
+| traps | the same: unwinding releases what each frame holds (GT-2), and `agl_rt_views_free` its views. A cleanup pad that forgets one is what this finds. The trap's report is written first |
+| runs an `io.isolate` body | the body's values are the calling task's (MS-11), so a pad in it that forgets one is found at that task's end, not at the boundary |
+| is cut off by a direct exit (out of memory, native stack, deadlock) | none, as for `leak` |
+
+**Released twice.** Freed objects wait in a quarantine with a poisoned count, as with `AGL_RT_STATS` (BK-20), so a second release or a retain is a count error
+at once. Without the stats a debug build holds back at most 1,024 objects or 1 MiB, so this sees a second release that comes soon after the first. A later
+one finds other bytes there, and may change them and go unseen. The suites run with the stats on (65,536 objects or 256 MiB), and the address sanitizer
+holds freed memory of its own.
+
+**What happens (MS-9).** The process ends with status 3 and one line on stderr, `agl: count error: task 3 (spawned at src/main.agl:12:5) ended with 2 values not
+released`, `main` or `the program` in its place. It is not a trap of DOC-SPEC 9: the fault is the compiler's, and a program that went on after an `io.isolate`
+would run on wrong counts.
+
+**Which build (MS-10, ruled by the user on 23 Dec 2026).** `--cfg agl_audit`, the runtime's debug build since design 926. Without it no head, no ledger
+and no line of this is compiled, so a program built with an installed `agl` does not run the check. That is an interim limit. Requirement 4 says "a debug
+build", which means any plain `agl build`; it is to run the check once `--release` exists to drop it (#956).
+
+**Module constants.** The first task to read one builds it, and others read it with no order between them: a race on its flag and its storage, whose counts
+stay plain (found while designing this; ThreadSanitizer reports it for two tasks that read one `let`). The flag becomes a release store and an acquire load,
+and the storage is marked like any that crosses (GT-7), so it is the program's. `agl-run/0231-build-constant-first-read-by-a-task` ends with a count error
+without this, and route `constant` of `0205` races.
+
+**#813.** `sim/fs.rs` takes and gives back its raw blocks through three functions of its own that count them: `fs-live` in the `AGL_RT_STATS` file, the table of
+files itself given back first, since it lives to the end. Unit tests hold that a staged buffer is counted and that both suites' checks refuse a count other than 0. `sim_suite` and `build_suite` want it 0, as `live`. `sim_suite` reads a case's `build-stats` as
+`build_suite` does, and one new case pins `views-peak 1` for the issue's loop: since design 926 a view goes at the end of its pass, so "one view" is one at a time.
+
+**Seeded faults.** `crates/agl/tests/counts.rs` breaks the compiled module, which is where a wrong count would come from: a wrapper named by `AGL_CLANG` edits
+the `.ll` before clang sees it, dropping one release or writing it twice in one named function. Each program must run clean unedited, and edited end with
+status 3 and the line that names the task: a release missed in a spawned task, in a cancelled one, in the cleanup pad of a trapped one, in that of an
+`io.isolate` body (which names the calling task), in `main`, and of a value that crossed (`the program`); a release written twice. `AGL_RT_STATS` is not set.
+
+**Cost.** Median of 11 runs before and after, stats off, on an Apple silicon Mac:
+
+| Program | Without `agl_audit`: time, peak | With it: time, peak |
+| --- | --- | --- |
+| 2 million times: a list of 3 strings, copied and pushed to | 0.90 s and 1.4 MB, both as before | 0.87 s to 1.41 s, 1.4 MB to 1.9 MB |
+| 1 million inserts in a `Map` of 200,000 lists | 0.67 s and 30 MB, both as before | 0.66 s to 0.78 s, 30 MB to 41 MB |
+| 100 million reads of a constant list, each copied to a local | 0.80 s to 1.01 s, 1.3 MB as before | 0.80 s to 1.01 s, 1.3 MB as before |
+
+Without `agl_audit` the first two also retire the same instructions, to 0.01%. A read of a constant that is then retained costs about 2 ns more, as its count is now
+atomic. `build_suite` and `sim_suite` together take 160 s of processor time, 161 s before, and `verify.sh` took 3 min 25 s after, with no measure from before.
 
 ## Design: PR 2, the address sanitizer
 **What runs.** `.claude/scripts/sanitize.sh address` checks its controls, builds the runtime with the sanitizer
@@ -265,6 +323,10 @@ PRs 1 to 3 emit no diagnostic and change no output.
 | MS-5 | The heap limit in the always-copy mode | Lifted. The limit counts bytes this mode spends by design, and no `run` case expects `OutOfMemory`; one that did would have to be judged by the other two modes alone |
 | MS-7 | What orders two tasks, so that an access by each is no race | Spawn, end (to a join, the drop of an untaken result, or the group's end), a channel transfer, `Locked`, and the release of a marked count. Not a switch, a cancellation or output, which carry no storage |
 | MS-8 | Whether the test for in-place writing must order (GT-7 is silent) | Yes: a marked count of one is read acquiring, so a write in place comes after every other owner's last use |
+| MS-9 | What "traps otherwise" is, for a fault that is the compiler's | The process ends with status 3 and `agl: count error: …`, as a count that goes wrong already does (BK-20). No isolation boundary stops it, as for a native stack overflow |
+| MS-10 | What a debug build is, while `agl build` has no `--release` (#636) | Ruled by the user, 23 Dec 2026, as an interim limit: a debug build of `agl` itself (`agl_audit`). Any plain `agl build` once `--release` exists (#956) |
+| MS-11 | Whose values an `io.isolate` body's are: DOC-SPEC 9 says it runs "as its own task", and the build runs it in the caller's (TK-12) | The calling task's. The check at that task's end covers them. A check at the boundary would have to tell the body's result and what it sent from what it forgot |
+| MS-12 | When a queued message is released once no `Receiver` is left. DOC-SPEC 10 says values cannot form cycles, but a queued message may hold a `Sender` of its own channel, and then each keeps the other | Ruled by the user, 23 Dec 2026: with the last `Receiver`, as no one can take it. That breaks every such cycle, as no message holds a `Receiver`. A program can see it: a `Sender` in the message goes then, not with the channel, so an asker whose request was never taken gets `None` where it waited for ever. Both `agl run` and a build. DOC-SPEC 10 and 11 still need a sentence for it, which the user writes |
 
 ## Conformance plan
 | Rule | Accepts, `run` (new) | Rejects (exists) |
@@ -342,3 +404,9 @@ None yet.
 - spec-reviewer (review, PR 3, 00285dfe): fix-then-ship. 3 MAJOR: the drop of a `Locked` handle ordered tasks, fixed with control `handles`; too short a
   record of what a task did, fixed with control `worked`; the reach past ended tasks was overstated, now as measured. 1 MINOR fixed (MS-8 names the fence).
 - rust-reviewer (review, PR 3, 00285dfe): fix-then-ship. 1 MINOR fixed (a control's pattern for a function that is not there matched any report).
+- spec-reviewer (design, PR 4, 0949d15a): fix-then-ship. 3 MAJOR fixed here (no case for a constant; `io.isolate` bodies, now MS-11; the claim for a late second release),
+  3 MINOR fixed (cases for each row; the suites' text for status 3; the trap's report first). A prototype of the ledger stopped no program of the suites.
+- spec-reviewer (review, PR 4, eead83cb): fix-then-ship. 1 MAJOR: a real leak older than this PR, a queue that holds a `Sender` of its own channel (now MS-12,
+  `run/0099-queue-goes-with-last-receiver`); 2 MINOR: views left by a task that returned were not seen, and no seeded double release of a crossed value.
+- rust-reviewer (review, PR 4, eead83cb): ship. 1 MINOR: no deadline on the programs of `counts.rs`. All fixed in this PR.
+- spec-reviewer (review, PR 4 round 2, aa09d44f): ship. rust-reviewer (the same): ship.

@@ -43,6 +43,11 @@ impl<T> Slots<T> {
         self.held.get_mut(&id)
     }
 
+    /// The records held, in id order.
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.held.values_mut()
+    }
+
     /// Takes record `id` out. Only [`Slots::restore`] can bring it back.
     pub(crate) fn remove(&mut self, id: u32) -> Option<T> {
         self.held.remove(&(id as usize))

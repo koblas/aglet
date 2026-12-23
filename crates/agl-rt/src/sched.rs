@@ -388,6 +388,8 @@ pub(crate) mod run {
     use super::{Next, SplitMix64, Tasks, earlier};
     use crate::chan::{self, Chan, Wait};
     use crate::count::Drop;
+    #[cfg(agl_audit)]
+    use crate::count::ledger::{self, Ledger};
     use crate::sim::net::NetWait;
     use crate::sys::{alloc, die, err};
     use crate::view::View;
@@ -516,6 +518,9 @@ pub(crate) mod run {
         at: i32,
         /// What it waits for in [`super::State::Chan`].
         wait: Wait,
+        /// The counted objects that are its own.
+        #[cfg(agl_audit)]
+        ledger: Ledger,
     }
 
     #[repr(C)]
@@ -646,6 +651,8 @@ pub(crate) mod run {
             spawned: -1,
             at: -1,
             wait: Wait::None,
+            #[cfg(agl_audit)]
+            ledger: Ledger::new(),
         }
     }
 
@@ -1707,8 +1714,13 @@ pub(crate) mod run {
     /// the group at once and is its failure if the first.
     fn finish(t: *mut Task, trapped: bool) -> ! {
         let w = world();
-        // Those a trap left; a body that returned has freed its own.
-        crate::view::agl_rt_views_free(0);
+        // Those a trap left. A body that returned has freed its own, or the
+        // check below finds them.
+        if trapped {
+            crate::view::agl_rt_views_free(0);
+        }
+        #[cfg(agl_audit)]
+        check_ledger(t, trapped);
         races::give(t.cast());
         // SAFETY: the running task's record and its group's.
         unsafe {
@@ -1807,6 +1819,39 @@ pub(crate) mod run {
             leave_group(t);
             code
         }
+    }
+
+    /// The running task's ledger.
+    #[cfg(agl_audit)]
+    pub(crate) fn ledger() -> *const Ledger {
+        // SAFETY: the running task's record.
+        unsafe { &raw const (*world().running).ledger }
+    }
+
+    /// Ended task `t` released every value of its own, or the program ends
+    /// here (DOC-SPEC 15, requirement 4), once the report of the trap that
+    /// `t`, still running, ended in is written, if it did.
+    #[cfg(agl_audit)]
+    fn check_ledger(t: *mut Task, trapped: bool) {
+        let report = || {
+            if trapped {
+                crate::write_report();
+            }
+        };
+        // SAFETY: the caller's live record.
+        let t = unsafe { &*t };
+        t.ledger.check(report, || {
+            super::write_who(t.node.id, crate::sys::loc(t.spawned), &mut err);
+        });
+    }
+
+    /// `main` ended, with the globals and whatever else held values gone,
+    /// and its trap's report written: nothing may be left of its own, nor
+    /// of the program's.
+    #[cfg(agl_audit)]
+    pub(crate) fn check_ledgers() {
+        check_ledger(&raw mut world().main, false);
+        ledger::PROGRAM.check(|| {}, || err(b"the program"));
     }
 
     /// Where the running task's views start.

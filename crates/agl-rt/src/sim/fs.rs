@@ -16,9 +16,64 @@
 //! (design 846), which adds `5`, a call cut short while it waited; a real
 //! view's root holds its encoded place.
 
-use crate::sys::{alloc, free_raw, grow_raw};
+use blocks::{alloc, free_raw, grow_raw};
 use core::cmp::Ordering;
 use core::ptr::null_mut;
+
+/// The blocks the file system takes from libc itself, counted: they are no
+/// counted objects, so `live` does not see one that is never given back
+/// (#813). `AGL_RT_STATS` writes how many are held as `fs-live`.
+pub(crate) mod blocks {
+    use crate::sys;
+
+    #[cfg(not(test))]
+    static LIVE: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
+
+    // A unit test's own, as the tests run side by side.
+    #[cfg(test)]
+    std::thread_local! {
+        static LIVE: core::cell::Cell<i64> = const { core::cell::Cell::new(0) };
+    }
+
+    #[cfg(not(test))]
+    fn add(n: i64) {
+        LIVE.fetch_add(n, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[cfg(test)]
+    fn add(n: i64) {
+        LIVE.with(|c| c.set(c.get() + n));
+    }
+
+    /// How many blocks are held.
+    #[cfg(not(test))]
+    pub(crate) fn live() -> i64 {
+        LIVE.load(core::sync::atomic::Ordering::Relaxed)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn live() -> i64 {
+        LIVE.with(core::cell::Cell::get)
+    }
+
+    pub(super) fn alloc(n: usize) -> *mut u8 {
+        add(1);
+        sys::alloc(n)
+    }
+
+    pub(super) fn free_raw(p: *mut u8) {
+        add(-1);
+        sys::free_raw(p);
+    }
+
+    /// Block `p` of `old` bytes, or a new one for null, now of `n` bytes.
+    pub(super) fn grow_raw(p: *mut u8, old: usize, n: usize) -> *mut u8 {
+        if p.is_null() {
+            add(1);
+        }
+        sys::grow_raw(p, old, n)
+    }
+}
 
 const NOT_FOUND: i32 = 1;
 const DENIED: i32 = 2;
@@ -91,6 +146,45 @@ impl Buf {
         if !self.ptr.is_null() {
             free_raw(self.ptr);
         }
+    }
+}
+
+/// The bytes a writer was given so far, in a block of `cap`.
+struct Staged {
+    data: Buf,
+    cap: usize,
+}
+
+// reason: the entry points, which the unit tests lack, use the rest.
+#[cfg_attr(test, allow(dead_code))]
+impl Staged {
+    const EMPTY: Staged = Staged {
+        data: Buf::EMPTY,
+        cap: 0,
+    };
+
+    /// Adds `d` after the bytes held.
+    fn push(&mut self, d: &[u8]) {
+        let len = self.data.len;
+        let want = len.saturating_add(d.len());
+        if want > self.cap {
+            let cap = want.max(self.cap.saturating_mul(2));
+            self.data.ptr = grow_raw(self.data.ptr, self.cap, cap);
+            self.cap = cap;
+        }
+        // SAFETY: the block holds `cap >= want` bytes, `len` of them
+        // written; `d` does not overlap it.
+        unsafe { core::ptr::copy_nonoverlapping(d.as_ptr(), self.data.ptr.add(len), d.len()) };
+        self.data.len = want;
+    }
+
+    /// Moves the bytes out, slack and all: it holds none after this.
+    fn take(&mut self) -> Buf {
+        core::mem::replace(self, Staged::EMPTY).data
+    }
+
+    fn free(&mut self) {
+        self.take().free();
     }
 }
 
@@ -254,6 +348,18 @@ impl Table {
             ptr: null_mut(),
             len: 0,
             cap: 0,
+        }
+    }
+
+    /// Gives back every block of the table.
+    // reason: only `free_files`, which the unit tests lack, calls it there.
+    #[cfg_attr(test, allow(dead_code))]
+    fn free(self) {
+        for n in self.nodes() {
+            n.free();
+        }
+        if !self.ptr.is_null() {
+            free_raw(self.ptr.cast());
         }
     }
 
@@ -596,7 +702,10 @@ impl Shape {
 
 #[cfg(not(test))]
 pub(crate) mod entry {
-    use super::{Buf, Done, Fault, Lens, NOT_FOUND, Node, Path, Shape, Table, base_name, resolve};
+    use super::blocks::{alloc, free_raw};
+    use super::{
+        Buf, Done, Fault, Lens, NOT_FOUND, Node, Path, Shape, Staged, Table, base_name, resolve,
+    };
     use crate::Str;
     use crate::cap::EPOCH;
     use crate::count::{self, Drop, text_buf};
@@ -607,7 +716,7 @@ pub(crate) mod entry {
         FILL_ERR, FILL_NONE, Reader, Writer, agl_rt_reader_boxed, agl_rt_reader_package,
         agl_rt_writer_package,
     };
-    use crate::sys::{alloc, bytes, grow_raw, put_str};
+    use crate::sys::{bytes, put_str};
     use crate::view;
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, Ordering};
@@ -633,8 +742,19 @@ pub(crate) mod entry {
             unsafe { t.write(Table::new(EPOCH)) };
             FILES.store(t, Ordering::Relaxed);
         }
-        // SAFETY: made above or before, and never freed.
+        // SAFETY: made above or before; freed only once the program is over.
         unsafe { &mut *t }
+    }
+
+    /// The program is over: gives back the world's file system, so that
+    /// `fs-live` counts only what something forgot.
+    pub(crate) fn free_files() {
+        let t = FILES.swap(null_mut(), Ordering::Relaxed);
+        if !t.is_null() {
+            // SAFETY: the table `files` made, which nothing uses any more.
+            unsafe { t.read() }.free();
+            free_raw(t.cast());
+        }
     }
 
     /// Writes a new string holding a copy of `b` to `out`.
@@ -866,21 +986,12 @@ pub(crate) mod entry {
 
     // ---- file streams (design 782, decision ST-2) ----
 
-    /// A new counted object of `n` bytes, one owner, marked as the net
-    /// pipes' boxes are.
-    fn marked_obj(n: usize) -> *mut u8 {
-        let p = count::new_obj(n);
-        // SAFETY: a fresh block of at least 8 bytes.
-        unsafe { p.cast::<i64>().write(1 | count::SHARED) };
-        p
-    }
-
     /// The box `{ count, head }` of a file source or sink, followed by
     /// the `eb`-byte errors at `errs`, which it takes.
     pub(crate) fn boxed<T>(head: T, errs: *const u8, n: usize, eb: i64) -> *mut u8 {
         let eb = usize::try_from(eb).unwrap_or(0);
         let size = core::mem::size_of::<T>();
-        let b = marked_obj(8 + size + n * eb);
+        let b = count::new_marked(8 + size + n * eb);
         // SAFETY: a fresh block of the count, `head` and the errors.
         unsafe {
             b.add(8).cast::<T>().write(head);
@@ -911,8 +1022,7 @@ pub(crate) mod entry {
     /// and release one.
     #[repr(C)]
     struct FileOut {
-        staged: Buf,
-        cap: usize,
+        staged: Staged,
         at: Buf,
         shown: Buf,
         eb: i64,
@@ -999,18 +1109,7 @@ pub(crate) mod entry {
             return 0;
         }
         // SAFETY: the writer's live sink.
-        unsafe {
-            let (len, cap) = ((*o).staged.len, (*o).cap);
-            let want = len.saturating_add(d.len());
-            if want > cap {
-                let cap2 = want.max(cap.saturating_mul(2));
-                (*o).staged.ptr = grow_raw((*o).staged.ptr, cap, cap2);
-                (*o).cap = cap2;
-            }
-            let p = (*o).staged.ptr.add(len);
-            core::ptr::copy_nonoverlapping(d.as_ptr(), p, d.len());
-            (*o).staged.len = want;
-        }
+        unsafe { (*o).staged.push(d) };
         0
     }
 
@@ -1023,17 +1122,14 @@ pub(crate) mod entry {
             give_err(o, STOPPED, err)
         } else {
             // SAFETY: the writer's live sink.
-            let (at, shown, data) = unsafe { ((*o).at, (*o).shown, (*o).staged) };
+            let (at, shown) = unsafe { ((*o).at, (*o).shown) };
             match files().writable_file(at.get(), shown.get()) {
                 Ok(()) => {
-                    // The staged block moves into the file, slack and all:
-                    // the sink no longer holds it.
-                    files().publish(at.get(), data, now());
+                    // The staged block moves into the file: the sink no
+                    // longer holds it.
                     // SAFETY: the writer's live sink.
-                    unsafe {
-                        (*o).staged = Buf::EMPTY;
-                        (*o).cap = 0;
-                    }
+                    let data = unsafe { (*o).staged.take() };
+                    files().publish(at.get(), data, now());
                     0
                 }
                 Err(Fault(NOT_FOUND, _)) => give_err(o, GONE, err),
@@ -1122,8 +1218,7 @@ pub(crate) mod entry {
         let failed = r.is_err();
         let code = outcome(r, out, |at: Path| {
             let head = FileOut {
-                staged: Buf::EMPTY,
-                cap: 0,
+                staged: Staged::EMPTY,
                 at: Buf::of(&[at.get()]),
                 shown: Buf::of(&[shown]),
                 eb,
@@ -1428,5 +1523,31 @@ mod tests {
         t.publish(b"f", data, 1);
         assert_eq!(t.get(b"f").unwrap().data.ptr, data.ptr);
         assert_eq!(t.read(W, b"f", true).unwrap().get(), b"staged");
+    }
+
+    /// `fs-live` sees a buffer that nothing frees (#813).
+    #[test]
+    fn a_staged_buffer_is_counted_until_it_is_freed() {
+        let before = blocks::live();
+        let mut s = Staged::EMPTY;
+        s.push(b"staged");
+        s.push(&[b'x'; 100]);
+        assert_eq!(blocks::live() - before, 1);
+        assert_eq!(s.data.get().len(), 106);
+        s.free();
+        assert_eq!(blocks::live(), before);
+    }
+
+    #[test]
+    fn a_table_given_back_leaves_no_block() {
+        let before = blocks::live();
+        let mut t = Table::new(0);
+        t.make_dir(W, b"a", 1).unwrap();
+        t.write(W, b"a/f", b"x", 1).unwrap();
+        t.write(W, b"a/f", b"yy", 1).unwrap();
+        // The table's block, two keys and the file's data.
+        assert_eq!(blocks::live() - before, 4);
+        t.free();
+        assert_eq!(blocks::live(), before);
     }
 }

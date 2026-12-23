@@ -926,7 +926,7 @@ impl<'p> Module<'p> {
             let h = self.helper(helper::Helper::Release, &ty);
             let _ = write!(
                 body,
-                "  %d{id} = load i1, ptr @cd{id}\n  br i1 %d{id}, label %r{id}, label %n{id}\nr{id}:\n  call void {h}(ptr @cv{id})\n  br label %n{id}\nn{id}:\n"
+                "  %f{id} = load atomic i8, ptr @cd{id} acquire, align 1\n  %d{id} = icmp ne i8 %f{id}, 0\n  br i1 %d{id}, label %r{id}, label %n{id}\nr{id}:\n  call void {h}(ptr @cv{id})\n  br label %n{id}\nn{id}:\n"
             );
         }
         Ok(format!(

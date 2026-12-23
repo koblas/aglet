@@ -10,8 +10,9 @@
 //! - as a function returns, after its deferred calls, unless its result is
 //!   a capability, which leaves its views to the caller;
 //! - as a loop's next pass starts, so `break` and `continue` need nothing;
-//! - where `Io.isolate` catches a trap. A trap that goes on is some outer
-//!   catch point's or the end of its task, which frees what is left.
+//! - where `Io.isolate` catches a trap, and where a serve's handler does
+//!   (`agl_rt_handler_trapped`, back to none). A trap that goes on is some
+//!   outer catch point's or the end of its task, which frees what is left.
 //!
 //! A view made in a block that no loop repeats lives until its function
 //! returns: a frame holds at most one for each place that makes one, and

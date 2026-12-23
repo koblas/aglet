@@ -1,0 +1,87 @@
+module app
+
+import std.time
+
+// What `tests/counts.rs` breaks: each function below holds a list of two
+// strings, three counted values, and one release in its compiled form lets
+// go of them. `main` runs the way its argument names.
+
+fn holds(n: Int) -> Int {
+  let words = [f"a{n}", f"b{n}"]
+  return words.len()
+}
+
+fn dies(n: Int) -> Int {
+  let words = [f"a{n}", f"b{n}"]
+  assert n < 0, "dies"
+  return words.len()
+}
+
+fn waits(io: Io, n: Int) -> Result<Int, Cancelled> {
+  let words = [f"a{n}", f"b{n}"]
+  io.clock.sleep(time.ms(3600000))?
+  return Ok(words.len())
+}
+
+fn makes(n: Int) -> List<String> {
+  [f"a{n}", f"b{n}"]
+}
+
+fn takes(io: Io, n: Int) -> Int {
+  let words = io.group(fn(g) -> List<String> {
+    let t = g.spawn(fn(t) { makes(n) })
+    return t.join()
+  })
+  return words.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var way = ""
+  for a in args {
+    way = a
+  }
+  let n = args.len()
+  let got = match way {
+    "main" => holds(n),
+    "spawned" => io.group(fn(g) -> Int {
+      g.spawn(fn(t) { holds(n) })
+        .join()
+    }),
+    "trapped" => io.group(fn(g) -> Int {
+      g.spawn(fn(t) { dies(n) })
+        .join()
+    }),
+    "isolated" => io.group(fn(g) -> Int {
+      let t = g.spawn(fn(t) {
+        match t.isolate(fn(inner) -> Int { dies(n) }) {
+          Ok(v) => v,
+          Err(_) => 0,
+        }
+      })
+      return t.join()
+    }),
+    "cancelled" => io.group(fn(g) -> Result<Int, Cancelled> {
+      let t = g.spawn(fn(t) { waits(t, n) })
+      g.io.clock.sleep(time.ms(1))?
+      t.cancel()
+      return Ok(0)
+    })?,
+    "crossed" => takes(io, n),
+    "viewed" => narrows(io, n),
+    "views" => io.group(fn(g) -> Int {
+      g.spawn(fn(t) { narrows(t, n) })
+        .join()
+    }),
+    _ => 0,
+  }
+  io.console.print(f"{way} {got}")?
+  return Ok(())
+}
+
+// Makes two views, which one call in its compiled form frees.
+fn narrows(io: Io, n: Int) -> Int {
+  match io.fs.dir(f"d{n}").read_only().read_string("nope") {
+    Ok(s) => s.len(),
+    Err(_) => 0,
+  }
+}

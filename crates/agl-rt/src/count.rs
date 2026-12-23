@@ -9,9 +9,13 @@
 //! (BK-21). The counters behind `AGL_RT_STATS` live here (BK-20): `live`
 //! objects, `copies` made because a buffer or node was shared, every
 //! `alloc`, and the `tasks` whose records are held, with their peak
-//! (design 926). With the stats on, a freed object is quarantined, its count
-//! poisoned and its memory never reused, so a retain or release of it is
-//! a count error rather than a write into reused memory.
+//! (design 926). With the stats on, a freed object is quarantined: held
+//! back, its count poisoned. A retain or release of it is a count error
+//! until the quarantine is full and lets it go; after that it may go unseen.
+//!
+//! A debug build's runtime (`agl_audit`) also keeps a [`ledger`] for each
+//! task and one for the program, checked as each ends (design 940, PR 4).
+//! It always quarantines, but few objects when the stats are off.
 
 use crate::{races, sys};
 use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering};
@@ -45,6 +49,124 @@ static VIEWS: AtomicI64 = AtomicI64::new(0);
 static VIEWS_PEAK: AtomicI64 = AtomicI64::new(0);
 static CHECKED: AtomicBool = AtomicBool::new(false);
 
+/// Whose each counted object is (DOC-SPEC 15, "Memory safety is a property
+/// of the runtime", requirement 4; design 940, MS-3): the task's that made
+/// it, until another task may reach it, and from then on the program's. A
+/// ledger is how many objects are its owner's, and must be zero when the
+/// owner ends. An object names its ledger in a head before its count word.
+#[cfg(all(agl_audit, not(test)))]
+pub(crate) mod ledger {
+    use crate::sys::err;
+    use core::sync::atomic::{AtomicI64, AtomicPtr, Ordering};
+
+    pub(super) const ON: bool = true;
+
+    /// The bytes of the head, which keep the alignment of the block.
+    pub(super) const HEAD: usize = 16;
+
+    /// How many counted objects belong to a task, or to the program.
+    pub(crate) struct Ledger(AtomicI64);
+
+    /// The program's: what two tasks may reach, or what outlives its task.
+    pub(crate) static PROGRAM: Ledger = Ledger::new();
+
+    impl Ledger {
+        pub(crate) const fn new() -> Ledger {
+            Ledger(AtomicI64::new(0))
+        }
+
+        /// The ledger's owner has ended: if a value is still its, says so,
+        /// `who` first, and ends the program with status 3 (MS-9).
+        /// `before` writes what must come before that line.
+        pub(crate) fn check(&self, before: impl FnOnce(), who: impl FnOnce()) {
+            let n = self.0.load(Ordering::Relaxed);
+            if n == 0 {
+                return;
+            }
+            before();
+            err(b"agl: count error: ");
+            who();
+            err(b" ended with ");
+            crate::sched::number(n.unsigned_abs(), &mut err);
+            err(if n == 1 { b" value" } else { b" values" });
+            err(b" not released\n");
+            crate::sys::die(3)
+        }
+    }
+
+    /// The ledger that object `p` names.
+    fn named<'a>(p: *mut u8) -> &'a AtomicPtr<Ledger> {
+        // SAFETY: callers pass an object `enter` gave, after its head.
+        unsafe { AtomicPtr::from_ptr(block(p).cast()) }
+    }
+
+    /// Adds `n` to the ledger at `l`.
+    fn add(l: *const Ledger, n: i64) {
+        // SAFETY: the program's, or a task's whose record lives: it ends
+        // with no object that names it.
+        unsafe { (*l).0.fetch_add(n, Ordering::Relaxed) };
+    }
+
+    /// The new object in `block`, the running task's.
+    pub(super) fn enter(block: *mut u8) -> *mut u8 {
+        // SAFETY: a fresh block of the head and the object.
+        let p = unsafe { block.add(HEAD) };
+        let l = crate::sched::run::ledger();
+        named(p).store(l.cast_mut(), Ordering::Relaxed);
+        add(l, 1);
+        p
+    }
+
+    /// Object `p` is freed.
+    pub(super) fn leave(p: *mut u8) {
+        add(named(p).load(Ordering::Relaxed), -1);
+    }
+
+    /// Another task may reach live object `p`, or it outlives its task: it
+    /// is the program's from now on.
+    pub(crate) fn to_program(p: *mut u8) {
+        leave(p);
+        named(p).store((&raw const PROGRAM).cast_mut(), Ordering::Relaxed);
+        add(&raw const PROGRAM, 1);
+    }
+
+    /// The block that holds object `p`.
+    pub(crate) fn block(p: *mut u8) -> *mut u8 {
+        // SAFETY: as for `named`.
+        unsafe { p.sub(HEAD) }
+    }
+}
+
+/// No ledger: an object is its block, and nothing is counted.
+#[cfg(not(all(agl_audit, not(test))))]
+pub(crate) mod ledger {
+    pub(super) const ON: bool = false;
+
+    pub(super) const HEAD: usize = 0;
+
+    #[inline(always)]
+    pub(super) fn enter(block: *mut u8) -> *mut u8 {
+        block
+    }
+
+    #[inline(always)]
+    pub(super) fn leave(_p: *mut u8) {}
+
+    #[inline(always)]
+    pub(crate) fn to_program(_p: *mut u8) {}
+
+    #[inline(always)]
+    pub(crate) fn block(p: *mut u8) -> *mut u8 {
+        p
+    }
+}
+
+/// The bytes of live object `p`, as libc gave them.
+#[cfg(agl_sanitize_thread)]
+pub(crate) fn size(p: *mut u8) -> usize {
+    sys::block_size(ledger::block(p)).saturating_sub(ledger::HEAD)
+}
+
 /// The worklist of objects whose last owner went.
 static WORK: Stack<Item> = Stack::new();
 static DRAINING: AtomicBool = AtomicBool::new(false);
@@ -63,9 +185,13 @@ pub(crate) fn check() {
 
 /// The counters `AGL_RT_STATS` writes, each beside its name's place in
 /// `lib.rs`'s `STAT_NAMES`: `live`, `copies`, `allocs`, `tasks`,
-/// `tasks-peak` and `views-peak`.
-pub(crate) fn stats() -> [i64; 6] {
-    [&LIVE, &COPIES, &ALLOCS, &TASKS, &TASKS_PEAK, &VIEWS_PEAK].map(|n| n.load(Ordering::Relaxed))
+/// `tasks-peak`, `views-peak` and `fs-live`.
+pub(crate) fn stats() -> [i64; 7] {
+    let [live, copies, allocs, tasks, tasks_peak, views_peak] =
+        [&LIVE, &COPIES, &ALLOCS, &TASKS, &TASKS_PEAK, &VIEWS_PEAK]
+            .map(|n| n.load(Ordering::Relaxed));
+    let fs_live = crate::sim::fs::blocks::live();
+    [live, copies, allocs, tasks, tasks_peak, views_peak, fs_live]
 }
 
 /// One more in `now`, whose most yet is `peak`. One worker makes and frees
@@ -112,9 +238,19 @@ pub(crate) fn task_gone() {
 pub(crate) fn new_obj(n: usize) -> *mut u8 {
     #[cfg(test)]
     held();
-    let p = sys::alloc(n.max(8));
+    let p = ledger::enter(sys::alloc(n.max(8).saturating_add(ledger::HEAD)));
     LIVE.fetch_add(1, Ordering::Relaxed);
     ALLOCS.fetch_add(1, Ordering::Relaxed);
+    p
+}
+
+/// A new counted object of `n` bytes that tasks share from the start: one
+/// owner, marked, and the program's.
+pub(crate) fn new_marked(n: usize) -> *mut u8 {
+    let p = new_obj(n);
+    // SAFETY: a fresh object of at least 8 bytes.
+    unsafe { p.cast::<i64>().write(1 | SHARED) };
+    ledger::to_program(p);
     p
 }
 
@@ -130,22 +266,31 @@ pub(crate) fn free_obj(p: *mut u8) {
     held();
     LIVE.fetch_sub(1, Ordering::Relaxed);
     races::freed(p);
+    ledger::leave(p);
+    let block = ledger::block(p);
+    // A debug build holds back a few freed objects with the stats off too.
+    let checked = CHECKED.load(Ordering::Relaxed);
     // The sanitizer's own quarantine also sees a read of what is freed.
-    if CHECKED.load(Ordering::Relaxed) && !cfg!(agl_sanitize) {
+    if (checked || ledger::ON) && !cfg!(agl_sanitize) {
         // SAFETY: `p` is a live object; its count word is dead now.
         unsafe { p.cast::<i64>().write(POISON) };
-        quarantine(p);
+        let (objects, bytes) = if checked {
+            (QUARANTINE_OBJECTS, QUARANTINE_BYTES)
+        } else {
+            (1 << 10, 1 << 20)
+        };
+        hold_back(block, sys::block_size(block), objects, bytes);
     } else {
-        sys::free_raw(p);
+        sys::free_raw(block);
     }
 }
 
-/// How many freed objects the checked mode holds at most.
+/// How many freed objects the quarantine holds at most, with the stats on.
 const QUARANTINE_OBJECTS: usize = 1 << 16;
-/// How many bytes the checked mode holds at most.
+/// How many bytes it holds at most, with the stats on.
 const QUARANTINE_BYTES: usize = 256 << 20;
 
-/// The quarantine: a ring of the most recently freed objects, oldest at
+/// The quarantine: a ring of the blocks of the most recently freed objects, oldest at
 /// `Q_HEAD`, `Q_LEN` of them, `Q_BYTES` in all.
 static RING: [AtomicPtr<u8>; QUARANTINE_OBJECTS] =
     [const { AtomicPtr::new(core::ptr::null_mut()) }; QUARANTINE_OBJECTS];
@@ -153,15 +298,10 @@ static Q_HEAD: AtomicUsize = AtomicUsize::new(0);
 static Q_LEN: AtomicUsize = AtomicUsize::new(0);
 static Q_BYTES: AtomicUsize = AtomicUsize::new(0);
 
-/// Holds freed object `p` back from libc, so that a retain or release of
-/// it finds the poisoned count; past the object or byte bound the oldest
-/// held object is really freed, so a long run's memory stays bounded.
-fn quarantine(p: *mut u8) {
-    hold_back(p, sys::block_size(p), QUARANTINE_OBJECTS, QUARANTINE_BYTES);
-}
-
-/// [`quarantine`] of `p`, `size` bytes, holding at most `objects` (no
-/// more than the ring's length) and `bytes`.
+/// Holds back from libc block `p` of a freed object, `size` bytes, so that
+/// a retain or release of the object finds the poisoned count. Past
+/// `objects` (no more than the ring's length) or `max_bytes` the oldest
+/// block held is really freed, so a long run's memory stays bounded.
 fn hold_back(p: *mut u8, size: usize, objects: usize, max_bytes: usize) {
     let objects = objects.min(QUARANTINE_OBJECTS);
     loop {
@@ -231,10 +371,13 @@ pub(crate) fn marked(p: *mut u8) -> bool {
 }
 
 /// Marks new object `p`, one owner, when `from` is marked: a buffer
-/// that replaces marked storage stays marked.
+/// that replaces marked storage stays marked, and is the program's.
 pub(crate) fn carry(from: *mut u8, p: *mut u8) {
-    if marked(from) && !races::seeded(b"unmarked-copy") {
-        word(p).fetch_or(SHARED, Ordering::Relaxed);
+    if marked(from) {
+        ledger::to_program(p);
+        if !races::seeded(b"unmarked-copy") {
+            word(p).fetch_or(SHARED, Ordering::Relaxed);
+        }
     }
 }
 
@@ -323,7 +466,8 @@ struct Mark {
 /// storage with another owner is marked. `whole` marks every object
 /// reached. A drop function walks its object: in the walk its releases
 /// drop nothing. Static and marked objects are not walked; everything a
-/// marked object reaches is marked already. In constant stack.
+/// marked object reaches is marked already. Each object walked is the
+/// program's from now on ([`ledger`]). In constant stack.
 ///
 /// One worker: the walk is the worker's, and nothing switches inside it.
 pub(crate) fn cross(whole: bool, visit: impl FnOnce()) {
@@ -349,6 +493,7 @@ fn reach(p: *mut u8, walk: Drop) {
         _ => sys::count_error(),
     }
     let whole = (WHOLE.load(Ordering::Relaxed) || c > 1) && !races::seeded(b"unmarked");
+    ledger::to_program(p);
     races::read(p);
     if whole {
         races::write(p);

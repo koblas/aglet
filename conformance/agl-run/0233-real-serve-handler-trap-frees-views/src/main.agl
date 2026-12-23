@@ -1,0 +1,85 @@
+module app
+
+import std.http
+import std.net
+import std.stream
+import std.time
+
+// A handler of `net.serve` and of `http.serve` under the real `Io` narrows
+// a capability and traps. Its task goes on to return, and a build frees
+// the views the trap left (design 926, Part E; design 940, MS-9). No port
+// is printed.
+fn narrow(io: Io, n: Int) -> Int {
+  let there = io.fs.dir(f"no-such-dir-{n}").read_only().stat("f").is_ok()
+  assert there, "narrow"
+  return n
+}
+
+// Traps before it splits its connection, so the peer always reads a reset.
+fn on_conn(io: Io, c: take net.Conn) {
+  io.log.info(f"{narrow(io, 1)}")
+  c.reader().close()
+}
+
+fn on_request(io: Io, req: http.Request) -> http.Response {
+  http.text(200, f"{req.url} {narrow(io, 2)}")
+}
+
+// Ends a listener's life here (RS-11).
+fn release(l: take net.Listener) {}
+
+// `http.get`, again every 10 ms while nothing listens yet, at most
+// `tries` times: `serve` binds inside its task (AR-59).
+fn get_when_up(io: Io, url: String, tries: Int) -> Result<String, Cancelled> {
+  match http.get(io.net, url) {
+    Err(http.Connect(net.Refused)) => {
+      if tries > 1 {
+        io.clock.sleep(time.ms(10))?
+        return get_when_up(io, url, tries - 1)
+      }
+      return Ok("refused")
+    },
+    Err(http.Connect(net.Reset)) => return Ok("reset"),
+    _ => return Ok("other"),
+  }
+}
+
+// How the read of a connection whose handler trapped ends.
+fn connects(io: Io, l: take net.Listener, port: net.Port) -> Result<String, net.Error | Cancelled> {
+  io.group(fn(g) -> Result<String, net.Error | Cancelled> {
+    let server = g.spawn(fn(t) { net.serve(t, take l, on_conn) })
+    let c = g.io.net.connect(host: "127.0.0.1", port: port)?
+    let r = c.reader()
+    let got = match r.read_all(max: 10) {
+      Ok(b) => f"{b.len()} bytes",
+      Err(stream.Net(net.Reset)) => "reset",
+      Err(_) => "other",
+    }
+    r.close()
+    server.cancel()
+    return Ok(got)
+  })
+}
+
+fn requests(io: Io, port: net.Port) -> Result<String, Cancelled> {
+  io.group(fn(g) -> Result<String, Cancelled> {
+    let server = g.spawn(fn(t) {
+      http.serve(t, host: "127.0.0.1", port: port, handler: on_request)
+    })
+    let got = get_when_up(g.io, f"http://127.0.0.1:{port}/x", 100)?
+    server.cancel()
+    return Ok(got)
+  })
+}
+
+// Each port is one the host picked (AR-71).
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
+  let first = io.net.listen(host: "127.0.0.1", port: 0)?
+  let at = first.port()
+  io.console.print(f"net {connects(io, take first, at)?}")?
+  let second = io.net.listen(host: "127.0.0.1", port: 0)?
+  let port = second.port()
+  release(take second)
+  io.console.print(f"http {requests(io, port)?}")?
+  return Ok(())
+}

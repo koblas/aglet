@@ -106,11 +106,16 @@ fn inc(n: *mut u8) {
     count::retain(n);
 }
 
-/// The count of a node a change makes, one owner. `marked` throughout a
+/// The count of node `n`, which a change makes, one owner. `marked` throughout a
 /// change: the tree it writes is marked (GT-7), so a node the change makes
-/// or copies is linked into marked storage and is marked too.
-fn one(marked: bool) -> i64 {
-    if marked { 1 | count::SHARED } else { 1 }
+/// or copies is linked into marked storage and is marked too, and the
+/// program's.
+fn one(n: *mut u8, marked: bool) -> i64 {
+    if !marked {
+        return 1;
+    }
+    count::ledger::to_program(n);
+    1 | count::SHARED
 }
 
 fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
@@ -242,7 +247,7 @@ fn writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     // SAFETY: both hold `size` bytes, the count first.
     unsafe { core::ptr::copy_nonoverlapping(n.add(from), c.add(from), size - from) };
     let nc = node(c);
-    nc.count = one(marked);
+    nc.count = one(c, marked);
     inc(nc.left);
     inc(nc.right);
     if let Some(r) = d.retain {
@@ -259,7 +264,7 @@ fn fresh(d: &Desc, e: *const u8, marked: bool) -> *mut u8 {
     // SAFETY: `n` holds an entry after the node fields.
     unsafe { core::ptr::copy_nonoverlapping(e, entry(n), esize(d)) };
     let nn = node(n);
-    nn.count = one(marked);
+    nn.count = one(n, marked);
     nn.left = core::ptr::null_mut();
     nn.right = core::ptr::null_mut();
     nn.height = 1;

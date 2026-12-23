@@ -109,6 +109,8 @@ impl Chan {
     /// A record with no ends and no references yet.
     pub(crate) fn make(id: u64, cap: usize, size: usize, release: Drop) -> *mut Chan {
         let c: *mut Chan = count::new_obj(core::mem::size_of::<Chan>()).cast();
+        // Its ends may be other tasks', and a timer may outlive them all.
+        count::ledger::to_program(c.cast());
         let cap = cap.max(1);
         let room = cap.min(FIRST_ROOM);
         let buf = sys::alloc(room * size.max(1));
@@ -263,7 +265,9 @@ impl Chan {
         true
     }
 
-    /// Releases every queued message, oldest first; none is left.
+    /// Releases every queued message, oldest first; none is left. One may
+    /// hold a `Sender` of this channel, which goes after this returns: the
+    /// release that called here drains what it finds later (BK-21).
     pub(crate) fn drop_queued(&mut self) {
         while self.len > 0 {
             let m = self.at(self.head);
@@ -330,7 +334,7 @@ pub(crate) fn unhold(c: *mut Chan) {
 
 /// A new end of channel `c`, one owner, marked: ends cross tasks.
 pub(crate) fn end(c: *mut Chan, sender: bool) -> *mut End {
-    let e: *mut End = count::new_obj(core::mem::size_of::<End>()).cast();
+    let e: *mut End = count::new_marked(core::mem::size_of::<End>()).cast();
     hold(c);
     // SAFETY: a fresh block the size of an `End`; `c` is live.
     unsafe {
@@ -355,7 +359,10 @@ pub(crate) fn chan_of(e: *const End) -> *mut Chan {
 }
 
 /// The last owner of end `e` went: one `Sender` (or `Receiver`) fewer
-/// on its channel. The count module frees `e` after.
+/// on its channel. What is queued goes with the last `Receiver`, as no one
+/// can take it, and nothing is queued after: a message may hold a `Sender`
+/// of this channel, and neither may keep the other (DOC-SPEC 10, "No
+/// cycles"; MS-12). The count module frees `e` after.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
     let e: *mut End = e.cast();
@@ -372,6 +379,7 @@ pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
             if (*c).no_receiver() {
                 (*c).to_send.wake();
                 stop_timer(c);
+                (*c).drop_queued();
             }
         }
     }
@@ -549,7 +557,7 @@ fn put_value(c: *mut Cell, v: *const u8) {
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_locked(v: *const u8, size: i64, release: Drop) -> *mut Cell {
     let size = usize::try_from(size).unwrap_or(0);
-    let c: *mut Cell = count::new_obj(core::mem::size_of::<Cell>() + size).cast();
+    let c: *mut Cell = count::new_marked(core::mem::size_of::<Cell>() + size).cast();
     // SAFETY: a fresh block of a head and `size` bytes.
     unsafe {
         c.write(Cell {
@@ -1050,6 +1058,34 @@ mod tests {
             5 + 6 + 7 + 8,
             "each message left released once, at the last end"
         );
+    }
+
+    /// Releases a message that is a `Sender`.
+    extern "C" fn sender_release(m: *mut u8) {
+        // SAFETY: a queued `Sender`.
+        count::release(unsafe { *m.cast::<*mut u8>() }, Some(agl_rt_end_drop));
+    }
+
+    #[test]
+    fn a_queue_of_its_own_senders_goes_with_the_last_receiver() {
+        let _serial = crate::count::serial();
+        let live = || count::stats()[0];
+        let before = live();
+        let c = Chan::make(0, 4, 8, Some(sender_release));
+        let (tx, rx) = (end(c, true), end(c, false));
+        count::retain(tx.cast());
+        for _ in 0..2 {
+            // SAFETY: the ends keep the record.
+            unsafe { (*c).push((&raw const tx).cast()) };
+        }
+        count::retain(tx.cast());
+        count::release(rx.cast(), Some(agl_rt_end_drop));
+        // SAFETY: `tx` keeps the record.
+        let ch = unsafe { &*c };
+        assert_eq!((ch.len, ch.senders, ch.refs), (0, 1, 1), "`tx` is left");
+        assert!(ch.send_closed());
+        count::release(tx.cast(), Some(agl_rt_end_drop));
+        assert_eq!(live(), before, "the last `Sender` frees the record");
     }
 
     #[test]

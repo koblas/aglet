@@ -1161,10 +1161,12 @@ pub extern "C" fn agl_rt_caught(
 /// A `net.serve` handler trapped (DOC-SPEC 9, NS-5; `agl-interp`
 /// `served`): writes the `Log` line `agl run` writes, `trap` as
 /// `<Kind>: <message>` and `at` the trap's location, then drops the
-/// report, as [`agl_rt_caught`] does.
+/// report, as [`agl_rt_caught`] does. The task goes on to return, so the
+/// views the handler left go here: it ran nothing else.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_handler_trapped() {
+    view::agl_rt_views_free(0);
     let t = Held::read();
     let n = t.kind.len() + 2 + t.msg.len();
     let buf = sys::alloc(n);
@@ -1544,11 +1546,16 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
         let status = agl_program_main();
         agl_release_globals();
         sched::run::drop_timers();
-        // Those a trap left; `main` itself has none left on return.
-        view::agl_rt_views_free(0);
+        // Those a trap left. A `main` that returned has freed its own, or
+        // the check below finds them.
+        if status == 101 {
+            view::agl_rt_views_free(0);
+        }
         status
     };
     write_report();
+    #[cfg(agl_audit)]
+    sched::run::check_ledgers();
     STATUS.store(i64::from(status), Ordering::Relaxed);
     races::ends();
     core::ptr::null_mut()
@@ -1643,13 +1650,14 @@ fn stats_from_env() {
 
 /// The names of the counters [`count::stats`] gives, in its order.
 #[cfg(not(test))]
-const STAT_NAMES: [&[u8]; 6] = [
+const STAT_NAMES: [&[u8]; 7] = [
     b"live",
     b"copies",
     b"allocs",
     b"tasks",
     b"tasks-peak",
     b"views-peak",
+    b"fs-live",
 ];
 
 /// Writes the counters to the `AGL_RT_STATS` file, a `name N` line each,
@@ -1665,6 +1673,7 @@ fn write_stats() {
     if fd < 0 {
         return;
     }
+    sim::fs::entry::free_files();
     for (name, v) in STAT_NAMES.into_iter().zip(count::stats()) {
         let mut buf = [0u8; 24];
         let at = decimal(v.unsigned_abs(), v < 0, &mut buf);

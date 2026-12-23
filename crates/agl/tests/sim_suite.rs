@@ -10,7 +10,8 @@
 //! `Options::simulate`) runs with only `PATH` and `AGL_PROBE` in its
 //! environment, which the simulated `Io` must hide, and a line waiting on
 //! standard input, which it must never read (SIM-11), and is compared with
-//! the same files; it never writes them.
+//! the same files; it never writes them. Its counts must balance (BK-20),
+//! and be what the case's `build-stats` file names, if it has one.
 //!
 //! `conformance/run/build-skip` lists, one `name reason` a line, the cases
 //! the link refuses: each must be refused with `is not compiled yet`, and
@@ -22,6 +23,11 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
+// reason: the other suites share more of it.
+#[allow(dead_code)]
+mod common;
+
+use common::counts::count_failure;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -74,11 +80,7 @@ const DEADLINE: Duration = Duration::from_secs(30);
 /// When `cmd`'s standard input is a pipe, [`HOST_LINE`] is written to it
 /// and the pipe closed.
 fn output_within(mut cmd: Command) -> Option<Output> {
-    let mut child = cmd
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn");
+    let mut child = common::spawn(cmd.stdout(Stdio::piped()).stderr(Stdio::piped()));
     if let Some(mut w) = child.stdin.take() {
         // The program may end before it is written: a broken pipe is fine.
         let _ = w.write_all(HOST_LINE);
@@ -208,7 +210,7 @@ enum Run {
 /// environment, which the simulated `Io` must hide, and [`HOST_LINE`] on
 /// standard input, which it must never read. The counters go to a file
 /// beside `trace`, never stdout or stderr (BK-20). Gives the output and
-/// what [`leak`] finds wrong with the counts.
+/// that file.
 fn build_and_run(
     prog: &agl_ir::Program,
     limits: agl_interp::Limits,
@@ -216,7 +218,7 @@ fn build_and_run(
     exe: &Path,
     trace: &Path,
     args: &[String],
-) -> Result<(Output, Option<String>), Run> {
+) -> Result<(Output, PathBuf), Run> {
     let _ = std::fs::remove_file(trace);
     let opts = agl_llvm::Options {
         simulate: Some(agl_llvm::Simulate {
@@ -236,8 +238,7 @@ fn build_and_run(
         .env("AGL_RT_STATS", &stats)
         .stdin(Stdio::piped());
     let out = output_within(cmd).ok_or(Run::Timeout)?;
-    let leaked = leak(&out, &stats);
-    Ok((out, leaked))
+    Ok((out, stats))
 }
 
 /// Runs `case` in the interpreter (blessing its files with `update`),
@@ -304,8 +305,9 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
             failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
             return failures;
         }
-        (Ok((out, leaked)), false) => {
-            if let Some(why) = leaked {
+        (Ok((out, stats)), false) => {
+            let want = std::fs::read_to_string(case.join("build-stats")).unwrap_or_default();
+            if let Some(why) = count_failure(&out, &stats, &want) {
                 failures.push(format!("{name} (compiled): {why}"));
             }
             out
@@ -319,37 +321,6 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
     ];
     compare(case, name, "compiled", &got, &mut failures);
     failures
-}
-
-/// What is wrong with the counts of a built program's run, as
-/// `build_suite` checks them (BK-20): a count error (status 3), or, on a
-/// normal exit (0 or 1) or an unwound trap (101), a `live` count other
-/// than zero in `stats`. The runtime's direct exits (out of memory, native
-/// stack, deadlock) write no stats file and are not checked.
-fn leak(ran: &Output, stats: &Path) -> Option<String> {
-    let status = ran.status.code().unwrap_or(-1);
-    let stderr = String::from_utf8_lossy(&ran.stderr);
-    if status == 3 || stderr.contains("agl: count error") {
-        return Some("a count reached zero twice (`agl: count error`)".into());
-    }
-    let direct_exit = status == 101
-        && !stats.exists()
-        && (stderr.contains("agl: out of memory")
-            || stderr.contains("agl: stack overflow")
-            || stderr.contains(": deadlock: no task can run\n"));
-    if !matches!(status, 0 | 1 | 101) || direct_exit {
-        return None;
-    }
-    let text = std::fs::read_to_string(stats).unwrap_or_default();
-    let live = text
-        .lines()
-        .find_map(|l| l.strip_prefix("live "))
-        .and_then(|n| n.trim().parse::<i64>().ok());
-    match live {
-        None => Some(format!("no `live` line in {}", stats.display())),
-        Some(0) => None,
-        Some(n) => Some(format!("{n} allocations live at exit, want 0")),
-    }
 }
 
 /// A simulated `main` whose native stack runs out (`on_fault`) still
@@ -508,7 +479,7 @@ fn run_example(name: &str, pkg: &Path, want_out: &str, want_exit: i64) -> Vec<St
         &end.stderr,
     );
     let (exe, trace) = (pkg.join("prog"), pkg.join("trace.json"));
-    let (out, leaked) = match build_and_run(&prog, report.limits, 0, &exe, &trace, &[]) {
+    let (out, stats) = match build_and_run(&prog, report.limits, 0, &exe, &trace, &[]) {
         Ok(ran) => ran,
         Err(Run::Link(line)) => {
             failures.push(format!("{name}: the build failed: {line}"));
@@ -525,7 +496,7 @@ fn run_example(name: &str, pkg: &Path, want_out: &str, want_exit: i64) -> Vec<St
         i64::from(out.status.code().unwrap_or(-1)),
         &String::from_utf8_lossy(&out.stderr),
     );
-    if let Some(why) = leaked {
+    if let Some(why) = count_failure(&out, &stats, "") {
         failures.push(format!("{name} (compiled): {why}"));
     }
     failures

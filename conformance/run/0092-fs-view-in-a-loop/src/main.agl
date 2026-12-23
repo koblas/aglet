@@ -1,0 +1,30 @@
+module app
+
+import std.fs
+import std.stream
+
+// A narrowed `Fs` made on each pass goes at the end of the pass, so there
+// is one at a time (`build-stats`), and a writer that an error drops before
+// `finish` leaves no staged bytes behind (DOC-SPEC 13, "Files and network").
+fn forgets(io: Io) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = io.fs.create("d/never")?
+  w.write_string("staged")?
+  w.flush()?
+  let _ = io.fs.read_string("d/missing")?
+  w.finish()?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d")?
+  for _ in 0..<1000 {
+    io.fs.dir("d").write_string("x", content: "x")?
+  }
+  match forgets(io) {
+    Ok(_) => io.console.print("finished")?,
+    Err(_) => io.console.print("left behind")?,
+  }
+  let kept = io.fs.list("d")?
+  io.console.print(f"{kept.len()}")?
+  return Ok(())
+}

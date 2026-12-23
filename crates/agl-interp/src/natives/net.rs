@@ -1300,6 +1300,40 @@ mod tests {
         Ok(())
     }
 
+    // What waits in a pipe or a backlog is some reader's or listener's to
+    // take while that lives, and goes with it, though the writer is left.
+    #[test]
+    fn a_sweep_empties_only_a_pipe_whose_reader_went() -> Result<(), &'static str> {
+        let mut w = World::new(0);
+        let (tx, rx) = pipe(&mut w).map_err(|_| "pipe")?;
+        let backlog = w.new_chan().map_err(|_| "chan")?;
+        let listener = Arc::new(End { chan: backlog });
+        chan(&mut w, Weak::new(), Arc::downgrade(&listener));
+        w.sched
+            .chan(tx.tx.chan)
+            .map_err(|_| "chan")?
+            .push_bytes(vec![7; 3]);
+        w.sched
+            .chan(backlog)
+            .map_err(|_| "chan")?
+            .buf
+            .push_back(Value::Unit);
+        let queued = |w: &mut World| {
+            // So that the sweep looks.
+            drop(End { chan: backlog });
+            w.sweep();
+            [tx.tx.chan, backlog].map(|c| w.sched.chans.get(c as usize).map(|c| c.buf.len()))
+        };
+        assert_eq!(queued(&mut w), [Some(1), Some(1)]);
+        drop(rx);
+        assert_eq!(queued(&mut w), [Some(0), Some(1)]);
+        let c = w.sched.chan(tx.tx.chan).map_err(|_| "chan")?;
+        assert_eq!(c.bytes, held(c));
+        drop(listener);
+        assert_eq!(queued(&mut w), [Some(0), None]);
+        Ok(())
+    }
+
     fn held(c: &Chan) -> usize {
         c.buf
             .iter()

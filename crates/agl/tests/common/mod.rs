@@ -1,5 +1,6 @@
 //! What `run_suite` and `build_suite` share.
 
+pub mod counts;
 pub mod tls;
 
 use std::io::ErrorKind;

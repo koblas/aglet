@@ -179,6 +179,15 @@ for a; do
 			# A closure is private: with no symbol, a report gives it the
 			# name of the function before it.
 			sed 's/^define private /define internal /' "$a.san.ll" >"$a.named.ll" && mv "$a.named.ll" "$a.san.ll" || exit 1
+			# A task ignores ordering, that of the flag of a module constant
+			# too. So a releasing store and an acquiring load of one say so
+			# to the runtime; one with a weaker order says nothing.
+			awk '
+				/^  store atomic i8 1, ptr @cd[0-9]+ release,/ { print "  call void @agl_rt_race_give(ptr " $6 ")" }
+				{ print }
+				/^  %f[0-9]* = load atomic i8, ptr @cd[0-9]+ acquire,/ { print "  call void @agl_rt_race_take(ptr " $7 ")" }
+				END { print "declare void @agl_rt_race_give(ptr)\ndeclare void @agl_rt_race_take(ptr)" }
+			' "$a.san.ll" >"$a.flags.ll" && mv "$a.flags.ll" "$a.san.ll" || exit 1
 			printf '@agl_sanitize_tasks = constant [%d x i8] c"%s\\00"\n' $((${#tasks} + 1)) "$tasks" >>"$a.san.ll"
 		fi
 		"$clang" -w -O0 -c "-fsanitize=$kind" "$a.san.ll" -o "$a.san.o" || exit 1
@@ -388,7 +397,7 @@ END
 	compiled agl-run/1068-build-locked-trap-in-task trap
 	control no-bug none seeded none routes
 	control no-bug-trap none trapped seeded none trap
-	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached sorted; do
+	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached sorted constant; do
 		control "no-bug-$name" none seeded none routes "$name"
 	done
 
@@ -405,6 +414,7 @@ END
 	route unmarked-into heaped
 	route unmarked-into cached
 	route unmarked-into sorted
+	route unmarked-into constant
 	route unmarked-copy copied
 	# 6 and 7. What a dead task did is remembered, and a timer orders nothing.
 	route unmarked forgotten
