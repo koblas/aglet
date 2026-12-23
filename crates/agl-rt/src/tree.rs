@@ -460,7 +460,7 @@ fn put(slot: *mut *mut u8, d: &Desc, e: *const u8) {
 fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Result<i64, i64>) {
     let h = unique(slot);
     let marked = count::marked(h);
-    if marked {
+    if marked && !crate::races::seeded(b"unmarked-into") {
         // Stored into marked storage, the entry is marked (GT-7).
         count::cross(true, || visit(d, e));
     }

@@ -204,7 +204,7 @@ share the storage and hide their races.
 **It must be able to fail.** `AGL_SANITIZE_BUG` names the fault, and an argument the route, in a new case,
 `agl-run/0205-build-storage-crosses-every-way`; without arguments it takes every route. Each must be reported, and the case with no fault must not:
 1. `unmarked`: nothing gets a shared mark, the bug DOC-SPEC 15 names. Once per route: `spawned`, `sent`, `locked`, `each`; `nested`, a list moved with one owner whose
-   items have two; `written`, storage pushed into a list that is marked already; `copied`, a copy that replaces marked storage (`carry`).
+   items have two; `written`, storage pushed into a list that is marked already, and `queued` and `heaped`, into such a `Deque` and `Heap`; `copied`, a copy that replaces marked storage (`carry`).
    A task's result needs no route: an ended task holds nothing, so what another task shares with a result crossed some other way.
 2. `no-hand-over`: a send the sanitizer is not told of. Were a switch taken for a hand-over, this would be silent.
 3. `written-shared`: `owners` says 1 for storage two tasks hold, so it is written in place. The report must name a function of the
@@ -311,7 +311,7 @@ the others of their binary under `cargo test`.
 - A socket's count of holders gives and takes nothing: its record, watch and close are the worker's and unchecked, so an order there could only hide a race.
 - A process exits on a fresh fiber, which ignores nothing, so an exit from anywhere needs no balancing.
 - `unmarked` as a control asks for one report that names both functions of the route. The closure's own count races on every route, so "a race" proved nothing.
-  For the same reason `written` and `copied` have faults of their own, `unmarked-into` (`agl_rt_mark_into`) and `unmarked-copy` (`carry`), with every other
+  For the same reason `written` and `copied` have faults of their own, `unmarked-into` (`agl_rt_mark_into`, and `store` in `tree.rs`, which marks the entries of a tree itself) and `unmarked-copy` (`carry`), with every other
   mark in place. `copied` goes through a box inside a box: elsewhere the emitted code marks the copy again, and leaving out `carry` alone shows nothing.
 - `free-shared` makes the release of a marked count order nothing, and reports the free of the items alone, so the count word cannot be what races.
 - Each mechanism was broken once to see its control go silent: a fiber destroyed at once (`forgotten`), a decision that hands over (`timer`), a switch that orders
