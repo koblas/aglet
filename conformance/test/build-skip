@@ -41,11 +41,13 @@
 1034-stand-in-failures #896 a value of type `a value lowering does not type`
 1037-second-world-failures #895 `t.simulated`
 1041-doc-example-fails #896 `todo()`
+0097-invariant-generated #895 `t.forall`
 1042-forall-shrinks #895 `t.forall`
 1043-forall-seed-replay #895 `t.forall`
 1044-forall-explore-seed #895 `t.forall`
 1047-forall-more-shrinks #895 `t.forall`
 1062-refinement-chain-128-levels-forall-shrink #895 `t.forall`
+1076-invariant-shrink #895 `t.forall`
 1065-dependency-private-foreign-no-stand-in #435 foreign code
 1066-dependency-resource-root-binding-not-used #896 a value of type `a value lowering does not type`
 

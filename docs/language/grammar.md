@@ -342,7 +342,8 @@ Constraints:
 
 ### Type declarations
 
-<pre class="grammar"><code><span id="g-TypeDecl">TypeDecl</span>      = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" [ "opaque" ] ] [ "resource" ] "type" <a href="#g-Upper">Upper</a> [ <a href="#g-TypeParams">TypeParams</a> ] [ <a href="#g-Requires">Requires</a> ] "=" <a href="#g-TypeDef">TypeDef</a> .
+<pre class="grammar"><code><span id="g-TypeDecl">TypeDecl</span>      = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" [ "opaque" ] ] [ "resource" ] "type" <a href="#g-Upper">Upper</a> [ <a href="#g-TypeParams">TypeParams</a> ] [ <a href="#g-Requires">Requires</a> ] "=" <a href="#g-TypeDef">TypeDef</a> [ <a href="#g-Invariant">Invariant</a> ] .
+<span id="g-Invariant">Invariant</span>     = "ensures" <a href="#g-Expr">Expr</a> .
 <span id="g-Requires">Requires</span>      = "requires" <a href="#g-lower">lower</a> { "|" <a href="#g-lower">lower</a> } .
 <span id="g-TypeDef">TypeDef</span>       = <a href="#g-RecordDef">RecordDef</a> | <a href="#g-SumDef">SumDef</a> | "new" <a href="#g-Type">Type</a> | <a href="#g-Type">Type</a> <a href="#g-Refine">Refine</a> .
 <span id="g-RecordDef">RecordDef</span>     = "{" <a href="#g-Fields">Fields</a> "}" .
@@ -361,6 +362,7 @@ Constraints:
 ```text
 type Point = { x: Int, y: Int }                      // ok
 type Point = {}                                      // rejected: syntax-token-unexpected
+type Span = { low: Int, high: Int } ensures low <= high   // ok
 type Shape = Circle(radius: Int) | Dot               // ok
 type Shape = Circle(Int) | Dot                       // rejected: syntax-token-unexpected
 type Marker = | Marker                               // ok
@@ -382,6 +384,8 @@ resource type Upload requires finish | abort = { id: Int }   // ok
 Constraints:
 
 - A record has one field or more, and a variant's fields are named.
+- Only a record takes an `ensures` clause, and at most one. It names the
+  fields, never `result` or `old(expr)`.
 - A sum with one variant is written with its leading `|`. Without it the
   declaration reads as an alias, and there are no aliases:
   [`syntax-type-alias-forbidden`](../toolchain/diagnostics/syntax.md#syntax-type-alias-forbidden).
@@ -391,6 +395,7 @@ Constraints:
 - `opaque` follows `pub` only.
 
 [Types](types.md) covers records, sums, newtypes and refinements.
+[Contracts and refinements](contracts.md#a-records-ensures) covers a record's `ensures`.
 [Ranges](ranges.md) covers the range forms. [Values and resources](resources.md) covers
 `resource` and `requires`.
 

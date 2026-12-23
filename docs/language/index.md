@@ -182,7 +182,7 @@ compiler rejects.
 | [Capabilities](capabilities.md) | `Io` and what narrows from it, and pure functions |
 | [Values and resources](resources.md) | Value semantics, `resource type` and linear values |
 | [Concurrency](concurrency.md) | A blocking call as a plain call, task groups, deadlines and cancellation, channels and `select` |
-| [Contracts and refinements](contracts.md) | Refinement types, `requires`, `ensures` and what the checker proves |
+| [Contracts and refinements](contracts.md) | Refinement types, `requires`, `ensures`, on a function or a record type, and what the checker proves |
 | [Tests](tests.md) | `_test.agl` files, the `Test` value, `t.forall` and the simulated world |
 | [Modules and packages](modules.md) | `agl.toml`, `module`, `import` and `pub` |
 | [Keywords](keywords.md) | The 39 reserved words, the four contextual words and the three attributes, one section each |

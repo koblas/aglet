@@ -1,0 +1,32 @@
+module app
+
+import std.json
+
+// DOC-SPEC 5, "Constants": a decode runs the clause of each record it
+// makes, a generic one that of its type argument, and a call of a
+// constructor that is a value the clause of its type.
+type One = { n: Int }
+  ensures n < one
+
+let one: Int = if json.decode<List<One>>("[]").is_ok() { 1 } else { 2 }
+
+type Two = { n: Int }
+  ensures n < two
+
+fn reads<T: Json>(text: String, like: List<T>) -> Bool {
+  let r: Result<T, json.Error> = json.decode<T>(text)
+  return r.is_ok() && like.len() == 0
+}
+
+let none: List<Two> = []
+
+let two: Int = if reads("1", none) { 1 } else { 2 }
+
+type Three = { n: Int }
+  ensures n < three
+
+fn apply(make: fn(Int) -> Three) -> Bool {
+  make(1).n == 1
+}
+
+let three: Int = if apply(Three) { 1 } else { 2 }

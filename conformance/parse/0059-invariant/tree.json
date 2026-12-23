@@ -1,0 +1,196 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // DOC-SPEC 2: `TypeDecl = … \"=\" TypeDef [ Invariant ]`, the clause on the",
+  "newline \n",
+  "comment // next line, after a comment, or on the same line.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword pub",
+    "keyword type",
+    "upper Span",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower low",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Field",
+        "lower high",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ],
+    "newline \n",
+    ["Clause",
+      "keyword ensures",
+      ["BinExpr",
+        ["NameExpr", "lower low"],
+        "punct <=",
+        ["NameExpr", "lower high"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Same",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ],
+    ["Clause",
+      "keyword ensures",
+      ["BinExpr",
+        ["NameExpr", "lower n"],
+        "punct >",
+        ["Literal", "int 0"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Pair",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T"],
+      "punct >"
+    ],
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      "newline \n",
+      ["Field",
+        "lower left",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper T"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      "newline \n",
+      ["Field",
+        "lower right",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper T"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      "newline \n",
+      "punct }"
+    ],
+    "newline \n",
+    "comment // The two grow together.",
+    "newline \n",
+    "newline \n",
+    ["Clause",
+      "keyword ensures",
+      ["BinExpr",
+        ["BinExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower left"],
+              "punct .",
+              "lower len"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          "punct ==",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower right"],
+              "punct .",
+              "lower len"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ]
+        ],
+        "newline \n",
+        "punct &&",
+        ["BinExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower left"],
+              "punct .",
+              "lower len"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          "punct <",
+          ["Literal", "int 100"]
+        ]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword resource",
+    "keyword type",
+    "upper Held",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ],
+    "newline \n",
+    ["Clause",
+      "keyword ensures",
+      ["BinExpr",
+        ["NameExpr", "lower n"],
+        "punct >=",
+        ["Literal", "int 0"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower after",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

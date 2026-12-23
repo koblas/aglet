@@ -16,7 +16,9 @@
 //!   bound (NA-5); a dependency's marked function counts (NA-11);
 //! - `+ - * < <= > >=` that runs a package `impl` method not marked, or
 //!   goes through a bound (NA-5);
-//! - a `for` over a `Seq` (NA-9).
+//! - a `for` over a `Seq` (NA-9);
+//! - a record made or changed whose invariant is not proved there, when its
+//!   clause has one of these ([`instances`], design 937).
 //!
 //! Not walked: `todo` and an `assert`'s message, built only on the way to
 //! a trap (NA-8). Not reported: a value whose type is unknown, a call whose
@@ -30,9 +32,11 @@
 
 use super::super::env::Env;
 use super::super::ty::{MAX_DEPTH, ParamId, find_param, has_unknown, subst};
+use super::interval::clip;
 use super::marker::{Runs, operator_method, report};
 use super::{Facts, Walk, is_expr};
-use crate::items::Item;
+use crate::items::{Item, ItemKind};
+use crate::types::invariant::{Proof, clause_of, site_span};
 use crate::types::ty::{Def, Ty};
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
@@ -49,22 +53,33 @@ const MAX_NODES: usize = 4096;
 
 /// What a marked function's body builds over type parameters and which
 /// marked package functions it calls with type arguments (NA-18), for
-/// [`instances`].
+/// [`instances`]; or the same of a record type's invariant, which runs in
+/// each marked function with a site that does not prove it (design 937).
 pub(crate) struct Summary {
-    /// The function's name and its `@noalloc` attribute's span.
+    /// The function's name, or the clause as written, and the `@noalloc`
+    /// attribute's span.
     name: String,
     attr: Span,
+    /// Whether this is a clause.
+    clause: bool,
+    /// What the first allocation in a clause says, `it calls …`, and whether
+    /// it is a call of what is not marked.
+    allocates: Option<(String, bool)>,
     /// Each value's type, as built, that holds a type parameter and is not
     /// of a recursive sum type, in source order.
     builds: Vec<Ty>,
-    /// Each call of a marked package function with type arguments, in
-    /// source order.
+    /// Each call of a marked package function with type arguments, and each
+    /// invariant that runs, in source order.
     calls: Vec<Inst>,
 }
 
-/// A call, in call position, of a marked generic package function.
+/// A call, in call position, of a marked generic package function, or a site
+/// that runs the invariant of a record type.
 struct Inst {
+    /// The function, or the record type.
     callee: Item,
+    /// What the site is, as its message names it: `this call`.
+    this: String,
     /// What each of the callee's type parameters stands for, settled.
     targs: Vec<(ParamId, Ty)>,
     /// Where the call is reported.
@@ -74,10 +89,17 @@ struct Inst {
 crate::cache::codec::record!(Summary {
     name,
     attr,
+    clause,
+    allocates,
     builds,
     calls,
 });
-crate::cache::codec::record!(Inst { callee, targs, at });
+crate::cache::codec::record!(Inst {
+    callee,
+    this,
+    targs,
+    at
+});
 
 /// The diagnostics that already report what a literal captures.
 const CAPTURE_CODES: &[&str] = &[
@@ -133,27 +155,53 @@ impl Summary {
 /// function whose type arguments make a value it builds, or one built by a
 /// marked generic function it reaches, of a recursive sum type that it was
 /// not before (NA-18): at most one report per call. A value already of one
-/// was reported where it became so. Runs once every file is typed; `facts`
-/// and `out` are by unit, and a unit with no summaries (a dependency) adds
-/// nothing.
-pub(crate) fn instances(env: &Env<'_>, facts: &[Facts], out: &mut [Vec<Diagnostic>]) {
+/// was reported where it became so. Reports too each site that does not
+/// prove an invariant whose clause allocates, or calls what is not marked,
+/// unless its type is in `bad`, the record types whose clause has an error
+/// (design 937). Runs once every file is typed; `facts` and `out` are by
+/// unit, and a unit with no summaries (a dependency) adds nothing.
+pub(crate) fn instances(
+    env: &Env<'_>,
+    facts: &[Facts],
+    bad: &HashSet<(usize, u32)>,
+    out: &mut [Vec<Diagnostic>],
+) {
     for (u, f) in facts.iter().enumerate() {
         let mut fns: Vec<(&u32, &Summary)> = f.noalloc.iter().collect();
         fns.sort_by_key(|(n, _)| **n);
-        for (_, s) in fns {
+        for (_, s) in fns.into_iter().filter(|(_, s)| !s.clause) {
             for c in &s.calls {
-                if c.targs.iter().any(|(_, t)| has_unknown(t, 0)) {
+                if bad.contains(&(c.callee.unit, c.callee.node)) {
                     continue;
                 }
-                let Some((by, t)) = first_recursive(env, facts, c) else {
-                    continue;
+                let (this, caller) = (&c.this, &s.name);
+                let what = if let Some((clause, says, call)) = clause_allocates(facts, c.callee) {
+                    let of = env.ast(c.callee.unit).and_then(|a| {
+                        let t = a.upper(c.callee.node)?;
+                        Some(a.text(t).to_string())
+                    });
+                    let of = of.unwrap_or_default();
+                    let end = if call {
+                        String::new()
+                    } else {
+                        format!(", and `{caller}` is marked `@noalloc`")
+                    };
+                    format!(
+                        "{this} runs the `{clause}` of `{of}`, which is not proved here: {says}{end}"
+                    )
+                } else {
+                    if c.targs.iter().any(|(_, t)| has_unknown(t, 0)) {
+                        continue;
+                    }
+                    let Some((by, t)) = first_recursive(env, facts, c) else {
+                        continue;
+                    };
+                    let tn = env.show_ty(u, &t);
+                    format!(
+                        "{this} builds, in `{by}`, a value of the recursive type `{tn}`, \
+                         which allocates, and `{caller}` is marked `@noalloc`"
+                    )
                 };
-                let tn = env.show_ty(u, &t);
-                let caller = &s.name;
-                let what = format!(
-                    "this call builds, in `{by}`, a value of the recursive type `{tn}`, \
-                     which allocates, and `{caller}` is marked `@noalloc`"
-                );
                 let d = report(CODE, c.at, what, ATTR, (caller, s.attr));
                 if let Some(o) = out.get_mut(u) {
                     o.push(d);
@@ -161,6 +209,34 @@ pub(crate) fn instances(env: &Env<'_>, facts: &[Facts], out: &mut [Vec<Diagnosti
             }
         }
     }
+}
+
+/// The first allocation in the clause of record type `it`, or in one that a
+/// record made in it does not prove: `it`'s clause as a message shows it,
+/// what allocates, and whether that is a call of what is not marked. `None`
+/// for a function.
+fn clause_allocates(facts: &[Facts], it: Item) -> Option<(String, String, bool)> {
+    let root = summary(facts, &it).filter(|s| s.clause)?;
+    let shown = |s: &Summary| clip(&s.name, 80);
+    let mut seen: HashSet<(usize, u32)> = HashSet::from([(it.unit, it.node)]);
+    let mut work = vec![root];
+    while let Some(s) = work.pop() {
+        if let Some((says, call)) = &s.allocates {
+            let says = if std::ptr::eq(s, root) {
+                says.clone()
+            } else {
+                format!("it runs `{}`, and there {says}", shown(s))
+            };
+            return Some((shown(root), says, *call));
+        }
+        for c in s.calls.iter().rev() {
+            let next = summary(facts, &c.callee).filter(|s| s.clause);
+            if let Some(next) = next.filter(|_| seen.insert((c.callee.unit, c.callee.node))) {
+                work.push(next);
+            }
+        }
+    }
+    None
 }
 
 /// The first value that call `c`'s callee builds, itself or through the
@@ -296,13 +372,48 @@ impl Walk<'_, '_> {
     /// of the file. Runs once the file is typed.
     pub(super) fn noalloc(&mut self) {
         let marked = self.marked_fns(ATTR);
-        if marked.is_empty() {
+        let ast = self.ast;
+        let clauses: Vec<(u32, u32)> = (ast.tree().root().into_iter())
+            .flat_map(|root| ast.nodes(root))
+            .filter_map(|d| Some((d, clause_of(&ast, d)?)))
+            .collect();
+        if marked.is_empty() && clauses.is_empty() {
             return;
         }
         let binders: HashMap<usize, u32> = self.res.binds.iter().map(|(&n, &id)| (id, n)).collect();
+        for (d, clause) in clauses {
+            self.noalloc_clause(d, clause, &binders);
+        }
         for (f, attr) in marked {
             self.noalloc_fn(f, attr, &binders);
         }
+    }
+
+    /// Records what `clause` of record type `d` allocates: a marked function
+    /// of any file may run it.
+    fn noalloc_clause(&mut self, d: u32, clause: u32, binders: &HashMap<usize, u32>) {
+        let mut sum = Summary {
+            name: self.ast.one_line(self.ast.span(clause)),
+            attr: Span::default(),
+            clause: true,
+            allocates: None,
+            builds: Vec::new(),
+            calls: Vec::new(),
+        };
+        let first = self
+            .alloc_sites(clause, binders, &mut sum)
+            .into_iter()
+            .next();
+        sum.allocates = first.map(|s| {
+            let does = s.what.strip_prefix("this ").unwrap_or(&s.what);
+            let its = if does.starts_with("calls ") {
+                "it"
+            } else {
+                "its"
+            };
+            (format!("{its} {does}"), s.call)
+        });
+        self.facts.noalloc.insert(d, sum);
     }
 
     /// Reports the sites of marked function `f`, whose attribute is `attr`.
@@ -313,13 +424,37 @@ impl Walk<'_, '_> {
         let mut sum = Summary {
             name: name.clone(),
             attr: attr_span,
+            clause: false,
+            allocates: None,
             builds: Vec::new(),
             calls: Vec::new(),
         };
+        let sites = self.alloc_sites(f, binders, &mut sum);
+        self.facts.noalloc.insert(f, sum);
+        for s in sites {
+            let what = if s.call {
+                s.what
+            } else {
+                format!("{}, and `{name}` is marked `@noalloc`", s.what)
+            };
+            self.out
+                .push(report(CODE, s.span, what, ATTR, (&name, attr_span)));
+        }
+    }
+
+    /// The allocation sites in node `root`, in source order. What a later
+    /// call may make allocate, and each invariant that runs, goes in `sum`.
+    fn alloc_sites(
+        &self,
+        root: u32,
+        binders: &HashMap<usize, u32>,
+        sum: &mut Summary,
+    ) -> Vec<Site> {
+        let ast = self.ast;
         let mut sites: Vec<Site> = Vec::new();
         let mut parents: Vec<u32> = Vec::new();
         let mut skipped: Option<u32> = None;
-        for e in ast.tree().preorder_from(f) {
+        for e in ast.tree().preorder_from(root) {
             match e {
                 WalkEvent::Enter(n) => {
                     let parent = parents.last().copied();
@@ -331,8 +466,10 @@ impl Walk<'_, '_> {
                         skipped = Some(n);
                         continue;
                     }
-                    if let Some(site) = self.alloc_site(n, parent, binders, &mut sum) {
-                        sites.push(site);
+                    // A call that allocates is one site, whatever it changes.
+                    match self.alloc_site(n, parent, binders, sum) {
+                        Some(site) => sites.push(site),
+                        None => self.clause_runs(n, sum),
                     }
                 }
                 WalkEvent::Leave(n) => {
@@ -344,15 +481,45 @@ impl Walk<'_, '_> {
                 WalkEvent::Token(_) => {}
             }
         }
-        self.facts.noalloc.insert(f, sum);
-        for s in sites {
-            let what = if s.call {
-                s.what
-            } else {
-                format!("{}, and `{name}` is marked `@noalloc`", s.what)
+        sites
+    }
+
+    /// Adds to `sum` each invariant that runs at site `n`, not proved there.
+    fn clause_runs(&self, n: u32, sum: &mut Summary) {
+        let ast = self.ast;
+        for r in (self.facts.invariants.get(&n).into_iter())
+            .flat_map(|c| &c.records)
+            .filter(|r| r.proof == Proof::Checked)
+        {
+            let (Some(inv), Ty::Named(_, args)) = (self.env.invariant(&r.ty), &r.ty) else {
+                continue;
             };
-            self.out
-                .push(report(CODE, s.span, what, ATTR, (&name, attr_span)));
+            let Some(decl) = self.env.ast(inv.unit) else {
+                continue;
+            };
+            let params = (self.env.module_of(inv.unit))
+                .map(|m| self.env.decl_type(m, inv.unit, inv.decl).1)
+                .unwrap_or_default();
+            let at = site_span(&ast, n);
+            let this = match (r.place, ast.kind(n)) {
+                (None, _) => format!("this `{}(…)`", ast.one_line(at)),
+                (_, Some(SyntaxKind::AssignStmt)) => "this assignment".to_string(),
+                _ => "this call".to_string(),
+            };
+            sum.calls.push(Inst {
+                callee: Item {
+                    unit: inv.unit,
+                    span: (decl.upper(inv.decl)).map_or(Span::default(), |t| decl.token_span(t)),
+                    kind: ItemKind::Type,
+                    public: false,
+                    node: inv.decl,
+                    fields: 0,
+                    owner: inv.decl,
+                },
+                this,
+                targs: params.into_iter().zip(args.iter().cloned()).collect(),
+                at,
+            });
         }
     }
 
@@ -469,6 +636,7 @@ impl Walk<'_, '_> {
                 if let Some(targs) = f.targs.get(&callee).filter(|t| !t.is_empty()) {
                     sum.calls.push(Inst {
                         callee: *it,
+                        this: "this call".into(),
                         targs: targs.clone(),
                         at: self.callee_span(callee),
                     });

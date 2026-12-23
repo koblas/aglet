@@ -1,0 +1,116 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `result`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `old`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "`self` names no value in a type's `ensures`: write the field alone, `low` for `self.low`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `ensures` clause names `reader`, a resource (`stream.Reader<fs.File>`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 27
+      }
+    }
+  }
+]

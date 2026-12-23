@@ -151,7 +151,8 @@ fn item(p: &mut Parser<'_>) {
     }
 }
 
-/// `[ "pub" [ "opaque" ] ] [ "resource" ] "type" Upper [ TypeParams ] "=" TypeDef`.
+/// `[ "pub" [ "opaque" ] ] [ "resource" ] "type" Upper [ TypeParams ] "=" TypeDef
+/// [ Invariant ]`.
 /// In an interface file an `opaque` or `resource` type may leave out its
 /// `= TypeDef`, as `agl api` writes an opaque type: `pub opaque type Secret`.
 fn type_decl(p: &mut Parser<'_>, m: Marker) {
@@ -171,8 +172,54 @@ fn type_decl(p: &mut Parser<'_>, m: Marker) {
         return;
     }
     p.expect_p(Punct::Eq);
+    let record = p.at_p(Punct::LBrace);
     type_def(p);
+    invariants(p, record);
     m.complete(p, SyntaxKind::TypeDecl);
+}
+
+/// `Invariant = "ensures" Expr` (section 2) after a type's body, on the same
+/// line or below it past newlines and comments: no item starts with a
+/// clause's keyword. Only a record has one, and only one; any other clause
+/// is reported and kept in an `Error` node, which no later stage checks.
+fn invariants(p: &mut Parser<'_>, record: bool) {
+    let mut taken = false;
+    loop {
+        let next = p.cur.index_from(p.cur.current_index(), true);
+        let TokenKind::Keyword(kw @ (Keyword::Ensures | Keyword::Requires)) = p.cur.raw_kind(next)
+        else {
+            return;
+        };
+        if p.at(TokenKind::Newline) {
+            p.bump();
+        }
+        let wrong = match kw {
+            _ if !record => Some("only a record type may have an invariant"),
+            Keyword::Requires => Some("a fact about a record's fields is written `ensures`"),
+            _ if taken => Some("a type has one `ensures`: join two facts with `&&`"),
+            _ => None,
+        };
+        if let Some(why) = wrong {
+            let d = Diagnostic::error("syntax-token-unexpected", p.span_at(next), why);
+            p.report(d);
+        }
+        let c = p.start();
+        p.with_region(Mode::Insensitive, TokenKind::Eof, None, |p| {
+            p.bump();
+            // `fn name` is the next item, not a function value.
+            if p.at_kw(Keyword::Fn) && p.nth(1) == TokenKind::Lower {
+                p.error("expected an expression");
+            } else {
+                exprs::expr(p);
+            }
+        });
+        if wrong.is_none() {
+            taken = true;
+            c.complete(p, SyntaxKind::Clause);
+        } else {
+            c.complete(p, SyntaxKind::Error);
+        }
+    }
 }
 
 /// `Requires = "requires" lower { "|" lower }` (section 10): the methods

@@ -1090,6 +1090,7 @@ declare ptr @agl_rt_je_new()
 declare void @agl_rt_je_free(ptr)
 declare void @agl_rt_je_finish(ptr, ptr, ptr)
 declare void @agl_rt_je_msg(ptr, ptr, i64)
+declare void @agl_rt_je_shown(ptr, ptr)
 declare void @agl_rt_je_missing(ptr, ptr, i64)
 declare void @agl_rt_je_index(ptr, i64)
 declare void @agl_rt_je_name(ptr, ptr, i64)
@@ -1656,7 +1657,9 @@ impl<'m, 'p> Fn<'m, 'p> {
         let Some(contract) = &f.contract else {
             return no("a contract", None);
         };
-        let mut msg = self.lit(format!("`{}` is false; ", clause.text).as_bytes());
+        let values = !contract.params.is_empty() || result.is_some();
+        let sep = if values { "; " } else { "" };
+        let mut msg = self.lit(format!("{}{sep}", contract.broken(clause)).as_bytes());
         let mut first = true;
         // Each part's value, or its report text when `true`.
         let mut parts: Vec<(String, V, bool)> = Vec::new();

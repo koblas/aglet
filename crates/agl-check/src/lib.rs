@@ -623,6 +623,7 @@ fn names(
             }
         }
     }
+    let bad_clauses = types::invariant::settle(&env, &facts, &mut extra);
     let interval = interval_at.and_then(|(i, _)| facts.get_mut(i)?.interval.take());
     #[cfg(test)]
     tests::API_ONLY.with(|c| {
@@ -645,7 +646,7 @@ fn names(
     types::consts::check(&env, &reach, &mut extra);
     let grown = types::inst_cycle::check_types(&env, env.units, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &grown, &mut extra);
-    types::noalloc_instances(&env, &facts, &mut extra);
+    types::noalloc_instances(&env, &facts, &bad_clauses, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
             &env,

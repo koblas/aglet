@@ -1,0 +1,9 @@
+module app
+
+pub fn decoded<T: Json>(text: String, like: T) -> Bool
+  traps Assertion
+
+pub fn empty() -> Int
+
+pub fn mapped(ns: List<Int>) -> Int
+  traps Assertion, Contract

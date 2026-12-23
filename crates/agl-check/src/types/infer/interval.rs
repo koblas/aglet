@@ -14,11 +14,13 @@
 use super::{Def, Diagnostic, Keyword, Prim, Punct, SyntaxKind, TokenKind, Ty, Walk, WalkEvent};
 use crate::items::{Item, ItemKind};
 use crate::syntax::Ast;
+use crate::types::invariant::Invariant;
 use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{Applicability, Span};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+mod invariant;
 mod why;
 
 pub(super) use why::written_back;
@@ -387,6 +389,17 @@ pub(super) enum Callee {
     /// A std function of `STD_REQUIRES`, by the name a message shows
     /// (`Seeded.int`): its clause is hand-summarised (decision RQ-8).
     Std(&'static str),
+    /// A record with an invariant, its fields the parameters (design 937):
+    /// judged by [`Prover::invariants`].
+    Record(Invariant, Touch),
+}
+
+/// What a site does with a record that has an invariant.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Touch {
+    Made,
+    Assigned,
+    Passed,
 }
 
 impl Callee {
@@ -395,6 +408,7 @@ impl Callee {
         match self {
             Callee::Fn(it) => (it.unit, it.node, ""),
             Callee::Std(name) => (usize::MAX, u32::MAX, name),
+            Callee::Record(inv, _) => (inv.unit, inv.decl, ""),
         }
     }
 }
@@ -438,8 +452,22 @@ struct Summary {
     name: String,
     /// Each parameter's name and its root integer type's range.
     params: Vec<(String, Option<Iv>)>,
+    /// What parameter `i` holds when a site gives it no argument: the
+    /// interval and the type of a record's field. Empty for a function.
+    declared: Vec<(Option<Iv>, Ty)>,
     /// Each clause's text, the parameters it reads, and its reading.
     clauses: Vec<(String, Vec<usize>, Clause)>,
+}
+
+/// What a site makes of a [`Summary`]'s clauses.
+struct Judged {
+    /// Whether each clause is proved.
+    proved: Vec<bool>,
+    /// The first clause that is certainly false.
+    refuted: Option<usize>,
+    /// Each parameter's interval, and its argument.
+    args: Vec<Option<Iv>>,
+    nodes: Vec<Option<u32>>,
 }
 
 impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
@@ -2387,27 +2415,12 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         sites: &[ReqSite],
         out: &mut Vec<Diagnostic>,
     ) -> (Vec<Mask>, Vec<(u32, Callee)>) {
-        let causes: BTreeSet<(u32, u32)> = out
-            .iter()
-            .chain(self.w.out.iter())
-            .filter(|d| {
-                matches!(
-                    d.code,
-                    "contract-refinement-not-proved" | "contract-divisor-zero"
-                ) || agl_syntax::codes::NOT_VISIBLE.contains(&d.code)
-                    || agl_syntax::codes::NAME_AND_TYPE.contains(&d.code)
-            })
-            .map(|d| (d.span.start, d.span.end))
-            .collect();
+        let causes = self.causes(out);
         let mut summaries: HashMap<(usize, u32, &str), Option<Summary>> = HashMap::new();
         let mut proofs = Vec::new();
         let mut all_proved = Vec::new();
         for site in sites {
-            let skip = site
-                .args
-                .iter()
-                .any(|&(_, a)| matches!(self.ty(a), Some(Ty::Unknown)) || self.covered(a, &causes));
-            if skip {
+            if self.skips(site, &causes) {
                 continue;
             }
             let summary = summaries
@@ -2415,45 +2428,29 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 .or_insert_with(|| match site.callee {
                     Callee::Fn(it) => self.w.summary(&it),
                     Callee::Std(name) => Some(std_summary(name)),
+                    Callee::Record(..) => None,
                 });
             let Some(summary) = summary else { continue };
-            let mut args: Vec<Option<Iv>> = Vec::with_capacity(summary.params.len());
-            let mut tainted: Vec<bool> = Vec::with_capacity(summary.params.len());
-            let mut nodes: Vec<Option<u32>> = Vec::with_capacity(summary.params.len());
-            for (name, _) in &summary.params {
-                let arg = site.args.iter().find(|(p, _)| p == name).map(|&(_, a)| a);
-                let (v, t) = arg.map_or((None, false), |a| self.ivt(a));
-                args.push(v);
-                tainted.push(t);
-                nodes.push(arg);
-            }
-            let mut proved = Vec::with_capacity(summary.clauses.len());
-            let mut reported = false;
-            for (text, read, clause) in &summary.clauses {
-                // An empty interval is dead code: anything holds there
-                // (decision RQ-5). A tainted one has its bound's error as
-                // its root cause (decision IV-19b).
-                let skip = read.iter().any(|&i| {
-                    tainted.get(i).copied().unwrap_or(false)
-                        || args.get(i).copied().flatten().is_some_and(Iv::is_empty)
-                });
-                proved.push(!skip && decide(clause, &args) == Some(true));
-                if !skip && !reported && truth(clause, &args) == Truth::False {
-                    let span = self.w.ast.span(site.call);
-                    let mut e = e0701(span, summary, text, read, &args);
-                    let read_args: Vec<(u32, Option<Iv>)> = read
-                        .iter()
-                        .filter_map(|&i| Some((nodes.get(i).copied()??, args.get(i).copied()?)))
-                        .collect();
-                    e.interval = Some(Box::new(self.why_requires(
-                        span,
-                        &summary.name,
-                        text,
-                        &read_args,
-                    )));
-                    out.push(e);
-                    reported = true;
-                }
+            let Judged {
+                proved,
+                refuted,
+                args,
+                nodes,
+            } = self.judge_clauses(site, summary);
+            if let Some((text, read, _)) = refuted.and_then(|i| summary.clauses.get(i)) {
+                let span = self.w.ast.span(site.call);
+                let mut e = e0701(span, summary, text, read, &args);
+                let read_args: Vec<(u32, Option<Iv>)> = read
+                    .iter()
+                    .filter_map(|&i| Some((nodes.get(i).copied()??, args.get(i).copied()?)))
+                    .collect();
+                e.interval = Some(Box::new(self.why_requires(
+                    span,
+                    &summary.name,
+                    text,
+                    &read_args,
+                )));
+                out.push(e);
             }
             if !proved.is_empty() && !proved.contains(&false) {
                 all_proved.push((site.at, site.callee));
@@ -2465,6 +2462,66 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             }
         }
         (proofs, all_proved)
+    }
+
+    /// The spans of the errors reported so far, `out`'s included, that are
+    /// the root cause of what a clause makes of the value there.
+    fn causes(&self, out: &[Diagnostic]) -> BTreeSet<(u32, u32)> {
+        out.iter()
+            .chain(self.w.out.iter())
+            .filter(|d| {
+                matches!(
+                    d.code,
+                    "contract-refinement-not-proved" | "contract-divisor-zero"
+                ) || agl_syntax::codes::NOT_VISIBLE.contains(&d.code)
+                    || agl_syntax::codes::NAME_AND_TYPE.contains(&d.code)
+            })
+            .map(|d| (d.span.start, d.span.end))
+            .collect()
+    }
+
+    /// Whether an argument of `site` has an error of its own, so that the
+    /// site is not judged.
+    fn skips(&self, site: &ReqSite, causes: &BTreeSet<(u32, u32)>) -> bool {
+        site.args
+            .iter()
+            .any(|&(_, a)| matches!(self.ty(a), Some(Ty::Unknown)) || self.covered(a, causes))
+    }
+
+    /// What `site` makes of each clause of `summary`.
+    fn judge_clauses(&mut self, site: &ReqSite, summary: &Summary) -> Judged {
+        let mut args: Vec<Option<Iv>> = Vec::with_capacity(summary.params.len());
+        let mut tainted: Vec<bool> = Vec::with_capacity(summary.params.len());
+        let mut nodes: Vec<Option<u32>> = Vec::with_capacity(summary.params.len());
+        for (i, (name, _)) in summary.params.iter().enumerate() {
+            let arg = site.args.iter().find(|(p, _)| p == name).map(|&(_, a)| a);
+            let declared = summary.declared.get(i).and_then(|&(v, _)| v);
+            let (v, t) = arg.map_or((declared, false), |a| self.ivt(a));
+            args.push(v);
+            tainted.push(t);
+            nodes.push(arg);
+        }
+        let mut proved = Vec::with_capacity(summary.clauses.len());
+        let mut refuted = None;
+        for (i, (_, read, clause)) in summary.clauses.iter().enumerate() {
+            // An empty interval is dead code: anything holds there
+            // (decision RQ-5). A tainted one has its bound's error as
+            // its root cause (decision IV-19b).
+            let skip = read.iter().any(|&i| {
+                tainted.get(i).copied().unwrap_or(false)
+                    || args.get(i).copied().flatten().is_some_and(Iv::is_empty)
+            });
+            proved.push(!skip && decide(clause, &args) == Some(true));
+            if !skip && refuted.is_none() && truth(clause, &args) == Truth::False {
+                refuted = Some(i);
+            }
+        }
+        Judged {
+            proved,
+            refuted,
+            args,
+            nodes,
+        }
     }
 }
 
@@ -2480,6 +2537,7 @@ fn std_summary(name: &str) -> Summary {
             ("low".to_string(), int),
             ("high".to_string(), int),
         ],
+        declared: Vec::new(),
         clauses: vec![(
             "requires low <= high".to_string(),
             vec![1, 2],
@@ -2590,7 +2648,7 @@ fn e0701(
 }
 
 /// `text` cut to at most `max` characters, an ellipsis marking the cut.
-fn clip(text: &str, max: usize) -> String {
+pub(super) fn clip(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_string();
     }
@@ -3076,19 +3134,43 @@ impl Walk<'_, '_> {
         let own = sig.receiver.iter().map(|(_, t)| ("self".to_string(), t));
         let params = own
             .chain(sig.params.iter().map(|p| (p.name.clone(), &p.ty)))
+            .collect();
+        let requires: Vec<u32> = (ast.nodes(it.node))
+            .filter(|&c| {
+                ast.kind(c) == Some(SyntaxKind::Clause) && ast.has_keyword(c, Keyword::Requires)
+            })
+            .collect();
+        let name = ast.text(ast.lower(it.node)?).to_string();
+        Some(self.read_clauses(ast, name, params, &requires))
+    }
+
+    /// The interval of a value of type `t`, when it is an integer type.
+    fn declared_range(&self, t: &Ty) -> Option<Iv> {
+        self.refined_range(t, 0)
+            .map(|(lo, hi)| Iv::new(lo, hi))
+            .or_else(|| self.root_range(t))
+    }
+
+    /// The clauses `clauses` of `name`, in the file of `ast`, over its
+    /// parameters `params`.
+    fn read_clauses(
+        &self,
+        ast: Ast<'_>,
+        name: String,
+        params: Vec<(String, &Ty)>,
+        clauses: &[u32],
+    ) -> Summary {
+        let params = params
+            .into_iter()
             .map(|(name, t)| {
                 let prim = match self.env.root(t) {
                     Ty::Prim(p) if p.is_int() => Some(p),
                     _ => None,
                 };
-                let declared = self
-                    .refined_range(t, 0)
-                    .map(|(lo, hi)| Iv::new(lo, hi))
-                    .or_else(|| self.root_range(t));
                 ParamInfo {
                     name,
                     prim,
-                    declared,
+                    declared: self.declared_range(t),
                     bare: matches!(t, Ty::Prim(p) if p.is_int()),
                 }
             })
@@ -3100,18 +3182,15 @@ impl Walk<'_, '_> {
             depth: 0,
             read: BTreeSet::new(),
         };
-        let mut clauses = Vec::new();
-        for c in ast.nodes(it.node) {
-            if ast.kind(c) != Some(SyntaxKind::Clause) || !ast.has_keyword(c, Keyword::Requires) {
-                continue;
-            }
+        let mut read_as = Vec::new();
+        for &c in clauses {
             let Some(e) = ast.nodes(c).next() else {
                 continue;
             };
             r.read.clear();
             let clause = r.clause(e);
             let read = r.read.iter().copied().collect();
-            clauses.push((ast.one_line(ast.span(c)), read, clause));
+            read_as.push((ast.one_line(ast.span(c)), read, clause));
         }
         let params = r
             .params
@@ -3124,11 +3203,12 @@ impl Walk<'_, '_> {
                 (p.name, root)
             })
             .collect();
-        Some(Summary {
-            name: ast.text(ast.lower(it.node)?).to_string(),
+        Summary {
+            name,
             params,
-            clauses,
-        })
+            declared: Vec::new(),
+            clauses: read_as,
+        }
     }
 
     /// The values of an integer refinement: its declared range within its

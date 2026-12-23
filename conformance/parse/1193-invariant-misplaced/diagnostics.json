@@ -1,0 +1,116 @@
+[
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "only a record type may have an invariant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "only a record type may have an invariant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "only a record type may have an invariant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "a type has one `ensures`: join two facts with `&&`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "a fact about a record's fields is written `ensures`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected an expression, found `fn`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 3,
+        "line": 24
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 24
+      }
+    }
+  }
+]

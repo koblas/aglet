@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-constant-traps",
+    "docs": "agl explain type-constant-traps",
+    "fixes": [],
+    "message": "the initializer of `bad` traps with Contract: `ensures text.len() == len` of `Name` is false; text = \"four\", len = 5",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 9
+      }
+    }
+  }
+]

@@ -1,0 +1,133 @@
+[
+  {
+    "because": [
+      {
+        "message": "the field `r.parts` has type `Int`",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "r.parts",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `r.parts` may be zero; take it as `Positive`, or bind it with `let` and guard that name with `!= 0`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 11
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "the field `r.parts` has type `Int`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Natural.of(r.parts)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "check it with `Natural.of`, which returns an `Option<Natural>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "r.parts.max(0)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Natural`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "r.parts",
+        "range": ".."
+      }
+    ],
+    "message": "`r.parts` may be negative",
+    "needed": {
+      "for": "`n: Natural` in `count`",
+      "range": "0.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 17
+      }
+    }
+  }
+]

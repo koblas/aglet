@@ -15,6 +15,7 @@ mod exposed;
 mod impls;
 mod infer;
 pub(crate) mod inst_cycle;
+pub(crate) mod invariant;
 mod kinds;
 mod receivers;
 pub(crate) mod refine_decl;
@@ -33,7 +34,8 @@ pub(crate) use env::{
 pub(crate) use env::{HOPS_CAPPED, LOOKUP_WORK};
 pub(crate) use impls::{LawInfo, Laws, law_data, mismatched};
 pub(crate) use infer::{
-    Dispatch, Facts, Reach, RefineOf, StdFact, noalloc_instances, notrap_unknowns, std_may_overflow,
+    Dispatch, Facts, How, Reach, RefineOf, StdFact, noalloc_instances, notrap_unknowns,
+    std_may_overflow,
 };
 pub(crate) use kinds::main_entry;
 pub(crate) use std_sigs::{StdShape, StdSigs};

@@ -154,6 +154,8 @@ pub enum Codec {
         ty: TypeId,
         targs: TypeArgs,
         fields: Vec<CodecId>,
+        /// The type's invariant, which each value made holds.
+        holds: Option<Holds>,
     },
     Newtype {
         ty: TypeId,
@@ -178,6 +180,28 @@ pub enum Codec {
     /// A type the codecs do not handle yet: using it fails the test with
     /// this text.
     Unsupported(String),
+}
+
+/// The invariant of a record type (DOC-SPEC 12, "Type invariants"), as a
+/// decode and a generator check it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Holds {
+    /// Takes the record's fields in order; whether its clause holds.
+    pub func: FuncId,
+    /// The index of each field the clause names: the others do not decide
+    /// it.
+    pub reads: Vec<usize>,
+    /// The type's name.
+    pub name: String,
+    /// The clause as written.
+    pub text: String,
+}
+
+impl Holds {
+    /// What the decode error of a false clause says after the values.
+    pub fn broken(&self) -> String {
+        format!(" is not a {}: `{}` is false", self.name, self.text)
+    }
 }
 
 /// Index of a lambda in [`Program::lambdas`].
@@ -435,6 +459,19 @@ pub struct Contract {
     pub result: Slot,
     /// Each parameter's name and slot, for the report of a false clause.
     pub params: Vec<(String, Slot)>,
+    /// The record type whose invariant the clause is, for the report (DOC-SPEC
+    /// 12, "Type invariants"); `None` for a function's contract.
+    pub of: Option<String>,
+}
+
+impl Contract {
+    /// What the report of false clause `clause` says before the values.
+    pub fn broken(&self, clause: &Clause) -> String {
+        match &self.of {
+            Some(ty) => format!("`{}` of `{ty}` is false", clause.text),
+            None => format!("`{}` is false", clause.text),
+        }
+    }
 }
 
 /// One `requires` or `ensures` clause.

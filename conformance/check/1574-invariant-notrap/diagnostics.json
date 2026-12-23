@@ -1,0 +1,240 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `Span(…)` can trap with `Contract`: its `ensures low <= high` is not proved, and `built` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`built` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `Span(…)` can trap with `Contract`: its `ensures low <= high` is not proved, and `updated` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`updated` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this assignment can trap with `Contract`: the `ensures low <= high` of `Span` is not proved after it, and `assigned` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`assigned` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this assignment can trap with `Contract`: the `ensures n > span.low` of `Outer` is not proved after it, and `assigned` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`assigned` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this call can trap with `Contract`: the `ensures low <= high` of `Span` is not proved after it, and `passed` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`passed` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this call can trap with `Contract`: the `ensures low <= high` of `Span` is not proved after it, and `lent` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`lent` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 43
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 43
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Named(…)` runs the `ensures f\"{name}!\" != other` of `Named`, which is not proved here: its f-string allocates, and `named` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`named` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 51
+      }
+    }
+  }
+]

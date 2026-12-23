@@ -1,0 +1,167 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `Span(…)` can trap with `Contract`: its `ensures low <= high` is not proved, and `built` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`built` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this assignment can trap with `Contract`: the `ensures low <= high` of `shapes.Span` is not proved after it, and `assigned` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`assigned` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`2` is a literal",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 23
+          }
+        }
+      },
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "2",
+        "range": "2..=2"
+      },
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
+    "message": "this value makes `ensures low <= high` of `Span` false: `low` is 2 and `high` is 1 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `ensures` of `Span`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this `Ring(…)` runs the `ensures thicker(inner, than: outer)` of `Ring`, which is not proved here: it calls `thicker`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`ring` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 29
+      }
+    }
+  }
+]

@@ -1,0 +1,21 @@
+module app
+
+// The smallest failing value satisfies the clause as well.
+fn test_shrunk(t: Test) {
+  t.forall<Span>(fn(each, s) { each.check(that: s.high < 10, reason: "too high") })
+}
+
+// No value of the type exists: a generation failure, not a trap.
+fn test_none(t: Test) {
+  t.forall<Never1>(fn(each, x) { each.check(that: true, reason: "never runs") })
+}
+
+// Each smaller value the clause refuses spends one of the tries shrinking
+// has, so it stops before every item is at its smallest.
+fn test_budget(t: Test) {
+  t.forall<List<Big>>(fn(each, xs) { each.check(that: xs.len() < 8, reason: "too many") })
+}
+
+fn test_deep(t: Test) {
+  t.forall<Deep0>(fn(each, d) { each.check(that: true, reason: "never runs") })
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `Box<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `Cup<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `Jar<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `Vat<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 15
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  }
+]

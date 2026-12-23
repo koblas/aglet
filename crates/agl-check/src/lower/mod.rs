@@ -219,7 +219,10 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
         let Some(cx) = cx_for(p.unit) else {
             continue;
         };
-        let f = body::function(&cx, p.node, p.name, p.map);
+        let f = match p.role {
+            mono::Role::Decl => body::function(&cx, p.node, p.name, p.map),
+            role => body::record_fn(&cx, p.node, role, p.name, p.map),
+        };
         mono.borrow_mut().set(p.id, f);
     };
     // Before the drain: showing `main`'s error may reach instances.
@@ -242,6 +245,8 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
         Vec::new()
     };
     let contract_tests = contracts::contract_tests(input, &ids, &cx_for);
+    // A codec first made here may need the invariant of its type.
+    drain();
     let mono = mono.into_inner();
     prog.funcs.extend(mono.funcs);
     prog.main = main.map(|(func, show)| {

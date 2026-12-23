@@ -1,0 +1,7 @@
+assigned: `ensures low <= high` of `Span` is false; low = 10, high = 2
+  Span(low: 10, high: 2)
+callee: after the change
+  Span(low: 10, high: 2)
+constructor: `ensures low <= high` of `Span` is false; low = 10, high = 2
+  Span(low: 1, high: 2)
+Span(low: 10, high: 21)

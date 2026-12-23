@@ -1,0 +1,177 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // DOC-SPEC 12, \"Type invariants\" rule 1: only a record type may have one.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Shape",
+    "punct =",
+    ["SumDef",
+      ["Variant", "upper Dot"],
+      "punct |",
+      ["Variant",
+        "upper Line",
+        "punct (",
+        ["Field",
+          "lower n",
+          "punct :",
+          ["PathType", "upper Int"]
+        ],
+        "punct )"
+      ]
+    ],
+    "newline \n",
+    ["Error",
+      "keyword ensures",
+      ["Literal", "keyword true"]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Meters",
+    "punct =",
+    ["NewtypeDef",
+      "keyword new",
+      ["PathType", "upper Int"]
+    ],
+    "newline \n",
+    ["Error",
+      "keyword ensures",
+      ["BinExpr",
+        ["NameExpr", "lower value"],
+        "punct >",
+        ["Literal", "int 0"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Pct",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..=",
+        ["Literal", "int 100"]
+      ]
+    ],
+    "newline \n",
+    ["Error",
+      "keyword ensures",
+      ["Literal", "keyword true"]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // One clause: two facts are joined with `&&`.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Twice",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower low",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Field",
+        "lower high",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ],
+    "newline \n",
+    ["Clause",
+      "keyword ensures",
+      ["BinExpr",
+        ["NameExpr", "lower low"],
+        "punct >",
+        ["Literal", "int 0"]
+      ]
+    ],
+    "newline \n",
+    ["Error",
+      "keyword ensures",
+      ["BinExpr",
+        ["NameExpr", "lower low"],
+        "punct <=",
+        ["NameExpr", "lower high"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Wrong",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower low",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ],
+    "newline \n",
+    ["Error",
+      "keyword requires",
+      ["BinExpr",
+        ["NameExpr", "lower low"],
+        "punct >",
+        ["Literal", "int 0"]
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Empty",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower low",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ],
+    "newline \n",
+    ["Clause", "keyword ensures"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower after",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

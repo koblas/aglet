@@ -1,0 +1,9 @@
+ok    app.test_span
+ok    app.test_nested
+ok    app.test_near
+ok    app.test_window
+ok    app.test_chain
+ok    app.test_tree
+ok    app.width.contract
+
+7 tests: 7 passed, 0 failed

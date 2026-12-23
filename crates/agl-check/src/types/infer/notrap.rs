@@ -14,7 +14,9 @@
 //!   through an interface, a bound or a union;
 //! - an operator or an f-string placeholder that runs an `impl` method not
 //!   marked, or code chosen through a bound or a union (NT-6);
-//! - a `for` over a `Seq` (NT-6).
+//! - a `for` over a `Seq` (NT-6);
+//! - each record made or changed whose invariant is not proved there
+//!   (design 937).
 //!
 //! The walk fails closed: a call it cannot place is a site. A value of
 //! unknown type comes from an error, which has its own report, or from code
@@ -27,10 +29,12 @@
 //!
 //! [`Facts::overflow`]: super::Facts::overflow
 
+use super::interval::clip;
 use super::marker::{Runs, operator_method, report};
 use super::{Facts, Walk, is_expr};
 use crate::Unit;
 use crate::items::ItemKind;
+use crate::types::invariant::{Proof, site_span};
 use crate::types::ty::Ty;
 use agl_ir::Overflow;
 use agl_syntax::diag::Severity;
@@ -173,7 +177,9 @@ impl Walk<'_, '_> {
         let unsure = std::cell::LazyCell::new(|| {
             ast.tree().preorder_from(f).any(|e| {
                 matches!(e, WalkEvent::Enter(n)
-                    if ast.kind(n).is_some_and(is_expr) && self.unknown_at(n))
+                    if ast.kind(n).is_some_and(is_expr)
+                        && self.unknown_at(n)
+                        && !self.is_qualifier(n))
             })
         });
         for e in ast.tree().preorder_from(f) {
@@ -188,31 +194,73 @@ impl Walk<'_, '_> {
             if ast.kind(n).is_some_and(is_leaf) {
                 skipped = Some(n);
             }
-            let Some(site) = self.trap_site(n) else {
-                continue;
-            };
             let attr = ast.span(attr);
-            let waits = match site.says {
-                Says::Unknown => true,
-                Says::Unproved => *unsure,
-                Says::Own | Says::Callee => false,
+            // A call of what is not marked is one site, whatever it changes.
+            let sites = match self.trap_site(n) {
+                Some(site) => vec![site],
+                None => self.invariant_traps(n),
             };
-            let what = match site.says {
-                _ if waits => {
-                    unknown.push(Unknown {
-                        f,
-                        span: site.span,
-                        what: site.what,
-                        name: name.to_string(),
-                        attr,
-                    });
-                    continue;
-                }
-                Says::Callee => site.what,
-                Says::Own | Says::Unknown | Says::Unproved => marked_too(&site.what, name),
-            };
-            found.push(report(CODE, site.span, what, ATTR, (name, attr)));
+            for site in sites {
+                let waits = match site.says {
+                    Says::Unknown => true,
+                    Says::Unproved => *unsure,
+                    Says::Own | Says::Callee => false,
+                };
+                let what = match site.says {
+                    _ if waits => {
+                        unknown.push(Unknown {
+                            f,
+                            span: site.span,
+                            what: site.what,
+                            name: name.to_string(),
+                            attr,
+                        });
+                        continue;
+                    }
+                    Says::Callee => site.what,
+                    Says::Own | Says::Unknown | Says::Unproved => marked_too(&site.what, name),
+                };
+                found.push(report(CODE, site.span, what, ATTR, (name, attr)));
+            }
         }
+    }
+
+    /// A site for each record that node `n` makes or changes and whose
+    /// invariant is not proved there (design 937).
+    fn invariant_traps(&self, n: u32) -> Vec<Site> {
+        let Some(checks) = self.facts.invariants.get(&n) else {
+            return Vec::new();
+        };
+        let ast = self.ast;
+        let span = site_span(&ast, n);
+        (checks.records.iter())
+            .filter(|r| r.proof == Proof::Checked)
+            .filter_map(|r| {
+                let inv = self.env.invariant(&r.ty)?;
+                let decl = self.env.ast(inv.unit)?;
+                let clause = clip(&decl.one_line(decl.span(inv.clause)), 80);
+                let tn = self.name_of(&r.ty);
+                let what = if r.place.is_none() {
+                    format!(
+                        "this `{}(…)` can trap with `Contract`: its `{clause}` is not proved",
+                        ast.one_line(span)
+                    )
+                } else {
+                    let this = match ast.kind(n) {
+                        Some(SyntaxKind::AssignStmt) => "assignment",
+                        _ => "call",
+                    };
+                    format!(
+                        "this {this} can trap with `Contract`: the `{clause}` of `{tn}` is not proved after it"
+                    )
+                };
+                Some(Site {
+                    span,
+                    what,
+                    says: Says::Unproved,
+                })
+            })
+            .collect()
     }
 
     /// The site at node `n`, if it is one.
@@ -414,6 +462,17 @@ impl Walk<'_, '_> {
     fn unknown_at(&self, e: u32) -> bool {
         self.resolved_ty_of(e)
             .is_some_and(|t| matches!(self.env.root(&self.tab.settle(&t)), Ty::Unknown))
+    }
+
+    /// Whether expression `n` names an imported module, `shapes` in
+    /// `shapes.Span(…)`: no value, so its lack of a type hides none.
+    fn is_qualifier(&self, n: u32) -> bool {
+        let ast = self.ast;
+        ast.kind(n) == Some(SyntaxKind::NameExpr)
+            && !self.res.locals.contains_key(&n)
+            && ast
+                .lower(n)
+                .is_some_and(|t| self.env.import(self.unit, ast.text(t)).is_some())
     }
 
     /// Whether the file has an error at exactly `span`.

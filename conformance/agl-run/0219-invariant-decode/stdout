@@ -1,0 +1,9 @@
+Ok(Span(low: 1, high: 2))
+Err(Error(message: "low = 3, high = 2 is not a Span: `ensures low <= high` is false", path: ""))
+Err(Error(message: "missing field \"high\"", path: ""))
+Ok(Doc(name: "a", spans: [Span(low: 1, high: 1)], main: Span(low: 0, high: 0)))
+Err(Error(message: "low = 9, high = 1 is not a Span: `ensures low <= high` is false", path: "/spans/1"))
+Err(Error(message: "name = \"c\", spans = the value, main = Span(low: 0, high: 0) is not a Doc: `ensures spans.len() < 3` is false", path: ""))
+Ok(Bag(items: ["x"], cap: 1))
+Err(Error(message: "items = [1, 2], cap = 1 is not a Bag: `ensures items.len() <= cap` is false", path: ""))
+Overflow

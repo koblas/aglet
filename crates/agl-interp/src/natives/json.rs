@@ -14,7 +14,7 @@ use crate::jsontext::{self, Json};
 use crate::ordered::Ordered;
 use crate::value::{Text, Value, debug_within, float_text};
 use crate::world;
-use agl_ir::{Codec, CodecId, FloatTy, IntTy, Loc, OrdBy, Program, Shape};
+use agl_ir::{Codec, CodecId, FloatTy, Holds, IntTy, Loc, OrdBy, Program, Shape};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -680,12 +680,26 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
             }
             v
         }
-        (Codec::Record { ty, targs, fields }, Json::Obj(ms)) => {
+        (
+            Codec::Record {
+                ty,
+                targs,
+                fields,
+                holds,
+            },
+            Json::Obj(ms),
+        ) => {
             let ns = names(prog, *ty, None)?;
-            match members(i, ns, fields, ms, loc)? {
-                Ok(fs) => Value::built(*ty, *targs, None, fs),
+            let fs = match members(i, ns, fields, ms, loc)? {
+                Ok(fs) => fs,
                 Err(e) => return Ok(Err(e)),
+            };
+            if let Some(h) = holds
+                && !i.holds(h, &fs, loc)?
+            {
+                return Ok(Err(false_invariant(prog, h, ns, &fs)));
             }
+            Value::built(*ty, *targs, None, fs)
         }
         (
             Codec::Sum {
@@ -730,6 +744,20 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
         (Codec::List(_) | Codec::Set { .. }, _) => return mismatch(),
     };
     Ok(Ok(v))
+}
+
+/// The error of a decoded record with fields `names`, whose values `fields`
+/// make its invariant `h` false (design 937).
+fn false_invariant(prog: &Program, h: &Holds, names: &[String], fields: &[Value]) -> DecodeError {
+    let shown: Vec<String> = (names.iter().zip(fields))
+        .map(|(n, v)| {
+            let v = debug_within(prog, v, 60).unwrap_or_else(|| "the value".into());
+            format!("{n} = {v}")
+        })
+        .collect();
+    let mut message = shown.join(", ");
+    message.push_str(&h.broken());
+    DecodeError::new(message)
 }
 
 /// Each `(codec, json)` decoded in order, the path naming the index.
