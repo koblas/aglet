@@ -11,10 +11,13 @@ exits 1 when any regressed past its bound:
 | --- | --- |
 | CPU seconds (cpu benchmarks) | over 15% higher |
 | peak memory | over 20% and 2 MiB higher |
-| `agl build`, `agl check` seconds | over 25% and 0.1 s higher |
 | requests per second (server) | over 30% lower |
 | host calls per request (server) | over 10% and 0.1 higher |
 | any benchmark | failing where the base passed |
+
+`agl build` and `agl check` seconds never fail the comparison: each is timed
+once, so one slow moment on a shared runner is enough to move it. The table
+marks one `slower` when it is over 25% and 0.1 s higher.
 
 The medians are judged. The `rounds` columns give the lowest and highest
 round behind each: in an A/B run, ranges that do not meet are a steady
@@ -36,8 +39,6 @@ import sys
 RULES = {
     "cpu_s": (True, 0.15, 0.0, "{:.3f} s"),
     "rss_mib": (True, 0.20, 2.0, "{:.1f} MiB"),
-    "build_s": (True, 0.25, 0.1, "{:.2f} s"),
-    "check_s": (True, 0.25, 0.1, "{:.2f} s"),
     "rps_c1": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c50": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c50p16": (False, 0.30, 0.0, "{:,.0f}"),
@@ -48,6 +49,12 @@ RULES = {
     "calls_c50p16": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c400": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c50idle400": (True, 0.10, 0.1, "{:.2f}"),
+}
+# metric: (relative bound, absolute floor, format). Marked in the table when
+# higher than both, never a regression.
+REPORTED = {
+    "build_s": (0.25, 0.1, "{:.2f} s"),
+    "check_s": (0.25, 0.1, "{:.2f} s"),
 }
 # Shown for context, never judged.
 SHOWN = {"wall_s": "{:.3f} s"}
@@ -76,7 +83,7 @@ def judge(base, head):
         if b is None or "error" in b:
             rows.append((name, "-", "error" if b else "new", "ok", "", "", "", "ok"))
             continue
-        for metric in [*RULES, *SHOWN]:
+        for metric in [*RULES, *REPORTED, *SHOWN]:
             if metric not in b or metric not in h:
                 continue
             bv, hv = b[metric], h[metric]
@@ -88,9 +95,13 @@ def judge(base, head):
                     verdict = f"REGRESSION: over {rel:.0%} higher"
                 elif not worse_up and hv < bv * (1 - rel):
                     verdict = f"REGRESSION: over {rel:.0%} lower"
+                bad |= verdict != "ok"
+            elif metric in REPORTED:
+                rel, floor, fmt = REPORTED[metric]
+                if hv > bv * (1 + rel) and hv - bv > floor:
+                    verdict = f"slower: over {rel:.0%} higher, not judged"
             else:
                 fmt = SHOWN[metric]
-            bad |= verdict != "ok"
             rows.append((name, metric, fmt.format(bv), fmt.format(hv), f"{change:+.0%}",
                          extent(b, metric, fmt), extent(h, metric, fmt), verdict))
     return rows, bad
