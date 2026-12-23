@@ -313,6 +313,10 @@ the others of their binary under `cargo test`.
 - `unmarked` as a control asks for one report that names both functions of the route. The closure's own count races on every route, so "a race" proved nothing.
   For the same reason `written` and `copied` have faults of their own, `unmarked-into` (`agl_rt_mark_into`, and `store` in `tree.rs`, which marks the entries of a tree itself) and `unmarked-copy` (`carry`), with every other
   mark in place. `copied` goes through a box inside a box: elsewhere the emitted code marks the copy again, and leaving out `carry` alone shows nothing.
+- Found when `main` brought in `Heap` (`run/0088-queues-cross-tasks`, Linux only): a shared tree node was copied with its count word, which its other
+  owner changes atomically, and the copy's count then written over it. `Map` and `Set` had it too. The copy now starts after the count, as for lists and
+  boxes. Fault `copied-count` puts it back, on route `heaped`. macOS missed it: its sanitizer ignores a `memcpy` unless `ignore_interceptors_accesses=0`,
+  now set, so the control holds that too.
 - `free-shared` makes the release of a marked count order nothing, and reports the free of the items alone, so the count word cannot be what races.
 - Each mechanism was broken once to see its control go silent: a fiber destroyed at once (`forgotten`), a decision that hands over (`timer`), a switch that orders
   (`no-hand-over`). The last needed two changes: a task that ignores ordering ignores the switch's too, so the flag is a second guard.

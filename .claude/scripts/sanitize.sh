@@ -99,10 +99,11 @@ step() {
 # frame. The leak check runs where the runtime's `main` asks for it, not at each
 # exit; macOS has none. atexit_sleep_ms: each program would wait a second for
 # other threads to race with its end. history_size: the most there is of what a
-# task did, without which a race with it is lost.
+# task did, without which a race with it is lost. ignore_*: by default macOS
+# checks nothing that a memcpy reads or writes.
 options() {
 	case $kind$host in
-	thread*) only=atexit_sleep_ms=0:history_size=7 ;;
+	thread*) only=atexit_sleep_ms=0:history_size=7:ignore_interceptors_accesses=0:ignore_noninstrumented_modules=0 ;;
 	*linux*) only=use_sigaltstack=0:detect_stack_use_after_return=0:detect_leaks=1:leak_check_at_exit=0 ;;
 	*) only=use_sigaltstack=0:detect_stack_use_after_return=0:detect_leaks=0 ;;
 	esac
@@ -417,6 +418,9 @@ END
 	route written-shared spawned "#0 f[0-9]+ & $(frame spawned_here) & $(frame spawned_there)"
 	# 5. Storage freed while another task may read its items.
 	route free-shared freed "#0 $(frame freed_there | cut -d' ' -f2) & free_obj"
+	# 11. A shared node copied with its count, which its other owner changes. A
+	# memcpy reads it, which macOS checks only with the options above.
+	route copied-count heaped "#[0-9]+ [^ ]*writable & $(frame heaped_there)"
 	# 4. The last owner writes in place, after an unordered read of the count.
 	control relaxed-owner 'data race' seeded relaxed-owner trap
 }

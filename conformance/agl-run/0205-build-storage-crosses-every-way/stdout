@@ -15,4 +15,4 @@ handles 34 38
 worked 39 37
 grown 30
 queued  r0x0-r0s0-s0 r0x1-r0s0-s0  r0y0-r0s0-s0 r0y1-r0s0-s0
-heaped  x0-t0-t0 x1-t0-t0  y0-t0-t0 y1-t0-t0
+heaped  x0-t0-t0 x1-t0-t0 t022 t022 t022   y0-t0-t0 y1-t0-t0 t022 t022 t022 

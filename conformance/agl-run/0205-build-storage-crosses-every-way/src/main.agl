@@ -486,7 +486,8 @@ fn queued_there(io: Io, line: collections.Deque<List<String>>) -> Result<String,
   words(io, line.last().or([]), "y")
 }
 
-// Pushed into a `Heap` that crossed before.
+// Pushed into a `Heap` that crossed before; then each task writes a copy,
+// while the count of the item they share is the other's to change.
 fn heaped(io: Io, n: Int) -> Result<(), Cancelled> {
   var heap = collections.Heap.from([f"u{n}"])
   let _ = io.group(fn(g) -> Result<Int, Cancelled> {
@@ -504,12 +505,28 @@ fn heaped(io: Io, n: Int) -> Result<(), Cancelled> {
   return Ok(())
 }
 
+fn changed(io: Io, heap: collections.Heap<String>, add: String) -> Result<String, Cancelled> {
+  var seen = ""
+  for i in 0..<3 {
+    var mine = heap
+    mine.push(f"{add}{i}")
+    let first = mine.pop().or("")
+    io.checkpoint()?
+    seen = f"{seen}{first}{mine.len()}{heap.len()} "
+  }
+  return Ok(seen)
+}
+
 fn heaped_here(io: Io, heap: collections.Heap<String>) -> Result<String, Cancelled> {
-  words(io, [heap.peek().or("")], "x")
+  let seen = words(io, [heap.peek().or("")], "x")?
+  let ours = changed(io, heap, "x")?
+  return Ok(f"{seen} {ours}")
 }
 
 fn heaped_there(io: Io, heap: collections.Heap<String>) -> Result<String, Cancelled> {
-  words(io, [heap.peek().or("")], "y")
+  let seen = words(io, [heap.peek().or("")], "y")?
+  let ours = changed(io, heap, "y")?
+  return Ok(f"{seen} {ours}")
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

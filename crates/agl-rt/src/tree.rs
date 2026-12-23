@@ -231,8 +231,14 @@ fn writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     }
     let size = NODE + esize(d);
     let c = count::new_obj(size);
-    // SAFETY: both hold `size` bytes.
-    unsafe { core::ptr::copy_nonoverlapping(n, c, size) };
+    // All but the count, which another owner may be changing (GT-7).
+    let from = if crate::races::seeded(b"copied-count") {
+        0
+    } else {
+        core::mem::size_of::<i64>()
+    };
+    // SAFETY: both hold `size` bytes, the count first.
+    unsafe { core::ptr::copy_nonoverlapping(n.add(from), c.add(from), size - from) };
     let nc = node(c);
     nc.count = one(marked);
     inc(nc.left);
