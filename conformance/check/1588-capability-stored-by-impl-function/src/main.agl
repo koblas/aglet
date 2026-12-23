@@ -1,0 +1,207 @@
+module app
+
+import std.rand
+import std.stream
+
+// A type argument is never second-class (DOC-SPEC 6, 8; INV-2), whoever
+// declares the type parameter: a function, an `impl` or its method.
+type Box<T> = { x: T }
+
+impl<T> Box<T> {
+  fn of(x: T) -> Box<T> {
+    Box(x)
+  }
+
+  fn deep(x: T) -> Box<Box<T>> {
+    Box(Box(x))
+  }
+
+  fn maybe(x: T) -> Option<T> {
+    Some(x)
+  }
+
+  fn many(x: T) -> List<T> {
+    [x]
+  }
+
+  fn empty() -> Option<Box<T>> { None }
+
+  fn or(a: Option<Box<T>>, x: T) -> Box<T> {
+    Box(x)
+  }
+
+  fn count(x: T) -> Int { 1 }
+
+  fn made(io: Io, f: fn(Io) -> T) -> Box<T> {
+    Box(f(io))
+  }
+
+  fn swap<U>(self, u: U) -> Box<U> {
+    Box(u)
+  }
+
+  fn pick<U>(n: Int, u: U) -> Box<U> {
+    Box(u)
+  }
+
+  fn with(self, y: T) -> Box<T> {
+    Box(y)
+  }
+
+  fn get(self) -> T {
+    self.x
+  }
+}
+
+impl<T: Show> Box<T> {
+  fn describe(self) -> String { f"{self.x}" }
+
+  fn all(xs: List<T>, x: T) -> Box<T> {
+    Box(x)
+  }
+
+  fn shown(x: T) -> Box<T> {
+    Box(x)
+  }
+}
+
+type N = { n: Int }
+
+type Pair<A, B> = { a: A, b: B }
+
+impl<A, B> Pair<A, B> {
+  fn of(a: A, b: B) -> Pair<A, B> {
+    Pair(a: a, b: b)
+  }
+}
+
+impl<A: Show, B: Show> Pair<A, B> {
+  fn show(self) -> String { f"{self.a} {self.b}" }
+}
+
+type Bag<T> = { xs: List<T> }
+
+impl<T> Bag<T> {
+  fn fresh() -> Bag<T> {
+    Bag([])
+  }
+
+  fn put(mut self, x: T) {
+    self.xs = [x]
+  }
+
+  fn plus(self, x: T) -> Bag<T> {
+    Bag([x])
+  }
+}
+
+interface Name {
+  fn name(self) -> String
+}
+
+fn wrap<T>(x: T) -> Box<T> {
+  Box(x)
+}
+
+// A bound changes nothing: the capability is the one mistake.
+fn named<T: Name>(x: T) -> Box<T> {
+  Box.of(x)
+}
+
+fn apply(io: Io, f: fn(Io) -> Int) -> Int {
+  f(io)
+}
+
+// The function's own parameter, beside the `impl`'s.
+fn free(io: Io) -> Result<(), Cancelled> {
+  wrap(io).x.console.print("stored")
+}
+
+fn of_impl(io: Io) -> Result<(), Cancelled> {
+  let b = Box.of(io)
+  return b.x.console.print("stored")
+}
+
+// The method's parameter, with a receiver and without one.
+fn of_method(io: Io) -> Int {
+  let a = Box(1).swap(io)
+  let b = Box.pick(1, io)
+  return used(a) + used(b)
+}
+
+fn used<T>(x: T) -> Int { 1 }
+
+fn tick(c: Clock) -> Int { 1 }
+
+// What the result is makes no difference: nested, in an `Option` or a
+// `List`, or not there at all.
+fn results(io: Io) -> Int {
+  let a = Box.deep(io)
+  let b = Box.maybe(io)
+  let c = Box.many(io)
+  return used(a) + used(b) + used(c) + Box.count(io)
+}
+
+// Any capability, a `Task`, and a std type that holds a capability.
+fn kinds(io: Io, g: Group) -> Int {
+  let a = Box.of(io.console)
+  let b = Box.of(rand.Secure.from(io.rand))
+  let t = g.spawn(fn(task) { 1 })
+  let c = Box.of(t)
+  return used(a) + used(b) + used(c)
+}
+
+// One report each, where the capability first gets in: a call around it
+// or a method on its result adds none, a method's own bound included.
+fn once(io: Io) -> Int {
+  let a = Box.of(Box.of(io))
+  let b = Box.of(io).with(io)
+  let c = Box.or(Box.empty(), io)
+  let d = Box.of(io).describe().len() + Box(io).describe().len()
+  let e = Bag.fresh().plus(io)
+  let f = Box.of(io).get()
+  let h = named(io)
+  return used(a) + used(b) + used(c) + d + used(e) + tick(f.clock) + used(h)
+}
+
+// A written type that holds one has the report, and so does a closure
+// that returns one.
+fn elsewhere(io: Io) -> Box<Io> {
+  let a: Box<Io> = Box.of(io)
+  let b = Box.made(io, fn(i) { i })
+  var c: Bag<Io> = Bag.fresh()
+  c.put(io)
+  let _ = used(a) + used(b) + used(c)
+  return Box.of(io)
+}
+
+// A bound that fails for another reason keeps its report: `N` has no
+// `Show`, whatever `Io` lacks.
+fn other_bound(io: Io) -> Int {
+  Pair.of(io, N(1)).show().len() + Box(1).swap(io).describe().len()
+}
+
+// The bound's report is the only one where an argument's type hides the
+// capability (#964).
+fn bound_alone(io: Io) -> Int {
+  used(Box.all([], io))
+}
+
+fn bound_written(io: Io) -> Int {
+  let a: Box<Io> = Box.shown(io)
+  return used(a)
+}
+
+// A resource type's `impl`, whose parameter stands for its field.
+fn over(io: Io) -> Int {
+  used(stream.Reader.over(take io))
+}
+
+// The function as a value stands for the same call.
+fn as_value(io: Io) -> Int {
+  apply(io, Box.count)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  of_impl(io)
+}

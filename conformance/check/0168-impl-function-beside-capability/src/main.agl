@@ -1,0 +1,59 @@
+module app
+
+import std.rand
+
+// The accepting side of `check/1588-capability-stored-by-impl-function`:
+// an `impl` function stores plain data, and a generic type's function may
+// take a capability as a parameter, which stores nothing (DOC-SPEC 8).
+type Box<T> = { x: T }
+
+impl<T> Box<T> {
+  fn of(x: T) -> Box<T> {
+    Box(x)
+  }
+
+  fn deep(x: T) -> Box<Box<T>> {
+    Box(Box(x))
+  }
+
+  fn maybe(x: T) -> Option<T> {
+    Some(x)
+  }
+
+  fn swap<U>(self, u: U) -> Box<U> {
+    Box(u)
+  }
+
+  fn made(io: Io, f: fn(Io) -> T) -> Box<T> {
+    Box(f(io))
+  }
+
+  fn tell(self, io: Io, text: String) -> Result<(), Cancelled> {
+    io.console.print(text)
+  }
+
+  fn console(self, io: Io) -> Console {
+    io.console
+  }
+
+  fn id(self, r: rand.Secure) -> String {
+    r.uuid()
+  }
+}
+
+impl<T: Show> Box<T> {
+  fn describe(self) -> String { f"{self.x}" }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let b = Box.of(1)
+  b.tell(io, b.describe())?
+  b.console(io).print(Box.of("two").describe())?
+  b.console(io).print(Box.deep(3).x.describe())?
+  b.console(io).print(Box.of(1).swap("four").describe())?
+  b.console(io).print(f"{Box.maybe(5).or(0)}")?
+  let made = Box.made(io, fn(i) { 6 })
+  b.console(io).print(made.describe())?
+  let id = b.id(rand.Secure.from(io.rand))
+  return b.tell(io, f"{id.len()}")
+}
