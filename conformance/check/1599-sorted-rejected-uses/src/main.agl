@@ -1,0 +1,112 @@
+module app
+
+import std.collections
+import std.fs
+import std.json
+
+// Decisions LNK-28 and LNK-35, the bound both types put on the key, and the
+// rules they share with every other std type.
+type Color = | Red | Green
+
+fn unordered(m: collections.SortedMap<Color, Int>) -> Natural { 0 }
+
+fn unordered_set(s: collections.SortedSet<Color>) -> Natural { 0 }
+
+fn by_function(m: collections.SortedMap<fn(Int) -> Int, Int>) -> Natural { 0 }
+
+fn by_tuple(m: collections.SortedMap<(Int, Int), Int>) -> Natural { 0 }
+
+fn of_flags(s: collections.SortedSet<Bool>) -> Natural { 0 }
+
+fn of_options(s: collections.SortedSet<Option<Int>>) -> Natural { 0 }
+
+fn unbounded<K, V>(m: collections.SortedMap<K, V>) -> Natural { 0 }
+
+fn made(colors: List<Color>) {
+  let _ = collections.SortedSet.from(colors)
+}
+
+fn by_file(m: collections.SortedMap<fs.File, Int>) -> Natural { 0 }
+
+fn of_files(m: collections.SortedMap<Int, fs.File>) -> Natural { 0 }
+
+fn set_of_files(s: collections.SortedSet<fs.File>) -> Natural { 0 }
+
+fn wrong_key(m: collections.SortedMap<Int, Int>) -> Bool {
+  m.has("one")
+}
+
+fn wrong_value(m: mut collections.SortedMap<Int, Int>) {
+  m.insert(1, "one")
+}
+
+fn wrong_bound(s: collections.SortedSet<Int>) -> Natural {
+  s.between(low: 1, high: "two").count()
+}
+
+fn unlabeled(s: collections.SortedSet<Int>) -> Natural {
+  s.between(1, 2).count()
+}
+
+fn equal(a: collections.SortedMap<Int, fn() -> Int>; other: collections.SortedMap<Int, fn() -> Int>)
+  -> Bool
+{
+  a == other
+}
+
+fn less(a: collections.SortedSet<Int>; other: collections.SortedSet<Int>) -> Bool {
+  a < other
+}
+
+fn encode(m: collections.SortedMap<Int, Int>) -> String {
+  json.encode(m)
+}
+
+fn decode(text: String) -> collections.SortedSet<Int> {
+  match json.decode<collections.SortedSet<Int>>(text) {
+    Ok(s) => s,
+    Err(_) => collections.SortedSet.empty(),
+  }
+}
+
+fn text(m: collections.SortedMap<Int, Int>) -> String { f"{m}" }
+
+fn walk(m: collections.SortedMap<Int, Int>) -> Int {
+  var sum = 0
+  for (k, _) in m {
+    sum = sum + k
+  }
+  return sum
+}
+
+fn joined(a: collections.SortedSet<Int>; other: collections.SortedSet<Int>)
+  -> collections.SortedSet<Int>
+{
+  a.union(other)
+}
+
+fn fixed(m: collections.SortedMap<Int, Int>) {
+  m.insert(1, 1)
+}
+
+fn forge() -> collections.SortedMap<Int, Int> {
+  collections.SortedMap(entries: [(1, 1)])
+}
+
+fn held(s: collections.SortedSet<Int>) -> Natural {
+  s.items.len()
+}
+
+fn from_map(m: Map<Int, Int>) -> collections.SortedMap<Int, Int> { m }
+
+fn shared(a: collections.SortedSet<Int>; other: collections.SortedSet<Int>)
+  -> collections.SortedSet<Int>
+{
+  a.intersect(other)
+}
+
+fn left(a: collections.SortedSet<Int>; other: collections.SortedSet<Int>)
+  -> collections.SortedSet<Int>
+{
+  a.minus(other)
+}

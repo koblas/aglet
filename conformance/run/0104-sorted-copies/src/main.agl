@@ -1,0 +1,89 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": a change through one holder leaves the
+// others as they were.
+type Wrap = {
+  ages: collections.SortedMap<String, Int>,
+  seen: collections.SortedSet<Int>,
+  inner: Option<Wrap>,
+}
+
+fn grown(w: mut Wrap) {
+  w.ages.insert("zed", 1)
+  w.ages.insert("al", 99)
+  w.seen.insert(0)
+  w.seen.remove(2)
+}
+
+fn cut(m: mut collections.SortedMap<String, Int>) {
+  let _ = m.remove("bo")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let ages = collections.SortedMap.from([("al", 35), ("bo", 41), ("cy", 7)])
+  let seen = collections.SortedSet.from([1, 2, 3])
+  var added = ages
+  var changed = ages
+  var less = ages
+  var same = ages
+  added.insert("di", 5)
+  changed.insert("bo", 42)
+  let _ = less.remove("al")
+  let _ = same.remove("none")
+  for m in [ages, added, changed, less, same] {
+    io.console.print(string.debug(m))?
+  }
+  var more = seen
+  var fewer = seen
+  more.insert(9)
+  fewer.remove(1)
+  for s in [seen, more, fewer] {
+    io.console.print(string.debug(s))?
+  }
+
+  // In place in a record that is shared, and through `mut`.
+  var w = Wrap(ages: ages, seen: seen, inner: Some(Wrap(ages: ages, seen: seen, inner: None)))
+  let before = w
+  grown(mut w)
+  cut(mut w.ages)
+  io.console.print(string.debug(w))?
+  io.console.print(string.debug(before))?
+  io.console.print(f"{w == before} {before.ages == ages} {before.seen == seen}")?
+
+  // Every step of a long run of changes kept, each checked at the end.
+  var kept: List<collections.SortedMap<Int, Int>> = []
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.empty()
+  for n in 0..<200 {
+    kept.push(m)
+    m.insert(n * 7 % 200, n)
+  }
+  for n in 0..<200 {
+    kept.push(m)
+    let _ = m.remove(n * 3 % 200)
+  }
+  var right = m.is_empty()
+  for n in 0..<200 {
+    let early = kept.get(n)
+      .map(fn(k) { k.len() == n && !k.has(n * 7 % 200) })
+    let late = kept.get(n + 200)
+      .map(fn(k) { k.len() == 200 - n && k.has(n * 3 % 200) })
+    if early != Some(true) || late != Some(true) {
+      right = false
+    }
+  }
+  io.console.print(f"{right}")?
+
+  // A walk is over the value as it was when it began.
+  var walked = seen
+  var sum = 0
+  for x in walked.seq() {
+    walked.remove(x + 1)
+    walked.insert(x + 10)
+    sum = sum + x
+  }
+  io.console.print(f"{sum} {string.debug(walked)}")?
+  return Ok(())
+}

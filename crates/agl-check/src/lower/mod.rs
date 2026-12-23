@@ -378,18 +378,24 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
 /// `next` chain the live ones from the one used longest ago to the latest,
 /// and the free ones are as those of a `Slots`. `index` gives the first
 /// entry of each hash of a key, and `same` the next one of that hash.
+///
+/// A `SortedMap` and a `SortedSet` are the tree they hold (design 961).
 fn linked_types(prog: &mut Program, ids: &mut Ids) {
     let int = || ir::ValTy::Int(ir::IntTy::Int);
+    let (p0, p1) = (|| ir::ValTy::Param(0), || ir::ValTy::Param(1));
     let option = prog.prelude.option;
     let optional = |t| ir::ValTy::Named {
         ty: option,
         args: vec![t],
     };
-    let item = optional(ir::ValTy::Param(0));
-    let pair = ir::ValTy::Tuple(vec![ir::ValTy::Param(0), ir::ValTy::Param(1)]);
+    // The tree of `agl-rt`'s `tree.rs`, each entry a key and a value or an
+    // item alone: what every type here that orders is made of.
+    let tree_map = |k, v| ir::ValTy::Map(Box::new(k), Box::new(v));
+    let tree_set = |t| ir::ValTy::Set(Box::new(t));
+    let item = optional(p0());
+    let pair = ir::ValTy::Tuple(vec![p0(), p1()]);
     let used = ir::ValTy::Tuple(vec![int(), int(), int(), int(), optional(pair)]);
     let ring = ir::ValTy::List(Box::new(item.clone()));
-    let items = ir::ValTy::Set(Box::new(ir::ValTy::Param(0)));
     let entry = ir::ValTy::Tuple(vec![int(), int(), int(), item]);
     let entries = ir::ValTy::List(Box::new(entry));
     for (name, fields) in [
@@ -408,12 +414,14 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
             "Deque",
             vec![("ring", ring), ("head", int()), ("len", int())],
         ),
-        ("Heap", vec![("items", items)]),
+        ("Heap", vec![("items", tree_set(p0()))]),
+        ("SortedMap", vec![("entries", tree_map(p0(), p1()))]),
+        ("SortedSet", vec![("items", tree_set(p0()))]),
         (
             "Lru",
             vec![
                 ("entries", ir::ValTy::List(Box::new(used))),
-                ("index", ir::ValTy::Map(Box::new(int()), Box::new(int()))),
+                ("index", tree_map(int(), int())),
                 ("first", int()),
                 ("last", int()),
                 ("free", int()),

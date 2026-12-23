@@ -1,0 +1,22 @@
+module app
+
+import std.collections
+
+// `between` compares nothing when it is called. The report of a trap in the
+// `cmp` it runs names the place the entries are walked.
+type Key = { n: Int }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    (self.n + other.n).cmp(0)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = collections.SortedSet.from([Key(9223372036854775807)])
+  io.console.print(f"{s.len()}")?
+  let part = s.between(low: Key(0), high: Key(1))
+  io.console.print("made")?
+  io.console.print(f"{part.count()}")?
+  return Ok(())
+}

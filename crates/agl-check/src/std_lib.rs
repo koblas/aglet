@@ -251,6 +251,8 @@ pub(crate) const MODULES: &[StdModule] = &[
             ("Deque", true),
             ("Heap", true),
             ("Lru", true),
+            ("SortedMap", true),
+            ("SortedSet", true),
         ],
         ctors: &[],
     },

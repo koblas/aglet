@@ -1,0 +1,61 @@
+module app
+
+import std.collections
+
+// Decision LNK-29: a generated `SortedMap` or `SortedSet` is one that `from`
+// could have made: in order, with no two equal keys.
+fn test_a_generated_map_is_in_order(t: Test) {
+  t.forall<collections.SortedMap<Int, String>>(fn(each, m) {
+    each.equal(m, want: collections.SortedMap.from(m.entries()))
+    each.equal(m.keys(), want: m.keys().sort())
+    each.equal(m.seq().to_list(), want: m.entries())
+    for k in m.keys() {
+      each.check(that: m.has(k), reason: "a key is found")
+    }
+  })
+}
+
+fn test_a_generated_set_is_in_order(t: Test) {
+  t.forall<collections.SortedSet<Float>>(fn(each, s) {
+    each.equal(s, want: collections.SortedSet.from(s.to_list().reverse()))
+    each.equal(s.last(), want: s.to_list().get(s.len() - 1))
+  })
+}
+
+// In the order of the package's `Ord`.
+fn test_a_package_order_is_kept(t: Test) {
+  t.forall<collections.SortedSet<Rank>>(fn(each, s) {
+    var last: Option<Int> = None
+    for r in s.seq() {
+      let falls = match last {
+        Some(n) => r.n < n,
+        None => true,
+      }
+      each.check(that: falls, reason: "the largest is first")
+      last = Some(r.n)
+    }
+  })
+}
+
+fn test_nested_in_a_record(t: Test) {
+  t.forall<Book>(fn(each, b) {
+    var copy = b
+    copy.pages.insert(0, [])
+    each.check(that: copy.pages.has(0), reason: "the entry is there")
+    each.equal(copy.tags, want: b.tags)
+  })
+}
+
+// `between` against a filter of every entry.
+fn test_between_is_a_filter(t: Test) {
+  t.forall<(collections.SortedSet<Int8>, Int8, Int8)>(fn(each, (s, low, high)) {
+    let want = s.to_list()
+      .filter(fn(x) { low <= x && x < high })
+    each.equal(s.between(low: low, high: high).to_list(), want: want)
+  })
+}
+
+// Generated types count (decision DI-1): neither is taken for the other.
+fn test_both_are_seen_to_be_filled(t: Test) {
+  t.equal(collections.SortedMap.from([(2, "b"), (1, "a")]).first(), want: Some((1, "a")))
+}

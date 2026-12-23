@@ -1,0 +1,67 @@
+first: the result does not fit `Int`
+for: the result does not fit `Int`
+last: the result does not fit `Int`
+find: the result does not fit `Int`
+min: the result does not fit `Int`
+max: the result does not fit `Int`
+split_first: the result does not fit `Int`
+to_list: the result does not fit `Int`
+to_set: the result does not fit `Int`
+count: the result does not fit `Int`
+fold: the result does not fit `Int`
+any: the result does not fit `Int`
+all: the result does not fit `Int`
+map: the result does not fit `Int`
+filter: the result does not fit `Int`
+filter_map: the result does not fit `Int`
+flat_map: the result does not fit `Int`
+inner: the result does not fit `Int`
+keep_while: the result does not fit `Int`
+skip_while: the result does not fit `Int`
+skip: the result does not fit `Int`
+limit: the result does not fit `Int`
+chain: the result does not fit `Int`
+zip: the result does not fit `Int`
+zip other: the result does not fit `Int`
+enumerate: the result does not fit `Int`
+chunks: the result does not fit `Int`
+for: the result does not fit `Int`
+last: the result does not fit `Int`
+find: the result does not fit `Int`
+min: the result does not fit `Int`
+max: the result does not fit `Int`
+split_first: the result does not fit `Int`
+to_list: the result does not fit `Int`
+to_set: the result does not fit `Int`
+count: the result does not fit `Int`
+fold: the result does not fit `Int`
+any: the result does not fit `Int`
+all: the result does not fit `Int`
+map: the result does not fit `Int`
+filter: the result does not fit `Int`
+filter_map: the result does not fit `Int`
+flat_map: the result does not fit `Int`
+inner: the result does not fit `Int`
+keep_while: the result does not fit `Int`
+skip_while: the result does not fit `Int`
+skip: the result does not fit `Int`
+limit: the result does not fit `Int`
+chain: the result does not fit `Int`
+zip: the result does not fit `Int`
+zip other: the result does not fit `Int`
+enumerate: the result does not fit `Int`
+chunks: the result does not fit `Int`
+find: the result does not fit `Int`
+fold: the result does not fit `Int`
+any: the result does not fit `Int`
+all: the result does not fit `Int`
+map: the result does not fit `Int`
+filter: the result does not fit `Int`
+filter_map: the result does not fit `Int`
+flat_map: the result does not fit `Int`
+keep_while: the result does not fit `Int`
+skip_while: the result does not fit `Int`
+unfold: the result does not fit `Int`
+min cmp: the result does not fit `Int`
+max cmp: the result does not fit `Int`
+to_set cmp: the result does not fit `Int`

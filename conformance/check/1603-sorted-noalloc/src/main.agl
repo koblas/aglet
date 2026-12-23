@@ -1,0 +1,136 @@
+module app
+
+import std.collections
+
+// Decision LNK-36: a change, a list, a walk and a new value allocate, and
+// `get` and `has` run the key's `cmp`, which must be marked too.
+pub type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering {
+    self.major.cmp(other.major)
+  }
+}
+
+@noalloc
+fn put(m: mut collections.SortedMap<Int, Int>) {
+  m.insert(1, 1)
+}
+
+@noalloc
+fn taken(m: mut collections.SortedMap<Int, Int>) -> Option<Int> {
+  m.remove(1)
+}
+
+@noalloc
+fn added(s: mut collections.SortedSet<Int>) {
+  s.insert(1)
+}
+
+@noalloc
+fn dropped(s: mut collections.SortedSet<Int>) {
+  s.remove(1)
+}
+
+@noalloc
+fn made(xs: List<Int>) -> collections.SortedSet<Int> {
+  collections.SortedSet.from(xs)
+}
+
+@noalloc
+fn keys(m: collections.SortedMap<Int, Int>) -> List<Int> {
+  m.keys()
+}
+
+@noalloc
+fn walk(m: collections.SortedMap<Int, Int>) -> Seq<(Int, Int)> {
+  m.seq()
+}
+
+@noalloc
+fn part(s: collections.SortedSet<Int>) -> Seq<Int> {
+  s.between(low: 1, high: 2)
+}
+
+@noalloc
+fn found(m: collections.SortedMap<Version, Int>, v: Version) -> Option<Int> {
+  m.get(v)
+}
+
+@noalloc
+fn known(m: collections.SortedMap<Version, Int>, v: Version) -> Bool {
+  m.has(v)
+}
+
+@noalloc
+fn member(s: collections.SortedSet<Version>, v: Version) -> Bool {
+  s.has(v)
+}
+
+@noalloc
+fn through<K: Ord>(m: collections.SortedMap<K, Int>, k: K) -> Bool {
+  m.has(k)
+}
+
+// A read that builds a value of a recursive sum type allocates it.
+pub type Chain = { next: Option<(Int, Chain)>, after: Option<Chain> }
+
+@noalloc
+fn lowest(m: collections.SortedMap<Int, Chain>) -> Option<(Int, Chain)> {
+  m.first()
+}
+
+@noalloc
+fn highest(m: collections.SortedMap<Int, Chain>) -> Option<(Int, Chain)> {
+  m.last()
+}
+
+@noalloc
+fn chained(m: collections.SortedMap<Int, Chain>) -> Option<Chain> {
+  m.get(1)
+}
+
+@noalloc
+fn start<V>(m: collections.SortedMap<Int, V>) -> Option<(Int, V)> {
+  m.first()
+}
+
+@noalloc
+fn started(m: collections.SortedMap<Int, Chain>) -> Option<(Int, Chain)> {
+  start(m)
+}
+
+@noalloc
+fn values(m: collections.SortedMap<Int, Int>) -> List<Int> {
+  m.values()
+}
+
+@noalloc
+fn entries(m: collections.SortedMap<Int, Int>) -> List<(Int, Int)> {
+  m.entries()
+}
+
+@noalloc
+fn listed(s: collections.SortedSet<Int>) -> List<Int> {
+  s.to_list()
+}
+
+@noalloc
+fn fresh() -> collections.SortedMap<Int, Int> {
+  collections.SortedMap.empty()
+}
+
+@noalloc
+fn built(pairs: List<(Int, Int)>) -> collections.SortedMap<Int, Int> {
+  collections.SortedMap.from(pairs)
+}
+
+@noalloc
+fn range(m: collections.SortedMap<Int, Int>) -> Seq<(Int, Int)> {
+  m.between(low: 1, high: 2)
+}
+
+@noalloc
+fn items(s: collections.SortedSet<Int>) -> Seq<Int> {
+  s.seq()
+}

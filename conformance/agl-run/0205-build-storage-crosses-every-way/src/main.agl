@@ -577,6 +577,58 @@ fn cached_there(io: Io, cache: collections.Lru<Int, List<String>>) -> Result<Str
   return Ok(f"{seen} {ours}")
 }
 
+// Inserted into a `SortedMap` that crossed before; then each task changes a
+// copy, which copies the nodes on the path they share, and walks part of the
+// other's.
+fn sorted(io: Io, n: Int) -> Result<(), Cancelled> {
+  var tree = collections.SortedMap.from([(5, [f"o{n}"])])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { tree.len() })
+    return Ok(tree.len() + t.join())
+  })?
+  tree.insert(3, [f"o{n}", f"p{n}"])
+  let all = tree
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { sorted_there(t, all) })
+    let here = sorted_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"sorted {a} {b}")?
+  return Ok(())
+}
+
+fn moved(io: Io, tree: collections.SortedMap<Int, List<String>>, add: Int)
+  -> Result<Int, Cancelled>
+{
+  var seen = 0
+  for i in 0..<3 {
+    var mine = tree
+    mine.insert(add + i, [f"{i}"])
+    let _ = mine.remove(5)
+    for (k, v) in tree.between(low: 2, high: 9) {
+      io.checkpoint()?
+      seen = seen + k * 10 + v.len() + mine.len()
+    }
+  }
+  return Ok(seen)
+}
+
+fn sorted_here(io: Io, tree: collections.SortedMap<Int, List<String>>)
+  -> Result<String, Cancelled>
+{
+  let seen = words(io, tree.get(3).or([]), "x")?
+  let ours = moved(io, tree, 100)?
+  return Ok(f"{seen} {ours}")
+}
+
+fn sorted_there(io: Io, tree: collections.SortedMap<Int, List<String>>)
+  -> Result<String, Cancelled>
+{
+  let seen = words(io, tree.get(3).or([]), "y")?
+  let ours = moved(io, tree, 200)?
+  return Ok(f"{seen} {ours}")
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let routes = [
     ("spawned", spawned),
@@ -596,6 +648,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     ("queued", queued),
     ("heaped", heaped),
     ("cached", cached),
+    ("sorted", sorted),
   ]
   for (name, route) in routes {
     if chosen(args, name) {

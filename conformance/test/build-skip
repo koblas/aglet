@@ -34,7 +34,6 @@
 1003-not-built-yet #896 not built yet in the bootstrap interpreter: `http.fetch`
 1005-std-failures #896 `math.gcd`
 1014-past-instances-per-declaration #896 a value of type `Int` where `Never` is expected
-1015-past-instances-per-package #896 this operator on `Never`
 1017-past-type-argument-size #896 the pattern `Ok`
 1019-task-failures #896 not built yet in the bootstrap interpreter: `http.fetch`
 1025-return-traces #896 `guard let`
@@ -48,6 +47,8 @@
 1047-forall-more-shrinks #895 `t.forall`
 1062-refinement-chain-128-levels-forall-shrink #895 `t.forall`
 1076-invariant-shrink #895 `t.forall`
+0101-sorted-generated #895 `t.forall`
+1078-sorted-shrunk #895 `t.forall`
 1065-dependency-private-foreign-no-stand-in #435 foreign code
 1066-dependency-resource-root-binding-not-used #896 a value of type `a value lowering does not type`
 

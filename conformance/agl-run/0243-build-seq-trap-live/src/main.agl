@@ -1,0 +1,222 @@
+module app
+
+import std.collections
+import std.string
+
+// A trap while a `Seq` is walked leaves nothing live, whichever member
+// pulls and through whichever adapter: in the first pull, here in the `cmp`
+// that the search of `between` runs; in a later one, items already in hand;
+// and in the function a member calls with an item.
+type Key = { n: Int, name: String }
+
+impl Ord for Key {
+  fn cmp(self, other: Key) -> Ordering {
+    if other.n < 0 {
+      return (other.n - 9223372036854775807).cmp(0)
+    }
+    if self.n < 0 {
+      return (self.n - 9223372036854775807).cmp(0)
+    }
+    return self.n.cmp(other.n)
+  }
+}
+
+fn key(n: Int) -> Key {
+  Key(n: n, name: f"k{n}")
+}
+
+// Traps at the first pull.
+fn bad(n: Int) -> Seq<Key> {
+  collections.SortedSet.from([key(n + 1), key(n + 2)]).between(low: key(-5), high: key(9))
+}
+
+fn fine(n: Int) -> Seq<Key> {
+  [key(n + 3), key(n + 4)].seq()
+}
+
+// Traps at the third pull.
+fn late(n: Int) -> Seq<Key> {
+  fine(n).chain(bad(n))
+}
+
+// Pulls well; the first `cmp` of two items traps, both of them in hand.
+fn unordered(n: Int) -> List<(String, fn() -> String)> {
+  let s = Seq.range(from: 0, to: 3)
+    .map(fn(i) { key(i * 8 - 5 - n) })
+  return [
+    ("min cmp", fn() { shown(s.min()) }),
+    ("max cmp", fn() { shown(s.max()) }),
+    ("to_set cmp", fn() { f"{s.to_set().len()}" }),
+  ]
+}
+
+fn stop(k: Key) -> Int {
+  k.n + 9223372036854775807
+}
+
+fn stops(k: Key) -> Bool {
+  stop(k) == 0
+}
+
+fn shown(k: Option<Key>) -> String {
+  match k {
+    Some(k) => k.name,
+    None => "none",
+  }
+}
+
+fn drained(s: Seq<Key>) -> String {
+  var all = ""
+  for k in s {
+    all = f"{all}{k.name}"
+  }
+  return all
+}
+
+fn split(s: Seq<Key>) -> String {
+  match s.split_first() {
+    Some((k, rest)) => f"{k.name} {drained(rest)}",
+    None => "none",
+  }
+}
+
+fn consumers(s: Seq<Key>) -> List<(String, fn() -> String)> {
+  [
+    ("for", fn() { drained(s) }),
+    ("last", fn() { shown(s.last()) }),
+    (
+      "find",
+      fn() {
+        shown(s.find(fn(k) { k.n > 90 }))
+      },
+    ),
+    ("min", fn() { shown(s.min()) }),
+    ("max", fn() { shown(s.max()) }),
+    ("split_first", fn() { split(s) }),
+    ("to_list", fn() { f"{s.to_list().len()}" }),
+    ("to_set", fn() { f"{s.to_set().len()}" }),
+    ("count", fn() { f"{s.count()}" }),
+    (
+      "fold",
+      fn() {
+        s.fold("", fn(all, k) { f"{all}{k.name}" })
+      },
+    ),
+    (
+      "any",
+      fn() {
+        string.debug(s.any(fn(k) { k.n > 90 }))
+      },
+    ),
+    (
+      "all",
+      fn() {
+        string.debug(s.all(fn(k) { k.n < 90 }))
+      },
+    ),
+    ("map", fn() { f"{s.map(key_name).to_list().len()}" }),
+    (
+      "filter",
+      fn() {
+        drained(s.filter(fn(k) { k.n > 3 }))
+      },
+    ),
+    ("filter_map", fn() { f"{s.filter_map(some_name).count()}" }),
+    (
+      "flat_map",
+      fn() {
+        drained(s.flat_map(fn(k) { fine(k.n) }))
+      },
+    ),
+    (
+      "inner",
+      fn() {
+        drained(fine(0).flat_map(fn(k) { s }))
+      },
+    ),
+    (
+      "keep_while",
+      fn() {
+        drained(s.keep_while(fn(k) { k.n > 0 }))
+      },
+    ),
+    (
+      "skip_while",
+      fn() {
+        drained(s.skip_while(fn(k) { k.n < 4 }))
+      },
+    ),
+    ("skip", fn() { drained(s.skip(1)) }),
+    ("limit", fn() { drained(s.limit(9)) }),
+    ("chain", fn() { drained(s.chain(fine(0))) }),
+    ("zip", fn() { f"{s.zip(late(0)).to_list().len()}" }),
+    ("zip other", fn() { f"{Seq.repeat(key(7)).zip(s).to_list().len()}" }),
+    ("enumerate", fn() { f"{s.enumerate().to_list().len()}" }),
+    ("chunks", fn() { f"{s.chunks(4).to_list().len()}" }),
+  ]
+}
+
+fn key_name(k: Key) -> String {
+  k.name
+}
+
+fn some_name(k: Key) -> Option<String> {
+  Some(k.name)
+}
+
+fn some_stop(k: Key) -> Option<Int> {
+  Some(stop(k))
+}
+
+fn functions(s: Seq<Key>) -> List<(String, fn() -> String)> {
+  [
+    ("find", fn() { shown(s.find(stops)) }),
+    (
+      "fold",
+      fn() {
+        s.fold("", fn(all, k) { f"{all}{stop(k)}" })
+      },
+    ),
+    ("any", fn() { string.debug(s.any(stops)) }),
+    ("all", fn() { string.debug(s.all(stops)) }),
+    ("map", fn() { f"{s.map(stop).count()}" }),
+    ("filter", fn() { drained(s.filter(stops)) }),
+    ("filter_map", fn() { f"{s.filter_map(some_stop).count()}" }),
+    (
+      "flat_map",
+      fn() {
+        drained(s.flat_map(fn(k) { fine(stop(k)) }))
+      },
+    ),
+    ("keep_while", fn() { drained(s.keep_while(stops)) }),
+    ("skip_while", fn() { drained(s.skip_while(stops)) }),
+    (
+      "unfold",
+      fn() {
+        let from = Seq.unfold(key(1), fn(k) { Some((k, key(stop(k)))) })
+        return drained(from)
+      },
+    ),
+  ]
+}
+
+fn report(io: Io, ways: List<(String, fn() -> String)>) -> Result<(), Cancelled> {
+  for (name, way) in ways {
+    let text = match io.isolate(fn(inner) { way() }) {
+      Ok(s) => s,
+      Err(trap) => trap.message,
+    }
+    io.console.print(f"{name}: {text}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  report(io, [("first", fn() { shown(bad(n).first()) })])?
+  report(io, consumers(bad(n)))?
+  report(io, consumers(late(n)))?
+  report(io, functions(fine(n)))?
+  report(io, unordered(n))?
+  return Ok(())
+}

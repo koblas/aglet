@@ -318,6 +318,8 @@ const STD_NO_CODEC: &[(&str, &str)] = &[
     ("collections", "Deque"),
     ("collections", "Heap"),
     ("collections", "Lru"),
+    ("collections", "SortedMap"),
+    ("collections", "SortedSet"),
 ];
 
 /// The prelude types that are capabilities or handles, never `Data`

@@ -1,0 +1,86 @@
+module app
+
+import std.collections
+import std.list
+import std.string
+
+// DOC-SPEC 13 names the members of `SortedSet` only; they have the
+// signatures of `Set` and, for the rest, of `SortedMap` (decision LNK-27).
+let vowels: collections.SortedSet<String> = collections.SortedSet.from(["u", "a", "e", "a"])
+
+fn build(items: List<Int>, f: fn(List<Int>) -> collections.SortedSet<Int>) -> List<Int> {
+  f(items).to_list()
+}
+
+// The items of `xs` with and without `item`, in order.
+fn changed(xs: List<Int>, item: Int; keep: Bool) -> List<Int> {
+  let rest = xs.filter(fn(x) { x != item })
+  if !keep {
+    return rest
+  }
+  return list.concat([rest.filter(fn(x) { x < item }), [item], rest.filter(fn(x) { x > item })])
+}
+
+fn agrees(steps: Int) -> Bool {
+  var s: collections.SortedSet<Int> = collections.SortedSet.empty()
+  var xs: List<Int> = []
+  var n = 11
+  for step in 0..<steps {
+    n = (n * 137 + 29) % 1009
+    let item = n % 89
+    let add = step % 3 != 2
+    if add {
+      s.insert(item)
+    } else {
+      s.remove(item)
+    }
+    xs = changed(xs, item, keep: add)
+    if s.has(item) != add || s.to_list() != xs || s.len() != xs.len() {
+      return false
+    }
+    if s.first() != xs.get(0) || s.last() != xs.get(xs.len() - 1) {
+      return false
+    }
+  }
+  return true
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for v in vowels.seq() {
+    io.console.print(v)?
+  }
+
+  var s: collections.SortedSet<Int> = collections.SortedSet.empty()
+  io.console.print(f"{s.len()} {s.is_empty()} {string.debug(s.first())} {string.debug(s.last())}")?
+  s.remove(1)
+  io.console.print(f"{s.has(1)} {string.debug(s.to_list())} {string.debug(s.seq().to_list())}")?
+
+  s.insert(5)
+  io.console.print(f"{s.len()} {s.is_empty()} {string.debug(s.first())} {string.debug(s.last())}")?
+  for n in [3, 9, 1, 5, 7] {
+    s.insert(n)
+  }
+  io.console.print(f"{s.len()} {string.debug(s.first())} {string.debug(s.last())}")?
+  io.console.print(f"{s.has(5)} {s.has(4)} {string.debug(s.to_list())}")?
+  io.console
+    .print(
+      string.debug(
+        s.seq()
+          .map(fn(n) { n * 10 })
+          .to_list(),
+      ),
+    )?
+  io.console.print(string.debug(s.between(low: 2, high: 7).to_list()))?
+  s.remove(5)
+  s.remove(5)
+  s.remove(1)
+  s.remove(9)
+  io.console.print(f"{s.len()} {string.debug(s.first())} {string.debug(s.last())}")?
+
+  io.console.print(string.debug(build([2, 1, 2, 3, 1], collections.SortedSet.from)))?
+  io.console.print(string.debug(build([], collections.SortedSet.from)))?
+  let start: fn() -> collections.SortedSet<Int> = collections.SortedSet.empty
+  io.console.print(f"{start().len()} {collections.SortedSet.from([4]).has(4)}")?
+  io.console.print(f"{agrees(600)}")?
+  return Ok(())
+}

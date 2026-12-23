@@ -1,0 +1,12 @@
+true true true false
+false false true
+true false
+false true
+SortedMap.from([]) SortedSet.from([])
+SortedMap.from([("a", 1.0), ("b\n", 2.5)])
+Book(pages: SortedMap.from([(1, SortedSet.from(["z"])), (2, SortedSet.from(["x", "y"]))]), tags: [SortedSet.from([1, 2]), SortedSet.from([])])
+true
+false 3 2
+Some("up") Some("up")
+Some("other") None
+Some(1)

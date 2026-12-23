@@ -1,0 +1,96 @@
+module app
+
+import std.collections
+import std.string
+
+// Both types record their type arguments, however they were made, so a
+// union of two tells them apart (decision DI-1).
+
+fn map(r: Result<(), collections.SortedMap<Int, Int> | collections.SortedMap<String, Int>>)
+  -> String
+{
+  match r {
+    Ok(_) => "none",
+    Err(n is collections.SortedMap<Int, Int>) => f"Int {string.debug(n)}",
+    Err(s is collections.SortedMap<String, Int>) => f"String {string.debug(s)}",
+  }
+}
+
+fn set(r: Result<(), collections.SortedSet<Int> | collections.SortedSet<String>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(n is collections.SortedSet<Int>) => f"Int {string.debug(n)}",
+    Err(s is collections.SortedSet<String>) => f"String {string.debug(s)}",
+  }
+}
+
+type Dog = { name: String }
+
+type Cat = { lives: List<String> }
+
+impl Ord for Dog {
+  fn cmp(self, other: Dog) -> Ordering {
+    self.name.len().cmp(other.name.len())
+  }
+}
+
+impl Ord for Cat {
+  fn cmp(self, other: Cat) -> Ordering {
+    collections.SortedSet.from(self.lives).len().cmp(other.lives.len())
+  }
+}
+
+fn pets(r: Result<(), collections.SortedSet<Dog> | collections.SortedSet<Cat>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(d is collections.SortedSet<Dog>) => f"Dog {string.debug(d)}",
+    Err(c is collections.SortedSet<Cat>) => f"Cat {string.debug(c)}",
+  }
+}
+
+fn grown<K: Ord>(keys: List<K>) -> collections.SortedMap<K, Int> {
+  var m: collections.SortedMap<K, Int> = collections.SortedMap.empty()
+  for k in keys {
+    m.insert(k, m.len())
+  }
+  return m
+}
+
+fn made<T: Ord>(items: List<T>) -> collections.SortedSet<T> {
+  collections.SortedSet.from(items)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let numbers: List<Int> = []
+  let texts: List<String> = []
+  io.console.print(map(Err(grown([2, 1]))))?
+  io.console.print(map(Err(grown(["b", "a"]))))?
+  io.console.print(map(Err(collections.SortedMap.from([(1, 1)]))))?
+  io.console.print(map(Err(grown(numbers))))?
+  io.console.print(map(Err(grown(texts))))?
+  io.console.print(set(Err(made([2, 1]))))?
+  io.console.print(set(Err(made(texts))))?
+  let none: collections.SortedSet<Int> = collections.SortedSet.empty()
+  io.console.print(set(Err(none)))?
+
+  // One made by `from` equals one made by `empty` and `insert`; two empty
+  // ones of other types are not equal.
+  let a: Result<(), collections.SortedMap<Int, Int> | collections.SortedMap<String, Int>> = Err(
+    grown([1]),
+  )
+  let b: Result<(), collections.SortedMap<Int, Int> | collections.SortedMap<String, Int>> = Err(
+    collections.SortedMap.from([(1, 0)]),
+  )
+  let c: Result<(), collections.SortedMap<Int, Int> | collections.SortedMap<String, Int>> = Err(
+    grown(numbers),
+  )
+  let d: Result<(), collections.SortedMap<Int, Int> | collections.SortedMap<String, Int>> = Err(
+    grown(texts),
+  )
+  io.console.print(f"{a == b} {a == c} {c == d} {c == c}")?
+
+  // `Cat.cmp` makes a `SortedSet` of its own while `from` runs it.
+  io.console.print(pets(Err(made([Dog("rex"), Dog("bo")]))))?
+  io.console.print(pets(Err(made([Cat(["m", "n"]), Cat(["o"])]))))?
+  return Ok(())
+}

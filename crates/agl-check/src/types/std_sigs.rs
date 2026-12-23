@@ -241,6 +241,17 @@ const ORDERS: &[(&str, &str, &str)] = &[
     ("Seq", "max", "T"),
     ("Heap", "from", "T"),
     ("Heap", "push", "T"),
+    ("SortedMap", "from", "K"),
+    ("SortedMap", "get", "K"),
+    ("SortedMap", "has", "K"),
+    ("SortedMap", "insert", "K"),
+    ("SortedMap", "remove", "K"),
+    ("SortedMap", "between", "K"),
+    ("SortedSet", "from", "T"),
+    ("SortedSet", "has", "T"),
+    ("SortedSet", "insert", "T"),
+    ("SortedSet", "remove", "T"),
+    ("SortedSet", "between", "T"),
 ];
 
 /// One function of a std interface: its name and signature.
@@ -1326,6 +1337,10 @@ mod tests {
             "Seq.min",
             "Seq.to_set",
             "Set.from",
+            "SortedMap.empty",
+            "SortedMap.from",
+            "SortedSet.empty",
+            "SortedSet.from",
             "http.json",
             "json.decode",
             "json.encode",

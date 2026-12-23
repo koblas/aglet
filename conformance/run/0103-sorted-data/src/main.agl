@@ -1,0 +1,84 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": both types are `Data`. Two are equal
+// when they hold equal entries in the same order, however they were built
+// (decision LNK-33), and the debug text is an expression that builds one
+// (decision LNK-34).
+type Book = {
+  pages: collections.SortedMap<Int, collections.SortedSet<String>>,
+  tags: List<collections.SortedSet<Int>>,
+}
+
+type Loose = { n: Int, label: String }
+
+impl Ord for Loose {
+  fn cmp(self, other: Loose) -> Ordering {
+    self.n.cmp(other.n)
+  }
+}
+
+fn counted(keys: List<Int>) -> collections.SortedMap<Int, Int> {
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.empty()
+  for k in keys {
+    m.insert(k, k * k)
+  }
+  return m
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let up = counted(Seq.range(from: 0, to: 40).to_list())
+  let down = counted(
+    Seq.range(from: 0, to: 40)
+      .to_list()
+      .map(fn(n) { 39 - n }),
+  )
+  var trimmed = counted(Seq.range(from: 0, to: 60).to_list())
+  for n in 40..<60 {
+    let _ = trimmed.remove(n)
+  }
+  let listed = collections.SortedMap.from(up.entries())
+  io.console.print(f"{up == down} {up == trimmed} {up == listed} {up != down}")?
+  var other = down
+  other.insert(3, 0)
+  io.console.print(f"{up == other} {up == counted([1])} {counted([]) == counted([])}")?
+  let s = collections.SortedSet.from([3, 1, 2])
+  io.console
+    .print(
+      f"{s == collections.SortedSet.from([2, 1, 3, 1])} {s == collections.SortedSet.from([1, 2])}",
+    )?
+
+  // Keys that tie under `cmp` and differ under `==`.
+  let a = collections.SortedSet.from([Loose(n: 1, label: "a")])
+  let b = collections.SortedSet.from([Loose(n: 1, label: "b")])
+  let tied = Loose(n: 1, label: "b")
+  io.console.print(f"{a == b} {a.has(tied)}")?
+
+  let empty: collections.SortedMap<String, Int> = collections.SortedMap.empty()
+  let nothing: collections.SortedSet<Int> = collections.SortedSet.empty()
+  io.console.print(f"{string.debug(empty)} {string.debug(nothing)}")?
+  io.console.print(string.debug(collections.SortedMap.from([("b\n", 2.5), ("a", 1.0)])))?
+  let book = Book(
+    pages: collections.SortedMap
+      .from([(2, collections.SortedSet.from(["y", "x"])), (1, collections.SortedSet.from(["z"]))]),
+    tags: [collections.SortedSet.from([2, 1]), nothing],
+  )
+  io.console.print(string.debug(book))?
+  var copy = book
+  io.console.print(f"{copy == book}")?
+  copy.pages.insert(3, collections.SortedSet.from([]))
+  io.console.print(f"{copy == book} {copy.pages.len()} {book.pages.len()}")?
+
+  // As the key of an `Lru`, which hashes it.
+  var cache: collections.Lru<collections.SortedMap<Int, Int>, String> = collections.Lru.sized(4)
+  let _ = cache.insert(up, "up")
+  let _ = cache.insert(other, "other")
+  io.console.print(f"{string.debug(cache.peek(down))} {string.debug(cache.peek(trimmed))}")?
+  io.console.print(f"{string.debug(cache.peek(other))} {string.debug(cache.peek(counted([1])))}")?
+  var sets: collections.Lru<collections.SortedSet<String>, Int> = collections.Lru.sized(4)
+  let _ = sets.insert(collections.SortedSet.from(["q", "p"]), 1)
+  io.console.print(string.debug(sets.peek(collections.SortedSet.from(["p", "q", "p"]))))?
+  return Ok(())
+}
