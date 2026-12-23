@@ -1,0 +1,29 @@
+module app
+
+import std.collections
+
+// What a shared queue copies: nothing for a pop when it is empty or for a
+// read, and its storage once for a push that also has to grow it. A queue
+// with one owner copies nothing.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var d: collections.Deque<String> = collections.Deque.empty()
+  var h: collections.Heap<String> = collections.Heap.empty()
+  let (no_line, no_heap) = (d, h)
+  for _ in 0..<10 {
+    let _ = d.pop_front()
+    let _ = d.pop_back()
+    let _ = h.pop()
+  }
+  io.console.print(f"{d == no_line} {h == no_heap}")?
+
+  var full = collections.Deque.from(["a", "b", "c", "d"])
+  let kept = full
+  io.console.print(f"{full.first() == full.last()} {full.len()}")?
+  full.push_back("e")
+  for n in 0..<100 {
+    full.push_back(f"{n}")
+    let _ = full.pop_front()
+  }
+  io.console.print(f"{kept.len()} {full.len()}")?
+  return Ok(())
+}

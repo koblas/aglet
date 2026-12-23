@@ -20,6 +20,9 @@
 //! rank, which `insert`, `get` and `remove` then reach by subtree sizes,
 //! so a `cmp` that breaks the `Ord` laws meets the same stored entries in
 //! both modes (#897).
+//!
+//! A `collections.Heap` (design 939) is a tree too, of items that may be
+//! equal: it goes by rank alone, so only its search, [`upper`], differs.
 
 use crate::count;
 use crate::grow::Grow;
@@ -153,6 +156,27 @@ fn search(h: *mut u8, d: &Desc, key: *const u8) -> Result<i64, i64> {
         }
     }
     Err(lo)
+}
+
+/// The rank after every entry that goes before `key` or that `cmp` calls
+/// equal to it, where a `Heap` puts a later equal (`Ordered::upper` in
+/// `agl-interp`): the bisection of [`search`], but an equal entry goes the
+/// way of a lesser one.
+fn upper(h: *mut u8, d: &Desc, key: *const u8) -> i64 {
+    let (mut lo, mut hi) = (0, head(h).len);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let at = select(head(h).root, mid);
+        if at.is_null() {
+            break;
+        }
+        if order(d, entry(at), key) > 0 {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    lo
 }
 
 /// An in-order walk over a tree's entries.
@@ -428,6 +452,12 @@ fn put(slot: *mut *mut u8, d: &Desc, e: *const u8) {
         visit(d, e);
         return;
     }
+    store(slot, d, e, found);
+}
+
+/// Entry `e`, owned, put in the tree in `slot` where a search `found`: the
+/// value of the entry of that rank, or a new entry at it.
+fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Result<i64, i64>) {
     let h = unique(slot);
     let marked = count::marked(h);
     if marked {
@@ -509,12 +539,18 @@ pub extern "C" fn agl_rt_tree_remove(
     if crate::unwind::pending() {
         return false;
     }
+    take(slot, d, i, out);
+    true
+}
+
+/// Moves the entry of rank `i` of the tree in `slot`, which has it, to
+/// `out`.
+fn take(slot: *mut *mut u8, d: &Desc, i: i64, out: *mut u8) {
     let h = unique(slot);
     let root = remove_at(head(h).root, d, i, out, count::marked(h));
     let hh = head(h);
     hh.root = root;
     hh.len -= 1;
-    true
 }
 
 /// `Map.from` and `Set.from`: the entries of list `l` in order, each
@@ -549,16 +585,10 @@ fn from_sorted(d: &Desc, es: &[*mut u8]) -> *mut u8 {
     n
 }
 
-/// `json.decode`'s `Set` or `Map` of the entries of list `l`, in text
-/// order (DOC-SPEC 13; design 803): sorted by the bottom-up merge
-/// `agl_rt_list_sort` runs, then each adjacent pair compared, as
-/// `agl-interp`'s `sorted` does. Gives -1 with the tree in `out`, each
-/// entry retained; the text index of the later of two equal keys (JS-5);
-/// or -2 when a package `cmp` trapped (design 712).
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_jd_tree(l: *mut u8, d: *const Desc, out: *mut *mut u8) -> i64 {
-    // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
+/// The indexes of the entries of list `l` in key order, equal keys in the
+/// order of the list: the bottom-up merge `agl_rt_list_sort` runs, so a
+/// `cmp` sees the pairs it sees there. The caller frees it.
+fn sorted(l: *mut u8, d: &Desc) -> Grow<usize> {
     let es = esize(d);
     let n = list::len(l);
     let at = |i: usize| list::at(l, es, i);
@@ -587,8 +617,39 @@ pub extern "C" fn agl_rt_jd_tree(l: *mut u8, d: *const Desc, out: *mut *mut u8) 
         core::mem::swap(&mut src, &mut dst);
         width = width.saturating_mul(2);
     }
+    dst.free();
+    src
+}
+
+/// A new tree of the entries of list `l` at `ranks`, already in key order,
+/// each retained.
+fn tree_of(l: *mut u8, d: &Desc, ranks: &[usize]) -> *mut u8 {
+    let mut ps: Grow<*mut u8> = Grow::new();
+    for &i in ranks {
+        let e = list::at(l, esize(d), i);
+        if let Some(r) = d.retain {
+            r(e);
+        }
+        ps.push(e);
+    }
+    let root = from_sorted(d, ps.as_slice());
+    ps.free();
+    new_tree(root, ranks.len() as i64)
+}
+
+/// `json.decode`'s `Set` or `Map` of the entries of list `l`, in text
+/// order (DOC-SPEC 13; design 803): sorted, then each adjacent pair
+/// compared, as `agl-interp`'s `sorted` does. Gives -1 with the tree in
+/// `out`, each entry retained; the text index of the later of two equal
+/// keys (JS-5); or -2 when a package `cmp` trapped (design 712).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_jd_tree(l: *mut u8, d: *const Desc, out: *mut *mut u8) -> i64 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let at = |i: usize| list::at(l, esize(d), i);
+    let mut ranks = sorted(l, d);
     let mut status = -1;
-    for w in src.as_slice().windows(2) {
+    for w in ranks.as_slice().windows(2) {
         if let [a, b] = *w
             && order(d, at(a), at(b)) == 0
         {
@@ -600,22 +661,55 @@ pub extern "C" fn agl_rt_jd_tree(l: *mut u8, d: *const Desc, out: *mut *mut u8) 
         status = -2;
     }
     if status == -1 {
-        let mut ps: Grow<*mut u8> = Grow::new();
-        for &i in src.as_slice() {
-            let e = at(i);
-            if let Some(r) = d.retain {
-                r(e);
-            }
-            ps.push(e);
-        }
-        let root = from_sorted(d, ps.as_slice());
-        ps.free();
         // SAFETY: the emitted code passes a slot for the tree.
-        unsafe { out.write(new_tree(root, n as i64)) };
+        unsafe { out.write(tree_of(l, d, ranks.as_slice())) };
     }
-    src.free();
-    dst.free();
+    ranks.free();
     status
+}
+
+/// `Heap.from` (DOC-SPEC 13, "Linked structures"; design 939): a tree of
+/// the items of list `l`, each retained, equal ones in the order of the
+/// list; empty when `cmp` trapped, for the caller to raise.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_heap_from(l: *mut u8, d: *const Desc) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let mut ranks = sorted(l, d);
+    if crate::unwind::pending() {
+        ranks.truncate(0);
+    }
+    let h = tree_of(l, d, ranks.as_slice());
+    ranks.free();
+    h
+}
+
+/// `Heap.push` on the tree in `slot`: item `e`, owned, after its equals.
+/// The search comes first: when its `cmp` trapped, the tree is left as it
+/// was and `e` is released (LNK-15).
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_heap_push(slot: *mut *mut u8, d: *const Desc, e: *const u8) {
+    // SAFETY: the emitted code passes a live descriptor and slot.
+    let (d, h) = (unsafe { &*d }, unsafe { *slot });
+    let at = upper(h, d, e);
+    if crate::unwind::pending() {
+        visit(d, e);
+        return;
+    }
+    store(slot, d, e, Err(at));
+}
+
+/// `Heap.pop` on the tree in `slot`: its first item moved to `out`; false
+/// and nothing copied when it has none. It compares nothing.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_heap_pop(slot: *mut *mut u8, d: *const Desc, out: *mut u8) -> bool {
+    // SAFETY: the emitted code passes a live descriptor and slot.
+    let (d, h) = (unsafe { &*d }, unsafe { *slot });
+    if head(h).len <= 0 {
+        return false;
+    }
+    take(slot, d, 0, out);
+    true
 }
 
 /// A new `List` of `size` bytes at `off` of each entry of tree `h`, in
@@ -734,7 +828,14 @@ mod tests {
 
     /// Checks subtree `n` against the AVL and search-tree rules and its
     /// stored size, pushing its entries in order; returns its height.
-    fn check_node(n: *mut u8, lo: Option<i64>, hi: Option<i64>, out: &mut Vec<(i64, i64)>) -> i64 {
+    fn check_node(n: *mut u8, out: &mut Vec<(i64, i64)>) -> i64 {
+        let h = check_shape(n, out);
+        assert!(out.windows(2).all(|w| w[0].0 < w[1].0), "order: {out:?}");
+        h
+    }
+
+    /// [`check_node`] but for the order of the keys.
+    fn check_shape(n: *mut u8, out: &mut Vec<(i64, i64)>) -> i64 {
         if n.is_null() {
             return 0;
         }
@@ -743,14 +844,10 @@ mod tests {
             let e = entry(n).cast::<i64>();
             (*e, *e.add(1))
         };
-        assert!(
-            lo.is_none_or(|lo| lo < k) && hi.is_none_or(|hi| k < hi),
-            "order at {k}"
-        );
         let before = out.len();
-        let lh = check_node(node(n).left, lo, Some(k), out);
+        let lh = check_shape(node(n).left, out);
         out.push((k, v));
-        let rh = check_node(node(n).right, Some(k), hi, out);
+        let rh = check_shape(node(n).right, out);
         assert!((lh - rh).abs() <= 1, "balance at {k}: {lh} vs {rh}");
         let h = 1 + lh.max(rh);
         assert_eq!(node(n).height, h, "stored height at {k}");
@@ -813,7 +910,7 @@ mod tests {
         let mut h = core::ptr::null_mut();
         assert_eq!(agl_rt_jd_tree(l, &d, &mut h), -1);
         let mut out = Vec::new();
-        check_node(head(h).root, None, None, &mut out);
+        check_node(head(h).root, &mut out);
         assert_eq!(head(h).len, 100);
         assert_eq!(
             out.iter().map(|e| e.0).collect::<Vec<_>>(),
@@ -852,6 +949,162 @@ mod tests {
         // The same merge, then each adjacent pair once for a duplicate.
         assert_eq!(decoding.get(..sorting.len()), Some(&sorting[..]));
         assert_eq!(decoding.len(), sorting.len() + keys.len() - 1);
+    }
+
+    /// `agl-interp`'s `order.rs` has the same two lists: a `cmp` sees the
+    /// same pairs in the same order in both.
+    #[test]
+    fn a_heap_compares_the_pairs_the_interpreter_compares() {
+        let _g = count::serial();
+        let l = entries_list(&[(5, 0), (3, 1), (5, 2), (1, 3), (4, 4), (5, 5)]);
+        let d = Desc {
+            cmp: by_key_logged,
+            ..int_map()
+        };
+        let mut h = agl_rt_heap_from(l, &d);
+        assert_eq!(
+            CALLS.take(),
+            [
+                (3, 5),
+                (1, 5),
+                (5, 4),
+                (1, 3),
+                (5, 3),
+                (5, 5),
+                (4, 1),
+                (4, 3),
+                (4, 5),
+                (5, 5),
+                (5, 5),
+            ]
+        );
+        for k in [5i64, 4, 0] {
+            agl_rt_heap_push(&mut h, &d, [k, 9].as_ptr().cast());
+        }
+        assert_eq!(
+            CALLS.take(),
+            [
+                (5, 5),
+                (5, 5),
+                (5, 4),
+                (3, 4),
+                (4, 4),
+                (5, 0),
+                (4, 0),
+                (3, 0),
+                (1, 0),
+            ]
+        );
+        let mut out = [0i64; 2];
+        let mut left = Vec::new();
+        while agl_rt_heap_pop(&mut h, &d, out.as_mut_ptr().cast()) {
+            left.push((out[0], out[1]));
+        }
+        // Equal keys in the order of the list, then as pushed.
+        assert_eq!(
+            left,
+            [
+                (0, 9),
+                (1, 3),
+                (3, 1),
+                (4, 4),
+                (4, 9),
+                (5, 0),
+                (5, 2),
+                (5, 5),
+                (5, 9),
+            ]
+        );
+        assert_eq!(CALLS.take(), []);
+    }
+
+    #[test]
+    fn heaps_with_ties_stay_balanced_and_apart_from_their_copies() {
+        let _g = count::serial();
+        let d = int_map();
+        let mut slots = vec![agl_rt_tree_new()];
+        // Each model is the items in the order they leave.
+        let mut models: Vec<Vec<(i64, i64)>> = vec![Vec::new()];
+        let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut rnd = move |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        for step in 0..10_000i64 {
+            let i = rnd(slots.len() as u64) as usize;
+            match rnd(20) {
+                0 if slots.len() < 8 => {
+                    head(slots[i]).count += 1;
+                    slots.push(slots[i]);
+                    models.push(models[i].clone());
+                }
+                0..=11 => {
+                    // Seven keys, so runs of equals are long.
+                    let k = rnd(7) as i64;
+                    let at = models[i].iter().filter(|e| e.0 <= k).count();
+                    let key = [k, step];
+                    assert_eq!(upper(slots[i], &d, key.as_ptr().cast()), at as i64);
+                    agl_rt_heap_push(&mut slots[i], &d, key.as_ptr().cast());
+                    models[i].insert(at, (k, step));
+                }
+                _ => {
+                    let mut out = [0i64; 2];
+                    let got = agl_rt_heap_pop(&mut slots[i], &d, out.as_mut_ptr().cast());
+                    assert_eq!(got, !models[i].is_empty());
+                    if got {
+                        assert_eq!(models[i].remove(0), (out[0], out[1]));
+                    }
+                }
+            }
+            if step % 50 == 0 || step == 9_999 {
+                for (h, model) in slots.iter().zip(&models) {
+                    let mut got = Vec::new();
+                    check_shape(head(*h).root, &mut got);
+                    assert_eq!(&got, model, "step {step}");
+                    assert_eq!(agl_rt_tree_len(*h), model.len() as i64);
+                }
+                check_counts(&slots);
+            }
+        }
+    }
+
+    #[test]
+    fn a_trapping_compare_leaves_the_heap_as_it_was() {
+        let _g = count::serial();
+        let d = Desc {
+            cmp: by_key_trapping,
+            retain: Some(retain_entry_box),
+            ..box_map()
+        };
+        let items: Vec<(i64, i64)> = [1, 2, 3, 4, 5].map(|k| (k, boxed() as i64)).to_vec();
+        let mut slot = agl_rt_heap_from(entries_list(&items), &d);
+        let state = |h: *mut u8| {
+            let all: Vec<(i64, i64)> = entries(h)
+                // SAFETY: the entries are `[i64; 2]`.
+                .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
+                .collect();
+            (h, all, nodes(h), count::owners(h))
+        };
+        let before = state(slot);
+        let live = crate::sys::counts().1;
+        agl_rt_heap_push(&mut slot, &d, [99, boxed() as i64].as_ptr().cast());
+        assert!(crate::unwind::pending());
+        crate::unwind::put_pending(false);
+        assert_eq!(state(slot), before);
+        assert_eq!(crate::sys::counts().1, live, "the item given is released");
+
+        // `cmp(5, 99)` is the first pair of the sort: nothing is retained.
+        let two = [(99, items[0].1), (5, items[1].1)];
+        let made = agl_rt_heap_from(entries_list(&two), &d);
+        assert!(crate::unwind::pending());
+        crate::unwind::put_pending(false);
+        assert_eq!(agl_rt_tree_len(made), 0);
+        for (_, b) in items {
+            // The caller's owner, and the one of the first heap.
+            assert_eq!(count::owners(b as *mut u8), 2);
+        }
     }
 
     #[test]
@@ -950,7 +1203,7 @@ mod tests {
             if step % 50 == 0 || step == 19_999 {
                 for (h, model) in slots.iter().zip(&models) {
                     let mut got = Vec::new();
-                    check_node(head(*h).root, None, None, &mut got);
+                    check_node(head(*h).root, &mut got);
                     let want: Vec<(i64, i64)> = model.iter().map(|(k, v)| (*k, *v)).collect();
                     assert_eq!(got, want, "step {step}");
                     assert_eq!(agl_rt_tree_len(*h), model.len() as i64);
@@ -964,6 +1217,12 @@ mod tests {
     extern "C" fn release_box(v: *mut u8) {
         // SAFETY: the value is a counted object's pointer.
         count::release(unsafe { v.cast::<*mut u8>().read() }, None);
+    }
+
+    /// The retain of a `(Int, Box)` entry.
+    extern "C" fn retain_entry_box(e: *mut u8) {
+        // SAFETY: the box is the entry's second word.
+        count::retain(unsafe { e.cast::<*mut u8>().add(1).read() });
     }
 
     /// A `Map<Int, Box>` descriptor.

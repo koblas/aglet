@@ -1,0 +1,15 @@
+true true true Deque.from([])
+true true true Deque.from([1])
+true true true Deque.from([1, 2, 3])
+true true true Deque.from([4, 3, 2, 1, 0])
+false false false
+true
+false
+(Some(Job(rank: 1, name: "low")), Some(Job(rank: 1, name: "also"))) 1 true
+true true
+Heap.from([Job(rank: 1, name: "low"), Job(rank: 1, name: "also"), Job(rank: 2, name: "high")])
+Heap.from([Job(rank: 1, name: "low"), Job(rank: 1, name: "also"), Job(rank: 2, name: "high")])
+false true
+true
+Office(name: "a", line: Deque.from([Job(rank: 1, name: "low"), Job(rank: 2, name: "high")]), next: None)
+Heap.from(["a", "b"]) Heap.from([])

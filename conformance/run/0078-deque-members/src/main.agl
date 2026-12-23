@@ -1,0 +1,100 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": every member of `Deque`, at both ends,
+// on an empty one, across the end of its storage and while it grows.
+let steps: collections.Deque<Int> = collections.Deque.from([1, 2, 3])
+
+fn made<T>(item: T) -> collections.Deque<T> {
+  let empty: fn() -> collections.Deque<T> = collections.Deque.empty
+  var d = empty()
+  d.push_back(item)
+  return d
+}
+
+fn listed(d: collections.Deque<Int>) -> List<Int> {
+  d.seq().to_list()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var d: collections.Deque<Int> = collections.Deque.empty()
+  io.console.print(f"{d.len()} {d.is_empty()} {string.debug(d.first())} {string.debug(d.last())}")?
+  let no_front = d.pop_front()
+  let no_back = d.pop_back()
+  io.console.print(f"{string.debug(no_front)} {string.debug(no_back)} {d.len()}")?
+
+  d.push_back(2)
+  d.push_front(1)
+  d.push_back(3)
+  io.console.print(f"{d.len()} {d.is_empty()} {string.debug(d.first())} {string.debug(d.last())}")?
+  io.console.print(string.debug(listed(d)))?
+  let front = d.pop_front()
+  let back = d.pop_back()
+  io.console.print(f"{string.debug(front)} {string.debug(back)}")?
+  let only = d.pop_back()
+  let gone = d.pop_back()
+  io.console.print(f"{string.debug(only)} {string.debug(gone)} {d.is_empty()}")?
+
+  // A queue that stays short goes round its storage many times.
+  var sum = 0
+  for n in 0..<100 {
+    d.push_back(n)
+    d.push_back(n + 1)
+    if d.len() > 5 {
+      sum = sum + d.pop_front().or(0)
+      sum = sum + d.pop_front().or(0)
+    }
+  }
+  io.console.print(f"{sum} {string.debug(listed(d))}")?
+  for n in 0..<100 {
+    d.push_front(n)
+    if d.len() > 6 {
+      sum = sum + d.pop_back().or(0)
+    }
+  }
+  io.console.print(f"{sum} {string.debug(listed(d))}")?
+
+  // Growth when the items cross the end of the storage.
+  d = collections.Deque.empty()
+  for n in 0..<4 {
+    d.push_back(n)
+  }
+  let _ = d.pop_front()
+  let _ = d.pop_front()
+  for n in 4..<40 {
+    d.push_back(n)
+    d.push_front(0 - n)
+  }
+  io.console.print(f"{d.len()} {string.debug(d.first())} {string.debug(d.last())}")?
+  io.console.print(string.debug(listed(d)))?
+
+  let none: List<String> = []
+  var texts = collections.Deque.from(none)
+  let no_text = texts.pop_front()
+  io.console.print(f"{texts.len()} {string.debug(no_text)}")?
+  texts.push_front("b")
+  texts.push_front("a")
+  io.console.print(string.join(texts.seq().to_list(), separator: "+"))?
+
+  // An item that is an `Option` itself: `None` is an item.
+  var maybe: collections.Deque<Option<Int>> = collections.Deque.empty()
+  maybe.push_back(None)
+  maybe.push_back(Some(4))
+  io.console.print(f"{maybe.len()} {string.debug(maybe.first())} {string.debug(maybe.last())}")?
+  let held_none = maybe.pop_front()
+  let held_some = maybe.pop_front()
+  io.console.print(f"{string.debug(held_none)} {string.debug(held_some)}")?
+  io.console.print(string.debug(maybe.pop_front()))?
+
+  let from: fn(List<Int>) -> collections.Deque<Int> = collections.Deque.from
+  let text = made("x")
+  io.console.print(f"{from([7, 8]).len()} {text.len()} {made(1.5).len()}")?
+  var walked = 0
+  for n in steps.seq() {
+    walked = walked * 10 + n
+  }
+  io.console.print(f"{walked}")?
+  return Ok(())
+}

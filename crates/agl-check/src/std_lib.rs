@@ -245,7 +245,12 @@ pub(crate) const MODULES: &[StdModule] = &[
         name: "collections",
         closed: true,
         values: &[],
-        types: &[("Slots", true), ("Id", true)],
+        types: &[
+            ("Slots", true),
+            ("Id", true),
+            ("Deque", true),
+            ("Heap", true),
+        ],
         ctors: &[],
     },
     open("service"),

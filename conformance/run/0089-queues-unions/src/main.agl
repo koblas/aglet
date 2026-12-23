@@ -1,0 +1,99 @@
+module app
+
+import std.collections
+import std.string
+
+// A `Deque` and a `Heap` record their item type, however they were made, so
+// a union of two item types tells them apart (decision DI-1).
+fn line(r: Result<(), collections.Deque<Int> | collections.Deque<String>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(n is collections.Deque<Int>) => f"Int {string.debug(n)}",
+    Err(s is collections.Deque<String>) => f"String {string.debug(s)}",
+  }
+}
+
+fn heap(r: Result<(), collections.Heap<Int> | collections.Heap<String>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(n is collections.Heap<Int>) => f"Int {string.debug(n)}",
+    Err(s is collections.Heap<String>) => f"String {string.debug(s)}",
+  }
+}
+
+type Dog = { name: String }
+
+type Cat = { lives: List<String> }
+
+impl Ord for Dog {
+  fn cmp(self, other: Dog) -> Ordering {
+    self.name.len().cmp(other.name.len())
+  }
+}
+
+impl Ord for Cat {
+  fn cmp(self, other: Cat) -> Ordering {
+    self.lives.len().cmp(other.lives.len())
+  }
+}
+
+fn pets(r: Result<(), collections.Heap<Dog> | collections.Heap<Cat>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(d is collections.Heap<Dog>) => f"Dog {string.debug(d)}",
+    Err(c is collections.Heap<Cat>) => f"Cat {string.debug(c)}",
+  }
+}
+
+fn queue<T>(items: List<T>) -> collections.Deque<T> {
+  var d: collections.Deque<T> = collections.Deque.empty()
+  for x in items {
+    d.push_back(x)
+  }
+  return d
+}
+
+fn first_of<T: Ord>(items: List<T>) -> collections.Heap<T> {
+  collections.Heap.from(items)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let numbers: List<Int> = []
+  let texts: List<String> = []
+  io.console.print(line(Err(queue([1]))))?
+  io.console.print(line(Err(queue(["a"]))))?
+  io.console.print(line(Err(collections.Deque.from(numbers))))?
+  io.console.print(line(Err(collections.Deque.from(texts))))?
+  io.console.print(heap(Err(first_of([2, 1]))))?
+  io.console.print(heap(Err(first_of(texts))))?
+  let none: collections.Heap<Int> = collections.Heap.empty()
+  io.console.print(heap(Err(none)))?
+
+  let a: Result<(), collections.Deque<Int> | collections.Deque<String>> = Err(queue([1]))
+  let b: Result<(), collections.Deque<Int> | collections.Deque<String>> = Err(
+    collections.Deque.from([1]),
+  )
+  let c: Result<(), collections.Deque<Int> | collections.Deque<String>> = Err(
+    collections.Deque.from(["1"]),
+  )
+  io.console.print(f"{a == b} {a == c}")?
+
+  // Two empty queues of different item types are not equal.
+  let d: Result<(), collections.Deque<Int> | collections.Deque<String>> = Err(
+    collections.Deque.from(numbers),
+  )
+  let e: Result<(), collections.Deque<Int> | collections.Deque<String>> = Err(
+    collections.Deque.from(texts),
+  )
+  let f: Result<(), collections.Heap<Int> | collections.Heap<String>> = Err(first_of(numbers))
+  let g: Result<(), collections.Heap<Int> | collections.Heap<String>> = Err(first_of(texts))
+  io.console.print(f"{d == e} {d == d} {f == g} {f == f}")?
+
+  // Each `cmp` calls std members itself, while `from` makes the heap.
+  let dogs = [Dog("rex"), Dog("bo")]
+  let cats = [Cat(["m", "n"]), Cat(["o"])]
+  io.console.print(pets(Err(first_of(dogs))))?
+  io.console.print(pets(Err(first_of(cats))))?
+  io.console.print(pets(Err(collections.Heap.from(cats))))?
+  return Ok(())
+}

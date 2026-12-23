@@ -144,10 +144,18 @@ impl Fn<'_, '_> {
     }
 
     /// The descriptor of tree type `t` for a call at `loc`, ordered by
-    /// `ord` when the call compares keys.
+    /// `ord` when the call compares keys. In a thunk of a member used as a
+    /// value the site is the one the thunk was called at.
     pub(super) fn tree_desc(&mut self, t: &ValTy, ord: Option<OrdBy>, loc: Loc) -> R<String> {
-        let at = self.m.loc(loc);
-        self.tree_desc_at(t, ord, &format!("inttoptr (i64 {at} to ptr)"))
+        let ctx = if loc == Loc::DYNAMIC {
+            let at = self.site(loc);
+            let p = self.t();
+            self.line(&format!("{p} = inttoptr i32 {at} to ptr"));
+            p
+        } else {
+            format!("inttoptr (i64 {} to ptr)", self.m.loc(loc))
+        };
+        self.tree_desc_at(t, ord, &ctx)
             .map_err(|e| super::located(e, loc))
     }
 

@@ -1,0 +1,12 @@
+Int Deque.from([1])
+String Deque.from(["a"])
+Int Deque.from([])
+String Deque.from([])
+Int Heap.from([1, 2])
+String Heap.from([])
+Int Heap.from([])
+true false
+false true false true
+Dog Heap.from([Dog("bo"), Dog("rex")])
+Cat Heap.from([Cat(["o"]), Cat(["m", "n"])])
+Cat Heap.from([Cat(["o"]), Cat(["m", "n"])])

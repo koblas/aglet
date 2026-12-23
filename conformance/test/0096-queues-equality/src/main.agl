@@ -1,0 +1,15 @@
+module app
+
+import std.collections
+
+// A queue whose items do not start where its storage does.
+pub fn turned(items: List<Int>) -> collections.Deque<Int> {
+  var d = collections.Deque.from([0, 0])
+  for x in items {
+    d.push_back(x)
+  }
+  while d.len() > items.len() {
+    let _ = d.pop_front()
+  }
+  return d
+}

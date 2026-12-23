@@ -359,18 +359,23 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
     linked_types(prog, ids);
 }
 
-/// `collections.Id` and `collections.Slots` (design 939): opaque in the
-/// language, so they have no constructor, and records in the program. An
-/// entry of a `Slots` is `(generation, prev, next, item)`; the live ones
+/// The types of `std.collections` (design 939): opaque in the language, so
+/// they have no constructor, and records in the program.
+///
+/// An entry of a `Slots` is `(generation, prev, next, item)`; the live ones
 /// are chained from `first` to `last` in order of insertion, and the free
 /// ones from `free` by `next`. -1 ends a chain, and a free entry's `prev`
-/// is -2.
+/// is -2. Item `i` of a `Deque` is in cell `head + i` of `ring`, less its
+/// length when that is past its end; every other cell is `None`. The
+/// `Set` of a `Heap` holds equal items too, in the order they leave.
 fn linked_types(prog: &mut Program, ids: &mut Ids) {
     let int = || ir::ValTy::Int(ir::IntTy::Int);
     let item = ir::ValTy::Named {
         ty: prog.prelude.option,
         args: vec![ir::ValTy::Param(0)],
     };
+    let ring = ir::ValTy::List(Box::new(item.clone()));
+    let items = ir::ValTy::Set(Box::new(ir::ValTy::Param(0)));
     let entry = ir::ValTy::Tuple(vec![int(), int(), int(), item]);
     let entries = ir::ValTy::List(Box::new(entry));
     for (name, fields) in [
@@ -385,6 +390,11 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
                 ("len", int()),
             ],
         ),
+        (
+            "Deque",
+            vec![("ring", ring), ("head", int()), ("len", int())],
+        ),
+        ("Heap", vec![("items", items)]),
     ] {
         let (names, tys) = fields.into_iter().map(|(n, t)| (n.to_string(), t)).unzip();
         let id = push_type(prog, name.to_string(), Shape::Record(names));
@@ -466,7 +476,7 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
         let Some(t) = prog.types.get_mut(*id as usize) else {
             continue;
         };
-        // `linked_types` gave its two theirs: no constructor lists them.
+        // `linked_types` gave its types theirs: no constructor lists them.
         if !t.field_tys.is_empty() {
             continue;
         }

@@ -1,0 +1,17 @@
+module app
+
+import std.collections
+
+// Decision LNK-16: a `Deque` and a `Heap` are `Data`, so a contract test
+// should generate one, and the bootstrap does not build that yet.
+pub fn size(items: collections.Deque<Int>) -> Natural
+  ensures result >= 0
+{
+  items.len()
+}
+
+pub fn left(items: collections.Heap<Int>) -> Natural
+  ensures result >= 0
+{
+  items.len()
+}

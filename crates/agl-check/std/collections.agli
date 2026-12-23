@@ -8,6 +8,12 @@ pub opaque type Slots<T>
 // Data whatever `T` is: a slot number and a generation.
 pub opaque type Id<T>
 
+// A queue with two ends.
+pub opaque type Deque<T>
+
+// A priority queue, smallest first.
+pub opaque type Heap<T: Ord>
+
 impl<T> Slots<T>
 Slots.empty() -> Slots<T>
 fn insert(mut self, item: T) -> Id<T>
@@ -22,3 +28,35 @@ fn len(self) -> Natural
 @noalloc
 fn is_empty(self) -> Bool
 fn seq(self) -> Seq<(Id<T>, T)>
+
+impl<T> Deque<T>
+Deque.empty() -> Deque<T>
+Deque.from(items: List<T>) -> Deque<T>
+fn push_front(mut self, item: T)
+fn push_back(mut self, item: T)
+fn pop_front(mut self) -> Option<T>
+fn pop_back(mut self) -> Option<T>
+@noalloc
+fn first(self) -> Option<T>
+@noalloc
+fn last(self) -> Option<T>
+@noalloc
+fn len(self) -> Natural
+@noalloc
+fn is_empty(self) -> Bool
+fn seq(self) -> Seq<T>
+
+impl<T: Ord> Heap<T>
+Heap.empty() -> Heap<T>
+Heap.from(items: List<T>) -> Heap<T>
+
+// As for `Set`, the type's own bound covers the methods.
+impl<T> Heap<T>
+fn push(mut self, item: T)
+fn pop(mut self) -> Option<T>
+@noalloc
+fn peek(self) -> Option<T>
+@noalloc
+fn len(self) -> Natural
+@noalloc
+fn is_empty(self) -> Bool

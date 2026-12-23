@@ -13,6 +13,7 @@
 use crate::counted::Counted;
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::natives::collections::{self, Table};
+use crate::natives::queues::Ring;
 use crate::ordered::{Ordered, Pos};
 use crate::value::{Data, Value};
 use agl_ir::{IntTy, Loc, TypeId};
@@ -36,9 +37,9 @@ pub(crate) enum SeqNode {
         start: Value,
         step: Value,
     },
-    /// The items of a `List` or `Set`, the `(key, value)` pairs of a `Map`
-    /// or the `(id, item)` pairs of a `collections.Slots`, as the value was
-    /// when `seq()` was called.
+    /// The items of a `List`, `Set` or `collections.Deque`, the `(key,
+    /// value)` pairs of a `Map` or the `(id, item)` pairs of a
+    /// `collections.Slots`, as the value was when `seq()` was called.
     Items(Value),
     Map {
         src: Value,
@@ -203,6 +204,11 @@ pub(crate) enum Cursor {
         at: i128,
         id: TypeId,
     },
+    /// A `collections.Deque`, and how many of its items were given.
+    Deque {
+        queue: Counted<Data>,
+        at: usize,
+    },
     Map {
         src: Box<Cursor>,
         f: Value,
@@ -275,7 +281,9 @@ impl Cursor {
                 Cursor::Items { items, .. } => work.push(Value::List(items)),
                 Cursor::SetItems { items, .. } => work.push(Value::Set(items)),
                 Cursor::Entries { entries, .. } => work.push(Value::Map(entries)),
-                Cursor::Slots { table, .. } => work.push(Value::Data(table)),
+                Cursor::Slots { table: d, .. } | Cursor::Deque { queue: d, .. } => {
+                    work.push(Value::Data(d));
+                }
                 Cursor::Map { src, f }
                 | Cursor::Filter { src, f }
                 | Cursor::FilterMap { src, f }
@@ -346,6 +354,10 @@ impl Interp<'_> {
                 Value::Map(es) => Cursor::Entries {
                     entries: es.clone(),
                     at: Pos::START,
+                },
+                Value::Data(d) if self.deque == Some(d.ty) => Cursor::Deque {
+                    queue: d.clone(),
+                    at: 0,
                 },
                 Value::Data(d) => match (Table::of(d), self.prog().std_type(collections::ID)) {
                     (Some(t), Some(id)) => Cursor::Slots {
@@ -499,6 +511,11 @@ impl Interp<'_> {
                 let pair = Value::Tuple(Arc::new(vec![key, item.clone()]));
                 *at = e.next();
                 Ok(Some(pair))
+            }
+            Cursor::Deque { queue, at } => {
+                let v = Ring::of(queue).and_then(|r| r.item(*at)).cloned();
+                *at = at.saturating_add(1);
+                Ok(v)
             }
             Cursor::Map { src, f } => {
                 let f = f.clone();

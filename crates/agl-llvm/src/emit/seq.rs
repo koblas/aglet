@@ -747,9 +747,50 @@ impl Fn<'_, '_> {
         )
     }
 
-    /// `seq()` of a `List`, `Map`, `Set` or `Slots`: a traversal is an
-    /// owner of the collection (BK-15).
+    /// `seq()` of a `collections.Deque`, whose types are `ts`: its items
+    /// front to back. The `Seq` owns the value, as in [`Fn::over_slots`].
+    fn over_deque(&mut self, d: V, ts: super::deque::Types) -> R<V> {
+        let item = ts.item.clone();
+        self.node(
+            Node {
+                kind: "deque",
+                tys: vec![item.clone()],
+                item,
+                env: vec![d],
+                // The ring, the cell of the next item, and how many are left.
+                state: vec!["ptr".into(), "i64".into(), "i64".into()],
+                subs: Vec::new(),
+                owned: Vec::new(),
+            },
+            |me, env| me.deque_start(&nth(env, 0)?),
+            move |me, s| {
+                let (rp, ip, np) = (nth(s, 0)?, nth(s, 1)?, nth(s, 2)?);
+                let (n, end) = (me.t(), me.t());
+                me.line(&format!("{n} = load i64, ptr {np}"));
+                me.line(&format!("{end} = icmp sle i64 {n}, 0"));
+                me.stop_if(&end);
+                let (ring, i, left) = (me.t(), me.t(), me.t());
+                me.line(&format!("{ring} = load ptr, ptr {rp}"));
+                me.line(&format!("{i} = load i64, ptr {ip}"));
+                let (x, next) = me.deque_item(&ring, &ts, &i)?;
+                me.retain(&x)?;
+                let xl = me.lty(&x.ty)?;
+                me.line(&format!("store {xl} {}, ptr %out", x.op));
+                me.line(&format!("store i64 {next}, ptr {ip}"));
+                me.line(&format!("{left} = sub i64 {n}, 1"));
+                me.line(&format!("store i64 {left}, ptr {np}"));
+                me.line("ret i1 1");
+                Ok(())
+            },
+        )
+    }
+
+    /// `seq()` of a `List`, `Map`, `Set`, `Slots` or `Deque`: a traversal
+    /// is an owner of the collection (BK-15).
     fn over(&mut self, xs: V) -> R<V> {
+        if let Some(ts) = self.m.deque(&xs.ty) {
+            return self.over_deque(xs, ts);
+        }
         if let Some(ts) = self.m.slots(&xs.ty) {
             return self.over_slots(xs, ts);
         }
