@@ -226,5 +226,43 @@
         "line": 47
       }
     }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@notrap` takes no arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 51
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "call-attribute-arguments-mismatch",
+    "docs": "agl explain call-attribute-arguments-mismatch",
+    "fixes": [],
+    "message": "`@notrap()` has empty parentheses; write `@notrap` with no parentheses, or give its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 54
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 54
+      }
+    }
   }
 ]

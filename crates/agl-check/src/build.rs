@@ -691,9 +691,14 @@ fn program(
         .iter()
         .skip(1)
         .filter_map(|&m| {
+            let node = nodes.get(m)?;
+            let unloaded = |(r, t): &(Requirement, usize)| {
+                matches!(r.source, Source::Path(_)) && !index.contains_key(t)
+            };
             let dep = crate::Dep {
-                source: nodes.get(m)?.package.clone()?,
+                source: node.package.clone()?,
                 handles: handles_of(m),
+                path_unloaded: node.edges.iter().any(unloaded),
                 dir: dir_of(nodes, m),
             };
             Some((dep, m))

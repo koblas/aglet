@@ -337,9 +337,10 @@ src/main.agl:8:22-8:27: error[name-type-deprecated] `Cents` is deprecated: use M
 
 ### The other attributes
 
-`@deprecated` is one of three attributes; the list is closed, and a program
+`@deprecated` is one of four attributes; the list is closed, and a program
 cannot add one. `@budget` sits above a bench, which [Tests](tests.md#benches)
-covers. `@noalloc` sits above a function or a method and states that it does
+covers, and `@notrap` has [a section of its own](#functions-that-cannot-trap).
+`@noalloc` sits above a function or a method and states that it does
 not allocate, directly or through anything it calls. Building a `List`, an
 f-string, a closure that captures, a value of a recursive sum type and a call
 to a function not marked `@noalloc` all allocate. Each is
@@ -393,7 +394,7 @@ pub fn triple(n: Int) -> Int {
 ```
 
 ```text title="agl check"
-src/main.agl:3:2-3:8: error[name-attribute-unknown] `@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`
+src/main.agl:3:2-3:8: error[name-attribute-unknown] `@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`
   docs: agl explain name-attribute-unknown
 src/main.agl:8:1-8:9: error[syntax-attribute-forbidden] `@noalloc` cannot sit on a type; it sits above a function or a method
   docs: agl explain syntax-attribute-forbidden
@@ -406,8 +407,89 @@ function of an `impl Interface for Type` block is
 `name-impl-deprecation-forbidden`, because callers also reach that function
 through the interface, where no migration applies.
 
-The words after `@` are not reserved: `deprecated`, `noalloc` and `budget` are
-ordinary names everywhere else.
+The words after `@` are not reserved: `deprecated`, `noalloc`, `budget` and
+`notrap` are ordinary names everywhere else.
+
+### Functions that cannot trap
+
+`@notrap` sits above a function or a method and states that it never raises an
+`Assertion`, `Contract`, `Todo` or `Overflow` trap, in itself or in anything it
+calls. It is for the code that runs after something has gone wrong: an abandon
+action, or the handling after `io.isolate`. The compiler
+accepts the mark only when the interval rules prove every integer operation and
+every function called is marked too:
+
+```rust title="AGL"
+module app
+
+pub type Percent = Int in 0..=100
+
+@notrap
+pub fn remaining(done: Percent) -> Int {
+  100 - done
+}
+
+@notrap
+pub fn next(attempt: Int) -> Int {
+  if attempt < 1000 {
+    attempt + 1
+  } else {
+    1000
+  }
+}
+```
+
+<!-- agl: run check -->
+
+The type of `done` proves the subtraction, and the `if` proves the addition.
+Anything that can trap is `contract-trap-forbidden`, reported where it stands:
+
+```rust title="AGL, rejected"
+module app
+
+pub type Percent = Int in 0..=100
+
+@notrap
+pub fn remaining(done: Percent) -> Int {
+  100 - done
+}
+
+fn next(attempt: Int) -> Int {
+  attempt + 1
+}
+
+@notrap
+pub fn progress(done: Percent, attempt: Int) -> Int {
+  assert attempt > 0, "attempts count from 1"
+  return remaining(done) + next(attempt)
+}
+```
+
+```text title="agl check"
+src/main.agl:16:3-16:46: error[contract-trap-forbidden] this `assert` can trap with `Assertion`, and `progress` is marked `@notrap`
+  related 14:1-14:8: `progress` is marked `@notrap` here
+  docs: agl explain contract-trap-forbidden
+src/main.agl:17:26-17:27: error[contract-trap-forbidden] this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `progress` is marked `@notrap`
+  related 14:1-14:8: `progress` is marked `@notrap` here
+  docs: agl explain contract-trap-forbidden
+src/main.agl:17:28-17:32: error[contract-trap-forbidden] this calls `next`, which is not marked `@notrap`
+  related 14:1-14:8: `progress` is marked `@notrap` here
+  docs: agl explain contract-trap-forbidden
+```
+
+A refined parameter or an `if` takes the place of the `assert`, and `next` is
+marked once its own addition is proved.
+
+A marked function has no `requires` or `ensures` clause: a caller can break the
+first, and the second is checked as the function returns. A call through a
+function value, an interface or a bound counts as able to trap, as does a `for`
+over a `Seq`. An operator or an f-string placeholder on a package type runs that
+type's `impl` method, so the method is marked too. No library function is marked
+`@notrap` yet: every library call in a marked body is reported. Arithmetic on
+values of unknown size rarely passes, and that is the cost of the promise.
+
+`OutOfMemory` and `StackOverflow` are outside it. A marked function may allocate
+and may call itself. The mark follows Rattle's `#[never_panics]`.
 
 ### The earlier spellings
 

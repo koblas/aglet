@@ -1,0 +1,10 @@
+module app
+
+import mid.m
+
+// A dependency of the dependency does not check, which is the one report:
+// nothing is added in the package between them (decision NT-11).
+@notrap
+pub fn through(b: Byte) -> Int {
+  m.go(b)
+}

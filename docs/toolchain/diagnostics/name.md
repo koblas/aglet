@@ -140,7 +140,7 @@ A function of `impl I for T` cannot carry `@deprecated`. Callers also reach it t
 
 unknown attribute
 
-The attributes are a closed list: `@deprecated`, `@noalloc` and `@budget`. A program or a library cannot add one, so a misspelled attribute is an error rather than ignored.
+The attributes are a closed list: `@deprecated`, `@noalloc`, `@budget` and `@notrap`. A program or a library cannot add one, so a misspelled attribute is an error rather than ignored.
 
 **Example.** `@deprecate` or `@inline` above a function.
 

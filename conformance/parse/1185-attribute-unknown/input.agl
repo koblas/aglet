@@ -20,3 +20,6 @@ fn d() -> Int { 1 } // error: name-attribute-unknown (names are case-sensitive)
 // Unknown name: its arguments are not checked (one diagnostic per attribute).
 @bugdet(time: 5)
 fn e() -> Int { 1 } // error: name-attribute-unknown, hint `budget`, no argument error
+
+@notraps
+fn f() -> Int { 1 } // error: name-attribute-unknown, hint `notrap`

@@ -1,0 +1,71 @@
+module app
+
+import std.sql
+
+// DOC-SPEC 5, "No-trap contract": contract-trap-forbidden for code that is
+// reached through a union, a library type or a function literal.
+pub type A = | A
+
+pub type B = | B
+
+impl Show for A {
+  @notrap
+  fn show(self) -> String { "a" }
+}
+
+impl Show for B {
+  @notrap
+  fn show(self) -> String { "b" }
+}
+
+// A placeholder of a union chooses its `show` when it runs, so it is a
+// site even when every member's is marked.
+@notrap
+pub fn either(r: Result<Int, A | B>) -> String {
+  match r {
+    Ok(n) => f"{n}",
+    Err(e) => f"{e}",
+  }
+}
+
+// `Trap` and `Cancelled` are library types with a `Show`.
+@notrap
+pub fn caught(t: Trap, c: Cancelled) -> String { f"{t} {c}" }
+
+// A library function the checker does not model yet.
+@notrap
+pub fn unmodelled(n: Int) -> Int {
+  let _ = sql.nope(n)
+  return n
+}
+
+// A function literal is a function value, even one called at once.
+@notrap
+pub fn literal(n: Int) -> Int {
+  let same = fn(k: Int) -> Int { k }
+  return same(fn(k: Int) -> Int { k }(n))
+}
+
+// Recovery: each is reported once, with no contract-trap-forbidden.
+impl Add for A {
+  @notrap
+  fn add(self, other: A) -> A { other }
+}
+
+@notrap
+pub fn receiver(a: A; b: A) -> A {
+  Add.add(a, b)
+}
+
+@notrap
+pub fn unbounded<T>(x: T) -> String { f"{x}" }
+
+@notrap
+pub fn lacking(xs: List<Int>) -> Int {
+  xs.nope()
+}
+
+@notrap
+pub fn undivided(a: Int; b: Int) -> Int {
+  a / b
+}

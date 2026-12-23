@@ -1,0 +1,39 @@
+module app
+
+import safe.ops
+
+// `agl api` does not load a dependency, so it cannot see that `ops.low` is
+// marked, as `agl check` does. It reports nothing, and keeps the `traps`
+// line of each function that rests on it (decision NT-8).
+@notrap
+pub fn imported(b: Byte) -> Int {
+  ops.low(b)
+}
+
+// Here `n + 1` is proved to fit only by what `ops.max` is.
+@notrap
+pub fn guarded(n: Int) -> Int {
+  if n < ops.max {
+    n + 1
+  } else {
+    0
+  }
+}
+
+@notrap
+pub fn through(b: Byte) -> Int {
+  imported(b)
+}
+
+@notrap
+pub fn shown(m: ops.Mark) -> String { f"{m}" }
+
+fn checked(n: Int) -> Int {
+  assert n > 0, "positive"
+  return n
+}
+
+pub let limit: Int = checked(3)
+
+@notrap
+pub fn limited() -> Int { limit }

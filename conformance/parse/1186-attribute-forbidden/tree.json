@@ -205,5 +205,69 @@
       "punct }"
     ]
   ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    ["Attribute", "punct @", "lower notrap"],
+    "comment // error: syntax-attribute-forbidden (@notrap on a type)",
+    "newline \n",
+    "keyword type",
+    "upper Mark",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower a",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper Safe",
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      ["Attribute", "punct @", "lower notrap"],
+      "comment // error: syntax-attribute-forbidden (interface member)",
+      "newline \n",
+      "keyword fn",
+      "lower size",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Int"]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    ["Attribute", "punct @", "lower notrap"],
+    "comment // error: syntax-attribute-forbidden (the second @notrap)",
+    "newline \n",
+    ["Attribute", "punct @", "lower notrap"],
+    "newline \n",
+    "keyword fn",
+    "lower both",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
   "newline \n"
 ]

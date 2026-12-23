@@ -1,0 +1,920 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `plain`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`direct` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `m.whole`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`method` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `ops.plain`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`imported` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `List.len`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`library` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Int8.abs`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`library` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Trap.raise`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`again` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `bound`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`foreigner` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 47
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls the function value `f`, which can trap, and `values` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`values` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls the function value `(o.run)`, which can trap, and `values` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`values` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Sized.size`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`bounded` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `m.size`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`through` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 75
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 75
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Sized.size`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`union` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 92
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` calls `Money.add`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`operators` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 112
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 112
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `<` calls `Money.cmp`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`operators` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 112
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 112
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` calls `Add.add` through the bound on `T`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`added` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 117
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 117
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` calls `time.Duration.add`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`later` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 122
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 122
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this placeholder calls `Money.show`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`shown` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 73,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 72,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this placeholder calls `Show.show` through the bound on `T`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`shown` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 77,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 76,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this placeholder calls `time.Duration.show`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`shown` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 81,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 80,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `for` over a `Seq` runs code that can trap, and `walked` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`walked` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 131
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 131
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 134
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 134
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `plain`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`nested` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 141
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 141
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 143
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 143
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `nested` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`nested` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 141
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 141
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 143
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 143
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this placeholder calls `Names.show`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`label` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 153
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 153
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 154
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 154
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Add.add`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`summed` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 157
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 157
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 159
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 159
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls the function value `run`, which can trap, and `constant` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`constant` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 165
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 165
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 167
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 167
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `done`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`deferred` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 172
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 172
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 174
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 174
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `w.find_cause`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`causes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 183
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 183
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 185
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 185
+      }
+    }
+  }
+]

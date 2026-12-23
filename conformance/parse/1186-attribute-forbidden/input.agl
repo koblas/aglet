@@ -37,3 +37,15 @@ interface Marker {
 bench "b" {
   let _ = 1
 }
+
+@notrap // error: syntax-attribute-forbidden (@notrap on a type)
+type Mark = { a: Int }
+
+interface Safe {
+  @notrap // error: syntax-attribute-forbidden (interface member)
+  fn size(self) -> Int
+}
+
+@notrap // error: syntax-attribute-forbidden (the second @notrap)
+@notrap
+fn both() -> Int { 1 }

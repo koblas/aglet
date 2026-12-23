@@ -1,0 +1,6 @@
+module safe.ops
+
+@notrap
+pub fn low(b: Byte) -> Int {
+  b + 1
+}

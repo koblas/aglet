@@ -114,6 +114,9 @@ pub(crate) struct Dep {
     /// package when that loaded (the checked package is 0, `deps[i]` is
     /// `i + 1`).
     pub(crate) handles: HashMap<String, Option<usize>>,
+    /// Whether a dependency it gives by a path did not load, which the
+    /// root's check reports.
+    pub(crate) path_unloaded: bool,
     /// Its directory relative to the root, for a report that names one of
     /// its files.
     pub(crate) dir: String,
@@ -348,6 +351,10 @@ pub(crate) fn run_program(
             .map(|d| (d.handle.clone(), handles.get(&d.handle).copied()))
             .collect(),
         dir: String::new(),
+        path_unloaded: (manifest.iter().flat_map(|m| &m.dependencies)).any(|d| {
+            !matches!(d.source, Some(manifest::DependencySource::Git { .. }))
+                && !handles.contains_key(&d.handle)
+        }),
     }];
     let mut dirs = Vec::with_capacity(deps.len());
     for dep in deps {
@@ -358,6 +365,7 @@ pub(crate) fn run_program(
             name: dependency_name(&dep.source.manifest),
             handles: dep.handles,
             dir: dep.dir,
+            path_unloaded: dep.path_unloaded,
         });
         let mut files = dep.source.files;
         files.sort_by(|a, b| a.0.cmp(&b.0));
@@ -643,6 +651,7 @@ fn names(
             &env,
             env.units,
             &reach,
+            &facts,
             !manifest.dependencies.is_empty(),
             manifest
                 .foreign
@@ -655,6 +664,9 @@ fn names(
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     test_fns::check(&pkg, &item_tables, units, &resolved, &mut extra);
     test_fns::benches(&pkg, units, &mut extra);
+    if !pkg.members.iter().any(|m| m.path_unloaded) {
+        types::notrap_unknowns(units, &facts, &mut extra);
+    }
     let index = (want == Want::Query).then(|| {
         query::build(&query::Input {
             resolved: &resolved,

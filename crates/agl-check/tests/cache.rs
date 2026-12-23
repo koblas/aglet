@@ -404,6 +404,37 @@ fn a_body_edit_reaches_errors_in_kept_files() {
             &[
                 (
                     "src/a/a.agl",
+                    "module app.a\n\n@notrap\npub fn quiet() -> Int {\n  1\n}\n",
+                ),
+                (
+                    "src/main.agl",
+                    "module app\n\nimport app.a\n\n@notrap\npub fn caller() -> Int {\n  a.quiet()\n}\n",
+                ),
+            ],
+            "src/a/a.agl",
+            "@notrap\n",
+            "",
+            "contract-trap-forbidden",
+        );
+        // The report waits in the kept facts of `main` while the other file
+        // has an error.
+        far_error(
+            &[
+                ("src/go.agl", "module app\n\nfn go() -> Int {\n  nope\n}\n"),
+                (
+                    "src/main.agl",
+                    "module app\n\nimport std.sql\n\n@notrap\npub fn caller(a: sql.Row; b: sql.Row) -> sql.Row {\n  a + b\n}\n",
+                ),
+            ],
+            "src/go.agl",
+            "  nope\n",
+            "  1\n",
+            "contract-trap-forbidden",
+        );
+        far_error(
+            &[
+                (
+                    "src/a/a.agl",
                     "module app.a\n\nimport app.lib\n\npub fn helper() -> Int {\n  1\n}\n\npub type Pct = Int in 0..=lib.secret\n",
                 ),
                 (

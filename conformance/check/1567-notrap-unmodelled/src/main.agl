@@ -1,0 +1,26 @@
+module app
+
+import std.sql
+
+// A library type the checker does not model has members of unknown type,
+// and no error says so: each use that may run code is contract-trap-forbidden
+// (decision NT-11).
+@notrap
+pub fn added(a: sql.Row; b: sql.Row) -> sql.Row {
+  a + b
+}
+
+@notrap
+pub fn negated(a: sql.Row) -> sql.Row {
+  -a
+}
+
+@notrap
+pub fn counted(a: sql.Row) -> Int {
+  a.count()
+}
+
+@notrap
+pub fn wider(a: sql.Row) -> Int {
+  a.width + 1
+}

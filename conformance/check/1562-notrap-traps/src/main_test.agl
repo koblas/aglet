@@ -1,0 +1,10 @@
+module app
+
+// A test function is judged like any other (decision NT-10).
+@notrap
+fn test_quiet(t: Test) {}
+
+@notrap
+fn test_loud(t: Test) {
+  assert small(1, b: 2) == 3, "three"
+}

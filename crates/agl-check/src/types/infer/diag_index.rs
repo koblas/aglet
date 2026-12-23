@@ -1,10 +1,11 @@
-//! An index of the E0200 and E0197 spans among a walk's diagnostics, so
+//! An index of the error spans among a walk's diagnostics, so
 //! asking whether one is already out does not scan them all (#472).
 //!
 //! Diagnostics reach the walk's `out` through many pushes, so the index
 //! does not see each one: it reads the entries added since it last looked.
 //! A removal from `out` must call [`DiagIndex::reset`].
 
+use agl_syntax::diag::Severity;
 use agl_syntax::{Diagnostic, Span};
 use std::collections::HashSet;
 
@@ -14,6 +15,7 @@ pub(super) struct DiagIndex {
     seen: usize,
     e0200: HashSet<Span>,
     e0197: HashSet<Span>,
+    errors: HashSet<Span>,
     /// The E0200 spans that no other E0200 span contains, sorted by start.
     /// No one contains another, so their ends rise with their starts too.
     outer: Vec<Span>,
@@ -28,6 +30,9 @@ impl DiagIndex {
     /// Reads the entries of `out` added since the last call.
     fn sync(&mut self, out: &[Diagnostic]) {
         for d in out.get(self.seen..).unwrap_or_default() {
+            if d.severity == Severity::Error {
+                self.errors.insert(d.span);
+            }
             match d.code {
                 c if agl_syntax::codes::TYPE_MISMATCH.contains(&c) => {
                     if self.e0200.insert(d.span) {
@@ -78,6 +83,12 @@ impl DiagIndex {
     pub(super) fn e0197_at(&mut self, out: &[Diagnostic], s: Span) -> bool {
         self.sync(out);
         self.e0197.contains(&s)
+    }
+
+    /// Whether `out` has an error of any code at `s`.
+    pub(super) fn error_at(&mut self, out: &[Diagnostic], s: Span) -> bool {
+        self.sync(out);
+        self.errors.contains(&s)
     }
 
     /// Whether `out` has an E0200 whose span contains `s`.
@@ -136,6 +147,8 @@ mod tests {
         assert!(ix.e0200_at(&out, sp(1, 2)));
         assert!(!ix.e0200_at(&out, sp(3, 4)));
         assert!(ix.e0197_at(&out, sp(3, 4)));
+        assert!(ix.error_at(&out, sp(1, 2)) && ix.error_at(&out, sp(3, 4)));
+        assert!(!ix.error_at(&out, sp(1, 4)));
         out.remove(0);
         ix.reset();
         assert!(!ix.e0200_at(&out, sp(1, 2)));

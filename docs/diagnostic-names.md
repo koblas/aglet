@@ -45,9 +45,9 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 148 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 3 (E0340, E0920, E0922) |
 | Codes mapped | 151 |
-| Rows (causes) | 265 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837, with no old code) |
-| Distinct names | 264 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 260 (the 4 for the three unimplemented codes are not registered) |
+| Rows (causes) | 266 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837 and `contract-trap-forbidden` by #938, with no old code) |
+| Distinct names | 265 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 262 (the 4 for the three unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
 
 Retired by #634 (attributes, D-56, D-57): `name-deprecated-replacement-invalid` (the replacement
@@ -424,6 +424,7 @@ matches the `format-` prefix.
 | E0710 | integer divisor may be zero | `contract-divisor-zero` | `agl-check/src/types/refine_decl.rs:fault_diagnostic`, `agl-check/src/types/infer/interval.rs:divisors` | yes |
 | E0720 | impure expression in a contract | `contract-clause-not-pure` | `agl-check/src/types/infer.rs:clause_purity` | yes |
 | E0730 | `noalloc` function allocates | `contract-allocation-forbidden` | `agl-check/src/types/infer/noalloc.rs:noalloc_fn` | yes |
+| — | `@notrap` function can trap | `contract-trap-forbidden` | `agl-check/src/types/infer/notrap.rs:notrap_fn` | yes |
 | E0800 | `Test` named outside a test file | `test-type-forbidden` | `agl-check/src/scope.rs:test_upper` | yes |
 | E0800 | bench outside `spec/` | `test-bench-misplaced` | `agl-check/src/test_fns.rs:benches` | yes |
 | E0801 | import of a module that holds only test files | `test-module-import-forbidden` | `agl-check/src/imports.rs:resolve` | yes |

@@ -1,0 +1,28 @@
+module app
+
+import safe.ops
+import std.sql
+
+@notrap
+pub fn imported(b: Byte) -> Int {
+  ops.low(b)
+}
+
+// A dependency that loads hides nothing, and neither does a file that is
+// not in canonical form: the use of a value of unknown type is
+// contract-trap-forbidden (decision NT-11).
+@notrap
+pub fn added(a: sql.Row; b: sql.Row) -> sql.Row {
+  a  +  b
+}
+
+// The proof may rest on the value of unknown type, so this waits for the
+// other errors, and is contract-trap-forbidden once there are none.
+@notrap
+pub fn wider(a: sql.Row; n: Int) -> Int {
+  if n < a.width {
+    n + 1
+  } else {
+    0
+  }
+}

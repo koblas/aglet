@@ -70,7 +70,7 @@ A record update `Config(port: 8080, ..base)` takes from `base` the fields that a
 
 wrong or missing attribute arguments
 
-Each attribute takes the arguments its table gives, as constants. `@deprecated` takes nothing or one plain string literal, its message. `@noalloc` takes nothing. `@budget` takes one or more of `time:` (a `Duration`), `allocs:`, `bytes:` and `copied:` (each an `Int`), each once, and a bench must have one. Empty parentheses are never written.
+Each attribute takes the arguments its table gives, as constants. `@deprecated` takes nothing or one plain string literal, its message. `@noalloc` and `@notrap` take nothing. `@budget` takes one or more of `time:` (a `Duration`), `allocs:`, `bytes:` and `copied:` (each an `Int`), each once, and a bench must have one. Empty parentheses are never written.
 
 **Example.** `@deprecated()`, `@budget(speed: 5)`, `@budget(time: 5)`, or a bench with no `@budget`.
 
